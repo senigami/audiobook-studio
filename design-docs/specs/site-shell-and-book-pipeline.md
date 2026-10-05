@@ -1,10 +1,10 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.9.0
+spec_version: 1.9.1
 status: active
 created: 2026-06-13
-updated: 2026-06-27
+updated: 2026-10-05
 sources:
   - frontend/src/app/App.tsx
   - frontend/src/app/layout/AppShell.tsx
@@ -35,6 +35,7 @@ sources:
 | 1.7.0   | 2026-06-27 | **Director's Console + three-view Studio (mock-validated, persona panel).** §3.2 Studio: three-panel layout (rail · text · right-hand Director's Console); console is the RIGHT column hosting mode tools + the active mode's contextual palette (Cast palette is one such panel) — read→act in reading order ([ADR-0014](../decisions/ADR-0014-directors-console-layout.md)). View model corrected from "one ScriptView, two modes (book/script)" to **three views** — Book (prose, primary) / Screenplay (Hollywood: centered names+parentheticals, dialogue full-width at indent) / Stage (BBC stage-play: `CHARACTER:` + variation label beneath, dialogue column) — still one editor surface. Added attribution-encoding cross-ref to design-system.md §9.6 (color=identity-only; variation=text; collision=⚠ flag — [ADR-0015](../decisions/ADR-0015-attribution-color-is-identity.md)). §2.4 rail: collapse control MUST be a real `button` with `aria-expanded`/`aria-controls`, ≥24px target, exactly one (no duplicate), distinct from the drag-resize handle; contextual chapter list = `StatusOrb` + abbreviated `Ch N` (full title in tooltip + breadcrumb dropdown). |
 | 1.8.0   | 2026-06-27 | **Rail collapse handle visual form (pill, not circle-in-bar).** §2.4: collapse control visual shape specified as a **thin vertical pill** — 14px wide × 44px tall, `border-radius` = half-width (7px) for fully-rounded sides — centered at the rail's vertical midpoint. The button hit target spans the full rail height at ≥24px wide (WCAG 2.5.8); only the pill element lights up on hover (background + border-color transition). There is no collapse chevron in the bottom row; the trailing-edge pill is the sole collapse affordance. Pill is designed to double as a drag-resize handle affordance in a future phase — keep the two controls visually consistent (see §2.4 drag-resize paragraph). |
 | 1.9.0   | 2026-06-27 | **Director's Console Cast mode sub-tools (mock-validated).** §3.2 Studio: documented the four Cast sub-tools (Select/Voice/Stage/Cue + S/V/G/C shortcuts), brush-size scope model (paragraph brush outlines/paints all same-`para` blocks), floating painting indicator (position:fixed, upper-right of text area), stage direction interaction (Voice tool converts stage→speech; Select inspector shows textarea + assign-speaker chips), and the Performance Cue three-axis model: Delivery (Whisper/Normal/Loud = pitch, volume-only), Speed (Slow/Normal/Fast = rate, pacing-only), and Emotion (24-item dropdown) as **independent axes** combined into `[Delivery · Speed · Emotion]` label format. |
+| 1.9.1 | 2026-10-05 | Section 2.6: Settings > About also carries a static Credits card (publisher, Apache License link, engine-terms note with an Open Engines link, Studio Narrator credit with a Copy Credit button). It renders while the About data is loading or failed, calls no API, and is not on any main screen. About tab description now mentions credits and licenses. |
 
 ---
 
@@ -112,7 +113,7 @@ Engines and the API/Integrations surfaces were RE-HOMED out of Settings into top
 - **Integrations** → `/integrations`. The former Settings "API" tab content — the external `/api/v1/tts` gateway surface (guide cards, security note, endpoint sections, Swagger link, request-count chip). Ships docs-first with honest "coming" labels for unbuilt config (north-star Q5).
 - **Settings stays thin** with three areas:
   - **General**: theme/appearance, stability mode, default engine/voice, dev-mode toggle.
-  - **About**: version, runtime diagnostics + restarts, production tally (with reset), plugins list.
+  - **About**: version, runtime diagnostics + restarts, production tally (with reset), plugins list, credits and licenses (static card).
   - **Developer** (only when developer mode is on): dev links (progress test, event stream).
 
 Legacy Settings deep links MUST keep working by redirecting (current behavior, R5-T13): `/settings/engines` → `/engines` and `/settings/api` → `/integrations`. Redirect, never 404.

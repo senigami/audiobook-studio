@@ -3,6 +3,7 @@ import { RefreshCw, BadgeInfo, Server, Volume2, Globe, Cpu, Layers } from 'lucid
 import type { TtsEngine, RenderStats, RuntimeService } from '@/types';
 import { api } from '@/api';
 import { StatusCard, DiagnosticRow, RuntimeServiceRow } from '@/pages/Settings/components/SettingsComponents';
+import { CreditsCard } from '@/pages/Settings/components/CreditsCard';
 import { getBadgeStyles } from '@/pages/Settings/settingsRouteHelpers';
 import { useDevMode } from '@/utils/devMode';
 import './AboutSettingsPanel.css';
@@ -28,9 +29,12 @@ export const AboutSettingsPanel: React.FC<{ onRefresh?: () => void | Promise<voi
 
   if (loading) {
     return (
-      <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-        <RefreshCw size={24} className="spin" style={{ marginBottom: '1rem', opacity: 0.5 }} />
-        <p>Gathering system info...</p>
+      <div className="about-panel-stack">
+        <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+          <RefreshCw size={24} className="spin" style={{ marginBottom: '1rem', opacity: 0.5 }} />
+          <p>Gathering system info...</p>
+        </div>
+        <CreditsCard />
       </div>
     );
   }
@@ -188,6 +192,8 @@ export const AboutSettingsPanel: React.FC<{ onRefresh?: () => void | Promise<voi
           ))}
         </div>
       </div>
+
+      <CreditsCard />
 
       <div style={{ padding: '1rem', borderRadius: '14px', border: '1px dashed var(--border)', background: 'var(--background)', color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: 1.6 }}>
         <p style={{ margin: 0 }}>

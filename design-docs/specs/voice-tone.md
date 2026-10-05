@@ -1,10 +1,10 @@
 # Voice & Tone — UI Copy Conventions
 
 ```
-spec_version: 1.0.0
+spec_version: 1.1.0
 status: active
 created: 2026-06-19
-updated: 2026-06-19
+updated: 2026-10-05
 sources:
   - frontend/src/components/overlays/ConfirmModal.tsx
   - frontend/src/pages/ProjectLibrary/ProjectLibraryPage.tsx
@@ -33,6 +33,7 @@ sources:
 | Version | Date | Change |
 |---------|------|--------|
 | 1.0.0 | 2026-06-19 | Initial canonical spec — ratifies emergent casing, confirm dialog, irreversibility, UI-state, loading/empty/success, form-label, punctuation, and naming conventions observed across `frontend/src/pages` and `frontend/src/components` |
+| 1.1.0 | 2026-10-05 | Section 6.2: added the Credits card's "Copy Credit" to "Copied!" swap (2 seconds) with a visually hidden "Credit copied." live region, and the inline `role="alert"` failure line "Couldn't copy. Select the credit and copy it yourself." (no em dash). |
 
 ---
 
@@ -183,6 +184,7 @@ There is no toast / snackbar system in Audiobook Studio. Success MUST be communi
 
 - Transient text swap on the triggering element: "Uploading…" → "Replace icon" (reverts once done); "Saving…" → "Save".
 - Short-lived inline badge in the triggering element: "Copied!" (observed in `VoiceIconControls`, e.g. after clipboard copy).
+- Settings > About > Credits: "Copy Credit" swaps to "Copied!" for 2 seconds, announces "Credit copied." through a visually hidden `role="status"` region, and on failure shows an inline `role="alert"` line instead of a toast.
 - Persistent state label: "Saved" (in `ChapterHeader` when no unsaved changes).
 - Notification via `onShowNotification` callback (rendered as an app-level inline notification bar in the shell) — used for errors only in the observed codebase; SHOULD be used for success when the action has no other visual footprint.
 
