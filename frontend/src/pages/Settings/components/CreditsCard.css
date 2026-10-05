@@ -71,6 +71,14 @@
   min-height: 44px;
 }
 
+.credits-card__colophon {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
 .credits-card__logo {
   display: block;
   height: auto;
