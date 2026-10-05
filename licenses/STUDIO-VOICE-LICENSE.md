@@ -6,7 +6,7 @@ This licence covers the "Studio Narrator" voice files released with Audiobook St
 
 ## 1. What this covers
 
-"Voice Files" means the files in a `Studio Narrator` voice folder that came with a copy of this licence (including `latent.pth` and any `profile.json` or audio sample in that folder), and any speaker latent, embedding or other conditioning you make from them.
+"Voice Files" means the `latent.pth` file(s) in a `Studio Narrator` voice folder that came with a copy of this licence, and any speaker latent, embedding or other conditioning you make from them.
 
 "Voice Output" means audio you make using the Voice Files.
 
@@ -14,7 +14,7 @@ This licence covers the "Studio Narrator" voice files released with Audiobook St
 
 "Voice Owner" means Steven L. Dunn.
 
-Earlier copies stay as they are. Studio Narrator files released with Audiobook Studio 1.x were released under CC0 1.0, and this licence does not change or take back anything released under CC0. This licence applies only to Voice Files that come with a copy of it.
+This licence applies only to Voice Files that come with a copy of it.
 
 ## 2. What you may do
 
