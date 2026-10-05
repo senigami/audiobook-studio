@@ -19,7 +19,7 @@ The Apache License 2.0 covers the code. It does not give you any right to use th
 
 ## If you fork
 
-Rename the project and replace the logos and app icon before you distribute it. Keep the `NOTICE` file, which the Apache License requires. It credits the original project, and it is fine for it to name Audiobook Studio.
+Rename the project and replace the logos and app icon before you distribute it. Keep the `NOTICE.txt` file, which the Apache License requires. It credits the original project, and it is fine for it to name Audiobook Studio.
 
 ## Logo files
 
