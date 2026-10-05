@@ -1,6 +1,6 @@
 {
  "title": "License",
  "desc": "How the project is licensed.",
- "lede": "Audiobook Studio is open source under a permissive license; engines and models carry their own terms.",
- "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>MIT-licensed project code.</li><li>Third-party and engine licenses apply separately.</li></ul></div>\n        <h2>Project license</h2>\n        <p><strong>The project code is MIT-licensed.</strong></p>\n        <h2>Third-party &amp; engines</h2>\n        <p><strong>Engines, models, and voices carry their own licenses.</strong> When you install an engine or import a voice, its license applies — Studio surfaces those terms but doesn't override them.</p>"
+ "lede": "Audiobook Studio is open source under the Apache License 2.0 from version 2.0; engines, models, and voices carry their own terms.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>Apache-2.0 project code (2.0 and later).</li><li>Third-party, engine, and voice licenses apply separately.</li></ul></div>\n        <h2>Project license</h2>\n        <p><strong>The project code is licensed under the Apache License 2.0</strong>.</p>\n        <h2>Third-party &amp; engines</h2>\n        <p><strong>Engines, models, and voices carry their own licenses.</strong> When you install an engine or import a voice, its license applies, and Studio does not override it. Some engine models, including XTTS, allow non-commercial use only.</p>"
 }

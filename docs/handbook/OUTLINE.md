@@ -431,7 +431,7 @@ _Extend Studio with engine plugins, drive it over the external API, and run it._
   - Private reporting
   - Response expectations
 - [License](contributing/license.html) — How the project is licensed.
-  - MIT license
+  - Apache-2.0 license
   - Third-party/engine licenses
 
 ---
