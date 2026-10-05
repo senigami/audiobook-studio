@@ -62,3 +62,20 @@
   font-size: var(--type-caption);
   color: var(--error);
 }
+
+.credits-card__logo-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-3);
+  min-height: 44px;
+}
+
+.credits-card__logo {
+  display: block;
+  height: auto;
+}
+
+[data-theme="dark"] .credits-card__logo {
+  filter: invert(1);
+}

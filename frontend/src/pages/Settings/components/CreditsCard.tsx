@@ -33,9 +33,31 @@ export const CreditsCard: React.FC = () => {
       <h3 id="about-credits-heading" className="credits-card__heading">Credits</h3>
 
       <p className="credits-card__row">
-        <span>Made by Steven L. Dunn, from Bright Oddity Press.</span>{' '}
-        <ExternalLink href="https://brightodditypress.com/">brightodditypress.com</ExternalLink>
+        <span>Made by Steven L. Dunn, from Bright Oddity Press.</span>
       </p>
+
+      <a
+        href="https://brightodditypress.com/"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="credits-card__logo-link"
+        aria-label="Bright Oddity Press"
+      >
+        <img
+          src={`${import.meta.env.BASE_URL}brand/bright-oddity-press-mark.png`}
+          alt=""
+          width={52}
+          height={40}
+          className="credits-card__logo"
+        />
+        <img
+          src={`${import.meta.env.BASE_URL}brand/bright-oddity-press-wordmark.png`}
+          alt=""
+          width={120}
+          height={60}
+          className="credits-card__logo"
+        />
+      </a>
 
       <p className="credits-card__row">
         <span>Audiobook Studio is open source under the Apache License 2.0.</span>{' '}

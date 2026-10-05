@@ -6,6 +6,7 @@
  * Does NOT mock CreditsCard or ExternalLink. The credit and URL strings are
  * written out in full here on purpose; do not import them from the component.
  */
+import { readFileSync } from 'node:fs';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,7 +54,7 @@ describe('CreditsCard', () => {
 
   it('links to the publisher, the Apache license, the commercial contact and the voice licence', () => {
     renderCard();
-    expect(screen.getByRole('link', { name: /^brightodditypress\.com/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Bright Oddity Press/ })).toHaveAttribute(
       'href',
       'https://brightodditypress.com/',
     );
@@ -69,6 +70,29 @@ describe('CreditsCard', () => {
       'href',
       'https://github.com/senigami/audiobook-studio/blob/main/licenses/STUDIO-VOICE-LICENSE.md',
     );
+  });
+
+  it('shows the publisher logo as one link, with the plain-text website link gone', () => {
+    const { container } = renderCard();
+    const logo = screen.getByRole('link', { name: 'Bright Oddity Press' });
+    expect(logo).toHaveAttribute('href', 'https://brightodditypress.com/');
+    const images = logo.querySelectorAll('img');
+    expect(images).toHaveLength(2);
+    images.forEach((img) => {
+      expect(img).toHaveAttribute('alt', '');
+      expect(img).toHaveAttribute('width');
+      expect(img).toHaveAttribute('height');
+    });
+    expect(images[0].getAttribute('src')).toMatch(/brand\/bright-oddity-press-mark\.png$/);
+    expect(images[1].getAttribute('src')).toMatch(/brand\/bright-oddity-press-wordmark\.png$/);
+    expect(screen.queryByRole('link', { name: /^brightodditypress\.com/ })).not.toBeInTheDocument();
+    expect(container.querySelectorAll('a[href="https://brightodditypress.com/"]')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: /^Contact Bright Oddity Press/ })).toBeInTheDocument();
+  });
+
+  it('inverts the black-ink logo in the dark theme', () => {
+    const css = readFileSync('src/pages/Settings/components/CreditsCard.css', 'utf8');
+    expect(css).toMatch(/\[data-theme="dark"\][^{]*credits-card__logo[^{]*\{[^}]*filter:\s*invert\(1\)/);
   });
 
   it('opens every external link in a new tab with noopener and noreferrer', () => {

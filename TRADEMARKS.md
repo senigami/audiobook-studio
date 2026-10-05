@@ -29,6 +29,7 @@ These files, and copies and derivatives of them elsewhere in this repository (fo
 - `assets/logo-bw.png`
 - `assets/logo-fancy.png`
 - `assets/logo-fancy2.png`
+- `frontend/public/brand/bright-oddity-press-mark.png` and `frontend/public/brand/bright-oddity-press-wordmark.png`: the Bright Oddity Press logos, all rights reserved by Bright Oddity Press. They are not part of the Audiobook Studio logo set, and the uses allowed above do not extend to them.
 - `assets/app-icon.png`
 - `assets/audiobook-studio.png`
 
