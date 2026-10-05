@@ -1579,7 +1579,7 @@ page("contributing/license",
   "How the project is licensed.",
   "Audiobook Studio is open source under the Apache License 2.0 from version 2.0; engines, models, and voices carry their own terms.",
   glance([
-    "Apache-2.0 project code (2.0 and later).",
+    "Apache-2.0 project code (2.0).",
     "Third-party, engine, and voice licenses apply separately."]),
   h2("Project license"),
   p("<strong>The project code is licensed under the Apache License 2.0</strong>."),

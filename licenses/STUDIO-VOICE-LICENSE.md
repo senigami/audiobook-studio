@@ -2,7 +2,7 @@
 
 Copyright (c) 2026 Steven L. Dunn, Bright Oddity Press. All rights not granted below are reserved.
 
-This licence covers the "Studio Narrator" voice files released with Audiobook Studio 2.0 and later. It is separate from the software license (Apache-2.0). A recording of a person's voice is not code.
+This licence covers the "Studio Narrator" voice files released with Audiobook Studio 2.0. It is separate from the software license (Apache-2.0). A recording of a person's voice is not code.
 
 ## 1. What this covers
 

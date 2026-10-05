@@ -77,7 +77,7 @@ this section is a map, not a restatement.
 
 ## Licensing your contribution
 
-Audiobook Studio 2.0 and later is licensed under the Apache License 2.0. By submitting a pull request you agree that your contribution is licensed under the same license (section 5 of the Apache License says this too). There is no separate agreement to sign.
+Audiobook Studio 2.0 is licensed under the Apache License 2.0. By submitting a pull request you agree that your contribution is licensed under the same license (section 5 of the Apache License says this too). There is no separate agreement to sign.
 
 Voices, audio, images, fonts and AI models are different. Do not submit any of these unless you made them yourself or their license allows redistribution, and say in the pull request where each one came from and under what terms. Never submit a recording of someone's voice without their written permission. Add each new `.pth`, `.mp3`, `.wav` or `.zip` file to the provenance table in `THIRD_PARTY_NOTICES.md` in the same pull request.
 

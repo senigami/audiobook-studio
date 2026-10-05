@@ -374,7 +374,7 @@ npm -C frontend run build
 
 Audiobook Studio is made by Steven L. Dunn and published by [Bright Oddity Press](https://brightodditypress.com/).
 
-The Studio Narrator voice files released with Audiobook Studio 2.0 and later are Steven's own voice. They are free for non-commercial use, as long as you credit them like this:
+The Studio Narrator voice files released with Audiobook Studio 2.0 are Steven's own voice. They are free for non-commercial use, as long as you credit them like this:
 
 > AI voice: Studio Narrator, created from the voice of Steven L. Dunn
 
