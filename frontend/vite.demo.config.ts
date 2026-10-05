@@ -22,6 +22,7 @@ export default defineConfig({
   // so the document path never shifts and relative asset URLs always resolve.
   base: './',
   build: {
+    license: { fileName: 'THIRD-PARTY-LICENSES.txt' },
     outDir: path.resolve(__dirname, '../docs/demo'),
     emptyOutDir: true,
   },

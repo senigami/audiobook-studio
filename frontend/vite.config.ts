@@ -15,6 +15,7 @@ const frontendHost = process.env.VITE_FRONTEND_HOST || '0.0.0.0'
 export default defineConfig({
   plugins: [react()],
   build: {
+    license: { fileName: 'THIRD-PARTY-LICENSES.txt' },
     rollupOptions: {
       output: {
         manualChunks: {
