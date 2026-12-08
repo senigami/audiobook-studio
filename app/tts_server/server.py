@@ -58,6 +58,12 @@ _SYNTHESIS_ERROR_MESSAGES = {
 }
 
 
+_VALIDATION_ERROR_MESSAGES = {
+    "request_validation_failed": "The synthesis request failed validation.",
+    "voice_sample_missing": "The voice sample for this request could not be found.",
+}
+
+
 def _classify_synthesis_exception(exc: BaseException) -> str:
     """Pick a failure category from the exception TYPE only, never its message."""
     if isinstance(exc, TimeoutError):
@@ -75,6 +81,28 @@ def _synthesis_failure(code: str, correlation_id: str) -> HTTPException:
         detail={
             "code": code,
             "message": _SYNTHESIS_ERROR_MESSAGES[code],
+            "correlation_id": correlation_id,
+        },
+    )
+
+
+def _validation_failure(engine_id: str, req: Any, message: str) -> HTTPException:
+    """Build the coded 422 for a failed ``check_request``; the engine's text is only logged."""
+    correlation_id = uuid.uuid4().hex[:12]
+    voice_ref = getattr(req, "voice_ref", None)
+    sample_missing = bool(voice_ref) and not Path(str(voice_ref)).is_file()
+    code = "voice_sample_missing" if sample_missing else "request_validation_failed"
+    logger.error(
+        "Request validation failed for engine %s [correlation_id=%s]: %s",
+        engine_id,
+        correlation_id,
+        message,
+    )
+    return HTTPException(
+        status_code=422,
+        detail={
+            "code": code,
+            "message": _VALIDATION_ERROR_MESSAGES[code],
             "correlation_id": correlation_id,
         },
     )
@@ -666,7 +694,7 @@ async def synthesize(body: SynthesizeRequest) -> dict[str, Any]:
     try:
         ok, msg = plugin.engine.check_request(req)
         if not ok:
-            raise HTTPException(status_code=422, detail=f"Request validation failed: {msg}")
+            raise _validation_failure(body.engine_id, req, msg)
 
         # Offload the blocking engine call to a threadpool so the ASGI event loop
         # can service other requests concurrently.  Starlette's default anyio thread
@@ -850,7 +878,7 @@ def preview(body: PreviewRequest) -> dict[str, Any]:
 
     ok, msg = plugin.engine.check_request(req)
     if not ok:
-        raise HTTPException(status_code=422, detail=f"Request validation failed: {msg}")
+        raise _validation_failure(body.engine_id, req, msg)
 
     result = plugin.engine.preview(req)
 

@@ -314,7 +314,8 @@ class TestOrchestratorFailureDiagnostics:
             result = orchestrator._dispatch(task=task, context=context)
 
             assert result.status == "failed"
-            assert "Handler raised exception: ValueError: Something bad happened in the handler" in result.message
+            assert result.message.startswith("The task failed unexpectedly. (ref ")
+            assert "ValueError" not in result.message and "Something bad" not in result.message
             assert "[Handler: failing_handler | Engine: test_engine | Kind: synthesis]" in result.message
 
     def test_registry_handler_returning_non_zero_rc_surfaces_rich_info(self, orchestrator, make_task):

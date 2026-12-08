@@ -13,6 +13,8 @@ from typing import List
 
 from .base import StudioTask, TaskContext, TaskResult
 
+from app.orchestration.failure_message import failure_message
+
 logger = logging.getLogger(__name__)
 
 
@@ -185,8 +187,10 @@ class AssemblyTask(StudioTask):
                 message=f"Assembly failed with exit code {rc}",
             )
         except Exception as exc:
-            logger.exception("AssemblyTask %s failed", self.task_id)
-            return TaskResult(status="failed", message=str(exc))
+            return TaskResult(
+                status="failed",
+                message=failure_message(exc, where=f"AssemblyTask {self.task_id} failed", generic="Assembly failed."),
+            )
 
     def on_cancel(self) -> None:
         """Cleanup partial output."""

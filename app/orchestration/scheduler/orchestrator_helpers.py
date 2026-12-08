@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
+from app.orchestration.failure_message import failure_message
 from app.orchestration.progress.eta import estimate_eta_seconds
 from app.orchestration.tasks.base import TaskResult
 from app.utils.render_trace import trace
@@ -2020,9 +2021,7 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                     wd.unregister_log_listener(log_listener)
                 return _finish(result)
             except Exception as e:
-                logger.exception("Task %s: registry handler raised.", context.task_id)
-                import traceback
-                tb_summary = "".join(traceback.format_exception_only(type(e), e)).strip()
+                safe_message = failure_message(e, where=f"Task {context.task_id}: registry handler raised")
                 handler_name = getattr(handler, "__name__", str(handler))
                 engine_id = getattr(j, "engine", "unknown")
                 kind = getattr(context, "task_type", "unknown")
@@ -2030,7 +2029,7 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                     wd.unregister_log_listener(log_listener)
                 return _finish(TaskResult(
                     status="failed",
-                    message=f"Handler raised exception: {tb_summary} [Handler: {handler_name} | Engine: {engine_id} | Kind: {kind}]",
+                    message=f"{safe_message} [Handler: {handler_name} | Engine: {engine_id} | Kind: {kind}]",
                 ))
 
         try:
@@ -2083,16 +2082,14 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                         record_render_stats_if_completed(task_result, raw_result=result)
                         return _finish(task_result)
                     except Exception as exc:
-                        logger.exception("Task %s: bridge dispatch raised.", context.task_id)
+                        safe_message = failure_message(exc, where=f"Task {context.task_id}: bridge dispatch raised")
                         from app.engines.errors import EngineUnavailableError
                         is_retriable = isinstance(exc, EngineUnavailableError)
-                        import traceback
-                        tb_summary = "".join(traceback.format_exception_only(type(exc), exc)).strip()
                         engine_id = getattr(j, "engine", "unknown")
                         kind = getattr(context, "task_type", "unknown")
                         return _finish(TaskResult(
                             status="failed",
-                            message=f"Bridge raised exception: {tb_summary} [Engine: {engine_id} | Kind: {kind}]",
+                            message=f"{safe_message} [Engine: {engine_id} | Kind: {kind}]",
                             retriable=is_retriable
                         ))
                 else:
@@ -2110,14 +2107,12 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                 message=f"Task type {context.task_type} has no handler and no bridge fallback. [Engine: {engine_id} | Kind: {kind}]"
             ))
         except Exception as exc:
-            logger.exception("Task %s: dispatch raised an exception.", context.task_id)
-            import traceback
-            tb_summary = "".join(traceback.format_exception_only(type(exc), exc)).strip()
+            safe_message = failure_message(exc, where=f"Task {context.task_id}: dispatch raised")
             engine_id = getattr(j, "engine", "unknown")
             kind = getattr(context, "task_type", "unknown")
             return _finish(TaskResult(
                 status="failed",
-                message=f"Dispatch error: {tb_summary} [Engine: {engine_id} | Kind: {kind}]"
+                message=f"{safe_message} [Engine: {engine_id} | Kind: {kind}]"
             ))
         finally:
             if wd:
