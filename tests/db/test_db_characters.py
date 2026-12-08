@@ -7,8 +7,8 @@ from app.db.characters import (
 from app.db.projects import create_project
 
 @pytest.fixture
-def db_conn():
-    db_path = "/tmp/test_characters.db"
+def db_conn(tmp_path):
+    db_path = str(tmp_path / "test_characters.db")
     if os.path.exists(db_path):
         os.unlink(db_path)
 
