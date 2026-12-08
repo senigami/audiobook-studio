@@ -10,8 +10,8 @@ from app.db.projects import (
 from app.db.chapters import create_chapter, update_chapter
 
 @pytest.fixture
-def db_conn():
-    db_path = "/tmp/test_projects.db"
+def db_conn(tmp_path):
+    db_path = str(tmp_path / "test_projects.db")
     if os.path.exists(db_path):
         os.unlink(db_path)
 

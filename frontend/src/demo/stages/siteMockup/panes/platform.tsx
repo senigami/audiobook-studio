@@ -20,20 +20,8 @@ import {
   BookOpen,
   Pencil,
 } from 'lucide-react';
-import {
-  Row,
-  Col,
-  Label,
-  Chip,
-  SemanticChip,
-  Card,
-  Panel,
-  Btn,
-  PaneHeader,
-  statusChip,
-  onPill,
-  ConceptBadge,
-} from '../shared';
+import { Row, Col, Label, Chip, SemanticChip, Card, Panel, Btn, PaneHeader, ConceptBadge } from '../shared';
+import { statusChip, onPill } from '../sharedData';
 
 const SANITIZE_TOGGLES = [
   { label: 'quotes', on: true },

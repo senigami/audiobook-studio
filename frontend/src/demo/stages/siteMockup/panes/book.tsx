@@ -5,17 +5,8 @@
  * see the comment left in its place below.)
  */
 import React, { useState, useEffect } from 'react';
-import {
-  Row, Col, Label, Btn, ProgressBar, PlayButton,
-  Card, Panel,
-  SemanticChip, VoiceAttrPill,
-  StatusOrb,
-  Avatar,
-  Mic, Volume2, CheckCircle,
-  CHAPTERS,
-  CHAPTER_RENDER_PCT,
-  BookCover,
-} from '../shared';
+import { Row, Col, Label, Btn, ProgressBar, PlayButton, Card, Panel, SemanticChip, VoiceAttrPill, StatusOrb, Avatar, Mic, Volume2, CheckCircle, BookCover } from '../shared';
+import { CHAPTERS, CHAPTER_RENDER_PCT } from '../sharedData';
 import { Edit3, Play, Bookmark, ChevronDown, ChevronUp, X } from 'lucide-react';
 import {
   getBookmarks, removeBookmark, subscribeBookmarks,
