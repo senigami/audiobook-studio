@@ -73,6 +73,14 @@ def test_footprint_zero_engine_uses_manifest_ceiling_only():
     assert safe_cap_ceiling(footprint_mb=0, manifest_max=5, budget_mb=0.0) == 5
 
 
+@pytest.mark.parametrize("footprint_mb", [0, 4000])
+def test_unmeasurable_sample_gives_one_even_for_a_zero_footprint_engine(footprint_mb):
+    engine = EngineLimits("big", manifest_max=4, footprint_mb=footprint_mb)
+    unknown = {"ram_total_gb": 24.0, "ram_available_gb": None}
+    assert engine_safe_max(engine, unknown) == (1, BASIS_UNMEASURABLE)
+    assert engine_hard_max(engine, unknown) == (1, BASIS_UNMEASURABLE)
+
+
 def test_floor_is_one_when_budget_is_negative():
     assert engine_safe_max(XTTS, _sample(24576, 3000))[0] == 1
 

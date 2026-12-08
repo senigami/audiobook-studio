@@ -253,7 +253,7 @@ def test_get_concurrency_on_a_big_machine_and_with_unmeasurable_memory(client, m
     "payload",
     [
         {"tts_parallel_cap": "abc"},
-        {"tts_parallel_cap": None},
+        {"tts_parallel_cap": {"n": 2}},
         {"tts_engine_caps": {"xtts": "abc"}},
         {"tts_parallel_cap": "abc", "safe_mode": True},
     ],
@@ -300,6 +300,41 @@ def test_null_engine_cap_clears_that_override_as_before(client, machine):
     resp = client.post("/api/settings", json={"tts_engine_caps": {"xtts": None}})
     assert resp.status_code == 200
     assert get_engine_caps(get_settings()) == {}
+
+
+def test_null_global_cap_clears_the_stored_key_and_the_page_reports_automatic(client, machine, monkeypatch):
+    monkeypatch.delenv("TTS_PARALLEL_CAP", raising=False)
+    assert client.get("/api/engines/concurrency").json()["global_cap_is_auto"] is False
+    resp = client.post("/api/settings", json={"tts_parallel_cap": None})
+    assert resp.status_code == 200
+    assert "tts_parallel_cap" not in get_settings()
+    assert "tts_parallel_cap" not in resp.json()["settings"]
+    assert client.get("/api/engines/concurrency").json()["global_cap_is_auto"] is True
+
+
+def test_null_global_cap_alongside_other_fields_saves_them(client, machine, monkeypatch):
+    monkeypatch.delenv("TTS_PARALLEL_CAP", raising=False)
+    assert client.post("/api/settings", json={"tts_parallel_cap": None, "safe_mode": True}).status_code == 200
+    assert "tts_parallel_cap" not in get_settings()
+    assert get_settings()["safe_mode"] is True
+
+
+def test_clearing_to_automatic_is_allowed_when_automatic_is_not_a_raise(client, machine, monkeypatch):
+    monkeypatch.delenv("TTS_PARALLEL_CAP", raising=False)
+    machine["sample"] = LOW
+    update_settings({"tts_parallel_cap": 1})
+    assert client.post("/api/settings", json={"tts_parallel_cap": None}).status_code == 200
+    assert "tts_parallel_cap" not in get_settings()
+
+
+def test_clearing_to_automatic_is_refused_when_what_it_falls_back_to_is_unsafe(client, machine, monkeypatch):
+    monkeypatch.setenv("TTS_PARALLEL_CAP", "8")
+    update_settings({"tts_parallel_cap": 1})
+    resp = client.post("/api/settings", json={"tts_parallel_cap": None})
+    assert resp.status_code == 422
+    assert resp.json()["detail"]["code"] == "parallel_cap_unsafe"
+    assert resp.json()["detail"]["violations"] == [_xtts_violation("tts_parallel_cap", 8)]
+    assert get_settings()["tts_parallel_cap"] == 1
 
 
 def test_a_global_raise_is_checked_against_every_engine_not_only_those_named(client, machine):
@@ -366,6 +401,35 @@ def test_the_check_still_works_from_local_manifests_when_the_registry_raises(cli
     assert resp.status_code == 422
     assert resp.json()["detail"]["violations"] == [_xtts_violation("tts_parallel_cap", 4)]
     assert client.post("/api/settings", json={"tts_parallel_cap": 1}).status_code == 200
+
+
+def test_the_concurrency_memory_sample_runs_off_the_event_loop(machine, monkeypatch):
+    import asyncio
+    import threading
+
+    import httpx
+
+    from app.api.web import app as fastapi_app
+
+    sample_thread = []
+
+    def recording_sampler():
+        sample_thread.append(threading.get_ident())
+        return dict(MAC)
+
+    monkeypatch.setattr("app.api.routers.cap_guard.sample_resources", recording_sampler)
+
+    async def scenario():
+        loop_thread = threading.get_ident()
+        transport = httpx.ASGITransport(app=fastapi_app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as ac:
+            resp = await ac.get("/api/engines/concurrency")
+        return loop_thread, resp.status_code
+
+    loop_thread, status = asyncio.run(scenario())
+    assert status == 200
+    assert sample_thread
+    assert loop_thread not in sample_thread, "the memory sample ran on the event loop thread"
 
 
 def test_the_settings_check_and_write_run_off_the_event_loop(machine, monkeypatch):

@@ -25,6 +25,8 @@ interface GeneralSettingsPanelProps {
   globalHardMax?: number | null;
   /** The global cap in force, saved or automatic (null until the server answers). */
   globalCap?: number | null;
+  /** True when no number is set in settings or the environment (false until the server answers). */
+  globalCapIsAuto?: boolean;
   memoryMeasurable?: boolean;
   onLimitsRefresh?: () => void;
 }
@@ -39,6 +41,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
   globalSafeMax = null,
   globalHardMax = null,
   globalCap = null,
+  globalCapIsAuto = false,
   memoryMeasurable = true,
   onLimitsRefresh,
 }) => {
@@ -53,9 +56,11 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
   });
   // An unset cap is automatic, so the server's resolved value is what is in force.
   const parallelCapValue = settings?.tts_parallel_cap ?? globalCap ?? 1;
+  const parallelCapSaved = settings?.tts_parallel_cap != null;
+  const showAutomatic = !!settings && !parallelCapSaved && globalCapIsAuto;
   const parallelCapWarning = capWarning({ value: parallelCapValue, safeMax: globalSafeMax, memoryMeasurable });
   const parallelCapDescribedBy =
-    [parallelCapHint ? 'parallel-cap-hint' : null, parallelCapWarning ? 'parallel-cap-warning' : null, capRefusal ? 'parallel-cap-error' : null]
+    [showAutomatic ? 'parallel-cap-automatic' : null, parallelCapHint ? 'parallel-cap-hint' : null, parallelCapWarning ? 'parallel-cap-warning' : null, capRefusal ? 'parallel-cap-error' : null]
       .filter(Boolean)
       .join(' ') || undefined;
   const [theme, setTheme] = useState<Theme>(loadThemePref);
@@ -91,7 +96,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
   // A refused cap saves nothing, so the stepper keeps showing the stored value;
   // the server's own sentence is shown inline because a toast is gone before a
   // sentence this long is read.
-  const updateParallelCap = async (cap: number) => {
+  const updateParallelCap = async (cap: number | null) => {
     setSavingKey('tts_parallel_cap');
     setCapRefusal(null);
     try {
@@ -332,12 +337,16 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
             description="How many segments Studio may render at once, across all engines. Set to 1 to force strictly one-at-a-time (sequential) rendering."
             hint={
               <>
+                {showAutomatic && (
+                  <CapHintText id="parallel-cap-automatic">{PARALLEL_CAP_COPY.automaticState}</CapHintText>
+                )}
                 {parallelCapHint && <CapHintText id="parallel-cap-hint">{parallelCapHint}</CapHintText>}
                 {parallelCapWarning && <CapWarningMessage id="parallel-cap-warning">{parallelCapWarning}</CapWarningMessage>}
                 {capRefusal && <CapRefusalMessage id="parallel-cap-error">{capRefusal}</CapRefusalMessage>}
               </>
             }
             action={
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
               <NumberStepper
                 ariaLabel="Max concurrent segment renders"
                 value={parallelCapValue}
@@ -355,6 +364,18 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
                   updateParallelCap(clamped);
                 }}
               />
+              {parallelCapSaved && (
+                <button
+                  type="button"
+                  className="btn-glass"
+                  disabled={savingKey === 'tts_parallel_cap'}
+                  onClick={() => updateParallelCap(null)}
+                  style={{ padding: '0.45rem 0.9rem', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 700 }}
+                >
+                  {PARALLEL_CAP_COPY.useAutomatic}
+                </button>
+              )}
+              </div>
             }
           />
         </div>

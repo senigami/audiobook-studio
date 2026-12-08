@@ -273,7 +273,11 @@ async def save_settings(
                 if "enabled_plugins" in body and isinstance(body["enabled_plugins"], dict):
                     updates["enabled_plugins"] = body["enabled_plugins"]
                 # W-PAR task 007: cap-default-1 toggle surfaced as a real setting.
-                if "tts_parallel_cap" in body:
+                if "tts_parallel_cap" in body and body["tts_parallel_cap"] is None:
+                    # null clears to automatic; the store drops an unreadable value, so the key goes
+                    # under the same lock the guard holds.
+                    updates["tts_parallel_cap"] = None
+                elif "tts_parallel_cap" in body:
                     try:
                         updates["tts_parallel_cap"] = max(1, int(body["tts_parallel_cap"]))
                     except (TypeError, ValueError, OverflowError):
