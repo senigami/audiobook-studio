@@ -19,11 +19,14 @@
  *  - 🔖 Named bookmark affordance + "Jump to next unrendered section" (task 012)
  */
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Row, Col, Chip, Btn, ProgressBar, SemanticChip, Card, Panel, StatusOrb, FOLLOW_DURATION_SEC, buildSegmentTimeline, useChapterFollow, ResumeFollowingPill, SPEAKER_TOKEN, CHAPTERS, CHAPTER_RENDER_PCT } from '../shared';
+import { Row, Col, Chip, Btn, ProgressBar, SemanticChip, Card, Panel, StatusOrb, ResumeFollowingPill } from '../shared';
+import { FOLLOW_DURATION_SEC, buildSegmentTimeline, SPEAKER_TOKEN, CHAPTERS, CHAPTER_RENDER_PCT } from '../sharedData';
+import { useChapterFollow } from '../useChapterFollow';
 import type { OrbStatus } from '../shared';
 import { Play, RefreshCw, ChevronDown, ChevronUp, Download, ChevronLeft, ChevronRight, Square, Check, Bookmark, SkipForward, BookMarked } from 'lucide-react';
 import type { TrackState } from '../../siteMockupStage';
-import { CastPanel, VOICE_VARIATIONS, INITIAL_CHARACTERS } from './castPanel';
+import { CastPanel } from './castPanel';
+import { VOICE_VARIATIONS, INITIAL_CHARACTERS } from './castData';
 import { addBookmark, subscribeBookmarks } from '../bookmarkStore';
 import { LexiconPanel } from './lexiconPanel';
 
@@ -941,10 +944,6 @@ interface SelectionContextMenu {
   selectedText: string;
 }
 
-// Follow-playback helpers live in shared.tsx (reused by Review). Re-exported here
-// for siteMockupStage's import and the studioTimeline unit test.
-export { buildSegmentTimeline, activeChunkIdAt } from '../shared';
-export const STUDIO_FOLLOW_DURATION_SEC = FOLLOW_DURATION_SEC;
 
 // Local chapter-status → OrbStatus mapping (mirrors CHAPTER_STATUS_ORB in book.tsx)
 const STUDIO_CHAPTER_STATUS_ORB: Record<string, OrbStatus> = {
@@ -1077,7 +1076,7 @@ export const StudioPane: React.FC<{
   // Context menu for sub-sentence speaker assignment
   const [contextMenu, setContextMenu] = useState<SelectionContextMenu | null>(null);
 
-  const timeline = React.useMemo(() => buildSegmentTimeline(chunks, STUDIO_FOLLOW_DURATION_SEC), [chunks]);
+  const timeline = React.useMemo(() => buildSegmentTimeline(chunks, FOLLOW_DURATION_SEC), [chunks]);
   const { scrollRef, activeChunkId, followEngaged, isFollowing, resume } = useChapterFollow({
     activeTrack, matchTrackName, timeline,
   });
@@ -1136,7 +1135,7 @@ export const StudioPane: React.FC<{
     if (!seg || !setActiveTrack) return;
     setActiveTrack({
       trackName: matchTrackName, subtitle: 'Chapter playback',
-      duration: STUDIO_FOLLOW_DURATION_SEC,
+      duration: FOLLOW_DURATION_SEC,
       currentTime: seg.start, isPlaying: true, scope: 'chapter',
     });
     resume();

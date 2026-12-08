@@ -191,4 +191,4 @@ class TestTtsClientSynthesize:
 
     def test_synthesize_uses_large_read_timeout(self):
         from app.engines.tts_client import _READ_TIMEOUT
-        assert _READ_TIMEOUT >= 300.0
+        assert _READ_TIMEOUT == 300.0

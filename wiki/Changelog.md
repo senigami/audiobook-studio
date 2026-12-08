@@ -9,6 +9,13 @@ All notable changes to this project will be documented in this file.
 - **Before:** a render that failed because a voice sample had been deleted could show the sample's full file path (including your username) in the job message.
 - **Now:** you see a short fixed sentence ("The voice sample for this request could not be found.") and a short reference code. Any other failed render or task shows "The task failed unexpectedly." with a reference code instead of raw error text. The full details stay in the app's log under the same code.
 
+## [Added] - 2026-12-08
+
+### New wiki page on themes and narrow screens, and a Mixed Generation entry
+
+- **Theming and Responsive Layout** explains the three theme choices (System, Light, Dark), where to set them, and what changes on a narrow screen. It is linked from Settings and the Home page.
+- **Concepts** now has a short Mixed Generation entry that points to Queue and Jobs.
+
 ## [Fixed] - 2026-10-04
 
 ### Cancelling a render no longer leaves a red "Failed" card

@@ -625,14 +625,19 @@ describe('WaveformTape', () => {
     // Only bars within [0, duration) map to real audio (bars beyond the
     // clip's own duration are legitimately silent — that's not the bug).
     const gridSec = 30 / 180; // windowSec / BAR_COUNT
-    const barsWithinClip = Array.from(container.querySelectorAll('rect')).filter((_, i) => {
-      const t = (i + 0.5) * gridSec;
-      return t < duration;
+    const barsWithinClip = () =>
+      Array.from(container.querySelectorAll('rect')).filter((_, i) => {
+        const t = (i + 0.5) * gridSec;
+        return t < duration;
+      });
+    expect(barsWithinClip().length).toBeGreaterThan(0);
+    // The slider renders before the async fetch + decode resolves, so wait for
+    // the decoded peaks to reach the bars instead of asserting on the first paint.
+    await waitFor(() => {
+      for (const bar of barsWithinClip()) {
+        expect(Number(bar.getAttribute('height'))).toBeGreaterThan(2); // > the silent-floor height
+      }
     });
-    expect(barsWithinClip.length).toBeGreaterThan(0);
-    for (const bar of barsWithinClip) {
-      expect(Number(bar.getAttribute('height'))).toBeGreaterThan(2); // > the silent-floor height
-    }
   });
 });
 

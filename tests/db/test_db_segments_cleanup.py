@@ -10,8 +10,8 @@ from app.db.projects import create_project
 from app.db.segments import cleanup_orphaned_segments, get_chapter_segments
 
 @pytest.fixture
-def db_conn():
-    db_path = "/tmp/test_audiobook_cleanup.db"
+def db_conn(tmp_path):
+    db_path = str(tmp_path / "test_audiobook_cleanup.db")
     if os.path.exists(db_path):
         os.unlink(db_path)
 
