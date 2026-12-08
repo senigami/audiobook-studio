@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildSegmentTimeline, activeChunkIdAt } from '../../../src/demo/stages/siteMockup/panes/studio';
+import { buildSegmentTimeline, activeChunkIdAt } from '../../../src/demo/stages/siteMockup/sharedData';
 
 describe('studioTimeline', () => {
   it('should build contiguous segment timeline matching target duration', () => {

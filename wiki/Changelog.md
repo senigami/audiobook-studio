@@ -12,6 +12,11 @@ All notable changes to this project will be documented in this file.
 - If Studio cannot check free memory, every engine is held to one at a time for now, and the memory note only appears when one at a time is the limit.
 - Backend contract: `design-docs/specs/queue-jobs.md` 1.18.0 (section 7.3d).
 
+### New wiki page on themes and narrow screens, and a Mixed Generation entry
+
+- **Theming and Responsive Layout** explains the three theme choices (System, Light, Dark), where to set them, and what changes on a narrow screen. It is linked from Settings and the Home page.
+- **Concepts** now has a short Mixed Generation entry that points to Queue and Jobs.
+
 ## [Fixed] - 2026-10-04
 
 ### Cancelling a render no longer leaves a red "Failed" card
