@@ -60,7 +60,7 @@ def _call(tmp_path: Path, route: str, *, engine, extra=None, plugin_overrides=No
         with patch("app.tts_server.server._plugins", [plugin]), \
              patch("app.tts_server.server.load_settings", return_value={}), \
              patch("app.tts_server.server._engine_readiness_status", return_value=status):
-            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as client:
                 return await client.post(
                     route,
                     json={"engine_id": "mock_val", "text": "Hello", "output_path": str(tmp_path / "o.wav"), **(extra or {})},
