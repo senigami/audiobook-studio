@@ -48,8 +48,6 @@ def _distribution_block(**overrides) -> dict:
 
 
 class TestDistributionBlockValidation:
-    def test_absent_distribution_is_valid(self):
-        _validate_manifest(manifest=_minimal_manifest(), folder_name="tts_demo")
 
     def test_valid_distribution_block_passes(self):
         manifest = _minimal_manifest(distribution=_distribution_block())

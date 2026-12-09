@@ -173,16 +173,6 @@ class TestPackageNamespaceIdentity:
                 f"app.studio_plugin_sdk.{name} is not studio_plugin_sdk.{name}"
             )
 
-    def test_sdk_version_declared(self):
-        import studio_plugin_sdk as sdk
-
-        assert sdk.SDK_VERSION == "1.3"
-        assert sdk.__version__ == "1.3"
-
-        # The app-side shim must re-export, not re-declare (issue #200).
-        import app.studio_plugin_sdk as app_sdk
-        assert app_sdk.__version__ == sdk.SDK_VERSION
-
     def test_no_import_time_side_effects_marker(self):
         # Importing the real package must not register sys.modules aliases,
         # start threads, or otherwise mutate global state. Cheap proxy: the

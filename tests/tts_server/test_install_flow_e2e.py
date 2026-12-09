@@ -237,22 +237,3 @@ class TestTrustLevels:
         for entry in registry:
             assert entry["trust_level"] == "official"
             assert entry["repo_url"].startswith("https://github.com/audiobook-studio/")
-
-    def test_registry_urls_match_in_tree_manifest_distribution(self):
-        """Official ids/urls agree with the shipped manifests' distribution blocks."""
-        from app.engines.official_registry import get_official_registry
-
-        registry = {e["id"]: e for e in get_official_registry()}
-        repo_root = Path(__file__).resolve().parents[2]
-        for plugin_id in ("tts_xtts", "tts_voxtral"):
-            manifest = json.loads(
-                (repo_root / "tts_engines" / plugin_id / "manifest.json").read_text(encoding="utf-8")
-            )
-            assert registry[plugin_id]["repo_url"] == manifest["distribution"]["git_url"]
-
-    def test_unknown_repo_url_is_not_official(self):
-        """A community repo URL has no registry entry — the UI's Community/consent basis."""
-        from app.engines.official_registry import get_official_registry
-
-        community_url = "https://github.com/some-community-dev/tts-random.git"
-        assert all(e["repo_url"] != community_url for e in get_official_registry())

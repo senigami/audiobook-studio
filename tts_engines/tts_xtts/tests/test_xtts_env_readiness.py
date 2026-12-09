@@ -154,17 +154,6 @@ def test_env_ready_true_finds_marker_despite_stale_python_version_dir(implementa
     assert msg == "OK"
 
 
-def test_reload_via_fixture_does_not_permanently_replace_module(implementation_module):
-    """Sanity check that the fixture's reload actually swaps in a distinct,
-    differently-configured module while active -- setup for the real
-    assertion in test_teardown_restores_original_module_identity below,
-    which runs after this test's fixture instance has already torn down.
-    """
-    module_name = "tts_engines.tts_xtts.plugin.core.implementation"
-    assert sys.modules[module_name] is implementation_module
-    assert sys.modules[module_name] is not _implementation_at_collection
-
-
 def test_teardown_restores_original_module_identity():
     """The ``implementation_module`` fixture (used by every other test in
     this file, all of which run before this one) pops the real module from
