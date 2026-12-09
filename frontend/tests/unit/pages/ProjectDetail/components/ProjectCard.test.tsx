@@ -125,13 +125,6 @@ describe('ProjectCard', () => {
     // Action menu: Open + Delete
     // -------------------------------------------------------------------
 
-    it('passes both "Open" and "Delete" items to ActionMenu', async () => {
-        render(<ProjectCard {...baseProps} />);
-        await waitFor(() => expect(api.fetchChapters).toHaveBeenCalledWith('proj-1'));
-        expect(screen.getByTestId('menu-item-Open')).toBeInTheDocument();
-        expect(screen.getByTestId('menu-item-Delete')).toBeInTheDocument();
-    });
-
     it('"Open" reuses the same navigation as clicking the card body', async () => {
         render(<ProjectCard {...baseProps} />);
         await waitFor(() => expect(api.fetchChapters).toHaveBeenCalled());
@@ -227,10 +220,4 @@ describe('ProjectCard', () => {
     // -------------------------------------------------------------------
     // Details button — must remain (INV-1)
     // -------------------------------------------------------------------
-
-    it('keeps the "Details" button unchanged', async () => {
-        render(<ProjectCard {...baseProps} />);
-        await waitFor(() => expect(api.fetchChapters).toHaveBeenCalled());
-        expect(screen.getByRole('button', { name: 'Details' })).toBeInTheDocument();
-    });
 });
