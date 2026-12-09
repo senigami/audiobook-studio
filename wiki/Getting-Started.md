@@ -11,7 +11,7 @@ If you are new to the project, start with the current Studio 2.0 release line or
 - **Python 3.11+**
 - **Node.js 18+**
 - **FFmpeg**
-- macOS, Linux, or Windows
+- macOS, Linux, or Windows (XTTS needs Apple Silicon on a Mac; an Intel Mac can run Studio but not XTTS)
 - NVIDIA GPU recommended for faster local synthesis
 
 ## Recommended Setup
