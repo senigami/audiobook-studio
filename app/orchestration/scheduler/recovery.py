@@ -72,6 +72,10 @@ def load_recoverable_task_contexts() -> list[TaskContext]:
 
             job_id = job.get("id") or job.get("job_id")
             task_type = job.get("type") or job.get("task_type", "synthesis")
+            # The queue row stores no task type. A project-level row with no
+            # chapter is the book assembly; every synthesis row has a chapter.
+            if task_type == "synthesis" and job.get("project_id") and not job.get("chapter_id"):
+                task_type = "assembly"
 
             if not job_id:
                 continue
@@ -105,3 +109,10 @@ def load_recoverable_task_contexts() -> list[TaskContext]:
         logger.info("Recovered %d task(s) from previous session.", len(contexts))
 
     return contexts
+
+
+def write_queue_failure(job_id: str, message: str) -> None:
+    """Record a terminal failure on a queue row that has no live job object."""
+    from app.db.queue import update_queue_item  # noqa: PLC0415
+
+    update_queue_item(job_id, "failed", error=message, chapter_scoped=False)

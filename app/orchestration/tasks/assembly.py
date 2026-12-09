@@ -6,15 +6,57 @@ after all synthesis batches for a chapter have completed.
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
 from pathlib import Path
 from typing import List
 
+from app.utils.pathing import secure_join_flat
+
 from .base import StudioTask, TaskContext, TaskResult
 
 logger = logging.getLogger(__name__)
+
+_MARKER_PREFIX = ".assembly-"
+INTERRUPTED_MESSAGE = "Audiobook assembly was interrupted when the app stopped. Start it again to rebuild."
+
+
+def _marker_path(m4b_dir: Path, task_id: str) -> Path:
+    return secure_join_flat(m4b_dir, f"{_MARKER_PREFIX}{task_id}.json")
+
+
+def cleanup_interrupted_assembly(project_id: str, task_id: str) -> None:
+    """Remove what an assembly that died with the app left in its project's m4b dir.
+
+    The run records the file names it is about to write in a marker next to
+    them; names are re-joined through secure_join_flat so a tampered marker
+    cannot point outside the directory.
+    """
+    from app.core.config import get_project_m4b_dir  # noqa: PLC0415
+    from app.engines.audiobook_utils import PARTIAL_SUFFIX  # noqa: PLC0415
+
+    try:
+        m4b_dir = get_project_m4b_dir(project_id)
+    except ValueError:
+        return
+    if not m4b_dir.is_dir():
+        return
+    names: list[str] = []
+    try:
+        marker = _marker_path(m4b_dir, task_id)
+        if marker.exists():
+            names = [n for n in json.loads(marker.read_text(encoding="utf-8")).get("files", []) if isinstance(n, str)]
+            names.append(marker.name)
+    except (ValueError, OSError):
+        logger.warning("Unreadable assembly marker for task %s", task_id, exc_info=True)
+    names.extend(p.name for p in m4b_dir.glob(f"*{PARTIAL_SUFFIX}"))
+    for name in names:
+        try:
+            secure_join_flat(m4b_dir, name).unlink(missing_ok=True)
+        except (ValueError, OSError):
+            logger.warning("Could not remove %s left by interrupted assembly %s", name, task_id, exc_info=True)
 
 
 class AssemblyTask(StudioTask):
@@ -166,6 +208,7 @@ class AssemblyTask(StudioTask):
         try:
             if self.is_audiobook:
                 from app.engines.audiobook_utils import assemble_audiobook  # noqa: PLC0415
+                self._write_marker()
                 input_folder = self.output_path.parent
                 rc = assemble_audiobook(
                     input_folder=input_folder,
@@ -208,6 +251,7 @@ class AssemblyTask(StudioTask):
         finally:
             with self._state_lock:
                 self._running = False
+            self._remove_marker()
 
     def on_cancel(self) -> None:
         """Flag the run to stop; remove output now only if no run is in flight.
@@ -221,6 +265,29 @@ class AssemblyTask(StudioTask):
             idle = not self._running
         if idle:
             self._remove_partial_output()
+
+    def _write_marker(self) -> None:
+        """Record the files this run may leave behind, for recovery after a crash."""
+        from app.engines.audiobook_utils import _cached_m4a_path  # noqa: PLC0415
+
+        folder = self.output_path.parent
+        files = [self.output_path.name]
+        if self.cover_path:
+            files.append(self.output_path.with_suffix(self.cover_path.suffix).name)
+        for chapter in self.chapters or []:
+            cache = _cached_m4a_path(folder, Path(chapter["filename"]))
+            if not cache.exists():
+                files.append(cache.name)
+        try:
+            _marker_path(folder, self.task_id).write_text(json.dumps({"files": files}), encoding="utf-8")
+        except (ValueError, OSError):
+            logger.warning("AssemblyTask %s could not write its recovery marker", self.task_id, exc_info=True)
+
+    def _remove_marker(self) -> None:
+        try:
+            _marker_path(self.output_path.parent, self.task_id).unlink(missing_ok=True)
+        except (ValueError, OSError):
+            logger.warning("AssemblyTask %s could not remove its recovery marker", self.task_id, exc_info=True)
 
     def _remove_partial_output(self) -> None:
         paths = [self.output_path]

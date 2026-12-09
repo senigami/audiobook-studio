@@ -13,6 +13,8 @@ from app.core.config import AUDIOBOOK_BITRATE
 
 logger = logging.getLogger(__name__)
 
+PARTIAL_SUFFIX = ".part"
+
 
 def assemble_audiobook(
     input_folder: Path,
@@ -87,20 +89,14 @@ def assemble_audiobook(
                     return 1
 
                 m4a_path = _cached_m4a_path(input_folder, file_path)
-                needs_encode = True
-
-                if m4a_path.exists():
-                    try:
-                        source_mtime = file_path.stat().st_mtime
-                        m4a_mtime = m4a_path.stat().st_mtime
-                        if m4a_mtime >= source_mtime:
-                            needs_encode = False
-                    except OSError:
-                        logger.debug("Could not compare timestamps for cached audiobook segment %s", m4a_path, exc_info=True)
+                needs_encode = not _cache_is_complete(m4a_path, file_path, get_audio_duration)
 
                 if needs_encode:
                     on_output(f"Pre-encoding {f} to AAC...\n")
                     encoded_this_run.append(m4a_path)
+                    # Encode under a temporary name so an interrupted or failed
+                    # encode can never be mistaken for a finished cache file.
+                    part_path = m4a_path.with_name(m4a_path.name + PARTIAL_SUFFIX)
                     encode_cmd = [
                         "ffmpeg",
                         "-y",
@@ -113,10 +109,18 @@ def assemble_audiobook(
                         "-ac",
                         "1",
                         "-vn",
-                        str(m4a_path),
+                        "-f",
+                        "ipod",
+                        str(part_path),
                     ]
-                    encode_rc = run_cmd_stream(encode_cmd, on_output, cancel_check)
+                    try:
+                        encode_rc = run_cmd_stream(encode_cmd, on_output, cancel_check)
+                        if encode_rc == 0 and part_path.exists():
+                            os.replace(part_path, m4a_path)
+                    finally:
+                        part_path.unlink(missing_ok=True)
                     if encode_rc != 0:
+                        m4a_path.unlink(missing_ok=True)
                         on_output(f"Failed to encode {f}\n")
                         return encode_rc
 
@@ -199,6 +203,21 @@ def assemble_audiobook(
             list_file.unlink()
         if metadata_file.exists():
             metadata_file.unlink()
+
+
+def _cache_is_complete(m4a_path: Path, source_path: Path, get_duration: Callable[[Path], float]) -> bool:
+    """A cache file is reusable only if it is newer than its source and as long as it."""
+    try:
+        if not m4a_path.exists() or m4a_path.stat().st_mtime < source_path.stat().st_mtime:
+            return False
+    except OSError:
+        logger.debug("Could not compare timestamps for cached audiobook segment %s", m4a_path, exc_info=True)
+        return False
+    source_len = get_duration(source_path)
+    cache_len = get_duration(m4a_path)
+    if cache_len <= 0 or source_len <= 0:
+        return False
+    return abs(source_len - cache_len) <= max(0.25, 0.01 * source_len)
 
 
 def _create_temp_manifest(prefix: str, suffix: str) -> Path:

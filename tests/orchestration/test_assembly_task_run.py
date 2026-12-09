@@ -203,3 +203,100 @@ def test_on_cancel_before_run_removes_output_and_run_reports_cancelled(tmp_path)
 
     assert not out.exists()
     assert task.run().status == "cancelled"
+
+
+@needs_ffmpeg
+def test_stale_short_cache_newer_than_source_is_reencoded(tmp_path):
+    import os
+
+    from app.engines.audiobook_utils import assemble_audiobook
+
+    chapter = tmp_path / "chapters" / "c1" / "chapter.wav"
+    _tone(chapter, 440, seconds=3.0)
+    m4b_dir = tmp_path / "m4b"
+    m4b_dir.mkdir()
+    stale = m4b_dir / "c1_chapter.m4a"
+    _tone(stale.with_suffix(".tmp.wav"), 440, seconds=0.5)
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(stale.with_suffix(".tmp.wav")), "-c:a", "aac", "-f", "ipod", str(stale)],
+        check=True,
+        timeout=30,
+    )
+    stale.with_suffix(".tmp.wav").unlink()
+    future = chapter.stat().st_mtime + 100
+    os.utime(stale, (future, future))
+    out = m4b_dir / "book.m4b"
+
+    rc = assemble_audiobook(
+        m4b_dir, "Book", out, lambda _l: None, lambda: False,
+        chapters=[{"filename": str(chapter), "title": "One"}],
+    )
+
+    assert rc == 0
+    duration = float(_probe(out)["streams"][0]["duration"])
+    assert duration > 2.8
+
+
+def test_failed_encode_leaves_no_cache_file(tmp_path):
+    from app.engines.audiobook_utils import assemble_audiobook
+
+    chapter = tmp_path / "chapters" / "one.wav"
+    chapter.parent.mkdir()
+    chapter.write_bytes(b"RIFF")
+    m4b_dir = tmp_path / "m4b"
+    m4b_dir.mkdir()
+
+    def failing_encoder(cmd, on_output, cancel_check, env=None):
+        Path(cmd[-1]).write_bytes(b"truncated")
+        return 1
+
+    with patch("app.engines.proc_utils.run_cmd_stream", failing_encoder), \
+         patch("app.engines.audio_ops.get_audio_duration", return_value=3.0):
+        rc = assemble_audiobook(
+            m4b_dir, "Book", m4b_dir / "book.m4b", lambda _l: None, lambda: False,
+            chapters=[{"filename": str(chapter), "title": "One"}],
+        )
+
+    assert rc == 1
+    assert list(m4b_dir.iterdir()) == []
+
+
+def test_recovery_fails_interrupted_assembly_and_removes_partial_files(clean_db):
+    from app.db.queue import get_queue, upsert_queue_row
+    from app.orchestration.progress.service import get_progress_service
+    from app.orchestration.scheduler.recovery import load_recoverable_task_contexts
+    from app.orchestration.tasks.assembly import INTERRUPTED_MESSAGE
+
+    pid = create_project("Crash Book")
+    m4b_dir = get_project_m4b_dir(pid)
+    m4b_dir.mkdir(parents=True, exist_ok=True)
+    chapter = get_chapter_dir(pid, create_chapter(pid, "One")) / "chapter.wav"
+    chapter.parent.mkdir(parents=True, exist_ok=True)
+    chapter.write_bytes(b"RIFF")
+    out = m4b_dir / "Crash Book_x_2026.m4b"
+    task = AssemblyTask(
+        task_id="crashjob1", output_path=out, project_id=pid, is_audiobook=True, book_title="Crash Book",
+        cover_path=Path("cover.jpg"), chapters=[{"filename": str(chapter), "title": "One"}],
+    )
+    task._write_marker()
+    cache = next(p for p in m4b_dir.glob(".assembly-*.json"))
+    cache_name = json.loads(cache.read_text())["files"][-1]
+    out.write_bytes(b"half a book")
+    (m4b_dir / "Crash Book_x_2026.jpg").write_bytes(b"cover")
+    (m4b_dir / cache_name).write_bytes(b"partial cache")
+    (m4b_dir / "other_chapter.m4a.part").write_bytes(b"partial")
+    keep = m4b_dir / "earlier-book.m4b"
+    keep.write_bytes(b"finished")
+    upsert_queue_row("crashjob1", project_id=pid, status="running", custom_title="Crash Book", engine="audiobook")
+
+    contexts = load_recoverable_task_contexts()
+    assert [c.task_type for c in contexts if c.task_id == "crashjob1"] == ["assembly"]
+    orchestrator = TaskOrchestrator(progress_service=get_progress_service(), voice_bridge=MagicMock())
+    with patch.object(TaskOrchestrator, "submit") as submit:
+        orchestrator.recover(contexts=contexts)
+
+    submit.assert_not_called()
+    row = next(r for r in get_queue() if r["id"] == "crashjob1")
+    assert row["status"] == "failed"
+    assert row["error"] == INTERRUPTED_MESSAGE
+    assert sorted(p.name for p in m4b_dir.iterdir()) == ["earlier-book.m4b"]
