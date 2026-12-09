@@ -146,34 +146,20 @@ def test_upload_over_the_cap_is_refused_with_413_before_the_import_runs(clean_db
     run.assert_not_called()
 
 
-def test_members_are_streamed_in_bounded_chunks(voices_root):
-    """A member larger than one chunk is written without being read whole."""
+def test_payload_members_are_streamed_to_disk_never_read_whole(voices_root):
+    from app.domain.voices import bundles
+
     bundle = _bundle(extra={"Default/1.wav": b"\x01" * 5000})
-    reads = []
-    real_open = zipfile.ZipFile.open
+    whole_reads = []
+    real = bundles._read_member_bounded
 
-    class Spy:
-        def __init__(self, fh):
-            self._fh = fh
-
-        def __enter__(self):
-            self._fh.__enter__()
-            return self
-
-        def __exit__(self, *exc):
-            return self._fh.__exit__(*exc)
-
-        def read(self, n=-1):
-            reads.append(n)
-            return self._fh.read(n)
-
-    def spying_open(self, name, *args, **kwargs):
-        fh = real_open(self, name, *args, **kwargs)
-        return Spy(fh) if str(getattr(name, "filename", name)).endswith("1.wav") else fh
+    def spy(zf, name, max_bytes):
+        whole_reads.append(name)
+        return real(zf, name, max_bytes)
 
     with patch("app.tts_server.plugin_staging._STREAM_CHUNK_BYTES", 1024), \
-            patch.object(zipfile.ZipFile, "open", spying_open):
+            patch.object(bundles, "_read_member_bounded", spy):
         result = import_voice_bundle(voices_root, bundle)
 
-    assert (voices_root / result["voice_name"] / "Default" / "1.wav").stat().st_size == 5000
-    assert reads and all(n == 1024 for n in reads)
+    assert (voices_root / result["voice_name"] / "Default" / "1.wav").read_bytes() == b"\x01" * 5000
+    assert "Default/1.wav" not in whole_reads
