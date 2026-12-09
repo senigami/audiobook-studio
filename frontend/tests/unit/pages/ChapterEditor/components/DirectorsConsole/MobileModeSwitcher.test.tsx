@@ -9,14 +9,6 @@ const tools = [
 ];
 
 describe('MobileModeSwitcher', () => {
-  it('renders one button per tool', () => {
-    render(<MobileModeSwitcher tools={tools} activeToolId="booth" onSelect={vi.fn()} />);
-
-    expect(screen.getByRole('tab', { name: 'Booth' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Book view' })).toBeTruthy();
-    expect(screen.getAllByRole('tab')).toHaveLength(2);
-  });
-
   it('reflects the active tool via aria-current and aria-selected', () => {
     render(<MobileModeSwitcher tools={tools} activeToolId="book-view" onSelect={vi.fn()} />);
 

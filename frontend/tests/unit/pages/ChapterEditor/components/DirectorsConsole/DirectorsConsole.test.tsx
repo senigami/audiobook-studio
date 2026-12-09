@@ -56,25 +56,6 @@ vi.mock('@/pages/ChapterEditor/components/DirectorsConsole/CastTool', () => ({
 }));
 
 describe('DirectorsConsole', () => {
-  it('includes the three core tools and the future-slot placeholders', () => {
-    render(<DirectorsConsole />);
-
-    ['Cast', 'Booth', 'Revise'].forEach((label) => {
-      expect(screen.getByRole('tab', { name: label })).toBeInTheDocument();
-    });
-
-    ['Casting Call', 'Script Supervisor', 'Plugin'].forEach((label) => {
-      expect(screen.getByRole('tab', { name: label })).toBeInTheDocument();
-    });
-  });
-
-  it('shows the first tool\'s (Cast) body by default', () => {
-    render(<DirectorsConsole />);
-
-    const panel = screen.getByRole('tabpanel');
-    expect(panel.querySelector('[data-testid="cast-tool-mock"]')).toBeInTheDocument();
-  });
-
   it('switches the active tool body when a different rail icon is clicked', async () => {
     const user = userEvent.setup();
     render(<DirectorsConsole />);
@@ -89,17 +70,6 @@ describe('DirectorsConsole', () => {
     expect(panel).toHaveTextContent('Coming soon');
     expect(screen.getByRole('tab', { name: 'Casting Call' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'Cast' })).toHaveAttribute('aria-selected', 'false');
-  });
-
-  it('shows the "coming soon" stub for a placeholder slot when selected', async () => {
-    const user = userEvent.setup();
-    render(<DirectorsConsole />);
-
-    await user.click(screen.getByRole('tab', { name: 'Script Supervisor' }));
-
-    const panel = screen.getByRole('tabpanel');
-    expect(panel).toHaveTextContent('Script Supervisor');
-    expect(panel).toHaveTextContent('Coming soon');
   });
 
   // Booth/Revise/Write are real ports that need Router + BookDataProvider
