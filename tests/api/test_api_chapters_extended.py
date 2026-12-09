@@ -6,6 +6,18 @@ import io
 
 client = TestClient(app)
 
+def _walk_routes(routes):
+    # Newer FastAPI nests includes in _IncludedRouter; its effective children carry full paths.
+    for route in routes:
+        children = getattr(route, "routes", None)
+        if children is None and hasattr(route, "effective_candidates"):
+            children = route.effective_candidates()
+        if children is None:
+            yield route
+        else:
+            yield from _walk_routes(children)
+
+
 def test_create_chapter_with_file():
     pid = create_project("File Project")
     file_content = b"Chapter text from file"
@@ -30,9 +42,9 @@ def test_cancel_chapter_generation():
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "cancelled_count": 1}
     assert sum(
-        route.path == "/api/chapters/{chapter_id}/cancel"
+        getattr(route, "path", None) == "/api/chapters/{chapter_id}/cancel"
         and "POST" in (getattr(route, "methods", None) or ())
-        for route in app.routes
+        for route in _walk_routes(app.routes)
     ) == 1
 
 def test_sync_segments():
