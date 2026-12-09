@@ -2048,6 +2048,7 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                             started_at=timing["render_started_at"],
                         )
 
+                setattr(task, "_output_sink", self._relay_output_wrapper(task))
                 result = task.run()
                 if result.status == "failed":
                     engine_id = getattr(j, "engine", "unknown")

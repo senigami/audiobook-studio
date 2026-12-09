@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections import deque
 import threading
 import time
 from pathlib import Path
@@ -21,6 +22,24 @@ logger = logging.getLogger(__name__)
 
 _MARKER_PREFIX = ".assembly-"
 INTERRUPTED_MESSAGE = "Audiobook assembly was interrupted when the app stopped. Start it again to rebuild."
+
+
+_project_locks: dict[str, threading.Lock] = {}
+_project_locks_guard = threading.Lock()
+
+
+def _project_lock(folder: Path) -> threading.Lock:
+    with _project_locks_guard:
+        return _project_locks.setdefault(str(folder), threading.Lock())
+
+
+def _last_error_line(lines, output_dir: Path) -> str:
+    """The last ffmpeg line that reads like an error, without local directory names."""
+    keywords = ("error", "invalid", "no such", "failed", "could not", "missing", "unable")
+    candidates = [ln for ln in lines if any(k in ln.lower() for k in keywords)]
+    if not candidates:
+        return ""
+    return candidates[-1].replace(str(output_dir) + "/", "")[:300]
 
 
 def _marker_path(m4b_dir: Path, task_id: str) -> Path:
@@ -191,9 +210,15 @@ class AssemblyTask(StudioTask):
             )
             return TaskResult(status="failed", message="Assembly output path is invalid.")
 
+        recent_lines: deque[str] = deque(maxlen=20)
+        sink = getattr(self, "_output_sink", None)
+
         def on_output(line: str) -> None:
             if line.strip():
                 logger.debug("[assembly] %s", line.strip())
+                recent_lines.append(line.strip())
+                if callable(sink):
+                    sink(line)
 
         def cancel_check() -> bool:
             return self._cancelled
@@ -205,6 +230,23 @@ class AssemblyTask(StudioTask):
             self._remove_partial_output()
             return TaskResult(status="cancelled", message="Assembly cancelled.")
 
+        # One assembly per project at a time: runs share cache file names, and
+        # a cancelled run must not delete a cache another run is reading.
+        project_lock = _project_lock(self.output_path.parent)
+        while not project_lock.acquire(timeout=0.2):
+            if self._cancelled:
+                break
+        else:
+            try:
+                return self._run_locked(on_output, cancel_check, recent_lines)
+            finally:
+                project_lock.release()
+        with self._state_lock:
+            self._running = False
+        self._remove_partial_output()
+        return TaskResult(status="cancelled", message="Assembly cancelled.")
+
+    def _run_locked(self, on_output, cancel_check, recent_lines) -> TaskResult:
         try:
             if self.is_audiobook:
                 from app.engines.audiobook_utils import assemble_audiobook  # noqa: PLC0415
@@ -238,14 +280,16 @@ class AssemblyTask(StudioTask):
             if rc == 0 and self.output_path.exists():
                 return TaskResult(status="completed")
 
+            self._remove_partial_output()
+            reason = _last_error_line(recent_lines, self.output_path.parent)
             return TaskResult(
                 status="failed",
-                message=f"Assembly failed with exit code {rc}",
+                message=f"Assembly failed with exit code {rc}" + (f": {reason}" if reason else ""),
             )
         except Exception as exc:
             logger.exception("AssemblyTask %s failed", self.task_id)
+            self._remove_partial_output()
             if self._cancelled:
-                self._remove_partial_output()
                 return TaskResult(status="cancelled", message="Assembly cancelled.")
             return TaskResult(status="failed", message=str(exc))
         finally:

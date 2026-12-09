@@ -49,7 +49,7 @@ def test_incremental_assembly_skips_encoding(tmp_path):
         assert "ffmpeg" in concat_cmd
         assert "-f" in concat_cmd and "concat" in concat_cmd
         assert "-c:a" in concat_cmd and "copy" in concat_cmd
-        assert str(output_m4b) in concat_cmd
+        assert str(output_m4b) + ".part" in concat_cmd
         assert any(str(arg).endswith(".list.txt") for arg in concat_cmd)
 
 def test_incremental_assembly_performs_encoding_when_missing(tmp_path):
