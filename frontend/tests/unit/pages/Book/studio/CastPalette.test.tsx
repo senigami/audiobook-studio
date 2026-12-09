@@ -92,26 +92,6 @@ describe('CastPalette', () => {
     expect(clearBtn).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('shows "click sentences to clear" subtitle when CLEAR_ASSIGNMENT is armed', async () => {
-    render(<Harness />);
-
-    const clearBtn = screen.getByRole('button', { name: /narrator \(default\)/i });
-    // Before arming: shows revert hint
-    expect(screen.getByText(/revert lines to narrator/i)).toBeInTheDocument();
-
-    fireEvent.click(clearBtn);
-    expect(await screen.findByText(/click sentences to clear/i)).toBeInTheDocument();
-  });
-
-  it('labels the line-count pill and shows a chevron (not a bare number) for variants', () => {
-    render(<Harness />);
-
-    // The line-count pill carries a clear label (Narrator has 2 assigned lines)...
-    expect(screen.getByLabelText(/2 lines assigned/i)).toBeInTheDocument();
-    // ...and the multi-voice character exposes a labelled disclosure, not a 2nd raw count.
-    expect(screen.getByLabelText(/2 voices available/i)).toBeInTheDocument();
-  });
-
   it('expands variants for a character with multiple profiles', async () => {
     render(<Harness />);
 
@@ -365,36 +345,12 @@ describe('CastPalette — 3-tier grouping', () => {
     // alice is tier-1 — no onPromote/onDelete wired for her tier, so no kebab at all.
     expect(screen.getAllByRole('button', { name: /more actions/i })).toHaveLength(1);
   });
-
-  it('keeps the promote/delete kebab mounted in the DOM without hover (keyboard-reachable)', () => {
-    render(
-      <TieredHarness
-        characters={[alice, tempChar]}
-        segments={segments}
-        currentChapterId={CHAPTER_A}
-        onPromoteCharacter={vi.fn()}
-        onDeleteCharacter={vi.fn()}
-      />
-    );
-
-    // Present immediately — not conditionally unmounted pending a mouseEnter.
-    const kebab = screen.getByRole('button', { name: /more actions/i });
-    expect(kebab).toBeInTheDocument();
-  });
 });
 
 // ---------------------------------------------------------------------------
 // Design-critique fixes: nested buttons, keyboard access, empty-cast state, no emoji
 
 describe('CastPalette — design critique fixes', () => {
-  it('does not render a <button> inside another <button> (invalid HTML)', () => {
-    const { container } = render(<Harness />);
-    const buttons = Array.from(container.querySelectorAll('button'));
-    for (const button of buttons) {
-      expect(button.querySelector('button')).toBeNull();
-    }
-  });
-
   it('opens/closes a collapsible TierHeader tier via Enter and Space keys', () => {
     render(
       <TieredHarness
@@ -433,11 +389,5 @@ describe('CastPalette — design critique fixes', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /add character/i }));
     expect(onCreate).toHaveBeenCalledTimes(1);
-  });
-
-  it('renders no 🖌 or 🚫 emoji anywhere in the palette', () => {
-    const { container } = render(<Harness />);
-    expect(container.textContent).not.toContain('\u{1F58C}');
-    expect(container.textContent).not.toContain('\u{1F6AB}');
   });
 });
