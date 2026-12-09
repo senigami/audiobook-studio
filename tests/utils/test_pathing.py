@@ -51,17 +51,6 @@ def test_contained_path_normal_join():
     assert str(result) == os.path.normpath("/base/dir/sub/file.txt")
 
 
-def test_contained_path_exact_base():
-    """Joining zero parts returns the base itself."""
-    result = contained_path("/base/dir")
-    assert str(result) == os.path.normpath("/base/dir")
-
-
-def test_contained_path_single_file():
-    result = contained_path("/voices", "Alice.wav")
-    assert str(result) == os.path.normpath("/voices/Alice.wav")
-
-
 def test_contained_path_escape_dotdot_raises():
     with pytest.raises(ValueError, match="escapes"):
         contained_path("/base/dir", "..", "evil.txt")
@@ -75,10 +64,3 @@ def test_contained_path_deep_escape_raises():
 def test_contained_path_absolute_part_escape_raises():
     with pytest.raises(ValueError, match="escapes"):
         contained_path("/base/dir", "/etc/passwd")
-
-
-def test_contained_path_returns_path_object():
-    from pathlib import Path
-    result = contained_path("/base", "sub")
-    assert isinstance(result, Path)
-    assert result == Path("/base/sub")

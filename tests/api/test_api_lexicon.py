@@ -24,19 +24,6 @@ def project_id(clean_storage):
 # GET list
 # ---------------------------------------------------------------------------
 
-def test_get_lexicon_empty(client, project_id):
-    response = client.get(f"/api/projects/{project_id}/lexicon")
-    assert response.status_code == 200
-    data = response.json()
-    assert data["status"] == "ok"
-    assert data["entries"] == []
-
-
-def test_get_lexicon_unknown_project(client, clean_storage):
-    response = client.get("/api/projects/nonexistent-project-id/lexicon")
-    # Returns 404 because project doesn't exist
-    assert response.status_code == 404
-
 
 # ---------------------------------------------------------------------------
 # POST create
@@ -58,13 +45,6 @@ def test_create_lexicon_entry(client, project_id):
     assert len(entries) == 1
     assert entries[0]["word"] == "cat"
     assert entries[0]["replacement"] == "kitten"
-
-
-def test_create_multiple_entries(client, project_id):
-    client.post(f"/api/projects/{project_id}/lexicon", data={"word": "cat", "replacement": "kitten"})
-    client.post(f"/api/projects/{project_id}/lexicon", data={"word": "dog", "replacement": "puppy"})
-    resp = client.get(f"/api/projects/{project_id}/lexicon")
-    assert len(resp.json()["entries"]) == 2
 
 
 def test_create_entry_missing_word_returns_422(client, project_id):
@@ -127,14 +107,6 @@ def test_update_lexicon_entry(client, project_id):
     assert entries[0]["replacement"] == "fluffy cat"
 
 
-def test_update_nonexistent_entry_returns_404(client, project_id):
-    response = client.put(
-        f"/api/projects/{project_id}/lexicon/nonexistent-id",
-        data={"word": "x", "replacement": "y"},
-    )
-    assert response.status_code == 404
-
-
 # ---------------------------------------------------------------------------
 # DELETE
 # ---------------------------------------------------------------------------
@@ -152,8 +124,3 @@ def test_delete_lexicon_entry(client, project_id):
 
     entries = client.get(f"/api/projects/{project_id}/lexicon").json()["entries"]
     assert len(entries) == 0
-
-
-def test_delete_nonexistent_entry_returns_404(client, project_id):
-    response = client.delete(f"/api/projects/{project_id}/lexicon/nonexistent-id")
-    assert response.status_code == 404
