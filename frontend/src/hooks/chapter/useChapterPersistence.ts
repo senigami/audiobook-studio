@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { api } from '@/api';
 import type { ChapterEditorState } from '@/hooks/chapter/useChapterEditorState';
 
@@ -14,6 +14,11 @@ export const useChapterPersistence = (
     setCharacters
   } = state;
 
+  // A save that resolves after an in-place switch to another chapter must not
+  // touch the new chapter's state.
+  const activeChapterIdRef = useRef(chapterId);
+  useEffect(() => { activeChapterIdRef.current = chapterId; }, [chapterId]);
+
   const handleSave = useCallback(async (manualTitle?: string, manualText?: string) => {
     if (!chapter) return false;
     const finalTitle = manualTitle !== undefined ? manualTitle : title;
@@ -23,6 +28,7 @@ export const useChapterPersistence = (
     setSaving(true);
     try {
       const result = await api.updateChapter(chapterId, { title: finalTitle, text_content: finalText });
+      if (activeChapterIdRef.current !== chapterId) return true;
       if (result.chapter) setChapter(result.chapter);
       markLoadedValues?.(chapterId, finalTitle, finalText);
       if (finalText !== chapter.text_content) {
@@ -30,6 +36,7 @@ export const useChapterPersistence = (
             api.fetchSegments(chapterId),
             api.fetchScriptView(chapterId).catch(() => null)
           ]);
+          if (activeChapterIdRef.current !== chapterId) return true;
           setSegments(updatedSegs);
           if (updatedScript) setScriptViewData(updatedScript);
           runAnalysis(finalText);

@@ -87,6 +87,41 @@ describe('chapter editor chapter switching', () => {
     expect(result.current.state.text).toBe('B body');
   });
 
+  it('ignores a chapter A save that resolves after the switch to chapter B', async () => {
+    (api.fetchChapter as any).mockImplementation(async (id: string) => (
+      id === 'A' ? chapterFixture('A', 'Ch 1') : chapterFixture('B', 'Ch 2')
+    ));
+    let resolveSave: () => void = () => {};
+    (api.updateChapter as any).mockImplementationOnce((id: string, body: any) => new Promise((resolve) => {
+      resolveSave = () => resolve({ chapter: chapterFixture(id, body.title, body.text_content) });
+    }));
+
+    const { result, rerender } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    await waitFor(() => expect(result.current.state.title).toBe('Ch 1'));
+
+    act(() => { result.current.state.setTitle('Prologue'); });
+    let savePromise: Promise<boolean> = Promise.resolve(true);
+    act(() => { savePromise = result.current.handleSave('Prologue', 'A edited body'); });
+
+    rerender({ chapterId: 'B' });
+    await waitFor(() => expect(result.current.state.chapter?.id).toBe('B'));
+
+    const segmentFetchesBeforeSave = (api.fetchSegments as any).mock.calls.length;
+    await act(async () => { resolveSave(); await savePromise; });
+    expect(result.current.state.chapter?.id).toBe('B');
+    expect(api.fetchSegments).toHaveBeenCalledTimes(segmentFetchesBeforeSave);
+
+    (api.updateChapter as any).mockClear();
+    (api.updateChapter as any).mockResolvedValue({ chapter: null });
+    act(() => { result.current.state.setTitle('Renamed B'); });
+    // What the edit-tab autosave does after the title edit.
+    await act(async () => {
+      await result.current.handleSave(result.current.state.title, result.current.state.chapter?.text_content);
+    });
+    expect(api.updateChapter).toHaveBeenCalledTimes(1);
+    expect(api.updateChapter).toHaveBeenCalledWith('B', { title: 'Renamed B', text_content: 'B body' });
+  });
+
   it('applies a later server change after a save instead of treating the saved edit as unsaved', async () => {
     (api.fetchChapter as any).mockResolvedValueOnce(chapterFixture('A', 'Ch 1'));
     (api.updateChapter as any).mockResolvedValue({ chapter: chapterFixture('A', 'Mine') });
