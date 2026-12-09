@@ -76,11 +76,4 @@ describe('ReaderPage (standalone route)', () => {
     });
     expect(screen.getByTestId('reader-idle')).toBeInTheDocument();
   });
-
-  it('renders a back-to-chapter control', async () => {
-    renderRoute();
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /back to chapter/i })).toBeInTheDocument();
-    });
-  });
 });

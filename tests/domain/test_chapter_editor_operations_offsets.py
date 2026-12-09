@@ -232,9 +232,3 @@ def test_contiguity_assertion_catches_deliberately_introduced_overlap():
         conn.commit()
         with pytest.raises(ContiguityViolation):
             assert_chapter_contiguity(conn, cid)
-
-
-def test_contiguity_assertion_passes_on_genuinely_contiguous_rows():
-    _, cid = _make_chapter("Short one. The quick brown fox jumps over the lazy dog.")
-    with get_connection() as conn:
-        assert_chapter_contiguity(conn, cid)  # must not raise

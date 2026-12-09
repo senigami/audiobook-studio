@@ -30,7 +30,7 @@ def test_update_segment_profile_name(test_project):
     sid = segments[0]["id"]
 
     # 2. Update single segment with profile name
-    res = client.put(f"/api/segments/{sid}", data={
+    res = client.put(f"/api/segments/{sid}", json={
         "speaker_profile_name": "Sally - Happy"
     })
     assert res.status_code == 200
@@ -71,10 +71,10 @@ def test_clear_profile_name(test_project):
     # 1. Set a profile name first
     res = client.get(f"/api/chapters/{cid}/segments")
     sid = res.json()["segments"][0]["id"]
-    client.put(f"/api/segments/{sid}", data={"speaker_profile_name": "Stale Voice"})
+    client.put(f"/api/segments/{sid}", json={"speaker_profile_name": "Stale Voice"})
 
     # 2. Clear it
-    res = client.put(f"/api/segments/{sid}", data={"speaker_profile_name": ""})
+    res = client.put(f"/api/segments/{sid}", json={"speaker_profile_name": ""})
     assert res.status_code == 200
 
     # 3. Verify cleared

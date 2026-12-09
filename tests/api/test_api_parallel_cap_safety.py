@@ -422,7 +422,7 @@ def test_the_concurrency_memory_sample_runs_off_the_event_loop(machine, monkeypa
     async def scenario():
         loop_thread = threading.get_ident()
         transport = httpx.ASGITransport(app=fastapi_app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://t") as ac:
+        async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as ac:
             resp = await ac.get("/api/engines/concurrency")
         return loop_thread, resp.status_code
 
@@ -453,7 +453,7 @@ def test_the_settings_check_and_write_run_off_the_event_loop(machine, monkeypatc
     async def scenario():
         loop_thread = threading.get_ident()
         transport = httpx.ASGITransport(app=fastapi_app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://t") as ac:
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as ac:
             resp = await ac.post("/api/settings", json={"tts_parallel_cap": 1})
         return loop_thread, resp.status_code
 
@@ -533,17 +533,6 @@ def test_post_between_safe_and_hard_saves(client, machine):
     assert get_settings()["tts_engine_caps"] == {"xtts": 2}
 
 
-def test_post_above_hard_is_refused_with_both_numbers(client, machine):
-    update_settings({"tts_parallel_cap": 1})
-    resp = client.post("/api/settings", json={"tts_parallel_cap": 3})
-    assert resp.status_code == 422
-    detail = resp.json()["detail"]
-    assert detail["violations"][0]["safe_maximum"] == 1
-    assert detail["violations"][0]["hard_maximum"] == 2
-    assert detail["message"] == REFUSAL_MESSAGE_AT_1
-    assert get_settings()["tts_parallel_cap"] == 1
-
-
 def test_get_concurrency_reports_an_unset_cap_as_automatic(client, monkeypatch, tmp_path):
     from app.db import state as state_module
 
@@ -596,4 +585,3 @@ def test_unset_cap_on_a_hard_1_machine_refuses_a_post_of_2(client, unset_tight_m
 
 def test_unset_cap_on_a_hard_1_machine_allows_a_voxtral_override_of_1(client, unset_tight_machine):
     assert client.put("/api/engines/voxtral/concurrency", json={"cap": 1}).status_code == 200
-

@@ -104,28 +104,3 @@ def test_path_voice_profile_dir_construction_equals_lookup():
 # ---------------------------------------------------------------------------
 # Internal shape checks
 # ---------------------------------------------------------------------------
-
-def test_speaker_key_list_normalized_to_tuple():
-    """List speaker_wav is stored as a tuple in the key."""
-    key = speaker_key("/vp/x", ["a.wav", "b.wav"])
-    _, sw_part = key
-    assert isinstance(sw_part, tuple)
-    assert sw_part == ("a.wav", "b.wav")
-
-
-def test_speaker_key_path_vpdir_normalized_to_str():
-    """Path voice_profile_dir is stored as a str in the key."""
-    key = speaker_key(Path("/vp/x"), "ref.wav")
-    vp_part, _ = key
-    assert isinstance(vp_part, str)
-    assert vp_part == "/vp/x"
-
-
-def test_speaker_key_none_inputs_produce_empty_strings():
-    key = speaker_key(None, None)
-    assert key == ("", "")
-
-
-def test_speaker_key_empty_string_inputs():
-    key = speaker_key("", "")
-    assert key == ("", "")

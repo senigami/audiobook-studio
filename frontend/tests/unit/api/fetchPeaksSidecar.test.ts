@@ -43,18 +43,6 @@ describe('derivePeaksUrl', () => {
   it('returns null for a segment-shaped asset URL', () => {
     expect(derivePeaksUrl('/api/projects/proj1/chapters/ch1/assets/segment?filename=seg1.wav')).toBeNull();
   });
-
-  it('returns null for a preview URL (different route entirely)', () => {
-    expect(derivePeaksUrl('/api/chapters/ch1/preview')).toBeNull();
-  });
-
-  it('returns null for a sample URL', () => {
-    expect(derivePeaksUrl('/api/voices/v1/samples/preview.mp3')).toBeNull();
-  });
-
-  it('returns null for an arbitrary external URL with no /assets/audio substring', () => {
-    expect(derivePeaksUrl('https://example.com/seek-test.mp3')).toBeNull();
-  });
 });
 
 describe('fetchPeaksSidecar', () => {

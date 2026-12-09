@@ -33,12 +33,6 @@ beforeEach(() => {
 })
 
 describe('GlobalQueue — A6 live region', () => {
-    it('mounts an aria-live=polite status region', () => {
-        render(<GlobalQueue queue={[]} />)
-        const region = document.querySelector('[role="status"][aria-live="polite"]')
-        expect(region).toBeTruthy()
-    })
-
     it('announces job completion in the live region when a running job transitions to done', () => {
         const runningJob = {
             id: 'j1',

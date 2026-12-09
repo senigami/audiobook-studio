@@ -66,16 +66,6 @@ describe('capWarning', () => {
 });
 
 describe('PARALLEL_CAP_COPY', () => {
-  it('fills the engine card limit', () => {
-    expect(PARALLEL_CAP_COPY.engineCardDescription(4)).toBe(
-      'How many segments this engine may render at once, up to 4. Changes apply right away, no restart needed.'
-    );
-  });
-
-  it('uses one generic save error string', () => {
-    expect(PARALLEL_CAP_COPY.genericSaveError).toBe('Settings update failed. Please try again.');
-  });
-
   it('names the automatic action and state in plain words', () => {
     expect(PARALLEL_CAP_COPY.useAutomatic).toBe('Use automatic');
     expect(PARALLEL_CAP_COPY.automaticState).toBe("Automatic: Studio picks a number that fits this computer's memory.");

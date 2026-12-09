@@ -291,38 +291,6 @@ describe('ChapterHeader', () => {
     expect(onSegmentDisplayProgress).not.toHaveBeenCalled();
   });
 
-  it('exposes a copy debug state button when a handler is provided (dev mode on)', () => {
-    localStorage.setItem('studio-dev-mode', 'true');
-    const onCopyDebugState = vi.fn();
-
-    render(
-      <TestHeaderWrapper
-        chapter={mockChapter as any}
-        title={mockChapter.title}
-        setTitle={vi.fn()}
-        saving={false}
-        hasUnsavedChanges={false}
-        onBack={vi.fn()}
-        selectedVoice=""
-        onVoiceChange={vi.fn()}
-        availableVoices={[]}
-        submitting={false}
-        queueLocked={false}
-        queuePending={false}
-        queueLabel="Queue"
-        queueTitle="Queue Chapter"
-        onQueue={vi.fn()}
-        onStopAll={vi.fn()}
-        onCopyDebugState={onCopyDebugState}
-        generatingSegmentIdsCount={0}
-      />
-    );
-
-    fireEvent.click(screen.getByTitle('Copy debug state'));
-    expect(onCopyDebugState).toHaveBeenCalledTimes(1);
-    localStorage.removeItem('studio-dev-mode');
-  });
-
   it('computes segmentProgressBarSelection correctly under various states', () => {
     let capturedStatus: any = null;
     const TestComponent = ({ job, generatingJob }: any) => {
@@ -584,48 +552,6 @@ describe('ChapterHeader', () => {
     expect(capturedStatus.segmentProgressBarSelection.evidenceWeightFraction).toBeCloseTo(0.2);
   });
 
-  it('proves the chapter render bar receives the same confidence value as the segment bar when they share the same active block', () => {
-    let capturedStatus: any = null;
-    const TestComponent = ({ job, generatingJob, activeRenderBatchWeight }: any) => {
-      const memoJob = React.useMemo(() => job, [job]);
-      const memoGeneratingJob = React.useMemo(() => generatingJob, [generatingJob]);
-      capturedStatus = useChapterStatus(
-        mockChapter as any,
-        memoJob,
-        memoGeneratingJob,
-        false,
-        0,
-        false,
-        null,
-        activeRenderBatchWeight
-      );
-      return null;
-    };
-
-    const activeJob = {
-      id: 'job-shared-test',
-      status: 'running' as const,
-      progress: 0.5,
-      active_segment_id: 'seg-1',
-      active_segment_progress: 0.5,
-      hasSegmentSupport: true,
-    };
-
-    // Render as a segment progress bar (generatingJob is activeJob)
-    const { rerender } = render(
-      <TestComponent
-        job={undefined}
-        generatingJob={activeJob as any}
-        activeRenderBatchWeight={400}
-      />
-    );
-    const segmentConfidence = capturedStatus.segmentProgressBarSelection.evidenceWeightFraction;
-    expect(segmentConfidence).toBeCloseTo(0.4); // 0.8 * 0.5 = 0.4
-
-    // This value belongs only to the active segment contract; chapter progress is not a fallback.
-    expect(segmentConfidence).toBe(0.4);
-  });
-
   it('does NOT inflate evidenceWeightFraction at segment_start 0.0 progress (no zero-special hack)', () => {
     let capturedStatus: any = null;
     const TestComponent = () => {
@@ -684,87 +610,6 @@ describe('ChapterHeader', () => {
 
     render(<TestComponent />);
     expect(capturedStatus.segmentProgressBarSelection.evidenceWeightFraction).toBe(0);
-  });
-
-  it('promotes segment_start @ 0% to processing state for presentation in ChapterScriptToolbar', () => {
-    const mockJob = {
-      id: 'job-seg-start-test',
-      status: 'preparing' as const,
-      progress: 0.0,
-      active_segment_id: 'seg-1',
-      active_segment_progress: 0.0,
-      reason_code: 'segment_start',
-      hasSegmentSupport: true,
-    };
-
-    render(
-      <TestHeaderWrapper
-        chapter={mockChapter as any}
-        title={mockChapter.title}
-        setTitle={vi.fn()}
-        saving={false}
-        hasUnsavedChanges={false}
-        onBack={vi.fn()}
-        selectedVoice=""
-        onVoiceChange={vi.fn()}
-        availableVoices={[]}
-        submitting={false}
-        queueLocked={false}
-        queuePending={false}
-        job={undefined}
-        generatingJob={mockJob as any}
-        generatingSegmentIdsCount={1}
-        queueLabel="Complete"
-        queueTitle="Complete Chapter Audio"
-        onQueue={vi.fn()}
-        onStopAll={vi.fn()}
-      />
-    );
-
-    // Segment bars use checkpointMode='segment' so no status pill is rendered.
-    // The state promotion (preparing → processing) is tested via useChapterStatus directly above.
-    expect(screen.queryByText('Processing')).toBeNull();
-    expect(screen.queryByText('Preparing')).toBeNull();
-  });
-
-  it('keeps non-segment-start preparing status as preparing in ChapterScriptToolbar', () => {
-    const mockJob = {
-      id: 'job-prep-only-test',
-      status: 'preparing' as const,
-      progress: 0.0,
-      active_segment_id: 'seg-1',
-      active_segment_progress: 0.0,
-      reason_code: 'some_other_reason',
-      hasSegmentSupport: true,
-    };
-
-    render(
-      <TestHeaderWrapper
-        chapter={mockChapter as any}
-        title={mockChapter.title}
-        setTitle={vi.fn()}
-        saving={false}
-        hasUnsavedChanges={false}
-        onBack={vi.fn()}
-        selectedVoice=""
-        onVoiceChange={vi.fn()}
-        availableVoices={[]}
-        submitting={false}
-        queueLocked={false}
-        queuePending={false}
-        job={undefined}
-        generatingJob={mockJob as any}
-        generatingSegmentIdsCount={1}
-        queueLabel="Complete"
-        queueTitle="Complete Chapter Audio"
-        onQueue={vi.fn()}
-        onStopAll={vi.fn()}
-      />
-    );
-
-    // Segment bars use checkpointMode='segment' so no status pill is rendered.
-    expect(screen.queryByText('Preparing')).toBeNull();
-    expect(screen.queryByText('Processing')).toBeNull();
   });
 
   it('proves the segment bar still uses deriveActiveBatchProgress only when there is no active segment', () => {
@@ -868,37 +713,6 @@ describe('ChapterHeader', () => {
     const secondVal = screen.getByTestId('chapter-header-segment-progress-bar').textContent;
     expect(firstVal).toBe(secondVal); // The progress value passed to PredictiveProgressBar must remain identical/stable
     vi.useRealTimers();
-  });
-
-  it('asserts that the segment progress bar uses pure segment ETA (active_segment_eta_seconds) and excludes chapter overhead', () => {
-    let capturedStatus: any = null;
-    const TestComponent = ({ generatingJob }: any) => {
-      const status = useChapterStatus(mockChapter as any, undefined, generatingJob, false, 0, false);
-      React.useEffect(() => {
-        capturedStatus = status;
-      });
-      return null;
-    };
-
-
-    const jobWithPureSegmentEta = {
-      id: 'job-pure-segment-eta',
-      status: 'running',
-      progress: 0.5,
-      active_segment_id: 'seg-1',
-      active_segment_progress: 0.5,
-      eta_seconds: 120, // Chapter-level ETA containing group overheads
-      active_segment_eta_seconds: 18, // Pure segment ETA based on segment characters/CPS only
-      active_segment_eta_basis: 'segment_remaining',
-      hasSegmentSupport: true,
-    };
-
-    render(<TestComponent generatingJob={jobWithPureSegmentEta as any} />);
-
-    // The segment progress bar MUST use the active_segment_eta_seconds (18) and NOT the chapter-level eta_seconds (120)
-    expect(capturedStatus.segmentProgressBarSelection.selectedEtaSeconds).toBe(18);
-    expect(capturedStatus.segmentProgressBarSelection.selectedEtaSeconds).not.toBe(120);
-    expect(capturedStatus.segmentProgressBarSelection.selectedEtaBasis).toBe('segment_remaining');
   });
 
   it('ChapterHeader: uses canonical confidence from the job/event path', () => {

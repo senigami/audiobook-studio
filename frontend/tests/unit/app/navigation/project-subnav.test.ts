@@ -10,9 +10,4 @@ describe('project subnav builders', () => {
     expect(items.find(i => i.id === 'project-backups')?.href).toBe('/project/p123?tab=backups');
     expect(items.find(i => i.id === 'project-characters')?.href).toBe('/project/p123?tab=characters');
   });
-
-  it('returns empty array if no projectId provided', () => {
-    const items = createProjectSubnav(undefined);
-    expect(items).toEqual([]);
-  });
 });

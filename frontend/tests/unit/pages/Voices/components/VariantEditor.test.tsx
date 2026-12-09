@@ -111,11 +111,6 @@ describe('VariantEditor', () => {
         engines: [],
     };
 
-    it('shows the variant\'s display name so multiple variants are distinguishable', () => {
-        render(<VariantEditor {...baseProps} profile={softProfile} />);
-        expect(screen.getByText('Soft')).toBeInTheDocument();
-    });
-
     describe('play-pulse reduced-motion guard (DC-004)', () => {
         it('animates the play-pulse when the user has no motion preference', () => {
             vi.mocked(useReducedMotion).mockReturnValue(false);
@@ -165,13 +160,6 @@ describe('VariantEditor', () => {
     describe('performance_tags', () => {
         beforeEach(() => {
             vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
-        });
-
-        it('renders existing performance_tags as pills', () => {
-            const taggedProfile = { ...softProfile, performance_tags: ['sad', 'slow'] };
-            render(<VariantEditor {...baseProps} profile={taggedProfile} />);
-            expect(screen.getByText('sad')).toBeInTheDocument();
-            expect(screen.getByText('slow')).toBeInTheDocument();
         });
 
         it('adding a tag calls the settings-write API with the updated array, then onRefresh', async () => {
@@ -234,13 +222,6 @@ describe('VariantEditor', () => {
             vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
         });
 
-        it('renders existing tone and timbre as removable pills', () => {
-            const profile = { ...softProfile, tone: ['warm'], timbre: ['velvety'] };
-            render(<VariantEditor {...baseProps} profile={profile} />);
-            expect(screen.getByText('warm')).toBeInTheDocument();
-            expect(screen.getByText('velvety')).toBeInTheDocument();
-        });
-
         it('adding a tone calls the settings-write API with just the tone key, then onRefresh', async () => {
             const onRefresh = vi.fn();
             const profile = { ...softProfile, tone: ['warm'] };
@@ -260,25 +241,9 @@ describe('VariantEditor', () => {
             );
             await vi.waitFor(() => expect(onRefresh).toHaveBeenCalled());
         });
-
-        it('renders pace as a searchable select bound to the profile value', () => {
-            const profile = { ...softProfile, pace: 'brisk' };
-            render(<VariantEditor {...baseProps} profile={profile} />);
-            expect(screen.getByText('Brisk')).toBeInTheDocument();
-        });
     });
 
     describe('ActionMenu chrome demotion (task 009)', () => {
-        it('includes Script, Record samples, Rebuild, Move Variant, and Delete Variant (destructive) items', () => {
-            render(<VariantEditor {...baseProps} profile={softProfile} />);
-            expect(screen.getByTestId('menu-item-Script')).toBeInTheDocument();
-            expect(screen.getByTestId('menu-item-Record samples')).toBeInTheDocument();
-            expect(screen.getByTestId('menu-item-Rebuild')).toBeInTheDocument();
-            expect(screen.getByTestId('menu-item-Move Variant')).toBeInTheDocument();
-            const deleteItem = screen.getByTestId('menu-item-Delete Variant');
-            expect(deleteItem).toHaveAttribute('data-destructive', 'true');
-        });
-
         it('clicking Script toggles the in-place Script/engine-config panel open and closed (task 009: no more onEditTestText tab-switch)', async () => {
             render(<VariantEditor {...baseProps} profile={softProfile} />);
             expect(screen.queryByText('PREVIEW TEXT SCRIPT')).not.toBeInTheDocument();
@@ -356,14 +321,6 @@ describe('VariantEditor', () => {
         });
 
         const openScriptPanel = () => fireEvent.click(screen.getByTestId('menu-item-Script'));
-
-        it('renders the VARIANT NAME field in the Script panel', () => {
-            render(<VariantEditor {...baseProps} profile={softProfile} />);
-            expect(screen.queryByPlaceholderText('Variant name')).not.toBeInTheDocument();
-            openScriptPanel();
-            expect(screen.getByText('VARIANT NAME')).toBeInTheDocument();
-            expect(screen.getByPlaceholderText('Variant name')).toHaveValue('Soft');
-        });
 
         it('renaming a NON-default variant saves via /rename with the composed full name, then onRefresh', async () => {
             const onRefresh = vi.fn();

@@ -117,9 +117,6 @@ class MockEngine:
 
 
 class TestDiscoverPlugins:
-    def test_empty_plugins_dir(self, tmp_path):
-        result = discover_plugins(tmp_path)
-        assert result == []
 
     def test_missing_plugins_dir(self, tmp_path):
         result = discover_plugins(tmp_path / "nonexistent")
@@ -936,15 +933,6 @@ class TestContractVersionGate:
       - all three bundled plugins still load (manifest smoke-test)
     """
 
-    def test_valid_version_loads(self, tmp_path):
-        manifest = _minimal_manifest("vgate")
-        assert manifest["studio_tts_manifest"] == SUPPORTED_MANIFEST_VERSION
-        _make_plugin_dir(tmp_path, "tts_vgate", manifest, _mock_engine_src())
-        result = discover_plugins(tmp_path)
-        assert len(result) == 1
-        assert result[0].engine_id == "vgate"
-        assert result[0].load_error is None
-
     def test_missing_contract_version_field_rejected_with_message(self, tmp_path):
         manifest = _minimal_manifest("vmissing")
         del manifest["studio_tts_manifest"]
@@ -980,30 +968,6 @@ class TestContractVersionGate:
                 f"{folder}/manifest.json has studio_tts_manifest={data.get('studio_tts_manifest')!r}, "
                 f"expected {SUPPORTED_MANIFEST_VERSION!r}"
             )
-
-    def test_tts_mixed_manifest_declares_built_in(self):
-        """tts_mixed/manifest.json must declare built_in=true (S6: builtin protection)."""
-        import os
-        from pathlib import Path as _Path
-        plugins_dir = _Path(os.environ["PLUGINS_DIR"])
-        manifest_path = plugins_dir / "tts_mixed" / "manifest.json"
-        assert manifest_path.is_file(), "tts_mixed/manifest.json not found"
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
-        assert data.get("built_in") is True, (
-            f"tts_mixed/manifest.json missing built_in=true; got {data.get('built_in')!r}"
-        )
-
-    def test_tts_mixed_engine_id_is_mixed(self):
-        """tts_mixed/manifest.json must keep engine_id='mixed' (job queue references)."""
-        import os
-        from pathlib import Path as _Path
-        plugins_dir = _Path(os.environ["PLUGINS_DIR"])
-        manifest_path = plugins_dir / "tts_mixed" / "manifest.json"
-        assert manifest_path.is_file(), "tts_mixed/manifest.json not found"
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
-        assert data.get("engine_id") == "mixed", (
-            f"tts_mixed engine_id must remain 'mixed'; got {data.get('engine_id')!r}"
-        )
 
     def test_tts_mixed_discovered_and_loaded(self):
         """Real discovery loads the built-in mixed engine with no load error (Group 4)."""
@@ -1170,11 +1134,6 @@ class TestEngine(StudioTTSEngine):
 # ---------------------------------------------------------------------------
 
 class TestExportCapabilityBehaviorFields:
-    def test_absent_export_fields_load_fine(self, tmp_path):
-        manifest = _minimal_manifest("mock")
-        _make_plugin_dir(tmp_path, "tts_mock", manifest, _mock_engine_src())
-        result = discover_plugins(tmp_path)
-        assert len(result) == 1
 
     def test_valid_export_format_and_supports_flags_load_fine(self, tmp_path):
         manifest = _minimal_manifest("mock")

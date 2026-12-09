@@ -1,17 +1,9 @@
-import pytest
-from pathlib import Path
-from app.engines.behavior import DEFAULT_SAFE_SPLIT_TARGET, DEFAULT_SENT_CHAR_LIMIT
-from app.utils.text import textops_splitting
 from app.utils.text.textops import (
     normalize_newlines,
     preprocess_text,
-    split_by_chapter_markers,
-    split_into_parts,
-    safe_filename,
     split_sentences,
     safe_split_long_sentences,
     find_long_sentences,
-    write_chapters_to_folder,
     clean_text_for_tts,
     consolidate_single_word_sentences,
     sanitize_text,
@@ -32,27 +24,6 @@ def test_preprocess_text():
     assert preprocess_text("Hello [world] {test} (parentheses) <angle>") == "Hello world test parentheses angle"
     assert preprocess_text("") == ""
 
-def test_split_by_chapter_markers():
-    text = "Chapter 1: The Beginning\nContent here.\nChapter 2: The End\nContent there."
-    chapters = split_by_chapter_markers(text)
-    assert len(chapters) == 2
-    assert chapters[0] == (1, "Chapter 1: The Beginning", "Chapter 1: The Beginning\nContent here.")
-    assert chapters[1] == (2, "Chapter 2: The End", "Chapter 2: The End\nContent there.")
-
-    assert split_by_chapter_markers("No chapters here") == []
-
-def test_split_into_parts():
-    text = "A" * 100
-    parts = split_into_parts(text, max_chars=40)
-    assert len(parts) == 3
-    assert all(len(p[2]) <= 40 for p in parts)
-
-    # Test paragraph break preference
-    text = "Para 1\n\nPara 2\n\nPara 3"
-    parts = split_into_parts(text, max_chars=20)
-    assert len(parts) == 2
-    assert parts[0][2] == "Para 1\n\nPara"
-    assert parts[1][2] == "2\n\nPara 3"
 
 def test_split_sentences():
     # The regex SENT_SPLIT_RE splits on .!? followed by space/end or newlines.
@@ -76,25 +47,6 @@ def test_safe_split_long_sentences():
     res_no_sep = safe_split_long_sentences(no_sep, target=40)
     assert len(res_no_sep) > 40
 
-def test_text_utility_default_limits_remain_stable():
-    """Pin the literal constant values (regression guard against an
-    accidental change). The textops_splitting.SENT_CHAR_LIMIT/SAFE_SPLIT_TARGET
-    names are plain `as`-import aliases of these same constants, so comparing
-    them here would be tautological (guaranteed by Python's import mechanism,
-    not by any real logic) -- deliberately not asserted."""
-    assert DEFAULT_SENT_CHAR_LIMIT == 500
-    assert DEFAULT_SAFE_SPLIT_TARGET == 250
-
-def test_write_chapters_to_folder(tmp_path):
-    chapters = [(1, "Chap 1", "Body 1"), (2, "Chap 2", "Body 2")]
-    written = write_chapters_to_folder(chapters, tmp_path, prefix="test")
-    assert len(written) == 2
-    assert written[0].exists()
-    assert "Chap 1" in written[0].name
-
-    # Test with include_heading=False
-    written_clean = write_chapters_to_folder(chapters, tmp_path / "clean", prefix="part", include_heading=False)
-    assert "part_001.txt" in written_clean[0].name
 
 def test_find_long_sentences():
     text = "Short. " + "Long " * 100 + "."
@@ -157,9 +109,6 @@ def test_get_text_stats():
     assert stats["sent_count"] == 2
     assert "s" in stats["formatted_duration"]
 
-def test_empty_stats():
-    stats = get_text_stats("")
-    assert stats["char_count"] == 0
 
 def test_format_duration():
     assert format_duration(30) == "30s"

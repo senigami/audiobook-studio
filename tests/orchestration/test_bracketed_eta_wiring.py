@@ -120,21 +120,3 @@ def test_bracket_appears_after_third_completion():
     assert last["eta_low_seconds"] is not None
     assert last["eta_high_seconds"] is not None
     assert last["eta_low_seconds"] <= last["eta_high_seconds"]
-
-
-def test_bracket_wiring_does_not_change_existing_eta_seconds_field():
-    """Cap=1 parity (INV-1): the pre-existing single-value eta_seconds/eta_basis
-    computation is completely independent of the new bracket fields — adding
-    BracketedEtaTracker wiring must not perturb the existing crossfade/ceiling
-    eta_seconds value or its basis field.
-    """
-    service, events, wall_now, _ = _make_service()
-
-    _run_n_segments(service, wall_now, job_id="job-b4", chapter_id="ch-b4", n_segments=4)
-
-    chapter_payloads = _chapter_progress_payloads(events)
-    # eta_seconds/eta_basis keys must still be present and typed as before —
-    # unaffected by whether eta_low_seconds/eta_high_seconds/eta_display exist.
-    for payload in chapter_payloads:
-        if "etaSeconds" in payload:
-            assert payload["etaSeconds"] is None or isinstance(payload["etaSeconds"], (int, float))

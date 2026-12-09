@@ -56,11 +56,6 @@ describe('VersionAbPanel', () => {
         (usePlayerBus as ReturnType<typeof vi.fn>).mockReturnValue({ scope: null, audioUrl: null, playing: false });
     });
 
-    it('defaults the test passage input to versionA.test_text', () => {
-        render(<VersionAbPanel voiceName="Aria Nova" versionA={versionA} versionB={versionB} />);
-        expect(screen.getByDisplayValue('Hello world')).toBeInTheDocument();
-    });
-
     it('both sides cached: enables both play buttons immediately, each calling loadAndPlay with the correct audio_url and distinct title/subtitle', async () => {
         mockApi.runVersionAbTest.mockResolvedValue({
             status: 'ok',

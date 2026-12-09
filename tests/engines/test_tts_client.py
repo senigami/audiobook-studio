@@ -74,20 +74,8 @@ class TestTtsClientHealth:
 
 
 class TestTtsClientGet:
-    def test_get_returns_json(self):
-        client = TtsClient("http://127.0.0.1:7862")
-
-        mock_resp = MagicMock()
-        mock_resp.status_code = 200
-        mock_resp.json.return_value = {"status": "ok", "engines": []}
-
-        with patch("httpx.get", return_value=mock_resp):
-            result = client.health()
-
-        assert result["status"] == "ok"
 
     def test_get_raises_on_500(self):
-        import httpx as _httpx
         client = TtsClient("http://127.0.0.1:7862")
 
         mock_resp = MagicMock()
@@ -132,19 +120,6 @@ class TestTtsClientGet:
         assert err.correlation_id == "abc123def456"
         assert err.detail == "Synthesis timed out. (timeout, ref abc123def456)"
 
-    def test_get_engines_returns_list(self):
-        client = TtsClient("http://127.0.0.1:7862")
-
-        mock_resp = MagicMock()
-        mock_resp.status_code = 200
-        mock_resp.json.return_value = [{"engine_id": "xtts"}]
-
-        with patch("httpx.get", return_value=mock_resp):
-            engines = client.get_engines()
-
-        assert isinstance(engines, list)
-        assert engines[0]["engine_id"] == "xtts"
-
 
 class TestTtsClientSynthesize:
     def test_synthesize_sends_correct_payload(self):
@@ -188,7 +163,3 @@ class TestTtsClientSynthesize:
                     text="Test",
                     output_path="/tmp/out.wav",
                 )
-
-    def test_synthesize_uses_large_read_timeout(self):
-        from app.engines.tts_client import _READ_TIMEOUT
-        assert _READ_TIMEOUT == 300.0

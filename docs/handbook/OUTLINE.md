@@ -46,7 +46,7 @@ _Install, create projects, build voices, and produce finished audiobooks._
   - Demo library option
 - [Launcher Scripts (run.sh / run.ps1)](getting-started/launchers.html) — What the one-command launchers do and the flags they accept.
   - Provisioning venv + ~/xtts-env + frontend build
-  - Flags: --setup-only, --no-reload, --port
+  - Flags: --setup-only, --reload, --no-reload, --port
   - Windows run.ps1 equivalents
 - [The Two Environments](getting-started/environments.html) — Why XTTS lives in a separate Python environment from the web app.
   - ./venv — the app

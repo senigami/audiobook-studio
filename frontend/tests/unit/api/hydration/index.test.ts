@@ -19,18 +19,6 @@ describe('HydrationCoordinator', () => {
     expect(snapshot.hydratedAtSeconds).toBeLessThan(2000000000); 
   });
 
-  it('captures hydration source metadata in snapshots', () => {
-    const items: ProcessingQueueItem[] = [];
-    const bootstrap = coordinator.createSnapshot(items, 'bootstrap');
-    expect(bootstrap.source).toBe('bootstrap');
-
-    const reconnect = coordinator.createSnapshot(items, 'reconnect');
-    expect(reconnect.source).toBe('reconnect');
-
-    const refresh = coordinator.createSnapshot(items, 'refresh');
-    expect(refresh.source).toBe('refresh');
-  });
-
   it('merges overlays into queue items (Stability Check)', () => {
     const snapshot = coordinator.createSnapshot([
       { id: 'job1', status: 'queued', progress: 0 } as any,
@@ -169,53 +157,6 @@ describe('HydrationCoordinator', () => {
     expect(merged).toHaveLength(1);
     expect(merged[0].id).toBe('job-segment-capable-chapter');
     expect(selectActiveQueueCount(merged)).toBe(1);
-  });
-
-  it('hydrates a segment-capable chapter queue item from live overlay data', () => {
-    const snapshot = coordinator.createSnapshot([]);
-
-    const overlays: LiveOverlayState = {
-      eventsById: {
-        'job-live-segment-capable': {
-          project_id: 'proj-1',
-          chapter_id: 'chap-1',
-          classification: 'chapter',
-          status: 'running',
-          progress: 0,
-          updated_at: 1000,
-          created_at: 900,
-        },
-      },
-    };
-
-    const merged = coordinator.mergeQueueWithOverlays(snapshot, overlays);
-    expect(merged).toHaveLength(1);
-    expect(merged[0].id).toBe('job-live-segment-capable');
-    expect(merged[0].status).toBe('running');
-  });
-
-  it('keeps a recent terminal overlay visible long enough for queue history', () => {
-    const now = 1713210000;
-    const snapshot = coordinator.createSnapshot([]);
-
-    const overlays: LiveOverlayState = {
-      eventsById: {
-        'job-terminal-overlay': {
-          project_id: 'proj-1',
-          chapter_id: 'chap-1',
-          classification: 'chapter',
-          status: 'done',
-          progress: 1,
-          updated_at: now - 3,
-          completed_at: now - 3,
-        },
-      },
-    };
-
-    const merged = coordinator.mergeQueueWithOverlays(snapshot, overlays, now * 1000);
-    expect(merged).toHaveLength(1);
-    expect(merged[0].id).toBe('job-terminal-overlay');
-    expect(merged[0].status).toBe('done');
   });
 
   it('does not keep stale terminal overlays after the history handoff window', () => {

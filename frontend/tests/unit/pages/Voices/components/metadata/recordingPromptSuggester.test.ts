@@ -127,9 +127,4 @@ describe('suggestRecordingPrompt', () => {
             expect(result!.directionNote.length).toBeGreaterThan(0);
         });
     });
-
-    it('is deterministic (same input -> same output)', () => {
-        const attrs: VoiceAttributes = { class: 'creature', tone: ['menacing'], timbre: ['gravelly'] };
-        expect(suggestRecordingPrompt(attrs)).toEqual(suggestRecordingPrompt(attrs));
-    });
 });

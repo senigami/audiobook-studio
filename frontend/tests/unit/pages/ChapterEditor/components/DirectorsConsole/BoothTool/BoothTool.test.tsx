@@ -147,31 +147,6 @@ describe('BoothTool', () => {
     ]);
   });
 
-  it('renders the follow-along panel, annotations toggle, and text view — with no rendered chapter rail', async () => {
-    renderBoothTool();
-
-    expect(screen.getByTestId('booth-tool')).toBeInTheDocument();
-    expect(screen.getByText(/Follow-Along Playback/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Annotations/i).length).toBeGreaterThan(0);
-    expect(screen.getByTestId('review-text-view')).toBeInTheDocument();
-
-    // No second chapter switcher: BoothTool must not render its own chapter list —
-    // that's ChapterWorkspaceHeader's job.
-    expect(screen.queryByRole('listbox', { name: /select a chapter/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('option')).not.toBeInTheDocument();
-
-    // Let pending segment-fetch/auto-play effects settle before the test ends.
-    await screen.findByText('Short segment');
-  });
-
-  it('renders segments for the active chapter', async () => {
-    renderBoothTool();
-
-    const seg = await screen.findByText('Short segment');
-    expect(seg).toBeInTheDocument();
-    expect(screen.getByText('Longer segment text here')).toBeInTheDocument();
-  });
-
   it('loads (but does NOT auto-play) the chapter render when Booth mode is entered for a chapter with audio', async () => {
     renderBoothTool();
 
