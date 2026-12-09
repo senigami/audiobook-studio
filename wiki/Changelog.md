@@ -8,8 +8,9 @@ All notable changes to this project will be documented in this file.
 
 - **Upgrading from version 1:** projects stored in the old flat folders are now moved into the new layout when the app starts. Files are copied and checked before the old copy is removed, and anything that could not be moved stays where it was.
 - **Backups:** a project with a title in Japanese, Russian, Greek or other non-Latin letters can now be downloaded as a backup. Large backups are written to disk instead of being held in memory.
-- **Restore:** restoring a backup is refused while one of its chapters is rendering, and a restore that fails part way keeps the audio you already had.
+- **Restore:** restoring a backup is refused while one of its chapters is rendering, and a restore that fails part way keeps the audio, timing and chapter state you already had.
 - **Deleting:** deleting a project or chapter now stops its running render first.
+- **Upgrade details:** a chapter's recorded audio file is updated when it moves, so it still shows as rendered. A project whose settings file cannot be read is skipped instead of being treated as a version 1 project.
 - **Old render history:** settings and render history from version 1 are now imported correctly.
 
 ## [Added] - 2026-12-08

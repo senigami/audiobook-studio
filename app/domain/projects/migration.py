@@ -1,5 +1,6 @@
 from __future__ import annotations
 import filecmp
+import json
 import logging
 import os
 import shutil
@@ -8,8 +9,8 @@ from pathlib import Path
 from typing import List, Dict, Any
 
 from app.core import config
-from app.db.chapters import list_chapters
-from .manifest import load_project_manifest, save_project_manifest, CURRENT_STORAGE_VERSION
+from app.db.chapters import list_chapters, update_chapter
+from .manifest import load_project_manifest, save_project_manifest, CURRENT_STORAGE_VERSION, PROJECT_MANIFEST_FILENAME
 
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,13 @@ def _load_project_manifest_with_v1_fallback(project_dir: Path) -> Dict[str, Any]
 
 def _same_content(first: str, second: str) -> bool:
     return os.path.getsize(first) == os.path.getsize(second) and filecmp.cmp(first, second, shallow=False)
+
+
+def _unlink_quietly(path: str) -> None:
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
 
 
 def _remove_if_empty(directory: str) -> None:
@@ -44,18 +52,25 @@ def _relocate_file(src_path: str, dest_path: str, fallback_path: str | None = No
     for target in (dest_path, fallback_path):
         if target is None:
             continue
+        if not os.path.exists(src_path):
+            # Another run already moved it.
+            return target if os.path.exists(target) else None
         if os.path.exists(target):
             if _same_content(src_path, target):
-                os.unlink(src_path)
+                _unlink_quietly(src_path)
                 return target
             continue
-        partial = target + ".part"
-        shutil.copyfile(src_path, partial)
-        if not _same_content(src_path, partial):
-            os.unlink(partial)
-            raise OSError(f"Copy of {src_path} did not verify")
-        os.replace(partial, target)
-        os.unlink(src_path)
+        # Unique per copy so a concurrent run can never truncate or reuse another's partial file.
+        partial = f"{target}.{uuid.uuid4().hex}.part"
+        try:
+            shutil.copyfile(src_path, partial)
+            if not _same_content(src_path, partial):
+                raise OSError(f"Copy of {src_path} did not verify")
+            os.replace(partial, target)
+        except BaseException:
+            _unlink_quietly(partial)
+            raise
+        _unlink_quietly(src_path)
         return target
     logger.warning("Left legacy file in place, destination already holds different data: %s", src_path)
     return None
@@ -74,6 +89,18 @@ def migrate_project_to_v2(project_id: str) -> bool:
 
     if not project_dir.exists() or not storage.is_safe(project_dir):
         logger.warning("Skipping project migration for missing or unsafe directory: %r", project_id)
+        return False
+    manifest_path = os.path.join(os.fspath(project_dir), PROJECT_MANIFEST_FILENAME)
+    if os.path.exists(manifest_path):
+        try:
+            with open(manifest_path, "r", encoding="utf-8") as f:
+                if not isinstance(json.load(f), dict):
+                    raise ValueError("manifest is not an object")
+        except (OSError, ValueError):
+            logger.warning("Skipping project %s: project.json is unreadable and is left untouched", project_id)
+            return False
+    elif not any(os.path.isdir(os.path.join(os.fspath(project_dir), legacy)) for legacy in ("audio", "text")):
+        logger.warning("Skipping project %s: no manifest and no v1 folders, not treating it as v1", project_id)
         return False
     manifest = _load_project_manifest_with_v1_fallback(project_dir)
 
@@ -191,10 +218,27 @@ def migrate_project_to_v2(project_id: str) -> bool:
                                 fallback_path = None
                             _relocate_file(src_path, dest_path, fallback_path)
 
+            # 2b. Point the chapter row at the moved file; v1 stored the flat name there.
+            recorded_name = os.path.basename(str(chap.get("audio_file_path") or ""))
+            for ext in [".wav", ".mp3", ".m4a"]:
+                if recorded_name in (f"{chapter_id}{ext}", f"{chapter_id}_0{ext}"):
+                    moved_name = f"chapter{ext}"
+                    legacy_still_there = audio_root and os.path.exists(os.path.join(audio_root, recorded_name))
+                    if not legacy_still_there and os.path.exists(os.path.join(nested_dir_path, moved_name)):
+                        update_chapter(chapter_id, audio_file_path=moved_name)
+
             # 3. Move segment audio files (chunk_*.wav)
-            from app.db.segments import get_chapter_segments
+            from app.db.core import get_connection
             from app.db.segments import update_segment
-            segments = get_chapter_segments(chapter_id)
+            # Raw rows: get_chapter_segments self-heals "done" rows whose file is not in
+            # the v2 segments folder yet, which is exactly the state before this move.
+            with get_connection() as conn:
+                segments = [
+                    dict(row) for row in conn.execute(
+                        "SELECT id, audio_file_path FROM chapter_segments WHERE chapter_id = ? ORDER BY segment_order",
+                        (chapter_id,),
+                    ).fetchall()
+                ]
             for segment_index, seg in enumerate(segments):
                 sid = str(seg["id"])
                 legacy_name = f"chunk_{sid}.wav"
@@ -222,10 +266,14 @@ def migrate_project_to_v2(project_id: str) -> bool:
                     dest_path.startswith(segments_root_prefix)
                     and dest_path.startswith(projects_root_prefix)
                 ):
+                    # Only a row that still names the v1 chunk file is relinked; an
+                    # invalidated row (path cleared) must stay unprocessed.
+                    row_names_legacy_file = os.path.basename(str(seg.get("audio_file_path") or "")) == legacy_name
                     if src_path and os.path.exists(src_path):
-                        if _relocate_file(src_path, dest_path) == dest_path:
+                        moved = _relocate_file(src_path, dest_path) == dest_path
+                        if moved and row_names_legacy_file:
                             update_segment(sid, broadcast=False, audio_status="done", audio_file_path=dest_filename)
-                    elif os.path.exists(dest_path) and seg.get("audio_file_path") != dest_filename:
+                    elif row_names_legacy_file and os.path.exists(dest_path):
                         # A previous run was interrupted after the file moved but before the row was updated.
                         update_segment(sid, broadcast=False, audio_status="done", audio_file_path=dest_filename)
 

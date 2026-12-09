@@ -167,3 +167,55 @@ def test_deleting_a_project_cancels_its_jobs_before_files_go(client):
     assert seen["dir_present"] is True
     assert not project_dir.exists()
     clear_all_jobs()
+
+
+def _backed_up_chapter_with_timing(client, name):
+    import json
+
+    from tests.api.test_project_backup_restore import _valid_timing_sidecar
+
+    pid = create_project(name)
+    cid, chapter_dir = _chapter_with_audio(pid, audio=b"RIFF-backed-up")
+    (chapter_dir / "chapter.timing.json").write_text(json.dumps(_valid_timing_sidecar(cid, 1000.0)))
+    update_chapter(cid, audio_generated_at=1000.0)
+    filename = client.post(f"/api/projects/{pid}/backup-bundle/save").json()["filename"]
+
+    # State after the backup was taken: newer audio and timing the restore must not half-replace.
+    (chapter_dir / "chapter.wav").write_bytes(b"RIFF-newer")
+    (chapter_dir / "chapter.timing.json").write_text(json.dumps(_valid_timing_sidecar(cid, 2000.0)))
+    update_chapter(cid, audio_generated_at=2000.0)
+    return pid, cid, chapter_dir, filename
+
+
+def _generated_at(cid):
+    from app.db.chapters import get_chapter
+
+    return get_chapter(cid)["audio_generated_at"]
+
+
+def test_restore_with_failing_timing_write_changes_nothing(client):
+    pid, cid, chapter_dir, filename = _backed_up_chapter_with_timing(client, "Timing fails")
+    timing_before = (chapter_dir / "chapter.timing.json").read_bytes()
+
+    with patch("app.api.routers.projects_backups.write_timing_sidecar", side_effect=OSError("disk full")):
+        response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
+
+    assert response.status_code == 500
+    assert (chapter_dir / "chapter.wav").read_bytes() == b"RIFF-newer"
+    assert (chapter_dir / "chapter.timing.json").read_bytes() == timing_before
+    assert _generated_at(cid) == 2000.0
+    assert not [p for p in chapter_dir.iterdir() if p.suffix in {".part", ".undo", ".restore"} or ".restore." in p.name]
+
+
+def test_restore_whose_row_update_fails_puts_audio_and_timing_back(client):
+    pid, cid, chapter_dir, filename = _backed_up_chapter_with_timing(client, "Row fails")
+    timing_before = (chapter_dir / "chapter.timing.json").read_bytes()
+
+    with patch("app.api.routers.projects_backups.update_chapter", side_effect=RuntimeError("db locked")):
+        response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
+
+    assert response.status_code == 500
+    assert (chapter_dir / "chapter.wav").read_bytes() == b"RIFF-newer"
+    assert (chapter_dir / "chapter.timing.json").read_bytes() == timing_before
+    assert _generated_at(cid) == 2000.0
+    assert not [p for p in chapter_dir.iterdir() if ".restore." in p.name]

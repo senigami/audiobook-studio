@@ -58,6 +58,51 @@ def api_get_project_export_manifest(project_id: str, format_id: str = Query("aud
         logger.error(f"Failed to build export manifest for project {project_id}: {e}", exc_info=True)
         return JSONResponse({"status": "error", "message": "Internal server error during export manifest build"}, status_code=500)
 
+
+def _keep_copy(live_path, backup_path) -> bool:
+    """Keep the current contents of ``live_path`` at ``backup_path``; False if there is no live file."""
+    if not os.path.exists(live_path):
+        return False
+    try:
+        os.link(live_path, backup_path)
+    except OSError:
+        shutil.copyfile(live_path, backup_path)
+    return True
+
+
+def _commit_restored_chapter(chapter_id, *, dest_path, staged_audio, timing_dest, staged_timing, audio_generated_at) -> None:
+    """Swap staged audio and timing in and update the row, or leave all three as they were."""
+    undo_id = uuid.uuid4().hex
+    audio_undo = dest_path.with_name(f"{dest_path.name}.{undo_id}.restore.undo")
+    timing_undo = timing_dest.with_name(f"{timing_dest.name}.{undo_id}.restore.undo")
+    had_audio = had_timing = False
+    try:
+        had_audio = _keep_copy(dest_path, audio_undo)
+        if staged_timing is not None:
+            had_timing = _keep_copy(timing_dest, timing_undo)
+        os.replace(staged_audio, dest_path)
+        if staged_timing is not None:
+            os.replace(staged_timing, timing_dest)
+        update_chapter(
+            chapter_id,
+            audio_status="done",
+            audio_file_path=dest_path.name,
+            audio_generated_at=audio_generated_at,
+        )
+    except BaseException:
+        if had_audio:
+            os.replace(audio_undo, dest_path)
+        if staged_timing is not None:
+            if had_timing:
+                os.replace(timing_undo, timing_dest)
+            else:
+                timing_dest.unlink(missing_ok=True)
+        raise
+    finally:
+        audio_undo.unlink(missing_ok=True)
+        timing_undo.unlink(missing_ok=True)
+
+
 @router.post("/{project_id}/snapshots")
 def api_create_project_snapshot(project_id: str):
     """Create a new revision-safe snapshot for the project."""
@@ -497,45 +542,49 @@ def api_restore_project_backup(project_id: str, filename: str):
                 dest_stem = safe_stem(existing_filename) if existing_filename else "chapter"
                 dest_path = secure_join_flat(chapter_dir, f"{dest_stem}.wav")
 
-                # Write beside the live file and swap it in, so a failure mid-write
-                # leaves the previous audio intact.
-                partial_path = dest_path.with_name(dest_path.name + ".restore.part")
+                staging_id = uuid.uuid4().hex
+                partial_path = dest_path.with_name(f"{dest_path.name}.{staging_id}.restore.part")
+                timing_dest_path = dest_path.with_suffix(".timing.json")
+                staged_timing_path = None
+                audio_generated_at = time.time()
                 try:
+                    # Stage everything first: audio and timing land beside the live
+                    # files and nothing live changes until both are ready.
                     with zf.open(audio_info) as src, open(partial_path, "wb") as out:
                         shutil.copyfileobj(src, out)
-                    os.replace(partial_path, dest_path)
-                except BaseException:
-                    partial_path.unlink(missing_ok=True)
-                    raise
 
-                audio_generated_at = time.time()
-
-                timing_arcname = chapter_info.get("timing_path")
-                if timing_arcname:
-                    timing_dest_path = dest_path.with_suffix(".timing.json")
-                    try:
-                        timing_info = zf.getinfo(timing_arcname)
-                        if timing_info.file_size > _MAX_RESTORE_MEMBER_BYTES:
-                            raise ValueError(
-                                f"timing sidecar {timing_arcname!r} exceeds max restore size ({timing_info.file_size} bytes)"
+                    timing_arcname = chapter_info.get("timing_path")
+                    if timing_arcname:
+                        try:
+                            timing_info = zf.getinfo(timing_arcname)
+                            if timing_info.file_size > _MAX_RESTORE_MEMBER_BYTES:
+                                raise ValueError(
+                                    f"timing sidecar {timing_arcname!r} exceeds max restore size ({timing_info.file_size} bytes)"
+                                )
+                            timing_raw = json.loads(zf.read(timing_arcname))
+                            parsed_timing = validate_timing_sidecar(timing_raw)
+                        except (KeyError, ValueError, TimingSidecarValidationError):
+                            logger.warning(
+                                "Restore of backup %s: timing sidecar %r for chapter %s failed validation; restoring WAV only",
+                                filename, timing_arcname, chapter_id, exc_info=True,
                             )
-                        timing_raw = json.loads(zf.read(timing_arcname))
-                        parsed_timing = validate_timing_sidecar(timing_raw)
-                    except (KeyError, ValueError, TimingSidecarValidationError):
-                        logger.warning(
-                            "Restore of backup %s: timing sidecar %r for chapter %s failed validation; restoring WAV only",
-                            filename, timing_arcname, chapter_id, exc_info=True,
-                        )
-                    else:
-                        write_timing_sidecar(timing_dest_path, parsed_timing)
-                        audio_generated_at = parsed_timing.audio_generated_at
+                        else:
+                            staged_timing_path = timing_dest_path.with_name(f"{timing_dest_path.name}.{staging_id}.restore")
+                            write_timing_sidecar(staged_timing_path, parsed_timing)
+                            audio_generated_at = parsed_timing.audio_generated_at
 
-                update_chapter(
-                    chapter_id,
-                    audio_status="done",
-                    audio_file_path=dest_path.name,
-                    audio_generated_at=audio_generated_at,
-                )
+                    _commit_restored_chapter(
+                        chapter_id,
+                        dest_path=dest_path,
+                        staged_audio=partial_path,
+                        timing_dest=timing_dest_path,
+                        staged_timing=staged_timing_path,
+                        audio_generated_at=audio_generated_at,
+                    )
+                finally:
+                    partial_path.unlink(missing_ok=True)
+                    if staged_timing_path is not None:
+                        staged_timing_path.unlink(missing_ok=True)
 
                 restored_chapter_ids.append(chapter_id)
 

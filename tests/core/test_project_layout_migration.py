@@ -1,3 +1,4 @@
+import shutil
 import threading
 from unittest.mock import patch
 
@@ -5,21 +6,38 @@ import pytest
 
 from app.core import config
 from app.db.chapters import create_chapter
+from app.db.core import get_connection
+from app.db.reconcile import reconcile_project_audio
+from app.db.segments import get_chapter_segments
 from app.db.projects import create_project
 from app.domain.projects.manifest import CURRENT_STORAGE_VERSION, get_storage_version
 from app.domain.projects.migration import migrate_project_to_v2
 from app.storage.manager import get_storage_manager
 
 
-def _make_v1_project(name: str, audio: bytes = b"RIFFaudio", text: str = "chapter text"):
+def _sql(query, args=()):
+    with get_connection() as conn:
+        conn.execute(query, args)
+        conn.commit()
+
+
+def _chapter_row(chapter_id):
+    with get_connection() as conn:
+        return tuple(conn.execute(
+            "SELECT audio_status, audio_file_path FROM chapters WHERE id=?", (chapter_id,)
+        ).fetchone())
+
+
+def _make_v1_project(name: str, audio: bytes = b"RIFFaudio", text: str = "chapter text", chapter_text=None):
     """A project row plus chapter laid out in the v1 flat audio/ and text/ folders."""
     project_id = create_project(name)
-    chapter_id = create_chapter(project_id, "Chapter One")
+    chapter_id = create_chapter(project_id, "Chapter One", chapter_text)
     root = config.PROJECTS_DIR / project_id
     (root / "project.json").unlink()  # v1 projects predate the manifest
     (root / "audio").mkdir(parents=True)
     (root / "text").mkdir(parents=True)
     (root / "audio" / f"{chapter_id}.wav").write_bytes(audio)
+    _sql("UPDATE chapters SET audio_status='done', audio_file_path=? WHERE id=?", (f"{chapter_id}.wav", chapter_id))
     (root / "text" / f"{chapter_id}.txt").write_text(text, encoding="utf-8")
     return project_id, chapter_id, root
 
@@ -125,3 +143,82 @@ def test_legacy_file_with_different_content_is_never_deleted():
     assert (nested / "chapter.wav").read_bytes() == b"NEW"
     assert (nested / "legacy_audio_0.wav").read_bytes() == b"OTHER"
     assert stray.read_bytes() == b"keep me"
+
+
+def test_chapter_row_follows_the_moved_audio_and_survives_reconcile():
+    project_id, chapter_id, _root = _make_v1_project("Row follows")
+    assert _chapter_row(chapter_id) == ("done", f"{chapter_id}.wav")
+
+    assert migrate_project_to_v2(project_id) is True
+
+    assert _chapter_row(chapter_id) == ("done", "chapter.wav")
+    reconcile_project_audio(project_id)
+    assert _chapter_row(chapter_id) == ("done", "chapter.wav")
+
+
+def test_unreadable_manifest_is_left_byte_for_byte_and_project_skipped():
+    from app.core.boot import run_project_layout_migration
+
+    project_id, chapter_id, root = _make_v1_project("Corrupt manifest")
+    (root / "project.json").write_bytes(b"{not json \xff")
+    before = _snapshot(root)
+
+    run_project_layout_migration()
+    assert migrate_project_to_v2(project_id) is False
+
+    assert _snapshot(root) == before
+    assert (root / "project.json").read_bytes() == b"{not json \xff"
+    assert _chapter_row(chapter_id) == ("done", f"{chapter_id}.wav")
+
+
+def test_manifestless_project_without_v1_folders_is_not_treated_as_v1():
+    project_id = create_project("Plain v2")
+    chapter_id = create_chapter(project_id, "Ch", "Alpha sentence. Beta sentence.")
+    root = config.PROJECTS_DIR / project_id
+    (root / "project.json").unlink()
+
+    assert migrate_project_to_v2(project_id) is False
+
+    assert not (root / "project.json").exists()
+
+
+def test_invalidated_segment_with_old_wav_on_disk_stays_unprocessed():
+    project_id, chapter_id, root = _make_v1_project("Invalidated", chapter_text="Alpha sentence. Beta sentence.")
+    sid = get_chapter_segments(chapter_id)[0]["id"]
+    # Invalidated row (status reset, path cleared) while its old v1 chunk still sits in audio/.
+    _sql("UPDATE chapter_segments SET audio_status='unprocessed', audio_file_path=NULL WHERE id=?", (sid,))
+    (root / "audio" / f"chunk_{sid}.wav").write_bytes(b"OLD CHUNK")
+
+    assert migrate_project_to_v2(project_id) is True
+
+    with get_connection() as conn:
+        row = tuple(conn.execute(
+            "SELECT audio_status, audio_file_path FROM chapter_segments WHERE id=?", (sid,)
+        ).fetchone())
+    assert row == ("unprocessed", None)
+
+
+def test_each_copy_uses_its_own_temp_name_and_ignores_leftover_temp_files():
+    project_id, chapter_id, root = _make_v1_project("Temp names", audio=b"GOOD" * 100)
+    nested = root / "chapters" / chapter_id
+    (nested / "chapter.wav.part").write_bytes(b"GOOD" * 10)  # leftover from an older run
+    real_copy = shutil.copyfile
+    destinations = []
+
+    def recording_copy(src, dst, *args, **kwargs):
+        destinations.append(dst)
+        return real_copy(src, dst, *args, **kwargs)
+
+    with patch("app.domain.projects.migration.shutil.copyfile", side_effect=recording_copy):
+        assert migrate_project_to_v2(project_id) is True
+        # Same file again from a second run: a different temporary path.
+        (root / "audio").mkdir(exist_ok=True)
+        (root / "audio" / "again.bin").write_bytes(b"X")
+        from app.domain.projects.migration import _relocate_file
+        _relocate_file(str(root / "audio" / "again.bin"), str(nested / "again1.bin"))
+        (root / "audio" / "again.bin").write_bytes(b"X")
+        _relocate_file(str(root / "audio" / "again.bin"), str(nested / "again2.bin"))
+
+    assert len(set(destinations)) == len(destinations) >= 3
+    assert (nested / "chapter.wav").read_bytes() == b"GOOD" * 100
+    assert (nested / "chapter.wav.part").read_bytes() == b"GOOD" * 10
