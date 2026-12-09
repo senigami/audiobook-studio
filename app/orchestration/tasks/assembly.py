@@ -17,6 +17,8 @@ from app.utils.pathing import secure_join_flat
 
 from .base import StudioTask, TaskContext, TaskResult
 
+from app.orchestration.failure_message import failure_message
+
 logger = logging.getLogger(__name__)
 
 INTERRUPTED_MESSAGE = "Audiobook assembly was interrupted when the app stopped. Start it again to rebuild."
@@ -289,11 +291,13 @@ class AssemblyTask(StudioTask):
                 message=f"Assembly failed with exit code {rc}" + (f": {reason}" if reason else ""),
             )
         except Exception as exc:
-            logger.exception("AssemblyTask %s failed", self.task_id)
             self._remove_partial_output()
             if self._cancelled:
                 return TaskResult(status="cancelled", message="Assembly cancelled.")
-            return TaskResult(status="failed", message=str(exc))
+            return TaskResult(
+                status="failed",
+                message=failure_message(exc, where=f"AssemblyTask {self.task_id} failed", generic="Assembly failed."),
+            )
         finally:
             with self._state_lock:
                 self._running = False

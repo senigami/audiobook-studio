@@ -93,7 +93,8 @@ class TestSynthesisTask:
         with patch("tts_engines.tts_mixed.handler.handle_mixed_job", side_effect=RuntimeError("GPU OOM")):
             result = task.run()
         assert result.status == "failed"
-        assert "GPU OOM" in (result.message or "")
+        assert (result.message or "").startswith("The task failed unexpectedly. (ref ")
+        assert "GPU OOM" not in result.message
 
     def test_run_injects_ctx_into_mixed_handler_before_dispatch(self):
         """S9 E2E: SynthesisTask.run constructs a StudioPluginContext and injects it

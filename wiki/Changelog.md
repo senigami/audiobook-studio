@@ -33,6 +33,13 @@ All notable changes to this project will be documented in this file.
 - **Before:** renaming a chapter and then using Next or Previous in the Cast tool could rename the next chapter to the same title, and the chapter header kept showing the old chapter.
 - **Now:** the next chapter opens with its own title and text, and the header and its arrows follow along.
 
+## [Fixed] - 2026-12-08
+
+### Render errors no longer show file paths or engine text
+
+- **Before:** a render that failed because a voice sample had been deleted could show the sample's full file path (including your username) in the job message.
+- **Now:** you see a short fixed sentence ("The voice sample for this request could not be found.") and a short reference code. Any other failed render or task shows "The task failed unexpectedly." with a reference code instead of raw error text. The full details stay in the app's log under the same code.
+
 ## [Added] - 2026-12-08
 
 ### You can put Parallel Segment Rendering back to automatic

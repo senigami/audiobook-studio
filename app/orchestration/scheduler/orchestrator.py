@@ -28,6 +28,7 @@ import time
 from typing import Optional
 
 from app.engines.bridge import create_voice_bridge
+from app.orchestration.failure_message import failure_message
 from app.orchestration.progress.service import create_progress_service, get_progress_service
 from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
 
@@ -261,8 +262,10 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
                         task_id, max_attempts
                     )
             except Exception as exc:
-                logger.exception("Task %s: unexpected dispatch exception.", task_id)
-                result = TaskResult(status="failed", message=str(exc))
+                result = TaskResult(
+                    status="failed",
+                    message=failure_message(exc, where=f"Task {task_id}: unexpected dispatch exception"),
+                )
                 break
 
         # Final cleanup - always release resources after all attempts
@@ -601,7 +604,7 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
                                     status="failed",
                                     parent_job_id=_context.project_id,
                                     chapter_id=_context.chapter_id,
-                                    message=f"Recovery failed: {exc}",
+                                    message=failure_message(exc, where=f"Recovery: task {_task_id} submission failed", generic="Recovery failed."),
                                     reason_code="recovery_submission_failed",
                                     force=True,
                                 )
