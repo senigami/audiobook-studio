@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-09
+
+### Moving to the next chapter from the Cast tool no longer carries edits across
+
+- **Before:** renaming a chapter and then using Next or Previous in the Cast tool could rename the next chapter to the same title, and the chapter header kept showing the old chapter.
+- **Now:** the next chapter opens with its own title and text, and the header and its arrows follow along.
+
 ## [Added] - 2026-12-08
 
 ### New wiki page on themes and narrow screens, and a Mixed Generation entry

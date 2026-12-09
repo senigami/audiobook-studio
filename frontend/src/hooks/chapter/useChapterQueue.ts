@@ -5,6 +5,7 @@ import { getDefaultVoiceProfileName } from '@/utils/voiceProfiles';
 import { pickRelevantJob } from '@/utils/jobSelection';
 import { shouldEnableStudioDebugLogging, recordStudioDebugSnapshot } from '@/utils/runtimeDebug';
 import type { ChapterEditorState } from '@/hooks/chapter/useChapterEditorState';
+import type { ChapterVisit } from '@/hooks/chapter/useChapterLoader';
 import type { Job, SpeakerProfile, TtsEngine } from '@/types';
 
 export const useChapterQueue = (
@@ -15,7 +16,8 @@ export const useChapterQueue = (
   engines: TtsEngine[],
   chapterJobs: Job[],
   loadChapter: (source?: string) => Promise<void>,
-  liveSegmentJobIds: Set<string>
+  liveSegmentJobIds: Set<string>,
+  chapterVisit?: ChapterVisit
 ) => {
   const {
     segments, setGeneratingSegmentIds, pendingGenerationIdsRef,
@@ -26,11 +28,15 @@ export const useChapterQueue = (
   const liveSegmentJobIdsRef = useRef(liveSegmentJobIds);
   useEffect(() => { liveSegmentJobIdsRef.current = liveSegmentJobIds; }, [liveSegmentJobIds]);
 
+  // Without a visit (callers outside the chapter editor) nothing is ever stale.
+  const isCurrent = useCallback(() => chapterVisit?.isCurrent() ?? true, [chapterVisit]);
+
   const handleGenerate = useCallback(async (
     sids: string[], 
     effectiveSelectedVoice: string,
     onBlocked: (msg: string) => void
   ) => {
+    if (!isCurrent()) return;
     const uniqueIds = Array.from(new Set(sids));
     const freshIds = uniqueIds.filter(id => {
         const seg = segments.find(s => s.id === id);
@@ -82,18 +88,19 @@ export const useChapterQueue = (
         }
     } catch (e) {
         console.error(e);
-        onBlocked(e instanceof Error ? e.message : 'This segment could not be queued.');
         freshIds.forEach(id => {
             pendingGenerationIdsRef.current.delete(id);
             pendingGenerationTimesRef.current.delete(id);
         });
+        if (!isCurrent()) return;
+        onBlocked(e instanceof Error ? e.message : 'This segment could not be queued.');
         setGeneratingSegmentIds(prev => {
             const next = new Set(prev);
             freshIds.forEach(id => next.delete(id));
             return next;
         });
     }
-  }, [segments, speakerProfiles, engines, setGeneratingSegmentIds, pendingGenerationIdsRef, pendingGenerationTimesRef]);
+  }, [segments, speakerProfiles, engines, isCurrent, setGeneratingSegmentIds, pendingGenerationIdsRef, pendingGenerationTimesRef]);
 
   const executeQueue = useCallback(async (
     effectiveSelectedVoice: string,
@@ -101,6 +108,7 @@ export const useChapterQueue = (
     onSuccess: (msg: string) => void,
     force: boolean = false
   ) => {
+    if (!isCurrent()) return;
     const queueVoiceStatus = resolveVoiceEngineStatus(effectiveSelectedVoice || getDefaultVoiceProfileName(speakerProfiles || []), engines, speakerProfiles);
     if (!queueVoiceStatus.enabled) {
       onBlocked(queueVoiceStatus.message || 'The selected voice is unavailable.');
@@ -123,6 +131,7 @@ export const useChapterQueue = (
           });
         }
         await loadChapter('queue-submit');
+        if (!isCurrent()) return;
         queueSyncTimerRef.current = setTimeout(async () => {
           queueSyncTimerRef.current = null;
           try { await loadChapter('queue-sync-delay'); } 
@@ -131,7 +140,7 @@ export const useChapterQueue = (
     } catch (e) {
         onBlocked(e instanceof Error ? e.message : 'Failed to queue chapter.');
     } finally { setSubmitting(false); }
-  }, [chapterId, projectId, speakerProfiles, engines, loadChapter, queueSyncTimerRef, setSubmitting]);
+  }, [chapterId, projectId, speakerProfiles, engines, loadChapter, isCurrent, queueSyncTimerRef, setSubmitting]);
 
   const generatingSegmentJob = useMemo(() => {
     return pickRelevantJob(chapterJobs, true);
