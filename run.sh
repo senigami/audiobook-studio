@@ -9,7 +9,10 @@ APP_PORT="${AUDIOBOOK_STUDIO_PORT:-8123}"
 APP_HOST="${AUDIOBOOK_STUDIO_HOST:-0.0.0.0}"
 DEMO_ZIP="${AUDIOBOOK_STUDIO_DEMO_ZIP:-$DIR/demo/demo.zip}"
 BOOTSTRAP_PYTHON_ENV="$DIR/.pinokio-python311"
-RELOAD=1
+case "${AUDIOBOOK_STUDIO_RELOAD:-0}" in
+  1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]) RELOAD=1 ;;
+  *) RELOAD=0 ;;
+esac
 SETUP_ONLY=0
 
 log() {
@@ -40,11 +43,12 @@ usage() {
 Audiobook Studio bootstrap and startup script
 
 Usage:
-  ./run.sh [--setup-only] [--no-reload] [--port <port>] [--host <host>] [--help]
+  ./run.sh [--setup-only] [--reload] [--no-reload] [--port <port>] [--host <host>] [--help]
 
 Options:
   --setup-only   Install/update dependencies and build the frontend, but do not start the server
-  --no-reload    Start uvicorn without --reload
+  --reload       Start uvicorn with --reload (also: AUDIOBOOK_STUDIO_RELOAD=1)
+  --no-reload    Start uvicorn without --reload (the default)
   --port <port>  Override the default port (default: ${APP_PORT})
   --host <host>  Interface to bind (default: 0.0.0.0 — reachable from other machines on
                  your network via this Mac's LAN IP, e.g. http://192.168.x.x:${APP_PORT},
@@ -59,6 +63,10 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --setup-only)
       SETUP_ONLY=1
+      shift
+      ;;
+    --reload)
+      RELOAD=1
       shift
       ;;
     --no-reload)
@@ -164,17 +172,17 @@ sync_python_requirements() {
 
   if [[ ! -x "$env_dir/bin/python" ]]; then
     log "Creating ${label} environment"
-    "$PYTHON_BIN" -m venv "$env_dir"
+    "$PYTHON_BIN" -m venv "$env_dir" || return 1
   fi
 
   if [[ ! -f "$stamp_file" ]] || ! cmp -s "$requirements_file" "$stamp_file"; then
     log "Installing ${label} dependencies"
-    "$env_dir/bin/python" -m pip install --upgrade pip
+    "$env_dir/bin/python" -m pip install --upgrade pip || return 1
     if [[ -n "$extra_pip_args" ]]; then
       # shellcheck disable=SC2086
-      "$env_dir/bin/python" -m pip install $extra_pip_args -r "$requirements_file"
+      "$env_dir/bin/python" -m pip install $extra_pip_args -r "$requirements_file" || return 1
     else
-      "$env_dir/bin/python" -m pip install -r "$requirements_file"
+      "$env_dir/bin/python" -m pip install -r "$requirements_file" || return 1
     fi
     cp "$requirements_file" "$stamp_file"
   else
@@ -184,6 +192,8 @@ sync_python_requirements() {
 
 # Detect the appropriate torch backend and return extra pip args for the XTTS install.
 # Override: set TORCH_BACKEND=cuda|mps|cpu to skip detection.
+# The PyTorch index is added beside PyPI, never in place of it: it does not
+# serve coqui-tts or most other requirements.
 select_torch_backend() {
   local override="${TORCH_BACKEND:-}"
   if [[ -n "$override" ]]; then
@@ -199,7 +209,7 @@ select_torch_backend() {
   case "$override" in
     cuda)
       log "Torch backend: CUDA (nvidia-smi detected) — using https://download.pytorch.org/whl/cu128"
-      printf '%s' "--index-url https://download.pytorch.org/whl/cu128"
+      printf '%s' "--extra-index-url https://download.pytorch.org/whl/cu128"
       ;;
     mps)
       log "Torch backend: MPS (Darwin arm64) — using default PyPI wheels"
@@ -207,7 +217,7 @@ select_torch_backend() {
       ;;
     cpu)
       log "Torch backend: CPU-only — using https://download.pytorch.org/whl/cpu"
-      printf '%s' "--index-url https://download.pytorch.org/whl/cpu"
+      printf '%s' "--extra-index-url https://download.pytorch.org/whl/cpu"
       ;;
     *)
       log "Torch backend: unknown override '${override}'; falling back to default PyPI wheels"
@@ -315,7 +325,12 @@ log "Using Python: $PYTHON_BIN"
 ensure_ffmpeg_ready
 sync_python_requirements "$APP_VENV" "$DIR/requirements.txt" "app"
 XTTS_TORCH_ARGS="$(select_torch_backend)"
-sync_python_requirements "$TTS_ENV_DIR" "$DIR/tts_engines/tts_xtts/requirements.txt" "XTTS" "$XTTS_TORCH_ARGS"
+if ! sync_python_requirements "$TTS_ENV_DIR" "$DIR/tts_engines/tts_xtts/requirements.txt" "XTTS" "$XTTS_TORCH_ARGS"; then
+  if [[ "$SETUP_ONLY" -eq 1 ]]; then
+    die "XTTS environment setup failed"
+  fi
+  printf '\nWarning: XTTS environment setup failed. Studio will start. An existing XTTS install keeps running on the packages it already has and the update is retried on the next launch; a fresh install reports as needing setup.\n         Fix the error above and rerun ./run.sh to retry.\n' >&2
+fi
 ensure_frontend_ready
 maybe_restore_demo_bundle
 

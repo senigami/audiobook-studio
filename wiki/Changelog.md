@@ -2,12 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-09
+
+### Moving to the next chapter from the Cast tool no longer carries edits across
+
+- **Before:** renaming a chapter and then using Next or Previous in the Cast tool could rename the next chapter to the same title, and the chapter header kept showing the old chapter.
+- **Now:** the next chapter opens with its own title and text, and the header and its arrows follow along.
+
 ## [Added] - 2026-12-08
 
 ### New wiki page on themes and narrow screens, and a Mixed Generation entry
 
 - **Theming and Responsive Layout** explains the three theme choices (System, Light, Dark), where to set them, and what changes on a narrow screen. It is linked from Settings and the Home page.
 - **Concepts** now has a short Mixed Generation entry that points to Queue and Jobs.
+
+## [Fixed] - 2026-12-09
+
+### Install and launch fixes
+
+- **CPU and CUDA installs:** the launcher now adds the PyTorch package index next to PyPI instead of replacing it, so `coqui-tts` and the other voice packages resolve.
+- **A failed voice-engine setup no longer blocks the app:** `run.sh` and `run.ps1` print a warning and start Studio, and an existing XTTS install keeps running on the packages it already has while the update is retried on the next launch. A fresh install shows as needing setup. `--setup-only` still stops with an error.
+- **Auto-reload is off by default:** add `--reload` (or `-Reload` on Windows, or set `AUDIOBOOK_STUDIO_RELOAD=1`) to turn it on.
+- **Voice engine packages are capped** at the versions tested together, and the XTTS plugin now also reads `TTS_ENV_DIR` to find its environment.
 
 ## [Fixed] - 2026-10-04
 
