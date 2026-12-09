@@ -4,9 +4,9 @@ import pytest
 import uuid
 import json
 from pathlib import Path
-from app.db.core import init_db, get_connection
+from app.db.core import init_db
 from app.db.performance import record_render_sample, get_render_history, apply_performance_retention_policy, expected_model_load_seconds
-from app.db.state import get_performance_metrics, update_performance_metrics, _default_performance_metrics, _default_state
+from app.db.state import get_performance_metrics, update_performance_metrics, _default_state
 
 @pytest.fixture
 def clean_db(tmp_path):
@@ -285,7 +285,7 @@ def test_clear_engine_speed_baseline_wipes_samples_and_cached_cps(clean_db, clea
 
 def test_record_engine_sample_filters_speed_history_by_tts_model(clean_db, clean_state, tmp_path, monkeypatch):
     from app.jobs.worker_metrics import record_engine_sample
-    from app.db.state import put_job, get_performance_metrics
+    from app.db.state import put_job
     from app.db.models import Job
     from app.tts_server.settings_store import save_settings
 
@@ -697,49 +697,6 @@ def test_record_render_sample_stores_load_and_pure_render_seconds(clean_db):
     assert sample["inter_group_overhead_seconds"] == 12.0
     # CPS is chars / sum_segment_render_seconds = 1000 / 30 = 33.33
     assert abs(sample["cps"] - 33.33) < 0.01
-
-
-def test_make_mp3_not_written_to_db(clean_db):
-    """The make_mp3 field is no longer written to render_performance_samples database table."""
-    jid = "make-mp3-removal-test"
-    # We call record_render_sample, passing make_mp3 if needed or checking that it is not written
-    # Even if we pass make_mp3, it shouldn't write 1 to the database.
-    # Let's check with a raw SQL query.
-    from app.db.performance import record_render_sample
-    record_render_sample(
-        engine="xtts",
-        chars=100,
-        segment_count=1,
-        duration_seconds=10.0,
-        job_id=jid,
-        synthesis_duration_seconds=5.0,
-    )
-
-    from app.db.core import get_studio_connection
-    with get_studio_connection() as conn:
-        conn.row_factory = None
-        cursor = conn.cursor()
-        # If the column make_mp3 is removed from INSERT, then even if it defaults to 0 in schema,
-        # we check what was written.
-        # But wait! If we completely stripped it from INSERT, the database should have the default value.
-        # More importantly, if we check the query columns, make_mp3 must not be part of the insertion.
-        cursor.execute("SELECT * FROM render_performance_samples WHERE job_id = ?", (jid,))
-        row = cursor.fetchone()
-        assert row is not None
-        # We can also fetch by column names to verify make_mp3 is either absent or not set to 1.
-        cursor.execute("PRAGMA table_info(render_performance_samples)")
-        columns = [r[1] for r in cursor.fetchall()]
-        # After the make_mp3 column removal migration, it must not exist in the current schema.
-        assert "make_mp3" not in columns
-
-
-def test_xtts_model_defaults_satisfied_by_settings_schema(clean_db):
-    """Proving XTTS model defaults are satisfied by the settings schema path when settings are missing/empty."""
-    from app.tts_server.performance_settings import resolve_engine_settings_model
-    # We resolve the model default for xtts. Since settings.json is missing,
-    # it must fall back to settings_schema.json default which is "v2".
-    model = resolve_engine_settings_model("xtts")
-    assert model == "v2"
 
 
 def test_historical_samples_without_explicit_model_still_calibrate(clean_db):

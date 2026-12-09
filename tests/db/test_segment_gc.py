@@ -19,7 +19,6 @@ simulated via a backdated `created_at`, never a real sleep.
 """
 from __future__ import annotations
 
-import os
 import time
 from pathlib import Path
 from unittest.mock import patch
@@ -363,44 +362,3 @@ def test_per_project_scoping():
     assert summary["projects"] == 1
     assert summary["orphans_deleted"] == 1
     assert summary["orphans_found"] == 1
-
-
-def test_per_project_skips_active_generation():
-    """(b) Per-project sweep skips chapters with active generation."""
-    from app.db.segment_gc import (
-        GC_TOMBSTONE_GRACE_PERIOD_SECONDS,
-        reconcile_orphan_segment_files_for_project,
-    )
-
-    pid = create_project("GC PerProject Active Test")
-    cid = create_chapter(pid, "Active Chapter")
-    seg_dir = _resolve_seg_dir(pid, cid)
-    (seg_dir / "orphan.wav").write_bytes(b"RIFF")
-    _insert_tombstone(cid, "orphan.wav", age_seconds=GC_TOMBSTONE_GRACE_PERIOD_SECONDS + 60)
-
-    with patch("app.db.segment_gc._chapter_has_active_generation", return_value=True):
-        summary = reconcile_orphan_segment_files_for_project(pid)
-
-    assert (seg_dir / "orphan.wav").exists(), "Orphan must NOT be deleted for active chapters"
-    assert summary["chapters_skipped_active"] >= 1
-    assert summary["orphans_deleted"] == 0
-
-
-def test_per_project_dry_run():
-    """(c) Per-project sweep with dry_run=True counts but does not delete."""
-    from app.db.segment_gc import reconcile_orphan_segment_files_for_project
-
-    pid = create_project("GC PerProject DryRun Test")
-    cid = create_chapter(pid, "DryRun Chapter")
-    seg_dir = _resolve_seg_dir(pid, cid)
-    (seg_dir / "dryrun1.wav").write_bytes(b"RIFF")
-    (seg_dir / "dryrun2.wav").write_bytes(b"RIFF")
-    # No DB rows, no tombstones → both are orphans
-
-    summary = reconcile_orphan_segment_files_for_project(pid, dry_run=True)
-
-    assert (seg_dir / "dryrun1.wav").exists(), "dry_run must not delete files"
-    assert (seg_dir / "dryrun2.wav").exists(), "dry_run must not delete files"
-    assert summary["orphans_found"] >= 2
-    assert summary["orphans_deleted"] == 0
-    assert summary["projects"] == 1

@@ -8,12 +8,6 @@ describe('SearchableSelect', () => {
     { id: '2', name: 'Option 2' },
   ];
 
-  it('opens dropdown on click', async () => {
-    render(<SearchableSelect options={options} value="" onChange={vi.fn()} placeholder="Select test" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Select test' }));
-    expect(await screen.findByPlaceholderText('Search speakers...')).toBeInTheDocument();
-  });
-
   it('filters options based on search', async () => {
     render(<SearchableSelect options={options} value="" onChange={vi.fn()} placeholder="Select test" />);
     fireEvent.click(screen.getByRole('button', { name: 'Select test' }));

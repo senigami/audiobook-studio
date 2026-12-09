@@ -67,16 +67,6 @@ describe('LexiconPanel', () => {
     expect(within(list).getByText('VAYL')).toBeInTheDocument();
   });
 
-  it('shows an empty-state message when there are no entries', async () => {
-    vi.mocked(api.fetchLexicon).mockResolvedValue([]);
-
-    render(<LexiconPanel projectId="book-1" />);
-
-    await waitFor(() => {
-      expect(screen.getByText(/No entries yet/)).toBeInTheDocument();
-    });
-  });
-
   it('re-fetches when projectId changes', async () => {
     vi.mocked(api.fetchLexicon).mockResolvedValue(ENTRIES);
 

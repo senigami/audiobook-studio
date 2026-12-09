@@ -10,18 +10,20 @@ Callers from Studio should go through the VoiceBridge HTTP client
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import time
 import uuid
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import FastAPI, HTTPException, File, UploadFile
+from fastapi import FastAPI, HTTPException, File, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import PLUGINS_DIR
+from app.core.request_origin import cross_site_write, host_allowed
 from app.tts_server.performance_settings import (
     COMPUTER_SPEED_MULTIPLIER_KEY,
     clear_engine_computer_speed_baseline,
@@ -117,6 +119,29 @@ app = FastAPI(
     description="Local speech synthesis API for Audiobook Studio.",
     version="2.0.0",
 )
+
+
+@app.middleware("http")
+async def request_origin_middleware(request: Request, call_next):
+    """Refuse cross-site writes and unexpected Host headers.
+
+    Studio's own client sends no Origin and a loopback Host, so it passes; a
+    browser page on another site cannot reach the plugin routes through here.
+    """
+    host_header = request.headers.get("host", "")
+    if not host_allowed(host_header) and not (
+        host_header.split(":")[0] == "testserver" and os.environ.get("APP_TEST_MODE") == "1"
+    ):
+        return JSONResponse(status_code=400, content={"detail": "Unrecognized Host header."})
+    if cross_site_write(
+        request.method,
+        request.headers.get("origin"),
+        request.headers.get("sec-fetch-site", ""),
+        host_header,
+    ):
+        return JSONResponse(status_code=403, content={"detail": "Cross-site request refused."})
+    return await call_next(request)
+
 
 # Shared mutable state protected by a lock.
 _state_lock = threading.Lock()

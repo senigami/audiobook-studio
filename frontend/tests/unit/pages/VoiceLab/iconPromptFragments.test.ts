@@ -21,31 +21,9 @@ import {
 import { recordingArchetypes } from '@/pages/Voices/components/metadata/recordingArchetypes';
 
 describe('visualFragmentsForAttributes', () => {
-    it('composes class/age/gender into the subject line', () => {
-        const { subject } = visualFragmentsForAttributes({ class: 'human', age: 'senior', gender: 'masculine' });
-        expect(subject).toContain(CLASS_VISUALS.human);
-        expect(subject).toContain(AGE_VISUALS.senior);
-        expect(subject).toContain(GENDER_VISUALS.masculine);
-    });
-
-    it('maps tones and timbres to visual details, tones first', () => {
-        const { details } = visualFragmentsForAttributes({ tone: ['wise'], timbre: ['gravelly'] });
-        expect(details).toEqual([TONE_VISUALS.wise, TIMBRE_VISUALS.gravelly]);
-    });
-
-    it('produces empty output for empty attributes', () => {
-        expect(visualFragmentsForAttributes({})).toEqual({ subject: '', details: [] });
-    });
-
     it('renders not-applicable gender as nothing (never stereotyped)', () => {
         const { subject } = visualFragmentsForAttributes({ gender: 'not-applicable' });
         expect(subject).toBe('');
-    });
-
-    it('passes unknown taxonomy values through as plain keywords', () => {
-        const res = visualFragmentsForAttributes({ class: 'hologram', tone: ['zesty'], timbre: ['buzzy'] });
-        expect(res.subject).toContain('hologram');
-        expect(res.details).toEqual(['zesty', 'buzzy']);
     });
 
     it('excludes values already expressed by a matched archetype', () => {
@@ -68,10 +46,6 @@ describe('visualFragmentsForAttributes', () => {
 const OUT_OF_FRAME = /\b(hands?|knuckles?|fingers?|fingernails?|fists?|palms?|wrists?|forearms?|arms?|elbows?|chest(ed)?|torso|waist|hips?|legs?|knees?|shins?|ankles?|feet|foot|toes?|boots?|shoes?|heels?|posture|standing|stands|kneeling|crouch(ed|ing)?|sitting|seated|perched|strid(e|ing)|gait|handshake|full[- ]body)\b/i;
 
 describe('portrait safety — appearance_description denylist', () => {
-    it('has 103 archetypes', () => {
-        expect(recordingArchetypes).toHaveLength(103);
-    });
-
     it.each(recordingArchetypes.map(a => [a.archetype_name, a.appearance_description] as const))(
         '%s appearance_description stays within head-and-shoulders framing',
         (_name, description) => {

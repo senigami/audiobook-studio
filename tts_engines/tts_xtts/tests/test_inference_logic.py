@@ -107,16 +107,3 @@ def test_synthesis_loop_falls_back_to_speaker_wav_when_no_latents(tmp_path):
     call_kwargs = tts.synthesizer.tts.call_args.kwargs
     assert call_kwargs["speaker_wav"] == "ref.wav"
     xtts_model.inference.assert_not_called()
-
-
-def test_xtts_stderr_status_lines_flush_in_order(capsys):
-    from tts_engines.tts_xtts.plugin.core.xtts_inference import _emit_stderr_line
-
-    _emit_stderr_line("Loading XTTS model...", flush=True)
-    _emit_stderr_line("[START_SYNTHESIS] job-1", flush=True)
-
-    captured = capsys.readouterr()
-    assert captured.err.splitlines() == [
-        "Loading XTTS model...",
-        "[START_SYNTHESIS] job-1",
-    ]

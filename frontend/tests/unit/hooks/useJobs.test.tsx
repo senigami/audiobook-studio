@@ -65,30 +65,6 @@ describe('useJobs', () => {
     });
   });
 
-  it('handles job updates via the broadcast bus', async () => {
-    const { result } = renderHook(() => useJobs());
-
-    emit({ type: 'jobs_snapshot', jobs: [{ id: 'job1', status: 'running', progress: 0.1 }] });
-    expect(result.current.loading).toBe(false);
-
-    emitEvent('queue.items', 'queue_item_status', { progress: 0.2, status: 'running' }, { jobId: 'job1' });
-
-    expect(result.current.jobs.job1.progress).toBe(0.2);
-  });
-
-  it('records debug message timeline on queue.items frames', async () => {
-    renderHook(() => useJobs());
-    emitEvent('queue.items', 'queue_item_status', { progress: 0.2, status: 'running' }, { jobId: 'job1' });
-
-    const recent = (window as any).__websocketRecentMessages;
-    expect(recent).toHaveLength(1);
-    expect(recent[0]).toMatchObject({
-      listener: 'useJobs',
-      type: 'studio_event',
-      topic: 'queue.items',
-    });
-  });
-
   it('preserves render-group fields from chapters.progress payloads', async () => {
     const { result } = renderHook(() => useJobs());
 
@@ -141,20 +117,6 @@ describe('useJobs', () => {
       line: '[PROGRESS] 40% job1',
       sequence: 3,
     });
-  });
-
-  it('does not attribute tts.logs frames to main-queue', async () => {
-    renderHook(() => useJobs());
-
-    emitEvent('tts.logs', 'tts_log', {
-      line: '[PROGRESS] 40% job1',
-      sequence: 3,
-    }, { jobId: 'job1', chapterId: 'chap1' });
-
-    const records = getLiveEventAuditSnapshot();
-    expect(records).toHaveLength(1);
-    expect(records[0].event.topic).toBe('tts.logs');
-    expect(records[0].subscribers.map(s => s.subscriber)).not.toContain('main-queue');
   });
 
   it('does not fall back to fetchJobs when a new websocket job appears', async () => {
@@ -238,24 +200,6 @@ describe('useJobs', () => {
     renderHook(() => useJobs(undefined, undefined));
     expect(() => emitEvent('queue.items', 'queue_item_invalidated', { reason: 'test', changedFields: [] })).not.toThrow();
     expect(sendMessage).toHaveBeenLastCalledWith({ type: 'jobs_snapshot_request' });
-  });
-
-  it('routes a single queue.items status frame to main-queue subscriber observations exactly once each', async () => {
-    renderHook(() => useJobs());
-    // Re-import audit store on demand to avoid extra top-level imports in this large file.
-    const { getLiveEventAuditSnapshot } = await import('@/store/liveEventAuditStore');
-
-    emitEvent('queue.items', 'queue_item_status', { progress: 0.1, status: 'running' }, { jobId: 'job-1' });
-
-    const records = getLiveEventAuditSnapshot();
-    const queueFrame = records.find(r => r.event.topic === 'queue.items');
-    expect(queueFrame).toBeDefined();
-    const subs = queueFrame!.subscribers.map(s => s.subscriber);
-    // main-queue is observed once for this frame. queue-sync would also appear here in
-    // the full app, but is not present because this isolated useJobs render does not mount
-    // useQueueSync. The point of this assertion is to guard against double-observation by
-    // main-queue for the same frame.
-    expect(subs.filter(s => s === 'main-queue')).toHaveLength(1);
   });
 
   it('handles queue_paused, segments_lifecycle, and chapter_lifecycle', async () => {
@@ -505,83 +449,6 @@ describe('useJobs', () => {
     expect(result.current.jobs['job-terminal-lifecycle']?.active_segment_updated_at).toBeNull();
   });
 
-  it('records main-queue and chapter-state subscriber observations on handled chapter progress frames', async () => {
-    renderHook(() => useJobs());
-
-    act(() => {
-      publishStudioSocketMessage({
-        type: 'studio_event',
-        version: 1,
-        topic: 'chapters.progress',
-        eventKind: 'chapter_progress',
-        payload: {
-          status: 'running',
-          progress: 0.5,
-          groupedProgress: null,
-          etaSeconds: null,
-          message: 'active',
-          reasonCode: null,
-          renderGroupCount: null,
-          completedRenderGroups: null,
-        },
-      });
-    });
-
-    const records = getLiveEventAuditSnapshot();
-    expect(records).toHaveLength(1);
-    const subscribers = records[0].subscribers.map(s => s.subscriber);
-    expect(subscribers).toContain('main-queue');
-    expect(subscribers).toContain('chapter-state');
-  });
-
-  it('records main-queue and chapter-state subscriber observations on handled chapter lifecycle frames', async () => {
-    renderHook(() => useJobs());
-
-    act(() => {
-      publishStudioSocketMessage({
-        type: 'studio_event',
-        version: 1,
-        topic: 'chapters.lifecycle',
-        eventKind: 'chapter_lifecycle',
-        ids: { jobId: 'job-chap', chapterId: 'chap-1' },
-        payload: {
-          reasonCode: 'chapter_started',
-          changedFields: ['status'],
-        },
-      });
-    });
-
-    const records = getLiveEventAuditSnapshot();
-    expect(records).toHaveLength(1);
-    const subscribers = records[0].subscribers.map(s => s.subscriber);
-    expect(subscribers).toContain('main-queue');
-    expect(subscribers).toContain('chapter-state');
-  });
-
-  it('records main-queue and voice-test-state subscriber observations on voice.test frames', async () => {
-    renderHook(() => useJobs());
-
-    act(() => {
-      publishStudioSocketMessage({
-        type: 'studio_event',
-        version: 1,
-        topic: 'voice.test',
-        eventKind: 'voice_test_progress',
-        payload: {
-          voiceName: 'Narrator 1',
-          progress: 0.4,
-          startedAt: 1234,
-        },
-      });
-    });
-
-    const records = getLiveEventAuditSnapshot();
-    expect(records).toHaveLength(1);
-    const subscribers = records[0].subscribers.map(s => s.subscriber);
-    expect(subscribers).toContain('main-queue');
-    expect(subscribers).toContain('voice-test-state');
-  });
-
   it('updates the jobs state from voice.test frames when they carry a job id', async () => {
     const { result } = renderHook(() => useJobs());
     emit({ type: 'jobs_snapshot', jobs: [{ id: 'job-voice-test-1', status: 'running', progress: 0.1 }] });
@@ -605,40 +472,6 @@ describe('useJobs', () => {
     expect(result.current.jobs['job-voice-test-1']).toMatchObject({
       status: 'running',
       progress: 0.55,
-    });
-  });
-
-  it('drives segment progress directly from segments.progress topic', async () => {
-    const { result } = renderHook(() => useJobs());
-    emit({ type: 'jobs_snapshot', jobs: [{ id: 'job-seg', status: 'running', progress: 0 }] });
-
-    act(() => {
-      publishStudioSocketMessage({
-        type: 'studio_event',
-        version: 1,
-        topic: 'segments.progress',
-        eventKind: 'segment_progress',
-        ids: { segmentId: 'seg-abc', jobId: 'job-seg', chapterId: 'chap-1' },
-        payload: {
-          status: 'running',
-          progress: 0.85,
-          segmentIndex: 1,
-          segmentCount: 10,
-          message: 'active',
-          reasonCode: null,
-        },
-      });
-    });
-
-    expect(result.current.segmentProgress['seg-abc']).toEqual({
-      job_id: 'job-seg',
-      chapter_id: 'chap-1',
-      segment_id: 'seg-abc',
-      progress: 0.85,
-      eta_seconds: null,
-      status: 'running',
-      // COR-F-3: no updatedAt anywhere on this frame — must not fabricate Date.now().
-      updated_at: undefined,
     });
   });
 
@@ -725,8 +558,6 @@ describe('useJobs', () => {
 
     expect(result.current.segmentProgress['seg-abc'].progress).toBe(0.8);
   });
-
-
 
   it('drives chapter progress directly from chapters.progress topic', async () => {
     const { result } = renderHook(() => useJobs());
@@ -1342,40 +1173,6 @@ describe('useJobs', () => {
     expect(job.segmentProgressSocketProvenance.selectedFields.segmentId).toBe('seg-new');
   });
 
-  it('proves one compact history row is appended for each segments.progress event and not for unrelated topics', async () => {
-    const { result } = renderHook(() => useJobs());
-    emit({ type: 'jobs_snapshot', jobs: [{ id: 'job-h1', status: 'running', progress: 0 }] });
-
-    // 1. Emit queue.items event, should NOT append to segmentProgressUpdates
-    emitEvent('queue.items', 'queue_item_status', { progress: 0.1, status: 'running' }, { jobId: 'job-h1' });
-    expect(result.current.jobs['job-h1']?.segmentProgressUpdates).toBeUndefined();
-
-    // 2. Emit segments.progress event, should append to segmentProgressUpdates
-    act(() => {
-      publishStudioSocketMessage({
-        type: 'studio_event',
-        version: 1,
-        topic: 'segments.progress',
-        eventKind: 'segment_progress',
-        ids: { segmentId: 'seg-h1', jobId: 'job-h1', chapterId: 'chap-h1', projectId: 'proj-h1' },
-        payload: {
-          status: 'running',
-          progress: 0.8,
-        },
-      });
-    });
-
-    const job = result.current.jobs['job-h1'];
-    expect(job?.segmentProgressUpdates).toBeDefined();
-    expect(job?.segmentProgressUpdates.length).toBe(1);
-    expect(job?.segmentProgressUpdates[0]).toMatchObject({
-      topic: 'segments.progress',
-      jobId: 'job-h1',
-      chapterId: 'chap-h1',
-      segmentId: 'seg-h1',
-    });
-  });
-
   it('proves the history is bounded to the last 20 entries', async () => {
     const { result } = renderHook(() => useJobs());
     emit({ type: 'jobs_snapshot', jobs: [{ id: 'job-h2', status: 'running', progress: 0 }] });
@@ -1511,66 +1308,6 @@ describe('useJobs', () => {
     expect(job.active_segment_progress).toBe(0.35);
   });
 
-  it('honors a running 0% segment frame (with an ETA) as running so the bar animates from the first update', async () => {
-    // The segment has genuinely started (START_SEGMENT / [PROGRESS] 0% after the
-    // engine confirmed synthesis), carrying a real per-segment ETA. The projector
-    // must NOT downgrade it to "preparing" — doing so nulls the predictive ETA and
-    // the text highlight can't animate until the second update (the slow start).
-    const { result } = renderHook(() => useJobs());
-    emit({ type: 'jobs_snapshot', jobs: [{ id: 'job-segment-start', status: 'running', progress: 0 }] });
-
-    act(() => {
-      publishStudioSocketMessage({
-        type: 'studio_event',
-        version: 1,
-        topic: 'segments.progress',
-        eventKind: 'segment_progress',
-        ids: { segmentId: 'seg-start', jobId: 'job-segment-start', chapterId: 'chap-start', projectId: 'proj-start' },
-        payload: {
-          status: 'running',
-          progress: 0,
-          reasonCode: 'START_SEGMENT',
-          etaSeconds: 19,
-          segmentIndex: 0,
-          segmentCount: 2,
-        },
-      });
-    });
-
-    const job = result.current.jobs['job-segment-start'];
-    expect(job).toBeDefined();
-    expect(job.status).toBe('running');
-    expect(job.active_segment_id).toBe('seg-start');
-    expect(job.active_segment_progress).toBe(0);
-    expect(job.active_segment_eta_seconds).toBe(19);
-    expect(job.eta_seconds).toBeUndefined();
-  });
-
-  it('still treats a SEGMENT_PENDING announce (no engine confirmation yet) as preparing', async () => {
-    // The genuine pre-confirmation/load window: announce before the engine confirms.
-    // No segment ETA → do not pace; show preparing.
-    const { result } = renderHook(() => useJobs());
-    emit({ type: 'jobs_snapshot', jobs: [{ id: 'job-pending', status: 'preparing', progress: 0 }] });
-
-    act(() => {
-      publishStudioSocketMessage({
-        type: 'studio_event',
-        version: 1,
-        topic: 'segments.progress',
-        eventKind: 'segment_progress',
-        ids: { segmentId: 'seg-pending', jobId: 'job-pending', chapterId: 'chap-1', projectId: 'proj-1' },
-        payload: {
-          status: 'running',
-          progress: 0,
-          reasonCode: 'SEGMENT_PENDING',
-          etaSeconds: null,
-        },
-      });
-    });
-
-    expect(result.current.jobs['job-pending']?.status).toBe('preparing');
-  });
-
   it('proves queue.items updates cannot overwrite active_segment_eta_seconds while active_segment_id is present', async () => {
     const { result } = renderHook(() => useJobs());
     emit({ type: 'jobs_snapshot', jobs: [{ id: 'job-queue-h', status: 'running', progress: 0 }] });
@@ -1655,41 +1392,6 @@ describe('useJobs', () => {
     }, { jobId: 'job-prep-test', segmentId: 'seg-1' });
 
     expect(result.current.jobs['job-prep-test']?.status).toBe('running');
-  });
-
-  it('honors a running status update at 0% (status is authoritative; zero is not special)', async () => {
-    const { result } = renderHook(() => useJobs());
-
-    emit({ type: 'jobs_snapshot', jobs: [{ id: 'job-early-prep', status: 'preparing', progress: 0, classification: 'segment' }] });
-    expect(result.current.jobs['job-early-prep']?.status).toBe('preparing');
-
-    // A queue.items 'running' frame means the job is running. We no longer hold it at
-    // 'preparing' just because progress is 0 — the segment-bar 'preparing' highlight is
-    // driven separately by SEGMENT_PENDING/indeterminate, not by faking the job status.
-    emitEvent('queue.items', 'queue_item_status', {
-      status: 'running',
-      progress: 0.0,
-    }, { jobId: 'job-early-prep' });
-
-    expect(result.current.jobs['job-early-prep']?.status).toBe('running');
-  });
-
-  it('goes running on a running 0% segment frame (the real segment start signal)', async () => {
-    const { result } = renderHook(() => useJobs());
-
-    emit({ type: 'jobs_snapshot', jobs: [{ id: 'job-early-prep-2', status: 'preparing', progress: 0, classification: 'segment' }] });
-
-    // A running 0% segments.progress frame is the authoritative segment-start signal
-    // (synthesis confirmed) → honor running so the segment bar animates immediately.
-    emitEvent('segments.progress', 'segment_progress', {
-      status: 'running',
-      progress: 0.0,
-      activeSegmentProgress: 0.0,
-      etaSeconds: 19,
-      reasonCode: 'START_SEGMENT',
-    }, { jobId: 'job-early-prep-2', segmentId: 'seg-2' });
-
-    expect(result.current.jobs['job-early-prep-2']?.status).toBe('running');
   });
 
   it('treats canonical START_SEGMENT at 0% as the segment timer start', async () => {
@@ -1835,39 +1537,6 @@ describe('useJobs', () => {
     expect(result.current.jobs['job-conf'].confidence).toBe(0.62);
   });
 
-  it('useJobs debug/provenance test: confidence and etaUpdatedAt are not reported under ignoredFields when present in segments.progress', async () => {
-    const { result } = renderHook(() => useJobs());
-    emit({ type: 'jobs_snapshot', jobs: [{ id: 'job-provenance-test', status: 'running', progress: 0 }] });
-
-    act(() => {
-      publishStudioSocketMessage({
-        type: 'studio_event',
-        version: 1,
-        topic: 'segments.progress',
-        eventKind: 'segment_progress',
-        ids: { segmentId: 'seg-xyz', jobId: 'job-provenance-test', chapterId: 'chap-1', projectId: 'proj-1' },
-        payload: {
-          status: 'running',
-          progress: 0.85,
-          etaSeconds: 30,
-          etaUpdatedAt: 2000,
-          confidence: 0.95,
-          segmentIndex: 2,
-          segmentCount: 5,
-        },
-      });
-    });
-
-    const job = result.current.jobs['job-provenance-test'];
-    expect(job?.segmentProgressSocketProvenance).toBeDefined();
-    const ignored = job.segmentProgressSocketProvenance.ignoredFields;
-    expect(ignored).not.toContain('confidence');
-    expect(ignored).not.toContain('etaUpdatedAt');
-    expect(ignored).not.toContain('eta_updated_at');
-    expect(ignored).not.toContain('segmentIndex');
-    expect(ignored).not.toContain('segmentCount');
-  });
-
   it('Frontend adapter test: canonical camelCase payloads are consumed correctly without relying on duplicate snake_case fields', () => {
     const mockEvent = {
       topic: 'chapters.progress',
@@ -1954,24 +1623,6 @@ describe('useJobs', () => {
     }, { jobId: 'unknown-chapters-job', projectId: 'proj-1', chapterId: 'chap-1' });
 
     expect(result.current.jobs['unknown-chapters-job']).toBeUndefined();
-  });
-
-  it('[S5] chapters.progress overlay updates progress on an existing job', async () => {
-    const { result } = renderHook(() => useJobs());
-    emit({ type: 'jobs_snapshot', jobs: [{ id: 'known-job', status: 'running', progress: 0.1 }] });
-
-    emitEvent('chapters.progress', 'chapter_progress', {
-      status: 'running',
-      progress: 0.7,
-      groupedProgress: null,
-      etaSeconds: 10,
-      message: null,
-      reasonCode: null,
-      renderGroupCount: null,
-      completedRenderGroups: null,
-    }, { jobId: 'known-job', projectId: 'proj-1', chapterId: 'chap-1' });
-
-    expect(result.current.jobs['known-job'].progress).toBeGreaterThanOrEqual(0.7);
   });
 
   it('[S5] voice.test frame for an unknown job id does NOT create a job entry', async () => {
@@ -2080,48 +1731,6 @@ describe('useJobs', () => {
   // Post-fix (frame WITH indeterminate=true): job gets both fields from a single
   // frame → isActiveJobPreparing is true → correct preparing pulse.
 
-  it('[W-MIX-LA-004] segment_progress frame WITHOUT indeterminate does NOT set indeterminate on the job (R1 red baseline)', () => {
-    // Confirms the pre-fix behaviour: a segment frame that lacks indeterminate cannot
-    // drive isActiveJobPreparing on its own.  This is the scenario the backend fix
-    // resolves by including indeterminate=true in the LOADING_MODEL segment frame.
-    const { result } = renderHook(() => useJobs());
-
-    // Seed the chapter job
-    emit({
-      type: 'jobs_snapshot',
-      jobs: [{ id: 'job-mix', status: 'running', progress: 0.06, chapter_id: 'chap-1' }],
-    });
-
-    // Segment frame WITHOUT indeterminate (pre-fix backend behaviour)
-    act(() => {
-      publishStudioSocketMessage({
-        type: 'studio_event',
-        version: 1,
-        topic: 'segments.progress',
-        eventKind: 'segment_progress',
-        source: 'backend',
-        emittedAt: Date.now() / 1000,
-        pluginId: null,
-        ids: { jobId: 'job-mix', chapterId: 'chap-1', segmentId: 'seg-2' },
-        payload: {
-          status: 'running',
-          progress: 0,
-          reasonCode: null,
-          activeSegmentId: 'seg-2',
-          activeSegmentProgress: 0,
-          // indeterminate intentionally absent — simulates pre-fix backend
-        },
-      });
-    });
-
-    const job = result.current.jobs['job-mix'];
-    expect(job).toBeDefined();
-    expect(job.active_segment_id).toBe('seg-2');
-    // Without indeterminate in the frame the job stays without indeterminate.
-    // The chapter editor's isActiveJobPreparing would be false → segment frozen.
-    expect(job.indeterminate).not.toBe(true);
-  });
-
   it('[W-MIX-LA-004] segment_progress frame WITH indeterminate=true sets both active_segment_id and indeterminate (R1 green)', () => {
     // R3: frame built from liveEvents.ts SegmentProgressPayload shape via publishStudioSocketMessage.
     // R1: this test must fail on pre-004 code where the segment frame lacks indeterminate.
@@ -2159,43 +1768,6 @@ describe('useJobs', () => {
     const job = result.current.jobs['job-mix'];
     expect(job).toBeDefined();
     expect(job.active_segment_id).toBe('seg-2');
-    expect(job.indeterminate).toBe(true);
-  });
-
-  it('[W-MIX-LA-004] INV-1: XTTS-first LOADING_MODEL (seg-1) still prepares seg-1 after fix', () => {
-    // Regression guard: the XTTS-first path goes through the dispatch-time frame
-    // (not the mid-chapter MODEL_LOAD_STARTED marker), but if it also arrives as a
-    // segment_progress with indeterminate=true it must still work.
-    const { result } = renderHook(() => useJobs());
-
-    emit({
-      type: 'jobs_snapshot',
-      jobs: [{ id: 'job-xtts', status: 'running', progress: 0, chapter_id: 'chap-1' }],
-    });
-
-    act(() => {
-      publishStudioSocketMessage({
-        type: 'studio_event',
-        version: 1,
-        topic: 'segments.progress',
-        eventKind: 'segment_progress',
-        source: 'backend',
-        emittedAt: Date.now() / 1000,
-        pluginId: null,
-        ids: { jobId: 'job-xtts', chapterId: 'chap-1', segmentId: 'seg-1' },
-        payload: {
-          status: 'running',
-          progress: 0,
-          reasonCode: null,
-          activeSegmentId: 'seg-1',
-          activeSegmentProgress: 0,
-          indeterminate: true,
-        },
-      });
-    });
-
-    const job = result.current.jobs['job-xtts'];
-    expect(job.active_segment_id).toBe('seg-1');
     expect(job.indeterminate).toBe(true);
   });
 

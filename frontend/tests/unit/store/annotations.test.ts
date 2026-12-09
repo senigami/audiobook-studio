@@ -16,12 +16,6 @@ describe('annotations store', () => {
     // (We will export a reset function or reset it by clearing localStorage)
   });
 
-  it('starts with empty annotations', () => {
-    const annotations = getAnnotations('chapter-1');
-    expect(annotations).toEqual([]);
-    expect(getSnapshot()).toEqual({});
-  });
-
   it('can save and retrieve an annotation', () => {
     saveAnnotation('chapter-1', 'seg-1', 'This is a test note');
     

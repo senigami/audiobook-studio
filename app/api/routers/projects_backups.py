@@ -1,36 +1,31 @@
 import json
 import logging
 import os
-import time
 import urllib.parse
+import uuid
 import zipfile
 from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Request, Query, Body, HTTPException
-from fastapi.responses import JSONResponse, StreamingResponse, FileResponse
+from starlette.background import BackgroundTask
+from fastapi.responses import JSONResponse, FileResponse
 from fastapi.encoders import jsonable_encoder
 
-from ...db import get_project, get_chapter, update_chapter
-from ...core.config import get_project_dir, get_chapter_dir
-from ...utils.pathing import find_secure_file, secure_join_flat, safe_basename, safe_stem
-from ...domain.chapters.timing import validate_timing_sidecar, TimingSidecarValidationError
-from ...domain.chapters.timing_generator import write_timing_sidecar
-from .projects_helpers import _get_project_service, _create_backup_archive
+from ...db import get_project, get_chapter
+from ...core.config import get_project_dir, TRANSIENT_DIR
+from ...utils.pathing import find_secure_file, secure_join_flat, safe_basename
+from .job_control import chapter_ids_with_active_jobs
+from .projects_restore import MAX_RESTORE_MEMBER_BYTES, ChapterBusyError, ChapterGoneError, restore_chapter
+from .projects_helpers import _get_project_service, _create_backup_archive, _attachment_disposition
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-# Safety cap on any single archived member (chapter WAV or timing sidecar)
-# read into memory during restore -- not full zip-bomb defense, just a
-# bound against one absurdly large member.
-_MAX_RESTORE_MEMBER_BYTES = 2 * 1024 ** 3  # 2 GB
-
-# Safety cap on the bundle.json member specifically -- read (unlike the WAV
-# and timing members above) in three different functions in this file
-# (list, metadata update, restore), so it gets its own named constant even
-# though it shares the same bound.
+# Safety cap on the bundle.json member specifically -- read in three different
+# functions in this file (list, metadata update, restore), so it gets its own
+# named constant even though it shares the restore member bound.
 _MAX_BUNDLE_JSON_BYTES = 2 * 1024 ** 3  # 2 GB
 
 # Only bundle_version this codebase has ever written; a bundle without a
@@ -53,6 +48,7 @@ def api_get_project_export_manifest(project_id: str, format_id: str = Query("aud
     except Exception as e:
         logger.error(f"Failed to build export manifest for project {project_id}: {e}", exc_info=True)
         return JSONResponse({"status": "error", "message": "Internal server error during export manifest build"}, status_code=500)
+
 
 @router.post("/{project_id}/snapshots")
 def api_create_project_snapshot(project_id: str):
@@ -88,16 +84,18 @@ def api_download_project_backup_bundle(project_id: str, comment: Optional[str] =
         # 1. Create the bundle plan (snapshot + manifest)
         bundle = service.create_backup_bundle(project_id, comment=comment, include_audio=include_audio)
 
-        # 2. Package it into an archive
-        archive_buf = _create_backup_archive(bundle)
+        # 2. Package it into a temp file on disk, never in memory
+        downloads_dir = TRANSIENT_DIR / "backup-downloads"
+        downloads_dir.mkdir(parents=True, exist_ok=True)
+        archive_path = secure_join_flat(downloads_dir, f"{uuid.uuid4().hex}.zip")
+        _create_backup_archive(bundle, archive_path)
 
-        # 3. Return as a downloadable file
-        return StreamingResponse(
-            archive_buf,
+        # 3. Stream it from disk, then remove the temp file
+        return FileResponse(
+            archive_path,
             media_type="application/zip",
-            headers={
-                "Content-Disposition": f"attachment; filename={bundle.bundle_name}"
-            }
+            headers={"Content-Disposition": _attachment_disposition(bundle.bundle_name)},
+            background=BackgroundTask(lambda: archive_path.unlink(missing_ok=True)),
         )
     except KeyError:
         return JSONResponse({"status": "error", "message": "Project not found"}, status_code=404)
@@ -112,9 +110,6 @@ def api_save_project_backup_bundle(project_id: str, comment: Optional[str] = Que
     try:
         # 1. Create the bundle plan
         bundle = service.create_backup_bundle(project_id, comment=comment, include_audio=include_audio)
-
-        # 2. Package it
-        archive_buf = _create_backup_archive(bundle)
 
         # 3. Save to project backups directory
         from ...storage.manager import get_storage_manager
@@ -136,14 +131,13 @@ def api_save_project_backup_bundle(project_id: str, comment: Optional[str] = Que
         if not storage.is_safe(backup_full_path):
             raise ValueError(f"Invalid backup path for project {project_id}")
 
-        with open(backup_full_path, "wb") as f:
-            f.write(archive_buf.getvalue())
+        saved_path = _create_backup_archive(bundle, backup_full_path)
 
         return JSONResponse({
             "status": "ok",
-            "filename": bundle.bundle_name,
+            "filename": saved_path.name,
             "created_at": bundle.created_at.isoformat(),
-            "size_bytes": os.path.getsize(backup_full_path)
+            "size_bytes": os.path.getsize(saved_path)
         })
     except KeyError:
         return JSONResponse({"status": "error", "message": "Project not found"}, status_code=404)
@@ -238,10 +232,7 @@ def api_download_saved_backup(project_id: str, filename: str):
         return FileResponse(
             backup_found_path,
             media_type=media_type,
-            filename=filename,
-            headers={
-                "Content-Disposition": f"attachment; filename={filename}"
-            }
+            headers={"Content-Disposition": _attachment_disposition(filename)}
         )
     except Exception as e:
         logger.error(f"Failed to download saved backup {filename} for project {project_id}: {e}", exc_info=True)
@@ -428,6 +419,19 @@ def api_restore_project_backup(project_id: str, filename: str):
 
             chapter_map = bundle_data.get("chapter_map") or {}
 
+            # Restoring over a chapter that is rendering would race the render's own
+            # writes, so refuse the whole restore before touching any file.
+            busy_chapter_ids = sorted(chapter_ids_with_active_jobs(chapter_map.keys()))
+            if busy_chapter_ids:
+                return JSONResponse(
+                    {
+                        "status": "error",
+                        "message": "Cannot restore while a chapter has an active job. Cancel it or wait for it to finish.",
+                        "busy_chapter_ids": busy_chapter_ids,
+                    },
+                    status_code=409,
+                )
+
             for chapter_id, chapter_info in chapter_map.items():
                 if not isinstance(chapter_info, dict):
                     skipped_chapter_ids.append(chapter_id)
@@ -464,7 +468,7 @@ def api_restore_project_backup(project_id: str, filename: str):
                     skipped_chapter_ids.append(chapter_id)
                     continue
 
-                if audio_info.file_size > _MAX_RESTORE_MEMBER_BYTES:
+                if audio_info.file_size > MAX_RESTORE_MEMBER_BYTES:
                     logger.warning(
                         "Restore of backup %s: member %r for chapter %s exceeds max restore size (%s bytes); skipping",
                         filename, audio_arcname, chapter_id, audio_info.file_size,
@@ -472,51 +476,43 @@ def api_restore_project_backup(project_id: str, filename: str):
                     skipped_chapter_ids.append(chapter_id)
                     continue
 
-                audio_bytes = zf.read(audio_arcname)
-
-                # Destination is built entirely from trusted project_id /
-                # chapter_id -- never from the arcname string. Reuse the
-                # chapter's own recorded audio filename (stem) if it has
-                # one, else fall back to the canonical "chapter" stem
-                # resolve_chapter_asset_path's own fallback lookup uses.
-                # Bundles are WAV-only (backup creation enforces this), so
-                # the restored file is always written with a .wav suffix.
-                chapter_dir = get_chapter_dir(project_id, chapter_id)
-                chapter_dir.mkdir(parents=True, exist_ok=True)
-                existing_filename = chapter.get("audio_file_path")
-                dest_stem = safe_stem(existing_filename) if existing_filename else "chapter"
-                dest_path = secure_join_flat(chapter_dir, f"{dest_stem}.wav")
-
-                dest_path.write_bytes(audio_bytes)
-
-                audio_generated_at = time.time()
-
-                timing_arcname = chapter_info.get("timing_path")
-                if timing_arcname:
-                    timing_dest_path = dest_path.with_suffix(".timing.json")
-                    try:
-                        timing_info = zf.getinfo(timing_arcname)
-                        if timing_info.file_size > _MAX_RESTORE_MEMBER_BYTES:
-                            raise ValueError(
-                                f"timing sidecar {timing_arcname!r} exceeds max restore size ({timing_info.file_size} bytes)"
-                            )
-                        timing_raw = json.loads(zf.read(timing_arcname))
-                        parsed_timing = validate_timing_sidecar(timing_raw)
-                    except (KeyError, ValueError, TimingSidecarValidationError):
-                        logger.warning(
-                            "Restore of backup %s: timing sidecar %r for chapter %s failed validation; restoring WAV only",
-                            filename, timing_arcname, chapter_id, exc_info=True,
-                        )
-                    else:
-                        write_timing_sidecar(timing_dest_path, parsed_timing)
-                        audio_generated_at = parsed_timing.audio_generated_at
-
-                update_chapter(
-                    chapter_id,
-                    audio_status="done",
-                    audio_file_path=dest_path.name,
-                    audio_generated_at=audio_generated_at,
-                )
+                try:
+                    restore_chapter(
+                        zf,
+                        filename=filename,
+                        project_id=project_id,
+                        chapter_id=chapter_id,
+                        chapter=chapter,
+                        chapter_info=chapter_info,
+                        audio_info=audio_info,
+                    )
+                except ChapterGoneError:
+                    logger.info("Restore of backup %s: chapter %s was deleted during the restore; skipping", filename, chapter_id)
+                    skipped_chapter_ids.append(chapter_id)
+                    continue
+                except ChapterBusyError:
+                    return JSONResponse(
+                        {
+                            "status": "error",
+                            "message": "A chapter started rendering during the restore. Cancel it or wait for it to finish.",
+                            "busy_chapter_ids": [chapter_id],
+                            "restored_chapter_ids": restored_chapter_ids,
+                        },
+                        status_code=409,
+                    )
+                except Exception:
+                    logger.error(
+                        "Restore of backup %s failed on chapter %s for project %s", filename, chapter_id, project_id, exc_info=True,
+                    )
+                    return JSONResponse(
+                        {
+                            "status": "error",
+                            "message": "Internal server error during backup restore",
+                            "restored_chapter_ids": restored_chapter_ids,
+                            "failed_chapter_id": chapter_id,
+                        },
+                        status_code=500,
+                    )
 
                 restored_chapter_ids.append(chapter_id)
 

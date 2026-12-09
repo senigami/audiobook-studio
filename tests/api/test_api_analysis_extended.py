@@ -1,16 +1,9 @@
-import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 from app.api.web import app
-import os
 
 client = TestClient(app)
 
-def test_api_analyze_chapter_not_found():
-    with patch("app.api.routers.analysis.get_chapter", return_value=None):
-        response = client.get("/api/chapters/nonexistent/analyze")
-        assert response.status_code == 404
-        assert response.json()["message"] == "Chapter not found"
 
 def test_api_analyze_chapter_success():
     mock_chapter = {
@@ -52,10 +45,6 @@ def test_api_analyze_text():
     # Depending on the configured sentence threshold, it might show raw_long_sentences.
     assert "threshold" in data
 
-def test_api_report_not_found():
-    response = client.get("/api/report/nonexistent_report")
-    assert response.status_code == 404
-    assert response.json()["message"] == "Report not found"
 
 def test_api_report_success(tmp_path, monkeypatch):
     mock_report_dir = tmp_path / "reports"

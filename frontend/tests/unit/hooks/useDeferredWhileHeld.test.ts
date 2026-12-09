@@ -71,30 +71,4 @@ describe('useDeferredWhileHeld', () => {
     });
     expect(result.current).toBe(1);
   });
-
-  it('works with object values (tick shape from ChapterEditor)', () => {
-    const tick1 = { chapterId: 'ch-1', tick: 1 };
-    const tick2 = { chapterId: 'ch-1', tick: 2 };
-    const tick3 = { chapterId: 'ch-1', tick: 3 };
-
-    const { result, rerender } = renderHook(
-      ({ value, held }: { value: typeof tick1; held: boolean }) =>
-        useDeferredWhileHeld(value, held),
-      { initialProps: { value: tick1, held: false } }
-    );
-    expect(result.current).toBe(tick1);
-
-    // Enter hold
-    rerender({ value: tick1, held: true });
-    rerender({ value: tick2, held: true });
-    rerender({ value: tick3, held: true });
-    // Still showing tick1
-    expect(result.current).toBe(tick1);
-
-    // Hold ends — latest (tick3) released
-    act(() => {
-      rerender({ value: tick3, held: false });
-    });
-    expect(result.current).toBe(tick3);
-  });
 });

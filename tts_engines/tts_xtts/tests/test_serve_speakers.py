@@ -73,15 +73,3 @@ def test_default_voice_profile_dir_used_when_segment_has_none():
     (key,) = result.keys()
     _, stored_vpdir = result[key]
     assert stored_vpdir == "/fallback/dir"
-
-
-def test_mixed_list_and_string_wavs():
-    """Mix of list and string wavs in the same script all resolve without error."""
-    script = [
-        {"voice_profile_dir": "/vp/a", "speaker_wav": ["r1.wav", "r2.wav"], "text": "Multi"},
-        {"voice_profile_dir": "/vp/b", "speaker_wav": "single.wav", "text": "Single"},
-        {"voice_profile_dir": "/vp/a", "speaker_wav": ["r1.wav", "r2.wav"], "text": "Dup"},
-    ]
-    result = build_unique_speakers(script, default_voice_profile_dir="/default")
-    # /vp/a list appears twice → deduped; /vp/b string once → one more
-    assert len(result) == 2

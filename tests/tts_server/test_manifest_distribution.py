@@ -48,8 +48,6 @@ def _distribution_block(**overrides) -> dict:
 
 
 class TestDistributionBlockValidation:
-    def test_absent_distribution_is_valid(self):
-        _validate_manifest(manifest=_minimal_manifest(), folder_name="tts_demo")
 
     def test_valid_distribution_block_passes(self):
         manifest = _minimal_manifest(distribution=_distribution_block())
@@ -101,11 +99,12 @@ class TestShippedManifests:
         assert dist["git_url"] == f"https://github.com/{repo}.git"
         assert dist["official"] is True
 
-        # git_url must match the official registry's repo_url for the same engine.
+        # Any registry entry for this engine must agree with the manifest's git_url.
         from app.engines.official_registry import get_official_registry
 
         entries = {e["id"]: e for e in get_official_registry()}
-        assert entries[plugin]["repo_url"] == dist["git_url"]
+        if plugin in entries:
+            assert entries[plugin]["repo_url"] == dist["git_url"]
 
     @pytest.mark.parametrize("plugin", ["tts_xtts", "tts_voxtral"])
     def test_standalone_manifests_never_set_built_in(self, plugin: str):

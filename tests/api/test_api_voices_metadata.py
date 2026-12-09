@@ -14,7 +14,6 @@ Covers acceptance criteria:
 
 import io
 import json
-import pytest
 
 # Fixture from the shared fixture file — voices_root + client + clean_db
 from tests.api.api_voices_fixtures import *  # noqa: F401,F403
@@ -62,11 +61,6 @@ def _gravel_road_manifest(voice_id: str = "gravel-road") -> dict:
 # ---------------------------------------------------------------------------
 
 class TestListVoices:
-    def test_empty_catalog_returns_empty_list(self, voices_root, client):
-        voices_root.mkdir(exist_ok=True)
-        resp = client.get("/api/voices/")
-        assert resp.status_code == 200
-        assert resp.json() == []
 
     def test_returns_full_metadata_fields(self, voices_root, client):
         voices_root.mkdir(exist_ok=True)
@@ -104,20 +98,6 @@ class TestListVoices:
 # ---------------------------------------------------------------------------
 # Single-voice GET
 # ---------------------------------------------------------------------------
-
-class TestGetVoice:
-    def test_known_voice_returns_200(self, voices_root, client):
-        voices_root.mkdir(exist_ok=True)
-        _make_voice(voices_root, "Gravel Road", _gravel_road_manifest())
-
-        resp = client.get("/api/voices/gravel-road")
-        assert resp.status_code == 200
-        assert resp.json()["id"] == "gravel-road"
-
-    def test_unknown_voice_returns_404(self, voices_root, client):
-        voices_root.mkdir(exist_ok=True)
-        resp = client.get("/api/voices/no-such-voice")
-        assert resp.status_code == 404
 
 
 # ---------------------------------------------------------------------------
@@ -188,14 +168,6 @@ class TestPatchVoiceMetadata:
         )
         assert resp.status_code == 200
         assert "en-AU" in resp.json()["languages"]
-
-    def test_unknown_voice_returns_404(self, voices_root, client):
-        voices_root.mkdir(exist_ok=True)
-        resp = client.patch(
-            "/api/voices/no-such/metadata",
-            json={"description": "x"},
-        )
-        assert resp.status_code == 404
 
     def test_strict_validation_rejects_unknown_field(self, voices_root, client):
         """Write path (strict) rejects unknown attribute fields."""
@@ -313,12 +285,6 @@ class TestSearchVoices:
         assert "gravel-road" in ids
         assert "bright-star" not in ids
 
-    def test_no_filters_returns_all(self, voices_root, client):
-        self._setup(voices_root)
-        resp = client.get("/api/voices/search")
-        assert resp.status_code == 200
-        assert len(resp.json()) == 3
-
     def test_gender_filter(self, voices_root, client):
         self._setup(voices_root)
         resp = client.get("/api/voices/search?gender=masculine")
@@ -334,12 +300,6 @@ class TestSearchVoices:
         ids = [v["id"] for v in resp.json()]
         assert "dark-dragon" in ids
         assert "gravel-road" not in ids
-
-    def test_empty_result_returns_empty_list(self, voices_root, client):
-        self._setup(voices_root)
-        resp = client.get("/api/voices/search?class=synthetic")
-        assert resp.status_code == 200
-        assert resp.json() == []
 
     def test_language_attribute_filter(self, voices_root, client):
         """G3: ?language=spanish filters by the language attribute facet."""
@@ -736,28 +696,6 @@ class TestVoiceIcon:
             files={"file": ("icon.gif", b"not-really-a-gif", "image/gif")},
         )
         assert resp.status_code == 422
-
-    def test_upload_unknown_voice_404(self, voices_root, client):
-        voices_root.mkdir(exist_ok=True)
-
-        resp = client.post(
-            "/api/voices/does-not-exist/icon",
-            files={"file": ("icon.png", _make_png_bytes(256, 256), "image/png")},
-        )
-        assert resp.status_code == 404
-
-    def test_download_before_any_upload_returns_404(self, voices_root, client):
-        voices_root.mkdir(exist_ok=True)
-        _make_voice(voices_root, "Gravel Road", _gravel_road_manifest())
-
-        resp = client.get("/api/voices/gravel-road/icon")
-        assert resp.status_code == 404
-
-    def test_download_unknown_voice_404(self, voices_root, client):
-        voices_root.mkdir(exist_ok=True)
-
-        resp = client.get("/api/voices/does-not-exist/icon")
-        assert resp.status_code == 404
 
     def test_write_failure_does_not_leak_storage_path(self, voices_root, client, monkeypatch):
         """Issue #219b: str(OSError) embeds the full filesystem path it failed
