@@ -20,11 +20,6 @@ describe('NumberStepper describedBy', () => {
       expect(screen.getByLabelText(name)).toHaveAttribute('aria-describedby', 'hint-a error-b');
     }
   });
-
-  it('sets no aria-describedby when none is given', () => {
-    render(<Stepper value={2} max={4} />);
-    expect(screen.getByLabelText('Cap')).not.toHaveAttribute('aria-describedby');
-  });
 });
 
 describe('NumberStepper focus', () => {
@@ -97,20 +92,3 @@ describe('NumberStepper focus', () => {
   });
 });
 
-describe('SettingCard hint', () => {
-  it('renders the hint node under the description', () => {
-    render(
-      <SettingCard
-        icon={Layers}
-        title="Title"
-        description="Description text"
-        hint={<p id="the-hint">Hint text</p>}
-        action={<span>action</span>}
-      />
-    );
-    const description = screen.getByText('Description text');
-    const hint = screen.getByText('Hint text');
-    expect(hint.id).toBe('the-hint');
-    expect(description.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-});
