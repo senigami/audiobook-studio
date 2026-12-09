@@ -12,6 +12,8 @@ export const PARALLEL_CAP_COPY = {
     `How many segments this engine may render at once, up to ${limit}. Changes apply right away, no restart needed.`,
   inheritsGlobal: (n: number): string =>
     `Left empty, this engine uses the Parallel Segment Rendering setting, which is ${n} right now.`,
+  useAutomatic: 'Use automatic',
+  automaticState: "Automatic: Studio picks a number that fits this computer's memory.",
   genericSaveError: 'Settings update failed. Please try again.',
 } as const;
 
@@ -24,7 +26,7 @@ export const capHint = (args: {
 }): string | null => {
   const { safeMax, ceiling, memoryMeasurable } = args;
   if (safeMax == null) return null;
-  if (!memoryMeasurable) return PARALLEL_CAP_COPY.hintUnmeasurable;
+  if (!memoryMeasurable && safeMax <= 1) return PARALLEL_CAP_COPY.hintUnmeasurable;
   if (safeMax >= ceiling) return null;
   // A missing hard limit reads as "no room above the guide".
   const hardMax = Math.max(safeMax, args.hardMax ?? safeMax);

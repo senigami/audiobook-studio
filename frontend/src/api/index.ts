@@ -543,7 +543,7 @@ export const api = {
     const res = await fetch('/api/engines/concurrency');
     return parseApiResponse(res);
   },
-  saveParallelCap: async (cap: number): Promise<any> => {
+  saveParallelCap: async (cap: number | null): Promise<any> => {
     const res = await fetch('/api/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

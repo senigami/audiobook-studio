@@ -35,6 +35,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Added] - 2026-12-08
 
+### You can put Parallel Segment Rendering back to automatic
+
+- **Before:** once you picked a number for Parallel Segment Rendering, there was no way back to letting Studio choose.
+- **Now:** a "Use automatic" button sits beside the number whenever you have saved one. Press it and Studio picks the number from your computer's free memory again. While it is automatic, the page says so.
+- If the automatic number would be more than your computer can handle right now, Studio says why and keeps your saved number.
+- If Studio cannot check free memory, every engine is held to one at a time for now, and the memory note only appears when one at a time is the limit.
+- Backend contract: `design-docs/specs/queue-jobs.md` 1.18.0 (section 7.3d).
+
 ### New wiki page on themes and narrow screens, and a Mixed Generation entry
 
 - **Theming and Responsive Layout** explains the three theme choices (System, Light, Dark), where to set them, and what changes on a narrow screen. It is linked from Settings and the Home page.
