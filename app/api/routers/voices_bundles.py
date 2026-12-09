@@ -1,6 +1,7 @@
 import logging
 from fastapi import APIRouter, File, UploadFile
 from fastapi.responses import JSONResponse, Response
+from starlette.concurrency import run_in_threadpool
 from .voices_helpers import get_voices_dir
 from ...utils.pathing import safe_basename
 from ...domain.voices.bundles import VoiceBundleError, export_voice_bundle, import_voice_bundle
@@ -45,8 +46,9 @@ async def import_voice_bundle_route(file: UploadFile = File(...)):
         return JSONResponse({"status": "error", "message": "Upload a .zip voice bundle."}, status_code=400)
 
     try:
-        result = import_voice_bundle(get_voices_dir(), await file.read())
-        sync_speakers_from_profiles(get_voices_dir())
+        content = await file.read()
+        result = await run_in_threadpool(import_voice_bundle, get_voices_dir(), content)
+        await run_in_threadpool(sync_speakers_from_profiles, get_voices_dir())
         return JSONResponse({"status": "ok", **result})
     except VoiceBundleError as exc:
         logger.warning("Voice bundle validation/import error for %s: %s", file.filename, exc)
