@@ -1,6 +1,8 @@
 import asyncio
+import ipaddress
 import os
 import re
+import socket
 import sys
 import threading
 import logging
@@ -556,6 +558,71 @@ async def lan_protection_middleware(request: Request, call_next):
                         )
                     },
                 )
+
+    return await call_next(request)
+
+_LOCAL_HOSTNAMES = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def _request_hostname(host_header: str) -> str:
+    """Lower-cased hostname from a Host header, without port or IPv6 brackets."""
+    try:
+        return (urlparse(f"//{host_header}").hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def _host_allowed(host_header: str) -> bool:
+    """True when the Host header names this machine, loopback, or any IP literal."""
+    hostname = _request_hostname(host_header)
+    if not hostname:
+        return False
+    if hostname in _LOCAL_HOSTNAMES:
+        return True
+    try:
+        ipaddress.ip_address(hostname)
+        return True
+    except ValueError:
+        pass
+    # The test client's default host; production never sets APP_TEST_MODE.
+    if hostname == "testserver" and os.environ.get("APP_TEST_MODE") == "1":
+        return True
+    machine = socket.gethostname().lower()
+    if hostname in (machine, f"{machine}.local", f"{machine.split('.')[0]}.local"):
+        return True
+    from app.db.state import get_settings  # noqa: PLC0415
+    extra = get_settings().get("allowed_hosts")
+    if isinstance(extra, list):
+        return hostname in {str(h).strip().lower() for h in extra}
+    return False
+
+
+def _origin_matches_host(origin: str, host_header: str) -> bool:
+    try:
+        return urlparse(origin).netloc.lower() == host_header.strip().lower()
+    except ValueError:
+        return False
+
+
+@app.middleware("http")
+async def request_origin_middleware(request: Request, call_next):
+    """Refuse cross-site writes and requests addressed to an unexpected Host.
+
+    A browser always sends Origin on a cross-origin write, so a page on another
+    site cannot get past the Origin check. Clients without an Origin header
+    (CLI tools, the external TTS API) are not browsers and pass. The Host check
+    stops a hostile name that resolves to this machine from reading responses.
+    Registered after ``lan_protection_middleware`` so it runs first.
+    """
+    host_header = request.headers.get("host", "")
+    if not _host_allowed(host_header):
+        return JSONResponse(status_code=400, content={"detail": "Unrecognized Host header."})
+
+    if request.method in _MUTATING_METHODS:
+        origin = request.headers.get("origin")
+        cross_site = request.headers.get("sec-fetch-site", "").lower() == "cross-site"
+        if cross_site or (origin is not None and not _origin_matches_host(origin, host_header)):
+            return JSONResponse(status_code=403, content={"detail": "Cross-site request refused."})
 
     return await call_next(request)
 
