@@ -26,8 +26,9 @@ jobs:
       - name: Validate bundled plugin manifests
         run: python scripts/validate_plugin_manifests.py
 
-  # 0a. XTTS requirements resolve with the CPU torch index beside PyPI (resolve
-  # only, nothing is downloaded or installed).
+  # 0a. XTTS requirements resolve with the CPU torch index beside PyPI. Nothing
+  # is installed; pip --dry-run may still download metadata or build sdists. The
+  # index arguments mirror run.sh and must be kept in step by hand.
   xtts-requirements-resolve:
     name: XTTS requirements resolve
     runs-on: ubuntu-latest

@@ -312,7 +312,12 @@ function Sync-PythonRequirements($PythonInfo, $EnvDir, $RequirementsFile, $Label
         & $PythonExe $CheckScript "conflicts"
         if ($LASTEXITCODE -eq 0) {
             Write-Step "Resetting $Label environment due to detected conflicts"
-            Remove-Item $EnvDir -Recurse -Force
+            try {
+                Remove-Item $EnvDir -Recurse -Force
+            } catch {
+                if ($NonFatal) { $script:SyncFailed = $true; return }
+                throw
+            }
         }
     }
 
@@ -323,7 +328,13 @@ function Sync-PythonRequirements($PythonInfo, $EnvDir, $RequirementsFile, $Label
 
     if (-not (Test-Path $PythonExe)) {
         Write-Step "Creating $Label environment"
-        Invoke-Python $PythonInfo @("-m", "venv", $EnvDir)
+        if ($NonFatal) {
+            $venvArgs = @($PythonInfo.Prefix) + @("-m", "venv", $EnvDir) | Where-Object { $_ }
+            & $PythonInfo.Command @venvArgs | Out-Host
+            if ($LASTEXITCODE -ne 0) { $script:SyncFailed = $true; return }
+        } else {
+            Invoke-Python $PythonInfo @("-m", "venv", $EnvDir)
+        }
     }
 
     if (-not (Test-Path $PipExe)) {
