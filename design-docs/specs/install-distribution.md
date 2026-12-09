@@ -1,9 +1,9 @@
 # Install & Distribution
 
 ```
-spec_version: 1.3.0
+spec_version: 1.4.0
 status: active
-updated: 2026-07-16
+updated: 2026-12-09
 sources:
   - run.sh
   - run.ps1
@@ -22,6 +22,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.4.0   | 2026-12-09 | Launcher fixes: the PyTorch index is added with `--extra-index-url` beside PyPI (cpu and cuda) instead of replacing it; a failed XTTS env step warns and Studio still starts (`--setup-only` still fails); uvicorn reload is off by default (`--reload` / `AUDIOBOOK_STUDIO_RELOAD=1` / `-Reload` turn it on); torch family and transformers have upper bounds; the XTTS plugin falls back to `TTS_ENV_DIR` like the launchers |
 | 1.3.0   | 2026-07-16 | Document the GitHub install/trust flow contract: URL validation rule, two-phase preview/confirm staging, symlink rejection, and the registry-membership trust model (pinned by `tests/tts_server/test_install_flow_e2e.py`) |
 | 1.2.0   | 2026-06-16 | Fix XTTS requirements path to `tts_engines/tts_xtts/requirements.txt`; note `XTTS_ENV_DIR`/`TTS_ENV_DIR` override; correct demo restore default (`ask`) and mechanism; add `AUDIOBOOK_STUDIO_PORT` and `AUDIOBOOK_STUDIO_DEMO_ZIP` env vars |
 | 1.1.0   | 2026-06-15 | Clarified v2 plugin distribution paths and post-v2 GitHub search/update scope |
@@ -48,7 +49,7 @@ The app is available at `http://127.0.0.1:8123` after launch.
 | Step | Detail |
 |------|--------|
 | 1. Provision `./venv` | Python 3.11; installs `requirements.txt` |
-| 2. Provision XTTS env | Python 3.11; installs `tts_engines/tts_xtts/requirements.txt`; defaults to `~/xtts-env` (overridable via `XTTS_ENV_DIR`/`TTS_ENV_DIR`) |
+| 2. Provision XTTS env | Python 3.11; installs `tts_engines/tts_xtts/requirements.txt` (cpu and cuda add the PyTorch index with `--extra-index-url`; PyPI stays the main index); a failure warns and the launch continues unless `--setup-only`; defaults to `~/xtts-env` (overridable via `XTTS_ENV_DIR`/`TTS_ENV_DIR`) |
 | 3. Build frontend | `npm -C frontend run build` → `frontend/dist` |
 | 4. Launch uvicorn | `uvicorn run:app --port 8123` (default) |
 
@@ -57,7 +58,8 @@ The app is available at `http://127.0.0.1:8123` after launch.
 | Flag | Behavior |
 |------|----------|
 | `--setup-only` | Run steps 1–3 only; do not launch uvicorn |
-| `--no-reload` | Disable uvicorn auto-reload (recommended for production) |
+| `--reload` | Enable uvicorn auto-reload (also `AUDIOBOOK_STUDIO_RELOAD=1`; PowerShell `-Reload`). Off by default |
+| `--no-reload` | Accepted; auto-reload is already off by default |
 | `--port <n>` | Override the default port (8123) |
 
 ### Invariants

@@ -16,6 +16,15 @@ All notable changes to this project will be documented in this file.
 - **Theming and Responsive Layout** explains the three theme choices (System, Light, Dark), where to set them, and what changes on a narrow screen. It is linked from Settings and the Home page.
 - **Concepts** now has a short Mixed Generation entry that points to Queue and Jobs.
 
+## [Fixed] - 2026-12-09
+
+### Install and launch fixes
+
+- **CPU and CUDA installs:** the launcher now adds the PyTorch package index next to PyPI instead of replacing it, so `coqui-tts` and the other voice packages resolve.
+- **A failed voice-engine setup no longer blocks the app:** `run.sh` and `run.ps1` print a warning and start Studio, and an existing XTTS install keeps running on the packages it already has while the update is retried on the next launch. A fresh install shows as needing setup. `--setup-only` still stops with an error.
+- **Auto-reload is off by default:** add `--reload` (or `-Reload` on Windows, or set `AUDIOBOOK_STUDIO_RELOAD=1`) to turn it on.
+- **Voice engine packages are capped** at the versions tested together, and the XTTS plugin now also reads `TTS_ENV_DIR` to find its environment.
+
 ## [Fixed] - 2026-10-04
 
 ### Cancelling a render no longer leaves a red "Failed" card

@@ -1,5 +1,6 @@
 param(
     [switch]$SetupOnly,
+    [switch]$Reload,
     [switch]$NoReload,
     [int]$Port = $(if ($env:AUDIOBOOK_STUDIO_PORT) { [int]$env:AUDIOBOOK_STUDIO_PORT } else { 8123 }),
     # Interface to bind (default: 0.0.0.0 — reachable from other machines on your network
@@ -300,7 +301,8 @@ function Test-VenvPythonHealthy($EnvDir) {
     }
 }
 
-function Sync-PythonRequirements($PythonInfo, $EnvDir, $RequirementsFile, $Label, [string[]]$ExtraPipArgs = @()) {
+function Sync-PythonRequirements($PythonInfo, $EnvDir, $RequirementsFile, $Label, [string[]]$ExtraPipArgs = @(), [switch]$NonFatal) {
+    $script:SyncFailed = $false
     $PythonExe = Join-Path $EnvDir "Scripts/python.exe"
     $PipExe = Join-Path $EnvDir "Scripts/pip.exe"
     $StampFile = Join-Path $EnvDir ".requirements.stamp"
@@ -310,7 +312,12 @@ function Sync-PythonRequirements($PythonInfo, $EnvDir, $RequirementsFile, $Label
         & $PythonExe $CheckScript "conflicts"
         if ($LASTEXITCODE -eq 0) {
             Write-Step "Resetting $Label environment due to detected conflicts"
-            Remove-Item $EnvDir -Recurse -Force
+            try {
+                Remove-Item $EnvDir -Recurse -Force
+            } catch {
+                if ($NonFatal) { $script:SyncFailed = $true; return }
+                throw
+            }
         }
     }
 
@@ -321,7 +328,13 @@ function Sync-PythonRequirements($PythonInfo, $EnvDir, $RequirementsFile, $Label
 
     if (-not (Test-Path $PythonExe)) {
         Write-Step "Creating $Label environment"
-        Invoke-Python $PythonInfo @("-m", "venv", $EnvDir)
+        if ($NonFatal) {
+            $venvArgs = @($PythonInfo.Prefix) + @("-m", "venv", $EnvDir) | Where-Object { $_ }
+            & $PythonInfo.Command @venvArgs
+            if ($LASTEXITCODE -ne 0) { $script:SyncFailed = $true; return }
+        } else {
+            Invoke-Python $PythonInfo @("-m", "venv", $EnvDir)
+        }
     }
 
     if (-not (Test-Path $PipExe)) {
@@ -331,10 +344,16 @@ function Sync-PythonRequirements($PythonInfo, $EnvDir, $RequirementsFile, $Label
     if (-not (Test-SameFileContent $RequirementsFile $StampFile)) {
         Write-Step "Installing $Label dependencies"
         & $PythonExe -m pip install --upgrade pip
-        if ($LASTEXITCODE -ne 0) { Fail "Failed to upgrade pip in $Label environment" }
+        if ($LASTEXITCODE -ne 0) {
+            if ($NonFatal) { $script:SyncFailed = $true; return }
+            Fail "Failed to upgrade pip in $Label environment"
+        }
         $installArgs = @("-m", "pip", "install") + $ExtraPipArgs + @("-r", $RequirementsFile)
         & $PythonExe @installArgs
-        if ($LASTEXITCODE -ne 0) { Fail "Failed to install $Label dependencies" }
+        if ($LASTEXITCODE -ne 0) {
+            if ($NonFatal) { $script:SyncFailed = $true; return }
+            Fail "Failed to install $Label dependencies"
+        }
         Copy-Item $RequirementsFile $StampFile -Force
     } else {
         Write-Step "$Label dependencies already up to date"
@@ -343,6 +362,8 @@ function Sync-PythonRequirements($PythonInfo, $EnvDir, $RequirementsFile, $Label
 
 # Detect the appropriate torch backend and return extra pip args for the XTTS install.
 # Override: set TORCH_BACKEND env var to cuda, mps, or cpu to skip detection.
+# The PyTorch index is added beside PyPI, never in place of it: it does not
+# serve coqui-tts or most other requirements.
 function Select-TorchBackend {
     $override = $env:TORCH_BACKEND
     if ($override) {
@@ -361,7 +382,7 @@ function Select-TorchBackend {
     switch ($override.ToLower()) {
         "cuda" {
             Write-Step "Torch backend: CUDA (nvidia-smi detected) — using https://download.pytorch.org/whl/cu128"
-            return @("--index-url", "https://download.pytorch.org/whl/cu128")
+            return @("--extra-index-url", "https://download.pytorch.org/whl/cu128")
         }
         "mps" {
             Write-Step "Torch backend: MPS — using default PyPI wheels"
@@ -369,7 +390,7 @@ function Select-TorchBackend {
         }
         "cpu" {
             Write-Step "Torch backend: CPU-only — using https://download.pytorch.org/whl/cpu"
-            return @("--index-url", "https://download.pytorch.org/whl/cpu")
+            return @("--extra-index-url", "https://download.pytorch.org/whl/cpu")
         }
         default {
             Write-Step "Torch backend: unknown override '$override'; falling back to default PyPI wheels"
@@ -507,7 +528,11 @@ Write-Step "Using Python: $($PythonInfo.Command)"
 Ensure-FfmpegReady
 Sync-PythonRequirements $PythonInfo $AppVenv (Join-Path $Root "requirements.txt") "app"
 $XttsTorchArgs = Select-TorchBackend
-Sync-PythonRequirements $PythonInfo $TtsEnvDir (Join-Path $Root "tts_engines/tts_xtts/requirements.txt") "XTTS" $XttsTorchArgs
+Sync-PythonRequirements $PythonInfo $TtsEnvDir (Join-Path $Root "tts_engines/tts_xtts/requirements.txt") "XTTS" $XttsTorchArgs -NonFatal
+if ($script:SyncFailed) {
+    if ($SetupOnly) { Fail "XTTS environment setup failed" }
+    Write-Warning "XTTS environment setup failed. Studio will start. An existing XTTS install keeps running on the packages it already has and the update is retried on the next launch; a fresh install reports as needing setup. Fix the error above and rerun .\run.ps1 to retry."
+}
 Ensure-FrontendReady
 Maybe-RestoreDemoBundle $PythonInfo
 
@@ -528,10 +553,11 @@ if ($BindHost -eq "0.0.0.0") {
 }
 Push-Location $Root
 try {
-    if ($NoReload) {
-        & $UvicornExe "run:app" "--host" "$BindHost" "--port" "$Port"
-    } else {
+    $useReload = ($Reload -or $env:AUDIOBOOK_STUDIO_RELOAD -in @("1", "true", "yes", "on")) -and -not $NoReload
+    if ($useReload) {
         & $UvicornExe "run:app" "--reload" "--host" "$BindHost" "--port" "$Port"
+    } else {
+        & $UvicornExe "run:app" "--host" "$BindHost" "--port" "$Port"
     }
     exit $LASTEXITCODE
 } finally {
