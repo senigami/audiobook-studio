@@ -12,7 +12,7 @@ All notable changes to this project will be documented in this file.
 - **Titles:** book and chapter titles containing `=`, `;`, `#` or a line break keep their full text instead of being cut short.
 - **Failed or stopped builds:** a build that fails or is stopped no longer leaves a half-finished audiobook in your library. A book appears only when it is complete.
 - **After a restart:** a build that was running when the app stopped is marked as interrupted with a message saying you can start it again, and its leftover temporary files are cleaned up.
-- **Failures say why:** when the audio tool printed an error, the failed message now includes it.
+- **Failures say why:** when the audio tool printed an error with a plain reason (for example "Invalid data found when processing input"), the failed message now includes that reason. File and folder names are never included.
 
 ## [Added] - 2026-12-08
 

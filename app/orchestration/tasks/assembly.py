@@ -7,7 +7,6 @@ after all synthesis batches for a chapter have completed.
 from __future__ import annotations
 
 import logging
-import re
 from collections import deque
 import threading
 import time
@@ -32,16 +31,20 @@ def _project_lock(folder: Path) -> threading.Lock:
         return _project_locks.setdefault(str(folder), threading.Lock())
 
 
-_ABSOLUTE_PATH = re.compile(r"(?<![\w.])(?:[A-Za-z]:)?[\\/](?:[^\s:'\"\\/]+[\\/])*([^\s:'\"\\/]+)")
-
-
 def _last_error_line(lines) -> str:
-    """The last ffmpeg line that reads like an error, with every absolute path reduced to its file name."""
+    """The reason text of the last ffmpeg line that reads like an error.
+
+    Only the text after the last ": " is kept, and only when it holds no path
+    separator, so no folder or user name can reach a job message.
+    """
     keywords = ("error", "invalid", "no such", "failed", "could not", "missing", "unable")
     candidates = [ln for ln in lines if any(k in ln.lower() for k in keywords)]
     if not candidates:
         return ""
-    return _ABSOLUTE_PATH.sub(r"\1", candidates[-1])[:300]
+    reason = candidates[-1].rsplit(": ", 1)[-1].strip()
+    if "/" in reason or "\\" in reason:
+        return ""
+    return reason[:300]
 
 
 def cleanup_interrupted_assembly(project_id: str) -> None:
@@ -270,12 +273,14 @@ class AssemblyTask(StudioTask):
                     cancel_check=cancel_check,
                 )
 
+            # Once the finished book has been renamed into place it is whole, so
+            # a cancel that arrives after that point does not undo it.
+            if rc == 0 and self.output_path.exists():
+                return TaskResult(status="completed")
+
             if self._cancelled:
                 self._remove_partial_output()
                 return TaskResult(status="cancelled", message="Assembly cancelled.")
-
-            if rc == 0 and self.output_path.exists():
-                return TaskResult(status="completed")
 
             self._remove_partial_output()
             reason = _last_error_line(recent_lines)

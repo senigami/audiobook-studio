@@ -352,7 +352,6 @@ def test_failure_message_carries_no_filesystem_path(tmp_path):
     assert result.status == "failed"
     assert "Invalid data found" in result.message
     assert "/Users" not in result.message and "jane" not in result.message
-    assert "one.wav" in result.message
     assert any("/Users/jane" in relayed_line for relayed_line in relayed)
 
 
@@ -373,6 +372,48 @@ def test_run_leaves_no_bookkeeping_file_beside_the_book(tmp_path):
     assert result.status == "completed"
     assert sorted(seen_during_mux) == ["book.m4b.part", "chapters_one.m4a"]
     assert sorted(p.name for p in out_dir.iterdir()) == ["book.m4b", "chapters_one.m4a"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "/Users/u/My Books/p 1/chapters/one two.wav: Invalid data found when processing input",
+        "C:\\Users\\Bob Smith\\My Books\\one.wav: Invalid data found when processing input",
+        "/Users/steven/Library/Application Support/Studio/projects/p1/chapters/one.wav: Invalid data found when processing input",
+    ],
+)
+def test_failure_reason_drops_every_folder_and_user_name(line):
+    from app.orchestration.tasks.assembly import _last_error_line
+
+    reason = _last_error_line([line])
+
+    assert reason == "Invalid data found when processing input"
+
+
+def test_failure_reason_is_empty_when_the_error_text_is_a_path():
+    from app.orchestration.tasks.assembly import _last_error_line
+
+    assert _last_error_line(["Error opening input file /Users/u/My Books/one two.wav"]) == ""
+
+
+def test_cancel_after_the_book_is_renamed_into_place_still_completes(tmp_path):
+    import os
+
+    task, out_dir = _assembly_task(tmp_path)
+    real_replace = os.replace
+
+    def replace_then_cancel(src, dst):
+        real_replace(src, dst)
+        if str(dst).endswith(".m4b"):
+            task.on_cancel()
+
+    with patch("app.engines.proc_utils.run_cmd_stream", _mux_failing_runner(0, "")), \
+         patch("app.engines.audio_ops.get_audio_duration", return_value=3.0), \
+         patch("app.engines.audiobook_utils.os.replace", replace_then_cancel):
+        result = task.run()
+
+    assert result.status == "completed"
+    assert (out_dir / "book.m4b").exists()
 
 
 def test_waiting_run_without_a_status_sink_finishes_and_frees_the_lock(tmp_path):
