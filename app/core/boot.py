@@ -113,6 +113,31 @@ def run_schema_migrations() -> None:
         conn.close()
 
 
+def run_project_layout_migration() -> None:
+    """Move every project still in the v1 flat layout into the v2 chapter folders.
+
+    Runs once per project: a manifest already at the current storage version is
+    skipped, so a second boot touches nothing. One broken project is logged and
+    never stops the others or the boot. Must run after the schema migrations
+    and before startup recovery so recovered tasks see the v2 layout.
+    """
+    from app.db.projects import list_projects  # noqa: PLC0415
+    from app.domain.projects.manifest import CURRENT_STORAGE_VERSION, get_storage_version  # noqa: PLC0415
+    from app.domain.projects.migration import migrate_project_to_v2  # noqa: PLC0415
+    from app.storage.manager import get_storage_manager  # noqa: PLC0415
+
+    storage = get_storage_manager()
+    for project in list_projects():
+        project_id = str(project["id"])
+        try:
+            project_dir = storage.get_project_context(project_id).root
+            if get_storage_version(project_dir) >= CURRENT_STORAGE_VERSION:
+                continue
+            migrate_project_to_v2(project_id)
+        except Exception:
+            logger.exception("Project layout migration failed for project %s; continuing.", project_id)
+
+
 def boot_studio() -> None:
     """Run the full Studio 2.0 boot sequence.
 

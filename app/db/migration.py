@@ -83,7 +83,7 @@ def migrate_state_json_to_db():
     try:
         from .legacy_migration import ensure_state_migrated
         if ensure_state_migrated(state_data):
-            from ..state_helpers import _atomic_write_text
+            from .state_helpers import _atomic_write_text
             _atomic_write_text(state_file, json.dumps(state_data, indent=2))
             logger.info("Cleaned up legacy engine-keys from state.json")
     except Exception as e:

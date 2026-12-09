@@ -138,7 +138,7 @@ def _record_legacy_performance_history_to_db(history: list[Dict[str, Any]]) -> N
     if not history:
         return
     from .performance import record_render_sample
-    from .voice_engines import get_default_profile_engine
+    from ..engines.voice_engines import get_default_profile_engine
 
     for sample in history:
         if not isinstance(sample, dict):
@@ -151,6 +151,7 @@ def _record_legacy_performance_history_to_db(history: list[Dict[str, Any]]) -> N
                 word_count=int(sample.get("word_count") or 0),
                 segment_count=max(1, int(sample.get("segment_count") or 1)),
                 duration_seconds=float(sample.get("duration_seconds") or 0),
+                synthesis_duration_seconds=float(sample.get("duration_seconds") or 0),
                 cps=float(sample["cps"]) if sample.get("cps") is not None else None,
                 seconds_per_segment=(
                     float(sample["seconds_per_segment"])
