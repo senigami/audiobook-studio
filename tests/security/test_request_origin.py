@@ -96,6 +96,14 @@ class TestHostAllowList:
 
         assert response.status_code == 200
 
+    @pytest.mark.parametrize("host", ["studio.localhost:8123", "A.B.LOCALHOST"])
+    def test_names_ending_in_localhost_pass(self, client, host):
+        assert client.get("/api/engines/registry", headers={"Host": host}).status_code == 200
+
+    @pytest.mark.parametrize("host", ["localhost.evil.example", "notlocalhost", "evil-localhost.example"])
+    def test_names_that_only_contain_localhost_are_refused(self, client, host):
+        assert client.get("/api/engines/registry", headers={"Host": host}).status_code == 400
+
     @pytest.fixture
     def own_name(self):
         from app.core import request_origin

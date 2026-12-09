@@ -45,8 +45,8 @@ def host_allowed(host_header: str, extra_hosts: Iterable[str] = ()) -> bool:
     hostname = request_hostname(host_header)
     if not hostname:
         return False
-    if hostname in _LOCAL_HOSTNAMES:
-        return True
+    if hostname in _LOCAL_HOSTNAMES or hostname.endswith(".localhost"):
+        return True  # browsers resolve .localhost names to loopback
     try:
         ipaddress.ip_address(hostname)
         return True
