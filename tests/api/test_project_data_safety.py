@@ -1,4 +1,5 @@
 import io
+import os
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
@@ -207,45 +208,64 @@ def test_restore_with_failing_timing_write_changes_nothing(client):
     assert not [p for p in chapter_dir.iterdir() if p.suffix in {".part", ".undo", ".restore"} or ".restore." in p.name]
 
 
-def test_restore_whose_row_update_fails_puts_audio_and_timing_back(client):
-    pid, cid, chapter_dir, filename = _backed_up_chapter_with_timing(client, "Row fails")
-    timing_before = (chapter_dir / "chapter.timing.json").read_bytes()
-
-    with patch("app.api.routers.projects_backups.update_chapter", side_effect=RuntimeError("db locked")):
-        response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
-
-    assert response.status_code == 500
-    assert (chapter_dir / "chapter.wav").read_bytes() == b"RIFF-newer"
-    assert (chapter_dir / "chapter.timing.json").read_bytes() == timing_before
-    assert _generated_at(cid) == 2000.0
-    assert not [p for p in chapter_dir.iterdir() if ".restore." in p.name]
-
-
-def test_failed_restore_on_chapter_without_audio_leaves_nothing_to_adopt(client):
-    import json
-
+def _row_state(cid):
     from app.db.chapters import get_chapter
+
+    row = get_chapter(cid)
+    return (row["audio_status"], row["audio_file_path"], row["audio_generated_at"])
+
+
+def _fail_when(predicate):
+    real = os.replace
+
+    def replace(src, dst, *args, **kwargs):
+        if predicate(str(src)):
+            raise OSError("injected failure")
+        return real(src, dst, *args, **kwargs)
+
+    return replace
+
+
+_FAILING_STEPS = {
+    "undo_copy": lambda: [
+        patch("app.api.routers.projects_backups.os.link", side_effect=OSError("no hardlinks")),
+        patch("app.api.routers.projects_backups.shutil.copyfile", side_effect=OSError("disk full")),
+    ],
+    "audio_swap": lambda: [patch("app.api.routers.projects_backups.os.replace", side_effect=_fail_when(lambda s: s.endswith(".restore.part")))],
+    "timing_swap": lambda: [patch("app.api.routers.projects_backups.os.replace", side_effect=_fail_when(lambda s: s.endswith(".restore")))],
+    "row_update": lambda: [patch("app.api.routers.projects_backups.update_chapter", side_effect=RuntimeError("db locked"))],
+}
+
+
+@pytest.mark.parametrize("had_audio", [True, False], ids=["prior-audio", "no-prior-audio"])
+@pytest.mark.parametrize("step", list(_FAILING_STEPS))
+def test_restore_failing_at_any_step_puts_the_before_state_back(client, step, had_audio):
+    from contextlib import ExitStack
+
     from app.db.reconcile import reconcile_project_audio
-    from tests.api.test_project_backup_restore import _valid_timing_sidecar
 
-    pid = create_project("No audio before")
-    cid, chapter_dir = _chapter_with_audio(pid, audio=b"RIFF-backed-up")
-    (chapter_dir / "chapter.timing.json").write_text(json.dumps(_valid_timing_sidecar(cid, 1000.0)))
-    filename = client.post(f"/api/projects/{pid}/backup-bundle/save").json()["filename"]
+    if step == "undo_copy" and not had_audio:
+        pytest.skip("no live audio exists, so no undo copy is ever attempted")
 
-    (chapter_dir / "chapter.wav").unlink()
-    (chapter_dir / "chapter.timing.json").unlink()
-    update_chapter(cid, audio_status="unprocessed", audio_file_path=None)
+    pid, cid, chapter_dir, filename = _backed_up_chapter_with_timing(client, f"Step {step} {had_audio}")
+    if not had_audio:
+        (chapter_dir / "chapter.wav").unlink()
+        (chapter_dir / "chapter.timing.json").unlink()
+        update_chapter(cid, audio_status="unprocessed", audio_file_path=None, audio_generated_at=None)
 
-    with patch("app.api.routers.projects_backups.update_chapter", side_effect=RuntimeError("db locked")):
+    def snapshot():
+        return {p.name: p.read_bytes() for p in chapter_dir.iterdir() if p.is_file()}
+
+    files_before, row_before = snapshot(), _row_state(cid)
+
+    with ExitStack() as stack:
+        for patcher in _FAILING_STEPS[step]():
+            stack.enter_context(patcher)
         response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
 
     assert response.status_code == 500
-    assert not (chapter_dir / "chapter.wav").exists()
-    assert not (chapter_dir / "chapter.timing.json").exists()
-    assert not [p for p in chapter_dir.iterdir() if ".restore." in p.name]
-    row = get_chapter(cid)
-    assert (row["audio_status"], row["audio_file_path"]) == ("unprocessed", None)
+    assert snapshot() == files_before
+    assert _row_state(cid) == row_before
     reconcile_project_audio(pid)
-    row = get_chapter(cid)
-    assert (row["audio_status"], row["audio_file_path"]) == ("unprocessed", None)
+    assert snapshot() == files_before
+    assert _row_state(cid) == row_before

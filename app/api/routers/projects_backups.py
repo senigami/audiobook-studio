@@ -59,30 +59,36 @@ def api_get_project_export_manifest(project_id: str, format_id: str = Query("aud
         return JSONResponse({"status": "error", "message": "Internal server error during export manifest build"}, status_code=500)
 
 
-def _keep_copy(live_path, backup_path) -> bool:
-    """Keep the current contents of ``live_path`` at ``backup_path``; False if there is no live file."""
-    if not os.path.exists(live_path):
-        return False
+def _keep_copy(live_path, backup_path) -> None:
+    """Keep the current contents of ``live_path`` at ``backup_path`` (hardlink, else a copy)."""
     try:
         os.link(live_path, backup_path)
     except OSError:
         shutil.copyfile(live_path, backup_path)
-    return True
 
 
 def _commit_restored_chapter(chapter_id, *, dest_path, staged_audio, timing_dest, staged_timing, audio_generated_at) -> None:
-    """Swap staged audio and timing in and update the row, or leave all three as they were."""
+    """Swap staged audio and timing in and update the row, or leave all three as they were.
+
+    What existed beforehand is recorded first and the failure path undoes only what this
+    call actually put in place, so a failed undo copy can never cost the live files.
+    """
+    audio_existed = os.path.exists(dest_path)
+    timing_existed = staged_timing is not None and os.path.exists(timing_dest)
+    audio_swapped = timing_swapped = False
     undo_id = uuid.uuid4().hex
     audio_undo = dest_path.with_name(f"{dest_path.name}.{undo_id}.restore.undo")
     timing_undo = timing_dest.with_name(f"{timing_dest.name}.{undo_id}.restore.undo")
-    had_audio = had_timing = False
     try:
-        had_audio = _keep_copy(dest_path, audio_undo)
-        if staged_timing is not None:
-            had_timing = _keep_copy(timing_dest, timing_undo)
+        if audio_existed:
+            _keep_copy(dest_path, audio_undo)
+        if timing_existed:
+            _keep_copy(timing_dest, timing_undo)
         os.replace(staged_audio, dest_path)
+        audio_swapped = True
         if staged_timing is not None:
             os.replace(staged_timing, timing_dest)
+            timing_swapped = True
         update_chapter(
             chapter_id,
             audio_status="done",
@@ -90,16 +96,16 @@ def _commit_restored_chapter(chapter_id, *, dest_path, staged_audio, timing_dest
             audio_generated_at=audio_generated_at,
         )
     except BaseException:
-        if had_audio:
-            os.replace(audio_undo, dest_path)
-        else:
-            # Nothing was there before, so nothing may stay for a later reconcile to adopt.
-            dest_path.unlink(missing_ok=True)
-        if staged_timing is not None:
-            if had_timing:
+        if timing_swapped:
+            if timing_existed:
                 os.replace(timing_undo, timing_dest)
             else:
                 timing_dest.unlink(missing_ok=True)
+        if audio_swapped:
+            if audio_existed:
+                os.replace(audio_undo, dest_path)
+            else:
+                dest_path.unlink(missing_ok=True)
         raise
     finally:
         audio_undo.unlink(missing_ok=True)
