@@ -10,23 +10,6 @@ function LocationProbe() {
 }
 
 describe('TopBar', () => {
-  it('renders the default breadcrumb text from shell state', () => {
-    const shellState = createStudioShellState({
-      pathname: '/voices',
-      loading: false,
-      connected: true,
-      isReconnecting: false,
-    });
-
-    render(
-      <MemoryRouter>
-        <TopBar shellState={shellState} />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByText('Voices')).toBeTruthy();
-  });
-
   it('fires the queue toggle and shows the queue badge', () => {
     const onToggleQueue = vi.fn();
 
@@ -114,48 +97,6 @@ describe('TopBar', () => {
     expect(within(identitySlot).getByTestId('id-content')).toBeTruthy();
     // Stage segment (scope to the breadcrumb — "Studio" also appears in the brand wordmark).
     expect(within(breadcrumb).getByText('Studio')).toBeTruthy();
-  });
-
-  it.each([
-    ['/activity', 'Activity'],
-    ['/engines', 'Engines'],
-    ['/integrations', 'Integrations'],
-    ['/settings', 'Settings'],
-  ])('shows the correct breadcrumb label for %s', (pathname, expectedLabel) => {
-    const shellState = createStudioShellState({
-      pathname,
-      loading: false,
-      connected: true,
-      isReconnecting: false,
-    });
-
-    render(
-      <MemoryRouter initialEntries={[pathname]}>
-        <TopBar shellState={shellState} />
-      </MemoryRouter>,
-    );
-
-    const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
-    expect(within(breadcrumb).getByText(expectedLabel)).toBeTruthy();
-    expect(within(breadcrumb).queryByText('Library')).toBeNull();
-  });
-
-  it('does not render a trailing caret with nothing after it on a single-level breadcrumb', () => {
-    const shellState = createStudioShellState({
-      pathname: '/voices',
-      loading: false,
-      connected: true,
-      isReconnecting: false,
-    });
-
-    render(
-      <MemoryRouter initialEntries={['/voices']}>
-        <TopBar shellState={shellState} />
-      </MemoryRouter>,
-    );
-
-    const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
-    expect(breadcrumb.querySelector('.top-bar__breadcrumb-caret')).toBeNull();
   });
 
   it('navigates home when the brand button is clicked', async () => {

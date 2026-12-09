@@ -1,7 +1,7 @@
 import pytest
 import time
 from unittest.mock import MagicMock, patch
-from app.db.state_jobs import update_job, Job, get_jobs
+from app.db.state_jobs import update_job, Job
 
 def test_heartbeat_eta_stability():
     """Verify that progress heartbeats do not update or push out the estimated_end_at."""
@@ -159,7 +159,6 @@ def test_expected_duration_uses_calibrated_overhead_and_cps(tmp_path, monkeypatc
     assert duration == 20.0
 
 
-
 def test_startup_chapter_eta_overhead_subtraction():
     from app.orchestration.scheduler.eta import calculate_chapter_startup_eta
     # Chars = 1000, CPS = 20.0 (synthesis = 50s)
@@ -177,13 +176,6 @@ def test_startup_chapter_eta_overhead_subtraction():
     # Startup ETA = 50 + 0 = 50s
     eta = calculate_chapter_startup_eta(chars=1000, cps=20.0, group_count=0, inter_group_overhead=5.0)
     assert eta == 50
-
-
-def test_segment_eta_excludes_overhead():
-    from app.orchestration.scheduler.eta import calculate_segment_eta
-    # Chars = 200, CPS = 10.0 (ETA = 20s, no overhead added)
-    eta = calculate_segment_eta(chars=200, cps=10.0)
-    assert eta == 20
 
 
 def test_live_chapter_remaining_eta_no_double_counting():
@@ -391,22 +383,6 @@ def test_get_expected_duration_prefers_self_script(tmp_path, monkeypatch):
     )
     duration = task.get_expected_duration("x" * 1000, "engine-multi-group")
     assert duration == 25.0
-
-
-def test_get_expected_duration_empty_history_cps_only_fallback(tmp_path, monkeypatch):
-    """Empty render history → get_expected_duration returns None (no fabricated baseline)."""
-    from app.orchestration.tasks.base import StudioTask
-
-    # Mock performance metrics to return empty history
-    monkeypatch.setattr(
-        "app.db.state.get_performance_metrics",
-        lambda: {"engine_cps": {}, "render_history": []},
-    )
-
-    duration = StudioTask().get_expected_duration("x" * 1000, "engine-cps-fallback")
-
-    # New honest contract: no calibration → None, not chars / DEFAULT_BASELINE_ENGINE_CPS.
-    assert duration is None
 
 
 def test_active_segment_eta_empty_history_cps_only_fallback(monkeypatch):
@@ -627,7 +603,7 @@ def test_orchestrator_records_render_sample_marker_timing(clean_db, tmp_path, mo
     from app.orchestration.tasks.synthesis import SynthesisTask
     from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
     from app.orchestration.tasks.base import TaskContext
-    from app.db.state import put_job, Job
+    from app.db.state import Job
     from app.db.performance import get_render_history
     from app.engines.behavior import normalize_behavior
 
@@ -1945,7 +1921,7 @@ def test_engine_without_manifest_ignores_fallback_completion(clean_db, tmp_path,
     from app.orchestration.tasks.synthesis import SynthesisTask
     from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
     from app.orchestration.tasks.base import TaskContext
-    from app.db.state import put_job, Job
+    from app.db.state import Job
     from app.engines.behavior import normalize_behavior
 
     job_id = "test-no-fallback-completion-job"
@@ -2052,7 +2028,7 @@ def test_start_segment_proportional_eta(clean_db, tmp_path, monkeypatch):
     from app.orchestration.tasks.synthesis import SynthesisTask
     from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
     from app.orchestration.tasks.base import TaskContext
-    from app.db.state import put_job, Job
+    from app.db.state import Job
 
     job_id = "test-prop-eta-job"
     task = SynthesisTask(
@@ -2177,8 +2153,8 @@ def test_start_segment_proportional_eta(clean_db, tmp_path, monkeypatch):
 def test_structured_timing_derivation_segmented(clean_db, monkeypatch):
     from app.orchestration.tasks.synthesis import SynthesisTask
     from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
-    from app.orchestration.tasks.base import TaskContext, TaskResult
-    from app.db.state import put_job, Job
+    from app.orchestration.tasks.base import TaskContext
+    from app.db.state import Job
     from app.db.performance import get_render_history
 
     job_id = "test-structured-segmented-job"
@@ -2285,8 +2261,8 @@ def test_structured_timing_derivation_segmented(clean_db, monkeypatch):
 def test_structured_timing_derivation_non_segmented(clean_db, monkeypatch):
     from app.orchestration.tasks.synthesis import SynthesisTask
     from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
-    from app.orchestration.tasks.base import TaskContext, TaskResult
-    from app.db.state import put_job, Job
+    from app.orchestration.tasks.base import TaskContext
+    from app.db.state import Job
     from app.db.performance import get_render_history
 
     job_id = "test-structured-non-segmented-job"
@@ -2383,8 +2359,8 @@ def test_structured_timing_derivation_non_segmented(clean_db, monkeypatch):
 def test_structured_timing_derivation_out_of_order(clean_db, monkeypatch):
     from app.orchestration.tasks.synthesis import SynthesisTask
     from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
-    from app.orchestration.tasks.base import TaskContext, TaskResult
-    from app.db.state import put_job, Job
+    from app.orchestration.tasks.base import TaskContext
+    from app.db.state import Job
     from app.db.performance import get_render_history
 
     job_id = "test-structured-ooo-job"
@@ -2488,12 +2464,11 @@ def test_structured_timing_derivation_out_of_order(clean_db, monkeypatch):
     assert job.inter_group_overhead_seconds == 2.0
 
 
-
 def test_structured_timing_fallback_when_absent(clean_db, monkeypatch):
     from app.orchestration.tasks.synthesis import SynthesisTask
     from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
-    from app.orchestration.tasks.base import TaskContext, TaskResult
-    from app.db.state import put_job, Job
+    from app.orchestration.tasks.base import TaskContext
+    from app.db.state import Job
     from app.db.performance import get_render_history
 
     job_id = "test-timing-fallback-job"

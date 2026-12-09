@@ -380,15 +380,20 @@ def export_voice_bundle(voices_root: Path, voice_name: str, *, include_source_wa
 
 
 def _validate_member_path(name: str) -> PurePosixPath:
+    if "\\" in name or ":" in name:
+        raise VoiceBundleError("Voice bundle contains an unsafe path")
     path = PurePosixPath(name)
     if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
         raise VoiceBundleError("Voice bundle contains an unsafe path")
     return path
 
 
+_MAX_JSON_MEMBER_BYTES = 10 * 1024 * 1024
+
+
 def _read_json(zf: zipfile.ZipFile, name: str) -> Dict[str, Any]:
     try:
-        return json.loads(zf.read(name).decode("utf-8"))
+        return json.loads(_read_member_bounded(zf, name, _MAX_JSON_MEMBER_BYTES).decode("utf-8"))
     except KeyError as exc:
         raise VoiceBundleError(f"Voice bundle is missing {name}") from exc
     except Exception as exc:
@@ -432,6 +437,68 @@ def _valid_payload_paths(paths: Iterable[PurePosixPath]) -> List[PurePosixPath]:
     return accepted
 
 
+def _validate_bundle_versions(voice_manifest: Dict[str, Any], bundle_manifest: Dict[str, Any]) -> None:
+    """Refuse a bundle whose declared versions this build cannot read.
+
+    voice.json carries either the distribution ``spec_version`` (major 1) or the
+    legacy runtime ``version`` integer. bundle.json is optional, but when present
+    its ``schema_version`` must be the one this build writes.
+    """
+    if bundle_manifest and bundle_manifest.get("schema_version") != BUNDLE_SCHEMA_VERSION:
+        raise VoiceBundleError("Voice bundle has a missing or unsupported bundle schema version")
+    spec_version = voice_manifest.get("spec_version")
+    if spec_version is not None:
+        if not isinstance(spec_version, str) or spec_version.split(".")[0] != "1":
+            raise VoiceBundleError("Voice bundle has an unsupported spec_version")
+        return
+    if voice_manifest.get("version") != CURRENT_VOICE_STORAGE_VERSION:
+        raise VoiceBundleError("Voice bundle has a missing or unsupported voice version")
+
+
+def _check_zip_bounds(zf: zipfile.ZipFile) -> None:
+    from ...tts_server.plugin_staging import _reject_oversized_zip  # noqa: PLC0415
+    from fastapi import HTTPException  # noqa: PLC0415
+
+    try:
+        _reject_oversized_zip(zf)
+    except HTTPException as exc:
+        raise VoiceBundleError("Voice bundle is too large") from exc
+
+
+def _read_member_bounded(zf: zipfile.ZipFile, name: str, max_bytes: int) -> bytes:
+    from ...tts_server.plugin_staging import _safe_read_member  # noqa: PLC0415
+    from fastapi import HTTPException  # noqa: PLC0415
+
+    try:
+        return _safe_read_member(zf, name, max_bytes=max_bytes, what=f"member {name}")
+    except HTTPException as exc:
+        raise VoiceBundleError("Voice bundle member is too large or corrupted") from exc
+
+
+def _stream_member_to_file(zf: zipfile.ZipFile, name: str, target: Path, max_bytes: int) -> int:
+    """Copy one member to disk in bounded chunks and return the bytes written.
+
+    Stops as soon as the real decompressed size passes ``max_bytes``, so a member
+    that understates its size cannot fill memory or disk.
+    """
+    from ...tts_server.plugin_staging import _STREAM_CHUNK_BYTES  # noqa: PLC0415
+
+    total = 0
+    try:
+        with zf.open(name) as src, open(target, "wb") as dst:
+            while True:
+                chunk = src.read(_STREAM_CHUNK_BYTES)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_bytes:
+                    raise VoiceBundleError("Voice bundle is too large")
+                dst.write(chunk)
+    except zipfile.BadZipFile as exc:
+        raise VoiceBundleError("Voice bundle member is corrupted") from exc
+    return total
+
+
 def import_voice_bundle(voices_root: Path, bundle_bytes: bytes) -> Dict[str, Any]:
     voices_root.mkdir(parents=True, exist_ok=True)
 
@@ -441,6 +508,7 @@ def import_voice_bundle(voices_root: Path, bundle_bytes: bytes) -> Dict[str, Any
         raise VoiceBundleError("Voice bundle is not a valid zip file") from exc
 
     with zf:
+        _check_zip_bounds(zf)
         files = [info for info in zf.infolist() if not info.is_dir()]
         member_paths = [_validate_member_path(info.filename) for info in files]
         accepted_paths = _valid_payload_paths(member_paths)
@@ -458,6 +526,7 @@ def import_voice_bundle(voices_root: Path, bundle_bytes: bytes) -> Dict[str, Any
 
         voice_manifest = _read_json(zf, VOICE_MANIFEST_FILENAME)
         bundle_manifest = _read_json(zf, BUNDLE_MANIFEST_FILENAME) if BUNDLE_MANIFEST_FILENAME in names else {}
+        _validate_bundle_versions(voice_manifest, bundle_manifest)
         original_voice_name = _require_safe_name(
             str(voice_manifest.get("name") or bundle_manifest.get("voice_name") or ""),
             "voice",
@@ -499,11 +568,17 @@ def import_voice_bundle(voices_root: Path, bundle_bytes: bytes) -> Dict[str, Any
                 save_variant_manifest(variant_dir, profile)
                 variants.append(variant_name)
 
+            from ...tts_server.plugin_staging import MAX_PLUGIN_UNCOMPRESSED_BYTES  # noqa: PLC0415
+
+            budget = MAX_PLUGIN_UNCOMPRESSED_BYTES
+            resolved_staging = staging_root.resolve()
             for path in accepted_paths:
                 if len(path.parts) != 2 or path.parts[1] == VARIANT_MANIFEST_FILENAME:
                     continue
                 target = target_root / path.parts[0] / path.parts[1]
-                target.write_bytes(zf.read(path.as_posix()))
+                if not target.resolve().is_relative_to(resolved_staging):
+                    raise VoiceBundleError("Voice bundle contains an unsafe path")
+                budget -= _stream_member_to_file(zf, path.as_posix(), target, budget)
 
             final_root = voices_root / imported_voice_name
             staging_voice_root = target_root

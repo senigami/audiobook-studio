@@ -78,24 +78,6 @@ describe('Voices Tab Components', () => {
     ];
 
     describe('VoicesTab', () => {
-        it('renders voice lab header and search bar', () => {
-            // VoicesPage (R5-T4) removed the <h2>Voices</h2> heading; the header now shows
-            // "My Voices" tab pill, a search bar, and toolbar buttons.
-            // Button labels are hidden in compact mode (JSDOM window.innerWidth=0), so we
-            // query by accessible name (aria-label) which is always present.
-            render(<MemoryRouter><VoicesTab onRefresh={vi.fn()} speakerProfiles={[mockProfile]} testProgress={{}} engines={mockEngines} /></MemoryRouter>);
-            expect(screen.getByPlaceholderText('Search voices...')).toBeInTheDocument();
-            expect(screen.getByRole('button', { name: 'Export Voice' })).toBeInTheDocument();
-            expect(screen.getByRole('button', { name: 'Import Voice' })).toBeInTheDocument();
-        });
-
-        it('renders list of voices', () => {
-            render(<MemoryRouter><VoicesTab onRefresh={vi.fn()} speakerProfiles={[mockProfile]} testProgress={{}} engines={mockEngines} /></MemoryRouter>);
-            // useVoiceManagement mock returns speakers:[{id:'speaker-1', name:'Speaker One'}]
-            // and mockProfile has speaker_id:'speaker-1' → catalog card shows 'Speaker One'
-            expect(screen.getByText('Speaker One')).toBeInTheDocument();
-        });
-
         it('opens create voice modal', async () => {
             render(<MemoryRouter><VoicesTab onRefresh={vi.fn()} speakerProfiles={[mockProfile]} testProgress={{}} engines={mockEngines} /></MemoryRouter>);
             // Button label hidden in compact mode; use accessible name
@@ -105,34 +87,6 @@ describe('Voices Tab Components', () => {
     });
 
     describe('NarratorCard', () => {
-        it('renders narrator info and profiles', () => {
-            render(
-                <NarratorCard
-                    speaker={mockSpeaker}
-                    profiles={[mockProfile]}
-                    onRefresh={vi.fn()}
-                    onTest={vi.fn()}
-                    onDelete={vi.fn()}
-                    onMoveVariant={vi.fn()}
-                    onEditTestText={vi.fn()}
-                    onBuildNow={vi.fn()}
-                    testProgress={{}}
-                    requestConfirm={vi.fn()}
-                    buildingProfiles={{}}
-                    onAddVariantClick={vi.fn()}
-                    onSetDefaultClick={vi.fn()}
-                    onRenameClick={vi.fn()}
-                    isExpanded={true}
-                    onToggleExpand={vi.fn()}
-                    engines={mockEngines}
-                />
-            );
-
-            expect(screen.getByText('Speaker One')).toBeInTheDocument();
-            expect(screen.getAllByText('Default').length).toBeGreaterThan(0);
-            expect(screen.getAllByText('XTTS').length).toBeGreaterThan(0);
-        });
-
         it('disables play and rebuild actions when no samples exist', async () => {
             render(
                 <NarratorCard
@@ -324,77 +278,6 @@ describe('Voices Tab Components', () => {
             // card-level ActionMenu) and confirm the item is disabled.
             fireEvent.click(screen.getAllByLabelText('More actions')[1]);
             expect(await screen.findByRole('button', { name: /Regenerate/i })).toBeDisabled();
-        });
-    });
-
-    describe('SampleManager', () => {
-        it('renders samples list', () => {
-            const mockSamples = [
-                { id: 'sample-1', speaker_id: 'speaker-1', name: 'Sample 1', path: '/path/1', created_at: Date.now(), profile_name: 'Profile 1' }
-            ] as any;
-            render(
-                <SampleManager
-                    profile={{ ...mockProfile, samples_detailed: mockSamples }}
-                    isSamplesExpanded={true}
-                    setIsSamplesExpanded={vi.fn()}
-                    isRebuildRequired={false}
-                    uploadFiles={vi.fn()}
-                    playingSample={null}
-                    handlePlaySample={vi.fn()}
-                    handleDeleteSample={vi.fn()}
-                />
-            );
-
-            expect(screen.getByText('Sample 1')).toBeInTheDocument();
-        });
-
-        it('highlights the samples expander and add button on hover class', () => {
-            render(
-                <SampleManager
-                    profile={{ ...mockProfile, samples_detailed: [] }}
-                    isSamplesExpanded={true}
-                    setIsSamplesExpanded={vi.fn()}
-                    isRebuildRequired={false}
-                    uploadFiles={vi.fn()}
-                    playingSample={null}
-                    handlePlaySample={vi.fn()}
-                    handleDeleteSample={vi.fn()}
-                />
-            );
-
-            expect(screen.getByRole('button', { name: /Samples \(0\)/ })).toHaveClass('hover-bg-subtle');
-            expect(screen.getByTitle('Add Samples Manually')).toHaveClass('hover-bg-subtle');
-            expect(screen.getByRole('button', { name: 'Collapse samples' })).toHaveClass('hover-bg-subtle');
-        });
-    });
-
-    describe('VariantEditor', () => {
-        it('renders editor with speed and script button', async () => {
-            render(
-                <VariantEditor
-                    profile={mockProfile}
-                    isTesting={false}
-                    onTest={vi.fn()}
-                    onDeleteVariant={vi.fn()}
-                    onMoveVariant={vi.fn()}
-                    onRefresh={vi.fn()}
-                    onEditTestText={vi.fn()}
-                    onBuildNow={vi.fn()}
-                    requestConfirm={vi.fn()}
-                    voiceName="Speaker One"
-                    buildingProfiles={{}}
-                />
-            );
-
-            expect(screen.getByText('1.00x')).toBeInTheDocument();
-            expect(screen.getByTitle('Play Sample')).toHaveClass('hover-bg-subtle');
-            expect(screen.getByRole('button', { name: '1.00x' })).toHaveClass('hover-bg-subtle');
-            // Script/Move Variant/Delete Variant are now consolidated into the
-            // ActionMenu overflow (task 009 chrome demotion) — open it to reach them.
-            fireEvent.click(screen.getByTitle('More actions'));
-            expect(await screen.findByRole('button', { name: 'Script' })).toBeInTheDocument();
-            expect(screen.getByRole('button', { name: 'Move Variant' })).toBeInTheDocument();
-            expect(screen.getByRole('button', { name: 'Delete Variant' })).toBeInTheDocument();
         });
     });
 

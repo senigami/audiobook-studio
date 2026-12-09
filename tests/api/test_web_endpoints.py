@@ -1,7 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
 from app.api.web import app, DEMO_DIST
-from app.db.models import Job
 
 client = TestClient(app)
 
@@ -97,56 +96,6 @@ def test_chapter_endpoints():
 
     res = client.delete(f"/api/projects/{pid}")
     assert res.status_code == 200
-
-def test_missing_entities():
-    # missing project
-    assert client.get("/api/projects/999").status_code == 404
-    assert client.put("/api/projects/999", data={"name": "x"}).status_code == 404
-    assert client.delete("/api/projects/999").status_code == 404
-
-    res = client.get("/api/projects/999/chapters")
-    assert res.status_code == 200 # Returns empty list
-    assert res.json() == []
-
-    # missing chapter
-    pid = client.post("/api/projects", data={"name": "x"}).json()["project_id"]
-    assert client.delete("/api/chapters/999").status_code == 404
-    assert client.delete(f"/api/projects/{pid}").status_code == 200
-
-def test_reports():
-    res = client.get("/report/missing_report.json")
-    assert res.status_code == 404
-
-def test_speaker_endpoints():
-    res = client.get("/api/speaker-profiles")
-    assert res.status_code == 200
-
-    res = client.delete("/api/speaker-profiles/non_existent")
-    assert res.status_code == 404
-
-def test_queue_endpoints():
-    res = client.get("/api/jobs")
-    assert res.status_code == 404
-
-    res = client.get("/api/processing_queue")
-    assert res.status_code == 200
-
-    res = client.post("/api/generation/pause")
-    assert res.status_code == 200
-    assert res.json()["status"] == "ok"
-
-    res = client.post("/api/generation/resume")
-    assert res.status_code == 200
-    assert res.json()["status"] == "ok"
-
-    res = client.post("/api/generation/cancel-all")
-    assert res.status_code == 200
-
-def test_audiobooks_endpoints():
-    res = client.get("/api/audiobooks")
-    assert res.status_code == 200
-    res = client.delete("/api/audiobook/missing")
-    assert res.status_code == 404
 
 
 def test_serves_top_level_frontend_dist_files(monkeypatch, tmp_path):

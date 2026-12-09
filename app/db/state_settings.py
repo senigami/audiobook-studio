@@ -20,6 +20,7 @@ def _default_state() -> Dict[str, Any]:
             "tts_api_key": "",
             "tts_api_rate_limit": 10,
             "lan_binding_enabled": False,
+            "allowed_hosts": [],
             "api_priority_mode": "studio_first",
             "huggingface_token": "",
             "tts_engine_caps": {},
@@ -105,6 +106,10 @@ def _normalize_settings(
     normalized["tts_api_key"] = str(normalized.get("tts_api_key") or "").strip()
     normalized["tts_api_rate_limit"] = int(normalized.get("tts_api_rate_limit", defaults["tts_api_rate_limit"]))
     normalized["lan_binding_enabled"] = bool(normalized.get("lan_binding_enabled", defaults["lan_binding_enabled"]))
+    allowed_hosts = normalized.get("allowed_hosts")
+    normalized["allowed_hosts"] = (
+        [str(h) for h in allowed_hosts] if isinstance(allowed_hosts, list) else []
+    )
     normalized["huggingface_token"] = str(normalized.get("huggingface_token") or "").strip()
 
     priority_mode = str(normalized.get("api_priority_mode") or defaults["api_priority_mode"])

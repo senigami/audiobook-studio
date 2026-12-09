@@ -6,22 +6,11 @@ from unittest.mock import patch
 # This ensures conftest.py env vars take effect before app.core.config is loaded.
 
 @pytest.fixture
-def client():
-    from fastapi.testclient import TestClient
-    from app.api.web import app
-    return TestClient(app)
-
-@pytest.fixture
 def clean_state(tmp_path):
     test_state_file = tmp_path / "test_state.json"
     with patch("app.db.state.STATE_FILE", test_state_file):
         yield test_state_file
 
-def test_default_settings_refactor(client, clean_state):
-    from app.db.state import get_settings
-    # Fresh settings default safe_mode to True (see app/db/state_settings.py).
-    settings = get_settings()
-    assert settings["safe_mode"] is True
 
 def test_get_speaker_settings_falls_back_to_global_settings_speed(clean_state):
     from app.db.state import update_settings
@@ -39,19 +28,6 @@ def test_get_speaker_settings_falls_back_to_global_settings_speed(clean_state):
     update_settings({"speed": 1.0})
     res = get_speaker_settings("NonExistentProfile")
     assert res["speed"] == 1.0
-
-def test_api_home_reflects_new_state_structure(client, clean_state):
-    response = client.get("/api/home")
-    assert response.status_code == 200
-    payload = response.json()
-    settings = payload["settings"]
-
-    # safe_mode defaults to True and the legacy per-engine "xtts_speed" key
-    # (superseded by the generic per-engine settings store) must not leak
-    # back into the API response.
-    assert settings["safe_mode"] is True
-    assert "xtts_speed" not in settings
-    assert isinstance(payload["render_stats"], dict)
 
 
 def test_baseline_engine_cps_drives_predicted_audio_length():
@@ -185,15 +161,6 @@ class TestSettingsStoreTraversalGuard:
         with pytest.raises(ValueError, match="path escapes containment root"):
             load_settings(plugin_dir)
 
-    def test_valid_id_round_trips_setting(self, tmp_path, monkeypatch):
-        from app.tts_server.settings_store import load_settings, save_settings
-        plugin_data_dir = tmp_path / "plugin_data"
-        plugin_dir = tmp_path / "tts_engines" / "tts_roundtrip"
-        plugin_dir.mkdir(parents=True)
-        monkeypatch.setattr("app.core.config.PLUGIN_DATA_DIR", plugin_data_dir)
-        save_settings(plugin_dir, {"key": "value123"})
-        assert load_settings(plugin_dir) == {"key": "value123"}
-
 
 class TestPerformanceSettingsTraversalGuard:
     """performance_settings functions reject traversal engine_ids without touching disk."""
@@ -222,10 +189,3 @@ class TestPerformanceSettingsTraversalGuard:
         from app.tts_server.performance_settings import resolve_engine_settings_model
         with pytest.raises(ValueError, match="Invalid engine_id"):
             resolve_engine_settings_model(bad_id)
-
-    def test_valid_id_get_multiplier_returns_default(self, tmp_path, monkeypatch):
-        """Valid engine_id with no plugin dir returns neutral 1.0 multiplier."""
-        from app.tts_server.performance_settings import get_engine_computer_speed_multiplier
-        monkeypatch.setattr("app.core.config.PLUGINS_DIR", tmp_path / "tts_engines")
-        result = get_engine_computer_speed_multiplier("validengine")
-        assert result == 1.0

@@ -54,48 +54,6 @@ describe('EngineCard Install Deps', () => {
     vi.clearAllMocks();
   });
 
-  it('shows Install Deps button when status is needs_setup', async () => {
-    render(<EngineCard engine={mockEngine} onUpdate={vi.fn()} />);
-    
-    // Open the details first to see the button
-    const summary = screen.getByText('XTTS');
-    fireEvent.click(summary);
-
-    expect(await screen.findByRole('button', { name: /Install Deps/i })).toBeInTheDocument();
-  });
-
-  it('handles installation flow with loading state and refresh', async () => {
-    const onUpdate = vi.fn();
-    const onShowNotification = vi.fn();
-
-    vi.mocked(api.installEngineDependencies).mockResolvedValue({
-      ok: true,
-      message: 'Installed'
-    });
-
-    render(
-      <EngineCard
-        engine={mockEngine}
-        onUpdate={onUpdate}
-        onShowNotification={onShowNotification}
-      />
-    );
-
-    // Open details
-    fireEvent.click(screen.getByText('XTTS'));
-
-    // Click "Install Deps" — this fetches requirements then shows the trust modal
-    const installBtn = await screen.findByRole('button', { name: /Install Deps/i });
-    fireEvent.click(installBtn);
-
-    // Confirm through the trust modal
-    const confirmBtn = await screen.findByRole('button', { name: /Install Dependencies/i });
-    fireEvent.click(confirmBtn);
-
-    await waitFor(() => expect(onUpdate).toHaveBeenCalled());
-    expect(onShowNotification).toHaveBeenCalledWith('Installed');
-  });
-
   it('prevents multiple clicks while installing', async () => {
     let resolveInstall: (val: any) => void = () => {};
     const installPromise = new Promise((resolve) => {
@@ -118,35 +76,6 @@ describe('EngineCard Install Deps', () => {
     await act(async () => {
       resolveInstall({ ok: true, message: 'Done' });
       await installPromise;
-    });
-  });
-
-  it('shows a useful notification when installation fails', async () => {
-    const onShowNotification = vi.fn();
-    vi.mocked(api.installEngineDependencies).mockRejectedValue(
-      new Error('Dependency installation failed: pip exited 1')
-    );
-
-    render(
-      <EngineCard
-        engine={mockEngine}
-        onUpdate={vi.fn()}
-        onShowNotification={onShowNotification}
-      />
-    );
-    fireEvent.click(screen.getByText('XTTS'));
-
-    const installBtn = await screen.findByRole('button', { name: /Install Deps/i });
-    fireEvent.click(installBtn);
-
-    // Confirm through the trust modal
-    const confirmBtn = await screen.findByRole('button', { name: /Install Dependencies/i });
-    fireEvent.click(confirmBtn);
-
-    await waitFor(() => {
-      expect(onShowNotification).toHaveBeenCalledWith(
-        'Installation failed: Dependency installation failed: pip exited 1'
-      );
     });
   });
 

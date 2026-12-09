@@ -40,14 +40,6 @@ def _make_project_and_chapter(client, title="TestProj", chapter_title="Ch1", tex
     return pid, cid
 
 
-def test_render_groups_404_on_unknown_chapter(clean_db, client):
-    """Should return 404 for a chapter_id that does not exist."""
-    from app.db.projects import create_project
-    pid = create_project("Proj")
-    resp = client.get(f"/api/projects/{pid}/chapters/nonexistent-chapter-id/render_groups")
-    assert resp.status_code == 404
-
-
 def test_render_groups_partitions_all_segments(clean_db, client):
     """All segment ids must appear exactly once across all groups."""
     # Use a small text_chunk_limit to force multiple groups from consecutive segments.

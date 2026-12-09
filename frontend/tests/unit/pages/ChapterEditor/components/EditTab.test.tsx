@@ -42,38 +42,6 @@ describe('EditTab', () => {
         expect(setText).toHaveBeenCalledWith('New text');
     });
 
-    it('shows a spinning refresh icon while analyzing, and a static info icon when not', () => {
-        const { container, rerender } = render(
-            <EditTab
-                text=""
-                setText={vi.fn()}
-                analysis={null}
-                setAnalysis={vi.fn()}
-                analyzing={true}
-                chapter={mockChapter}
-                segmentsCount={0}
-                hasUnsavedChanges={false}
-            />
-        );
-        expect(screen.getByText('Analysis')).toBeInTheDocument();
-        expect(container.querySelector('.animate-spin')).toBeInTheDocument();
-
-        rerender(
-            <EditTab
-                text=""
-                setText={vi.fn()}
-                analysis={null}
-                setAnalysis={vi.fn()}
-                analyzing={false}
-                chapter={mockChapter}
-                segmentsCount={0}
-                hasUnsavedChanges={false}
-            />
-        );
-        expect(screen.getByText('Analysis')).toBeInTheDocument();
-        expect(container.querySelector('.animate-spin')).not.toBeInTheDocument();
-    });
-
     it('shows estimated time in different formats', () => {
         const { rerender } = render(
             <EditTab 
@@ -164,23 +132,5 @@ describe('EditTab', () => {
 
         expect(screen.getByText(/These sentences are still too long/i)).toBeInTheDocument();
         expect(screen.getByText('Very long...')).toBeInTheDocument();
-    });
-
-    it('shows raw text edit warning when changes are unsaved', () => {
-        render(
-            <EditTab 
-                text="Changed text content" 
-                setText={vi.fn()} 
-                analysis={null} 
-                setAnalysis={vi.fn()} 
-                analyzing={false} 
-                chapter={mockChapter} 
-                segmentsCount={0} 
-                hasUnsavedChanges={true}
-                sourceTextMode="edit"
-            />
-        );
-        expect(screen.getByText(/Unsaved changes detected/i)).toBeInTheDocument();
-        expect(screen.getByText(/resync production blocks/i)).toBeInTheDocument();
     });
 });

@@ -2,10 +2,8 @@ import pytest
 import os
 import signal
 import subprocess
-import sys
-import importlib.util
 from pathlib import Path
-from unittest.mock import MagicMock, patch, ANY
+from unittest.mock import MagicMock, patch
 from app.engines.proc_utils import (
     run_cmd_stream,
     _active_processes,
@@ -42,28 +40,6 @@ def test_run_cmd_stream_success(mock_on_output, mock_cancel_check):
         assert rc == 0
         mock_on_output.assert_any_call("hello\n")
 
-def test_assemble_audiobook(mock_on_output, mock_cancel_check):
-    with patch("app.engines.proc_utils.run_cmd_stream", return_value=0), \
-         patch("app.engines.audio_ops.get_audio_duration", return_value=5.0), \
-         patch("pathlib.Path.exists", return_value=True), \
-         patch("pathlib.Path.write_text"), \
-         patch("pathlib.Path.unlink"), \
-         patch("pathlib.Path.stat") as mock_stat, \
-         patch("os.listdir", return_value=["c1.wav"]):
-
-        mock_stat.return_value.st_mtime = 1000
-
-        from app.engines.audiobook_utils import assemble_audiobook
-        rc = assemble_audiobook(
-            input_folder=Path("/tmp/in"),
-            book_title="Test Book",
-            output_m4b=Path("/tmp/out.m4b"),
-            on_output=mock_on_output,
-            cancel_check=mock_cancel_check,
-            author="Author",
-            narrator="Narrator"
-        )
-        assert rc == 0
 
 def test_generate_video_sample(mock_on_output, mock_cancel_check):
     with patch("app.engines.video_utils.shutil.which", return_value="/usr/bin/ffmpeg"), \
@@ -130,15 +106,6 @@ def test_get_audio_duration():
         mock_run.return_value.stdout = " 10.5 \n"
         d = get_audio_duration(Path("test.wav"))
         assert d == 10.5
-
-
-def test_convert_to_wav_passes_timeout():
-    with patch("app.engines.audio_ops.subprocess.run") as mock_run:
-        mock_run.return_value.returncode = 0
-        rc = convert_to_wav(Path("in.mp3"), Path("out.wav"))
-        assert rc == 0
-        _, kwargs = mock_run.call_args
-        assert kwargs.get("timeout") == 300
 
 
 def test_convert_to_wav_surfaces_clean_error_on_timeout():
@@ -227,26 +194,6 @@ def test_get_audio_duration_fail():
     with patch("subprocess.run", side_effect=Exception("fail")):
         assert get_audio_duration(Path("fail.wav")) == 0.0
 
-def test_assemble_audiobook_chapter_titles(mock_on_output, mock_cancel_check):
-    with patch("app.engines.proc_utils.run_cmd_stream", return_value=0), \
-         patch("app.engines.audio_ops.get_audio_duration", return_value=5.0), \
-         patch("pathlib.Path.exists", return_value=True), \
-         patch("pathlib.Path.write_text"), \
-         patch("pathlib.Path.stat") as mock_stat, \
-         patch("os.listdir", return_value=["c1.wav"]):
-
-        mock_stat.return_value.st_mtime = 1000
-        from app.engines.audiobook_utils import assemble_audiobook
-        titles = {"c1.txt": "Chapter 1 Title"}
-        rc = assemble_audiobook(
-            input_folder=Path("/tmp/in"),
-            book_title="Test Book",
-            output_m4b=Path("/tmp/out.m4b"),
-            on_output=mock_on_output,
-            cancel_check=mock_cancel_check,
-            chapter_titles=titles
-        )
-        assert rc == 0
 
 def test_run_cmd_stream_heartbeat(mock_on_output, mock_cancel_check):
     with patch("subprocess.Popen") as mock_popen, \

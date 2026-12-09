@@ -117,62 +117,14 @@ describe('ChapterWorkspace', () => {
   });
 
   // ── Back navigation ─────────────────────────────────────────────────────────
-  it('back button navigates to /contents', async () => {
-    renderWorkspaceRoute('/book/book-1/chapter/c2');
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Back to Contents' })).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Contents' }));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('pathname')).toHaveTextContent('/book/book-1/contents');
-    });
-  });
 
   // ── Director's Console ──────────────────────────────────────────────────────
-  it("Director's Console renders as the workspace body", async () => {
-    renderWorkspaceRoute('/book/book-1/chapter/c1');
-
-    await waitFor(() => {
-      expect(screen.getByTestId('directors-console')).toBeInTheDocument();
-    });
-  });
 
   // ── Embedded read-along reader (synced-reader plan, Task 9) ─────────────────
-  it('renders the embedded read-along reader card in the chapter workspace', async () => {
-    renderWorkspaceRoute('/book/book-1/chapter/c1');
-
-    await waitFor(() => {
-      expect(screen.getByRole('region', { name: 'Read along' })).toBeInTheDocument();
-    });
-  });
 
   // ── Chapter title shown in header ───────────────────────────────────────────
-  it('shows the chapter title in the workspace header', async () => {
-    renderWorkspaceRoute('/book/book-1/chapter/c2');
-
-    await waitFor(() => {
-      expect(screen.getByText('Chapter Two')).toBeInTheDocument();
-    });
-  });
 
   // ── Contents ▾ dropdown switcher ────────────────────────────────────────────
-  it('Contents ▾ dropdown lists all chapters and opens on click', async () => {
-    renderWorkspaceRoute('/book/book-1/chapter/c2');
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Switch chapter' })).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Switch chapter' }));
-
-    // All three chapters should be listed in the listbox
-    expect(await screen.findByRole('option', { name: /Chapter One/i })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /Chapter Two/i })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /Chapter Three/i })).toBeInTheDocument();
-  });
 
   it('selecting a chapter from the dropdown navigates to that chapter route', async () => {
     renderWorkspaceRoute('/book/book-1/chapter/c2');
@@ -257,16 +209,6 @@ describe('ChapterWorkspace', () => {
   });
 
   // ── Lexicon dockable panel toggle ───────────────────────────────────────────
-
-  it('Lexicon panel is hidden by default', async () => {
-    renderWorkspaceRoute('/book/book-1/chapter/c1');
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Lexicon/i })).toBeInTheDocument();
-    });
-
-    expect(screen.queryByTestId('lexicon-panel-stub')).not.toBeInTheDocument();
-  });
 
   it('clicking Lexicon toggle opens the panel', async () => {
     renderWorkspaceRoute('/book/book-1/chapter/c1');

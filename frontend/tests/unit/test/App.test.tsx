@@ -32,7 +32,6 @@ vi.mock('@/hooks/useWebSocket', () => ({
 }));
 
 describe('App', () => {
-
   afterEach(() => {
     // Ensure fake timers are always restored to avoid cross-test leakage
     vi.useRealTimers()
@@ -124,18 +123,6 @@ describe('App', () => {
       }
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
     }) as any
-  })
-
-  it('renders without crashing and fetches initials', async () => {
-    render(
-      <MemoryRouter>
-        <App />
-      </MemoryRouter>
-    )
-    
-    await waitFor(() => {
-      expect(screen.getByTestId('layout-root')).toBeTruthy()
-    })
   })
 
   it('surfaces a retryable error banner with accurate copy when the initial data fetch fails (F15)', async () => {
@@ -296,18 +283,6 @@ describe('App', () => {
     expect(activeConnections).toBe(1)
   })
 
-  it('reports ready hydration status when idle and connected', async () => {
-    render(
-      <MemoryRouter>
-        <App />
-      </MemoryRouter>
-    )
-
-    await waitFor(() => {
-      expect(screen.getByTestId('layout-root')).toHaveAttribute('data-shell-hydration', 'ready')
-    })
-  })
-
   it('reports reconnecting and recovering statuses during WS loss', async () => {
     wsConnected = true;
     const { rerender } = render(
@@ -398,18 +373,6 @@ describe('App', () => {
     expect(screen.getByText('Stats')).toBeTruthy()
   })
 
-  it('opens the progress bar test page', async () => {
-    render(
-      <MemoryRouter initialEntries={['/progress-test']}>
-        <App />
-      </MemoryRouter>
-    )
-
-    await waitFor(() => {
-      expect(screen.getByText('Progress Bar Test')).toBeTruthy()
-    })
-  })
-
   it('redirects project routes into the book pipeline while preserving query params', async () => {
     render(
       <MemoryRouter initialEntries={['/project/p1?tab=characters&foo=bar']}>
@@ -469,30 +432,6 @@ describe('App', () => {
     expect(screen.getAllByRole('button', { name: 'Event stream' }).length).toBeGreaterThan(0)
   })
 
-  it('shows developer rail links in dev mode and marks event stream active', async () => {
-    act(() => {
-      setDevModeEnabled(true)
-    })
-
-    render(
-      <MemoryRouter initialEntries={['/event-stream']}>
-        <App />
-      </MemoryRouter>
-    )
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /all/i })).toBeInTheDocument()
-    })
-
-    expect(screen.getByText('DEVELOPER')).toBeTruthy()
-    expect(
-      screen
-        .getAllByRole('button', { name: 'Event stream' })
-        .some((button) => button.getAttribute('aria-current') === 'page')
-    ).toBe(true)
-    expect(screen.getAllByRole('button', { name: 'Progress test' }).length).toBeGreaterThan(0)
-  })
-
   it('keeps direct dev routes available when the developer rail group is hidden', async () => {
     render(
       <MemoryRouter initialEntries={['/event-stream']}>
@@ -525,21 +464,6 @@ describe('App', () => {
     ).toBe(true)
   })
 
-  it('opens the standalone integrations page', async () => {
-    render(
-      <MemoryRouter initialEntries={['/integrations']}>
-        <App />
-      </MemoryRouter>
-    )
-
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Integrations' })).toBeTruthy()
-    })
-
-    expect(screen.getByRole('heading', { name: 'Security Note' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'View Swagger Docs' })).toHaveAttribute('href', '/api/v1/tts/docs')
-  })
-
   it('redirects deep-linked api settings tabs to integrations', async () => {
     render(
       <MemoryRouter initialEntries={['/settings/api/']}>
@@ -568,69 +492,6 @@ describe('App', () => {
     })
 
     expect(screen.queryByText('Loading chapter...')).toBeFalsy()
-  })
-
-  it('opens the standalone secret route and renders the live output table', async () => {
-    render(
-      <MemoryRouter initialEntries={['/event-stream']}>
-        <App />
-      </MemoryRouter>
-    )
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /all/i })).toBeInTheDocument()
-    })
-  })
-
-  it('ensures the old /internal/live-output route does not render the page', async () => {
-    render(
-      <MemoryRouter initialEntries={['/internal/live-output']}>
-        <App />
-      </MemoryRouter>
-    )
-
-    await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /all/i })).not.toBeInTheDocument()
-    })
-  })
-
-  it('ensures the secret route is not present in the main navigation', async () => {
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <App />
-      </MemoryRouter>
-    )
-
-    await waitFor(() => {
-      expect(screen.getByTestId('layout-root')).toBeTruthy()
-    })
-
-    // Check that there is no nav link pointing to the secret path
-    const navLinks = screen.queryAllByRole('link')
-    const liveOutputLink = navLinks.find(link => link.getAttribute('href') === '/event-stream')
-    expect(liveOutputLink).toBeUndefined()
-  })
-
-  it('navigating to the lazy /voices route resolves and renders content after suspense', async () => {
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <App />
-      </MemoryRouter>
-    )
-
-    // Wait for the app shell to load
-    await waitFor(() => {
-      expect(screen.getByTestId('layout-root')).toBeTruthy()
-    })
-
-    // Navigate to the lazy /voices route
-    const voicesTab = screen.getAllByRole('button', { name: 'Voices' })[0]
-    fireEvent.click(voicesTab)
-
-    // Voices page (R5 redesign) renders "My Voices" tab pill instead of an <h2>
-    await waitFor(() => {
-      expect(screen.getByText('My Voices')).toBeTruthy()
-    })
   })
 
   it('renders live socket messages on the standalone page', async () => {

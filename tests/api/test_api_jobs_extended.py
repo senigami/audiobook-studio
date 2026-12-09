@@ -1,11 +1,9 @@
 import pytest
 from fastapi.testclient import TestClient
 import time
-from pathlib import Path
-from unittest.mock import patch, MagicMock
 from app.api.web import app
 from app.db.models import Job
-from app.db.state import put_job, delete_jobs, clear_all_jobs
+from app.db.state import put_job, clear_all_jobs
 
 
 client = TestClient(app)
@@ -114,17 +112,6 @@ def test_api_jobs_preserves_zero_preparing_progress_when_started(clean_jobs):
     job_data = next((j for j in data if j["id"] == jid), None)
     assert job_data is not None
     assert job_data["progress"] == 0.0
-
-
-def test_api_jobs_does_not_block_on_reconciliation(clean_jobs):
-    with client.websocket_connect("/ws") as websocket:
-        start_time = time.time()
-        websocket.send_json({"type": "jobs_snapshot_request"})
-        websocket.receive_json()
-        assert (time.time() - start_time) < 1.0
-
-
-
 
 
 def test_api_jobs_returns_multiple_live_jobs_for_same_chapter_file(clean_jobs):

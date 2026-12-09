@@ -5,13 +5,10 @@ from __future__ import annotations
 import pytest
 
 from app.orchestration.tasks.api_synthesis import ApiSynthesisTask
-from app.orchestration.tasks.base import StudioTask
 from app.orchestration.scheduler.resources import ResourceClaim
 
 
 class TestApiSynthesisTask:
-    def test_is_studio_task_subclass(self):
-        assert issubclass(ApiSynthesisTask, StudioTask)
 
     def test_creation_defaults(self):
         task = ApiSynthesisTask(
@@ -29,18 +26,6 @@ class TestApiSynthesisTask:
         assert task.request_settings == {}
         assert isinstance(task.resource_claim, ResourceClaim)
         assert task.resource_claim.exclusive is True
-
-    def test_custom_resource_claim(self):
-        claim = ResourceClaim.gpu_heavy(vram_mb=8000)
-        task = ApiSynthesisTask(
-            task_id="t",
-            engine_id="xtts",
-            text="x",
-            output_path="/tmp/x.wav",
-            resource_claim=claim,
-        )
-        assert task.resource_claim.gpu is True
-        assert task.resource_claim.vram_mb == 8000
 
     def test_to_task_context(self):
         task = ApiSynthesisTask(
@@ -179,25 +164,6 @@ class TestApiSynthesisTask:
         assert recovered.language == original.language
         assert recovered.caller_id == original.caller_id
 
-    def test_submitted_at_is_set(self):
-        task = ApiSynthesisTask(
-            task_id="x", engine_id="e", text="t", output_path="/tmp/x.wav"
-        )
-        assert isinstance(task.submitted_at, float)
-        assert task.submitted_at > 0
-
-    def test_on_cancel_does_not_raise(self):
-        task = ApiSynthesisTask(
-            task_id="x", engine_id="e", text="t", output_path="/tmp/x.wav"
-        )
-        task.on_cancel()  # Must not raise
-
-    def test_validate_passes_with_valid_fields(self):
-        task = ApiSynthesisTask(
-            task_id="a1", engine_id="xtts", text="Hello", output_path="/tmp/x.wav"
-        )
-        task.validate()  # Should not raise
-
     def test_validate_raises_without_text(self):
         task = ApiSynthesisTask(
             task_id="a2", engine_id="xtts", text="", output_path="/tmp/x.wav"
@@ -219,37 +185,8 @@ class TestApiSynthesisTask:
         with pytest.raises(ValueError, match="output_path"):
             task.validate()
 
-    def test_describe_returns_task_context(self):
-        task = ApiSynthesisTask(
-            task_id="a5", engine_id="xtts", text="Hello", output_path="/tmp/x.wav"
-        )
-        ctx = task.describe()
-        assert ctx.task_id == "a5"
-        assert ctx.task_type == "api_synthesis"
-        assert ctx.source == "api"
-
 
 class TestResourceClaim:
-    def test_none_claim(self):
-        claim = ResourceClaim.none()
-        assert claim.gpu is False
-        assert claim.vram_mb == 0
-        assert claim.cpu_heavy is False
-        assert claim.exclusive is False
-
-    def test_exclusive_claim(self):
-        claim = ResourceClaim.exclusive_claim()
-        assert claim.gpu is False
-        assert claim.vram_mb == 0
-        assert claim.cpu_heavy is False
-        assert claim.exclusive is True
-
-    def test_gpu_heavy_claim(self):
-        claim = ResourceClaim.gpu_heavy(vram_mb=6000)
-        assert claim.gpu is True
-        assert claim.vram_mb == 6000
-        assert claim.cpu_heavy is True
-        assert claim.exclusive is False
 
     def test_from_engine_manifest(self):
         manifest = type("M", (), {

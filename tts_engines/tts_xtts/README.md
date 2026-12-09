@@ -7,12 +7,7 @@ network required — and supports voice cloning from a short reference sample.
 
 ## Install
 
-- **Official registry (recommended):** open Studio → Settings → TTS Engines →
-  Browse, and install "XTTS (Local)" from the official registry.
-- **Paste a repo URL:** paste `https://github.com/audiobook-studio/tts-xtts`
-  into the "Install from URL" field. Studio clones the repo, validates
-  `manifest.json`, and registers the engine.
-- **Offline ZIP:** download the repo as a ZIP and use Studio's ZIP upload.
+- **ZIP:** download the repo as a ZIP and use Studio's ZIP upload.
 
 Heavy model weights are **not** in this repo — they download on first
 synthesis. Python dependencies (torch, coqui-tts, …) are provisioned by Studio

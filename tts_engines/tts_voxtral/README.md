@@ -8,12 +8,7 @@ same Studio-facing interface contract as a local engine.
 
 ## Install
 
-- **Official registry (recommended):** open Studio → Settings → TTS Engines →
-  Browse, and install "Voxtral (Mistral AI)" from the official registry.
-- **Paste a repo URL:** paste `https://github.com/audiobook-studio/tts-voxtral`
-  into the "Install from URL" field. Studio clones the repo, validates
-  `manifest.json`, and registers the engine.
-- **Offline ZIP:** download the repo as a ZIP and use Studio's ZIP upload.
+- **ZIP:** download the repo as a ZIP and use Studio's ZIP upload.
 
 The engine stays in `needs_setup` until you add a **Mistral API key** in
 Studio → Settings → TTS Engines → Voxtral.
