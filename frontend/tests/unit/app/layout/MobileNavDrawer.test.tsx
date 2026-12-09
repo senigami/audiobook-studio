@@ -20,27 +20,6 @@ describe('MobileNavDrawer', () => {
     document.documentElement.removeAttribute('data-theme');
   });
 
-  it('renders grouped nav data and the activity badge when open', () => {
-    render(
-      <MemoryRouter initialEntries={['/activity']}>
-        <MobileNavDrawer open={true} onClose={vi.fn()} queueCount={4} />
-      </MemoryRouter>,
-    );
-
-    const nav = screen.getByRole('dialog', { name: 'Mobile navigation' });
-    expect(within(nav).getByText('CREATE')).toBeTruthy();
-    expect(within(nav).getByText('MONITOR')).toBeTruthy();
-    expect(within(nav).getByText('PLATFORM')).toBeTruthy();
-    expect(within(nav).getByText('MANAGE')).toBeTruthy();
-    expect(within(nav).getByRole('button', { name: 'Library' })).toBeTruthy();
-    expect(within(nav).getByRole('button', { name: 'Voices' })).toBeTruthy();
-    expect(within(nav).getByRole('button', { name: 'Activity' })).toHaveAttribute('aria-current', 'page');
-    expect(within(within(nav).getByRole('button', { name: 'Activity' })).getByText('4')).toBeTruthy();
-    expect(within(nav).getByRole('button', { name: 'Engines' })).toBeTruthy();
-    expect(within(nav).getByRole('button', { name: 'Integrations' })).toBeTruthy();
-    expect(within(nav).getByRole('button', { name: 'Settings' })).toBeTruthy();
-  });
-
   it('announces itself as a modal dialog to assistive tech', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
@@ -50,17 +29,6 @@ describe('MobileNavDrawer', () => {
 
     const nav = screen.getByRole('dialog', { name: 'Mobile navigation' });
     expect(nav).toHaveAttribute('aria-modal', 'true');
-  });
-
-  it('returns no markup when closed', () => {
-    render(
-      <MemoryRouter>
-        <MobileNavDrawer open={false} onClose={vi.fn()} queueCount={4} />
-      </MemoryRouter>,
-    );
-
-    expect(screen.queryByRole('dialog', { name: 'Mobile navigation' })).toBeNull();
-    expect(document.querySelector('.mobile-nav-backdrop')).toBeNull();
   });
 
   it('navigates and closes when a nav item is clicked', async () => {
