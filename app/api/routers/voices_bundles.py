@@ -2,6 +2,7 @@ import logging
 from fastapi import APIRouter, File, UploadFile
 from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
+from .engines_plugins import _read_capped_upload
 from .voices_helpers import get_voices_dir
 from ...utils.pathing import safe_basename
 from ...domain.voices.bundles import VoiceBundleError, export_voice_bundle, import_voice_bundle
@@ -46,7 +47,12 @@ async def import_voice_bundle_route(file: UploadFile = File(...)):
         return JSONResponse({"status": "error", "message": "Upload a .zip voice bundle."}, status_code=400)
 
     try:
-        content = await file.read()
+        content = await _read_capped_upload(file)
+        if content is None:
+            return JSONResponse(
+                {"status": "error", "message": "Voice bundle exceeds the maximum allowed size."},
+                status_code=413,
+            )
         result = await run_in_threadpool(import_voice_bundle, get_voices_dir(), content)
         await run_in_threadpool(sync_speakers_from_profiles, get_voices_dir())
         return JSONResponse({"status": "ok", **result})

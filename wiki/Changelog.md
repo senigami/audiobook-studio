@@ -7,8 +7,8 @@ All notable changes to this project will be documented in this file.
 ### Studio now refuses requests that did not come from its own pages
 
 - **Before:** a web page open in another browser tab could send changes to Studio running on your computer, such as installing a plugin or deleting a project.
-- **Now:** Studio refuses a change that a browser says came from a different site, and refuses requests addressed to a name that is not this computer. Opening Studio by `localhost`, an IP address, or the computer's own name still works. If you reach it through another name, add it to the `allowed_hosts` setting.
-- Voice bundle import now checks file names, size and version before it writes anything, and the Plugin Registry list is empty until official plugin repositories are published.
+- **Now:** Studio refuses a change that a browser says came from a different site, and refuses requests addressed to a name that is not this computer. Opening Studio by `localhost`, an IP address, the computer's own name, a name without a dot, or a name ending in `.local` still works. For any other name (a router DNS name, for example), add it to the `allowed_hosts` list in your settings. It is a list of plain host names, saved with `POST /api/settings`; there is no button for it yet. The plugin engine server that runs alongside Studio applies the same checks.
+- Voice bundle import now checks the upload size, file names and version before it writes anything, and copies large files in pieces, and the Plugin Registry list is empty until official plugin repositories are published.
 
 ## [Added] - 2026-12-08
 

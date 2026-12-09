@@ -1,7 +1,7 @@
 # Security
 
 ```
-spec_version: 1.5.0
+spec_version: 1.5.1
 status: active
 updated: 2026-12-09
 sources:
@@ -11,6 +11,7 @@ sources:
   - app/api/routers/cap_guard.py
   - app/api/routers/engines_registry.py
   - app/api/web.py
+  - app/core/request_origin.py
   - app/api/tts_api.py
   - app/tts_server/server.py
   - app/tts_server/plugin_staging.py
@@ -30,6 +31,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.5.1   | 2026-12-09 | **Request-origin follow-ups (#354):** the checks live in `app/core/request_origin.py` (pure helpers, nothing at import) and run in both `app/api/web.py` and the TTS Server app (`app/tts_server/server.py`), so the TTS Server port refuses cross-site writes and unexpected Host headers too. The Host allow-list also accepts any dotless hostname and any name ending in `.local`. `allowed_hosts` is accepted by `POST /api/settings` as a list of bare hostnames (400 otherwise). The Vite dev proxy rewrites an Origin equal to the dev server's own origin to the backend's origin (`frontend/vite.devOrigin.ts`); any other Origin is forwarded untouched and refused. The voice-bundle upload is capped at the plugin upload ceiling (413) and members are streamed to disk in bounded chunks. |
 | 1.5.0   | 2026-12-09 | **HTTP request-origin checks, empty official registry, voice-bundle import limits (#354):** new `request_origin_middleware` in `app/api/web.py`, registered after `lan_protection_middleware` so it runs first. See Request Origin and Host Checks below. The official plugin registry (`get_official_registry()`) returns an empty list until the project names repositories it owns and pins each to a commit; the label "official" is never attached to a location the project does not control. Voice-bundle import (`app/domain/voices/bundles.py`) rejects member names containing a backslash or colon, requires each target to resolve inside the staging root, bounds member count and total uncompressed bytes with the `plugin_staging` helpers (`_reject_oversized_zip`, `_safe_read_member`), requires a supported `voice.json` version (`spec_version` major 1 or legacy `version` 2) and, when `bundle.json` is present, `schema_version` 1, and runs in a threadpool. |
 | 1.4.6   | 2026-10-03 | **S21 (parallel-cap refusal, #285):** the refusal is now only for a cap above the hard limit (the safe-maximum formula with the 20 percent reserve at zero), not above the safe maximum. The code stays `parallel_cap_unsafe`; `violations[]` entries add the integer `hard_maximum` next to `safe_maximum`, and the fixed-template `message` carries the smallest `hard_maximum`. No other body rule changes. |
 | 1.4.5   | 2026-10-03 | **S21 (parallel-cap refusal contract, #251):** a save-time refusal of an unsafe parallel-render cap returns `detail: {code, message, correlation_id, violations[]}`, following the S20 shape. `message` is a fixed template with one integer; `violations` carry integers and enums only; the sampled memory numbers are logged server-side under the correlation id. The Status Payload Rule is unchanged. A non-numeric cap value is refused with `invalid_cap` in the same shape (no raw value echoed), and the PUT concurrency route's out-of-range body moved to the same coded shape (`cap_out_of_range`). Engines are enumerated from the plugin manifests on disk unioned with the TTS Server registry, so a down server or an unloaded plugin does not hide one. Only when no engine is known at all and the request would raise a cap does the guard fail closed with 503 (plain string `detail`, not the coded shape): a check that cannot see any engine must not pass a raise. A request that cannot raise a cap always succeeds. Non-finite cap values (`Infinity`, `1e400`) get the coded 422 `invalid_cap`, a per-engine `null` is dropped before saving (so the guard checks exactly what is stored), and check plus write run under one lock. Engines found on disk must match the plugin loader's folder rule (`^tts_[a-z][a-z0-9]{1,14}$`). `violations[].engine` is a known engine id (never user text) and `basis` is `memory` or `unmeasurable`. |
@@ -349,11 +351,11 @@ Studio is a local-first app designed to listen on loopback. When `lan_binding_en
 
 ## Request Origin and Host Checks
 
-`request_origin_middleware` in `app/api/web.py` applies to every HTTP request, including the mounted external TTS API.
+`request_origin_middleware` in `app/api/web.py` applies to every HTTP request, including the mounted external TTS API. The TTS Server app has its own copy of the same middleware built from the shared helpers in `app/core/request_origin.py`.
 
 | Condition | Result |
 |-----------|--------|
-| `Host` hostname is not loopback (`localhost`, `127.0.0.1`, `::1`), an IP literal, this machine's hostname, `<hostname>.local`, or an entry in the `allowed_hosts` setting | 400 with a JSON `detail`, on every method |
+| `Host` hostname is not loopback (`localhost`, `127.0.0.1`, `::1`), an IP literal, this machine's hostname, any name without a dot, any name ending in `.local`, or an entry in the `allowed_hosts` setting (saved through `POST /api/settings`) | 400 with a JSON `detail`, on every method |
 | Method is POST, PUT, PATCH or DELETE and `Sec-Fetch-Site` is `cross-site` | 403 with a JSON `detail` |
 | Method is POST, PUT, PATCH or DELETE and `Origin` is present and its host:port differs from the `Host` header (including `Origin: null`) | 403 with a JSON `detail` |
 | No `Origin` header | Passes the origin check: non-browser clients (CLI tools, the external TTS API) send none |

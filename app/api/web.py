@@ -1,8 +1,6 @@
 import asyncio
-import ipaddress
 import os
 import re
-import socket
 import sys
 import threading
 import logging
@@ -13,6 +11,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request, Depends, H
 from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+from ..core.request_origin import cross_site_write, host_allowed, request_hostname
 from ..core.config import (
     VOICES_DIR, COVER_DIR, PROJECTS_DIR, TRANSIENT_DIR,
     FRONTEND_DIST, get_project_cover_dir, get_project_m4b_dir,
@@ -561,47 +560,21 @@ async def lan_protection_middleware(request: Request, call_next):
 
     return await call_next(request)
 
-_LOCAL_HOSTNAMES = frozenset({"localhost", "127.0.0.1", "::1"})
-
-
-def _request_hostname(host_header: str) -> str:
-    """Lower-cased hostname from a Host header, without port or IPv6 brackets."""
-    try:
-        return (urlparse(f"//{host_header}").hostname or "").lower()
-    except ValueError:
-        return ""
-
-
 def _host_allowed(host_header: str) -> bool:
-    """True when the Host header names this machine, loopback, or any IP literal."""
-    hostname = _request_hostname(host_header)
-    if not hostname:
-        return False
-    if hostname in _LOCAL_HOSTNAMES:
+    hostname = request_hostname(host_header)
+    # Cheap checks first; the settings read only happens for an unfamiliar name.
+    if host_allowed(host_header):
         return True
-    try:
-        ipaddress.ip_address(hostname)
-        return True
-    except ValueError:
-        pass
     # The test client's default host; production never sets APP_TEST_MODE.
     if hostname == "testserver" and os.environ.get("APP_TEST_MODE") == "1":
         return True
-    machine = socket.gethostname().lower()
-    if hostname in (machine, f"{machine}.local", f"{machine.split('.')[0]}.local"):
-        return True
+    return host_allowed(host_header, _allowed_extra_hosts())
+
+
+def _allowed_extra_hosts() -> list:
     from app.db.state import get_settings  # noqa: PLC0415
     extra = get_settings().get("allowed_hosts")
-    if isinstance(extra, list):
-        return hostname in {str(h).strip().lower() for h in extra}
-    return False
-
-
-def _origin_matches_host(origin: str, host_header: str) -> bool:
-    try:
-        return urlparse(origin).netloc.lower() == host_header.strip().lower()
-    except ValueError:
-        return False
+    return extra if isinstance(extra, list) else []
 
 
 @app.middleware("http")
@@ -618,11 +591,13 @@ async def request_origin_middleware(request: Request, call_next):
     if not _host_allowed(host_header):
         return JSONResponse(status_code=400, content={"detail": "Unrecognized Host header."})
 
-    if request.method in _MUTATING_METHODS:
-        origin = request.headers.get("origin")
-        cross_site = request.headers.get("sec-fetch-site", "").lower() == "cross-site"
-        if cross_site or (origin is not None and not _origin_matches_host(origin, host_header)):
-            return JSONResponse(status_code=403, content={"detail": "Cross-site request refused."})
+    if cross_site_write(
+        request.method,
+        request.headers.get("origin"),
+        request.headers.get("sec-fetch-site", ""),
+        host_header,
+    ):
+        return JSONResponse(status_code=403, content={"detail": "Cross-site request refused."})
 
     return await call_next(request)
 

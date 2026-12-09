@@ -475,6 +475,30 @@ def _read_member_bounded(zf: zipfile.ZipFile, name: str, max_bytes: int) -> byte
         raise VoiceBundleError("Voice bundle member is too large or corrupted") from exc
 
 
+def _stream_member_to_file(zf: zipfile.ZipFile, name: str, target: Path, max_bytes: int) -> int:
+    """Copy one member to disk in bounded chunks and return the bytes written.
+
+    Stops as soon as the real decompressed size passes ``max_bytes``, so a member
+    that understates its size cannot fill memory or disk.
+    """
+    from ...tts_server.plugin_staging import _STREAM_CHUNK_BYTES  # noqa: PLC0415
+
+    total = 0
+    try:
+        with zf.open(name) as src, open(target, "wb") as dst:
+            while True:
+                chunk = src.read(_STREAM_CHUNK_BYTES)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_bytes:
+                    raise VoiceBundleError("Voice bundle is too large")
+                dst.write(chunk)
+    except zipfile.BadZipFile as exc:
+        raise VoiceBundleError("Voice bundle member is corrupted") from exc
+    return total
+
+
 def import_voice_bundle(voices_root: Path, bundle_bytes: bytes) -> Dict[str, Any]:
     voices_root.mkdir(parents=True, exist_ok=True)
 
@@ -554,9 +578,7 @@ def import_voice_bundle(voices_root: Path, bundle_bytes: bytes) -> Dict[str, Any
                 target = target_root / path.parts[0] / path.parts[1]
                 if not target.resolve().is_relative_to(resolved_staging):
                     raise VoiceBundleError("Voice bundle contains an unsafe path")
-                data = _read_member_bounded(zf, path.as_posix(), budget)
-                budget -= len(data)
-                target.write_bytes(data)
+                budget -= _stream_member_to_file(zf, path.as_posix(), target, budget)
 
             final_root = voices_root / imported_voice_name
             staging_voice_root = target_root
