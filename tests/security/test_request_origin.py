@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from app.api.web import app as fastapi_app
 
@@ -95,13 +96,61 @@ class TestHostAllowList:
 
         assert response.status_code == 200
 
-    @pytest.mark.parametrize("host", ["Stevens-MacBook-Pro:8123", "studio:8123", "printer.local:8123", "NAS.LOCAL"])
-    def test_bare_and_dot_local_names_pass(self, client, host):
+    @pytest.fixture
+    def own_name(self):
+        from app.core import request_origin
+
+        request_origin._own_hostnames.cache_clear()
+        with patch.object(request_origin.socket, "gethostname", return_value="Studio-Box"), \
+                patch.object(request_origin.socket, "getfqdn", return_value="studio-box.home.example"):
+            yield
+        request_origin._own_hostnames.cache_clear()
+
+    @pytest.mark.parametrize("host", ["studio-box:8123", "STUDIO-BOX.local:8123", "studio-box.home.example:8123"])
+    def test_this_machines_own_names_pass(self, client, own_name, host):
         assert client.get("/api/engines/registry", headers={"Host": host}).status_code == 200
 
-    @pytest.mark.parametrize("host", ["evil.example", "127.0.0.1.nip.io", "localhost.evil.example:8123", "x.local.evil.com"])
-    def test_names_a_rebinding_attacker_can_register_are_refused(self, client, host):
+    @pytest.mark.parametrize(
+        "host",
+        ["other-box:8123", "other-box.local:8123", "studio-box.evil.example", "studio-box.lan", "attacker"],
+    )
+    def test_other_dotless_and_local_names_are_refused(self, client, own_name, host):
+        """A LAN peer can answer mDNS or LLMNR for these, so they must be listed to pass."""
         assert client.get("/api/engines/registry", headers={"Host": host}).status_code == 400
+
+    def test_a_refused_name_cannot_write_even_with_a_matching_origin(self, client, own_name, bridge):
+        response = _import(client, {"Host": "attacker.local:8123", "Origin": "http://attacker.local:8123"})
+
+        assert response.status_code == 400
+        bridge.import_plugin.assert_not_called()
+
+    def test_environment_list_allows_a_name(self, client, own_name, monkeypatch):
+        monkeypatch.setenv("AUDIOBOOK_STUDIO_ALLOWED_HOSTS", "box.fritz.box, Other.Lan")
+
+        assert client.get("/api/engines/registry", headers={"Host": "box.fritz.box:8123"}).status_code == 200
+        assert client.get("/api/engines/registry", headers={"Host": "other.lan"}).status_code == 200
+        assert client.get("/api/engines/registry", headers={"Host": "third.lan"}).status_code == 400
+
+    def test_page_navigation_gets_a_readable_page_naming_the_host(self, client):
+        response = client.get("/", headers={"Host": "box.fritz.box:8123", "Accept": "text/html,*/*"})
+
+        assert response.status_code == 400
+        assert response.headers["content-type"].startswith("text/html")
+        assert "box.fritz.box" in response.text
+        assert "IP address" in response.text
+        assert "allowed_hosts" in response.text
+
+    def test_the_refused_host_is_escaped_in_the_page(self, client):
+        response = client.get("/", headers={"Host": "<script>x</script>", "Accept": "text/html"})
+
+        assert response.status_code == 400
+        assert "<script>x</script>" not in response.text
+
+    def test_api_request_with_a_refused_host_still_gets_json(self, client):
+        response = client.get("/api/home", headers={"Host": "box.fritz.box:8123", "Accept": "application/json"})
+
+        assert response.status_code == 400
+        assert response.json()["detail"]
 
     def test_machine_hostname_passes(self, client):
         machine = socket.gethostname()
@@ -118,6 +167,49 @@ class TestHostAllowList:
             assert client.get("/api/engines/registry", headers={"Host": "other.lan"}).status_code == 400
         finally:
             update_settings({"allowed_hosts": []})
+
+
+class TestSecFetchSite:
+    def test_same_origin_write_passes_when_a_proxy_rewrote_host(self, client, bridge):
+        response = _import(client, {
+            "Host": "127.0.0.1:8123",
+            "Origin": "https://studio.example.net",
+            "Sec-Fetch-Site": "same-origin",
+        })
+
+        assert response.status_code == 200
+        bridge.import_plugin.assert_called_once()
+
+    def test_same_origin_does_not_bypass_the_host_check(self, client, bridge):
+        response = _import(client, {"Host": "evil.example", "Sec-Fetch-Site": "same-origin"})
+
+        assert response.status_code == 400
+
+    @pytest.mark.parametrize("fetch_site", ["cross-site", "same-site"])
+    def test_cross_site_and_foreign_same_site_origins_are_still_refused(self, client, bridge, fetch_site):
+        response = _import(client, {
+            "Host": "127.0.0.1:8123",
+            "Origin": "http://localhost:3000",
+            "Sec-Fetch-Site": fetch_site,
+        })
+
+        assert response.status_code == 403
+        bridge.import_plugin.assert_not_called()
+
+
+class TestWebSocketHost:
+    def test_foreign_host_is_refused_before_accept(self, client):
+        headers = {"Host": "rebind.attacker.example:8123", "Origin": "http://rebind.attacker.example:8123"}
+
+        with pytest.raises(WebSocketDisconnect):
+            with client.websocket_connect("/ws", headers=headers) as ws:
+                ws.send_json({"type": "jobs_snapshot_request"})
+                ws.receive_json()
+
+    def test_loopback_host_is_accepted(self, client):
+        with client.websocket_connect("/ws", headers={"Host": "127.0.0.1:8123"}) as ws:
+            ws.send_json({"type": "jobs_snapshot_request"})
+            assert ws.receive_json()["type"] == "jobs_snapshot"
 
 
 class TestDevProxyShape:

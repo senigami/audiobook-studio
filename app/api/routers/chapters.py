@@ -13,6 +13,7 @@ from ...db import (
     sync_chapter_segments
 )
 from ...core import config
+from .json_body import read_json_body
 from ...utils.text.textops import compute_chapter_metrics
 from ...db.state import get_jobs, get_settings
 from ...db.state import update_job
@@ -226,14 +227,7 @@ SEGMENT_UPDATE_ALLOWED_FIELDS = {"character_id", "speaker_profile_name", "audio_
 
 @router.put("/segments/{segment_id}")
 async def api_update_segment_route(segment_id: str, request: Request):
-    updates = {}
-    try:
-        # 1. Try JSON
-        updates = await request.json()
-    except Exception:
-        # 2. Fallback to Form
-        form = await request.form()
-        updates = {k: v for k, v in form.items()}
+    updates = await read_json_body(request)
 
     unknown_fields = set(updates) - SEGMENT_UPDATE_ALLOWED_FIELDS
     if unknown_fields:
@@ -273,7 +267,7 @@ async def api_bulk_update_segments(req: BulkSegmentsUpdate):
 
 @router.post("/chapters/{chapter_id}/sync-segments")
 async def api_sync_segments(chapter_id: str, request: Request):
-    data = await request.json()
+    data = await read_json_body(request)
     text = data.get("text")
     lost_assignments_count = 0
     if text is not None:

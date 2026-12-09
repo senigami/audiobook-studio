@@ -8,10 +8,10 @@ from typing import Optional, List
 from pathlib import Path
 from urllib.parse import urlparse
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request, Depends, HTTPException
-from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from ..core.request_origin import cross_site_write, host_allowed, request_hostname
+from ..core.request_origin import cross_site_write, host_allowed, refused_host_page, request_hostname
 from ..core.config import (
     VOICES_DIR, COVER_DIR, PROJECTS_DIR, TRANSIENT_DIR,
     FRONTEND_DIST, get_project_cover_dir, get_project_m4b_dir,
@@ -275,6 +275,9 @@ async def websocket_endpoint(websocket: WebSocket):
     # since the CSWSH attack vector requires a browser to send the Origin header automatically.
     # NOTE: This is a localhost-first app; the meaningful protection is against pages on
     # other origins running in the same browser session making background WS connections.
+    if not _host_allowed(websocket.headers.get("host", "")):
+        await websocket.close(code=1008)
+        return
     origin = websocket.headers.get("origin")
     if origin is not None:
         host_header = websocket.headers.get("host", "")
@@ -589,6 +592,8 @@ async def request_origin_middleware(request: Request, call_next):
     """
     host_header = request.headers.get("host", "")
     if not _host_allowed(host_header):
+        if "text/html" in request.headers.get("accept", ""):
+            return HTMLResponse(refused_host_page(host_header), status_code=400)
         return JSONResponse(status_code=400, content={"detail": "Unrecognized Host header."})
 
     if cross_site_write(

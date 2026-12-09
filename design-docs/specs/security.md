@@ -1,7 +1,7 @@
 # Security
 
 ```
-spec_version: 1.5.1
+spec_version: 1.5.2
 status: active
 updated: 2026-12-09
 sources:
@@ -31,6 +31,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.5.2   | 2026-12-09 | **Request-origin review fixes (#354):** the Host allow-list no longer accepts arbitrary dotless or `.local` names. The earlier reason (an attacker cannot make those resolve) was wrong: a LAN peer can answer mDNS for any `.local` name and LLMNR or NBT-NS for dotless names, then re-answer with 127.0.0.1, so such a page would be same-origin with Studio. Accepted Host names are now loopback, IP literals, this machine's own short name, its own `.local` name and its own fully qualified name, plus `allowed_hosts` (settings) and the comma-separated `AUDIOBOOK_STUDIO_ALLOWED_HOSTS` environment variable (headless installs). A refused Host on a page navigation (`Accept: text/html`) returns a small HTML 400 page that names the host and the setting; other requests keep the JSON 400. `/ws` applies the same Host check before accepting (close 1008); its Origin comparison is unchanged and still ignores the port (S6, flagged for the owner). `Sec-Fetch-Site: same-origin` passes the cross-site write check, since the browser sets it and it covers a reverse proxy that rewrites Host; the Host check still applies. The four routes that parse a JSON body by hand (`PUT /api/segments/{id}`, `POST /api/chapters/{id}/sync-segments`, `POST /api/speaker-profiles/{name}/settings`, `POST .../versions/ab-test`) return 415 unless the Content-Type is `application/json` (`app/api/routers/json_body.py`), and the frontend's `updateSegment` now sends JSON. |
 | 1.5.1   | 2026-12-09 | **Request-origin follow-ups (#354):** the checks live in `app/core/request_origin.py` (pure helpers, nothing at import) and run in both `app/api/web.py` and the TTS Server app (`app/tts_server/server.py`), so the TTS Server port refuses cross-site writes and unexpected Host headers too. The Host allow-list also accepts any dotless hostname and any name ending in `.local`. `allowed_hosts` is accepted by `POST /api/settings` as a list of bare hostnames (400 otherwise). The Vite dev proxy rewrites an Origin equal to the dev server's own origin to the backend's origin (`frontend/vite.devOrigin.ts`); any other Origin is forwarded untouched and refused. The voice-bundle upload is capped at the plugin upload ceiling (413) and members are streamed to disk in bounded chunks. |
 | 1.5.0   | 2026-12-09 | **HTTP request-origin checks, empty official registry, voice-bundle import limits (#354):** new `request_origin_middleware` in `app/api/web.py`, registered after `lan_protection_middleware` so it runs first. See Request Origin and Host Checks below. The official plugin registry (`get_official_registry()`) returns an empty list until the project names repositories it owns and pins each to a commit; the label "official" is never attached to a location the project does not control. Voice-bundle import (`app/domain/voices/bundles.py`) rejects member names containing a backslash or colon, requires each target to resolve inside the staging root, bounds member count and total uncompressed bytes with the `plugin_staging` helpers (`_reject_oversized_zip`, `_safe_read_member`), requires a supported `voice.json` version (`spec_version` major 1 or legacy `version` 2) and, when `bundle.json` is present, `schema_version` 1, and runs in a threadpool. |
 | 1.4.6   | 2026-10-03 | **S21 (parallel-cap refusal, #285):** the refusal is now only for a cap above the hard limit (the safe-maximum formula with the 20 percent reserve at zero), not above the safe maximum. The code stays `parallel_cap_unsafe`; `violations[]` entries add the integer `hard_maximum` next to `safe_maximum`, and the fixed-template `message` carries the smallest `hard_maximum`. No other body rule changes. |
@@ -355,8 +356,9 @@ Studio is a local-first app designed to listen on loopback. When `lan_binding_en
 
 | Condition | Result |
 |-----------|--------|
-| `Host` hostname is not loopback (`localhost`, `127.0.0.1`, `::1`), an IP literal, this machine's hostname, any name without a dot, any name ending in `.local`, or an entry in the `allowed_hosts` setting (saved through `POST /api/settings`) | 400 with a JSON `detail`, on every method |
+| `Host` hostname is not loopback (`localhost`, `127.0.0.1`, `::1`), an IP literal, this machine's own short name, `.local` name or fully qualified name, an entry in the `allowed_hosts` setting (saved through `POST /api/settings`), or an entry in the `AUDIOBOOK_STUDIO_ALLOWED_HOSTS` environment variable. Other names are refused because whoever answers the name lookup (public DNS, or a LAN peer answering mDNS or LLMNR) can point them at this machine | 400 with a JSON `detail`, on every method |
 | Method is POST, PUT, PATCH or DELETE and `Sec-Fetch-Site` is `cross-site` | 403 with a JSON `detail` |
+| Method is POST, PUT, PATCH or DELETE and `Sec-Fetch-Site` is `same-origin` | Passes the cross-site check (the Host check above still applies) |
 | Method is POST, PUT, PATCH or DELETE and `Origin` is present and its host:port differs from the `Host` header (including `Origin: null`) | 403 with a JSON `detail` |
 | No `Origin` header | Passes the origin check: non-browser clients (CLI tools, the external TTS API) send none |
 
@@ -366,6 +368,8 @@ Studio is a local-first app designed to listen on loopback. When `lan_binding_en
 - MUST NOT widen or narrow the WebSocket Origin check or the LAN gate; both keep their own behavior.
 - The Host check MUST keep access by LAN IP working (any IP literal passes).
 - `testserver` is accepted as a Host only when `APP_TEST_MODE=1`.
+- `/ws` applies the Host check before accepting; its Origin check is the S6 check below, which compares hostnames only (a page on another local port passes).
+- A refused Host on a navigation returns an HTML page; every other refusal is JSON.
 
 ## LAN Binding Protection
 
