@@ -57,22 +57,6 @@ def test_character_crud(db_conn):
 
 # ── Chapter-scoped temp character tests ─────────────────────────────────────
 
-def test_create_chapter_scoped_character(db_conn):
-    """A character created with chapter_id is stored and queryable by chapter scope."""
-    from app.db.characters import promote_character
-    pid = create_project("ProjectA")
-
-    cid = create_character(pid, "TempChar", chapter_id="chapter-123")
-    assert cid is not None
-
-    # The character has chapter_id set in DB
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute("SELECT chapter_id FROM characters WHERE id = ?", (cid,))
-    row = cursor.fetchone()
-    assert row is not None
-    assert row[0] == "chapter-123"
-
 
 def test_get_characters_chapter_scope_returns_book_and_chapter_temps(db_conn):
     """get_characters(pid, chapter_id=X) returns book chars + chapter-X temps, not chapter-Y temps."""

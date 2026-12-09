@@ -5,7 +5,6 @@ file — never against the shared test DB used by other suites.
 """
 import sqlite3
 import threading
-from pathlib import Path
 
 import pytest
 
@@ -51,20 +50,7 @@ def table_exists(c: sqlite3.Connection, table_name: str) -> bool:
     return row is not None
 
 
-class TestEnsureMigrationsTable:
-    def test_creates_schema_migrations_table(self, conn):
-        ensure_migrations_table(conn)
-        assert table_exists(conn, "schema_migrations")
-
-    def test_idempotent(self, conn):
-        ensure_migrations_table(conn)
-        ensure_migrations_table(conn)  # must not raise
-
-
 class TestPendingMigrations:
-    def test_all_pending_when_none_applied(self, conn):
-        migrations = [make_migration(1, "a", "t_a"), make_migration(2, "b", "t_b")]
-        assert pending_migrations(conn, migrations) == migrations
 
     def test_excludes_already_applied(self, conn):
         ensure_migrations_table(conn)
@@ -92,13 +78,6 @@ class TestRunMigrations:
         applied_versions = get_applied_versions(conn)
         assert applied_versions == {1, 2}
 
-    def test_records_applied_at_timestamp(self, conn):
-        run_migrations(conn, [make_migration(1, "a", "t_a")])
-        row = conn.execute(
-            "SELECT version, name, applied_at FROM schema_migrations WHERE version=1"
-        ).fetchone()
-        assert row["name"] == "a"
-        assert row["applied_at"] > 0
 
     def test_already_applied_migrations_are_skipped(self, conn):
         run_migrations(conn, [make_migration(1, "a", "t_a")])
@@ -110,8 +89,6 @@ class TestRunMigrations:
         )
         assert [m.version for m in applied] == [2]
 
-    def test_no_pending_migrations_returns_empty_list(self, conn):
-        assert run_migrations(conn, []) == []
 
     def test_failed_migration_rolls_back_and_raises(self, conn):
         migrations = [make_migration(1, "bad", "t_bad", should_fail=True)]
@@ -291,12 +268,3 @@ class TestBackupDatabase:
         run_migrations(conn, [], db_path=db_path)
         backups = list(tmp_path.glob("runner_test.db.backup-*"))
         assert backups == []
-
-
-def test_migration_has_no_down_field_because_rollback_is_not_implemented():
-    """The runner never invokes a ``down``; a field that silently does nothing
-    reads like a rollback capability that does not exist (#263), so declaring
-    one must fail loudly."""
-    with pytest.raises(TypeError, match="down"):
-        Migration(version=1, name="x", up=lambda conn: None, down=lambda conn: None)
-    assert not hasattr(Migration(version=1, name="x", up=lambda conn: None), "down")

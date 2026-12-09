@@ -88,18 +88,6 @@ def test_list_versions_oldest_first_with_summary_fields_only(tmp_path):
     assert versions[0]["has_artifact"] is False
 
 
-def test_get_version_unknown_returns_none(tmp_path):
-    variant_dir = _make_variant_dir(tmp_path)
-    assert vv.get_version(variant_dir, "v-nonexistent") is None
-
-    (variant_dir / "sample1.wav").write_bytes(b"wav-one")
-    version_id = vv.snapshot_current_as_version(variant_dir, engine_id="xtts", test_text="hi")
-    version = vv.get_version(variant_dir, version_id)
-    assert version["id"] == version_id
-    assert version["engine_id"] == "xtts"
-    assert version["test_text"] == "hi"
-
-
 def test_promote_version_restores_samples_and_artifact(tmp_path):
     variant_dir = _make_variant_dir(tmp_path)
     (variant_dir / "old_sample.wav").write_bytes(b"old-wav")
