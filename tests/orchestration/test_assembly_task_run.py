@@ -685,3 +685,26 @@ def test_escape_ffmetadata_escapes_every_syntax_character():
     from app.engines.audiobook_utils import _escape_ffmetadata
 
     assert _escape_ffmetadata("a=b;c#d\\e\nf") == "a\\=b\\;c\\#d\\\\e\\\nf"
+
+
+def test_unexpected_assembly_exception_never_reaches_the_job_message(tmp_path, caplog):
+    import logging
+    import re
+
+    task, _ = _assembly_task(tmp_path)
+    boom = RuntimeError("ffmpeg exploded at /Users/jane/secret/book.wav")
+
+    with patch("app.engines.audiobook_utils.assemble_audiobook", side_effect=boom), \
+         caplog.at_level(logging.ERROR, logger="app.orchestration.failure_message"):
+        result = task.run()
+
+    assert result.status == "failed"
+    match = re.fullmatch(r"Assembly failed\. \(ref ([0-9a-f]{12})\)", result.message)
+    assert match, result.message
+    for leaked in ("/", "jane", "RuntimeError", "exploded"):
+        assert leaked not in result.message
+    records = [r for r in caplog.records if r.name == "app.orchestration.failure_message"]
+    assert len(records) == 1
+    logged = records[0].getMessage()
+    assert f"correlation_id={match.group(1)}" in logged
+    assert "ffmpeg exploded at /Users/jane/secret/book.wav" in logged
