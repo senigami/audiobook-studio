@@ -1,0 +1,117 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from '@/api';
+import { useChapterEditorState } from '@/hooks/chapter/useChapterEditorState';
+import { useChapterLoader } from '@/hooks/chapter/useChapterLoader';
+import { useChapterPersistence } from '@/hooks/chapter/useChapterPersistence';
+
+vi.mock('@/api', () => ({
+  api: {
+    fetchChapter: vi.fn(),
+    fetchSegments: vi.fn(),
+    fetchCharacters: vi.fn(),
+    fetchScriptView: vi.fn(),
+    updateChapter: vi.fn(),
+  },
+}));
+
+const chapterFixture = (id: string, title: string, text = `${id} body`) => ({
+  id,
+  project_id: 'proj-1',
+  title,
+  text_content: text,
+});
+
+// The real state, loader and persistence hooks wired the way useChapterEditor
+// wires them; only the API boundary is mocked.
+const useEditor = ({ chapterId }: { chapterId: string }) => {
+  const state = useChapterEditorState(chapterId);
+  const { loadChapter, markLoadedValues } = useChapterLoader(state, chapterId, 'proj-1', []);
+  const { handleSave } = useChapterPersistence(state, chapterId, loadChapter, markLoadedValues);
+  return { state, loadChapter, handleSave };
+};
+
+describe('chapter editor chapter switching', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: async () => ({}) }));
+    (api.fetchSegments as any).mockResolvedValue([]);
+    (api.fetchCharacters as any).mockResolvedValue([]);
+    (api.fetchScriptView as any).mockResolvedValue(null);
+  });
+
+  it('does not carry chapter A\'s renamed title or text into chapter B after a save and switch', async () => {
+    (api.fetchChapter as any).mockImplementation(async (id: string) => (
+      id === 'A' ? chapterFixture('A', 'Ch 1') : chapterFixture('B', 'Ch 2')
+    ));
+    (api.updateChapter as any).mockImplementation(async (id: string, body: any) => ({
+      chapter: { ...chapterFixture(id, body.title, body.text_content) },
+    }));
+
+    const { result, rerender } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    await waitFor(() => expect(result.current.state.title).toBe('Ch 1'));
+
+    act(() => { result.current.state.setTitle('Prologue'); });
+    await act(async () => { await result.current.handleSave('Prologue', 'A body'); });
+    expect(api.updateChapter).toHaveBeenCalledWith('A', { title: 'Prologue', text_content: 'A body' });
+    (api.updateChapter as any).mockClear();
+
+    rerender({ chapterId: 'B' });
+    await waitFor(() => expect(result.current.state.chapter?.id).toBe('B'));
+    expect(result.current.state.title).toBe('Ch 2');
+    expect(result.current.state.text).toBe('B body');
+
+    // What the autosave effect does once the delay passes.
+    await act(async () => {
+      await result.current.handleSave(result.current.state.title, result.current.state.text);
+    });
+    expect(api.updateChapter).not.toHaveBeenCalled();
+  });
+
+  it('drops a chapter A load that resolves after the switch to chapter B', async () => {
+    let resolveA: (value: unknown) => void = () => {};
+    (api.fetchChapter as any).mockImplementation((id: string) => (
+      id === 'A'
+        ? new Promise((resolve) => { resolveA = resolve; })
+        : Promise.resolve(chapterFixture('B', 'Ch 2'))
+    ));
+
+    const { result, rerender } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    rerender({ chapterId: 'B' });
+    await waitFor(() => expect(result.current.state.chapter?.id).toBe('B'));
+
+    await act(async () => { resolveA(chapterFixture('A', 'Ch 1')); });
+
+    expect(result.current.state.chapter?.id).toBe('B');
+    expect(result.current.state.title).toBe('Ch 2');
+    expect(result.current.state.text).toBe('B body');
+  });
+
+  it('applies a later server change after a save instead of treating the saved edit as unsaved', async () => {
+    (api.fetchChapter as any).mockResolvedValueOnce(chapterFixture('A', 'Ch 1'));
+    (api.updateChapter as any).mockResolvedValue({ chapter: chapterFixture('A', 'Mine') });
+
+    const { result } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    await waitFor(() => expect(result.current.state.title).toBe('Ch 1'));
+
+    act(() => { result.current.state.setTitle('Mine'); });
+    await act(async () => { await result.current.handleSave('Mine', 'A body'); });
+
+    (api.fetchChapter as any).mockResolvedValueOnce(chapterFixture('A', 'Renamed elsewhere'));
+    await act(async () => { await result.current.loadChapter('chapter-update'); });
+
+    expect(result.current.state.title).toBe('Renamed elsewhere');
+  });
+
+  it('keeps an unsaved local edit through a background reload of the same chapter', async () => {
+    (api.fetchChapter as any).mockResolvedValue(chapterFixture('A', 'Ch 1'));
+
+    const { result } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    await waitFor(() => expect(result.current.state.title).toBe('Ch 1'));
+
+    act(() => { result.current.state.setTitle('Draft title'); });
+    await act(async () => { await result.current.loadChapter('completion-refresh'); });
+
+    expect(result.current.state.title).toBe('Draft title');
+  });
+});

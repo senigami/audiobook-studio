@@ -350,6 +350,26 @@ describe('CastTool', () => {
     expect(mockUseStudioChapter).toHaveBeenLastCalledWith(expect.objectContaining({ chapterId: 'c1' }));
   });
 
+  it('navigates the chapter route on Next so the route stays the single source for the active chapter', async () => {
+    mockBookDataContext({ chapters: [buildChapter('c1'), buildChapter('c2'), buildChapter('c3')] });
+    mockStudioChapter('c1');
+
+    render(
+      <MemoryRouter initialEntries={['/book/book-1/chapter/c1?chapter=c1']}>
+        <Routes>
+          <Route path="/book/:bookId/chapter/:chapterId" element={<CastToolBody />} />
+        </Routes>
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('location')).toHaveTextContent('/book/book-1/chapter/c2');
+    });
+  });
+
   it('defaults to the first chapter when the query is empty', async () => {
     mockBookDataContext({ chapters: [buildChapter('c1'), buildChapter('c2')] });
     mockStudioChapter('c1');
