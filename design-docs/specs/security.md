@@ -1,9 +1,9 @@
 # Security
 
 ```
-spec_version: 1.4.6
+spec_version: 1.5.0
 status: active
-updated: 2026-10-03
+updated: 2026-12-09
 sources:
   - app/utils/pathing.py
   - app/core/security.py
@@ -30,6 +30,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.5.0   | 2026-12-09 | **HTTP request-origin checks, empty official registry, voice-bundle import limits (#354):** new `request_origin_middleware` in `app/api/web.py`, registered after `lan_protection_middleware` so it runs first. See Request Origin and Host Checks below. The official plugin registry (`get_official_registry()`) returns an empty list until the project names repositories it owns and pins each to a commit; the label "official" is never attached to a location the project does not control. Voice-bundle import (`app/domain/voices/bundles.py`) rejects member names containing a backslash or colon, requires each target to resolve inside the staging root, bounds member count and total uncompressed bytes with the `plugin_staging` helpers (`_reject_oversized_zip`, `_safe_read_member`), requires a supported `voice.json` version (`spec_version` major 1 or legacy `version` 2) and, when `bundle.json` is present, `schema_version` 1, and runs in a threadpool. |
 | 1.4.6   | 2026-10-03 | **S21 (parallel-cap refusal, #285):** the refusal is now only for a cap above the hard limit (the safe-maximum formula with the 20 percent reserve at zero), not above the safe maximum. The code stays `parallel_cap_unsafe`; `violations[]` entries add the integer `hard_maximum` next to `safe_maximum`, and the fixed-template `message` carries the smallest `hard_maximum`. No other body rule changes. |
 | 1.4.5   | 2026-10-03 | **S21 (parallel-cap refusal contract, #251):** a save-time refusal of an unsafe parallel-render cap returns `detail: {code, message, correlation_id, violations[]}`, following the S20 shape. `message` is a fixed template with one integer; `violations` carry integers and enums only; the sampled memory numbers are logged server-side under the correlation id. The Status Payload Rule is unchanged. A non-numeric cap value is refused with `invalid_cap` in the same shape (no raw value echoed), and the PUT concurrency route's out-of-range body moved to the same coded shape (`cap_out_of_range`). Engines are enumerated from the plugin manifests on disk unioned with the TTS Server registry, so a down server or an unloaded plugin does not hide one. Only when no engine is known at all and the request would raise a cap does the guard fail closed with 503 (plain string `detail`, not the coded shape): a check that cannot see any engine must not pass a raise. A request that cannot raise a cap always succeeds. Non-finite cap values (`Infinity`, `1e400`) get the coded 422 `invalid_cap`, a per-engine `null` is dropped before saving (so the guard checks exactly what is stored), and check plus write run under one lock. Engines found on disk must match the plugin loader's folder rule (`^tts_[a-z][a-z0-9]{1,14}$`). `violations[].engine` is a known engine id (never user text) and `basis` is `memory` or `unmeasurable`. |
 | 1.4.4   | 2026-10-03 | **S20 (TTS Server synthesis failure contract, #255):** `POST /synthesize` returned a fixed `500 "Synthesis failed."` with no way to tie it to the real cause. It now returns `detail: {code, message, correlation_id}`: `code` is one of `engine_unavailable`, `invalid_request`, `timeout`, `synthesis_failed`, chosen from the exception TYPE only (never message text; a failed `TTSResult` is classified by its optional `exception` field, and is `synthesis_failed` when absent); `message` is a fixed string per code; `correlation_id` is a random 12-hex id. The full engine error, exception type, and traceback are logged server-side in a single `logger.error` record (with `exc_info`) carrying the same id. The Status Payload Rule is unchanged: no exception class name, traceback, path, or engine text reaches the body. `TtsClient` surfaces `error_code` and `correlation_id` on `TtsServerResponseError`. The external `/api/v1/tts` surface is unchanged. |
@@ -345,6 +346,24 @@ Studio is a local-first app designed to listen on loopback. When `lan_binding_en
 - MUST NOT hardcode an explicit allowlist beyond loopback — same-origin is determined dynamically from the `Host` header.
 
 ---
+
+## Request Origin and Host Checks
+
+`request_origin_middleware` in `app/api/web.py` applies to every HTTP request, including the mounted external TTS API.
+
+| Condition | Result |
+|-----------|--------|
+| `Host` hostname is not loopback (`localhost`, `127.0.0.1`, `::1`), an IP literal, this machine's hostname, `<hostname>.local`, or an entry in the `allowed_hosts` setting | 400 with a JSON `detail`, on every method |
+| Method is POST, PUT, PATCH or DELETE and `Sec-Fetch-Site` is `cross-site` | 403 with a JSON `detail` |
+| Method is POST, PUT, PATCH or DELETE and `Origin` is present and its host:port differs from the `Host` header (including `Origin: null`) | 403 with a JSON `detail` |
+| No `Origin` header | Passes the origin check: non-browser clients (CLI tools, the external TTS API) send none |
+
+### Invariants
+
+- MUST run before `lan_protection_middleware`.
+- MUST NOT widen or narrow the WebSocket Origin check or the LAN gate; both keep their own behavior.
+- The Host check MUST keep access by LAN IP working (any IP literal passes).
+- `testserver` is accepted as a Host only when `APP_TEST_MODE=1`.
 
 ## LAN Binding Protection
 

@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-09
+
+### Studio now refuses requests that did not come from its own pages
+
+- **Before:** a web page open in another browser tab could send changes to Studio running on your computer, such as installing a plugin or deleting a project.
+- **Now:** Studio refuses a change that a browser says came from a different site, and refuses requests addressed to a name that is not this computer. Opening Studio by `localhost`, an IP address, or the computer's own name still works. If you reach it through another name, add it to the `allowed_hosts` setting.
+- Voice bundle import now checks file names, size and version before it writes anything, and the Plugin Registry list is empty until official plugin repositories are published.
+
 ## [Added] - 2026-12-08
 
 ### New wiki page on themes and narrow screens, and a Mixed Generation entry
