@@ -33,6 +33,12 @@ def clean_db():
         os.unlink(db_path)
 
 
+def test_get_registry_list_is_empty_until_owned_repos_are_named(clean_db, client):
+    response = client.get("/api/engines/registry")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
 def test_preview_github_plugin_delegates_to_bridge(clean_db, client):
     bridge = MagicMock()
     bridge.preview_github_plugin.return_value = {

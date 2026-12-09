@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-12-09
 
+### Studio now refuses requests that did not come from its own pages
+
+- **Before:** a web page open in another browser tab could send changes to Studio running on your computer, such as installing a plugin or deleting a project.
+- **Now:** Studio refuses a change that a browser says came from a different site, and refuses requests addressed to a name that is not this computer. Opening Studio by `localhost`, a name ending in `.localhost`, an IP address, or this computer's own name (its short name, its `.local` name or its full name) still works. For any other name (a router DNS name, for example), the browser shows a page that names the refused host and the setting to change: add the name to the `allowed_hosts` list in your settings (a list of plain host names, saved with `POST /api/settings`; there is no button for it yet), or start Studio with `AUDIOBOOK_STUDIO_ALLOWED_HOSTS` set to a comma-separated list. The plugin engine server and the live-update connection apply the same checks.
+- Voice bundle import now checks the upload size, file names and version before it writes anything, and copies large files in pieces, and the Plugin Registry list is empty until official plugin repositories are published.
+
 ### Moving to the next chapter from the Cast tool no longer carries edits across
 
 - **Before:** renaming a chapter and then using Next or Previous in the Cast tool could rename the next chapter to the same title, and the chapter header kept showing the old chapter.

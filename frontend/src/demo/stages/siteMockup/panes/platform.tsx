@@ -373,7 +373,7 @@ export const EnginesPane: React.FC = () => {
                 </label>
                 <input
                   type="text"
-                  placeholder="https://github.com/audiobook-factory/plugins-xtts"
+                  placeholder="https://github.com/owner/repo.git"
                   value={githubUrl}
                   onChange={(e) => setGithubUrl(e.target.value)}
                   style={{
@@ -1080,14 +1080,12 @@ export const EnginesPane: React.FC = () => {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--type-micro)' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Repository</span>
-                  <a
-                    href={selectedPlugin.githubUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ color: 'var(--action-primary)', textDecoration: 'underline', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 140 }}
+                  <span
+                    title={selectedPlugin.githubUrl}
+                    style={{ color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 140 }}
                   >
                     GitHub Link
-                  </a>
+                  </span>
                 </div>
               </Col>
 

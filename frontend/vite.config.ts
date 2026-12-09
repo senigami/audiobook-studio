@@ -2,6 +2,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react-swc'
 import path from 'path'
+import { rewriteDevOrigin } from './vite.devOrigin'
 
 const backendTarget = process.env.VITE_BACKEND_URL || 'http://127.0.0.1:8123'
 const backendWsTarget = process.env.VITE_BACKEND_WS_URL || backendTarget.replace(/^http/, 'ws')
@@ -13,7 +14,18 @@ const frontendHost = process.env.VITE_FRONTEND_HOST || '0.0.0.0'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: 'dev-proxy-origin',
+      configureServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          rewriteDevOrigin(req.headers, backendTarget)
+          next()
+        })
+      },
+    },
+  ],
   build: {
     rollupOptions: {
       output: {
