@@ -84,11 +84,6 @@ def update_job(jid, **kwargs):
     return _update_job(jid, **kwargs)
 
 
-# Retained intentionally as a patchable guard target — NOT called by this
-# handler. Since W2, the orchestrator is the sole render-performance-sample
-# writer (INV-6); the mixed handler must never record its own sample. Tests
-# patch this symbol and assert it is never invoked, so that re-introducing a
-# handler-side metrics write is caught as a regression.
 # ---------------------------------------------------------------------------
 # Module-level patchable aliases for app.engines.behavior, textops, and DB.
 # ---------------------------------------------------------------------------
