@@ -11,7 +11,7 @@ If you are new to the project, start with the current Studio 2.0 release line or
 - **Python 3.11+**
 - **Node.js 18+**
 - **FFmpeg**
-- macOS, Linux, or Windows
+- macOS, Linux, or Windows (XTTS needs Apple Silicon on a Mac; an Intel Mac can run Studio but not XTTS)
 - NVIDIA GPU recommended for faster local synthesis
 
 ## Recommended Setup
@@ -47,7 +47,7 @@ Useful options:
 
 ```bash
 ./run.sh --setup-only
-./run.sh --no-reload
+./run.sh --reload
 ./run.sh --port 9000
 ```
 
@@ -55,7 +55,7 @@ Useful options:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run.ps1 -SetupOnly
-powershell -ExecutionPolicy Bypass -File .\run.ps1 -NoReload
+powershell -ExecutionPolicy Bypass -File .\run.ps1 -Reload
 powershell -ExecutionPolicy Bypass -File .\run.ps1 -Port 9000
 ```
 
