@@ -389,7 +389,7 @@ def test_the_settings_check_and_write_run_off_the_event_loop(machine, monkeypatc
     async def scenario():
         loop_thread = threading.get_ident()
         transport = httpx.ASGITransport(app=fastapi_app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://t") as ac:
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as ac:
             resp = await ac.post("/api/settings", json={"tts_parallel_cap": 1})
         return loop_thread, resp.status_code
 

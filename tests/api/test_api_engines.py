@@ -64,13 +64,10 @@ def test_list_engines_returns_registry_payload(clean_db, client):
     bridge.describe_registry.assert_called_once()
 
 
-def test_get_registry_list_returns_official_list(clean_db, client):
+def test_get_registry_list_is_empty_until_owned_repos_are_named(clean_db, client):
     response = client.get("/api/engines/registry")
     assert response.status_code == 200
-    data = response.json()
-    assert len(data) >= 2
-    assert data[0]["id"] == "tts_xtts"
-    assert data[1]["id"] == "tts_voxtral"
+    assert response.json() == []
 
 
 def test_preview_github_plugin_delegates_to_bridge(clean_db, client):
