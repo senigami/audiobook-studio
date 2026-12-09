@@ -10,18 +10,20 @@ Callers from Studio should go through the VoiceBridge HTTP client
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import time
 import uuid
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import FastAPI, HTTPException, File, UploadFile
+from fastapi import FastAPI, HTTPException, File, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import PLUGINS_DIR
+from app.core.request_origin import cross_site_write, host_allowed
 from app.tts_server.performance_settings import (
     COMPUTER_SPEED_MULTIPLIER_KEY,
     clear_engine_computer_speed_baseline,
@@ -58,6 +60,12 @@ _SYNTHESIS_ERROR_MESSAGES = {
 }
 
 
+_VALIDATION_ERROR_MESSAGES = {
+    "request_validation_failed": "The synthesis request failed validation.",
+    "voice_sample_missing": "The voice sample for this request could not be found.",
+}
+
+
 def _classify_synthesis_exception(exc: BaseException) -> str:
     """Pick a failure category from the exception TYPE only, never its message."""
     if isinstance(exc, TimeoutError):
@@ -80,6 +88,28 @@ def _synthesis_failure(code: str, correlation_id: str) -> HTTPException:
     )
 
 
+def _validation_failure(engine_id: str, req: Any, message: str) -> HTTPException:
+    """Build the coded 422 for a failed ``check_request``; the engine's text is only logged."""
+    correlation_id = uuid.uuid4().hex[:12]
+    voice_ref = getattr(req, "voice_ref", None)
+    sample_missing = bool(voice_ref) and not Path(str(voice_ref)).is_file()
+    code = "voice_sample_missing" if sample_missing else "request_validation_failed"
+    logger.error(
+        "Request validation failed for engine %s [correlation_id=%s]: %s",
+        engine_id,
+        correlation_id,
+        message,
+    )
+    return HTTPException(
+        status_code=422,
+        detail={
+            "code": code,
+            "message": _VALIDATION_ERROR_MESSAGES[code],
+            "correlation_id": correlation_id,
+        },
+    )
+
+
 # ---------------------------------------------------------------------------
 # Application state
 # ---------------------------------------------------------------------------
@@ -89,6 +119,29 @@ app = FastAPI(
     description="Local speech synthesis API for Audiobook Studio.",
     version="2.0.0",
 )
+
+
+@app.middleware("http")
+async def request_origin_middleware(request: Request, call_next):
+    """Refuse cross-site writes and unexpected Host headers.
+
+    Studio's own client sends no Origin and a loopback Host, so it passes; a
+    browser page on another site cannot reach the plugin routes through here.
+    """
+    host_header = request.headers.get("host", "")
+    if not host_allowed(host_header) and not (
+        host_header.split(":")[0] == "testserver" and os.environ.get("APP_TEST_MODE") == "1"
+    ):
+        return JSONResponse(status_code=400, content={"detail": "Unrecognized Host header."})
+    if cross_site_write(
+        request.method,
+        request.headers.get("origin"),
+        request.headers.get("sec-fetch-site", ""),
+        host_header,
+    ):
+        return JSONResponse(status_code=403, content={"detail": "Cross-site request refused."})
+    return await call_next(request)
+
 
 # Shared mutable state protected by a lock.
 _state_lock = threading.Lock()
@@ -666,7 +719,7 @@ async def synthesize(body: SynthesizeRequest) -> dict[str, Any]:
     try:
         ok, msg = plugin.engine.check_request(req)
         if not ok:
-            raise HTTPException(status_code=422, detail=f"Request validation failed: {msg}")
+            raise _validation_failure(body.engine_id, req, msg)
 
         # Offload the blocking engine call to a threadpool so the ASGI event loop
         # can service other requests concurrently.  Starlette's default anyio thread
@@ -850,7 +903,7 @@ def preview(body: PreviewRequest) -> dict[str, Any]:
 
     ok, msg = plugin.engine.check_request(req)
     if not ok:
-        raise HTTPException(status_code=422, detail=f"Request validation failed: {msg}")
+        raise _validation_failure(body.engine_id, req, msg)
 
     result = plugin.engine.preview(req)
 

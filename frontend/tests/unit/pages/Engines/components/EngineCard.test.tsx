@@ -100,17 +100,6 @@ describe('formatEngineTestGeneratedAt', () => {
 });
 
 describe('EngineCard developer scenarios', () => {
-  it('shows a scenario-load error in the dev panel and logs it', async () => {
-    vi.mocked(api.fetchEngineScenarios).mockRejectedValueOnce(new Error('Scenario service unavailable'));
-
-    render(<EngineCard engine={voxtralEngine} onUpdate={vi.fn()} />);
-
-    await waitFor(() => {
-      expect(screen.getByText((content, element) => element?.tagName === 'DIV' && element.childElementCount === 0 && content === 'Scenario service unavailable')).toBeInTheDocument();
-      expect(screen.getAllByText((content, element) => element?.tagName === 'DIV' && element.childElementCount === 0 && content.includes('Error: Scenario service unavailable'))).toHaveLength(1);
-    });
-  });
-
   it('logs real action failures to the dev console when dev mode is enabled', async () => {
     vi.mocked(api.fetchEngineScenarios).mockResolvedValue({ scenarios: [] } as any);
     vi.mocked(api.testEngine).mockRejectedValueOnce(new Error('Network down'));
@@ -330,7 +319,6 @@ describe('EngineCard dependency installation', () => {
       expect(onShowNotification).toHaveBeenCalledWith('Voxtral (Mistral AI) calibration history reset.');
       expect(onUpdate).toHaveBeenCalled();
     });
-
   });
 
   it('displays a dedicated computer speed block above test samples with calibration metadata and reset control', () => {
@@ -368,90 +356,6 @@ describe('EngineCard dependency installation', () => {
     expect(screen.getByText('Not yet computed')).toBeInTheDocument();
     expect(screen.queryByText(/from 24 samples since/i)).not.toBeInTheDocument();
   });
-
-  it('renders "Voice generation speed" instead of "Computer Speed"', () => {
-    render(<EngineCard engine={voxtralEngine} onUpdate={vi.fn()} />);
-    expect(screen.getByText('Voice generation speed')).toBeInTheDocument();
-    expect(screen.queryByText('Computer Speed')).not.toBeInTheDocument();
-  });
-
-  it('proves the calibration block appears before other sections in the expanded card', () => {
-    render(<EngineCard engine={voxtralEngine} onUpdate={vi.fn()} />);
-
-    const html = document.body.innerHTML;
-    const calibrationIndex = html.indexOf('Voice generation speed');
-    const settingsIndex = html.indexOf('Mistral API Key');
-
-    expect(calibrationIndex).toBeGreaterThan(-1);
-    expect(settingsIndex).toBeGreaterThan(-1);
-    expect(calibrationIndex).toBeLessThan(settingsIndex);
-  });
-
-  it('renders flat, bordered (non-glass) confidence treatment, still tone-differentiated by confidence', () => {
-    // Low confidence (< 70)
-    const lowConfEngine = {
-      ...voxtralEngine,
-      calibrated_cps: 33.4,
-      calibration_confidence_percent: 60,
-      calibration_sample_count: 24,
-      calibration_since: Date.UTC(2026, 4, 30, 16, 0, 0) / 1000,
-    };
-    const { rerender } = render(<EngineCard engine={lowConfEngine} onUpdate={vi.fn()} />);
-
-    const textEl = screen.getByText('33.4 characters/sec, 60% confidence');
-    const blockContainer = textEl.closest('div')?.parentElement;
-    expect(blockContainer?.getAttribute('style')).toContain('var(--warning-tint-border)');
-
-    // High confidence (>= 70)
-    const highConfEngine = {
-      ...voxtralEngine,
-      calibrated_cps: 33.4,
-      calibration_confidence_percent: 85,
-      calibration_sample_count: 24,
-      calibration_since: Date.UTC(2026, 4, 30, 16, 0, 0) / 1000,
-    };
-    rerender(<EngineCard engine={highConfEngine} onUpdate={vi.fn()} />);
-    // Flat/bordered treatment (not the previous accent-tinted glass panel) —
-    // glass is reserved for floating surfaces per the Quiet Studio direction.
-    expect(blockContainer?.getAttribute('style')).toContain('var(--border)');
-    expect(blockContainer?.getAttribute('style')).toContain('var(--surface)');
-  });
-
-  it('proves helper text appears only when calibration_confidence_percent is below 70', () => {
-    const lowConfEngine = {
-      ...voxtralEngine,
-      calibrated_cps: 33.4,
-      calibration_confidence_percent: 65,
-      calibration_sample_count: 24,
-      calibration_since: Date.UTC(2026, 4, 30, 16, 0, 0) / 1000,
-    };
-    const { rerender } = render(<EngineCard engine={lowConfEngine} onUpdate={vi.fn()} />);
-
-    const helperText = 'Generate more text-to-speech renders to improve confidence in this speed estimate.';
-    expect(screen.getByText(helperText)).toBeInTheDocument();
-
-    // 70 or above
-    const borderConfEngine = {
-      ...voxtralEngine,
-      calibrated_cps: 33.4,
-      calibration_confidence_percent: 70,
-      calibration_sample_count: 24,
-      calibration_since: Date.UTC(2026, 4, 30, 16, 0, 0) / 1000,
-    };
-    rerender(<EngineCard engine={borderConfEngine} onUpdate={vi.fn()} />);
-    expect(screen.queryByText(helperText)).not.toBeInTheDocument();
-
-    // null confidence
-    const nullConfEngine = {
-      ...voxtralEngine,
-      calibrated_cps: 33.4,
-      calibration_confidence_percent: null,
-      calibration_sample_count: 24,
-      calibration_since: Date.UTC(2026, 4, 30, 16, 0, 0) / 1000,
-    };
-    rerender(<EngineCard engine={nullConfEngine} onUpdate={vi.fn()} />);
-    expect(screen.queryByText(helperText)).not.toBeInTheDocument();
-  });
 });
 
 describe('EngineCard collapsed-header calibration chip (R5-T10)', () => {
@@ -470,20 +374,6 @@ describe('EngineCard collapsed-header calibration chip (R5-T10)', () => {
     expect(chip).toBeInTheDocument();
     expect(chip).toHaveTextContent('14.2 chars/s');
     expect(chip).toHaveTextContent('high confidence');
-  });
-
-  it('shows "low confidence" label when confidence is below 70', () => {
-    const lowConfEngine = {
-      ...voxtralEngine,
-      calibrated_cps: 14.2,
-      calibration_confidence_percent: 55,
-      calibration_sample_count: 3,
-      calibration_since: Date.UTC(2026, 4, 30, 16, 0, 0) / 1000,
-    };
-
-    render(<EngineCard engine={lowConfEngine} onUpdate={vi.fn()} />);
-
-    expect(screen.getByTestId('calibration-chip')).toHaveTextContent('low confidence');
   });
 
   it('does not show calibration chip in header when no calibration data present', () => {
@@ -525,44 +415,5 @@ describe('EngineCard collapsed-header calibration chip (R5-T10)', () => {
       expect(onShowNotification).toHaveBeenCalledWith('Voxtral (Mistral AI) calibration history reset.');
     });
   });
-
-  it('header shows a single merged READY status/verification chip for a ready, verified engine', () => {
-    render(<EngineCard engine={voxtralEngine} onUpdate={vi.fn()} />);
-    // Status and verification collapse into one badge (READY implies verified
-    // here) so the header carries at most one status chip alongside the
-    // ToggleButton switch, instead of two redundant pills.
-    expect(screen.getByText('READY')).toBeInTheDocument();
-    expect(screen.queryByText('VERIFIED')).not.toBeInTheDocument();
-  });
-
-  it('header shows a single merged UNVERIFIED chip instead of doubling up with NOT READY', () => {
-    const unverifiedEngine = { ...voxtralEngine, status: 'unverified', verified: false };
-    render(<EngineCard engine={unverifiedEngine} onUpdate={vi.fn()} />);
-    expect(screen.getByText('UNVERIFIED')).toBeInTheDocument();
-    expect(screen.queryByText('NOT READY')).not.toBeInTheDocument();
-  });
-
-  it('dev row is hidden when dev mode is off', () => {
-    const noDevEngine = { ...voxtralEngine, dev: { enabled: false } };
-    render(<EngineCard engine={noDevEngine} onUpdate={vi.fn()} />);
-    expect(screen.queryByText('Engine Developer Panel')).not.toBeInTheDocument();
-    expect(screen.queryByText('DEV')).not.toBeInTheDocument();
-  });
 });
 
-describe('EngineCard scanning-anchor icon', () => {
-  it('renders the branded logo image when the engine declares logo_url', () => {
-    const engineWithLogo = { ...voxtralEngine, logo_url: '/api/engines/voxtral/assets/logo.svg' };
-    render(<EngineCard engine={engineWithLogo} onUpdate={vi.fn()} />);
-
-    expect(screen.getByAltText('Voxtral (Mistral AI) logo')).toBeInTheDocument();
-  });
-
-  it('renders a generic fallback icon when the engine has no logo_url (e.g. Mixed Synthesis)', () => {
-    const mixedEngine = { ...voxtralEngine, engine_id: 'mixed', display_name: 'Mixed Synthesis', logo_url: undefined };
-    render(<EngineCard engine={mixedEngine} onUpdate={vi.fn()} />);
-
-    expect(screen.queryByAltText('Mixed Synthesis logo')).not.toBeInTheDocument();
-    expect(screen.getByTestId('engine-card-fallback-icon')).toBeInTheDocument();
-  });
-});

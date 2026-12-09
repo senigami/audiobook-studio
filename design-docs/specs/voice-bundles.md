@@ -1,7 +1,7 @@
 # Voice Bundle & Voice Directory Contract
 
 ```
-spec_version: 1.12.0
+spec_version: 1.13.0
 status: active
 sources:
   - app/domain/voices/manifest.py
@@ -22,6 +22,7 @@ sources:
 
 ## Changelog
 
+| 1.13.0  | 2026-12-09 | §6.3/§6.4 import hardening (#354): the upload is capped at the plugin upload ceiling (413). `import_voice_bundle()` rejects any member name containing a backslash or colon, requires each write target to resolve inside the staging root, caps member count and total uncompressed bytes through the `plugin_staging` bounded helpers, streams each member to disk in bounded chunks (never `ZipFile.read`), requires `voice.json` to declare a supported version (`spec_version` major 1, or the legacy `version` 2) and `bundle.json`, when present, to declare `schema_version` 1. The HTTP route runs the import in a threadpool. |
 | 1.12.0  | 2026-07-15 | §11 spec sync for voices-variants-round2 (tasks 001–009): the 4-tab Voice Lab shell (Overview/Samples/Variants/Test, `VoiceDetailTabs`) is retired — §11 status note, §11.2's page-composition table, and the icon-controls row now describe the shipped shape: a `<details open>` disclosure panel (voice-level metadata, ex-`OverviewTab`) above a single variant switcher (`VariantsSection`/`VariantsTab`) rendering one `VariantEditor`, which now also owns per-variant engine-config, test-text, and Record-mode sample capture (previously spread across the deleted `TestTab`/`SamplesTab`). Icon upload/replace moved off the old standalone Overview-tab section onto `VoiceDetailHeader`'s avatar directly (`useIconUpload`, upload/replace button + drag-and-drop on the image); the "copy icon prompt" button (§11.2, unchanged behavior) now sits next to it there instead of in `IconUpload.tsx`/Overview tab. §11.1's catalog-card content set corrected to match `VoiceCatalogCard`: default-voice status renders as a star badge (not a text pill), the avatar's ▶/⏸ preview is a hover/focus-reveal overlay (not a separate inline element), Build (or the phase-appropriate primary CTA) is the sole always-visible action button, and the ⋯ `ActionMenu` is Rename Voice / Export Voice Bundle / Set as App Default / Delete. No data-shape, bundle-contract, or taxonomy change — presentation-only correction. |
 | 1.11.0  | 2026-07-15 | §11.1's "Copy icon prompt" bullet incorrectly claimed catalog-card scope; the feature is Voice-Lab-only (owner decision, restated here to close DC-013). Restored the never-mounted icon-prompt affordance as an icon-only button next to the existing icon upload control in the Voice Lab Overview tab (`IconUpload.tsx`), reusing `buildIconPrompt()` (`frontend/src/pages/VoiceLab/iconPrompt.ts`, unchanged) unmodified. Hover/keyboard-focus reveals the built prompt via a native `title` tooltip; click copies to the clipboard, with a visible error on a rejected clipboard write. The orphaned old `VoiceIconControls.tsx` implementation (a separate "Copy icon prompt" text button, zero live imports) was deleted rather than re-mounted. |
 | 1.10.0  | 2026-07-15 | Added `performance_tags` (array, optional) to §4.2 variant `profile.json` schema — per-variant, user-extensible tone/pace descriptors, normalized server-side (`.strip().lower().replace(' ', '-')`, de-duplicated) in `update_speaker_settings`. Distinct from the character-level `attributes.tone`/`.pace` closed enum. Writable through the existing `POST /api/speaker-profiles/{name}/settings` allowlist and surfaced by both `get_speaker_settings` and `list_speaker_profiles`. |
@@ -211,7 +212,7 @@ Numbered WAV reference samples are included only when the export API is called w
 ### 6.4 Import and export
 
 - Export: `export_voice_bundle()` strips runtime-only fields (`version`, `default_variant`, `_untagged`, `_taxonomy_version`) from `voice.json` before writing, so the exported manifest conforms to `voice.schema.json`. Numbered WAV sources are included only when `include_source_wavs=True`.
-- Import: `import_voice_bundle()` validates zip structure and path safety before extraction; path traversal in zip entries MUST be rejected (no `../` components). The `voice.json` in a bundle uses the distribution schema shape, not the runtime `"version": 2` integer shape.
+- Import: `import_voice_bundle()` validates zip structure and path safety before extraction; path traversal in zip entries MUST be rejected (no `../` components, no backslash or colon in a member name, every target inside the staging root). Member count and total uncompressed size are capped, and `voice.json` and `bundle.json` versions are validated before anything is written. The `voice.json` in a bundle uses the distribution schema shape, not the runtime `"version": 2` integer shape.
 
 ---
 

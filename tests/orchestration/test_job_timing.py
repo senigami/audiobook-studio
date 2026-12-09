@@ -1,6 +1,4 @@
-import time
-import pytest
-from app.db import init_db, update_queue_item, get_queue, create_project, create_chapter, add_to_queue
+from app.db import update_queue_item, get_queue, create_project, create_chapter, add_to_queue
 
 def test_job_timing_lifecycle():
     """

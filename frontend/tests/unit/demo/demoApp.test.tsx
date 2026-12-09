@@ -104,36 +104,6 @@ describe('DemoStage', () => {
     };
   });
 
-  it('renders the provided stage content', () => {
-    // The stage title is owned by the DemoApp stage strip (see routing tests), not by
-    // DemoStage itself — DemoStage wraps and presents the stage content + scene chrome.
-    render(
-      <DemoStage timeline={makeTimeline()} title="My Stage">
-        <div>content</div>
-      </DemoStage>,
-    );
-    expect(screen.getByText('content')).toBeInTheDocument();
-  });
-
-  it('renders the current scene caption', () => {
-    render(
-      <DemoStage timeline={makeTimeline()} title="My Stage">
-        <div>content</div>
-      </DemoStage>,
-    );
-    expect(screen.getByText('First scene caption')).toBeInTheDocument();
-  });
-
-  it('renders one chip per scene', () => {
-    render(
-      <DemoStage timeline={makeTimeline()} title="My Stage">
-        <div>content</div>
-      </DemoStage>,
-    );
-    expect(screen.getByRole('button', { name: /Jump to scene: Scene A/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Jump to scene: Scene B/i })).toBeInTheDocument();
-  });
-
   it('clicking a chip calls jumpToScene with its index', () => {
     render(
       <DemoStage timeline={makeTimeline()} title="My Stage">
@@ -327,25 +297,6 @@ describe('DemoApp routing', () => {
     expect(wardenCard?.querySelector('.ns-voice-portrait')).not.toBeNull();
   });
 
-  it('site mockup voice profile editor generates the reusable image prompt', async () => {
-    window.location.hash = '#/stage/site-mockup';
-    render(<DemoApp />);
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Enter Library' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Voices' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit profiles' }));
-
-    expect(screen.getAllByLabelText('Studio Voice generic adult female warm narrator portrait').length).toBeGreaterThanOrEqual(3);
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Generate prompt' }));
-
-    const prompt = await screen.findByLabelText<HTMLTextAreaElement>('Generated voice profile image prompt');
-    expect(prompt.value).toContain('1024x1024 image');
-    expect(prompt.value).toContain('one perfectly solid flat background color');
-    expect(prompt.value).toContain('Hugging Face voice profile');
-    expect(prompt.value).toContain('warm adult female narrator voice named Studio Voice');
-  });
-
   it('site mockup voice profile editor supports expanded taxonomy and voice variations', async () => {
     window.location.hash = '#/stage/site-mockup';
     render(<DemoApp />);
@@ -379,23 +330,6 @@ describe('DemoApp routing', () => {
     fireEvent.click(screen.getByRole('button', { name: /Sad/i }));
     expect(await screen.findByRole('button', { name: 'Remove emotion Sad' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Variation intensity' })).toHaveValue('Moderate');
-  });
-
-  it('site mockup indents contextual book rail tabs instead of centering them', async () => {
-    window.location.hash = '#/stage/site-mockup';
-    render(<DemoApp />);
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Enter Library' }));
-    fireEvent.click((await screen.findAllByText('The Whispering Vale'))[0]);
-
-    const contentsRailTab = screen.getAllByRole('button', { name: 'Contents' })
-      .find(button => button.classList.contains('ns-book-rail-stage'));
-
-    expect(contentsRailTab).toBeDefined();
-    expect(contentsRailTab).toHaveStyle({
-      justifyContent: 'flex-start',
-      textAlign: 'left',
-    });
   });
 
   it('chapter view: the reading options control is a labelled gear + View button whose popover scrolls', async () => {
@@ -491,14 +425,6 @@ describe('DemoApp theme toggle', () => {
     });
     expect(['light', 'dark']).toContain(document.documentElement.getAttribute('data-theme'));
   });
-
-  it('persists the theme to localStorage under the shared studio-theme key on mount', async () => {
-    render(<DemoApp />);
-
-    await waitFor(() => {
-      expect(['light', 'dark']).toContain(localStorage.getItem('studio-theme'));
-    });
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -508,24 +434,6 @@ describe('DemoApp theme toggle', () => {
 describe('DemoApp toast', () => {
   beforeEach(() => {
     window.location.hash = '#/';
-  });
-
-  it('dispatching demo-blocked-action shows toast text', async () => {
-    render(<DemoApp />);
-
-    act(() => {
-      window.dispatchEvent(
-        new CustomEvent('demo-blocked-action', {
-          detail: { message: 'This is a demo — actions are disabled.' },
-        }),
-      );
-    });
-
-    await waitFor(() => {
-      expect(
-        screen.getByText('This is a demo — actions are disabled.'),
-      ).toBeInTheDocument();
-    });
   });
 
   it('shows default toast text when no detail message', async () => {

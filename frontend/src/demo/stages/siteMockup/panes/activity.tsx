@@ -3,7 +3,8 @@
  */
 import React, { useState } from 'react';
 import { PauseCircle, Check, X } from 'lucide-react';
-import { Row, Col, Label, SemanticChip, Btn, IN_FLIGHT_JOBS, Card, Panel, PaneHeader } from '../shared';
+import { Row, Col, Label, SemanticChip, Btn, Card, Panel, PaneHeader } from '../shared';
+import { IN_FLIGHT_JOBS } from '../sharedData';
 import { SegmentRenderStrip } from '../SegmentRenderStrip';
 
 export const ActivityPane: React.FC = () => {

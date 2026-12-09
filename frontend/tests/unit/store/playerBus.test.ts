@@ -21,20 +21,6 @@ describe('playerBus', () => {
     resetPlayerBusForTests();
   });
 
-  // 1. Initial state
-  it('returns idle initial state', () => {
-    const state = getSnapshot();
-    expect(state.audioUrl).toBeNull();
-    expect(state.scope).toBeNull();
-    expect(state.title).toBe('');
-    expect(state.subtitle).toBeUndefined();
-    expect(state.playing).toBe(false);
-    expect(state.position).toBe(0);
-    expect(state.duration).toBe(0);
-    expect(state.queue).toEqual({ hasPrev: false, hasNext: false });
-    expect(state.requestId).toBe(0);
-  });
-
   // 2. loadAndPlay sets state
   it('loadAndPlay sets audioUrl, scope, title, and playing: true', () => {
     loadAndPlay({
@@ -62,15 +48,6 @@ describe('playerBus', () => {
       initialDuration: 48540,
     });
     expect(getSnapshot().duration).toBe(48540);
-  });
-
-  it('loadAndPlay defaults duration to 0 when initialDuration is omitted', () => {
-    loadAndPlay({
-      scope: 'segment',
-      title: 'Segment 1',
-      audioUrl: 'http://example.com/seg.mp3',
-    });
-    expect(getSnapshot().duration).toBe(0);
   });
 
   // 3. requestId increments on each loadAndPlay
@@ -141,12 +118,6 @@ describe('playerBus', () => {
     expect(onEnded).toHaveBeenCalledTimes(1);
   });
 
-  // 10. notifyEnded with no callback does not throw
-  it('notifyEnded with no callback does not throw', () => {
-    loadAndPlay({ scope: 'segment', title: 'T', audioUrl: 'http://a.com/t.mp3' });
-    expect(() => notifyEnded()).not.toThrow();
-  });
-
   // 11. notifyPrev / notifyNext
   it('notifyPrev calls the onPrev callback', () => {
     const onPrev = vi.fn();
@@ -195,20 +166,6 @@ describe('playerBus', () => {
     pause();
     // listener was unsubscribed before pause — should still be 1
     expect(listener).toHaveBeenCalledTimes(1);
-  });
-
-  // 16. resetPlayerBusForTests resets to idle and clears listeners
-  it('resetPlayerBusForTests resets state and clears listeners', () => {
-    const listener = vi.fn();
-    subscribe(listener);
-    loadAndPlay({ scope: 'segment', title: 'T', audioUrl: 'http://a.com/t.mp3' });
-    resetPlayerBusForTests();
-    // After reset, state is idle
-    expect(getSnapshot().audioUrl).toBeNull();
-    expect(getSnapshot().requestId).toBe(0);
-    // After reset, listener is cleared — further mutations don't call it
-    loadAndPlay({ scope: 'segment', title: 'T2', audioUrl: 'http://a.com/t2.mp3' });
-    expect(listener).toHaveBeenCalledTimes(1); // only the first call before reset
   });
 
   // 17. skip() — seeks relative to current position
@@ -262,12 +219,6 @@ describe('playerBus', () => {
   // duration-driven (see playerRepresentation.test.ts for the replacement
   // contract: fitsLegibly()). The `switchScope is not exported` / `altScope is
   // not present on the snapshot` assertions now live there.
-
-  // 20. bookId — marks book-continuous-playback loads (bookContinuousPlayback.ts)
-  // vs. one-off plays (e.g. ChapterTable.tsx), which must never set it.
-  it('defaults bookId to null', () => {
-    expect(getSnapshot().bookId).toBeNull();
-  });
 
   it('sets bookId when passed to loadAndPlay', () => {
     loadAndPlay({

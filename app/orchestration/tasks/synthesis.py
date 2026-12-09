@@ -20,6 +20,7 @@ import time
 import logging
 from typing import Any, Callable, Dict, List, Optional
 
+from app.orchestration.failure_message import failure_message
 from app.orchestration.scheduler.resources import ResourceClaim
 from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
 
@@ -365,8 +366,10 @@ class SynthesisTask(StudioTask):
                 message=message,
             )
         except Exception as exc:
-            logger.exception("Mixed synthesis failed for task %s", self.task_id)
-            return TaskResult(status="failed", message=str(exc))
+            return TaskResult(
+                status="failed",
+                message=failure_message(exc, where=f"Mixed synthesis failed for task {self.task_id}"),
+            )
 
     def on_cancel(self) -> None:
         """Release task-level resources on cancellation."""

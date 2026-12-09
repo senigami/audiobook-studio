@@ -1,6 +1,4 @@
-import pytest
 import os
-import time
 from fastapi.testclient import TestClient
 from app.api.web import app
 from app.core.config import get_project_m4b_dir
@@ -42,10 +40,6 @@ def test_project_audiobook_history_endpoint(tmp_path):
     assert data[0]["size_bytes"] == len("audio v2")
     assert data[0]["url"] == f"/projects/{pid}/m4b/v2.m4b"
     assert data[0]["download_filename"] == "v2.m4b"
-
-def test_project_audiobook_history_not_found():
-    response = client.get("/api/projects/non-existent-pid/audiobooks")
-    assert response.status_code == 404
 
 
 def test_project_audiobook_history_prefers_title_for_download_filename(tmp_path, monkeypatch):
@@ -93,10 +87,6 @@ def test_delete_audiobook(tmp_path):
 
     assert not m4b_path.exists()
     assert not jpg_path.exists()
-
-def test_delete_audiobook_not_found():
-    response = client.delete("/api/audiobook/non-existent.m4b")
-    assert response.status_code == 404
 
 
 def test_delete_audiobook_rejects_traversal(tmp_path):

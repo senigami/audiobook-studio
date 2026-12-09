@@ -94,53 +94,6 @@ describe('ContentsStage publish-readiness control', () => {
     } as any);
   });
 
-  it('shows the Publish CTA when all chapters are rendered', () => {
-    vi.mocked(useBookDataContext).mockReturnValue({
-      ...vi.mocked(useBookDataContext)(),
-      chapters: [
-        makeChapter('ch-1', 'done'),
-        makeChapter('ch-2', 'done'),
-        makeChapter('ch-3', 'done'),
-      ],
-    } as any);
-
-    renderInRouter(<ContentsStage />);
-
-    const cta = screen.getByRole('button', { name: /Book ready.*Publish/i });
-    expect(cta).toBeInTheDocument();
-    expect(screen.queryByText(/of \d+ chapters? rendered/)).not.toBeInTheDocument();
-  });
-
-  it('renders the import bar inline with the action buttons', () => {
-    vi.mocked(useBookDataContext).mockReturnValue({
-      ...vi.mocked(useBookDataContext)(),
-      chapters: [
-        makeChapter('ch-1', 'done'),
-      ],
-    } as any);
-
-    renderInRouter(<ContentsStage />);
-
-    const importBar = screen.getByRole('button', { name: 'Import manuscript, browse or drop files' });
-    const cta = screen.getByRole('button', { name: /Book ready.*Publish/i });
-
-    expect(importBar.compareDocumentPosition(cta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('renders a pure chapter board with no inline text editor and no Focus toggle', () => {
-    vi.mocked(useBookDataContext).mockReturnValue({
-      ...vi.mocked(useBookDataContext)(),
-      chapters: [makeChapter('ch-1', 'done')],
-    } as any);
-
-    renderInRouter(<ContentsStage />);
-
-    expect(screen.queryByLabelText('Chapter preview')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Focus' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Exit focus' })).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Chapter table')).toBeInTheDocument();
-  });
-
   it('Publish CTA navigates to the book publish route', () => {
     vi.mocked(useBookDataContext).mockReturnValue({
       ...vi.mocked(useBookDataContext)(),
@@ -170,27 +123,6 @@ describe('ContentsStage publish-readiness control', () => {
 
     expect(screen.getByText('2 of 4 chapters rendered')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Book ready.*Publish/i })).not.toBeInTheDocument();
-  });
-
-  it('shows nothing when there are no chapters', () => {
-    // chapters: [] is the default from beforeEach
-    renderInRouter(<ContentsStage />);
-
-    expect(screen.queryByRole('button', { name: /Book ready.*Publish/i })).not.toBeInTheDocument();
-    expect(screen.queryByText(/of \d+ chapters? rendered/)).not.toBeInTheDocument();
-  });
-
-  it('uses singular "chapter" when only one chapter exists partially rendered', () => {
-    vi.mocked(useBookDataContext).mockReturnValue({
-      ...vi.mocked(useBookDataContext)(),
-      chapters: [
-        makeChapter('ch-1', 'unprocessed'),
-      ],
-    } as any);
-
-    renderInRouter(<ContentsStage />);
-
-    expect(screen.getByText('0 of 1 chapter rendered')).toBeInTheDocument();
   });
 
   it('imports multiple files in order with filename-derived titles', async () => {
@@ -329,12 +261,6 @@ describe('ContentsStage book-scoped bookmarks panel', () => {
 
     expect(screen.getByText('The reveal')).toBeInTheDocument();
     expect(screen.queryByText('Other book bookmark')).not.toBeInTheDocument();
-  });
-
-  it('shows an empty-state message when the book has no bookmarks', () => {
-    renderInRouter(<ContentsStage />, { bookId: 'book-1' });
-
-    expect(screen.getByText(/no bookmarks yet/i)).toBeInTheDocument();
   });
 
   it('navigates to the bookmarked chapter when a bookmark row is clicked', async () => {

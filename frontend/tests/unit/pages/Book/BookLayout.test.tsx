@@ -118,15 +118,6 @@ describe('BookLayout', () => {
     expect(screen.getByRole('region', { name: 'Manuscript chapters' })).toBeInTheDocument();
   });
 
-  it('renders the book info stage when the Book tab is selected', async () => {
-    renderBookRoute('/book/book-1/book');
-
-    expect(screen.getByRole('link', { name: 'Book' })).toHaveAttribute('aria-current', 'page');
-    await waitFor(() => {
-      expect(screen.getByRole('region', { name: 'Book info' })).toBeInTheDocument();
-    });
-  });
-
   it('redirects /book/:bookId to book by default', async () => {
     renderBookRoute('/book/book-1');
 

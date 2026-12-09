@@ -12,8 +12,8 @@ from .core import _db_lock, get_connection, init_db
 logger = logging.getLogger(__name__)
 
 def migrate_state_json_to_db():
-    from ..core.config import BASE_DIR
-    state_file = BASE_DIR / "state.json"
+    from .state_helpers import get_state_file
+    state_file = get_state_file()
     if not state_file.exists():
         return
 
@@ -81,10 +81,35 @@ def migrate_state_json_to_db():
 
     # 3. Perform state.json cleanup (Settings and Metrics)
     try:
-        from .legacy_migration import ensure_state_migrated
-        if ensure_state_migrated(state_data):
-            from ..state_helpers import _atomic_write_text
-            _atomic_write_text(state_file, json.dumps(state_data, indent=2))
+        from .legacy_migration import ensure_state_migrated, migrate_settings
+        from .state_helpers import _STATE_LOCK, _commit_state_no_lock, _load_state_for_update_no_lock
+
+        # Import history from a scratch copy outside the state lock (it is slow and
+        # idempotent), then apply the cleanup to the live state under the lock so a job
+        # committed in the meantime is kept.
+        scratch = json.loads(json.dumps(state_data))
+        if ensure_state_migrated(scratch):
+            drop_metrics = "performance_metrics" in state_data and "performance_metrics" not in scratch
+            if drop_metrics:
+                # v1's speed calibration lives in the blob that is about to be dropped.
+                from .legacy_migration import migrate_performance_metrics
+                from .state_performance import _read_engine_cps_only, update_performance_metrics
+                engine_cps = migrate_performance_metrics(json.loads(json.dumps(state_data["performance_metrics"]))).get("engine_cps")
+                if isinstance(engine_cps, dict):
+                    # A calibration already stored by 2.0 is newer than anything v1 measured.
+                    stored = _read_engine_cps_only()
+                    missing = {eid: cps for eid, cps in engine_cps.items() if eid not in stored}
+                    if missing:
+                        update_performance_metrics(engine_cps=missing)
+            with _STATE_LOCK:
+                live = _load_state_for_update_no_lock()
+                before = json.dumps(live, sort_keys=True)
+                if isinstance(live.get("settings"), dict):
+                    live["settings"] = migrate_settings(live["settings"])
+                if drop_metrics:
+                    live.pop("performance_metrics", None)
+                if json.dumps(live, sort_keys=True) != before:
+                    _commit_state_no_lock(live)
             logger.info("Cleaned up legacy engine-keys from state.json")
     except Exception as e:
         logger.debug("Minor: Non-job state migration skipped or failed: %s", e)

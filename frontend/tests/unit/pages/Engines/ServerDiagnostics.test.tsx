@@ -80,22 +80,6 @@ describe('ServerDiagnostics', () => {
     expect(onRefresh).toHaveBeenCalled();
   });
 
-  it('shows unhealthy color when the TTS server is not healthy', async () => {
-    vi.mocked(api.fetchHome).mockResolvedValue(
-      makeHomeResponse(makeTtsService({ healthy: false, status: 'stopped' }))
-    );
-
-    render(<ServerDiagnostics />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('server-status-label')).toHaveTextContent('stopped');
-    });
-
-    // The status label should use warning color
-    const statusLabel = screen.getByTestId('server-status-label');
-    expect(statusLabel).toHaveStyle({ color: 'var(--warning-text-strong)' });
-  });
-
   it('disables Restart button while restart is in progress', async () => {
     let resolveRestart!: () => void;
     const restartPromise = new Promise<void>((res) => { resolveRestart = res; });

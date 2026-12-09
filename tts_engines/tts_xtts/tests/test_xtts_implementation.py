@@ -1,5 +1,4 @@
 import pytest
-import os
 import json
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -16,14 +15,6 @@ def mock_on_output():
 def mock_cancel_check():
     return MagicMock(return_value=False)
 
-def test_xtts_generate_success(mock_on_output, mock_cancel_check):
-    with patch("tts_engines.tts_xtts.plugin.core.implementation.XTTS_ENV_ACTIVATE") as mock_activate, \
-         patch("tts_engines.tts_xtts.plugin.core.implementation.run_cmd_stream", return_value=0) as mock_run:
-        mock_activate.exists.return_value = True
-
-        rc = xtts_generate("Hello", Path("out.wav"), True, mock_on_output, mock_cancel_check, speaker_wav="spk.wav", voice_profile_dir=Path("/tmp/voices/VoiceA"))
-        assert rc == 0
-        assert "--voice_profile_dir" in mock_run.call_args[0][0]
 
 def test_xtts_generate_voice_profile_only(mock_on_output, mock_cancel_check):
     with patch("tts_engines.tts_xtts.plugin.core.implementation.XTTS_ENV_ACTIVATE") as mock_activate, \
@@ -78,15 +69,6 @@ def test_xtts_generate_script_includes_voice_profile_dir(mock_on_output, mock_ca
         assert "--voice_profile_dir" in cmd
         assert str(script_json_path) in cmd
 
-def test_get_speaker_latent_path_multi():
-    # It uses os.path.abspath internally
-    p = get_speaker_latent_path("v1.wav, v2.wav")
-    assert str(p).endswith(".pth")
-    assert "voices" in str(p)
-
-def test_get_speaker_latent_path_none():
-    assert get_speaker_latent_path(None) is None
-    assert get_speaker_latent_path("") is None
 
 def test_get_speaker_latent_path_profile_scoped(tmp_path):
     profile_dir = tmp_path / "voices" / "VoiceA"

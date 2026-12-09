@@ -178,8 +178,10 @@ def assemble_project(
     if chapter_ids:
         try:
             selected_ids = json.loads(chapter_ids)
-        except Exception:
-            selected_ids = []
+        except ValueError:
+            selected_ids = None
+        if not isinstance(selected_ids, list) or not all(isinstance(i, str) for i in selected_ids):
+            return JSONResponse({"error": "chapter_ids must be a JSON list of chapter ids"}, status_code=400)
 
     if selected_ids:
         chapters = [c for c in chapters if c['id'] in selected_ids]

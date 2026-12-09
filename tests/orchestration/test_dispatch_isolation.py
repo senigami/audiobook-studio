@@ -28,7 +28,6 @@ from __future__ import annotations
 import threading
 from unittest.mock import MagicMock, patch
 
-import pytest
 
 from app.engines.watchdog import TtsServerWatchdog
 from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin

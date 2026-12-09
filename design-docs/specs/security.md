@@ -1,9 +1,9 @@
 # Security
 
 ```
-spec_version: 1.4.6
+spec_version: 1.5.2
 status: active
-updated: 2026-10-03
+updated: 2026-12-09
 sources:
   - app/utils/pathing.py
   - app/core/security.py
@@ -11,6 +11,7 @@ sources:
   - app/api/routers/cap_guard.py
   - app/api/routers/engines_registry.py
   - app/api/web.py
+  - app/core/request_origin.py
   - app/api/tts_api.py
   - app/tts_server/server.py
   - app/tts_server/plugin_staging.py
@@ -30,6 +31,9 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.5.2   | 2026-12-08 | **Job failure messages (#278):** a job or task failure message (`TaskResult.message` and anything built from it: progress, queue and websocket fields) never carries an exception class name, exception text, URL or path. Every such message in `app/orchestration` is built by one helper, `failure_message` (`app/orchestration/failure_message.py`): when the exception or anything in its `__cause__`/`__context__` chain carries `error_code` and `correlation_id` (a TTS Server failure), the message is the server's fixed message plus `(code, ref <id>)`; otherwise a fixed generic sentence plus `(ref <id>)` with a fresh 12-hex id. Engine id, task kind and handler name (enumerated values) may follow in brackets. The exception class, text and traceback are logged once under the same id. `TtsServerResponseError` gains `server_message` (the server's fixed message). Status and `retriable` behaviour are unchanged. |
+| 1.5.1   | 2026-12-08 | **S20 (TTS Server validation, missing-sample and 503 details, #278):** the two `422 "Request validation failed: {msg}"` responses (`/synthesize`, `/preview`) echoed the engine's validation message, which for a deleted voice sample embeds the absolute sample path. They now return `detail: {code, message, correlation_id}` with `code` `voice_sample_missing` (a `voice_ref` was sent and is not a file on the server) or `request_validation_failed`, and a fixed message per code; the engine's text is logged once under the same id. The app-side containment failure in `ApiSynthesisTask` (job message) now carries a fixed sentence plus `(ref <id>)`, with the path logged under that id. The 503 engine-status details (`not ready (status: ...)`, `failed verification`, `has not passed verification`) were reviewed and stay fixed strings: they interpolate only the loaded plugin's engine id and an enumerated status, never `verification_error` (logged only). The `output_rejected` 422 body still carries the engine's QA `reason` (an owner decision, see the issue). `TtsClient` already reads `error_code` and `correlation_id` from a dict `detail`. The Status Payload Rule is unchanged. |
+| 1.5.0   | 2026-12-09 | **HTTP request-origin checks, empty official registry, voice-bundle import limits (#354):** new `request_origin_middleware` in `app/api/web.py` and the TTS Server app, built from the pure helpers in `app/core/request_origin.py` and registered so it runs before `lan_protection_middleware`. A request is refused 400 unless its Host is loopback (`localhost`, any name ending `.localhost`, `127.0.0.1`, `::1`), an IP literal, this machine's own short, `.local` or fully qualified name, an entry in the `allowed_hosts` setting (saved through `POST /api/settings` as a list of bare hostnames), or an entry in the comma-separated `AUDIOBOOK_STUDIO_ALLOWED_HOSTS` environment variable. A refused Host on a page navigation (`Accept: text/html`) gets a small HTML page naming the host and the setting; other requests get a JSON 400. A POST, PUT, PATCH or DELETE is refused 403 when `Sec-Fetch-Site` is `cross-site`, or when `Origin` is present and differs from `Host`; `Sec-Fetch-Site: same-origin` passes that check, and a request with no `Origin` passes. `/ws` applies the same Host check before accepting (close 1008); its Origin comparison is unchanged. `PUT /api/segments/{id}`, `POST /api/chapters/{id}/sync-segments`, `POST /api/speaker-profiles/{name}/settings` and `POST .../versions/ab-test` return 415 unless the Content-Type is `application/json` (`app/api/routers/json_body.py`). The Vite dev proxy rewrites an Origin equal to the dev server's own origin to the backend origin (`frontend/vite.devOrigin.ts`). The official plugin registry (`get_official_registry()`) returns an empty list until the project names repositories it owns and pins each to a commit. Voice-bundle import (`app/domain/voices/bundles.py`) caps the upload at the plugin upload ceiling (413), rejects member names containing a backslash or colon, requires each target to resolve inside the staging root, bounds member count and total uncompressed bytes with the `plugin_staging` helpers, streams members to disk in bounded chunks, requires a supported `voice.json` version (`spec_version` major 1 or legacy `version` 2) and, when `bundle.json` is present, `schema_version` 1, and runs in a threadpool. |
 | 1.4.6   | 2026-10-03 | **S21 (parallel-cap refusal, #285):** the refusal is now only for a cap above the hard limit (the safe-maximum formula with the 20 percent reserve at zero), not above the safe maximum. The code stays `parallel_cap_unsafe`; `violations[]` entries add the integer `hard_maximum` next to `safe_maximum`, and the fixed-template `message` carries the smallest `hard_maximum`. No other body rule changes. |
 | 1.4.5   | 2026-10-03 | **S21 (parallel-cap refusal contract, #251):** a save-time refusal of an unsafe parallel-render cap returns `detail: {code, message, correlation_id, violations[]}`, following the S20 shape. `message` is a fixed template with one integer; `violations` carry integers and enums only; the sampled memory numbers are logged server-side under the correlation id. The Status Payload Rule is unchanged. A non-numeric cap value is refused with `invalid_cap` in the same shape (no raw value echoed), and the PUT concurrency route's out-of-range body moved to the same coded shape (`cap_out_of_range`). Engines are enumerated from the plugin manifests on disk unioned with the TTS Server registry, so a down server or an unloaded plugin does not hide one. Only when no engine is known at all and the request would raise a cap does the guard fail closed with 503 (plain string `detail`, not the coded shape): a check that cannot see any engine must not pass a raise. A request that cannot raise a cap always succeeds. Non-finite cap values (`Infinity`, `1e400`) get the coded 422 `invalid_cap`, a per-engine `null` is dropped before saving (so the guard checks exactly what is stored), and check plus write run under one lock. Engines found on disk must match the plugin loader's folder rule (`^tts_[a-z][a-z0-9]{1,14}$`). `violations[].engine` is a known engine id (never user text) and `basis` is `memory` or `unmeasurable`. |
 | 1.4.4   | 2026-10-03 | **S20 (TTS Server synthesis failure contract, #255):** `POST /synthesize` returned a fixed `500 "Synthesis failed."` with no way to tie it to the real cause. It now returns `detail: {code, message, correlation_id}`: `code` is one of `engine_unavailable`, `invalid_request`, `timeout`, `synthesis_failed`, chosen from the exception TYPE only (never message text; a failed `TTSResult` is classified by its optional `exception` field, and is `synthesis_failed` when absent); `message` is a fixed string per code; `correlation_id` is a random 12-hex id. The full engine error, exception type, and traceback are logged server-side in a single `logger.error` record (with `exc_info`) carrying the same id. The Status Payload Rule is unchanged: no exception class name, traceback, path, or engine text reaches the body. `TtsClient` surfaces `error_code` and `correlation_id` on `TtsServerResponseError`. The external `/api/v1/tts` surface is unchanged. |
@@ -345,6 +349,27 @@ Studio is a local-first app designed to listen on loopback. When `lan_binding_en
 - MUST NOT hardcode an explicit allowlist beyond loopback — same-origin is determined dynamically from the `Host` header.
 
 ---
+
+## Request Origin and Host Checks
+
+`request_origin_middleware` in `app/api/web.py` applies to every HTTP request, including the mounted external TTS API. The TTS Server app has its own copy of the same middleware built from the shared helpers in `app/core/request_origin.py`.
+
+| Condition | Result |
+|-----------|--------|
+| `Host` hostname is not loopback (`localhost`, a name ending `.localhost`, `127.0.0.1`, `::1`), an IP literal, this machine's own short name, `.local` name or fully qualified name, an entry in the `allowed_hosts` setting (saved through `POST /api/settings`), or an entry in the `AUDIOBOOK_STUDIO_ALLOWED_HOSTS` environment variable. Any other name is refused | 400 with a JSON `detail`, on every method |
+| Method is POST, PUT, PATCH or DELETE and `Sec-Fetch-Site` is `cross-site` | 403 with a JSON `detail` |
+| Method is POST, PUT, PATCH or DELETE and `Sec-Fetch-Site` is `same-origin` | Passes the cross-site check (the Host check above still applies) |
+| Method is POST, PUT, PATCH or DELETE and `Origin` is present and its host:port differs from the `Host` header (including `Origin: null`) | 403 with a JSON `detail` |
+| No `Origin` header | Passes the origin check: non-browser clients (CLI tools, the external TTS API) send none |
+
+### Invariants
+
+- MUST run before `lan_protection_middleware`.
+- MUST NOT widen or narrow the WebSocket Origin check or the LAN gate; both keep their own behavior.
+- The Host check MUST keep access by LAN IP working (any IP literal passes).
+- `testserver` is accepted as a Host only when `APP_TEST_MODE=1`.
+- `/ws` applies the Host check before accepting; its Origin check is the S6 check below, which compares hostnames only (a page on another local port passes).
+- A refused Host on a navigation returns an HTML page; every other refusal is JSON.
 
 ## LAN Binding Protection
 

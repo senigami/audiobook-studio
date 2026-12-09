@@ -37,7 +37,7 @@ export const SettingsRoute: React.FC<SettingsRouteProps> = ({
 }) => {
   const { pathname } = useLocation();
   const devMode = useDevMode();
-  const { globalSafeMax, globalHardMax, globalCap, memoryMeasurable, refresh: refreshLimits } = useEngineConcurrency();
+  const { globalSafeMax, globalHardMax, globalCap, globalCapIsAuto, memoryMeasurable, refresh: refreshLimits } = useEngineConcurrency();
   const canonicalPathname = useMemo(() => normalizeSettingsPath(pathname), [pathname]);
   const activeTab = useMemo(() => getActiveSettingsTab(canonicalPathname), [canonicalPathname]);
   const visibleTabs = useMemo(
@@ -137,6 +137,7 @@ export const SettingsRoute: React.FC<SettingsRouteProps> = ({
               globalSafeMax={globalSafeMax}
               globalHardMax={globalHardMax}
               globalCap={globalCap}
+              globalCapIsAuto={globalCapIsAuto}
               memoryMeasurable={memoryMeasurable}
               onLimitsRefresh={refreshLimits}
             />

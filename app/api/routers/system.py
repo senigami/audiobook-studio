@@ -1,6 +1,7 @@
 import uuid
 import time
 import json
+import re
 import shutil
 import anyio
 import logging
@@ -243,6 +244,23 @@ def api_home(
     }
 
 
+_HOSTNAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$")
+
+
+def _clean_allowed_hosts(raw: Any) -> list:
+    """Validate the extra Host names the operator allows; reject anything that is not a bare hostname."""
+    if not isinstance(raw, list):
+        raise HTTPException(status_code=400, detail="allowed_hosts must be a list of hostnames.")
+    cleaned = []
+    for item in raw:
+        name = str(item).strip().lower()
+        if not _HOSTNAME_RE.fullmatch(name) or len(name) > 253:
+            raise HTTPException(status_code=400, detail="allowed_hosts entries must be bare hostnames.")
+        if name not in cleaned:
+            cleaned.append(name)
+    return cleaned
+
+
 @router.post("/settings")
 async def save_settings(
     request: Request,
@@ -273,7 +291,11 @@ async def save_settings(
                 if "enabled_plugins" in body and isinstance(body["enabled_plugins"], dict):
                     updates["enabled_plugins"] = body["enabled_plugins"]
                 # W-PAR task 007: cap-default-1 toggle surfaced as a real setting.
-                if "tts_parallel_cap" in body:
+                if "tts_parallel_cap" in body and body["tts_parallel_cap"] is None:
+                    # null clears to automatic; the store drops an unreadable value, so the key goes
+                    # under the same lock the guard holds.
+                    updates["tts_parallel_cap"] = None
+                elif "tts_parallel_cap" in body:
                     try:
                         updates["tts_parallel_cap"] = max(1, int(body["tts_parallel_cap"]))
                     except (TypeError, ValueError, OverflowError):
@@ -300,6 +322,8 @@ async def save_settings(
                     updates["tts_engine_caps"] = {
                         key: value for key, value in body["tts_engine_caps"].items() if value is not None
                     }
+                if "allowed_hosts" in body:
+                    updates["allowed_hosts"] = _clean_allowed_hosts(body["allowed_hosts"])
                 # Accept secret-field updates but silently ignore round-tripped
                 # redacted sentinel values so the real key is never overwritten.
                 for field in _SECRET_FIELDS:

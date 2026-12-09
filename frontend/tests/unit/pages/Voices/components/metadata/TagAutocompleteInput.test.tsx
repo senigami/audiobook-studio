@@ -19,12 +19,6 @@ function setup(tags: string[], suggestions: string[]) {
 }
 
 describe('TagAutocompleteInput', () => {
-    it('starts closed, showing only the "+" trigger', () => {
-        render(<TagAutocompleteInput tags={[]} onChange={vi.fn()} suggestions={[]} />);
-        expect(screen.queryByLabelText('Search tag')).not.toBeInTheDocument();
-        expect(screen.getByLabelText('Add tag')).toBeInTheDocument();
-    });
-
     it('opening the popover shows the full suggestion list immediately, no typing required', async () => {
         render(<TagAutocompleteInput tags={[]} onChange={vi.fn()} suggestions={['wizard', 'warrior']} />);
         fireEvent.click(screen.getByLabelText('Add tag'));

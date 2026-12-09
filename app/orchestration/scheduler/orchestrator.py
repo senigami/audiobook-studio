@@ -28,11 +28,12 @@ import time
 from typing import Optional
 
 from app.engines.bridge import create_voice_bridge
+from app.orchestration.failure_message import failure_message
 from app.orchestration.progress.service import create_progress_service, get_progress_service
 from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
 
 from .policies import choose_next_task
-from .recovery import load_recoverable_task_contexts
+from .recovery import load_recoverable_task_contexts, write_queue_failure
 from .resources import reserve_task_resources, release_task_resources
 
 from .orchestrator_helpers import OrchestratorHelpersMixin, _claim_to_dict
@@ -261,8 +262,10 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
                         task_id, max_attempts
                     )
             except Exception as exc:
-                logger.exception("Task %s: unexpected dispatch exception.", task_id)
-                result = TaskResult(status="failed", message=str(exc))
+                result = TaskResult(
+                    status="failed",
+                    message=failure_message(exc, where=f"Task {task_id}: unexpected dispatch exception"),
+                )
                 break
 
         # Final cleanup - always release resources after all attempts
@@ -483,6 +486,11 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
             task_id = context.task_id
             prior_status = context.payload.get("_recovered_from_status", "unknown")
 
+            if context.task_type == "assembly":
+                self._fail_interrupted_assembly(context)
+                recovered_ids.append(task_id)
+                continue
+
             # Resolve has_segment_support capability from engine
             has_segment_support = False
             if context.payload:
@@ -596,7 +604,7 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
                                     status="failed",
                                     parent_job_id=_context.project_id,
                                     chapter_id=_context.chapter_id,
-                                    message=f"Recovery failed: {exc}",
+                                    message=failure_message(exc, where=f"Recovery: task {_task_id} submission failed", generic="Recovery failed."),
                                     reason_code="recovery_submission_failed",
                                     force=True,
                                 )
@@ -620,6 +628,33 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
             recovered_ids.append(task_id)
 
         return recovered_ids
+
+    def _fail_interrupted_assembly(self, context: TaskContext) -> None:
+        """End an assembly the restart killed; it is never resumed as a render."""
+        from app.orchestration.tasks.assembly import (  # noqa: PLC0415
+            INTERRUPTED_MESSAGE,
+            cleanup_interrupted_assembly,
+        )
+
+        if context.project_id:
+            try:
+                cleanup_interrupted_assembly(context.project_id)
+            except Exception:
+                logger.exception("Recovery: task %s — cleanup of interrupted assembly failed.", context.task_id)
+        # Startup reconciliation may already have cancelled this row, and the
+        # job object does not survive a restart, so write the terminal state
+        # to the queue row directly as well as publishing it.
+        write_queue_failure(context.task_id, INTERRUPTED_MESSAGE)
+        self.progress_service.publish(
+            job_id=context.task_id,
+            status="failed",
+            parent_job_id=context.project_id,
+            chapter_id=context.chapter_id,
+            message=INTERRUPTED_MESSAGE,
+            reason_code="assembly_interrupted",
+            force=True,
+        )
+        logger.info("Recovery: task %s — interrupted assembly failed and cleaned up.", context.task_id)
 
     def _reconstruct_task(self, context: TaskContext) -> StudioTask | None:
         """Internal helper to reconstruct a StudioTask from a context."""

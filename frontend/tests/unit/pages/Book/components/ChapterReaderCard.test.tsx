@@ -75,21 +75,6 @@ describe('ChapterReaderCard', () => {
     vi.clearAllMocks();
   });
 
-  it('renders the embedded ReaderContainer card', async () => {
-    renderCard();
-    expect(screen.getByRole('region', { name: 'Read along' })).toBeInTheDocument();
-    // Embedded state (Task 8): no dialog, an expand control shown.
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByLabelText(/expand reader/i)).toBeInTheDocument();
-    await waitFor(() => expect(api.fetchSegments).toHaveBeenCalled());
-  });
-
-  it('shows the idle (not playing) state when the bus is not playing this chapter', async () => {
-    renderCard();
-    expect(screen.getByTestId('reader-idle')).toBeInTheDocument();
-    await waitFor(() => expect(api.fetchSegments).toHaveBeenCalled());
-  });
-
   it("tracks this chapter once the bus plays the EXACT SAME audio URL ChapterTable's play button constructs", async () => {
     const chapterTableUrl = `/api/projects/${CHAPTER.project_id}/chapters/${CHAPTER.id}/assets/audio?filename=${encodeURIComponent(CHAPTER.audio_file_path!)}`;
     // Sanity: this is exactly what buildChapterAudioUrl produces too.

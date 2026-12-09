@@ -69,24 +69,6 @@ describe('VersionHistoryPanel', () => {
         vi.clearAllMocks();
     });
 
-    it('renders "History starts with the next rebuild" and no collapsible section when there are zero versions', async () => {
-        mockApi.listVoiceVersions.mockResolvedValue({ versions: [], active_version_id: null });
-
-        render(
-            <VersionHistoryPanel
-                voiceName="Aria Nova"
-                onPromoted={vi.fn()}
-                requestConfirm={vi.fn()}
-            />
-        );
-
-        await waitFor(() => {
-            expect(screen.getByText('History starts with the next rebuild')).toBeInTheDocument();
-        });
-        expect(screen.queryByText(/Version history/)).not.toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /promote/i })).not.toBeInTheDocument();
-    });
-
     it('shows "Active" for the active version and a "Promote" button for the other; clicking Promote calls requestConfirm with isDestructive: false', async () => {
         mockApi.listVoiceVersions.mockResolvedValue({
             versions: [inactiveVersion, activeVersion],

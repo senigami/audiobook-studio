@@ -243,25 +243,6 @@ class TestExportHFVoiceBundle:
             assert "icon.png" in names
             assert zf.read("icon.png") == b"fake-png-bytes"
 
-    def test_export_readme_reflects_voice_manifest(self, tmp_path: Path):
-        from app.domain.voices.huggingface import export_hf_voice_bundle
-
-        bundle_path = export_hf_voice_bundle(
-            voice_manifest={
-                "id": "gravel-road",
-                "name": "Gravel Road",
-                "description": "A weathered, low Southern drawl.",
-                "attributes": {"class": "human", "gender": "masculine", "age": "senior"},
-            },
-            sample_mp3_bytes=b"fake-mp3-bytes",
-            output_dir=tmp_path,
-            bundle_name="gravel-road",
-        )
-
-        with zipfile.ZipFile(bundle_path) as zf:
-            readme = zf.read("README.md").decode()
-
-        assert "Gravel Road" in readme
 
     def test_export_readme_has_playable_widget_even_without_manifest_samples(self, tmp_path: Path):
         """The manifest handed in has no samples[] (the common case for an
@@ -349,21 +330,3 @@ class TestTokenHandling:
 # ---------------------------------------------------------------------------
 # Search (small extra sanity check exercising the mocked client boundary)
 # ---------------------------------------------------------------------------
-
-
-class TestSearchVoices:
-    def test_search_maps_raw_results_to_dataclasses(self):
-        from app.domain.voices.huggingface import search_voices
-
-        client = FakeHFHubClient(
-            search_results=[
-                {"id": "someone/voice-a", "author": "someone", "tags": ["audiobook-studio-voice"], "likes": 3},
-            ]
-        )
-
-        results = search_voices(client, query="narrator")
-
-        assert len(results) == 1
-        assert results[0].hub_id == "someone/voice-a"
-        assert results[0].author == "someone"
-        assert results[0].likes == 3

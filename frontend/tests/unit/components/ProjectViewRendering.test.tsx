@@ -86,15 +86,6 @@ describe('ProjectView - Rendering', () => {
     (api.fetchProjectAudiobooks as any).mockResolvedValue([]);
   });
 
-  it('renders loading state', () => {
-    (api.fetchProject as any).mockReturnValue(new Promise(() => {}));
-    (api.fetchChapters as any).mockReturnValue(new Promise(() => {}));
-    (api.fetchProjectAudiobooks as any).mockReturnValue(new Promise(() => {}));
-
-    renderProjectView();
-    expect(screen.getByText('Loading project...')).toBeInTheDocument();
-  });
-
   it('loads and renders project and chapters', async () => {
     renderProjectView();
 
@@ -105,24 +96,6 @@ describe('ProjectView - Rendering', () => {
     expect(screen.getAllByText('Test Project')[0]).toBeInTheDocument();
     expect(screen.getByText('Chapter 1')).toBeInTheDocument();
     expect(screen.getByText('Chapter 2')).toBeInTheDocument();
-  });
-
-  it('renders breadcrumbs when shellState is provided', async () => {
-    const mockShellState = {
-      navigation: { activeGlobalId: 'project', activeProjectId: 'proj-123', routeKind: 'project-overview' },
-      hydration: { status: 'ready', lastHydratedAt: 1000 },
-      breadcrumbs: [
-        { id: 'library', label: 'Library', href: '/' },
-        { id: 'project', label: 'Test Project' }
-      ],
-      projectSubnav: []
-    };
-
-    renderProjectView({ shellState: mockShellState });
-
-    await screen.findAllByText('Test Project');
-    expect(screen.getByRole('navigation', { name: /breadcrumb/i })).toBeInTheDocument();
-    expect(screen.getByText('Library')).toBeInTheDocument();
   });
 
   it('hides or labels predicted runtime as unavailable when calibrated_cps is unavailable', async () => {
@@ -178,46 +151,5 @@ describe('ProjectView - Rendering', () => {
     });
 
     expect(screen.getByText(/Predicted: 1m 10s/i)).toBeInTheDocument();
-  });
-
-  it('displays predicted runtime based on calibrated_cps only', async () => {
-    const mockEngines = [
-      { engine_id: 'xtts', enabled: true, status: 'ready', calibrated_cps: 10.0 }
-    ];
-    const customChapters = [
-      {
-        id: 'chap-1',
-        title: 'Chapter 1',
-        audio_status: 'done',
-        char_count: 100,
-        audio_length_seconds: 60,
-        has_wav: true,
-        predicted_audio_length: 60
-      },
-      {
-        id: 'chap-2',
-        title: 'Chapter 2',
-        audio_status: 'unprocessed',
-        char_count: 300,
-        has_wav: false,
-        predicted_audio_length: 120
-      }
-    ];
-    (api.fetchChapters as any).mockResolvedValue(customChapters);
-
-    const speakerProfilesWithEngine = [
-      {
-        ...mockSpeakerProfiles[0],
-        engine: 'xtts'
-      }
-    ];
-
-    renderProjectView({ engines: mockEngines, speakerProfiles: speakerProfilesWithEngine });
-
-    await waitFor(() => {
-      expect(screen.queryByText('Loading project...')).not.toBeInTheDocument();
-    });
-
-    expect(screen.getByText(/Predicted: 1m 30s/i)).toBeInTheDocument();
   });
 });

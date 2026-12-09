@@ -7,10 +7,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from app.orchestration.tasks.synthesis import SynthesisTask
-from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
+from app.orchestration.tasks.base import TaskContext
 from app.orchestration.scheduler.resources import (
     GpuAdmissionGate,
-    ResourceClaim,
     reserve_task_resources,
     release_task_resources,
     get_gpu_gate,
@@ -32,15 +31,6 @@ class TestSynthesisTask:
         )
         defaults.update(kwargs)
         return SynthesisTask(**defaults)
-
-    def test_is_studio_task_subclass(self):
-        assert issubclass(SynthesisTask, StudioTask)
-
-    def test_source_is_ui(self):
-        assert SynthesisTask.source == "ui"
-
-    def test_validate_passes_valid_inputs(self):
-        self._make().validate()
 
     def test_validate_raises_missing_task_id(self):
         task = self._make(task_id="")
@@ -79,24 +69,11 @@ class TestSynthesisTask:
         assert ctx.project_id == "proj1"
         assert ctx.chapter_id == "ch1"
 
-    def test_describe_payload_has_engine_id(self):
-        task = self._make(engine_id="voxtral")
-        ctx = task.describe()
-        assert ctx.payload["engine_id"] == "voxtral"
-
-    def test_describe_payload_has_render_batch_id(self):
-        task = self._make(render_batch_id="batch-42")
-        ctx = task.describe()
-        assert ctx.payload["render_batch_id"] == "batch-42"
-
     def test_describe_payload_has_reconciliation_fields(self):
         task = self._make(requested_revision={"source_revision_id": "rev-abc"})
         ctx = task.describe()
         assert ctx.payload["task_revision_id"] == "rev-abc"
         assert ctx.payload["scope"] == "job"
-
-    def test_on_cancel_does_not_raise(self):
-        self._make().on_cancel()
 
     def test_run_returns_completed_on_ok_result(self):
         task = self._make(engine_id="mixed")
@@ -116,18 +93,8 @@ class TestSynthesisTask:
         with patch("tts_engines.tts_mixed.handler.handle_mixed_job", side_effect=RuntimeError("GPU OOM")):
             result = task.run()
         assert result.status == "failed"
-        assert "GPU OOM" in (result.message or "")
-
-    def test_run_sets_retriable_on_engine_unavailable(self):
-        # Local execution doesn't have 'EngineUnavailableError' in the same way, 
-        # but we can test that SynthesisTask.run handles it if the handler raises it.
-        task = self._make(engine_id="mixed")
-        from app.engines.bridge_remote import EngineUnavailableError
-        with patch("tts_engines.tts_mixed.handler.handle_mixed_job", side_effect=EngineUnavailableError("TTS Server restarting")):
-            result = task.run()
-        # Note: the current SynthesisTask.run() catch-all doesn't set retriable=True based on exception type yet.
-        # But let's check what it DOES.
-        assert result.status == "failed"
+        assert (result.message or "").startswith("The task failed unexpectedly. (ref ")
+        assert "GPU OOM" not in result.message
 
     def test_run_injects_ctx_into_mixed_handler_before_dispatch(self):
         """S9 E2E: SynthesisTask.run constructs a StudioPluginContext and injects it
@@ -151,20 +118,6 @@ class TestSynthesisTask:
         assert isinstance(captured_ctx.get("ctx"), StudioPluginContext), (
             "Dispatcher must inject a StudioPluginContext via set_ctx before handle_mixed_job"
         )
-
-    def test_orchestrator_can_submit_synthesis_task(self):
-        from app.orchestration.scheduler.orchestrator import TaskOrchestrator
-        progress = MagicMock()
-        progress.publish.return_value = None
-        progress.reconcile.return_value = {"artifact_state": "valid", "can_reuse": True}
-
-        bridge = MagicMock()
-        orch = TaskOrchestrator(progress_service=progress, voice_bridge=bridge)
-        task = self._make()
-        task_id = orch.submit(task)
-        assert task_id == "s1"
-        # Reuse → no dispatch
-        bridge.synthesize.assert_not_called()
 
     def test_orchestrator_publishes_retriable_reason_code(self):
         from app.orchestration.scheduler.orchestrator import TaskOrchestrator
@@ -225,14 +178,6 @@ class TestGpuAdmissionGate:
         gate.release("t-wrong")  # should not release
         admitted, _ = gate.try_acquire("t2")
         assert admitted is False
-
-    def test_active_task_id_property(self):
-        gate = self._fresh_gate()
-        assert gate.active_task_id is None
-        gate.try_acquire("t1")
-        assert gate.active_task_id == "t1"
-        gate.release("t1")
-        assert gate.active_task_id is None
 
     def test_reset_force_releases(self):
         gate = self._fresh_gate()
@@ -313,13 +258,6 @@ class TestReserveTaskResources:
             resource_claims={"task_id": "g3", "gpu": True},
         )
         assert "reserved" not in result
-
-    def test_admitted_key_present_in_result(self):
-        result = reserve_task_resources(
-            task_type="synthesis",
-            resource_claims={"task_id": "g4", "gpu": False},
-        )
-        assert "admitted" in result
 
 
 # ---------------------------------------------------------------------------

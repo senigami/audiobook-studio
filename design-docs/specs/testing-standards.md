@@ -1,7 +1,7 @@
 # Testing Standards
 
 ```
-spec_version: 1.0.1
+spec_version: 1.0.2
 status: active
 created: 2026-06-10
 updated: 2026-06-16
@@ -17,6 +17,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.0.2   | 2026-12-08 | R4: note that a first-paint query (`getByRole`) does not wait for async state; assert inside `waitFor`/`findBy*` |
 | 1.0.1   | 2026-06-16 | Frontmatter normalized to fenced code block; corrected audit filename `test_audit_queue_jobs.md` → `test_audit_backend_queue_jobs.md` |
 | 1.0     | 2026-06-10 | Initial spec, promoted from the repo's rules R1–R4 and the classification rubric in doc 17 |
 
@@ -191,6 +192,10 @@ def test_job_timeout_recovery():
         # Verify recovery logic fired
         assert get_job(job_id).status == "cancelled"
 ```
+
+
+**Async state after render or click:** A query such as `getByRole('slider')` succeeds on the first paint, before an awaited fetch, decode or rejected promise has set state. Asserting right after it passes on a fast machine and fails under load. Put the assertion that depends on async state inside `waitFor(...)` or use `findBy*`; never add a sleep or raise a timeout.
+
 
 ---
 
