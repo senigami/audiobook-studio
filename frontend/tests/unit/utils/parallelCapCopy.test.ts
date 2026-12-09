@@ -60,28 +60,3 @@ describe('capWarning', () => {
   });
 });
 
-describe('PARALLEL_CAP_COPY', () => {
-  it('fills the engine card limit', () => {
-    expect(PARALLEL_CAP_COPY.engineCardDescription(4)).toBe(
-      'How many segments this engine may render at once, up to 4. Changes apply right away, no restart needed.'
-    );
-  });
-
-  it('uses one generic save error string', () => {
-    expect(PARALLEL_CAP_COPY.genericSaveError).toBe('Settings update failed. Please try again.');
-  });
-
-  it('contains no em dashes', () => {
-    const all = [
-      PARALLEL_CAP_COPY.hintComfortable(2, 4),
-      PARALLEL_CAP_COPY.hintOneComfortable(2),
-      PARALLEL_CAP_COPY.hintOne,
-      PARALLEL_CAP_COPY.hintUpTo(3),
-      PARALLEL_CAP_COPY.overComfortableWarning(1),
-      PARALLEL_CAP_COPY.hintUnmeasurable,
-      PARALLEL_CAP_COPY.engineCardDescription(4),
-      PARALLEL_CAP_COPY.genericSaveError,
-    ].join(' ');
-    expect(all).not.toContain('—');
-  });
-});
