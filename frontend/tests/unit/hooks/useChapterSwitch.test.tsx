@@ -365,6 +365,24 @@ describe('chapter editor chapter switching', () => {
     }
   });
 
+  it('clears the pending saving-indicator timer on unmount so nothing fires afterwards', async () => {
+    vi.useFakeTimers();
+    try {
+      (api.fetchChapter as any).mockResolvedValue(chapterFixture('A', 'Ch 1'));
+      (api.updateChapter as any).mockResolvedValue({ chapter: chapterFixture('A', 'Mine') });
+      const { result, unmount } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      await act(async () => { await result.current.handleSave('Mine', 'A body'); });
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+
+      unmount();
+
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('applies a later server change after a save instead of treating the saved edit as unsaved', async () => {
     (api.fetchChapter as any).mockResolvedValueOnce(chapterFixture('A', 'Ch 1'));
     (api.updateChapter as any).mockResolvedValue({ chapter: chapterFixture('A', 'Mine') });
