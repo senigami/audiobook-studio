@@ -122,7 +122,7 @@ export const useJobs = (onJobComplete?: () => void, onQueueUpdate?: () => void, 
   useEffect(() => {
     return subscribeStudioSocketMessages((data) => {
       if (data?.type !== 'jobs_snapshot') return;
-      const jobMap = (data.jobs || []).reduce((acc: Record<string, Job>, job: Job) => {
+      const jobMap: Record<string, Job> = (data.jobs || []).reduce((acc: Record<string, Job>, job: Job) => {
         acc[job.id] = job;
         return acc;
       }, {} as Record<string, Job>);

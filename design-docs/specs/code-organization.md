@@ -1,10 +1,10 @@
 # SP10 — Code Organization Spec
 
 ```
-spec_version: 1.5.1
+spec_version: 1.5.2
 status: active
 created: 2026-06-10
-updated: 2026-10-06
+updated: 2026-12-09
 sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
          app/core/boot.py, app/core/config.py, app/core/security.py,
          app/db/state.py, app/engines/bridge.py, app/engines/registry.py,
@@ -20,6 +20,7 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 
 | Version | Date       | Summary                                                     |
 |---------|------------|-------------------------------------------------------------|
+| 1.5.2   | 2026-12-09 | **Legacy and v1 surface cleanup.** Retired `app/infra/`, the four duplicate `app/studio_plugin_sdk/{_import_utils,context,errors,plugin_utils}.py` shims (only `app/studio_plugin_sdk/__init__.py` remains as a host-compatibility shim), the unused `app/jobs/worker_metrics.py` module, `app/domain/voices/{preview,samples}.py`, the shadowed chapter-cancel route, and the frontend marker/stub factories (`editor-session.ts`, `notifications.ts`, throwing `api/client.ts` and `api/queries/index.ts` factories, null route/provider/shell factories) plus the eleven unprefixed v1 Vite proxies. `app.jobs.worker_voice` remains only as the live host dispatch target for `tts_xtts`'s `voice_adapter`. |
 | 1.5.1   | 2026-10-06 | **§5.1 clarified.** The file allowlist applies to the tour build only; `build:demo:full` still uses all of `frontend/public`. The stage index also sits behind the `demoExtras` seam, so the tour bundle carries no index or styleguide text, and `check_demo_build.py` flags it. |
 | 1.5.0   | 2026-10-06 | **Public demo is the app tour only.** New §5.1: `build:demo` is tour-only by default (other stages, scenes and the styleguide are aliased out via `demoExtras`), `build:demo:full` keeps the internal showcase; demo images resolve through `demoAsset()` (no root-absolute asset paths); the tour build ships only the files in `frontend/demo-public-allowlist.json`; the app tour stage has no transport bar; `scripts/check_demo_build.py` and `scripts/demo_subpath_crawl.mjs` are the checks. |
 | 1.4.0   | 2026-07-16 | **Namespace rename: `plugins/` → `tts_engines/` (PR brief 006).** The engine-plugin directory (§2, §4) is renamed repo-wide: `plugins/tts_xtts`, `plugins/tts_voxtral`, `plugins/tts_mixed` are now `tts_engines/tts_xtts`, `tts_engines/tts_voxtral`, `tts_engines/tts_mixed`. Pure rename — every importer (`app/core/config.py`'s `PLUGINS_DIR` default, `conftest.py`, `pytest.ini` `testpaths`, `plugin_loader.py`/`plugin_manifest.py` discovery-root docstrings) updated in the same change; `plugins/` is reserved going forward for app-behavior (non-engine) extensions per `design-docs/plans/active/master_agnostic_tasks.md`'s namespace-block item. No behavior change; HTTP routes under `/plugins/*` (refresh/import/preview/confirm/staging) are unaffected — those are API paths, not filesystem paths, and keep their existing names. |
@@ -278,7 +279,8 @@ tests/
 
 `conftest.py` at the repo root redirects storage paths to a session temp dir,
 points `PLUGINS_DIR` at the real `tts_engines/` directory, and sets
-`APP_TEST_MODE=1`.
+`APP_TEST_MODE=1`. `StorageManager.is_safe()` no longer exempts the system
+temp directory in test mode; tests use explicit fixture roots.
 
 Plugin-local tests live at `tts_engines/<id>/tests/` and are collected by pytest
 via `pytest.ini`.

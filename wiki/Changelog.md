@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-12-09
 
+### Legacy cover route retirement, path validation, and initial job-history refresh
+
+- **Migrated book covers:** migrated project covers are served from their project URL (`/projects/{project_id}/cover/{filename}`), and the retired `/out/covers/{filename}` route now returns 404 while preserving the shared source file on disk.
+- **Audiobook deletion:** deleting an audiobook applies the same filename validation whether or not a project is specified, and removes only the selected `.m4b`, its `<filename>.description`, and its associated cover sidecars.
+- **Saved backup validation:** saved-backup download, comment update, delete, and restore reject non-basename or invalid-extension filenames with 400 before lookup.
+- **Plugin ZIP staging:** plugin ZIP preview and direct import reject Windows-qualified member names (drive letters, backslashes, NUL bytes) before writing staging files, and startup cleans up abandoned `.import_<32 hex>` scratch directories.
+- **Job completion refreshes:** opening the app no longer fires a completion refresh for historical completed jobs in the first snapshot, while live completions and reconnect catch-up completions continue to refresh once per batch.
+
 ### Safer upgrades, backups and deletes
 
 - **Upgrading from version 1:** projects stored in the old flat folders are moved into the new layout when the app starts. The app begins serving once the move finishes, and the log shows how many projects need it. A file is only removed from the old place once the new copy is in place, and anything that could not be moved stays where it was. A chapter's recorded audio file is updated when it moves, so it still shows as rendered. A project whose settings file cannot be read is skipped instead of being treated as a version 1 project, and any file the move did not recognise stays where it was and is named in the log.

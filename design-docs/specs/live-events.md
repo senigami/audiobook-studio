@@ -1,9 +1,9 @@
 # Live Event Stream Contract
 
 ```
-spec_version: 1.9.11
+spec_version: 1.9.12
 status: active
-updated: 2026-10-04
+updated: 2026-12-09
 sources:
   - app/api/ws.py
   - app/api/contracts/events.py
@@ -24,6 +24,7 @@ sources:
 
 | Version | Date       | Change                      |
 |---------|------------|-----------------------------|
+| 1.9.12  | 2026-12-09 | **First-snapshot completion seeding in `useJobs`:** historical `done` jobs present in the first `jobs_snapshot` are seeded into `initialHistory` without firing `onJobComplete`, while live completions (including those arriving before the first snapshot) and reconnect catch-up completions fire `onJobComplete` once per observed batch. |
 | 1.9.11  | 2026-10-04 | Wording fix (no behavior change): "never emits `done`/`failed` after `cancelled`" is scoped to a task whose terminal `cancel()` owns; the route fallbacks and a re-entry are outside it (`queue-jobs.md` 3.4a) (#258). |
 | 1.9.10  | 2026-10-04 | Wording fix (no behavior change): a `done`/`failed` overlay absent from the snapshot is kept for the 30 s window or while the snapshot holds another row for the same chapter, not for the 30 s window alone (#258). |
 | 1.9.9   | 2026-10-04 | **A cancelled job is never followed by `done`/`failed`; a cancelled overlay creates no queue row (#258).** Server: after `cancelled` for a job id, the server never emits `done` or `failed` for that job (`queue-jobs.md` 3.4a); the existing re-entry `queued`/`preparing` rule is unchanged. Client: a `cancelled` overlay for a job absent from the canonical snapshot MUST NOT be synthesized into a queue row (a deliberate cancel or removal leaves no ghost card); `done`/`failed` overlays keep the 30 s history hold. Gateway jobs (`/api/v1/tts`) have no `processing_queue` row, so they are overlay-only: a plain cancel makes their row disappear instead of showing "Cancelled". No envelope change; `version` stays 1. |
