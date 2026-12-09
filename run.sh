@@ -9,7 +9,10 @@ APP_PORT="${AUDIOBOOK_STUDIO_PORT:-8123}"
 APP_HOST="${AUDIOBOOK_STUDIO_HOST:-0.0.0.0}"
 DEMO_ZIP="${AUDIOBOOK_STUDIO_DEMO_ZIP:-$DIR/demo/demo.zip}"
 BOOTSTRAP_PYTHON_ENV="$DIR/.pinokio-python311"
-RELOAD="${AUDIOBOOK_STUDIO_RELOAD:-0}"
+case "${AUDIOBOOK_STUDIO_RELOAD:-0}" in
+  1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]) RELOAD=1 ;;
+  *) RELOAD=0 ;;
+esac
 SETUP_ONLY=0
 
 log() {
@@ -326,7 +329,7 @@ if ! sync_python_requirements "$TTS_ENV_DIR" "$DIR/tts_engines/tts_xtts/requirem
   if [[ "$SETUP_ONLY" -eq 1 ]]; then
     die "XTTS environment setup failed"
   fi
-  printf '\nWarning: XTTS environment setup failed. Studio will start, but XTTS will report as needing setup.\n         Fix the error above and rerun ./run.sh to retry.\n' >&2
+  printf '\nWarning: XTTS environment setup failed. Studio will start. An existing XTTS install keeps running on the packages it already has and the update is retried on the next launch; a fresh install reports as needing setup.\n         Fix the error above and rerun ./run.sh to retry.\n' >&2
 fi
 ensure_frontend_ready
 maybe_restore_demo_bundle

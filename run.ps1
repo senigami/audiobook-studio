@@ -330,7 +330,7 @@ function Sync-PythonRequirements($PythonInfo, $EnvDir, $RequirementsFile, $Label
         Write-Step "Creating $Label environment"
         if ($NonFatal) {
             $venvArgs = @($PythonInfo.Prefix) + @("-m", "venv", $EnvDir) | Where-Object { $_ }
-            & $PythonInfo.Command @venvArgs | Out-Host
+            & $PythonInfo.Command @venvArgs
             if ($LASTEXITCODE -ne 0) { $script:SyncFailed = $true; return }
         } else {
             Invoke-Python $PythonInfo @("-m", "venv", $EnvDir)
@@ -343,13 +343,13 @@ function Sync-PythonRequirements($PythonInfo, $EnvDir, $RequirementsFile, $Label
 
     if (-not (Test-SameFileContent $RequirementsFile $StampFile)) {
         Write-Step "Installing $Label dependencies"
-        & $PythonExe -m pip install --upgrade pip | Out-Host
+        & $PythonExe -m pip install --upgrade pip
         if ($LASTEXITCODE -ne 0) {
             if ($NonFatal) { $script:SyncFailed = $true; return }
             Fail "Failed to upgrade pip in $Label environment"
         }
         $installArgs = @("-m", "pip", "install") + $ExtraPipArgs + @("-r", $RequirementsFile)
-        & $PythonExe @installArgs | Out-Host
+        & $PythonExe @installArgs
         if ($LASTEXITCODE -ne 0) {
             if ($NonFatal) { $script:SyncFailed = $true; return }
             Fail "Failed to install $Label dependencies"
@@ -531,7 +531,7 @@ $XttsTorchArgs = Select-TorchBackend
 Sync-PythonRequirements $PythonInfo $TtsEnvDir (Join-Path $Root "tts_engines/tts_xtts/requirements.txt") "XTTS" $XttsTorchArgs -NonFatal
 if ($script:SyncFailed) {
     if ($SetupOnly) { Fail "XTTS environment setup failed" }
-    Write-Warning "XTTS environment setup failed. Studio will start, but XTTS will report as needing setup. Fix the error above and rerun .\run.ps1 to retry."
+    Write-Warning "XTTS environment setup failed. Studio will start. An existing XTTS install keeps running on the packages it already has and the update is retried on the next launch; a fresh install reports as needing setup. Fix the error above and rerun .\run.ps1 to retry."
 }
 Ensure-FrontendReady
 Maybe-RestoreDemoBundle $PythonInfo
@@ -553,7 +553,7 @@ if ($BindHost -eq "0.0.0.0") {
 }
 Push-Location $Root
 try {
-    $useReload = ($Reload -or $env:AUDIOBOOK_STUDIO_RELOAD -eq "1") -and -not $NoReload
+    $useReload = ($Reload -or $env:AUDIOBOOK_STUDIO_RELOAD -in @("1", "true", "yes", "on")) -and -not $NoReload
     if ($useReload) {
         & $UvicornExe "run:app" "--reload" "--host" "$BindHost" "--port" "$Port"
     } else {

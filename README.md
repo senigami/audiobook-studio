@@ -259,7 +259,7 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1 -Port 9000
    ```
 
 2. **Engine Environment Setup**
-   The application expects the primary engine environment at `~/xtts-env` by default (configurable via `TTS_ENV_DIR` or the legacy `XTTS_ENV_DIR`).
+   The application expects the primary engine environment at `~/xtts-env` by default (configurable via `XTTS_ENV_DIR` (checked first) or `TTS_ENV_DIR`).
    ```bash
    python3 -m venv ~/xtts-env
    source ~/xtts-env/bin/activate
