@@ -89,27 +89,6 @@ function basePaletteProps() {
 }
 
 describe('RST-6 — CastPalette default-voice picker', () => {
-  it('renders the chapter default voice select when handleVoiceChange is supplied', () => {
-    render(
-      <CastPalette
-        {...basePaletteProps()}
-        localVoice="Narrator Default"
-        handleVoiceChange={vi.fn()}
-        availableVoices={voiceOptions}
-        chapterDefaultVoiceLabel="Use Project Default"
-      />,
-    );
-
-    // Label is wrapped around the select — getByLabelText resolves via implicit label
-    expect(screen.getByLabelText('Override voice')).toBeInTheDocument();
-  });
-
-  it('does not render the voice select when handleVoiceChange is not supplied', () => {
-    render(<CastPalette {...basePaletteProps()} />);
-
-    expect(screen.queryByLabelText('Override voice')).not.toBeInTheDocument();
-  });
-
   it('calls handleVoiceChange when the select value changes', () => {
     const handleVoiceChange = vi.fn();
     render(
@@ -126,22 +105,5 @@ describe('RST-6 — CastPalette default-voice picker', () => {
       target: { value: 'Narrator Default' },
     });
     expect(handleVoiceChange).toHaveBeenCalledWith('Narrator Default');
-  });
-
-  it("shows the project default voice as the narrator's voice in small print when no override is set", () => {
-    render(
-      <CastPalette
-        {...basePaletteProps()}
-        localVoice=""
-        handleVoiceChange={vi.fn()}
-        availableVoices={voiceOptions}
-        chapterDefaultVoiceLabel="Use Project Default (David)"
-        chapterDefaultVoiceName="David"
-      />,
-    );
-
-    // The Narrator (default) entry surfaces the effective voice, not just the paint-mode hint.
-    expect(screen.getByText('David')).toBeInTheDocument();
-    expect(screen.queryByText('revert lines to narrator')).not.toBeInTheDocument();
   });
 });

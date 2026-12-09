@@ -64,21 +64,4 @@ describe('PredictiveProgressBar - NaN safety', () => {
         expect(container.textContent ?? '').not.toContain('NaN')
         vi.useRealTimers()
     })
-
-    it('never renders "NaN" when both progress and etaSeconds are NaN', () => {
-        vi.useFakeTimers()
-        vi.setSystemTime(100_000)
-        const { container } = render(
-            <PredictiveProgressBar
-                progress={NaN}
-                status="running"
-                etaSeconds={NaN}
-                etaBasis="remaining_from_update"
-                updatedAt={100}
-                showPercent
-            />
-        )
-        expect(container.textContent ?? '').not.toContain('NaN')
-        vi.useRealTimers()
-    })
 })

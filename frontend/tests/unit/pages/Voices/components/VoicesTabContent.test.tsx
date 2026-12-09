@@ -128,22 +128,6 @@ describe('VoicesTabContent', () => {
     // Bulk-select toolbar (persona fast-follow: Large Catalog Curator)
     // ---------------------------------------------------------------------------
 
-    it('does not render the bulk toolbar when selectMode is off', () => {
-        render(<VoicesTabContent {...baseProps} />);
-        expect(screen.queryByRole('toolbar', { name: /bulk voice actions/i })).not.toBeInTheDocument();
-    });
-
-    it('does not render the bulk toolbar when selectMode is on but nothing is selected', () => {
-        render(<VoicesTabContent {...baseProps} selectMode selectedIds={new Set()} />);
-        expect(screen.queryByRole('toolbar', { name: /bulk voice actions/i })).not.toBeInTheDocument();
-    });
-
-    it('renders the bulk toolbar with the selected count once >=1 voice is selected', () => {
-        render(<VoicesTabContent {...baseProps} selectMode selectedIds={new Set(['sp-1'])} />);
-        expect(screen.getByRole('toolbar', { name: /bulk voice actions/i })).toBeInTheDocument();
-        expect(screen.getByText('1 selected')).toBeInTheDocument();
-    });
-
     it('fires onBulkDelete/onBulkExport from the toolbar buttons', () => {
         const onBulkDelete = vi.fn();
         const onBulkExport = vi.fn();

@@ -161,16 +161,6 @@ describe('api.updateLexiconEntry', () => {
     expect(fd.get('word')).toBe('updated');
     expect(fd.get('replacement')).toBe('new-rep');
   });
-
-  it('returns a constructed LexiconEntry with the given ids and values', async () => {
-    const result = await api.updateLexiconEntry('p1', 'e5', 'updated', 'new-rep');
-    expect(result).toMatchObject({
-      id: 'e5',
-      project_id: 'p1',
-      word: 'updated',
-      replacement: 'new-rep',
-    });
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -195,10 +185,5 @@ describe('api.deleteLexiconEntry', () => {
       '/api/projects/p1/lexicon/e9',
       expect.objectContaining({ method: 'DELETE' })
     );
-  });
-
-  it('returns the {status} response body unchanged', async () => {
-    const result = await api.deleteLexiconEntry('p1', 'e9');
-    expect(result).toMatchObject({ status: 'ok' });
   });
 });

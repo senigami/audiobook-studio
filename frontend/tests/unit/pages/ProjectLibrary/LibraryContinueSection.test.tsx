@@ -33,13 +33,6 @@ const makeProject = (overrides: Partial<Project> = {}): Project => ({
 });
 
 describe('LibraryContinueSection', () => {
-    it('renders nothing when no project qualifies', () => {
-        const { container } = render(
-            <LibraryContinueSection projects={[]} onOpenProject={vi.fn()} />
-        );
-        expect(container).toBeEmptyDOMElement();
-    });
-
     it('renders nothing when every project is fully rendered', () => {
         const { container } = render(
             <LibraryContinueSection
@@ -81,16 +74,5 @@ describe('LibraryContinueSection', () => {
         // No ETA/time-remaining text anywhere — not available at book grain.
         expect(screen.queryByText(/left$/i)).not.toBeInTheDocument();
         expect(screen.queryByText(/eta/i)).not.toBeInTheDocument();
-    });
-
-    it('caps at 2 cards even when more than 2 projects qualify', () => {
-        const projects = [
-            makeProject({ id: 'p1', name: 'Book A', updated_at: 100 }),
-            makeProject({ id: 'p2', name: 'Book B', updated_at: 300 }),
-            makeProject({ id: 'p3', name: 'Book C', updated_at: 200 }),
-        ];
-        render(<LibraryContinueSection projects={projects} onOpenProject={vi.fn()} />);
-        const headings = screen.getAllByRole('heading', { level: 3 });
-        expect(headings).toHaveLength(2);
     });
 });

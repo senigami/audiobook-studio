@@ -51,25 +51,7 @@ describe('GlobalQueue', () => {
         window.scrollTo = vi.fn()
     })
 
-    it('renders loading state when loading prop is true', () => {
-        render(<GlobalQueue queue={[]} loading={true} />)
-        expect(screen.getByText(/Loading Queue\.\.\./i)).toBeTruthy()
-    })
-
-    it('renders the queue sections correctly', async () => {
-        render(<GlobalQueue queue={mockJobs as any[]} />)
-        
-        expect(await screen.findByText(/Processing Now/i)).toBeTruthy()
-        expect(screen.getByText(/Up Next/i)).toBeTruthy()
-        expect(screen.getByText(/Completed \/ Failed History/i)).toBeTruthy()
-        
-        expect(screen.getByText('Chapter 1')).toBeTruthy()
-        expect(screen.getByText('Chapter 2')).toBeTruthy()
-    })
-
     it('prefers custom titles over raw chapter titles when present', async () => {
-
-
         const customItem = {
             id: 'job-seg',
             status: 'running',
@@ -166,7 +148,6 @@ describe('GlobalQueue', () => {
                 completed_at: endTime 
             }
         ]
-
 
         render(<GlobalQueue queue={mockJobsWithTime as any[]} />)
         

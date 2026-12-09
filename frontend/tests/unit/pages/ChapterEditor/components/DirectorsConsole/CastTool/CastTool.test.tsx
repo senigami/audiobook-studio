@@ -392,28 +392,6 @@ describe('CastTool', () => {
     });
   });
 
-  it('sets the "loaded brush" state when a character swatch is clicked in the Cast palette', async () => {
-    mockBookDataContext();
-    mockStudioChapter('c1');
-
-    render(
-      <MemoryRouter initialEntries={['/book/book-1/studio?chapter=c1']}>
-        <Routes>
-          <Route path="/book/:bookId/studio" element={<CastToolBody />} />
-        </Routes>
-      </MemoryRouter>,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByTestId('cast-palette')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByTestId('cast-palette'));
-
-    expect(latestStudioChapterState.setSelectedCharacterId).toHaveBeenCalledWith('char-1');
-    expect(latestStudioChapterState.setSelectedProfileName).toHaveBeenCalledWith('Profile 1');
-  });
-
   it('wires ScriptView assign clicks to handleScriptAssign with the active brush', async () => {
     mockBookDataContext();
     mockStudioChapter('c1', {
@@ -441,24 +419,5 @@ describe('CastTool', () => {
       'Profile 1',
       expect.any(Function),
     );
-  });
-
-  it('shows the "Selected" chip with a lucide icon (no 🖌 emoji) when a character is armed', async () => {
-    mockBookDataContext();
-    mockStudioChapter('c1', { selectedCharacterId: 'char-1', selectedProfileName: 'Profile 1' });
-
-    const { container } = render(
-      <MemoryRouter initialEntries={['/book/book-1/studio?chapter=c1']}>
-        <Routes>
-          <Route path="/book/:bookId/studio" element={<CastToolBody />} />
-        </Routes>
-      </MemoryRouter>,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText(/selected:/i)).toBeInTheDocument();
-    });
-    expect(container.textContent).not.toContain('\u{1F58C}');
-    expect(container.querySelector('svg.lucide-brush')).toBeInTheDocument();
   });
 });

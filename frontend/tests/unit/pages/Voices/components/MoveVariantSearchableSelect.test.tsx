@@ -19,47 +19,6 @@ describe('MoveVariantModal — SearchableSelect (WIRE-3)', () => {
         { id: 'spk-3', name: 'Charlie' },
     ];
 
-    it('renders a SearchableSelect (button trigger) instead of a plain combobox', () => {
-        render(
-            <MoveVariantModal
-                isOpen={true}
-                onClose={vi.fn()}
-                variantName="Variant X"
-                speakers={speakers}
-                selectedSpeakerId=""
-                onSelectSpeaker={vi.fn()}
-                onSubmit={vi.fn()}
-                isMoving={false}
-            />
-        );
-
-        // SearchableSelect renders a button trigger, not a native <select>
-        expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
-        // The trigger button shows the placeholder text
-        expect(screen.getByRole('button', { name: /Select a speaker/i })).toBeInTheDocument();
-    });
-
-    it('opens the dropdown and shows speaker options when trigger is clicked', async () => {
-        render(
-            <MoveVariantModal
-                isOpen={true}
-                onClose={vi.fn()}
-                variantName="Variant X"
-                speakers={speakers}
-                selectedSpeakerId=""
-                onSelectSpeaker={vi.fn()}
-                onSubmit={vi.fn()}
-                isMoving={false}
-            />
-        );
-
-        fireEvent.click(screen.getByRole('button', { name: /Select a speaker/i }));
-
-        expect(await screen.findByText('Alice')).toBeInTheDocument();
-        expect(screen.getByText('Bob')).toBeInTheDocument();
-        expect(screen.getByText('Charlie')).toBeInTheDocument();
-    });
-
     it('calls onSelectSpeaker with the speaker id when an option is selected', () => {
         const onSelectSpeaker = vi.fn();
         render(

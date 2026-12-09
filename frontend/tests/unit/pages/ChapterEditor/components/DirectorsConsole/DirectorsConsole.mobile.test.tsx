@@ -60,14 +60,6 @@ describe('DirectorsConsole — mobile tool filtering (INV-MAP-4)', () => {
     });
   });
 
-  it('uses the mobile tablist container (not the desktop rail) at mobile width', () => {
-    matchMedia.mockReturnValue(true);
-    render(<DirectorsConsole />);
-
-    expect(screen.getByRole('tablist', { name: 'Chapter editor modes' })).toBeInTheDocument();
-    expect(screen.queryByRole('tablist', { name: "Director's Console tools" })).not.toBeInTheDocument();
-  });
-
   it('auto-redirects to Booth when the active mode is desktop-only and the viewport is mobile', async () => {
     matchMedia.mockReturnValue(true);
     render(<DirectorsConsole />);

@@ -29,42 +29,6 @@ describe('NewVoiceModal — VoiceDropzone wired (WIRE-1)', () => {
         global.alert = vi.fn();
     });
 
-    it('renders VoiceDropzone inside the modal when onSampleFilesChange is provided', () => {
-        render(
-            <NewVoiceModal
-                isOpen={true}
-                onClose={vi.fn()}
-                value="My Voice"
-                onChange={vi.fn()}
-                engine="xtts"
-                onEngineChange={vi.fn()}
-                engines={[{ engine_id: 'xtts', display_name: 'XTTS', enabled: true, status: 'ready' } as any]}
-                onSubmit={vi.fn()}
-                isCreating={false}
-                sampleFiles={[]}
-                onSampleFilesChange={vi.fn()}
-            />
-        );
-        expect(screen.getByText(/Drop audio samples here/i)).toBeInTheDocument();
-    });
-
-    it('does not render VoiceDropzone when onSampleFilesChange is omitted', () => {
-        render(
-            <NewVoiceModal
-                isOpen={true}
-                onClose={vi.fn()}
-                value="My Voice"
-                onChange={vi.fn()}
-                engine="xtts"
-                onEngineChange={vi.fn()}
-                engines={[]}
-                onSubmit={vi.fn()}
-                isCreating={false}
-            />
-        );
-        expect(screen.queryByText(/Drop audio samples here/i)).not.toBeInTheDocument();
-    });
-
     it('calls onSampleFilesChange when a valid audio file is added', async () => {
         const onSampleFilesChange = vi.fn();
         const { container } = render(

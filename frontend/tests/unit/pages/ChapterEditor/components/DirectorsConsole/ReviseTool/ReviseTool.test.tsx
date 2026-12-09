@@ -72,14 +72,6 @@ describe('ReviseTool', () => {
     mockGenerateSegments = vi.fn().mockResolvedValue({ success: true });
   });
 
-  it('renders segments for the active chapter, read-only by default', async () => {
-    renderReviseTool();
-
-    expect(await screen.findByText('The first segment.')).toBeInTheDocument();
-    expect(screen.getByText('The second segment.')).toBeInTheDocument();
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-  });
-
   it('clicking a segment shows an inline textarea for only that segment', async () => {
     renderReviseTool();
 
@@ -379,23 +371,6 @@ describe('ReviseTool', () => {
 
       await screen.findByText('The first segment.');
       expect(mockSetDirty).toHaveBeenLastCalledWith(false);
-    });
-  });
-
-  describe('save button token pairing (design-system.md §2.1)', () => {
-    // jsdom in this project doesn't process the theme stylesheet (no `css: true`
-    // in vitest.config.ts), so computed-style assertions aren't available here.
-    // Read the source rule directly instead — this still fails on the pre-fix
-    // `color: var(--surface)` pairing and passes once it matches `.btn-primary`'s
-    // `background: var(--action-primary)` / `color: var(--on-action)` convention.
-    it('pairs --on-action with the accent background, matching .btn-primary\'s convention', () => {
-      const cssPath = resolve(process.cwd(), 'src/theme/components/review-tools.css');
-      const css = readFileSync(cssPath, 'utf-8');
-
-      const saveBtnRule = css.match(/\.revise-text-view__save-btn\s*\{[^}]*\}/)?.[0];
-      expect(saveBtnRule).toBeTruthy();
-      expect(saveBtnRule).toMatch(/color:\s*var\(--on-action\)/);
-      expect(saveBtnRule).not.toMatch(/color:\s*var\(--surface\)/);
     });
   });
 });

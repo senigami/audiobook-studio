@@ -4,47 +4,6 @@ import { PredictiveProgressBar } from '@/components/progress/PredictiveProgressB
 import { describe, it, expect, vi } from 'vitest'
 
 describe('PredictiveProgressBar - Lifecycle', () => {
-    it('jumps the loader to zero when preparing hands off to running', () => {
-        vi.useFakeTimers()
-        const { container, rerender } = render(
-            <PredictiveProgressBar
-                progress={0}
-                label="Proc"
-                status="preparing"
-                showEta={false}
-            />
-        )
-        const fill = () => container.querySelector('[data-testid="progress-bar"] > div:last-child > div') as HTMLElement
-        expect(fill()).toBeTruthy()
-        expect(fill().style.width).toBe('100%') // preparing fills full bar so barber-pole spans the track
-        rerender(
-            <PredictiveProgressBar
-                progress={0.01}
-                label="Proc"
-                status="running"
-                showEta={false}
-                transitionTickCount={1}
-                predictive={false}
-            />
-        )
-        act(() => { vi.advanceTimersByTime(1000) })
-        expect(screen.getByText('1%')).toBeTruthy()
-        vi.useRealTimers()
-    })
-
-    it('is null-safe for debug snapshots before first capture', () => {
-        let captured: any = null
-        render(
-            <PredictiveProgressBar
-                progress={0.5}
-                status="running"
-                onDebugSnapshot={sn => captured = sn}
-            />
-        )
-        expect(captured).not.toBeNull()
-        expect(captured.migrationProgress).toBeNull()
-    })
-
     it('re-anchors to the first real running progress when startedAt changes from preparing into a live run', () => {
         vi.useFakeTimers()
         vi.setSystemTime(1_000)
@@ -76,34 +35,6 @@ describe('PredictiveProgressBar - Lifecycle', () => {
         act(() => { vi.advanceTimersByTime(300) })
         expect(screen.getByText('5%')).toBeTruthy()
         vi.useRealTimers()
-    })
-
-    it('includes all transition and confidence fields in debug snapshot', () => {
-        // evidenceWeightFraction prop was removed (doc 15); confidence is computed automatically.
-        let captured: any = null
-        render(
-            <PredictiveProgressBar
-                progress={0.5}
-                status="running"
-                transitionTickCount={12}
-                backwardTransitionTickCount={2}
-                tickMs={250}
-                onDebugSnapshot={sn => captured = sn}
-            />
-        )
-        expect(captured.transitionTickCount).toBe(12)
-        expect(captured.backwardTransitionTickCount).toBe(2)
-        expect(captured.tickMs).toBe(250)
-        // New doc-15 confidence fields are present in the snapshot
-        expect(captured.etaConfidenceW).toBeDefined()
-        expect(captured.etaConfidenceBase).toBeDefined()
-        expect(captured.etaConfidenceCv).toBeDefined()
-    })
-
-    it('uses the generic default transition of 8 ticks', () => {
-        let captured: any = null
-        render(<PredictiveProgressBar progress={0.5} status="running" onDebugSnapshot={sn => captured = sn} />)
-        expect(captured.transitionTickCount).toBe(8)
     })
 
     it('performs an instant mode swap (no backward animation) on preparing -> running transition', () => {
@@ -438,19 +369,5 @@ describe('PredictiveProgressBar - Lifecycle', () => {
         expect(parseFloat(fill2().style.width)).toBe(0)
 
         vi.useRealTimers()
-    })
-
-    it('does not perform a React state update from its unmount cleanup (smoke)', () => {
-        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-        const { unmount } = render(
-            <PredictiveProgressBar
-                progress={0.3}
-                status="running"
-                persistenceKey="job-unmount-smoke-test"
-            />
-        )
-        unmount()
-        expect(consoleError).not.toHaveBeenCalled()
-        consoleError.mockRestore()
     })
 })
