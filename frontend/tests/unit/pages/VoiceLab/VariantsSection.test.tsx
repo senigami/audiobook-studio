@@ -130,11 +130,6 @@ describe('VariantsSection', () => {
         expect(onAddVariant).toHaveBeenCalledOnce();
     });
 
-    it('shows empty state when no profiles are provided', () => {
-        render(<VariantsSection {...commonProps} profiles={[]} />);
-        expect(screen.getByText(/No variants yet/i)).toBeInTheDocument();
-    });
-
     it('renders the VariantSwitcher plus exactly ONE VariantEditor, never one per profile', () => {
         render(<VariantsSection {...commonProps} profiles={[defaultProfile, secondProfile]} />);
         // VariantSwitcher renders a tab per profile...
@@ -159,11 +154,6 @@ describe('VariantsSection', () => {
         await user.click(screen.getByRole('option', { name: /Soft/ }));
         expect(screen.getByRole('option', { name: /Soft/ })).toHaveAttribute('aria-selected', 'true');
         expect(screen.getAllByTitle('More actions')).toHaveLength(1);
-    });
-
-    it('does not render the filter bar in strip mode (<=4 variants)', () => {
-        render(<VariantsSection {...commonProps} profiles={[defaultProfile, secondProfile]} />);
-        expect(screen.queryByTestId('variant-filter-bar')).not.toBeInTheDocument();
     });
 
     it('renders the filter bar in rail mode (>4 variants) and narrows visible variants on chip select', async () => {

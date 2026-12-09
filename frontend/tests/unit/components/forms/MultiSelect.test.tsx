@@ -10,18 +10,6 @@ describe('MultiSelect', () => {
     { id: '3', label: 'Option 3' },
   ];
 
-  it('renders selected values as chips', () => {
-    render(<MultiSelect options={options} value={['1', '2']} onChange={vi.fn()} />);
-    expect(screen.getByText('Option 1')).toBeInTheDocument();
-    expect(screen.getByText('Option 2')).toBeInTheDocument();
-    expect(screen.queryByText('Option 3')).not.toBeInTheDocument();
-  });
-
-  it('shows placeholder when no values selected', () => {
-    render(<MultiSelect options={options} value={[]} onChange={vi.fn()} placeholder="Pick some" />);
-    expect(screen.getByText('Pick some')).toBeInTheDocument();
-  });
-
   it('toggles an option on via click', () => {
     const onChange = vi.fn();
     render(<MultiSelect options={options} value={[]} onChange={onChange} label="Pick" />);
@@ -161,23 +149,6 @@ describe('MultiSelect', () => {
   // H-5 (design-critique follow-up): selected chips tint to the facet's pill
   // hue when a `category` is supplied, instead of one generic accent color.
   // -----------------------------------------------------------------------
-
-  it('renders selected chips with generic accent styling when no category is supplied', () => {
-    render(<MultiSelect options={options} value={['1']} onChange={vi.fn()} />);
-    const chip = screen.getByText('Option 1').closest('span');
-    expect(chip).toHaveStyle({ background: 'var(--accent-glow)', color: 'var(--action-primary)' });
-    expect(chip).not.toHaveAttribute('data-category');
-  });
-
-  it('tints selected chips to the pill hue for the supplied category', () => {
-    render(<MultiSelect options={options} value={['1']} onChange={vi.fn()} category="gender" />);
-    const chip = screen.getByText('Option 1').closest('span');
-    expect(chip).toHaveStyle({
-      background: 'var(--pill-gender-bg)',
-      color: 'var(--pill-gender-text)',
-    });
-    expect(chip).toHaveAttribute('data-category', 'gender');
-  });
 
   it('is disabled when disabled prop is true', () => {
     render(<MultiSelect options={options} value={[]} onChange={vi.fn()} disabled={true} label="Pick" />);

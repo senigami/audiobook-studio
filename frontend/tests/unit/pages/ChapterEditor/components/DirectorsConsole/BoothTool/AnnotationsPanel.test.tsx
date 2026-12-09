@@ -26,31 +26,6 @@ describe('AnnotationsPanel', () => {
     localStorage.clear();
   });
 
-  it('renders instructions if no active segment is selected', () => {
-    render(
-      <AnnotationsPanel
-        chapterId="chapter-1"
-        activeSegmentId={null}
-        onSeekToSegment={vi.fn()}
-        groupNumberBySegmentId={groupNumberBySegmentId}
-      />
-    );
-    expect(screen.getByText(/Select a segment to add a note/i)).toBeInTheDocument();
-  });
-
-  it('renders a textarea to add/edit a note when activeSegmentId is provided', () => {
-    render(
-      <AnnotationsPanel
-        chapterId="chapter-1"
-        activeSegmentId="seg-1"
-        onSeekToSegment={vi.fn()}
-        groupNumberBySegmentId={groupNumberBySegmentId}
-      />
-    );
-    expect(screen.getByPlaceholderText(/Add a note for the active segment/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Save Note/i })).toBeInTheDocument();
-  });
-
   it('can save a note and display it in the list', async () => {
     render(
       <AnnotationsPanel

@@ -1,10 +1,10 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.9.0
+spec_version: 1.10.3
 status: active
 created: 2026-06-13
-updated: 2026-06-27
+updated: 2026-12-09
 sources:
   - frontend/src/app/App.tsx
   - frontend/src/app/layout/AppShell.tsx
@@ -35,6 +35,10 @@ sources:
 | 1.7.0   | 2026-06-27 | **Director's Console + three-view Studio (mock-validated, persona panel).** §3.2 Studio: three-panel layout (rail · text · right-hand Director's Console); console is the RIGHT column hosting mode tools + the active mode's contextual palette (Cast palette is one such panel) — read→act in reading order ([ADR-0014](../decisions/ADR-0014-directors-console-layout.md)). View model corrected from "one ScriptView, two modes (book/script)" to **three views** — Book (prose, primary) / Screenplay (Hollywood: centered names+parentheticals, dialogue full-width at indent) / Stage (BBC stage-play: `CHARACTER:` + variation label beneath, dialogue column) — still one editor surface. Added attribution-encoding cross-ref to design-system.md §9.6 (color=identity-only; variation=text; collision=⚠ flag — [ADR-0015](../decisions/ADR-0015-attribution-color-is-identity.md)). §2.4 rail: collapse control MUST be a real `button` with `aria-expanded`/`aria-controls`, ≥24px target, exactly one (no duplicate), distinct from the drag-resize handle; contextual chapter list = `StatusOrb` + abbreviated `Ch N` (full title in tooltip + breadcrumb dropdown). |
 | 1.8.0   | 2026-06-27 | **Rail collapse handle visual form (pill, not circle-in-bar).** §2.4: collapse control visual shape specified as a **thin vertical pill** — 14px wide × 44px tall, `border-radius` = half-width (7px) for fully-rounded sides — centered at the rail's vertical midpoint. The button hit target spans the full rail height at ≥24px wide (WCAG 2.5.8); only the pill element lights up on hover (background + border-color transition). There is no collapse chevron in the bottom row; the trailing-edge pill is the sole collapse affordance. Pill is designed to double as a drag-resize handle affordance in a future phase — keep the two controls visually consistent (see §2.4 drag-resize paragraph). |
 | 1.9.0   | 2026-06-27 | **Director's Console Cast mode sub-tools (mock-validated).** §3.2 Studio: documented the four Cast sub-tools (Select/Voice/Stage/Cue + S/V/G/C shortcuts), brush-size scope model (paragraph brush outlines/paints all same-`para` blocks), floating painting indicator (position:fixed, upper-right of text area), stage direction interaction (Voice tool converts stage→speech; Select inspector shows textarea + assign-speaker chips), and the Performance Cue three-axis model: Delivery (Whisper/Normal/Loud = pitch, volume-only), Speed (Slow/Normal/Fast = rate, pacing-only), and Emotion (24-item dropdown) as **independent axes** combined into `[Delivery · Speed · Emotion]` label format. |
+| 1.10.0  | 2026-12-09 | **Chapter switching.** The route `/book/:bookId/chapter/:chapterId` is the single source for the active chapter: Cast prev/next MUST navigate the route (as the workspace header does), not rewrite only `?chapter=`. On a chapter change the editor MUST reset its title/text drafts and last-loaded server values, drop any load for a chapter that is no longer active, and record the saved values as last-loaded after a successful save, so one chapter's edits are never judged unsaved edits of another or written into it. |
+| 1.10.1  | 2026-12-09 | Section 3.4 extended to saves, delayed segment refreshes and same-chapter loads that straddle a save; Cast prev/next keeps the query string with `chapter` set to the new chapter. |
+| 1.10.2  | 2026-12-09 | Section 3.4: in-flight work is matched to a chapter visit (counter bumped on every chapter change), not a chapter id; a same-chapter load overtaken by a save is run again once. |
+| 1.10.3  | 2026-12-09 | Section 3.4: the visit is bound to each function when it is created for a render, so a load, save or other write kept from an earlier visit changes nothing; the delayed queue sync is cancelled on a chapter change. |
 
 ---
 
@@ -259,6 +263,13 @@ The stage tab set is fixed by the pipeline and MUST remain in this order:
 5. Publish
 
 When a stage tab is activated, the selection MUST be persisted per book so the next visit returns to the last chosen stage.
+
+---
+
+### 3.4 Chapter switching
+
+- The chapter route is the single source for the active chapter. Any in-workspace prev/next (header or Cast tool) navigates `/book/:bookId/chapter/:chapterId`; `?chapter=` is derived from it.
+- On a chapter change the editor MUST clear its title/text drafts and the last-loaded server values before the new chapter loads, and MUST cancel pending delayed refreshes. It MUST drop the result of any load, save or delayed refresh started in an earlier visit of the chapter, however it is called later, including from a function kept from that visit (the visit is bound when the function is created for a render; a counter bumped on every chapter change; leaving a chapter and returning is a new visit, so matching by chapter id alone is not enough). After a successful save it MUST record the saved title/text as the last-loaded server values, and a same-chapter load that started before that save MUST NOT apply its older server values and MUST be run again once.
 
 ---
 

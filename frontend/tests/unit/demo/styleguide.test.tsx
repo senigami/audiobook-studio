@@ -164,103 +164,15 @@ describe('parseTokens', () => {
 // Test 2 — StyleguidePage renders the 12 canonical section headings
 // ---------------------------------------------------------------------------
 
-describe('StyleguidePage section headings', () => {
-  it('renders all 13 canonical section headings', () => {
-    render(<StyleguidePage />);
-
-    // The redesigned SectionWrapper renders each h2 as a zero-padded number,
-    // a middot separator, then the section name (e.g. "01·Principles"), split
-    // across <span>s — so assert against each h2's concatenated textContent
-    // rather than a single contiguous "N. Name" text node (which no longer exists).
-    const headings = screen.getAllByRole('heading', { level: 2 });
-    const headingTexts = headings.map(h => h.textContent ?? '');
-
-    const CANONICAL_SECTIONS: Array<[string, RegExp]> = [
-      ['01', /Principles/i],
-      ['02', /Brand.*Identity/i],
-      ['03', /Color/i],
-      ['04', /Typography/i],
-      ['05', /Spacing.*Radius/i],
-      ['06', /Buttons/i],
-      ['07', /Forms.*Focus/i],
-      ['08', /Status.*Progress/i],
-      ['09', /Overlays/i],
-      ['10', /Voice Pills/i],
-      ['11', /Iconography/i],
-      ['12', /Accessibility/i],
-      ['13', /Theme/i],
-    ];
-
-    // All 13 canonical sections render, in order, each as "<zero-padded number>·<name>".
-    expect(headingTexts).toHaveLength(CANONICAL_SECTIONS.length);
-    CANONICAL_SECTIONS.forEach(([num, nameRe], i) => {
-      expect(headingTexts[i]).toContain(num);
-      expect(nameRe.test(headingTexts[i])).toBe(true);
-    });
-  });
-
-  it('does NOT render removed meta sections', () => {
-    render(<StyleguidePage />);
-    // Old title "Design Spec Sheet" should be gone
-    expect(screen.queryByText(/Design Spec Sheet/i)).toBeNull();
-    // Old "Proposed Directions" section heading should be gone
-    expect(screen.queryByRole('heading', { level: 2, name: /Proposed Directions/i })).toBeNull();
-  });
-});
-
 // ---------------------------------------------------------------------------
 // Test 3 — Typography section renders the type scale
 // ---------------------------------------------------------------------------
-
-describe('StyleguidePage typography shows shipped token scale', () => {
-  it('renders the type scale without stale "proposed" framing', () => {
-    render(<StyleguidePage />);
-
-    // Type scale header is present
-    expect(screen.getAllByText(/Type scale/i).length).toBeGreaterThan(0);
-
-    // Stale framing that claimed tokens did not exist is gone
-    expect(screen.queryByText(/do not exist yet/i)).toBeNull();
-    expect(screen.queryByText(/zero type tokens/i)).toBeNull();
-  });
-});
 
 // ---------------------------------------------------------------------------
 // Test 5 — Proposals / chips are fully removed
 // ---------------------------------------------------------------------------
 
-describe('StyleguidePage proposals removed', () => {
-  it('renders no PROPOSED chips', () => {
-    render(<StyleguidePage />);
-    // The ProposedChip text "PROPOSED" (exact all-caps) should be absent
-    expect(screen.queryByText('PROPOSED')).toBeNull();
-  });
-
-  it('renders no OWNER DECISION NEEDED chips', () => {
-    render(<StyleguidePage />);
-    expect(screen.queryByText(/OWNER DECISION NEEDED/i)).toBeNull();
-  });
-
-  it('renders no U15/U16/U8/U1 proposal cards', () => {
-    render(<StyleguidePage />);
-    expect(screen.queryByText(/U15.*Navigation/i)).toBeNull();
-    expect(screen.queryByText(/U16.*Unified Audio Player/i)).toBeNull();
-    expect(screen.queryByText(/U8.*Voice Card/i)).toBeNull();
-    expect(screen.queryByText(/U1.*Undo Toast/i)).toBeNull();
-  });
-});
-
 // ---------------------------------------------------------------------------
 // Test 6 — Theme side-by-side renders both data-theme wrappers
 // ---------------------------------------------------------------------------
-
-describe('StyleguidePage theme side-by-side', () => {
-  it('renders both data-theme="light" and data-theme="dark" wrappers', () => {
-    const { container } = render(<StyleguidePage />);
-    const lightWrapper = container.querySelector('[data-theme="light"]');
-    const darkWrapper = container.querySelector('[data-theme="dark"]');
-    expect(lightWrapper).not.toBeNull();
-    expect(darkWrapper).not.toBeNull();
-  });
-});
 

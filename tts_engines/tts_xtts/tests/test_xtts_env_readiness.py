@@ -154,6 +154,31 @@ def test_env_ready_true_finds_marker_despite_stale_python_version_dir(implementa
     assert msg == "OK"
 
 
+def test_env_dir_falls_back_to_tts_env_dir(monkeypatch, tmp_path):
+    """The launchers resolve XTTS_ENV_DIR, then TTS_ENV_DIR; the plugin must
+    look in the same place or it reports needs_setup for an env run.sh built."""
+    monkeypatch.delenv("XTTS_ENV_DIR", raising=False)
+    monkeypatch.delenv("XTTS_ENV_PYTHON", raising=False)
+    monkeypatch.setenv("TTS_ENV_DIR", str(tmp_path / "launcher-env"))
+    module_name = "tts_engines.tts_xtts.plugin.core.implementation"
+    original_module = sys.modules.pop(module_name, None)
+    parent = importlib.import_module("tts_engines.tts_xtts.plugin.core")
+    original_attr = getattr(parent, "implementation", None)
+    try:
+        impl = importlib.import_module(module_name)
+        assert impl.XTTS_ENV_DIR == tmp_path / "launcher-env"
+        monkeypatch.setenv("XTTS_ENV_DIR", str(tmp_path / "explicit-env"))
+        sys.modules.pop(module_name, None)
+        impl = importlib.import_module(module_name)
+        assert impl.XTTS_ENV_DIR == tmp_path / "explicit-env"
+    finally:
+        sys.modules.pop(module_name, None)
+        if original_module is not None:
+            sys.modules[module_name] = original_module
+        if original_attr is not None:
+            parent.implementation = original_attr
+
+
 def test_teardown_restores_original_module_identity():
     """The ``implementation_module`` fixture (used by every other test in
     this file, all of which run before this one) pops the real module from

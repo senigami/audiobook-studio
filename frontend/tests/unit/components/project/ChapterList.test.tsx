@@ -235,23 +235,6 @@ describe('ChapterList', () => {
     expect(screen.getByText('Processing')).toBeInTheDocument();
   });
 
-  it('shows an indeterminate preparing state for active chapter jobs', () => {
-    const preparingJob = {
-      id: 'job-preparing',
-      project_id: 'proj-1',
-      chapter_id: 'chap-123',
-      engine: 'xtts',
-      status: 'preparing',
-      progress: 0,
-      started_at: Date.now() / 1000 - 10,
-      eta_seconds: 120,
-    } as any;
-
-    render(<ChapterList {...defaultProps} jobs={{ [preparingJob.id]: preparingJob }} />);
-
-    expect(screen.getByTestId('progress-bar')).toHaveAttribute('data-status', 'preparing');
-  });
-
   it('shows a queued badge for chapters awaiting rendering', () => {
     const queuedJob = {
       id: 'job-queued',

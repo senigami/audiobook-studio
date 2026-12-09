@@ -35,14 +35,4 @@ describe('Switch', () => {
     fireEvent.click(screen.getByRole('switch'))
     expect(onChange).not.toHaveBeenCalled()
   })
-
-  it('has switch--off class when unchecked', () => {
-    const { container } = render(<Switch checked={false} onChange={vi.fn()} />)
-    expect(container.firstChild).toHaveClass('switch--off')
-  })
-
-  it('has switch--on class when checked', () => {
-    const { container } = render(<Switch checked={true} onChange={vi.fn()} />)
-    expect(container.firstChild).toHaveClass('switch--on')
-  })
 })

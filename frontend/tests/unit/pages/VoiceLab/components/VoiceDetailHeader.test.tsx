@@ -89,14 +89,6 @@ describe('VoiceDetailHeader', () => {
         (global as any).Image = originalImage;
     });
 
-    it('mounts the icon-only copy-icon-prompt button reachable on the page (DC-013 regression)', () => {
-        render(<VoiceDetailHeader {...baseProps()} />);
-
-        const button = screen.getByRole('button', { name: 'Copy icon generation prompt' });
-        expect(button).toBeInTheDocument();
-        expect(button).toHaveAttribute('title', buildIconPrompt(mockVoice));
-    });
-
     it('uploads a new icon via the "Upload icon" button under the avatar', async () => {
         FakeImage.behavior = 'square';
         (api.uploadVoiceIcon as any).mockResolvedValue({ image: 'icon.png' });

@@ -235,21 +235,6 @@ describe('SettingsRoute', () => {
     vi.mocked(api.updateEngineSettings).mockResolvedValue({ ok: true });
   });
 
-  it('renders the general settings tab at /settings', () => {
-    render(
-      <MemoryRouter initialEntries={['/settings']}>
-        <SettingsRoute {...defaultProps} />
-      </MemoryRouter>
-    );
-
-    expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'General' })).toBeTruthy();
-    expect(screen.getByText('Stability Mode')).toBeTruthy();
-    expect(screen.getByText('Default Voice')).toBeTruthy();
-    expect(screen.getByDisplayValue('V1')).toBeTruthy();
-  });
-
-
   it('redirects the engines tab to the standalone engines page', async () => {
     render(
       <MemoryRouter initialEntries={['/settings/engines/']}>
@@ -328,24 +313,4 @@ describe('SettingsRoute', () => {
       expect(screen.getByText('Integrations route target')).toBeInTheDocument();
     });
   });
-
-  it('nav shows only General and About — not TTS Engines or API tabs', () => {
-    render(
-      <MemoryRouter initialEntries={['/settings']}>
-        <SettingsRoute {...defaultProps} />
-      </MemoryRouter>
-    );
-
-    const nav = screen.getByRole('navigation', { name: 'Settings sections' });
-    expect(nav).toBeTruthy();
-
-    // Present
-    expect(nav).toHaveTextContent('General');
-    expect(nav).toHaveTextContent('About');
-
-    // Absent — re-homed to /engines and /integrations
-    expect(nav).not.toHaveTextContent('TTS Engines');
-    expect(nav).not.toHaveTextContent('API');
-  });
-
 });

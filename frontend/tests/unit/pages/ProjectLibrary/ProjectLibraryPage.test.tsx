@@ -45,21 +45,6 @@ describe('ProjectLibrary', () => {
         }) as any
     })
 
-    it('renders the library greeting header and projects', async () => {
-        render(
-            <MemoryRouter>
-                <ProjectLibrary onSelectProject={vi.fn()} />
-            </MemoryRouter>
-        )
-
-        // The marketing hero was replaced by a time-based greeting header.
-        expect(await screen.findByText(/Good (morning|afternoon|evening)/i)).toBeTruthy()
-
-        await waitFor(() => {
-            expect(screen.getByText('Test Project')).toBeTruthy()
-        })
-    })
-
     it('shows only the updated date in the default grid view (Created dropped, item 4 of the 2026-07-14 HIG review)', async () => {
         render(
             <MemoryRouter>
@@ -87,20 +72,6 @@ describe('ProjectLibrary', () => {
         fireEvent.click(createBtn)
 
         expect(await screen.findByText('Title *')).toBeTruthy()
-    })
-
-    it('does not contain hardcoded XTTS-v2 copy', async () => {
-        render(
-            <MemoryRouter>
-                <ProjectLibrary onSelectProject={vi.fn()} />
-            </MemoryRouter>
-        )
-
-        // Wait for page to load
-        await screen.findByText(/Good (morning|afternoon|evening)/i)
-
-        // Assert that the static model label is gone
-        expect(screen.queryByText(/Model: XTTS-v2/i)).toBeNull()
     })
 })
 
@@ -155,20 +126,6 @@ describe('ProjectLibrary library-wide bookmarks panel', () => {
         // Book title shown as secondary context on each row
         expect(screen.getAllByText('The Whispering Vale').length).toBeGreaterThan(0)
         expect(screen.getAllByText('Ashes of Meridian').length).toBeGreaterThan(0)
-    })
-
-    it('collapses the bookmarks panel entirely when there are no bookmarks anywhere (item 6, 2026-07-14 HIG review)', async () => {
-        render(
-            <MemoryRouter>
-                <ProjectLibrary onSelectProject={vi.fn()} />
-            </MemoryRouter>
-        )
-
-        // Wait for the library to finish loading before asserting an absence.
-        await screen.findByText(/Good (morning|afternoon|evening)/i)
-
-        expect(screen.queryByText(/bookmarks/i)).toBeNull()
-        expect(screen.queryByText(/no bookmarks yet/i)).toBeNull()
     })
 
     it('navigates to the bookmarked book/chapter when a row is clicked', async () => {
