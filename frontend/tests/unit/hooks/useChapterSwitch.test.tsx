@@ -26,8 +26,8 @@ const chapterFixture = (id: string, title: string, text = `${id} body`) => ({
 // wires them; only the API boundary is mocked.
 const useEditor = ({ chapterId }: { chapterId: string }) => {
   const state = useChapterEditorState(chapterId);
-  const { loadChapter, markLoadedValues } = useChapterLoader(state, chapterId, 'proj-1', []);
-  const { handleSave } = useChapterPersistence(state, chapterId, loadChapter, markLoadedValues);
+  const { loadChapter, visitRef, markLoadedValues } = useChapterLoader(state, chapterId, 'proj-1', []);
+  const { handleSave } = useChapterPersistence(state, chapterId, loadChapter, visitRef, markLoadedValues);
   return { state, loadChapter, handleSave };
 };
 
@@ -131,6 +131,7 @@ describe('chapter editor chapter switching', () => {
 
     let resolveStaleLoad: (value: unknown) => void = () => {};
     (api.fetchChapter as any).mockImplementationOnce(() => new Promise((resolve) => { resolveStaleLoad = resolve; }));
+    (api.fetchChapter as any).mockResolvedValueOnce(chapterFixture('A', 'Prologue'));
     let loadPromise: Promise<void> = Promise.resolve();
     act(() => { loadPromise = result.current.loadChapter('completion-refresh'); });
 
@@ -167,6 +168,109 @@ describe('chapter editor chapter switching', () => {
       expect(result.current.chapter?.id).toBe('B');
       expect(result.current.segments).toEqual([{ id: 'B-seg', audio_status: 'done' }]);
       expect(result.current.scriptViewData).toEqual({ chapter: 'B' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps chapter A\'s saved title and text when a save started before A -> B -> A lands after returning to A', async () => {
+    (api.fetchChapter as any).mockImplementation(async (id: string) => (
+      id === 'A' ? chapterFixture('A', 'Ch 1') : chapterFixture('B', 'Ch 2')
+    ));
+    let resolveSave: () => void = () => {};
+    (api.updateChapter as any).mockImplementationOnce((id: string, body: any) => new Promise((resolve) => {
+      resolveSave = () => resolve({ chapter: chapterFixture(id, body.title, body.text_content) });
+    }));
+
+    const { result, rerender } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    await waitFor(() => expect(result.current.state.title).toBe('Ch 1'));
+
+    act(() => { result.current.state.setTitle('Prologue'); });
+    let savePromise: Promise<boolean> = Promise.resolve(true);
+    act(() => { savePromise = result.current.handleSave('Prologue', 'A body'); });
+
+    rerender({ chapterId: 'B' });
+    await waitFor(() => expect(result.current.state.chapter?.id).toBe('B'));
+
+    let releaseLoadOfA: () => void = () => {};
+    (api.fetchChapter as any).mockImplementationOnce(() => new Promise((resolve) => {
+      releaseLoadOfA = () => resolve(chapterFixture('A', 'Prologue'));
+    }));
+    rerender({ chapterId: 'A' });
+
+    await act(async () => { resolveSave(); await savePromise; });
+    await act(async () => { releaseLoadOfA(); });
+    await waitFor(() => expect(result.current.state.loading).toBe(false));
+
+    expect(result.current.state.title).toBe('Prologue');
+    expect(result.current.state.text).toBe('A body');
+
+    (api.updateChapter as any).mockClear();
+    (api.updateChapter as any).mockResolvedValue({ chapter: null });
+    await act(async () => {
+      await result.current.handleSave(result.current.state.title, result.current.state.text);
+    });
+    for (const call of (api.updateChapter as any).mock.calls) {
+      expect(call[1].title).not.toBe('');
+      expect(call[1].text_content).not.toBe('');
+    }
+  });
+
+  it('runs a same-chapter load again when a save overtook it, keeping the saved title and text', async () => {
+    (api.fetchChapter as any).mockResolvedValueOnce(chapterFixture('A', 'Ch 1'));
+    (api.updateChapter as any).mockResolvedValue({ chapter: chapterFixture('A', 'Prologue') });
+
+    const { result } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    await waitFor(() => expect(result.current.state.title).toBe('Ch 1'));
+
+    let resolveOvertaken: (value: unknown) => void = () => {};
+    (api.fetchChapter as any).mockImplementationOnce(() => new Promise((resolve) => { resolveOvertaken = resolve; }));
+    (api.fetchChapter as any).mockResolvedValueOnce(chapterFixture('A', 'Prologue'));
+    (api.fetchSegments as any).mockResolvedValue([{ id: 'refreshed-seg', audio_status: 'done' }]);
+    let loadPromise: Promise<void> = Promise.resolve();
+    act(() => { loadPromise = result.current.loadChapter('chapter-update'); });
+
+    act(() => { result.current.state.setTitle('Prologue'); });
+    await act(async () => { await result.current.handleSave('Prologue', 'A body'); });
+    await act(async () => { resolveOvertaken(chapterFixture('A', 'Ch 1')); await loadPromise; });
+
+    expect(api.fetchChapter).toHaveBeenCalledTimes(3);
+    expect(result.current.state.segments).toEqual([{ id: 'refreshed-seg', audio_status: 'done' }]);
+    expect(result.current.state.title).toBe('Prologue');
+    expect(result.current.state.text).toBe('A body');
+  });
+
+  it('drops a delayed segment refresh whose fetch is still in flight when the chapter switches', async () => {
+    vi.useFakeTimers();
+    try {
+      (api.fetchChapter as any).mockImplementation(async (id: string) => chapterFixture(id, `${id} title`));
+      (api.fetchScriptView as any).mockResolvedValue(null);
+      let releaseA: (value: unknown) => void = () => {};
+      let heldA = false;
+      (api.fetchSegments as any).mockImplementation((id: string) => {
+        if (id === 'A' && heldA) return new Promise((resolve) => { releaseA = resolve; });
+        return Promise.resolve([{ id: `${id}-seg`, audio_status: 'done' }]);
+      });
+
+      const { result, rerender } = renderHook(
+        ({ chapterId, segmentUpdate }: { chapterId: string; segmentUpdate?: { chapterId: string; tick: number } }) => {
+          const state = useChapterEditorState(chapterId);
+          useChapterLoader(state, chapterId, 'proj-1', [], segmentUpdate);
+          return state;
+        },
+        { initialProps: { chapterId: 'A', segmentUpdate: undefined as { chapterId: string; tick: number } | undefined } },
+      );
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+      heldA = true;
+      rerender({ chapterId: 'A', segmentUpdate: { chapterId: 'A', tick: 1 } });
+      await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+      rerender({ chapterId: 'B', segmentUpdate: { chapterId: 'A', tick: 1 } });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      await act(async () => { releaseA([{ id: 'A-seg', audio_status: 'done' }]); await vi.advanceTimersByTimeAsync(0); });
+
+      expect(result.current.chapter?.id).toBe('B');
+      expect(result.current.segments).toEqual([{ id: 'B-seg', audio_status: 'done' }]);
     } finally {
       vi.useRealTimers();
     }

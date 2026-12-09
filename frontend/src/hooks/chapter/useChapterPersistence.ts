@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 import { api } from '@/api';
 import type { ChapterEditorState } from '@/hooks/chapter/useChapterEditorState';
 
@@ -6,18 +6,14 @@ export const useChapterPersistence = (
   state: ChapterEditorState,
   chapterId: string,
   loadChapter: (source?: string) => Promise<void>,
-  markLoadedValues?: (chapterId: string, title: string, text: string) => void
+  visitRef: { current: number },
+  markLoadedValues: (visit: number, title: string, text: string) => void
 ) => {
   const {
     chapter, setChapter, title, text, runAnalysis,
     setSaving, setSegments, setScriptViewData,
     setCharacters
   } = state;
-
-  // A save that resolves after an in-place switch to another chapter must not
-  // touch the new chapter's state.
-  const activeChapterIdRef = useRef(chapterId);
-  useEffect(() => { activeChapterIdRef.current = chapterId; }, [chapterId]);
 
   const handleSave = useCallback(async (manualTitle?: string, manualText?: string) => {
     if (!chapter) return false;
@@ -26,17 +22,19 @@ export const useChapterPersistence = (
     if (finalTitle === chapter.title && finalText === chapter.text_content) return true;
 
     setSaving(true);
+    // A save that finishes after the chapter changed must not touch editor state.
+    const visitAtStart = visitRef.current;
     try {
       const result = await api.updateChapter(chapterId, { title: finalTitle, text_content: finalText });
-      if (activeChapterIdRef.current !== chapterId) return true;
+      if (visitRef.current !== visitAtStart) return true;
       if (result.chapter) setChapter(result.chapter);
-      markLoadedValues?.(chapterId, finalTitle, finalText);
+      markLoadedValues(visitAtStart, finalTitle, finalText);
       if (finalText !== chapter.text_content) {
           const [updatedSegs, updatedScript] = await Promise.all([
             api.fetchSegments(chapterId),
             api.fetchScriptView(chapterId).catch(() => null)
           ]);
-          if (activeChapterIdRef.current !== chapterId) return true;
+          if (visitRef.current !== visitAtStart) return true;
           setSegments(updatedSegs);
           if (updatedScript) setScriptViewData(updatedScript);
           runAnalysis(finalText);
@@ -44,7 +42,7 @@ export const useChapterPersistence = (
       return true;
     } catch (e) { console.error("Save failed", e); return false; }
     finally { setTimeout(() => setSaving(false), 500); }
-  }, [chapter, chapterId, title, text, runAnalysis, markLoadedValues, setChapter, setSaving, setSegments, setScriptViewData]);
+  }, [chapter, chapterId, title, text, runAnalysis, visitRef, markLoadedValues, setChapter, setSaving, setSegments, setScriptViewData]);
 
   const handleVoiceChange = useCallback(async (voice: string, onError?: (msg: string) => void) => {
       const previousVoice = state.localVoice;

@@ -22,7 +22,7 @@ export const useChapterEditor = (
   const state = useChapterEditorState(chapterId);
 
   // 2. Loading & Synchronization logic
-  const { loadChapter, markLoadedValues, liveSegmentJobIds, hasRenderedOutput } = useChapterLoader(
+  const { loadChapter, visitRef, markLoadedValues, liveSegmentJobIds, hasRenderedOutput } = useChapterLoader(
     state,
     chapterId,
     projectId,
@@ -36,6 +36,7 @@ export const useChapterEditor = (
     state,
     chapterId,
     loadChapter,
+    visitRef,
     markLoadedValues
   );
 

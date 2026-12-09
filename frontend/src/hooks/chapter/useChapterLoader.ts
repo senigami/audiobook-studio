@@ -41,14 +41,16 @@ export const useChapterLoader = (
   const lastLoadedTitleRef = useRef<string | undefined>(undefined);
   const lastLoadedTextRef = useRef<string | undefined>(undefined);
 
-  // The chapter this hook currently serves. Loads started for another chapter
-  // compare against it and drop their result.
-  const activeChapterIdRef = useRef(chapterId);
+  // Bumped on every chapter change. Each load, save and delayed refresh
+  // captures it when it starts and changes no state if it has moved since, so
+  // work is tied to one visit of a chapter, never to a chapter id (which can
+  // be revisited while the old work is still in flight).
+  const visitRef = useRef(0);
   const previousChapterIdRef = useRef(chapterId);
   useEffect(() => {
-    activeChapterIdRef.current = chapterId;
     if (previousChapterIdRef.current === chapterId) return;
     previousChapterIdRef.current = chapterId;
+    visitRef.current += 1;
     // Nothing from the previous chapter may be judged an unsaved edit of this
     // one, and a null chapter keeps autosave from writing into it meanwhile.
     lastLoadedTitleRef.current = undefined;
@@ -64,8 +66,8 @@ export const useChapterLoader = (
   // its older server values over what was just saved.
   const saveSequenceRef = useRef(0);
 
-  const markLoadedValues = useCallback((savedChapterId: string, savedTitle: string, savedText: string) => {
-    if (savedChapterId !== activeChapterIdRef.current) return;
+  const markLoadedValues = useCallback((visit: number, savedTitle: string, savedText: string) => {
+    if (visit !== visitRef.current) return;
     saveSequenceRef.current += 1;
     lastLoadedTitleRef.current = savedTitle;
     lastLoadedTextRef.current = savedText;
@@ -86,9 +88,10 @@ export const useChapterLoader = (
   useEffect(() => { liveSegmentJobIdsRef.current = liveSegmentJobIds; }, [liveSegmentJobIds]);
   const shouldLogLoadTimings = import.meta.env.DEV || shouldEnableStudioDebugLogging();
 
-  const loadChapter = useCallback(async (source: string = 'unknown') => {
+  const loadOnce = useCallback(async (source: string): Promise<'done' | 'overtaken'> => {
     const loadStartedAt = performance.now();
-    const isStale = () => activeChapterIdRef.current !== chapterId;
+    const visitAtStart = visitRef.current;
+    const isStale = () => visitRef.current !== visitAtStart;
     const saveSequenceAtStart = saveSequenceRef.current;
     try {
       setScriptViewLoading(true);
@@ -98,7 +101,8 @@ export const useChapterLoader = (
       // metadata/text, and this loader re-runs on mount, on every WS
       // chapter-update tick, and on completion-poll ticks.
       const target = await api.fetchChapter(chapterId, projectId);
-      if (isStale() || saveSequenceRef.current !== saveSequenceAtStart) return;
+      if (isStale()) return 'done';
+      if (saveSequenceRef.current !== saveSequenceAtStart) return 'overtaken';
       setChapterNotFound(false);
       if (shouldLogLoadTimings) {
         recordStudioDebugSnapshot('load:chapter metadata', {
@@ -129,7 +133,7 @@ export const useChapterLoader = (
         api.fetchCharacters(projectId, chapterId),
         api.fetchScriptView(chapterId).catch(() => null)
       ]);
-      if (isStale()) return;
+      if (isStale()) return 'done';
       if (shouldLogLoadTimings) {
         recordStudioDebugSnapshot('load:chapter details', {
           chapterId,
@@ -179,7 +183,7 @@ export const useChapterLoader = (
         return next.size === prev.size && [...next].every(id => prev.has(id)) ? prev : next;
       });
     } catch (e) {
-      if (isStale()) return;
+      if (isStale()) return 'done';
       console.error(`Failed to load chapter (${source})`, e);
       if ((e as { status?: number })?.status === 404) {
         // Chapter deleted while viewing / bad deep link — clear stale
@@ -205,7 +209,14 @@ export const useChapterLoader = (
         setScriptViewLoading(false);
       }
     }
+    return 'done';
   }, [chapterId, projectId, setChapter, setTitle, setText, setLocalVoice, setSegments, setCharacters, setScriptViewData, setGeneratingSegmentIds, setLoading, setScriptViewLoading, setChapterNotFound]);
+
+  // A load a save overtook is run once more so the refresh below the chapter
+  // fetch still happens.
+  const loadChapter = useCallback(async (source: string = 'unknown') => {
+    if (await loadOnce(source) === 'overtaken') await loadOnce(source);
+  }, [loadOnce]);
 
   useEffect(() => { loadChapter('mount'); }, [loadChapter]);
 
@@ -218,13 +229,14 @@ export const useChapterLoader = (
   useEffect(() => {
     if (!segmentUpdate || segmentUpdate.chapterId !== chapterId || segmentUpdate.tick === 0) return;
     if (segmentRefreshTimerRef.current) clearTimeout(segmentRefreshTimerRef.current);
+    const visitAtSchedule = visitRef.current;
     segmentRefreshTimerRef.current = setTimeout(async () => {
         try {
         const [updatedSegments, updatedScript] = await Promise.all([
           api.fetchSegments(chapterId),
           api.fetchScriptView(chapterId).catch(() => null),
         ]);
-        if (activeChapterIdRef.current !== chapterId) return;
+        if (visitRef.current !== visitAtSchedule) return;
         setSegments(updatedSegments);
         if (updatedScript) setScriptViewData(updatedScript);
         setGeneratingSegmentIds(prev => {
@@ -318,5 +330,5 @@ export const useChapterLoader = (
     };
   }, [needsCompletionRefresh, chapterId, loadChapter]);
 
-  return { loadChapter, markLoadedValues, liveSegmentJobIds, hasRenderedOutput };
+  return { loadChapter, visitRef, markLoadedValues, liveSegmentJobIds, hasRenderedOutput };
 };
