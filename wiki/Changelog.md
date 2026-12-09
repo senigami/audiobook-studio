@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file.
 - **Backups:** a project with a title in Japanese, Russian, Greek or other non-Latin letters can now be downloaded as a backup. Large backups are written to disk instead of being held in memory, and two saves in the same second end as two separate backups.
 - **Restore:** restoring a backup is refused while one of its chapters is rendering or cancelling. Each chapter is either fully restored (audio, timing and chapter state) or keeps what it had. If a restore stops part way, the error lists the chapters already restored and the one that failed.
 - **Deleting:** deleting a project or chapter now stops its running render first.
-- **Old settings and speed calibration:** your version 1 speed calibration is kept, render history from early 2.0 builds is imported once, and jobs queued while that happens are kept.
+- **Old settings and speed calibration:** your version 1 speed calibration is kept, render history from early 2.0 builds is imported once (the usual 180-day retention then applies), and jobs queued while that happens are kept.
 
 ## [Added] - 2026-12-08
 

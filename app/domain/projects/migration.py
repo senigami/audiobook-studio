@@ -116,6 +116,7 @@ def project_needs_v2_migration(project_dir: Path) -> bool:
             with open(manifest_path, "r", encoding="utf-8") as f:
                 manifest = json.load(f)
         except (OSError, ValueError):
+            logger.warning("Project %s has an unreadable project.json; it is skipped and left untouched", os.path.basename(root))
             return False
         return isinstance(manifest, dict) and int(manifest.get("version", 1)) < CURRENT_STORAGE_VERSION
     return any(os.path.isdir(os.path.join(root, legacy)) for legacy in ("audio", "text"))

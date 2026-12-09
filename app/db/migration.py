@@ -93,10 +93,14 @@ def migrate_state_json_to_db():
             if drop_metrics:
                 # v1's speed calibration lives in the blob that is about to be dropped.
                 from .legacy_migration import migrate_performance_metrics
-                from .state_performance import update_performance_metrics
+                from .state_performance import _read_engine_cps_only, update_performance_metrics
                 engine_cps = migrate_performance_metrics(json.loads(json.dumps(state_data["performance_metrics"]))).get("engine_cps")
-                if isinstance(engine_cps, dict) and engine_cps:
-                    update_performance_metrics(engine_cps=engine_cps)
+                if isinstance(engine_cps, dict):
+                    # A calibration already stored by 2.0 is newer than anything v1 measured.
+                    stored = _read_engine_cps_only()
+                    missing = {eid: cps for eid, cps in engine_cps.items() if eid not in stored}
+                    if missing:
+                        update_performance_metrics(engine_cps=missing)
             with _STATE_LOCK:
                 live = _load_state_for_update_no_lock()
                 before = json.dumps(live, sort_keys=True)

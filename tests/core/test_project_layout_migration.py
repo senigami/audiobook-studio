@@ -418,3 +418,21 @@ def test_unrecognised_files_left_in_the_legacy_folders_are_named_in_one_warning(
     assert len(warnings) == 1
     assert "audio/mystery.flac" in warnings[0] and "text/notes.md" in warnings[0]
     assert (root / "audio" / "mystery.flac").exists()
+
+
+def test_unreadable_manifest_gets_one_warning_per_boot_and_is_not_pending():
+    from app.core.boot import run_project_layout_migration
+
+    project_id, _chapter_id, root = _make_v1_project("Damaged")
+    (root / "project.json").write_bytes(b"{broken")
+
+    with patch("app.db.projects.list_projects", return_value=[{"id": project_id}]):
+        collector, stop = _collect_logs("app.core.boot", "app.domain.projects.migration")
+        try:
+            run_project_layout_migration()
+        finally:
+            stop()
+
+    warnings = [m for lvl, m in collector.records if lvl == logging.WARNING]
+    assert len(warnings) == 1 and project_id in warnings[0]
+    assert not [m for _l, m in collector.records if "need the v2 layout migration" in m]

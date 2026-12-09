@@ -98,8 +98,9 @@ def test_history_import_adds_no_duplicates_after_a_failed_rewrite(tmp_path, monk
 
 
 def test_v1_speed_calibration_survives_the_state_cleanup(tmp_path, monkeypatch):
-    from app.db.state_performance import get_performance_metrics
+    from app.db.state_performance import clear_engine_cps_cache, get_performance_metrics
 
+    clear_engine_cps_cache("xtts")  # the settings table is shared across the session
     state_file = tmp_path / "state.json"
     state_file.write_text(json.dumps({"jobs": {}, "settings": {}, "performance_metrics": {"xtts_cps": 21.5}}))
     monkeypatch.setattr("app.db.state.STATE_FILE", state_file)
@@ -108,3 +109,16 @@ def test_v1_speed_calibration_survives_the_state_cleanup(tmp_path, monkeypatch):
 
     assert "performance_metrics" not in json.loads(state_file.read_text())
     assert get_performance_metrics()["engine_cps"]["xtts"] == 21.5
+
+
+def test_v1_speed_calibration_does_not_replace_a_newer_stored_one(tmp_path, monkeypatch):
+    from app.db.state_performance import get_performance_metrics, update_performance_metrics
+
+    update_performance_metrics(engine_cps={"xtts": 30.0})
+    state_file = tmp_path / "state.json"
+    state_file.write_text(json.dumps({"jobs": {}, "settings": {}, "performance_metrics": {"xtts_cps": 21.5}}))
+    monkeypatch.setattr("app.db.state.STATE_FILE", state_file)
+
+    migrate_state_json_to_db()
+
+    assert get_performance_metrics()["engine_cps"]["xtts"] == 30.0
