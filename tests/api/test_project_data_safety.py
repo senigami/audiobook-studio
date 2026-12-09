@@ -219,3 +219,33 @@ def test_restore_whose_row_update_fails_puts_audio_and_timing_back(client):
     assert (chapter_dir / "chapter.timing.json").read_bytes() == timing_before
     assert _generated_at(cid) == 2000.0
     assert not [p for p in chapter_dir.iterdir() if ".restore." in p.name]
+
+
+def test_failed_restore_on_chapter_without_audio_leaves_nothing_to_adopt(client):
+    import json
+
+    from app.db.chapters import get_chapter
+    from app.db.reconcile import reconcile_project_audio
+    from tests.api.test_project_backup_restore import _valid_timing_sidecar
+
+    pid = create_project("No audio before")
+    cid, chapter_dir = _chapter_with_audio(pid, audio=b"RIFF-backed-up")
+    (chapter_dir / "chapter.timing.json").write_text(json.dumps(_valid_timing_sidecar(cid, 1000.0)))
+    filename = client.post(f"/api/projects/{pid}/backup-bundle/save").json()["filename"]
+
+    (chapter_dir / "chapter.wav").unlink()
+    (chapter_dir / "chapter.timing.json").unlink()
+    update_chapter(cid, audio_status="unprocessed", audio_file_path=None)
+
+    with patch("app.api.routers.projects_backups.update_chapter", side_effect=RuntimeError("db locked")):
+        response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
+
+    assert response.status_code == 500
+    assert not (chapter_dir / "chapter.wav").exists()
+    assert not (chapter_dir / "chapter.timing.json").exists()
+    assert not [p for p in chapter_dir.iterdir() if ".restore." in p.name]
+    row = get_chapter(cid)
+    assert (row["audio_status"], row["audio_file_path"]) == ("unprocessed", None)
+    reconcile_project_audio(pid)
+    row = get_chapter(cid)
+    assert (row["audio_status"], row["audio_file_path"]) == ("unprocessed", None)

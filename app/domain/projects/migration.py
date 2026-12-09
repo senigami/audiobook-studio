@@ -227,7 +227,7 @@ def migrate_project_to_v2(project_id: str) -> bool:
                     if not legacy_still_there and os.path.exists(os.path.join(nested_dir_path, moved_name)):
                         update_chapter(chapter_id, audio_file_path=moved_name)
 
-            # 3. Move segment audio files (chunk_*.wav)
+            # 3. Move segment audio files (chunk_*.wav, seg_*.wav)
             from app.db.core import get_connection
             from app.db.segments import update_segment
             # Raw rows: get_chapter_segments self-heals "done" rows whose file is not in
@@ -241,13 +241,14 @@ def migrate_project_to_v2(project_id: str) -> bool:
                 ]
             for segment_index, seg in enumerate(segments):
                 sid = str(seg["id"])
-                legacy_name = f"chunk_{sid}.wav"
+                # v1.3 to v1.7 wrote seg_<id>.wav; later v1 builds wrote chunk_<id>.wav.
+                legacy_names = (f"chunk_{sid}.wav", f"seg_{sid}.wav")
                 src_path = None
                 if audio_root and os.path.isdir(audio_root):
                     audio_root_prefix = audio_root if audio_root.endswith(os.sep) else audio_root + os.sep
                     # Rule 8: Enumerate trusted root
                     for entry in os.scandir(audio_root):
-                        if entry.is_file() and entry.name == legacy_name:
+                        if entry.is_file() and entry.name in legacy_names:
                             candidate_src_path = os.path.abspath(os.path.realpath(entry.path))
                             if (
                                 candidate_src_path != audio_root
@@ -268,7 +269,7 @@ def migrate_project_to_v2(project_id: str) -> bool:
                 ):
                     # Only a row that still names the v1 chunk file is relinked; an
                     # invalidated row (path cleared) must stay unprocessed.
-                    row_names_legacy_file = os.path.basename(str(seg.get("audio_file_path") or "")) == legacy_name
+                    row_names_legacy_file = os.path.basename(str(seg.get("audio_file_path") or "")) in legacy_names
                     if src_path and os.path.exists(src_path):
                         moved = _relocate_file(src_path, dest_path) == dest_path
                         if moved and row_names_legacy_file:

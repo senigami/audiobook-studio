@@ -92,6 +92,9 @@ def _commit_restored_chapter(chapter_id, *, dest_path, staged_audio, timing_dest
     except BaseException:
         if had_audio:
             os.replace(audio_undo, dest_path)
+        else:
+            # Nothing was there before, so nothing may stay for a later reconcile to adopt.
+            dest_path.unlink(missing_ok=True)
         if staged_timing is not None:
             if had_timing:
                 os.replace(timing_undo, timing_dest)

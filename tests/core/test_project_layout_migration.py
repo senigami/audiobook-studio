@@ -155,6 +155,11 @@ def test_chapter_row_follows_the_moved_audio_and_survives_reconcile():
     reconcile_project_audio(project_id)
     assert _chapter_row(chapter_id) == ("done", "chapter.wav")
 
+    # The same lookup assembly makes for each chapter it is asked to join.
+    status, recorded = _chapter_row(chapter_id)
+    resolved = get_storage_manager().resolve_chapter_asset_path(project_id, chapter_id, "audio", filename=recorded)
+    assert status == "done" and resolved is not None and resolved.exists()
+
 
 def test_unreadable_manifest_is_left_byte_for_byte_and_project_skipped():
     from app.core.boot import run_project_layout_migration
@@ -199,6 +204,8 @@ def test_invalidated_segment_with_old_wav_on_disk_stays_unprocessed():
 
 
 def test_each_copy_uses_its_own_temp_name_and_ignores_leftover_temp_files():
+    from app.domain.projects.migration import _relocate_file
+
     project_id, chapter_id, root = _make_v1_project("Temp names", audio=b"GOOD" * 100)
     nested = root / "chapters" / chapter_id
     (nested / "chapter.wav.part").write_bytes(b"GOOD" * 10)  # leftover from an older run
@@ -211,14 +218,34 @@ def test_each_copy_uses_its_own_temp_name_and_ignores_leftover_temp_files():
 
     with patch("app.domain.projects.migration.shutil.copyfile", side_effect=recording_copy):
         assert migrate_project_to_v2(project_id) is True
-        # Same file again from a second run: a different temporary path.
-        (root / "audio").mkdir(exist_ok=True)
-        (root / "audio" / "again.bin").write_bytes(b"X")
-        from app.domain.projects.migration import _relocate_file
-        _relocate_file(str(root / "audio" / "again.bin"), str(nested / "again1.bin"))
-        (root / "audio" / "again.bin").write_bytes(b"X")
-        _relocate_file(str(root / "audio" / "again.bin"), str(nested / "again2.bin"))
+        # Two copies to the very same target, as two overlapping runs would make.
+        target = nested / "again.bin"
+        scratch = root / "again-source.bin"
+        for _ in range(2):
+            scratch.write_bytes(b"X")
+            _relocate_file(str(scratch), str(target))
+            target.unlink()
 
-    assert len(set(destinations)) == len(destinations) >= 3
+    again = [d for d in destinations if str(d).startswith(str(nested / "again.bin"))]
+    assert len(again) == 2 and again[0] != again[1]
+    assert len(set(destinations)) == len(destinations)
     assert (nested / "chapter.wav").read_bytes() == b"GOOD" * 100
     assert (nested / "chapter.wav.part").read_bytes() == b"GOOD" * 10
+
+
+def test_seg_named_v1_segment_audio_is_moved_and_relinked():
+    project_id, chapter_id, root = _make_v1_project("Seg names", chapter_text="Alpha sentence. Beta sentence.")
+    sid = get_chapter_segments(chapter_id)[0]["id"]
+    _sql("UPDATE chapter_segments SET audio_status='done', audio_file_path=? WHERE id=?", (f"seg_{sid}.wav", sid))
+    (root / "audio" / f"seg_{sid}.wav").write_bytes(b"SEGAUDIO")
+
+    assert migrate_project_to_v2(project_id) is True
+
+    moved = root / "chapters" / chapter_id / "segments" / f"{sid}.wav"
+    assert moved.read_bytes() == b"SEGAUDIO"
+    assert not (root / "audio" / f"seg_{sid}.wav").exists()
+    with get_connection() as conn:
+        row = tuple(conn.execute(
+            "SELECT audio_status, audio_file_path FROM chapter_segments WHERE id=?", (sid,)
+        ).fetchone())
+    assert row == ("done", f"{sid}.wav")
