@@ -332,6 +332,39 @@ describe('chapter editor chapter switching', () => {
     }
   });
 
+  it('never lets a handleSave from any committed render of chapter B write chapter A\'s title or text', async () => {
+    (api.fetchChapter as any).mockImplementation(async (id: string) => chapterFixture(id, `T-${id}`));
+    (api.updateChapter as any).mockResolvedValue({ chapter: null });
+    const renders: Array<{ chapterId: string; handleSave: (t?: string, x?: string) => Promise<boolean>; title: string; text: string }> = [];
+
+    const { result, rerender } = renderHook(
+      ({ chapterId }: { chapterId: string }) => {
+        const editor = useChapterEditor(chapterId, 'proj-1', [], []);
+        renders.push({ chapterId, handleSave: editor.handleSave, title: editor.title, text: editor.text });
+        return editor;
+      },
+      { initialProps: { chapterId: 'A' } },
+    );
+    await waitFor(() => expect(result.current.title).toBe('T-A'));
+    act(() => { result.current.setTitle('Renamed A'); });
+
+    rerender({ chapterId: 'B' });
+    await waitFor(() => expect(result.current.chapter?.id).toBe('B'));
+
+    const firstRenderOfB = renders.find((entry) => entry.chapterId === 'B');
+    expect(firstRenderOfB).toBeDefined();
+    await act(async () => {
+      for (const entry of renders.filter((r) => r.chapterId === 'B')) {
+        await entry.handleSave(entry.title, entry.text);
+      }
+    });
+
+    for (const call of (api.updateChapter as any).mock.calls) {
+      expect(call[1].title).not.toBe('Renamed A');
+      expect(call[1].text_content).not.toBe('A body');
+    }
+  });
+
   it('applies a later server change after a save instead of treating the saved edit as unsaved', async () => {
     (api.fetchChapter as any).mockResolvedValueOnce(chapterFixture('A', 'Ch 1'));
     (api.updateChapter as any).mockResolvedValue({ chapter: chapterFixture('A', 'Mine') });

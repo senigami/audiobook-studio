@@ -17,7 +17,7 @@ export const useChapterPersistence = (
   } = state;
 
   const handleSave = useCallback(async (manualTitle?: string, manualText?: string) => {
-    if (!chapter || !chapterVisit.isCurrent()) return false;
+    if (!chapter || chapter.id !== chapterId || !chapterVisit.isCurrent()) return false;
     const finalTitle = manualTitle !== undefined ? manualTitle : title;
     const finalText = manualText !== undefined ? manualText : text;
     if (finalTitle === chapter.title && finalText === chapter.text_content) return true;

@@ -51,6 +51,13 @@ export const useChapterLoader = (
   const [visitState, setVisitState] = useState({ chapterId, visit: 0 });
   if (visitState.chapterId !== chapterId) {
     setVisitState({ chapterId, visit: visitState.visit + 1 });
+    // Same render step as the visit bump, so no committed render pairs the new
+    // visit with the previous chapter's data; a null chapter also keeps
+    // autosave from writing into the new chapter while it loads.
+    setChapter(null);
+    setTitle('');
+    setText('');
+    setLoading(true);
   }
   const visit = visitState.visit;
   const currentVisitRef = useRef(visit);
@@ -64,8 +71,7 @@ export const useChapterLoader = (
   useEffect(() => {
     if (previousChapterIdRef.current === chapterId) return;
     previousChapterIdRef.current = chapterId;
-    // Nothing from the previous chapter may be judged an unsaved edit of this
-    // one, and a null chapter keeps autosave from writing into it meanwhile.
+    // Nothing from the previous chapter may be judged an unsaved edit of this one.
     lastLoadedTitleRef.current = undefined;
     lastLoadedTextRef.current = undefined;
     if (segmentRefreshTimerRef.current) clearTimeout(segmentRefreshTimerRef.current);
@@ -73,11 +79,7 @@ export const useChapterLoader = (
       clearTimeout(queueSyncTimerRef.current);
       queueSyncTimerRef.current = null;
     }
-    setChapter(null);
-    setTitle('');
-    setText('');
-    setLoading(true);
-  }, [chapterId, setChapter, setTitle, setText, setLoading, segmentRefreshTimerRef, queueSyncTimerRef]);
+  }, [chapterId, segmentRefreshTimerRef, queueSyncTimerRef]);
 
   // Bumped on every save; a load that started before a save must not apply
   // its older server values over what was just saved.
