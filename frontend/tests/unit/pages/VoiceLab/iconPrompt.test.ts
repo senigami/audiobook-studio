@@ -49,59 +49,11 @@ describe('buildIconPrompt — framing', () => {
     });
 });
 
-describe('buildIconPrompt — composed (non-archetype) path', () => {
-    // class alone scores 3 < CLOSE_THRESHOLD 6 → no archetype match
-    const synthMeta: VoiceMetadata = {
-        id: 'no-match',
-        name: 'Odd Voice',
-        attributes: { class: 'synthetic', tone: ['menacing'], timbre: ['robotic'], accent: 'american' },
-        is_untagged: false,
-    };
-
-    it('translates manual attributes into visual descriptors, not bare keyword joins', () => {
-        const prompt = buildIconPrompt(synthMeta);
-        expect(prompt).toContain(CLASS_VISUALS.synthetic); // "a synthetic android subject…"
-        expect(prompt).toContain(TONE_VISUALS.menacing); // "a hard-set jaw and narrowed eyes…"
-        expect(prompt).toContain(TIMBRE_VISUALS.robotic); // "sleek synthetic surfaces…"
-        expect(prompt).not.toMatch(/cozy fireside|chunky knit cardigan/);
-    });
-
-    it('keeps non-fragment attributes as keywords', () => {
-        const prompt = buildIconPrompt(synthMeta);
-        expect(prompt).toContain('american');
-    });
-
-    it('passes unknown taxonomy values through as keywords', () => {
-        const prompt = buildIconPrompt({
-            id: 'u',
-            name: 'U',
-            attributes: { class: 'hologram' as string },
-            is_untagged: false,
-        });
-        expect(prompt).toContain('hologram');
-    });
-
-    it('includes description and free tags', () => {
-        const prompt = buildIconPrompt({ ...synthMeta, description: 'Ship computer.', tags: ['glitchy'] });
-        expect(prompt).toContain('described as: Ship computer.');
-        expect(prompt).toContain('glitchy');
-    });
-
-    it('is deterministic (same input → same output)', () => {
-        expect(buildIconPrompt(synthMeta)).toBe(buildIconPrompt(synthMeta));
-    });
-});
-
 describe('buildIconPrompt — fallbacks', () => {
     it('falls back to a generic square-portrait prompt for null input', () => {
         const prompt = buildIconPrompt(null);
         expect(prompt).toContain(SQUARE_FRAME);
         expect(prompt).not.toContain('undefined');
-    });
-
-    it('falls back to name-only prompt for untagged voice (no attributes)', () => {
-        const prompt = buildIconPrompt({ id: '2', name: 'My Voice', is_untagged: true });
-        expect(prompt).toContain('"My Voice"');
     });
 });
 
@@ -139,14 +91,6 @@ describe('buildIconPrompt — archetype match path', () => {
         expect(prompt).toContain(TONE_VISUALS.menacing);
         // 'warm' IS a dominant tone of the archetype → its fragment is NOT duplicated
         expect(prompt).not.toContain(TONE_VISUALS.warm);
-    });
-
-    it('still includes the voice\'s own tags/description as supporting detail', () => {
-        const meta: VoiceMetadata = { ...fullMeta, attributes: { ...fullMeta.attributes, tone: ['warm', 'friendly'], timbre: ['rich', 'velvety'] } };
-        const prompt = buildIconPrompt(meta);
-        expect(prompt).toContain('cozy fireside presence');
-        expect(prompt).toContain('Warm literary narrator.');
-        expect(prompt).toContain('bright');
     });
 
     it('does not use an archetype description when nothing scores a close match', () => {

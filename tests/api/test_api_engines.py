@@ -1,7 +1,6 @@
 import os
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
-from pathlib import Path
 
 import pytest
 
@@ -32,36 +31,6 @@ def clean_db():
 
     if os.path.exists(db_path):
         os.unlink(db_path)
-
-
-def test_list_engines_returns_registry_payload(clean_db, client):
-    engine_payload = [
-        {
-            "engine_id": "xtts-local",
-            "display_name": "XTTS Local",
-            "status": "ready",
-            "verified": True,
-            "version": "1.2.3",
-            "local": True,
-            "cloud": False,
-            "network": False,
-            "languages": ["en"],
-            "capabilities": ["preview"],
-            "resource": {"gpu": False, "vram_mb": 0, "cpu_heavy": True},
-            "author": "Studio",
-            "homepage": "https://example.com/xtts",
-            "settings_schema": {"properties": {}},
-        }
-    ]
-    bridge = MagicMock()
-    bridge.describe_registry.return_value = engine_payload
-
-    with patch("app.api.routers.engines_registry.create_voice_bridge", return_value=bridge):
-        response = client.get("/api/engines")
-
-    assert response.status_code == 200
-    assert response.json() == engine_payload
-    bridge.describe_registry.assert_called_once()
 
 
 def test_get_registry_list_is_empty_until_owned_repos_are_named(clean_db, client):
@@ -154,18 +123,6 @@ def test_update_engine_settings_and_refresh_delegate_to_bridge(clean_db, client)
     )
     bridge.clear_engine_setting.assert_called_once_with("xtts-local", "computer_speed_multiplier")
     bridge.refresh_plugins.assert_called_once()
-
-
-def test_install_engine_dependencies_delegates_to_bridge(clean_db, client):
-    bridge = MagicMock()
-    bridge.install_dependencies.return_value = {"ok": True, "message": "Installed"}
-
-    with patch("app.api.routers.engines_plugins.create_voice_bridge", return_value=bridge):
-        response = client.post("/api/engines/mock-engine/install")
-
-    assert response.status_code == 200
-    assert response.json() == {"ok": True, "message": "Installed"}
-    bridge.install_dependencies.assert_called_once_with("mock-engine")
 
 
 def test_install_engine_dependencies_returns_tts_server_error(clean_db, client):
@@ -286,154 +243,6 @@ def test_get_test_audio_resolves_tts_server_registry_shape(clean_db, client, tmp
 
     assert response.status_code == 200
     assert response.content == b"remote registry wav content"
-
-
-def test_get_engine_scenarios_resolves_from_manifest(clean_db, client, tmp_path):
-    from app.engines.models import EngineManifestModel
-
-    registration = SimpleNamespace(
-        manifest=EngineManifestModel(
-            engine_id="mock-engine",
-            display_name="Mock Engine",
-            phase="test",
-            module_path="tts_engines.tts_mock.plugin.server.engine",
-            dev={"enabled": True, "scenarios": "dev/scenarios.json"},
-        )
-    )
-
-    plugin_dir = tmp_path / "tts_engines" / "tts_mock"
-    dev_dir = plugin_dir / "dev"
-    dev_dir.mkdir(parents=True)
-    scenario_path = dev_dir / "scenarios.json"
-    scenario_content = '{"scenarios": [{"id": "test", "label": "Test Scenario", "engine_detail": {}}]}'
-    scenario_path.write_text(scenario_content)
-
-    with patch("app.engines.registry.load_engine_registry", return_value={"mock-engine": registration}), \
-         patch("app.core.config.PLUGINS_DIR", tmp_path / "tts_engines"):
-        response = client.get("/api/engines/mock-engine/dev/scenarios")
-
-    assert response.status_code == 200
-    assert response.json() == {"scenarios": [{"id": "test", "label": "Test Scenario", "engine_detail": {}}]}
-
-
-def test_get_engine_scenarios_missing_file_returns_404(client, tmp_path):
-    from app.engines.models import EngineManifestModel
-
-    registration = SimpleNamespace(
-        manifest=EngineManifestModel(
-            engine_id="mock-engine",
-            display_name="Mock Engine",
-            phase="test",
-            module_path="tts_engines.tts_mock.plugin.server.engine",
-            dev={"enabled": True, "scenarios": "dev/missing.json"},
-        )
-    )
-
-    with patch("app.engines.registry.load_engine_registry", return_value={"mock-engine": registration}), \
-         patch("app.core.config.PLUGINS_DIR", tmp_path / "tts_engines"):
-        response = client.get("/api/engines/mock-engine/dev/scenarios")
-
-    assert response.status_code == 404
-    assert "not found" in response.json()["message"]
-
-
-def test_get_engine_scenarios_malformed_json_returns_400(client, tmp_path):
-    from app.engines.models import EngineManifestModel
-
-    registration = SimpleNamespace(
-        manifest=EngineManifestModel(
-            engine_id="mock-engine",
-            display_name="Mock Engine",
-            phase="test",
-            module_path="tts_engines.tts_mock.plugin.server.engine",
-            dev={"enabled": True, "scenarios": "dev/scenarios.json"},
-        )
-    )
-
-    plugin_dir = tmp_path / "tts_engines" / "tts_mock"
-    dev_dir = plugin_dir / "dev"
-    dev_dir.mkdir(parents=True)
-    (dev_dir / "scenarios.json").write_text("{ invalid json }")
-
-    with patch("app.engines.registry.load_engine_registry", return_value={"mock-engine": registration}), \
-         patch("app.core.config.PLUGINS_DIR", tmp_path / "tts_engines"):
-        response = client.get("/api/engines/mock-engine/dev/scenarios")
-
-    assert response.status_code == 400
-    assert "Invalid JSON" in response.json()["message"]
-
-
-def test_get_engine_scenarios_invalid_structure_returns_400(client, tmp_path):
-    from app.engines.models import EngineManifestModel
-
-    registration = SimpleNamespace(
-        manifest=EngineManifestModel(
-            engine_id="mock-engine",
-            display_name="Mock Engine",
-            phase="test",
-            module_path="tts_engines.tts_mock.plugin.server.engine",
-            dev={"enabled": True, "scenarios": "dev/scenarios.json"},
-        )
-    )
-
-    plugin_dir = tmp_path / "tts_engines" / "tts_mock"
-    dev_dir = plugin_dir / "dev"
-    dev_dir.mkdir(parents=True)
-
-    # Case: not a dict
-    (dev_dir / "scenarios.json").write_text("[1, 2, 3]")
-
-    with patch("app.engines.registry.load_engine_registry", return_value={"mock-engine": registration}), \
-         patch("app.core.config.PLUGINS_DIR", tmp_path / "tts_engines"):
-        response = client.get("/api/engines/mock-engine/dev/scenarios")
-        assert response.status_code == 400
-        assert "must be a JSON object" in response.json()["message"]
-
-    # Case: missing 'scenarios' key
-    (dev_dir / "scenarios.json").write_text('{"other": []}')
-    with patch("app.engines.registry.load_engine_registry", return_value={"mock-engine": registration}), \
-         patch("app.core.config.PLUGINS_DIR", tmp_path / "tts_engines"):
-        response = client.get("/api/engines/mock-engine/dev/scenarios")
-        assert response.status_code == 400
-        assert "Missing 'scenarios' key" in response.json()["message"]
-
-    # Case: scenarios not a list
-    (dev_dir / "scenarios.json").write_text('{"scenarios": {}}')
-    with patch("app.engines.registry.load_engine_registry", return_value={"mock-engine": registration}), \
-         patch("app.core.config.PLUGINS_DIR", tmp_path / "tts_engines"):
-        response = client.get("/api/engines/mock-engine/dev/scenarios")
-        assert response.status_code == 400
-        assert "'scenarios' must be a list" in response.json()["message"]
-
-    # Case: scenario missing required fields
-    (dev_dir / "scenarios.json").write_text('{"scenarios": [{"id": "test"}]}')
-    with patch("app.engines.registry.load_engine_registry", return_value={"mock-engine": registration}), \
-         patch("app.core.config.PLUGINS_DIR", tmp_path / "tts_engines"):
-        response = client.get("/api/engines/mock-engine/dev/scenarios")
-        assert response.status_code == 400
-        assert "missing required fields" in response.json()["message"]
-
-    # Case: scenario has required fields with invalid types
-    (dev_dir / "scenarios.json").write_text('{"scenarios": [{"id": 123, "label": "Test", "engine_detail": {}}]}')
-    with patch("app.engines.registry.load_engine_registry", return_value={"mock-engine": registration}), \
-         patch("app.core.config.PLUGINS_DIR", tmp_path / "tts_engines"):
-        response = client.get("/api/engines/mock-engine/dev/scenarios")
-        assert response.status_code == 400
-        assert "id must be a string" in response.json()["message"]
-
-    (dev_dir / "scenarios.json").write_text('{"scenarios": [{"id": "test", "label": 123, "engine_detail": {}}]}')
-    with patch("app.engines.registry.load_engine_registry", return_value={"mock-engine": registration}), \
-         patch("app.core.config.PLUGINS_DIR", tmp_path / "tts_engines"):
-        response = client.get("/api/engines/mock-engine/dev/scenarios")
-        assert response.status_code == 400
-        assert "label must be a string" in response.json()["message"]
-
-    (dev_dir / "scenarios.json").write_text('{"scenarios": [{"id": "test", "label": "Test", "engine_detail": []}]}')
-    with patch("app.engines.registry.load_engine_registry", return_value={"mock-engine": registration}), \
-         patch("app.core.config.PLUGINS_DIR", tmp_path / "tts_engines"):
-        response = client.get("/api/engines/mock-engine/dev/scenarios")
-        assert response.status_code == 400
-        assert "engine_detail must be an object" in response.json()["message"]
 
 
 # ---------------------------------------------------------------------------

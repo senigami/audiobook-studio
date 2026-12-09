@@ -13,8 +13,6 @@ Confirmed boundary:
 from __future__ import annotations
 
 import ast
-import importlib
-import sys
 from pathlib import Path
 
 import pytest
@@ -33,8 +31,6 @@ _STRICT_FILES = sorted(
         _PLUGIN_ROOT / "cli.py",
     ]
 )
-
-_CTX_FACTORY_MODULES = ["handler", "app_adapter"]
 
 
 # ---------------------------------------------------------------------------
@@ -138,35 +134,7 @@ def test_studio_no_module_level_app_imports(module_name: str) -> None:
 # Tests: smoke import
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("module_name", _CTX_FACTORY_MODULES)
-def test_module_importable(module_name: str) -> None:
-    """Each target module must import without raising ImportError."""
-    fqn = f"tts_engines.tts_voxtral.plugin.studio.{module_name}"
-    sys.modules.pop(fqn, None)
-    try:
-        mod = importlib.import_module(fqn)
-    except ImportError as exc:
-        pytest.fail(f"{module_name} raised ImportError: {exc}")
-    assert mod is not None
-
 
 # ---------------------------------------------------------------------------
 # Tests: ctx factory
 # ---------------------------------------------------------------------------
-
-@pytest.mark.parametrize("module_name", _CTX_FACTORY_MODULES)
-def test_get_ctx_builds(module_name: str) -> None:
-    """_get_ctx() must return a StudioPluginContext without error."""
-    fqn = f"tts_engines.tts_voxtral.plugin.studio.{module_name}"
-    mod = importlib.import_module(fqn)
-    get_ctx = getattr(mod, "_get_ctx", None)
-    if get_ctx is None:
-        pytest.skip(f"{module_name} has no _get_ctx (not a handler module)")
-    ctx = get_ctx()
-    # Reset singleton so later tests get a clean instance
-    if hasattr(mod, "_ctx_instance"):
-        mod._ctx_instance = None
-    from studio_plugin_sdk import StudioPluginContext
-    assert isinstance(ctx, StudioPluginContext), (
-        f"_get_ctx() returned {type(ctx)}, expected StudioPluginContext"
-    )

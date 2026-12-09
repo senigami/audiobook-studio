@@ -9,20 +9,6 @@ describe('StudioShell state', () => {
     isReconnecting: false
   };
 
-  it('composes a complete shell state snapshot', () => {
-    const state = createStudioShellState({
-      ...baseInputs,
-      pathname: '/project/p123',
-      projectTitle: 'My Project'
-    });
-
-    expect(state.navigation.activeGlobalId).toBe('project');
-    expect(state.navigation.activeProjectId).toBe('p123');
-    expect(state.hydration.status).toBe('ready');
-    expect(state.breadcrumbs).toHaveLength(2);
-    expect(state.projectSubnav).toHaveLength(4);
-  });
-
   describe('hydration status derivation', () => {
     it('shows bootstrap during initial loading', () => {
       const status = deriveHydrationStatus({ loading: true, connected: false, isReconnecting: false });

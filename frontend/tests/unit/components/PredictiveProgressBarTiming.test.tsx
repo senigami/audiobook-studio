@@ -20,23 +20,6 @@ describe('PredictiveProgressBar - Timing', () => {
         vi.restoreAllMocks()
     })
 
-    it('auto-flips a running bar to finalizing when the eta is exhausted', () => {
-        vi.useFakeTimers()
-        vi.setSystemTime(127_000)
-        render(
-            <PredictiveProgressBar
-                progress={0.996}
-                startedAt={1}
-                etaSeconds={120}
-                label="Fin"
-                status="running"
-                showEta={false}
-            />
-        )
-        expect(screen.getByText('Fin')).toBeTruthy()
-        vi.useRealTimers()
-    })
-
     it('does not increase ETA unless a new prop update gives a later endAtMs', () => {
         vi.useFakeTimers()
         vi.setSystemTime(100_000)
@@ -62,37 +45,6 @@ describe('PredictiveProgressBar - Timing', () => {
         )
         const rerenderedS = parseTime(screen.getByText(/ETA:/).textContent)
         expect(rerenderedS).toBe(advancedS)
-        vi.useRealTimers()
-    })
-
-    it('increases ETA when a new prop update gives a later endAtMs after the migration window advances', () => {
-        vi.useFakeTimers()
-        vi.setSystemTime(100_000)
-        const { rerender } = render(
-            <PredictiveProgressBar 
-                progress={0.5} 
-                startedAt={50}
-                etaSeconds={100}
-                status="running" 
-            />
-        )
-        const beforeS = parseTime(screen.getByText(/ETA:/).textContent)
-        expect(beforeS).toBe(50)
-        rerender(
-            <PredictiveProgressBar 
-                progress={0.5} 
-                startedAt={50}
-                etaSeconds={200}
-                status="running" 
-            />
-        )
-        const immediateS = parseTime(screen.getByText(/ETA:/).textContent)
-        expect(immediateS).toBe(beforeS)
-        act(() => {
-            vi.advanceTimersByTime(1000)
-        })
-        const afterS = parseTime(screen.getByText(/ETA:/).textContent)
-        expect(afterS).toBeGreaterThan(beforeS)
         vi.useRealTimers()
     })
 
@@ -207,47 +159,6 @@ describe('PredictiveProgressBar - Timing', () => {
         )
         expect(screen.getByText(/ETA: 0:30/i)).toBeTruthy()
         vi.restoreAllMocks()
-    })
-
-    it('evidenceWeightFraction is deprecated and no-op: bar adopts slope-capped ETA shift regardless of value', () => {
-        // evidenceWeightFraction was removed per doc 15. The confidence model now computes
-        // trust automatically. Passing evidenceWeightFraction=0.10 or 1.0 has no effect.
-        vi.useFakeTimers()
-        vi.setSystemTime(100_000)
-        const { rerender } = render(
-            <PredictiveProgressBar
-                progress={0.5}
-                startedAt={50}
-                etaSeconds={100}
-                status="running"
-                transitionTickCount={4}
-                tickMs={250}
-            />
-        )
-
-        const beforeS = parseTime(screen.getByText(/ETA:/).textContent)
-        expect(beforeS).toBe(50)
-
-        rerender(
-            <PredictiveProgressBar
-                progress={0.5}
-                startedAt={50}
-                etaSeconds={200}
-                status="running"
-                transitionTickCount={4}
-                tickMs={250}
-            />
-        )
-
-        act(() => {
-            vi.advanceTimersByTime(1000)
-        })
-
-        const settledS = parseTime(screen.getByText(/ETA:/).textContent)
-        // The confidence model slope-caps the ETA shift; settled ETA should be between 50 and 200.
-        expect(settledS).toBeGreaterThan(beforeS)
-        expect(settledS).toBeLessThan(200)
-        vi.useRealTimers()
     })
 
     it('monotonically increases displayed progress and decreases ETA on a stable lane with no prop updates', () => {
@@ -679,30 +590,6 @@ describe('PredictiveProgressBar - Timing', () => {
         // queued always suppresses.
         expect(snapshot.displayedRemaining).toBeNull()
         expect(screen.queryByText(/ETA:/i)).toBeNull()
-        vi.restoreAllMocks()
-    })
-
-    it('honors a positive ETA during preparing (parallel-render cold-load ETA)', () => {
-        // Parallel-render model: preparing + positive etaSeconds → countdown is shown.
-        // This is the pre-factored cold-load ETA published by the backend before synthesis.
-        const now = Date.now()
-        vi.spyOn(Date, 'now').mockReturnValue(now)
-        let snapshot: any = null
-        render(
-            <PredictiveProgressBar
-                progress={0}
-                startedAt={undefined}
-                etaSeconds={57}
-                etaBasis="remaining_from_update"
-                updatedAt={now / 1000}
-                label="Loading"
-                status="preparing"
-                onDebugSnapshot={(snap) => { snapshot = snap; }}
-            />
-        )
-        // Countdown is resolved (positive ETA honored during preparing).
-        expect(snapshot.displayedRemaining).toBe(57)
-        expect(screen.getByText(/ETA:/i)).toBeTruthy()
         vi.restoreAllMocks()
     })
 

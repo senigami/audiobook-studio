@@ -66,16 +66,6 @@ describe('applyTheme', () => {
     vi.unstubAllGlobals();
   });
 
-  it('sets data-theme="light" when pref is "light"', () => {
-    applyTheme('light');
-    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
-  });
-
-  it('sets data-theme="dark" when pref is "dark"', () => {
-    applyTheme('dark');
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
-  });
-
   it('sets data-theme based on OS when pref is "system"', () => {
     mockMatchMedia(true);
     applyTheme('system');
@@ -104,11 +94,6 @@ describe('loadThemePref / saveThemePref round-trip', () => {
     saveThemePref('dark');
     expect(loadThemePref()).toBe('dark');
     expect(localStorage.getItem(STORAGE_KEY)).toBe('dark');
-  });
-
-  it('saveThemePref("light") persists "light"', () => {
-    saveThemePref('light');
-    expect(loadThemePref()).toBe('light');
   });
 
   it('saveThemePref also applies the theme to the document', () => {

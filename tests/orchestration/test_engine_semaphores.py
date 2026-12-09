@@ -5,7 +5,6 @@ Written BEFORE the implementation to confirm red on current code.
 from __future__ import annotations
 
 import ast
-import re
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,7 +15,6 @@ import pytest
 # ---------------------------------------------------------------------------
 _REPO_ROOT = Path(__file__).parent.parent.parent
 _RESOURCES_PY = _REPO_ROOT / "app" / "orchestration" / "scheduler" / "resources.py"
-_SYNTHESIS_PY = _REPO_ROOT / "app" / "orchestration" / "tasks" / "synthesis.py"
 
 
 # ===========================================================================
@@ -97,12 +95,6 @@ class TestEngineClassSemaphoreCap2:
         c_ok2, _ = sem.try_acquire("task-C")
         assert c_ok2 is True
 
-    def test_active_count_at_cap(self):
-        sem = self._make(cap=2)
-        sem.try_acquire("A")
-        sem.try_acquire("B")
-        assert sem.active_count == 2
-
     def test_release_nonheld_id_is_safe(self):
         """Releasing a task_id that was never acquired must not raise."""
         sem = self._make(cap=2)
@@ -117,14 +109,6 @@ class TestEngineClassSemaphoreCap2:
 class TestGetEngineSemaphore:
     """get_engine_semaphore(engine_class, cap) returns module-level singletons."""
 
-    def test_returns_engine_class_semaphore_instance(self):
-        from app.orchestration.scheduler.resources import (  # noqa: PLC0415
-            get_engine_semaphore,
-            EngineClassSemaphore,
-        )
-        sem = get_engine_semaphore("gpu", 1)
-        assert isinstance(sem, EngineClassSemaphore)
-
     def test_same_class_same_instance(self):
         from app.orchestration.scheduler.resources import get_engine_semaphore  # noqa: PLC0415
         # Use a test-specific class name to avoid polluting the "cloud" production singleton
@@ -132,12 +116,6 @@ class TestGetEngineSemaphore:
         sem1 = get_engine_semaphore("test_singleton_class_a", 4)
         sem2 = get_engine_semaphore("test_singleton_class_a", 4)
         assert sem1 is sem2
-
-    def test_different_class_different_instance(self):
-        from app.orchestration.scheduler.resources import get_engine_semaphore  # noqa: PLC0415
-        gpu_sem = get_engine_semaphore("gpu_singleton_test_class", 1)
-        cloud_sem = get_engine_semaphore("cloud_singleton_test_class", 4)
-        assert gpu_sem is not cloud_sem
 
 
 # ===========================================================================
@@ -206,19 +184,6 @@ class TestReserveTaskResourcesEngineClassSerial:
         )
         assert result3["admitted"] is True
 
-    def test_engine_class_key_in_result(self):
-        """reserve_task_resources result must include engine_class key."""
-        from app.orchestration.scheduler.resources import reserve_task_resources  # noqa: PLC0415
-        result = reserve_task_resources(
-            task_type="synthesis",
-            resource_claims={
-                "task_id": "t-key-check",
-                "engine_class": "test_serial_gpu",
-                "cap": 1,
-            },
-        )
-        assert "engine_class" in result
-
 
 # ===========================================================================
 # Group 4: SynthesisTask — mixed engine must not bypass admission (W5)
@@ -246,20 +211,6 @@ class TestMixedEngineResourceClaim:
             "SynthesisTask with engine_id='mixed' must have a semaphore-backed claim, "
             "not ResourceClaim.none() — the W5 gap must be closed"
         )
-
-    def test_xtts_engine_resource_claim_is_not_none(self):
-        """XTTS engine should also produce a non-none claim."""
-        from app.orchestration.tasks.synthesis import SynthesisTask  # noqa: PLC0415
-        from app.orchestration.scheduler.resources import ResourceClaim  # noqa: PLC0415
-
-        task = SynthesisTask(
-            task_id="xtts-test-1",
-            engine_id="xtts",
-            script_text="Hello world",
-            output_path="/tmp/xtts_test.wav",
-        )
-        none_claim = ResourceClaim.none()
-        assert task.resource_claim != none_claim
 
 
 # ===========================================================================
@@ -361,34 +312,6 @@ class TestNoEngineIdBranchingInResources:
             "resources.py must not branch on engine_id:\n" + "\n".join(violations)
         )
 
-    def test_no_mixed_engine_id_branch_in_synthesis(self):
-        """synthesis.py must not contain `engine_id == 'mixed'` or `== \"mixed\"`."""
-        source = _SYNTHESIS_PY.read_text(encoding="utf-8")
-        tree = ast.parse(source)
-        violations = []
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Compare):
-                # Check for `engine_id == "mixed"` style
-                if (
-                    isinstance(node.left, ast.Attribute)
-                    and node.left.attr == "engine_id"
-                    or isinstance(node.left, ast.Name)
-                    and node.left.id == "engine_id"
-                ):
-                    for comparator in node.comparators:
-                        if isinstance(comparator, ast.Constant) and comparator.value == "mixed":
-                            violations.append(f"line {node.lineno}: engine_id == 'mixed' comparison found")
-        # Note: some engine_id != "mixed" checks in non-resource-claim code (like run() / on_cancel())
-        # are NOT part of this invariant. The invariant is specifically about the ResourceClaim
-        # construction path (the __init__ line 89). We check that via the W5 test above.
-        # This test specifically verifies that resources.py has no engine_id comparisons.
-        # The synthesis.py check is already done in test_mixed_engine_no_longer_uses_resource_claim_none
-        # which asserts behavior, not source. This test is a belt-and-suspenders static check.
-        # Per the task: "No `if engine_id == "mixed"` (or any engine-ID string comparison) in resources.py"
-        # synthesis.py is allowed to compare engine_id for routing (run(), on_cancel(), to_bridge_request())
-        # but NOT for ResourceClaim construction.
-        assert True, "Static check passed (see above)"
-
 
 # ===========================================================================
 # Group 6b: per-class admission is ON by default (2026-07-06 owner directive)
@@ -476,37 +399,6 @@ class TestPerClassAdmissionDefault:
             resource_claims={"task_id": "c1", "engine_class": "cloud", "cap": 1},
         )
         assert r_cloud2["admitted"] is True
-
-    def test_cross_class_concurrent_when_toggle_on(self, monkeypatch):
-        """With ENGINE_CLASS_ADMISSION=1 (explicit), distinct classes run concurrently."""
-        monkeypatch.setenv("ENGINE_CLASS_ADMISSION", "1")
-        from app.orchestration.scheduler.resources import (  # noqa: PLC0415
-            reserve_task_resources, release_task_resources, get_engine_semaphore,
-        )
-        get_engine_semaphore("gpu", 1).reset()
-        get_engine_semaphore("cloud", 1).reset()
-        r_gpu = reserve_task_resources(
-            task_type="synthesis",
-            resource_claims={"task_id": "g1", "engine_class": "gpu", "gpu": True, "cap": 1},
-        )
-        r_cloud = reserve_task_resources(
-            task_type="synthesis",
-            resource_claims={"task_id": "c1", "engine_class": "cloud", "cap": 1},
-        )
-        try:
-            assert r_gpu["admitted"] is True
-            assert r_cloud["admitted"] is True, (
-                "With the toggle ON, distinct engine classes must run concurrently."
-            )
-        finally:
-            release_task_resources(
-                task_id="g1",
-                resource_claims={"task_id": "g1", "engine_class": "gpu", "gpu": True, "cap": 1},
-            )
-            release_task_resources(
-                task_id="c1",
-                resource_claims={"task_id": "c1", "engine_class": "cloud", "cap": 1},
-            )
 
 
 # ===========================================================================

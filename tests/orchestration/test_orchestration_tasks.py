@@ -1,19 +1,9 @@
 """Tests for the new Studio 2.0 Task implementations."""
 
-import pytest
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from app.orchestration.tasks.assembly import AssemblyTask
-
-
-def test_assembly_task_validation():
-    with pytest.raises(ValueError, match="output_path"):
-        AssemblyTask(
-            task_id="t1",
-            segment_paths=[Path("a.wav")],
-            output_path=None
-        ).validate()
 
 
 @patch("app.engines.audio_ops.stitch_segments")

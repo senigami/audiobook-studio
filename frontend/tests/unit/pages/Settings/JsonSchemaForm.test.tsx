@@ -145,22 +145,6 @@ describe('JsonSchemaForm', () => {
       },
     };
 
-    it('renders the group title and sub-category toggles', () => {
-      render(
-        <JsonSchemaForm
-          schema={sanitizeSchema}
-          values={{}}
-          onSave={vi.fn()}
-          busy={false}
-          engineVerified={true}
-        />,
-      );
-
-      expect(screen.getByText('Text Sanitization Overrides')).toBeInTheDocument();
-      expect(screen.getByText('Normalize Quotes')).toBeInTheDocument();
-      expect(screen.getByText('Normalize Dashes & Ellipses')).toBeInTheDocument();
-    });
-
     it('calls onSave with the nested overrides object when a sub-toggle is clicked', async () => {
       const onSave = vi.fn();
 

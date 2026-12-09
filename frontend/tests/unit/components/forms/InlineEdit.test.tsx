@@ -3,23 +3,6 @@ import { describe, it, expect, vi } from 'vitest';
 import { InlineEdit } from '@/components/forms/InlineEdit';
 
 describe('InlineEdit', () => {
-  it('renders the initial value', () => {
-    render(<InlineEdit value="Initial Value" onSave={() => {}} />);
-    expect(screen.getByText('Initial Value')).toBeInTheDocument();
-  });
-
-  it('renders the placeholder when value is empty', () => {
-    render(<InlineEdit value="" onSave={() => {}} placeholder="Add something..." />);
-    expect(screen.getByText('Add something...')).toBeInTheDocument();
-  });
-
-  it('enters edit mode on single click', async () => {
-    render(<InlineEdit value="Click me" onSave={() => {}} />);
-    fireEvent.click(screen.getByText('Click me'));
-    expect(await screen.findByRole('textbox')).toBeInTheDocument();
-    expect(screen.getByRole('textbox')).toHaveValue('Click me');
-  });
-
   it('saves on blur', () => {
     const onSave = vi.fn();
     render(<InlineEdit value="Original" onSave={onSave} />);

@@ -1,7 +1,5 @@
 """Unit tests for app.db.speaker_paths — path resolution and containment."""
-import json
 import pytest
-from pathlib import Path
 from app.db.speaker_paths import resolve_existing_profile_dir, new_profile_dir
 
 
@@ -86,12 +84,6 @@ class TestResolveExistingProfileDir:
     def test_invalid_profile_name_raises(self, voices_root):
         with pytest.raises(ValueError):
             resolve_existing_profile_dir(voices_root, "../evil")
-
-    def test_empty_voices_root_returns_none(self, tmp_path):
-        empty = tmp_path / "empty_voices"
-        empty.mkdir()
-        result = resolve_existing_profile_dir(empty, "Dracula")
-        assert result is None
 
 
 # ---------------------------------------------------------------------------

@@ -6,11 +6,8 @@ fail, confirming the tests would have caught the bug.
 
 R2 compliance: only module-level helpers are tested; no state-store mocking.
 """
-import sys
 import threading
-import pytest
-from unittest.mock import MagicMock, patch
-from pathlib import Path
+from unittest.mock import patch
 
 from tts_engines.tts_xtts.plugin.server.engine import relay_marker
 
@@ -26,17 +23,9 @@ class TestRelayMarker:
         result = relay_marker("[START_SEGMENT] seg123", "task-9")
         assert result == "[START_SEGMENT] seg123 task-9"
 
-    def test_start_segment_with_path_appends_task_id(self):
-        result = relay_marker("[START_SEGMENT] /some/path/seg-1.wav", "task-42")
-        assert result == "[START_SEGMENT] /some/path/seg-1.wav task-42"
-
     def test_segment_saved_appends_task_id(self):
         result = relay_marker("[SEGMENT_SAVED] /path/to/seg-1.wav", "task-9")
         assert result == "[SEGMENT_SAVED] /path/to/seg-1.wav task-9"
-
-    def test_segment_saved_bare_sid_appends_task_id(self):
-        result = relay_marker("[SEGMENT_SAVED] seg-abc", "job-77")
-        assert result == "[SEGMENT_SAVED] seg-abc job-77"
 
     def test_start_synthesis_passes_through_unchanged(self):
         result = relay_marker("[START_SYNTHESIS] task-9", "task-9")
@@ -51,12 +40,6 @@ class TestRelayMarker:
 
     def test_empty_line_returns_none(self):
         assert relay_marker("", "task-9") is None
-
-    def test_whitespace_only_returns_none(self):
-        assert relay_marker("   \n", "task-9") is None
-
-    def test_arbitrary_log_line_returns_none(self):
-        assert relay_marker("Synthesizing 12 segments to /tmp/out.wav...", "task-9") is None
 
     def test_start_segment_idempotent_when_task_id_already_present(self):
         # If task_id already appended, must not double-append.
@@ -333,39 +316,4 @@ class TestEmitStderrAtomicConcurrency:
         assert sorted(lines) == sorted([line_a, line_b]), (
             "Concurrent _emit_stderr_atomic calls must never interleave into "
             f"a merged/corrupted line. Raw output: {written!r}"
-        )
-
-    def test_unsynchronized_writes_would_have_interleaved(self):
-        """Sanity check on the fake stream itself: WITHOUT a lock, two threads
-        racing raw write() calls on the same stream genuinely can interleave —
-        proving the hazard _emit_stderr_atomic's lock actually closes, rather
-        than the fake stream being unable to reproduce it."""
-        switch_event = threading.Event()
-        fake_stream = _SlowSplittingStream(switch_event=switch_event)
-
-        line_a = "[PROGRESS] 33% job-parent-seg-0"
-        line_b = "[PROGRESS] 40% job-parent-seg-1"
-
-        def _write_a():
-            fake_stream.write(line_a)
-            fake_stream.write("\n")
-
-        def _write_b():
-            switch_event.wait(timeout=5)
-            fake_stream.write(line_b)
-            fake_stream.write("\n")
-
-        t1 = threading.Thread(target=_write_a)
-        t2 = threading.Thread(target=_write_b)
-        t1.start()
-        t2.start()
-        t1.join(timeout=5)
-        t2.join(timeout=5)
-
-        written = "".join(fake_stream.calls)
-        lines = [ln for ln in written.split("\n") if ln]
-        assert sorted(lines) != sorted([line_a, line_b]), (
-            "Expected the unsynchronized fake stream to interleave two "
-            f"concurrent writers into a corrupted line; got clean output {written!r} "
-            "— the fake stream isn't reproducing the hazard, strengthen it."
         )

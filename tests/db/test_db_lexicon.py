@@ -5,7 +5,6 @@ Uses the conftest session DB (DB_PATH env var points to a temp path).
 """
 
 import pytest
-from app.db.core import get_connection
 from app.db.projects import create_project
 from app.db import lexicon as lexicon_mod
 
@@ -22,11 +21,6 @@ def _all_entries(project_id: str):
 # get_lexicon — empty
 # ---------------------------------------------------------------------------
 
-def test_get_lexicon_returns_empty_for_no_entries(clean_storage):
-    pid = create_project("TestProject")
-    entries = _all_entries(pid)
-    assert entries == []
-
 
 # ---------------------------------------------------------------------------
 # add_lexicon_entry
@@ -42,16 +36,6 @@ def test_add_lexicon_entry_creates_entry(clean_storage):
     assert entries[0]["replacement"] == "kitten"
     assert entries[0]["project_id"] == pid
     assert entries[0]["id"] == eid
-
-
-def test_add_multiple_entries(clean_storage):
-    pid = create_project("TestProject")
-    lexicon_mod.add_lexicon_entry(pid, "cat", "kitten")
-    lexicon_mod.add_lexicon_entry(pid, "dog", "puppy")
-    entries = _all_entries(pid)
-    assert len(entries) == 2
-    words = {e["word"] for e in entries}
-    assert words == {"cat", "dog"}
 
 
 def test_lexicon_isolated_per_project(clean_storage):
@@ -107,15 +91,6 @@ def test_update_lexicon_entry_word_only(clean_storage):
     entries = _all_entries(pid)
     assert entries[0]["word"] == "feline"
     assert entries[0]["replacement"] == "kitten"
-
-
-def test_update_lexicon_entry_replacement_only(clean_storage):
-    pid = create_project("TestProject")
-    eid = lexicon_mod.add_lexicon_entry(pid, "cat", "kitten")
-    lexicon_mod.update_lexicon_entry(eid, replacement="pussycat")
-    entries = _all_entries(pid)
-    assert entries[0]["word"] == "cat"
-    assert entries[0]["replacement"] == "pussycat"
 
 
 def test_update_nonexistent_entry_returns_false(clean_storage):

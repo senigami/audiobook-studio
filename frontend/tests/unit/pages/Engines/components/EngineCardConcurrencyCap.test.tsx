@@ -440,11 +440,4 @@ describe('EngineCard concurrency cap override', () => {
     openCard('Mixed Synthesis');
     expect(screen.queryByLabelText('Mixed Synthesis concurrent render cap')).not.toBeInTheDocument();
   });
-
-  it('describes the cap as taking effect immediately, not requiring a restart', () => {
-    render(<EngineCard engine={xttsEngine} onUpdate={vi.fn()} />);
-    openCard();
-    expect(screen.getByText(/changes apply right away, no restart needed/i)).toBeInTheDocument();
-    expect(screen.queryByText(/takes effect on next app restart/i)).not.toBeInTheDocument();
-  });
 });

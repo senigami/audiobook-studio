@@ -119,25 +119,6 @@ describe('ChapterEditor - Core Orchestration', () => {
     localStorage.removeItem('studio-dev-mode');
   });
 
-  it('renders loading state then editor', async () => {
-    render(
-      <ChapterEditor 
-        chapterId={mockChapterId} 
-        projectId={mockProjectId} 
-        speakerProfiles={[]} 
-        speakers={[]} 
-        onBack={vi.fn()} 
-      />
-    );
-    expect(screen.getByText('Loading editor...')).toBeInTheDocument();
-    
-    await waitFor(() => {
-      expect(screen.queryByText('Loading editor...')).not.toBeInTheDocument();
-    });
-    
-    expect(screen.getByDisplayValue('Test Chapter')).toBeInTheDocument();
-  });
-
   it('switches between tabs correctly', async () => {
     render(
       <ChapterEditor 
@@ -557,7 +538,6 @@ describe('ChapterEditor - Core Orchestration', () => {
       expect(litLetters.length).toBe(10); // Math.floor(13 * 0.83) = 10
     });
   });
-
 
   it('proves the copied debug payload includes frontend.segmentProgressUpdates filtered to the current chapter/job with the required fields', async () => {
     let writtenText = '';

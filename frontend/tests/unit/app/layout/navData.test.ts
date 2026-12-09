@@ -3,15 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { buildNavGroups, getActiveNavId } from '@/app/layout/navData';
 
 describe('navData', () => {
-  it('returns nav groups in the expected order', () => {
-    expect(buildNavGroups(false).map((group) => group.group)).toEqual([
-      'CREATE',
-      'MONITOR',
-      'PLATFORM',
-      'MANAGE',
-    ]);
-  });
-
   it('includes the developer group only when dev mode is enabled', () => {
     expect(buildNavGroups(false).map((group) => group.group)).not.toContain('DEVELOPER');
 

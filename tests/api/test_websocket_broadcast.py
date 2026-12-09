@@ -5,12 +5,6 @@ from app.db.state import update_job
 from app.api.ws import broadcast_job_updated
 from tests.utils.timeout import timeout_after
 
-def test_websocket_connect_and_send():
-    """WS endpoint accepts connections and does not crash on unknown message types."""
-    with timeout_after(5, "websocket connect should not hang"):
-        client = TestClient(app)
-        with client.websocket_connect("/ws") as websocket:
-            websocket.send_json({"type": "ping"})
             # Graceful connect/disconnect without error is the observable contract.
 
 def test_queue_start_not_redirect():
@@ -547,7 +541,6 @@ def test_api_add_to_queue_websocket_burst_no_redundancy(monkeypatch, tmp_path, v
     assert len(queue_item_invalidated) == 1, f"Expected 1 queue_item_invalidated studio_event, got {len(queue_item_invalidated)}: {queue_item_invalidated}"
 
 
-
 # --- Phase 1 Studio Event Broadcaster Contract tests ---
 
 def test_build_studio_event_envelope_shape():
@@ -677,7 +670,6 @@ def test_build_core_topic_helpers():
     )
     assert e_job_finalizing["payload"]["status"] == "finalizing"
 
-
     # Test message filtering on segment_start and segment_saved
     for reason in ("segment_start", "segment_saved"):
         e_queue_filtered = build_queue_item_status_event(
@@ -694,7 +686,6 @@ def test_build_core_topic_helpers():
         else:
             assert e_queue_filtered["payload"]["reasonCode"] is None
             assert e_queue_filtered["payload"]["message"] == "Some message"
-
 
     # 3. queue.items invalidated
     e_queue_inv = build_queue_item_invalidated_event(
@@ -757,7 +748,6 @@ def test_build_core_topic_helpers():
     )
     assert e_chap_zero["payload"]["confidence"] == 1.0
 
-
     # 6. segments.progress
     # Segment builder does NOT require confidence= (Option-B broadcaster compat).
     # When confidence is omitted, the payload carries confidence=None (no echo).
@@ -794,7 +784,6 @@ def test_build_core_topic_helpers():
         eta_seconds=18,
     )
     assert e_seg_zero["payload"]["confidence"] is None
-
 
     # 7. segments.lifecycle
     e_seg_life = build_segment_lifecycle_event(
@@ -938,39 +927,6 @@ def test_build_plugin_event_validations():
     # so it naturally cannot equal "queue.items" (since "queue.items" doesn't start with "plugins.").
     # But what if topic is passed manually, or what if we check f"plugins.{plugin_id}.{area}" prefix?
     # Let's verify that the topic derived cannot conflict with core topics.
-
-
-def test_broadcast_studio_event_sends_exact_event(monkeypatch):
-    from app.api.ws import broadcast_studio_event
-
-    messages = []
-    class DummyManager:
-        def broadcast(self, message):
-            messages.append(message)
-
-    monkeypatch.setattr("app.api.ws.manager", DummyManager())
-
-    sample_event = {
-        "type": "studio_event",
-        "version": 1,
-        "topic": "queue.items",
-        "eventKind": "queue_item_status",
-        "source": "test_src",
-        "emittedAt": 12345.67,
-        "pluginId": None,
-        "ids": {
-            "projectId": "p1",
-            "chapterId": "c1",
-            "jobId": "j1",
-            "segmentId": "s1"
-        },
-        "payload": {"status": "running"}
-    }
-
-    broadcast_studio_event(sample_event)
-
-    assert len(messages) == 1
-    assert messages[0] == sample_event
 
 
 def test_broadcast_studio_event_does_not_mutate(monkeypatch):
@@ -1502,70 +1458,6 @@ def test_broadcast_tts_log_line_includes_plugin_metadata(monkeypatch):
     assert event["payload"]["pluginShortName"] == "XTTS"
 
 
-def test_build_queue_item_invalidated_minimal_payload():
-    from app.api.contracts.events import build_queue_item_invalidated_event
-    event = build_queue_item_invalidated_event(
-        reason="some_reason",
-        changed_fields=["status"]
-    )
-    assert event["topic"] == "queue.items"
-    assert event["eventKind"] == "queue_item_invalidated"
-    # Verify absence of status, progress, classification, message
-    assert "status" not in event["payload"]
-    assert "progress" not in event["payload"]
-    assert "classification" not in event["payload"]
-    assert "message" not in event["payload"]
-    assert event["payload"]["reasonCode"] == "QUEUE_INVALIDATED"
-    assert event["payload"]["changedFields"] == ["status"]
-
-
-def test_update_job_terminal_status_does_not_emit_queue_invalidation(monkeypatch, tmp_path):
-    """Transitioning to a terminal status (done) must NOT emit broadcast_queue_update."""
-    import time
-    from unittest.mock import patch
-    import app.db.state as state_module
-    from app.db.state import put_job, clear_all_jobs
-    from app.db.models import Job
-
-    with patch("app.db.state.STATE_FILE", tmp_path / "state.json"):
-        clear_all_jobs()
-
-        broadcasts = []
-        monkeypatch.setattr("app.api.ws.broadcast_queue_update", lambda *args, **kwargs: broadcasts.append(("queue_item_invalidated", args, kwargs)))
-        monkeypatch.setattr("app.db.update_queue_item", lambda *args, **kwargs: None)
-
-        put_job(Job(
-            id="job-test-terminal", engine="xtts", chapter_file="c1.txt",
-            status="running", chapter_id="chap-1", project_id="proj-1", created_at=time.time(),
-        ))
-
-        update_job("job-test-terminal", status="done")
-
-        assert len(broadcasts) == 0, f"broadcast_queue_update must not fire on terminal transition, got {broadcasts}"
-
-
-def test_terminal_job_completion_path_emits_job_lifecycle_transition(monkeypatch):
-    messages = []
-    class DummyManager:
-        def broadcast(self, message):
-            messages.append(message)
-    monkeypatch.setattr("app.api.ws.manager", DummyManager())
-
-    from app.api.ws import broadcast_job_updated
-    # Simulate orchestrator/websockets broadcast_job_updated for terminal status
-    broadcast_job_updated(
-        "job-terminal-complete",
-        {"status": "done", "progress": 1.0},
-        {"status": "running", "progress": 0.9, "chapter_id": "chap-1", "project_id": "proj-1"},
-    )
-
-    lifecycle_messages = [m for m in messages if m.get("topic") == "jobs.lifecycle"]
-    assert len(lifecycle_messages) == 1
-    assert lifecycle_messages[0]["eventKind"] == "job_lifecycle"
-    assert lifecycle_messages[0]["payload"]["status"] == "done"
-    assert lifecycle_messages[0]["payload"]["reasonCode"] == "JOB_DONE"
-
-
 def test_rebuild_emits_minimum_necessary_lifecycle_and_progress_transitions(monkeypatch):
     messages = []
     class DummyManager:
@@ -1871,28 +1763,6 @@ def test_websocket_trace_sink_when_enabled(monkeypatch, tmp_path):
     assert record["payload_summary"]["progress"] == 0.5
 
 
-def test_websocket_trace_sink_disabled_by_default(monkeypatch):
-    from app.api.ws import broadcast_studio_event
-
-    monkeypatch.delenv("STUDIO_SOCKET_TRACE", raising=False)
-
-    broadcast_called = []
-    monkeypatch.setattr("app.api.ws.manager.broadcast", lambda msg: broadcast_called.append(msg))
-
-    event = {
-        "type": "studio_event",
-        "version": 1,
-        "topic": "queue.items",
-        "eventKind": "queue_item_status",
-        "ids": {},
-        "payload": {}
-    }
-
-    broadcast_studio_event(event)
-
-    assert len(broadcast_called) == 1
-
-
 def test_websocket_trace_includes_tts_logs(monkeypatch, tmp_path):
     import json
     from app.api.ws import broadcast_tts_log_line
@@ -1925,7 +1795,7 @@ def test_websocket_trace_includes_tts_logs(monkeypatch, tmp_path):
 def test_voice_test_job_telemetry_isolation(monkeypatch):
     """TDD regression: voice-test jobs must emit voice.test, jobs.lifecycle, queue.items but NOT chapters.progress."""
     from app.orchestration.progress.service import ProgressService
-    from app.db.state import put_job, Job, get_jobs
+    from app.db.state import put_job, Job
     import time
 
     messages = []

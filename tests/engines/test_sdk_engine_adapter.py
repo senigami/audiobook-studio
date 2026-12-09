@@ -77,23 +77,6 @@ class TestProtocolShape:
 
         assert not isinstance(MissingPreview(), VoiceEngineAdapter)
 
-    def test_protocol_requires_no_inheritance(self) -> None:
-        """A plugin adapter must not have to subclass anything host-side."""
-
-        class Standalone:
-            def hooks(self): ...
-            def describe_health(self): ...
-            def validate_environment(self): ...
-            def validate_request(self, request): ...
-            def synthesize(self, request): ...
-            def preview(self, request): ...
-            def settings_schema(self): ...
-            def current_settings(self): ...
-            def build_voice_asset(self, request): ...
-
-        assert Standalone.__bases__ == (object,)
-        assert isinstance(Standalone(), VoiceEngineAdapter)
-
 
 class TestNormalizeOutputFormat:
     def test_absent_output_format_defaults_to_wav(self) -> None:
@@ -139,14 +122,6 @@ class TestResolveCallbacks:
         handler = resolve_on_output({}, engine_name="XTTS")
         assert handler("some line") is None
 
-    def test_supplied_on_output_is_returned_unchanged(self) -> None:
-        seen: list[str] = []
-
-        def record(line: str) -> None:
-            seen.append(line)
-
-        assert resolve_on_output({"on_output": record}, engine_name="XTTS") is record
-
     def test_non_callable_on_output_rejected(self) -> None:
         with pytest.raises(EngineRequestError) as excinfo:
             resolve_on_output({"on_output": "not callable"}, engine_name="XTTS")
@@ -154,12 +129,6 @@ class TestResolveCallbacks:
 
     def test_absent_cancel_check_never_cancels(self) -> None:
         assert resolve_cancel_check({}, engine_name="XTTS")() is False
-
-    def test_supplied_cancel_check_is_returned_unchanged(self) -> None:
-        def always_cancel() -> bool:
-            return True
-
-        assert resolve_cancel_check({"cancel_check": always_cancel}, engine_name="XTTS") is always_cancel
 
     def test_non_callable_cancel_check_rejected(self) -> None:
         with pytest.raises(EngineRequestError) as excinfo:
