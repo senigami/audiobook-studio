@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-09
+
+### Cancelling an audiobook assembly now stops it and cleans up
+
+- **Before:** cancelling while an audiobook was being assembled did not stop the encoder, and a half-written audiobook file could be left behind.
+- **Now:** cancelling stops the encoder and removes the unfinished audiobook and its temporary audio files. Sending a malformed chapter list to the assemble request now returns a clear error instead of quietly assembling every chapter.
+
 ## [Added] - 2026-12-08
 
 ### New wiki page on themes and narrow screens, and a Mixed Generation entry

@@ -16,13 +16,28 @@ from app.core.config import get_chapter_dir, get_project_m4b_dir
 from app.db.chapters import create_chapter, update_chapter
 from app.db.projects import create_project
 from app.orchestration.scheduler.orchestrator import TaskOrchestrator
+from app.jobs.registry import get_handler_registry, initialize_default_handlers
 from app.orchestration.tasks.assembly import AssemblyTask
+from app.orchestration.tasks.base import TaskResult
 
 client = TestClient(app)
 
 needs_ffmpeg = pytest.mark.skipif(
     not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="ffmpeg/ffprobe not installed"
 )
+
+
+@pytest.fixture
+def production_handlers():
+    """Wire the job-handler registry the way app boot does, then restore it."""
+    reg = get_handler_registry()
+    saved = (dict(reg._engine_handlers), dict(reg._kind_handlers))
+    reg.clear()
+    initialize_default_handlers()
+    yield reg
+    reg.clear()
+    reg._engine_handlers.update(saved[0])
+    reg._kind_handlers.update(saved[1])
 
 
 def _tone(path: Path, freq: int, seconds: float = 1.0) -> None:
@@ -56,7 +71,7 @@ def _project_with_chapters(name: str, titles: list[str]) -> str:
 
 
 @needs_ffmpeg
-def test_assemble_route_runs_task_and_produces_playable_m4b_with_own_chapter_titles(clean_db, monkeypatch):
+def test_assemble_route_runs_task_and_produces_playable_m4b_with_own_chapter_titles(clean_db, monkeypatch, production_handlers):
     pid = _project_with_chapters("Book A", ["Alpha", "Beta"])
     # A second project whose chapters share the same file names must not bleed in.
     _project_with_chapters("Book B", ["Other One", "Other Two"])
@@ -82,6 +97,23 @@ def test_assemble_route_runs_task_and_produces_playable_m4b_with_own_chapter_tit
     assert abs(float(audio[0]["duration"]) - 2.0) < 0.2
     assert [c["tags"]["title"] for c in info["chapters"]] == ["Alpha", "Beta"]
     assert len(list(get_project_m4b_dir(pid).glob("*.m4a"))) == 2
+
+
+def test_orchestrator_dispatch_executes_assembly_task_run(clean_db, monkeypatch, production_handlers):
+    pid = _project_with_chapters("Dispatch", ["One"])
+    progress = MagicMock()
+    progress.reconcile.return_value = {"decision": "queue", "artifact_state": "missing"}
+    orchestrator = TaskOrchestrator(progress_service=progress, voice_bridge=MagicMock())
+    monkeypatch.setattr("app.api.routers.projects_assembly.create_orchestrator", lambda: orchestrator)
+
+    with patch.object(AssemblyTask, "run", autospec=True, return_value=TaskResult(status="completed")) as run, \
+         patch("app.orchestration.scheduler.orchestrator.reserve_task_resources", return_value={"admitted": True}), \
+         patch("app.orchestration.scheduler.orchestrator.release_task_resources"):
+        response = client.post(f"/api/projects/{pid}/assemble")
+
+    assert response.status_code == 200
+    assert run.call_count == 1
+    assert run.call_args.args[0].task_id == response.json()["job_id"]
 
 
 class _FakeEncoder:
@@ -149,7 +181,7 @@ def test_cancel_during_encode_stops_encoder_and_leaves_no_files(tmp_path):
     results = []
     with patch("studio_plugin_sdk.proc.subprocess.Popen", popen), \
          patch("app.engines.audio_ops.get_audio_duration", return_value=1.0):
-        runner = threading.Thread(target=lambda: results.append(task.run()))
+        runner = threading.Thread(target=lambda: results.append(task.run()), daemon=True)
         runner.start()
         assert FakeEncoderControl.started.wait(timeout=10), "encoder never launched"
         task.on_cancel()

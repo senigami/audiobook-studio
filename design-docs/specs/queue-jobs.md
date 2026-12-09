@@ -1,9 +1,9 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.17.2
+spec_version: 1.18.0
 status: active
-updated: 2026-10-04
+updated: 2026-12-09
 created: 2026-06-10
 sources: app/db/models.py, app/db/state_jobs.py, app/db/state_job_guards.py, app/db/queue.py,
          app/orchestration/scheduler/{orchestrator,orchestrator_helpers,policies,resources,recovery,cap_settings,cap_default,cap_limits}.py,
@@ -22,11 +22,13 @@ sources: app/db/models.py, app/db/state_jobs.py, app/db/state_job_guards.py, app
          tests/orchestration/test_cap_safety.py, tests/api/test_api_parallel_cap_safety.py,
          tests/orchestration/test_cancel_terminal_ownership.py, tests/orchestration/test_cancel_before_admission.py,
          tests/orchestration/test_cancel_no_late_running_frame.py,
-         tests/orchestration/test_cancel_revival_race.py
+         tests/orchestration/test_cancel_revival_race.py,
+         app/orchestration/tasks/assembly.py, app/engines/audiobook_utils.py, tests/orchestration/test_assembly_task_run.py
 ```
 
 ## Changelog
 
+| 1.18.0  | 2026-12-09 | **Assembly runs through `AssemblyTask.run()` and can be cancelled (#358).** Kind `assembly` and engine `audiobook` were registered to the legacy `handle_audiobook_job`, so dispatch returned before the local-execution branch and `AssemblyTask.run()` (with its `storage.is_safe` output check) never ran. The legacy handler and both registrations are deleted; `run()` is the live path. `AssemblyTask.on_cancel()` now sets a cancel flag that `run()` and `assemble_audiobook` check; ffmpeg is terminated, and the partial `.m4b`, cover preview and AAC cache files written by that run are removed after the subprocess has stopped (or at once when no run is in flight); `run()` returns `cancelled`. Chapter titles come only from the task's own `chapters` list, no longer from every job in every project. A finished `.m4b` is published as `output_mp3`, as before. `POST /api/projects/{id}/assemble` returns 400 for a `chapter_ids` value that is not a JSON list of strings; an absent value still means all chapters. Tests: `tests/orchestration/test_assembly_task_run.py`, `tests/api/test_assemble_chapter_ids.py` (R1 revert-checked). |
 | 1.17.2  | 2026-10-04 | Wording fix (no behavior change): the non-owner tail never creates a row (a row an in-dispatch frame recreated after a delete ends `cancelled`), and "never emits `done`/`failed` after `cancelled`" holds for a task whose terminal `cancel()` owns, not for the route fallbacks or a re-entry (#258). |
 | 1.17.1  | 2026-10-04 | **A cancelled job can no longer be revived and stuck (#258 follow-up).** A forced or re-entry `preparing` frame published by a task after `cancel()` took it (admission-to-first-dispatch window, the retry gap, the chapter fan-out ETA frame) reactivated the cancelled row, and the non-owner tail then published nothing, leaving the job `running`/`preparing` forever. The retry loop now checks ownership before every attempt (the first included), and the non-owner tail re-asserts `cancelled` when the row still exists and is not `cancelled` (the tail never creates a row; a row an in-dispatch frame recreated after a delete ends `cancelled`). A `cancelled` result for a deleted row no longer recreates a stub. |
 | 1.17.0  | 2026-10-04 | **A cancelled render is no longer re-published as failed (#258).** `submit()`'s tail published `failed` (force) for any non-completed result, even after `cancel()` had already published `cancelled`, and for the real `ChapterSynthesisTask`, which returns `cancelled`. Now exactly one of `cancel()` and the tail owns a task's terminal publish (§3.4a), a `cancelled` result publishes `cancelled`, the retry loop stops when cancel took the task, and a job deleted before admission is not dispatched (so "clear queue" now also stops a task still waiting for admission). Not changed: the stub job and first `queue.items` frame of a task with no pre-created job (gateway) keep `engine` = task type / `null`, because the History "API" filter keys on it. |
