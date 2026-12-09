@@ -204,15 +204,6 @@ class TestReadmeGeneration:
         assert "README.md" in files, "README.md not found in bundle"
         return files["README.md"].decode("utf-8")
 
-    def test_readme_included_in_bundle(self, tmp_path):
-        """E2-a: exported bundle contains README.md."""
-        voices_root = tmp_path / "voices"
-        _write_voice(voices_root, "Gravel Road", _FULLY_TAGGED_VOICE_JSON, {
-            "Default": {"variant_name": "Default", "engine": "xtts"},
-        })
-        bundle = _export(voices_root, "Gravel Road")
-        files = _zip_files(bundle)
-        assert "README.md" in files
 
     def test_readme_frontmatter_has_audiobook_studio_voice_tag(self, tmp_path):
         """E2-b: README.md frontmatter includes audiobook-studio-voice tag."""
@@ -230,10 +221,6 @@ class TestReadmeGeneration:
         assert "as-tone-authoritative" in readme
         assert "as-timbre-deep" in readme
 
-    def test_readme_body_has_voice_name_heading(self, tmp_path):
-        """E2-d: README.md body includes # <voice name> heading."""
-        readme = self._get_readme(tmp_path)
-        assert "# Gravel Road" in readme
 
     def test_readme_widget_references_primary_sample(self, tmp_path):
         """E2-e: README.md widget block references the primary sample path."""

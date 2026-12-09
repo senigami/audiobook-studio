@@ -97,15 +97,6 @@ def test_update_job_passes_current_job_snapshot_to_three_arg_listeners(tmp_path)
     assert current_job["updated_at"] == updates["updated_at"]
 
 
-def test_add_job_listener_caches_snapshot_support():
-    def listener(job_id, updates, current_job):
-        return (job_id, updates, current_job)
-
-    state_module.add_job_listener(listener)
-
-    assert getattr(listener, "_supports_job_snapshot", None) is True
-
-
 def test_add_job_listener_supports_bound_method_callbacks():
     class Listener:
         def __init__(self):

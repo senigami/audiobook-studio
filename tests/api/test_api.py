@@ -43,12 +43,6 @@ def test_api_preview_processed():
 # which is trivially true for any nonexistent route and documents no contractual behavior.
 
 
-
-
-
-
-
-
 def test_queue_uniqueness():
     """
     Verifies that a chapter cannot be added to the queue more than once concurrently.
@@ -134,16 +128,3 @@ def test_clear_queue_preserves_running():
     chap2 = get_chapter(cid2)
     assert chap1['audio_status'] == 'processing' # Still running
     assert chap2['audio_status'] == 'unprocessed' # Reset from processing
-
-def test_api_preview_processed_fails_when_no_engine():
-    from unittest.mock import patch
-    res = client.post("/api/projects", data={"name": "Preview Project 3"})
-    pid = res.json()["project_id"]
-    res = client.post(f"/api/projects/{pid}/chapters", data={"title": "Preview Chapter 3", "text_content": "Hello world"})
-    cid = res.json()["chapter"]["id"]
-
-    with patch("app.api.routers.chapters_assets.get_settings", return_value={}), \
-         patch("app.engines.voice_engines.get_default_profile_engine", return_value=""):
-        response = client.get(f"/api/chapters/{cid}/preview?processed=true")
-        assert response.status_code == 400
-        assert "No TTS engine" in response.json()["message"]

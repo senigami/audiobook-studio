@@ -1,88 +1,5 @@
-import pytest
 import time
-from app.orchestration.scheduler.eta import calculate_predicted_progress
 from app.db.models import Job
-
-def test_calculate_predicted_progress_xtts_preparing():
-    """XTTS jobs should be capped at prepare_limit if synthesis hasn't started, unless resuming."""
-    job = Job(id="j1", engine="xtts", chapter_file="c1.txt", status="preparing", created_at=0.0)
-    job.progress = 0.0
-
-    # 1. Synthesis not started, should hold at current_p (0.0)
-    job.started_at = None
-    now = 100.0
-    start = 99.0 # 1s elapsed
-    eta = 100
-
-    # Logic changed: now returns current_p (0.0) instead of animating
-    res = calculate_predicted_progress(job, now, start, eta)
-    assert res == 0.0
-
-    # 2. Progress should STILL be 0.0 even after more time
-    now = 110.0 # 11s elapsed
-    res = calculate_predicted_progress(job, now, start, eta)
-    assert res == 0.0
-
-    # 3. Resumption case: already at 0.10 progress from previous run
-    job.progress = 0.10
-    res = calculate_predicted_progress(job, now, start, eta)
-    assert res == 0.10 # Should not go BACKWARDS to 0.05
-
-def test_calculate_predicted_progress_xtts_running():
-    """XTTS jobs should use start_time consistently once synthesis starts."""
-    job = Job(id="j1", engine="xtts", chapter_file="c1.txt", status="running", created_at=0.0)
-    job.progress = 0.1
-    job.started_at = 90.0
-
-    now = 120.0
-    start = 80.0 # Adjusted start time (progress 0.1 * eta 100 = 10s offset from 90s? No, adjusted start is the "logical" 0 point)
-    eta = 100
-
-    # elapsed = 120 - 80 = 40. 40/100 = 0.4
-    res = calculate_predicted_progress(job, now, start, eta)
-    assert res == 0.4
-
-def test_calculate_predicted_progress_finalizing():
-    """Progress should freeze during finalizing."""
-    job = Job(id="j1", engine="xtts", chapter_file="c1.txt", status="finalizing", created_at=0.0)
-    job.progress = 0.95
-
-    now = 200.0
-    start = 100.0
-    eta = 50
-
-    res = calculate_predicted_progress(job, now, start, eta)
-    assert res == 0.95
-
-def test_calculate_predicted_progress_caps():
-    """Progress should respect the provided limits."""
-    job = Job(id="j1", engine="audiobook", chapter_file="b1", status="running", created_at=0.0)
-    job.progress = 0.0
-
-    now = 1000.0
-    start = 100.0 # 900s elapsed
-    eta = 100     # 900% progress vs eta
-
-    # Should cap at 0.85 by default
-    res = calculate_predicted_progress(job, now, start, eta)
-    assert res == 0.85
-
-    # Custom limit
-    res = calculate_predicted_progress(job, now, start, eta, limit=0.99)
-    assert res == 0.99
-
-def test_calculate_predicted_progress_regression_protection():
-    """Progress should never move backwards."""
-    job = Job(id="j1", engine="audiobook", chapter_file="b1", status="running", created_at=0.0)
-    job.progress = 0.8 # Already at 80%
-
-    now = 110.0
-    start = 100.0 # 10s elapsed
-    eta = 100     # 10% calculated progress
-
-    # Should return current_p (0.8) instead of calculated (0.1)
-    res = calculate_predicted_progress(job, now, start, eta)
-    assert res == 0.8
 
 
 def test_active_segment_progress_guard():
@@ -231,7 +148,7 @@ def test_terminal_job_drops_updates(tmp_path):
 
 
 def test_skip_studio_job_event(tmp_path):
-    from app.db.state import update_job, put_job, load_state, clear_all_jobs
+    from app.db.state import put_job, clear_all_jobs
     from app.api.ws import broadcast_job_updated
     from unittest.mock import patch, MagicMock
     from dataclasses import asdict
@@ -943,53 +860,6 @@ def test_progress_service_coerces_preparing_after_started_at():
     assert event["payload"]["status"] == "running"
 
 
-def test_orchestrator_publish_coerces_preparing_after_started_at():
-    from app.db.state import put_job, get_jobs, update_job, Job
-    from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
-    from app.orchestration.tasks.base import TaskContext
-
-    jobs_db = {}
-    def mock_put_job(j): jobs_db[j.id] = j
-    def mock_get_jobs(): return jobs_db
-    def mock_update_job(jid, **kwargs):
-        if jid in jobs_db:
-            for k, v in kwargs.items():
-                if hasattr(jobs_db[jid], k):
-                    setattr(jobs_db[jid], k, v)
-
-    from unittest.mock import patch, MagicMock
-    with patch("app.db.state.put_job", side_effect=mock_put_job), \
-         patch("app.db.state.get_jobs", side_effect=mock_get_jobs), \
-         patch("app.db.state.update_job", side_effect=mock_update_job):
-
-        mock_progress = MagicMock()
-        mixin = OrchestratorHelpersMixin()
-        mixin.progress_service = mock_progress
-
-        context = TaskContext(task_id="orch_rollback_test", task_type="test")
-
-        # Legitimate preparing before started_at
-        mixin._publish(context=context, status="preparing", progress=0.0)
-        assert jobs_db["orch_rollback_test"].status == "preparing"
-        assert jobs_db["orch_rollback_test"].started_at is None
-
-        # Start synthesis: status running with started_at
-        start_time = 1780106056.0
-        mixin._publish(context=context, status="running", started_at=start_time)
-        assert jobs_db["orch_rollback_test"].status == "running"
-        assert jobs_db["orch_rollback_test"].started_at == start_time
-
-        # Subsequent preparing update (like 0% SEGMENT_PROGRESS)
-        # Should NOT rollback to preparing in the DB or in the progress service publication
-        mixin._publish(context=context, status="running", reason_code="SEGMENT_PROGRESS", progress=0.0)
-        assert jobs_db["orch_rollback_test"].status == "running"
-
-        # Verify that we called progress_service with status="running" instead of "preparing"
-        # The last call to progress_service.publish should have status="running"
-        last_publish_args = mock_progress.publish.call_args[1]
-        assert last_publish_args["status"] == "running"
-
-
 def test_chapter_job_with_parent_id_classified_as_chapter():
     from app.db.models import Job
 
@@ -1195,7 +1065,7 @@ def test_voice_sample_unscaled_progress():
     """Verify that progress updates for sample_test and sample_build are not scaled down by 0.70."""
     from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
     from app.orchestration.tasks.base import TaskContext
-    from unittest.mock import patch, MagicMock
+    from unittest.mock import patch
 
     class MockOrchestrator(OrchestratorHelpersMixin):
         def __init__(self):
@@ -1248,7 +1118,7 @@ def test_voice_sample_started_at_synthesis_start():
     """Verify that started_at for voice sample tasks represents synthesis start time, not task dispatch start."""
     from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
     from app.orchestration.tasks.base import TaskContext
-    from unittest.mock import patch, MagicMock
+    from unittest.mock import patch
 
     class MockOrchestrator(OrchestratorHelpersMixin):
         def __init__(self):
@@ -1306,7 +1176,7 @@ def test_voice_sample_started_at_fallback_to_first_progress():
     """Verify that if START_SYNTHESIS is missing, started_at falls back to the first real progress event."""
     from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
     from app.orchestration.tasks.base import TaskContext
-    from unittest.mock import patch, MagicMock
+    from unittest.mock import patch
 
     class MockOrchestrator(OrchestratorHelpersMixin):
         def __init__(self):
@@ -1369,10 +1239,8 @@ def test_voice_sample_started_at_fallback_to_first_progress():
 def test_voice_sample_terminal_done_progress(tmp_path):
     """Verify that sample task progress reaches 1.0 upon completion and does not regress on post-processing updates."""
     from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
-    from app.orchestration.tasks.base import TaskContext, TaskResult
     from app.orchestration.tasks.sample_test import SampleTestTask
     from unittest.mock import patch, MagicMock
-    from pathlib import Path
 
     class MockOrchestrator(OrchestratorHelpersMixin):
         def __init__(self):

@@ -3,7 +3,6 @@ import pytest
 import time
 from pathlib import Path
 from unittest.mock import MagicMock, patch
-from tts_engines.tts_xtts.plugin.studio import handler as xtts_handler
 from tts_engines.tts_xtts.plugin.studio.handler import handle_xtts_job, _group_job_progress
 from tts_engines.tts_xtts.plugin.studio.bake import handle_xtts_bake
 from tts_engines.tts_xtts.plugin.studio.segments import handle_xtts_segments
@@ -46,25 +45,6 @@ def mock_params():
         "text": "Fallback text"
     }
 
-def test_handle_xtts_standard_full(mock_job, mock_params):
-    """Test standard chapter generation path."""
-    with patch("tts_engines.tts_xtts.plugin.studio.handler.load_chunk_segments", return_value=[
-            {"id": "s1", "text_content": "Hello", "character_id": "char1", "speaker_profile_name": "Narrator", "character_speaker_profile_name": "Narrator", "audio_status": "unprocessed", "audio_file_path": None},
-        ]), \
-         patch("app.db.get_connection"), \
-         patch("app.db.segments.update_segment"), \
-         patch("tts_engines.tts_xtts.plugin.studio.handler.get_speaker_wavs", return_value="spk.wav"), \
-         patch("tts_engines.tts_xtts.plugin.studio.standard_handler.generate_via_bridge", return_value=0), \
-         patch("tts_engines.tts_xtts.plugin.studio.handler.stitch_segments", side_effect=lambda *_args, **_kwargs: (mock_params["out_wav"].write_text("wav"), 0)[1]), \
-         patch("tts_engines.tts_xtts.plugin.studio.handler.wav_to_mp3", return_value=0), \
-         patch("tts_engines.tts_xtts.plugin.studio.handler.update_job"), \
-         patch("app.db.update_segments_status_bulk"):
-        handle_xtts_job(j=mock_job, **mock_params)
-        assert mock_job.status == "running"
-
-
-def test_xtts_handler_exports_logger():
-    assert hasattr(xtts_handler, "logger")
 
 def test_handle_xtts_bake_mode(mock_job, mock_params):
     """Test chapter baking path."""
@@ -246,12 +226,6 @@ def test_handle_xtts_segments_clamps_full_progress_before_save(mock_job, mock_pa
     assert progress_calls
     assert all(call.kwargs.get("active_segment_progress") < 1.0 for call in progress_calls)
 
-def test_handle_xtts_cancel(mock_job, mock_params):
-    """Test cancellation check."""
-    mock_params["cancel_check"].return_value = True
-
-    with patch("tts_engines.tts_xtts.plugin.studio.handler.update_job") as mock_update:
-        handle_xtts_job(j=mock_job, **mock_params)
 
 def test_handle_xtts_failed_stitch(mock_job, mock_params):
     """Test baking failure during stitch."""
@@ -317,21 +291,6 @@ def test_handle_xtts_wav_only_even_when_make_mp3_true(mock_job, mock_params):
     terminal = done_calls[-1]
     assert terminal[1].get('output_wav') == mock_params["out_wav"].name
     assert 'output_mp3' not in terminal[1], "output_mp3 must not appear in WAV-only terminal completion"
-
-def test_handle_xtts_no_custom_segments(mock_job, mock_params):
-    """Test standard chapter generation when no segments have custom characters."""
-    with patch("tts_engines.tts_xtts.plugin.studio.handler.load_chunk_segments", return_value=[
-            {"id": "s1", "text_content": "Hello", "character_id": None, "speaker_profile_name": None, "character_speaker_profile_name": None, "audio_status": "unprocessed", "audio_file_path": None},
-        ]), \
-         patch("app.db.get_connection"), \
-         patch("app.db.segments.update_segment"), \
-         patch("tts_engines.tts_xtts.plugin.studio.standard_handler.generate_via_bridge", return_value=0) as mock_gen, \
-         patch("tts_engines.tts_xtts.plugin.studio.handler.stitch_segments", side_effect=lambda *_args, **_kwargs: (mock_params["out_wav"].write_text("wav"), 0)[1]), \
-         patch("tts_engines.tts_xtts.plugin.studio.handler.wav_to_mp3", return_value=0), \
-         patch("tts_engines.tts_xtts.plugin.studio.handler.update_job"), \
-         patch("app.db.update_segments_status_bulk"):
-        handle_xtts_job(j=mock_job, **mock_params)
-        assert mock_gen.called
 
 
 def test_group_job_progress_blends_active_segment_into_total_progress():

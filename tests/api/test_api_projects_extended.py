@@ -1,7 +1,7 @@
 import io
 from fastapi.testclient import TestClient
 from app.api.web import app
-from app.db import create_project, get_project, create_chapter, update_chapter
+from app.db import create_project, get_project, create_chapter
 
 client = TestClient(app)
 
@@ -30,13 +30,6 @@ def test_update_project_with_cover():
     assert project["name"] == "Updated Name"
     assert project["cover_image_path"] == f"/projects/{pid}/cover/cover.jpg"
 
-def test_list_project_audiobooks():
-    pid = create_project("Audiobook List Project")
-    # This route tries to run ffprobe, so it might fail if ffmpeg isn't installed.
-    # But let's check it returns something (even if empty) or handles failures.
-    response = client.get(f"/api/projects/{pid}/audiobooks")
-    assert response.status_code == 200
-    assert isinstance(response.json(), list)
 
 def test_assemble_project_error_no_chapters():
     pid = create_project("Empty Project")

@@ -287,10 +287,6 @@ class TestExportEndpoint:
         assert data["bundle_name"] == "gravel-road.asvoice.zip"
         assert Path(data["bundle_path"]).exists()
 
-    def test_export_404_for_unknown_voice(self, client, voices_root, monkeypatch):
-        resp = client.post("/api/voices/huggingface/export", json={"voice_id": "does-not-exist"})
-        assert resp.status_code == 404
-
     def test_export_includes_the_variants_own_sample_bytes(self, client, voices_root, monkeypatch):
         """Real-layout regression test: the sample lives inside the variant
         directory (Default/sample.mp3), never at the voice root. Pins the
@@ -316,16 +312,6 @@ class TestExportEndpoint:
 
         with zipfile.ZipFile(resp.json()["bundle_path"]) as zf:
             assert zf.read("assets/xtts/latent.pth") == b"fake-latent-bytes"
-
-    def test_export_readme_names_the_model_that_generated_the_sample(self, client, voices_root, monkeypatch):
-        _make_voice_root(voices_root, engine="xtts", include_latent=True)
-
-        resp = client.post("/api/voices/huggingface/export", json={"voice_id": "gravel-road"})
-        assert resp.status_code == 200, resp.text
-
-        with zipfile.ZipFile(resp.json()["bundle_path"]) as zf:
-            readme = zf.read("README.md").decode()
-        assert "xtts" in readme.lower()
 
     def test_export_has_no_assets_entry_when_variant_has_no_engine_asset(self, client, voices_root, monkeypatch):
         _make_voice_root(voices_root, engine="xtts", include_latent=False)

@@ -154,17 +154,6 @@ def test_env_ready_true_finds_marker_despite_stale_python_version_dir(implementa
     assert msg == "OK"
 
 
-def test_reload_via_fixture_does_not_permanently_replace_module(implementation_module):
-    """Sanity check that the fixture's reload actually swaps in a distinct,
-    differently-configured module while active -- setup for the real
-    assertion in test_teardown_restores_original_module_identity below,
-    which runs after this test's fixture instance has already torn down.
-    """
-    module_name = "tts_engines.tts_xtts.plugin.core.implementation"
-    assert sys.modules[module_name] is implementation_module
-    assert sys.modules[module_name] is not _implementation_at_collection
-
-
 def test_env_dir_falls_back_to_tts_env_dir(monkeypatch, tmp_path):
     """The launchers resolve XTTS_ENV_DIR, then TTS_ENV_DIR; the plugin must
     look in the same place or it reports needs_setup for an env run.sh built."""

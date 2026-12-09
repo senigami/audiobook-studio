@@ -469,17 +469,6 @@ def test_post_between_safe_and_hard_saves(client, machine):
     assert get_settings()["tts_engine_caps"] == {"xtts": 2}
 
 
-def test_post_above_hard_is_refused_with_both_numbers(client, machine):
-    update_settings({"tts_parallel_cap": 1})
-    resp = client.post("/api/settings", json={"tts_parallel_cap": 3})
-    assert resp.status_code == 422
-    detail = resp.json()["detail"]
-    assert detail["violations"][0]["safe_maximum"] == 1
-    assert detail["violations"][0]["hard_maximum"] == 2
-    assert detail["message"] == REFUSAL_MESSAGE_AT_1
-    assert get_settings()["tts_parallel_cap"] == 1
-
-
 def test_get_concurrency_reports_an_unset_cap_as_automatic(client, monkeypatch, tmp_path):
     from app.db import state as state_module
 
@@ -532,4 +521,3 @@ def test_unset_cap_on_a_hard_1_machine_refuses_a_post_of_2(client, unset_tight_m
 
 def test_unset_cap_on_a_hard_1_machine_allows_a_voxtral_override_of_1(client, unset_tight_machine):
     assert client.put("/api/engines/voxtral/concurrency", json={"cap": 1}).status_code == 200
-

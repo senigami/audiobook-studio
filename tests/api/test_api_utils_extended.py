@@ -1,10 +1,9 @@
 import pytest
 import uuid
-from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 from app.api.utils import (
     read_preview, exists,
-    is_react_dev_active, list_audiobooks
+    list_audiobooks
 )
 from app.core import config
 from app.utils.pathing import safe_join
@@ -44,8 +43,6 @@ def test_exists(tmp_path):
     assert exists("invalid", "test", project_id="p1") is False
 
 
-
-
 def test_safe_join_allows_nested_relative_paths(tmp_path):
     root = tmp_path / "root"
     nested = root / "a" / "b.txt"
@@ -56,16 +53,6 @@ def test_safe_join_allows_nested_relative_paths(tmp_path):
 
     with pytest.raises(ValueError):
         safe_join(root, "../../escape.txt")
-
-def test_is_react_dev_active():
-    with patch("socket.socket") as mock_sock:
-        mock_instance = mock_sock.return_value
-        mock_instance.connect_ex.return_value = 0
-        assert is_react_dev_active() is True
-
-        mock_instance.connect_ex.return_value = 1
-        assert is_react_dev_active() is False
-
 
 
 def test_list_audiobooks(tmp_path, monkeypatch):

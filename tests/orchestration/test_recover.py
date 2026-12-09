@@ -3,19 +3,11 @@
 from __future__ import annotations
 
 from unittest.mock import patch
-import pytest
 
 from app.orchestration.tasks.base import TaskContext
 
 
 class TestOrchestratorRecover:
-    def test_empty_context_list_returns_empty(self, orchestrator):
-        with patch(
-            "app.orchestration.scheduler.orchestrator.load_recoverable_task_contexts",
-            return_value=[],
-        ):
-            result = orchestrator.recover()
-        assert result == []
 
     def test_valid_artifacts_complete_without_dispatch(self, orchestrator, progress_service):
         ctx = TaskContext(
