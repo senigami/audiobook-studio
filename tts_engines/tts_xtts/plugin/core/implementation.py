@@ -16,7 +16,7 @@ from .proc_utils import run_cmd_stream
 from .diagnostics import emit_diagnostics
 # Engine environment resolution
 XTTS_ENV_DIR_DEFAULT = Path.home() / "xtts-env"
-XTTS_ENV_DIR = Path(os.getenv("XTTS_ENV_DIR", str(XTTS_ENV_DIR_DEFAULT)))
+XTTS_ENV_DIR = Path(os.getenv("XTTS_ENV_DIR") or os.getenv("TTS_ENV_DIR") or str(XTTS_ENV_DIR_DEFAULT))
 XTTS_ENV_PYTHON = Path(os.getenv("XTTS_ENV_PYTHON", str(XTTS_ENV_DIR / ("Scripts/python.exe" if os.name == "nt" else "bin/python"))))
 XTTS_ENV_ACTIVATE = XTTS_ENV_DIR / ("Scripts/Activate.ps1" if os.name == "nt" else "bin/activate")
 
