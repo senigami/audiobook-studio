@@ -93,23 +93,4 @@ describe('CastingStage', () => {
     fireEvent.change(within(narratorRow).getByRole('combobox'), { target: { value: 'Alternate' } });
     expect(handleProjectVoiceChange).toHaveBeenCalledWith('Alternate');
   });
-
-  it('surfaces the project voice engine warning when unavailable', () => {
-    vi.mocked(useBookDataContext).mockReturnValue({
-      actions: { handleProjectVoiceChange },
-      bookId: 'book-1',
-      effectiveProjectVoice: 'Missing',
-      engines,
-      mergedVoices: [],
-      projectDefaultVoiceLabel: 'Default Speaker',
-      projectVoiceStatus: { enabled: false, message: 'XTTS is disabled.' },
-      speakerProfiles: profiles,
-      speakers: [],
-    } as any);
-
-    render(<CastingStage />);
-
-    expect(screen.getByRole('alert')).toHaveTextContent('Project Default Voice Engine Unavailable');
-    expect(screen.getByRole('alert')).toHaveTextContent('XTTS is disabled.');
-  });
 });

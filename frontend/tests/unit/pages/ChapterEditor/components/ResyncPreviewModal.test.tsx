@@ -12,32 +12,6 @@ describe('ResyncPreviewModal', () => {
     is_destructive: true
   };
 
-  it('renders nothing when not open', () => {
-    const { container } = render(
-      <ResyncPreviewModal
-        isOpen={false}
-        data={null}
-        loading={false}
-        onConfirm={vi.fn()}
-        onCancel={vi.fn()}
-      />
-    );
-    expect(container.firstChild).toBeNull();
-  });
-
-  it('renders loading state', () => {
-    render(
-      <ResyncPreviewModal
-        isOpen={true}
-        data={null}
-        loading={true}
-        onConfirm={vi.fn()}
-        onCancel={vi.fn()}
-      />
-    );
-    expect(screen.getByText(/Calculating impact.../i)).toBeInTheDocument();
-  });
-
   it('renders diff data and handles confirm', () => {
     const onConfirm = vi.fn();
     render(

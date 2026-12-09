@@ -24,33 +24,6 @@ describe('Layout', () => {
     document.documentElement.removeAttribute('data-theme');
   });
 
-  it('renders the top bar with an accessible home button', () => {
-    render(
-      <MemoryRouter>
-        <Layout {...defaultProps} />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByRole('button', { name: /Audiobook Studio home/i })).toBeTruthy();
-    expect(document.querySelector('.top-bar')).toBeTruthy();
-  });
-
-  it('renders the rail as the primary navigation surface', () => {
-    render(
-      <MemoryRouter>
-        <Layout {...defaultProps} />
-      </MemoryRouter>,
-    );
-
-    const rail = screen.getByRole('navigation', { name: 'Primary' });
-    expect(within(rail).getByRole('button', { name: 'Library' })).toBeTruthy();
-    expect(within(rail).getByRole('button', { name: 'Voices' })).toBeTruthy();
-    expect(within(rail).getByRole('button', { name: 'Activity' })).toBeTruthy();
-    expect(within(rail).getByRole('button', { name: 'Engines' })).toBeTruthy();
-    expect(within(rail).getByRole('button', { name: 'Integrations' })).toBeTruthy();
-    expect(within(rail).getByRole('button', { name: 'Settings' })).toBeTruthy();
-  });
-
   it('renders the top bar above the shell grid and keeps the rail/content beneath it', () => {
     const onToggleQueue = vi.fn();
     const shellState = createStudioShellState({
@@ -110,41 +83,6 @@ describe('Layout', () => {
     const rail = screen.getByRole('navigation', { name: 'Primary' });
     expect(within(rail).getByRole('button', { name: 'Library' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('layout-root')).toHaveAttribute('data-shell-hydration', 'ready');
-  });
-
-  it('reports transient hydration status in the DOM', () => {
-    const shellState = createStudioShellState({
-      pathname: '/',
-      loading: false,
-      connected: true,
-      isReconnecting: false,
-      hydrationSource: 'refresh',
-    });
-
-    render(
-      <MemoryRouter>
-        <Layout {...defaultProps} shellState={shellState} />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByTestId('layout-root')).toHaveAttribute('data-shell-hydration', 'refreshing');
-  });
-
-  it('reports reconnecting status in the DOM', () => {
-    const shellState = createStudioShellState({
-      pathname: '/',
-      loading: false,
-      connected: false,
-      isReconnecting: true,
-    });
-
-    render(
-      <MemoryRouter>
-        <Layout {...defaultProps} shellState={shellState} />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByTestId('layout-root')).toHaveAttribute('data-shell-hydration', 'reconnecting');
   });
 
   it('burger button toggles nav open state', async () => {

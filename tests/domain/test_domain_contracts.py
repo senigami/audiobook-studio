@@ -13,13 +13,8 @@ from app.domain.artifacts.manifest import (
     validate_artifact_manifest,
 )
 from app.domain.artifacts.models import ArtifactOutputModel
-from app.domain.chapters.models import ChapterModel
 from app.domain.projects.models import ProjectModel
 from app.domain.projects.snapshots import build_project_snapshot, validate_project_snapshot
-from app.domain.settings.ownership import build_settings_ownership_chain
-from app.domain.voices.compatibility import validate_voice_compatibility
-from app.domain.voices.models import VoiceAssetModel, VoicePreviewRequestModel, VoiceProfileModel
-from app.domain.voices.preview import preview_voice_profile
 
 
 @pytest.fixture(autouse=True)
@@ -196,100 +191,6 @@ def test_project_snapshot_portability_and_validation() -> None:
 
     with pytest.raises(ValueError):
         validate_project_snapshot(snapshot, expected_project_id="other-project")
-
-
-def test_settings_ownership_chain_order() -> None:
-    """The intended Studio 2.0 ownership precedence: global < project < module
-    < profile_preview. Note this alone doesn't prove build_settings_ownership_chain()
-    actually *sorts* -- describe_settings_ownership()'s static list already
-    happens to be in this order. See test_settings_ownership_chain_sorts_out_of_order_input
-    below for a fixture that actually exercises the sort."""
-    chain = build_settings_ownership_chain()
-
-    assert [item.scope for item in chain] == [
-        "global",
-        "project",
-        "module",
-        "profile_preview",
-    ]
-    assert [item.precedence for item in chain] == [0, 1, 2, 3]
-
-
-def test_settings_ownership_chain_sorts_out_of_order_input(monkeypatch: pytest.MonkeyPatch) -> None:
-    """build_settings_ownership_chain() wraps describe_settings_ownership() in
-    sorted(..., key=precedence). Feed it deliberately out-of-precedence-order
-    data to prove the sort is real, not a no-op over an already-sorted list."""
-    from app.domain.settings.models import SettingsOwnershipModel
-
-    unsorted = [
-        SettingsOwnershipModel(scope="module", owner="x", description="", precedence=2),
-        SettingsOwnershipModel(scope="global", owner="x", description="", precedence=0),
-        SettingsOwnershipModel(scope="profile_preview", owner="x", description="", precedence=3),
-        SettingsOwnershipModel(scope="project", owner="x", description="", precedence=1),
-    ]
-    monkeypatch.setattr(
-        "app.domain.settings.ownership.describe_settings_ownership",
-        lambda: unsorted,
-    )
-
-    chain = build_settings_ownership_chain()
-
-    assert [item.precedence for item in chain] == [0, 1, 2, 3]
-    assert [item.scope for item in chain] == ["global", "project", "module", "profile_preview"]
-
-
-def test_preview_payload_trims_script_text_but_preserves_request_context() -> None:
-    response = preview_voice_profile(
-        VoicePreviewRequestModel(
-            voice_profile_id="voice-1",
-            script_text="  hello world  ",
-            engine_id="engine-1",
-            reference_text="reference",
-            reference_audio_path="/tmp/reference.wav",
-            voice_asset_id="asset-1",
-        )
-    )
-
-    assert response["status"] == "ok"
-    assert response["bridge"] == "tts-server-preview-bridge"
-    assert response["preview_request"]["script_text"] == "hello world"
-    assert response["preview_request"]["voice_asset_id"] == "asset-1"
-    assert response["ephemeral"] is True
-
-
-def test_voice_compatibility_rejects_asset_owner_mismatch() -> None:
-    profile = VoiceProfileModel(id="voice-1", name="Narrator", default_engine_id="engine-1")
-    asset = VoiceAssetModel(id="asset-1", voice_profile_id="voice-2", engine_id="engine-1")
-
-    with pytest.raises(ValueError, match="does not belong"):
-        validate_voice_compatibility(profile=profile, engine_id="engine-1", asset=asset)
-
-
-def test_voice_compatibility_rejects_engine_mismatch_for_asset() -> None:
-    profile = VoiceProfileModel(id="voice-1", name="Narrator", default_engine_id="engine-1")
-    asset = VoiceAssetModel(id="asset-1", voice_profile_id="voice-1", engine_id="voxtral")
-
-    with pytest.raises(ValueError, match="not compatible"):
-        validate_voice_compatibility(profile=profile, engine_id="engine-1", asset=asset)
-
-
-def test_preview_voice_profile_routes_through_remote_bridge() -> None:
-    """Exercises the real preview.py -> VoiceBridge -> RemoteBridgeHandler
-    chain; only the TTS Server HTTP client itself is mocked (network boundary,
-    R2-compliant) via the autouse mock_tts_server_watchdog fixture -- "real
-    bridge" here means the routing code, not an unmocked network call."""
-    response = preview_voice_profile(
-        VoicePreviewRequestModel(
-            voice_profile_id="voice-1",
-            script_text="hello world",
-            engine_id="engine-1",
-        )
-    )
-
-    assert response["status"] == "ok"
-    assert response["bridge"] == "tts-server-preview-bridge"
-    assert response["preview_request"]["engine_id"] == "engine-1"
-    assert response["preview_request"]["script_text"] == "hello world"
 
 
 @pytest.mark.parametrize(

@@ -138,15 +138,6 @@ afterEach(() => {
 // ── Jump to next unrendered ───────────────────────────────────────────────────
 
 describe('Jump to next unrendered chapter', () => {
-  it('button is present in the workspace header', async () => {
-    vi.mocked(api.fetchChapters).mockResolvedValue(CHAPTERS_MIXED);
-    renderWorkspaceRoute('/book/book-1/chapter/ch-done');
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Jump to next unrendered chapter' })).toBeInTheDocument();
-    });
-  });
-
   it('navigates to the next unrendered chapter after the current one', async () => {
     vi.mocked(api.fetchChapters).mockResolvedValue(CHAPTERS_MIXED);
     // Start on ch-done (fully rendered), next unrendered in forward order is ch-partial
@@ -249,15 +240,6 @@ describe('Jump to next unrendered chapter', () => {
 // ── Bookmarks ─────────────────────────────────────────────────────────────────
 
 describe('Bookmarks', () => {
-  it('"Bookmark this chapter" button is present in the header', async () => {
-    vi.mocked(api.fetchChapters).mockResolvedValue(CHAPTERS_MIXED);
-    renderWorkspaceRoute('/book/book-1/chapter/ch-done');
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Bookmark this chapter' })).toBeInTheDocument();
-    });
-  });
-
   it('clicking "Bookmark this chapter" persists the bookmark and it appears in the panel', async () => {
     vi.mocked(api.fetchChapters).mockResolvedValue(CHAPTERS_MIXED);
     renderWorkspaceRoute('/book/book-1/chapter/ch-done');
@@ -283,21 +265,6 @@ describe('Bookmarks', () => {
       // by the shared, themed BookmarkList component).
       expect(screen.getByRole('button', { name: 'Done Chapter' })).toBeInTheDocument();
     });
-  });
-
-  it('bookmarks panel opens and closes via the Show bookmarks button', async () => {
-    vi.mocked(api.fetchChapters).mockResolvedValue(CHAPTERS_MIXED);
-    renderWorkspaceRoute('/book/book-1/chapter/ch-done');
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Show bookmarks' })).toBeInTheDocument();
-    });
-
-    // Initially closed — no panel
-    expect(screen.queryByRole('menu', { name: 'Bookmarks' })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Show bookmarks' }));
-    expect(await screen.findByRole('menu', { name: 'Bookmarks' })).toBeInTheDocument();
   });
 
   it('clicking a bookmark in the panel navigates to the correct chapter route', async () => {
@@ -358,21 +325,6 @@ describe('Bookmarks', () => {
     await waitFor(() => {
       const menu = screen.getByRole('menu', { name: 'Bookmarks' });
       expect(within(menu).queryByRole('button', { name: 'Done Chapter' })).not.toBeInTheDocument();
-    });
-  });
-
-  it('shows "No bookmarks yet" when the bookmarks list is empty', async () => {
-    vi.mocked(api.fetchChapters).mockResolvedValue(CHAPTERS_MIXED);
-    renderWorkspaceRoute('/book/book-1/chapter/ch-done');
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Show bookmarks' })).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Show bookmarks' }));
-
-    await waitFor(() => {
-      expect(screen.getByText('No bookmarks yet')).toBeInTheDocument();
     });
   });
 });

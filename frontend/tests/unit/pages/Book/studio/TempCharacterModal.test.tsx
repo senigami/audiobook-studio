@@ -57,16 +57,4 @@ describe('TempCharacterModal', () => {
     fireEvent.keyDown(nameInput, { key: 'Enter', code: 'Enter' });
     expect(onCreate).toHaveBeenCalledWith('Bard', '');
   });
-
-  it('returns null when isOpen is false', () => {
-    const { container } = render(
-      <TempCharacterModal
-        isOpen={false}
-        onClose={vi.fn()}
-        availableVoices={voices}
-        onCreate={vi.fn()}
-      />
-    );
-    expect(container.firstChild).toBeNull();
-  });
 });

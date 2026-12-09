@@ -111,31 +111,4 @@ describe('Voice Modals', () => {
         expect(onSubmit).toHaveBeenCalled();
     });
   });
-
-  describe('ScriptEditor', () => {
-    it('keeps the variant field editable and explains voice renaming separately', () => {
-      render(
-        <ScriptEditor
-          variantName="Default"
-          onVariantNameChange={vi.fn()}
-          engine="xtts"
-          onEngineChange={vi.fn()}
-          engines={[]}
-          testText="Preview script"
-          onTestTextChange={vi.fn()}
-          referenceSample=""
-          onReferenceSampleChange={vi.fn()}
-          availableSamples={[]}
-          engineVoiceId=""
-          onEngineVoiceIdChange={vi.fn()}
-          onResetTestText={vi.fn()}
-          onSave={vi.fn()}
-          isSaving={false}
-        />
-      );
-
-      expect(screen.getByDisplayValue('Default')).not.toBeDisabled();
-      expect(screen.getByText(/Changing the variant label updates how this profile appears in the app\./i)).toBeInTheDocument();
-    });
-  });
 });

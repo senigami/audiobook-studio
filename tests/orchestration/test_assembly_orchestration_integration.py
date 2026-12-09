@@ -1,13 +1,7 @@
-import pytest
-import os
-import uuid
-import time
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
 from app.api.web import app
 from app.orchestration.scheduler.orchestrator import TaskOrchestrator
-from app.orchestration.tasks.assembly import AssemblyTask
 
 client = TestClient(app)
 

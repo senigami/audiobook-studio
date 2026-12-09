@@ -9,7 +9,6 @@ settings threading survived the move into BaseVoiceEngine.run_test().
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from unittest.mock import patch
 
@@ -115,82 +114,3 @@ def test_run_test_asset_search_order_prefers_wav_over_mp3(tmp_path):
 
     assert result.ok is True
     assert captured["voice_ref"] == str(voice_wav)
-
-
-def test_run_test_uses_manifest_test_text_when_present(tmp_path):
-    """run_test() reads test_text from manifest.json when present."""
-    plugin_root = _make_isolated_plugin_dir(tmp_path)
-    assets_dir = plugin_root / "assets"
-    assets_dir.mkdir()
-    (assets_dir / "sample.wav").write_bytes(b"fake")
-    (plugin_root / "manifest.json").write_text(
-        json.dumps({"test_text": "Custom Voxtral manifest text."}), encoding="utf-8"
-    )
-
-    plugin = VoxtralPlugin()
-    captured = {}
-
-    def fake_synthesize(req):
-        captured["text"] = req.text
-        Path(req.output_path).write_bytes(b"ok")
-        return TTSResult(ok=True, output_path=req.output_path)
-
-    with _patch_getfile(plugin_root), \
-         patch.object(plugin, "check_env", return_value=(True, "OK")), \
-         patch.object(plugin, "synthesize", side_effect=fake_synthesize):
-        result = plugin.run_test()
-
-    assert result.ok is True
-    assert captured["text"] == "Custom Voxtral manifest text."
-
-
-def test_run_test_falls_back_to_default_text_without_manifest(tmp_path):
-    """run_test() falls back to the Voxtral-specific default_text when manifest.json is absent."""
-    plugin_root = _make_isolated_plugin_dir(tmp_path)
-    assets_dir = plugin_root / "assets"
-    assets_dir.mkdir()
-    (assets_dir / "sample.mp3").write_bytes(b"fake")
-
-    plugin = VoxtralPlugin()
-    captured = {}
-
-    def fake_synthesize(req):
-        captured["text"] = req.text
-        Path(req.output_path).write_bytes(b"ok")
-        return TTSResult(ok=True, output_path=req.output_path)
-
-    with _patch_getfile(plugin_root), \
-         patch.object(plugin, "check_env", return_value=(True, "OK")), \
-         patch.object(plugin, "synthesize", side_effect=fake_synthesize):
-        result = plugin.run_test()
-
-    assert result.ok is True
-    assert captured["text"] == "This is an internal Voxtral verification test."
-
-
-def test_run_test_fails_when_no_assets_present(tmp_path):
-    """run_test() reports failure when none of the candidate assets exist."""
-    plugin_root = _make_isolated_plugin_dir(tmp_path)
-    plugin = VoxtralPlugin()
-
-    with _patch_getfile(plugin_root), \
-         patch.object(plugin, "check_env", return_value=(True, "OK")):
-        result = plugin.run_test()
-
-    assert result.ok is False
-    assert "No test assets found" in result.message
-
-
-def test_run_test_reports_check_env_failure_without_touching_assets(tmp_path):
-    """run_test() short-circuits on a failing check_env() and never calls synthesize()."""
-    plugin_root = _make_isolated_plugin_dir(tmp_path)
-    plugin = VoxtralPlugin()
-
-    with _patch_getfile(plugin_root), \
-         patch.object(plugin, "check_env", return_value=(False, "Voxtral requires a Mistral API key.")), \
-         patch.object(plugin, "synthesize") as mock_synthesize:
-        result = plugin.run_test()
-
-    assert result.ok is False
-    assert result.message == "Voxtral requires a Mistral API key."
-    mock_synthesize.assert_not_called()

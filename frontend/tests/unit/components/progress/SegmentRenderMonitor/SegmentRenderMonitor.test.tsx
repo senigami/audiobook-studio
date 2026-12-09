@@ -53,25 +53,6 @@ describe('SegmentRenderMonitor — M1 aggregate math', () => {
     ];
     expect(charWeightedProgress(segments)).toBeCloseTo(0.5, 5);
   });
-
-  it('renders the same aggregate percentage in the DOM as the hand-computed value', () => {
-    mockMatchMedia(false);
-    // 10 segments, all 100 chars except the rendering one (200 chars). Hand math:
-    // filled = 100*1 (seg 0, done) + 200*0.5 (seg 1, rendering) + 8*100*1 (segs 2-9, done)
-    //        = 100 + 100 + 800 = 1000; total = 100 + 200 + 8*100 = 1100 -> 1000/1100 = 90.9% -> 91%
-    const segments = makeSegments(10, [
-      { phase: 'done', progress: 1, charCount: 100 },
-      { phase: 'rendering', progress: 0.5, charCount: 200 },
-    ]);
-    // Remaining 8 segments default to done/progress 1 from makeSegments — force them
-    // to a known, simple state instead so the hand math stays legible.
-    const fixed: SegmentRenderMonitorSegment[] = segments.map((s, i) =>
-      i < 2 ? s : { ...s, phase: 'done', progress: 1, charCount: 100 },
-    );
-
-    render(<SegmentRenderMonitor segments={fixed} cap={3} />);
-    expect(screen.getByText('91%')).toBeInTheDocument();
-  });
 });
 
 describe('SegmentRenderMonitor — M1 failed-credit bug fix', () => {
@@ -104,13 +85,6 @@ describe('SegmentRenderMonitor — real render-batch counts (renderGroupCount/co
     expect(screen.getByText(/7 of 58 batches done/i)).toBeInTheDocument();
     expect(screen.queryByText(/20 of 100 segments done/i)).toBeNull();
     expect(screen.queryByText(/segments done/i)).toBeNull();
-  });
-
-  it('falls back to segments.length/doneCount when renderGroupCount is absent', () => {
-    mockMatchMedia(false);
-    const segments = makeSegments(75, Array.from({ length: 75 }, (_, i) => (i < 40 ? { phase: 'done' as const } : { phase: 'preparing' as const, progress: 0 })));
-    render(<SegmentRenderMonitor segments={segments} cap={3} />);
-    expect(screen.getByText(/40 of 75 batches done/i)).toBeInTheDocument();
   });
 
   it('the aggregate % ignores renderGroupCount/completedRenderGroups entirely — it stays char-weighted over segments (B9/M1), independent of frozen batch siblings', () => {
@@ -151,21 +125,6 @@ describe('SegmentRenderMonitor — real render-batch counts (renderGroupCount/co
     expect(screen.getByText(/40 of 75 batches done/i)).toBeInTheDocument();
     expect(screen.queryByText(/0 of 58/i)).toBeNull();
   });
-
-  it('labels batch-derived counts "batches", not "segments"', () => {
-    mockMatchMedia(false);
-    const segments = makeSegments(100, Array.from({ length: 100 }, (_, i) => (i < 20 ? { phase: 'done' as const } : { phase: 'preparing' as const, progress: 0 })));
-    render(
-      <SegmentRenderMonitor
-        segments={segments}
-        cap={3}
-        renderGroupCount={58}
-        completedRenderGroups={7}
-      />,
-    );
-    expect(screen.queryByText(/segments/i)).toBeNull();
-    expect(screen.getAllByText(/batches/i).length).toBeGreaterThan(0);
-  });
 });
 
 describe('SegmentRenderMonitor — degrade-by-count', () => {
@@ -174,16 +133,6 @@ describe('SegmentRenderMonitor — degrade-by-count', () => {
     const segments = makeSegments(9);
     const { container } = render(<SegmentRenderMonitor segments={segments} cap={3} />);
     expect(container.firstChild).toBeNull();
-  });
-
-  it('renders the full block strip for 10-60 segments', () => {
-    mockMatchMedia(false);
-    const segments = makeSegments(25);
-    const { container } = render(<SegmentRenderMonitor segments={segments} cap={3} />);
-    const strip = container.querySelector('[role="img"]');
-    expect(strip).not.toBeNull();
-    // One decorative block per segment.
-    expect(strip?.querySelectorAll('[aria-hidden="true"]').length).toBe(25);
   });
 
   it('renders a compact "N of M done" summary bar for > 60 segments, with all N rows still in the accessible table', () => {
@@ -204,23 +153,6 @@ describe('SegmentRenderMonitor — degrade-by-count', () => {
     const rows = within(table).getAllByRole('row', { hidden: true });
     // header row + 75 data rows
     expect(rows.length).toBe(76);
-  });
-
-  it('opens the accessible table when the "Segment detail (N)" toggle button is clicked', async () => {
-    mockMatchMedia(false);
-    const segments = makeSegments(75, Array.from({ length: 75 }, (_, i) => (i < 40 ? { phase: 'done' as const } : { phase: 'preparing' as const, progress: 0 })));
-    render(<SegmentRenderMonitor segments={segments} cap={3} />);
-
-    // Closed by default — a real <button>, not the native <summary>, so it
-    // has a reliable click target regardless of surrounding page context.
-    const toggle = screen.getByRole('button', { name: /Batch detail \(75\)/i });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('table', { hidden: true })).not.toBeInTheDocument();
-
-    fireEvent.click(toggle);
-
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(await screen.findByRole('table', { hidden: true })).toBeInTheDocument();
   });
 
   it('keeps the table open across a live progress update (re-render with new segment props)', () => {

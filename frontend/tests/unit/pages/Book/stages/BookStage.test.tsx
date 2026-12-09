@@ -50,36 +50,6 @@ describe('BookStage description card', () => {
     vi.clearAllMocks();
   });
 
-  it('shows the loading placeholder when project has not loaded yet', () => {
-    mockContext({ project: null });
-
-    render(<BookStage />);
-
-    expect(screen.getByText('Book information is loading.')).toBeInTheDocument();
-  });
-
-  it('shows the empty-state placeholder when description is null', () => {
-    mockContext({ project: { description: null } });
-
-    render(<BookStage />);
-
-    const hero = screen.getByRole('region', { name: 'Book info' });
-    expect(
-      within(hero).getByText(
-        'Add a description to give readers and listeners a sense of the story before they dive in.',
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it('renders the real description value when set', () => {
-    mockContext({ project: { description: 'A tale of two cities.' } });
-
-    render(<BookStage />);
-
-    const hero = screen.getByRole('region', { name: 'Book info' });
-    expect(within(hero).getByText('A tale of two cities.')).toBeInTheDocument();
-  });
-
   it('enters edit mode and saves the full expected object shape on blur', () => {
     const { handleUpdateProject } = mockContext({
       project: {

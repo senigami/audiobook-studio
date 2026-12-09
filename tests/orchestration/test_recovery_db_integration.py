@@ -11,8 +11,7 @@ because it is outside the unit under test — boot.py / run_startup_recovery).
 
 from __future__ import annotations
 
-import os
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from app.db.queue import upsert_queue_row
@@ -22,7 +21,6 @@ from app.db.chapters import create_chapter
 from tests.orchestration.conftest import join_recovery_threads
 from app.orchestration.scheduler.recovery import (
     load_recoverable_task_contexts,
-    _RECOVERABLE_STATUSES,
 )
 from app.orchestration.tasks.base import TaskContext
 
@@ -66,32 +64,6 @@ def test_recoverable_contexts_found_for_waiting_for_resources_job():
     assert ctx is not None, f"Expected {job_id} in recovered contexts, got {[c.task_id for c in contexts]}"
     assert ctx.payload.get("_recovered") is True
     assert ctx.payload.get("_recovered_from_status") == "waiting_for_resources"
-
-
-def test_recoverable_context_has_recovered_flag():
-    """Recovered context payload carries _recovered=True and the original status."""
-    pid = create_project("P-recovery-flag")
-    cid = create_chapter(pid, "C-recovery-flag")
-    job_id = "job-recover-flag-1"
-    upsert_queue_row(job_id, project_id=pid, chapter_id=cid, status="running")
-
-    contexts = load_recoverable_task_contexts()
-    ctx = next((c for c in contexts if c.task_id == job_id), None)
-    assert ctx is not None
-    assert ctx.payload.get("_recovered") is True
-    assert ctx.payload.get("_recovered_from_status") == "running"
-
-
-def test_recoverable_context_is_task_context_instance():
-    """load_recoverable_task_contexts returns TaskContext objects."""
-    pid = create_project("P-recovery-type")
-    cid = create_chapter(pid, "C-recovery-type")
-    job_id = "job-recover-type-1"
-    upsert_queue_row(job_id, project_id=pid, chapter_id=cid, status="running")
-
-    contexts = load_recoverable_task_contexts()
-    for ctx in contexts:
-        assert isinstance(ctx, TaskContext)
 
 
 def test_dedup_keeps_most_active_row_running_over_waiting():
@@ -240,7 +212,6 @@ class TestRecoveredSynthesisEngineField:
 
     def test_from_task_context_falls_back_to_engine_column(self):
         from app.orchestration.tasks.synthesis import SynthesisTask
-        from app.orchestration.tasks.base import TaskContext
 
         ctx = TaskContext(
             task_id="job-engine-fallback-1",

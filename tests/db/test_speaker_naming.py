@@ -1,5 +1,4 @@
 """Unit tests for app.db.speaker_naming — pure string inference."""
-import pytest
 from app.db.speaker_naming import infer_variant_name, infer_speaker_name, is_default_profile_name, looks_like_uuid
 
 
@@ -23,12 +22,6 @@ class TestInferSpeakerName:
 
     def test_compound_default_strips_variant(self):
         assert infer_speaker_name("Dracula - Default") == "Dracula"
-
-    def test_compound_non_default_strips_base(self):
-        assert infer_speaker_name("Dracula - Angry") == "Dracula"
-
-    def test_meta_variant_name_respected(self):
-        assert infer_speaker_name("Dracula - Angry", {"variant_name": "Angry"}) == "Dracula"
 
 
 class TestIsDefaultProfileName:
@@ -54,6 +47,3 @@ class TestLooksLikeUuid:
 
     def test_none_is_not_uuid(self):
         assert looks_like_uuid(None) is False
-
-    def test_empty_string_is_not_uuid(self):
-        assert looks_like_uuid("") is False

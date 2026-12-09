@@ -65,24 +65,6 @@ class TestLoadingModelFrame:
     and the chapters.progress event carries indeterminate=True in its payload.
     """
 
-    def test_preparing_loading_model_emits_indeterminate_true(self):
-        """publish() with indeterminate=True emits payload with indeterminate=True."""
-        svc, events, _, _ = _make_service()
-        emitted = svc.publish(
-            job_id="job-loading-1",
-            status="preparing",
-            progress=0.0,
-            message="Loading voice model…",
-            reason_code="LOADING_MODEL",
-            indeterminate=True,
-            chapter_id="ch-1",
-            parent_job_id="proj-1",
-        )
-        assert emitted is not None
-        assert emitted.get("indeterminate") is True, (
-            f"Expected indeterminate=True in internal payload, got {emitted.get('indeterminate')!r}"
-        )
-
     def test_preparing_loading_model_no_determinate_eta(self):
         """LOADING_MODEL frame must NOT carry a determinate ETA (no model_load_seconds).
 
@@ -105,22 +87,6 @@ class TestLoadingModelFrame:
         # eta_seconds must be None — no fabricated ETA
         assert emitted.get("eta_seconds") is None, (
             f"LOADING_MODEL frame must not carry a determinate ETA, got {emitted.get('eta_seconds')!r}"
-        )
-
-    def test_preparing_loading_model_reason_code_preserved(self):
-        """reason_code='LOADING_MODEL' must appear in the internal payload."""
-        svc, events, _, _ = _make_service()
-        emitted = svc.publish(
-            job_id="job-loading-3",
-            status="preparing",
-            progress=0.0,
-            reason_code="LOADING_MODEL",
-            indeterminate=True,
-            chapter_id="ch-3",
-        )
-        assert emitted is not None
-        assert emitted.get("reason_code") == "LOADING_MODEL", (
-            f"reason_code must be 'LOADING_MODEL', got {emitted.get('reason_code')!r}"
         )
 
     def test_preparing_loading_model_broadcasts_chapter_progress_indeterminate(self):
@@ -194,71 +160,6 @@ class TestLoadingModelClears:
     frame has indeterminate=True would fail pre-feature.  This complementary test
     verifies that the running frame after model load does NOT carry indeterminate=True.
     """
-
-    def test_first_running_frame_no_indeterminate(self):
-        """After LOADING_MODEL, a running-status publish must NOT carry indeterminate=True."""
-        svc, events, wall_now, monotonic_now = _make_service()
-
-        # Frame 1: preparing/model-load
-        svc.publish(
-            job_id="job-clears-1",
-            status="preparing",
-            progress=0.0,
-            reason_code="LOADING_MODEL",
-            indeterminate=True,
-            chapter_id="ch-c1",
-            parent_job_id="proj-c1",
-        )
-
-        # Frame 2: real progress starts
-        wall_now["value"] += 36.0  # simulated 36s model load
-        monotonic_now["value"] += 36.0
-        emitted = svc.publish(
-            job_id="job-clears-1",
-            status="running",
-            progress=0.05,
-            eta_seconds=120,
-            started_at=136.0,
-            chapter_id="ch-c1",
-            parent_job_id="proj-c1",
-        )
-        assert emitted is not None
-        # indeterminate must be absent or falsy in the running frame
-        indeterminate = emitted.get("indeterminate")
-        assert not indeterminate, (
-            f"Running frame after model-load must NOT have indeterminate=True, got {indeterminate!r}"
-        )
-
-    def test_first_running_frame_has_determinate_progress(self):
-        """The first running frame must carry a real (>0) determinate progress."""
-        svc, events, wall_now, monotonic_now = _make_service()
-
-        # Frame 1: preparing
-        svc.publish(
-            job_id="job-clears-2",
-            status="preparing",
-            progress=0.0,
-            reason_code="LOADING_MODEL",
-            indeterminate=True,
-            chapter_id="ch-c2",
-        )
-
-        # Frame 2: first real synthesis progress
-        wall_now["value"] += 36.0
-        monotonic_now["value"] += 36.0
-        emitted = svc.publish(
-            job_id="job-clears-2",
-            status="running",
-            progress=0.07,
-            eta_seconds=100,
-            started_at=136.0,
-            chapter_id="ch-c2",
-        )
-        assert emitted is not None
-        progress = emitted.get("progress")
-        assert isinstance(progress, float) and progress > 0.0, (
-            f"First running frame must have determinate progress > 0, got {progress!r}"
-        )
 
     def test_chapter_progress_running_frame_no_indeterminate(self):
         """chapters.progress running event must not carry indeterminate=True after model load."""

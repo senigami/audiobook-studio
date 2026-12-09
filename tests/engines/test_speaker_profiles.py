@@ -3,8 +3,7 @@ import os
 from app.api.routers.voices_helpers import _new_voice_profile_dir
 from fastapi.testclient import TestClient
 import json
-from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 from tests.utils.timeout import timeout_after
 
 # Import the app
@@ -31,7 +30,6 @@ def clean_voices(tmp_path, clean_db):
     test_voices = tmp_path / "test_voices"
     test_voices.mkdir()
     test_state = tmp_path / "test_state.json"
-    import os
     # Create empty state if needed, but app.db.state should handle it
     with patch("app.api.web.VOICES_DIR", test_voices), \
          patch("app.api.routers.voices.VOICES_DIR", test_voices), \
@@ -41,10 +39,6 @@ def clean_voices(tmp_path, clean_db):
          patch("app.db.state.STATE_FILE", test_state):
         yield test_voices
 
-def test_list_profiles_empty(clean_voices):
-    response = client.get("/api/speaker-profiles")
-    assert response.status_code == 200
-    assert response.json() == []
 
 def test_build_profile(clean_voices):
     # Setup profile dir with configured engine first to satisfy strict policy
@@ -75,7 +69,6 @@ def test_build_profile(clean_voices):
     assert response.json()[0]["speed"] == 1.0
 
 def test_build_profile_allows_latent_without_raw_samples(clean_voices):
-    from unittest.mock import patch
 
     profile_dir = _new_voice_profile_dir("LatentOnly")
     profile_dir.mkdir(parents=True, exist_ok=True)

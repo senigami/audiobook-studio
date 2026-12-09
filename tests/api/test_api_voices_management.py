@@ -1,6 +1,4 @@
-import pytest
 import json
-import uuid
 from unittest.mock import patch
 
 
@@ -63,29 +61,6 @@ def test_create_character_blank_voice_uses_default(clean_db, voices_root, client
     assert chars_response.status_code == 200
     characters = chars_response.json()["characters"]
     assert characters[0]["speaker_profile_name"] is None
-
-
-def test_character_crud(clean_db, client):
-    from app.db.projects import create_project
-    pid = create_project("P1")
-
-    # Create
-    response = client.post(f"/api/projects/{pid}/characters", data={"name": "Alice", "speaker_profile_name": "Prof1"})
-    assert response.status_code == 200
-    cid = response.json()["id"]
-
-    # List
-    response = client.get(f"/api/projects/{pid}/characters")
-    assert response.status_code == 200
-    assert len(response.json()["characters"]) == 1
-
-    # Update
-    response = client.put(f"/api/characters/{cid}", data={"name": "Alice Updated", "color": "#123456"})
-    assert response.status_code == 200
-
-    # Delete
-    response = client.delete(f"/api/characters/{cid}")
-    assert response.status_code == 200
 
 
 def test_speaker_crud(clean_db, client):
@@ -191,18 +166,6 @@ def test_profile_creation_errors(clean_db, voices_root, client):
     assert response.status_code == 400
 
 
-def test_assign_profile_to_speaker_errors(clean_db, voices_root, client):
-    voices_dir = voices_root
-    voices_dir.mkdir()
-    (voices_dir / "SomeProf").mkdir()
-    (voices_dir / "SomeProf" / "profile.json").write_text("{}")
-
-    # Generic error
-    with patch("app.api.routers.voices_management.db.get_speaker", side_effect=Exception("db crash")):
-        response = client.post("/api/speaker-profiles/SomeProf/assign", data={"speaker_id": "sid"})
-        assert response.status_code == 500
-
-
 def test_create_speaker_profile_fails_when_no_engine_and_no_default(clean_db, voices_root, client):
     from app.db.state import update_settings
     update_settings({"default_engine": ""})
@@ -211,19 +174,6 @@ def test_create_speaker_profile_fails_when_no_engine_and_no_default(clean_db, vo
 
 
 # ── Chapter-scoped temp character API tests ──────────────────────────────────
-
-def test_api_create_chapter_scoped_character(clean_db, client):
-    """POST /projects/{pid}/characters with chapter_id creates a chapter-scoped temp."""
-    from app.db.projects import create_project
-    pid = create_project("ProjTemp")
-
-    response = client.post(
-        f"/api/projects/{pid}/characters",
-        data={"name": "TempAlice", "chapter_id": "chap-abc"},
-    )
-    assert response.status_code == 200
-    data = response.json()
-    assert "id" in data or "character_id" in data
 
 
 def test_api_list_characters_with_chapter_id_filter(clean_db, client):

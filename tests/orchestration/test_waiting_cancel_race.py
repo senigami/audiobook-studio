@@ -1,7 +1,7 @@
 """A cancel that lands while a paused submit is being admitted must not be undone."""
 from unittest.mock import patch
 
-from app.db import add_to_queue, create_chapter, create_project, get_queue
+from app.db import add_to_queue, create_chapter, create_project
 from app.db.core import get_connection
 from app.db.queue import update_queue_item
 from app.db.state import Job, clear_all_jobs, get_jobs, put_job, update_job

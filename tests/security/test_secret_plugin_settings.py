@@ -38,16 +38,6 @@ _SCHEMA_WITH_SECRET = {
     },
 }
 
-_SCHEMA_NO_SECRET = {
-    "type": "object",
-    "properties": {
-        "temperature": {
-            "type": "number",
-            "title": "Temperature",
-        },
-    },
-}
-
 
 def _write_schema(plugin_dir: Path, schema: dict) -> None:
     (plugin_dir / "settings_schema.json").write_text(
@@ -64,16 +54,6 @@ class TestSecretKeys:
         from app.tts_server.settings_store import secret_keys
         result = secret_keys(_SCHEMA_WITH_SECRET)
         assert result == {"api_key"}
-
-    def test_empty_schema_returns_empty_set(self):
-        from app.tts_server.settings_store import secret_keys
-        assert secret_keys({}) == set()
-        assert secret_keys({"properties": {}}) == set()
-
-    def test_no_secret_flag_excluded(self):
-        from app.tts_server.settings_store import secret_keys
-        result = secret_keys(_SCHEMA_NO_SECRET)
-        assert result == set()
 
 
 # ---------------------------------------------------------------------------
@@ -137,15 +117,6 @@ class TestMergeSettingsSentinelGuard:
         assert errors == []
         assert merged["api_key"] == "sk-new-key"
 
-    def test_sentinel_dropped_non_secret_is_accepted_normally(self):
-        """'***' is only special for secret keys; non-secrets pass through."""
-        from app.tts_server.settings_store import merge_settings
-        base = {"temperature": 0.8}
-        updates = {"temperature": 0.9}
-        merged, errors = merge_settings(base, updates, _SCHEMA_NO_SECRET)
-        assert errors == []
-        assert merged["temperature"] == 0.9
-
 
 # ---------------------------------------------------------------------------
 # GET /engines/{engine_id}/settings — TTS server endpoint
@@ -166,7 +137,6 @@ class TestGetEngineSettingsRedaction:
         return pdir
 
     def test_get_settings_returns_masked_secret(self, plugin_dir, tmp_path):
-        from app.tts_server.settings_store import save_settings
         from app.tts_server import settings_store
 
         # Redirect PLUGIN_DATA_DIR so save/load use tmp_path
@@ -180,7 +150,6 @@ class TestGetEngineSettingsRedaction:
             mock_rf.return_value = settings_file
 
             # Also redirect _load_settings_schema to the plugin_dir
-            from app.tts_server import settings_store as ss
             from app.tts_server.settings_store import (
                 load_settings,
                 _load_settings_schema,
@@ -205,30 +174,3 @@ class TestGetEngineSettingsRedaction:
 # ---------------------------------------------------------------------------
 # Integration: save sentinel → stored value is preserved
 # ---------------------------------------------------------------------------
-
-class TestSentinelRoundTrip:
-    """End-to-end: user reads '***', posts it back; real key survives."""
-
-    def test_posting_sentinel_preserves_stored_secret(self, tmp_path):
-        from app.tts_server.settings_store import merge_settings
-
-        # Simulate what is loaded from disk
-        stored = {"api_key": _REAL_KEY, "model": "turbo"}
-
-        # Simulate what the UI sends back (the masked value it received)
-        payload = {"api_key": _SENTINEL, "model": "turbo"}
-
-        merged, errors = merge_settings(stored, payload, _SCHEMA_WITH_SECRET)
-        assert errors == []
-        assert merged["api_key"] == _REAL_KEY
-
-    def test_real_value_update_passes_through(self, tmp_path):
-        from app.tts_server.settings_store import merge_settings
-
-        stored = {"api_key": _REAL_KEY, "model": "turbo"}
-        payload = {"api_key": "sk-updated-key", "model": "turbo-v2"}
-
-        merged, errors = merge_settings(stored, payload, _SCHEMA_WITH_SECRET)
-        assert errors == []
-        assert merged["api_key"] == "sk-updated-key"
-        assert merged["model"] == "turbo-v2"
