@@ -1,9 +1,10 @@
 import json
 import re
 import logging
-import io
 import time
 import os
+import unicodedata
+import urllib.parse
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -218,16 +219,30 @@ async def _store_project_cover(project_id: str, cover):
     return f"/projects/{project_id}/cover/{cover_filename}"
 
 
-def _create_backup_archive(bundle: ProjectBackupBundleModel) -> io.BytesIO:
-    """Helper to assemble a portable ZIP archive from a backup bundle plan."""
+def _create_backup_archive(bundle: ProjectBackupBundleModel, archive_path: Path) -> Path:
+    """Assemble a portable ZIP archive from a backup bundle plan at ``archive_path``.
+
+    The zip is written to a sibling temp file and renamed on success, so a crash or
+    error never leaves a truncated archive under the final name.
+    """
+    partial_path = archive_path.with_name(archive_path.name + ".part")
+    try:
+        _write_backup_archive(bundle, partial_path)
+        os.replace(partial_path, archive_path)
+    except BaseException:
+        partial_path.unlink(missing_ok=True)
+        raise
+    return archive_path
+
+
+def _write_backup_archive(bundle: ProjectBackupBundleModel, target_path: Path) -> None:
     from fastapi.encoders import jsonable_encoder
-    buf = io.BytesIO()
 
     # Track paths and handle collisions for the bundle metadata
     chapter_map = {}
     used_filenames = set()
 
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(target_path, "w", zipfile.ZIP_DEFLATED) as zf:
         # 1. Project Assets (Process chapters first to build the mapping)
         project_id = bundle.project_id
         project_dir = get_project_dir(project_id)
@@ -328,9 +343,6 @@ def _create_backup_archive(bundle: ProjectBackupBundleModel) -> io.BytesIO:
                         zf.write(entry_path, arcname=f"cover{Path(entry_path).suffix}")
                         break
 
-    buf.seek(0)
-    return buf
-
 def _sanitize_filename(name: str) -> str:
     """Sanitize a string for use as a filesystem filename."""
     # Replace non-alphanumeric (except . - _) with underscores
@@ -339,3 +351,17 @@ def _sanitize_filename(name: str) -> str:
     s = re.sub(r'_+', '_', s)
     # Strip leading/trailing underscores
     return s.strip('_')
+
+
+def _attachment_disposition(filename: str) -> str:
+    """Content-Disposition value that survives non-Latin-1 names.
+
+    Headers must be Latin-1, so the plain ``filename`` is an ASCII fold and the real
+    name travels percent-encoded in ``filename*``.
+    """
+    folded = unicodedata.normalize("NFKD", filename).encode("ascii", "ignore").decode("ascii")
+    fallback = re.sub(r'[^A-Za-z0-9._-]', "_", folded)
+    if not fallback.strip("._"):
+        suffix = Path(filename).suffix
+        fallback = "backup" + (suffix if re.fullmatch(r"\.[A-Za-z0-9]{1,8}", suffix) else "")
+    return f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{urllib.parse.quote(filename, safe='')}"

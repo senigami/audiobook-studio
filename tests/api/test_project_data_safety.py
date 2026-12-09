@@ -1,0 +1,169 @@
+import io
+import zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.api.web import app
+from app.core.config import get_chapter_dir, get_project_dir
+from app.db.chapters import create_chapter, update_chapter
+from app.db.models import Job
+from app.db.projects import create_project
+from app.db.state import clear_all_jobs, put_job
+
+
+@pytest.fixture
+def client():
+    return TestClient(app)
+
+
+class _RecordingOrchestrator:
+    def __init__(self, on_cancel=None):
+        self.cancelled = []
+        self._on_cancel = on_cancel
+
+    def cancel(self, job_id):
+        if self._on_cancel:
+            self._on_cancel()
+        self.cancelled.append(job_id)
+        return True
+
+
+def _chapter_with_audio(pid, audio=b"RIFF-original"):
+    cid = create_chapter(pid, "Chapter 1", "text")
+    chapter_dir = get_chapter_dir(pid, cid)
+    chapter_dir.mkdir(parents=True, exist_ok=True)
+    (chapter_dir / "chapter.wav").write_bytes(audio)
+    update_chapter(cid, audio_status="done", audio_file_path="chapter.wav", audio_generated_at=1.0)
+    return cid, chapter_dir
+
+
+def _running_job(cid, pid):
+    put_job(Job(id=f"job-{cid}", chapter_id=cid, project_id=pid, chapter_file=cid,
+                created_at=1.0, status="running", engine="xtts"))
+
+
+def test_backup_download_with_cjk_title_returns_valid_header(client):
+    pid = create_project("日本語の本")
+    _chapter_with_audio(pid)
+
+    response = client.get(f"/api/projects/{pid}/backup-bundle/download")
+
+    assert response.status_code == 200
+    disposition = response.headers["content-disposition"]
+    disposition.encode("latin-1")
+    assert "filename*=UTF-8''%E6%97%A5" in disposition
+    assert zipfile.ZipFile(io.BytesIO(response.content)).testzip() is None
+
+
+def test_download_removes_its_temp_archive_and_save_writes_a_file(client):
+    from app.core.config import TRANSIENT_DIR
+
+    pid = create_project("Streamed")
+    _chapter_with_audio(pid)
+
+    assert client.get(f"/api/projects/{pid}/backup-bundle/download").status_code == 200
+    assert not list((TRANSIENT_DIR / "backup-downloads").glob("*"))
+
+    from app.api.routers import projects_helpers
+
+    targets = []
+    real_write = projects_helpers._write_backup_archive
+
+    def spy(bundle, target_path):
+        targets.append(target_path)
+        real_write(bundle, target_path)
+        assert target_path.is_file()
+
+    # The archive is built as a file beside its final name, not in memory.
+    with patch.object(projects_helpers, "_write_backup_archive", side_effect=spy):
+        saved = client.post(f"/api/projects/{pid}/backup-bundle/save").json()
+    assert [t.parent for t in targets] == [get_project_dir(pid) / "backups"]
+    assert targets[0].name.endswith(".part")
+    backup = get_project_dir(pid) / "backups" / saved["filename"]
+    assert backup.is_file() and zipfile.is_zipfile(backup)
+    assert not list(backup.parent.glob("*.part"))
+
+
+def test_failed_archive_leaves_no_final_or_partial_file(client):
+    pid = create_project("Fails")
+    _chapter_with_audio(pid)
+
+    with patch("zipfile.ZipFile.writestr", side_effect=OSError("disk full")):
+        response = client.post(f"/api/projects/{pid}/backup-bundle/save")
+
+    assert response.status_code == 500
+    assert not list((get_project_dir(pid) / "backups").glob("*"))
+
+
+def test_restore_refuses_chapter_with_active_job_and_keeps_audio(client):
+    clear_all_jobs()
+    pid = create_project("Busy")
+    cid, chapter_dir = _chapter_with_audio(pid, audio=b"RIFF-backed-up")
+    filename = client.post(f"/api/projects/{pid}/backup-bundle/save").json()["filename"]
+    (chapter_dir / "chapter.wav").write_bytes(b"RIFF-being-rendered")
+    _running_job(cid, pid)
+
+    response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
+
+    assert response.status_code == 409
+    assert response.json()["busy_chapter_ids"] == [cid]
+    assert (chapter_dir / "chapter.wav").read_bytes() == b"RIFF-being-rendered"
+    clear_all_jobs()
+
+
+def test_restore_failing_mid_write_keeps_previous_audio(client):
+    pid = create_project("Crash")
+    cid, chapter_dir = _chapter_with_audio(pid, audio=b"RIFF-backed-up")
+    filename = client.post(f"/api/projects/{pid}/backup-bundle/save").json()["filename"]
+    live = chapter_dir / "chapter.wav"
+    live.write_bytes(b"RIFF-current")
+
+    def broken_copy(src, dst, *args, **kwargs):
+        dst.write(b"RIF")
+        raise OSError("power cut")
+
+    with patch("app.api.routers.projects_backups.shutil.copyfileobj", side_effect=broken_copy):
+        response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
+
+    assert response.status_code == 500
+    assert live.read_bytes() == b"RIFF-current"
+    assert not list(chapter_dir.glob("*.part"))
+
+
+def test_deleting_a_chapter_cancels_its_job_before_files_go(client):
+    clear_all_jobs()
+    pid = create_project("Delete chapter")
+    cid, chapter_dir = _chapter_with_audio(pid)
+    _running_job(cid, pid)
+    seen = {}
+    fake = _RecordingOrchestrator(on_cancel=lambda: seen.setdefault("dir_present", chapter_dir.exists()))
+
+    with patch("app.orchestration.scheduler.orchestrator.create_orchestrator", return_value=fake):
+        response = client.delete(f"/api/chapters/{cid}")
+
+    assert response.status_code == 200
+    assert fake.cancelled == [f"job-{cid}"]
+    assert seen["dir_present"] is True
+    clear_all_jobs()
+
+
+def test_deleting_a_project_cancels_its_jobs_before_files_go(client):
+    clear_all_jobs()
+    pid = create_project("Delete project")
+    cid, _chapter_dir = _chapter_with_audio(pid)
+    _running_job(cid, pid)
+    project_dir = get_project_dir(pid)
+    seen = {}
+    fake = _RecordingOrchestrator(on_cancel=lambda: seen.setdefault("dir_present", project_dir.exists()))
+
+    with patch("app.orchestration.scheduler.orchestrator.create_orchestrator", return_value=fake):
+        response = client.delete(f"/api/projects/{pid}")
+
+    assert response.status_code == 200
+    assert fake.cancelled == [f"job-{cid}"]
+    assert seen["dir_present"] is True
+    assert not project_dir.exists()
+    clear_all_jobs()

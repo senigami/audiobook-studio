@@ -21,6 +21,7 @@ from ..ws import broadcast_chapter_updated, broadcast_queue_update
 from ...domain.chunk_groups import rows_as_groups, load_chunk_segments
 
 # Sub-modules
+from .job_control import cancel_jobs_for_chapters
 from .chapters_models import BulkStatusUpdate, BulkSegmentsUpdate
 from .chapters_production import router as production_router
 from .chapters_assets import (
@@ -116,6 +117,7 @@ async def api_update_chapter_details(
 
 @router.delete("/chapters/{chapter_id}")
 def api_delete_chapter_route(chapter_id: str):
+    cancel_jobs_for_chapters([chapter_id])
     success = delete_chapter(chapter_id)
     if success:
         return JSONResponse({"status": "ok"})

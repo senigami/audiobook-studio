@@ -1,22 +1,26 @@
 import json
 import logging
 import os
+import shutil
 import time
 import urllib.parse
+import uuid
 import zipfile
 from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Request, Query, Body, HTTPException
-from fastapi.responses import JSONResponse, StreamingResponse, FileResponse
+from starlette.background import BackgroundTask
+from fastapi.responses import JSONResponse, FileResponse
 from fastapi.encoders import jsonable_encoder
 
 from ...db import get_project, get_chapter, update_chapter
-from ...core.config import get_project_dir, get_chapter_dir
+from ...core.config import get_project_dir, get_chapter_dir, TRANSIENT_DIR
 from ...utils.pathing import find_secure_file, secure_join_flat, safe_basename, safe_stem
 from ...domain.chapters.timing import validate_timing_sidecar, TimingSidecarValidationError
 from ...domain.chapters.timing_generator import write_timing_sidecar
-from .projects_helpers import _get_project_service, _create_backup_archive
+from .job_control import chapter_ids_with_active_jobs
+from .projects_helpers import _get_project_service, _create_backup_archive, _attachment_disposition
 
 logger = logging.getLogger(__name__)
 
@@ -88,16 +92,18 @@ def api_download_project_backup_bundle(project_id: str, comment: Optional[str] =
         # 1. Create the bundle plan (snapshot + manifest)
         bundle = service.create_backup_bundle(project_id, comment=comment, include_audio=include_audio)
 
-        # 2. Package it into an archive
-        archive_buf = _create_backup_archive(bundle)
+        # 2. Package it into a temp file on disk, never in memory
+        downloads_dir = TRANSIENT_DIR / "backup-downloads"
+        downloads_dir.mkdir(parents=True, exist_ok=True)
+        archive_path = secure_join_flat(downloads_dir, f"{uuid.uuid4().hex}.zip")
+        _create_backup_archive(bundle, archive_path)
 
-        # 3. Return as a downloadable file
-        return StreamingResponse(
-            archive_buf,
+        # 3. Stream it from disk, then remove the temp file
+        return FileResponse(
+            archive_path,
             media_type="application/zip",
-            headers={
-                "Content-Disposition": f"attachment; filename={bundle.bundle_name}"
-            }
+            headers={"Content-Disposition": _attachment_disposition(bundle.bundle_name)},
+            background=BackgroundTask(lambda: archive_path.unlink(missing_ok=True)),
         )
     except KeyError:
         return JSONResponse({"status": "error", "message": "Project not found"}, status_code=404)
@@ -112,9 +118,6 @@ def api_save_project_backup_bundle(project_id: str, comment: Optional[str] = Que
     try:
         # 1. Create the bundle plan
         bundle = service.create_backup_bundle(project_id, comment=comment, include_audio=include_audio)
-
-        # 2. Package it
-        archive_buf = _create_backup_archive(bundle)
 
         # 3. Save to project backups directory
         from ...storage.manager import get_storage_manager
@@ -136,8 +139,7 @@ def api_save_project_backup_bundle(project_id: str, comment: Optional[str] = Que
         if not storage.is_safe(backup_full_path):
             raise ValueError(f"Invalid backup path for project {project_id}")
 
-        with open(backup_full_path, "wb") as f:
-            f.write(archive_buf.getvalue())
+        _create_backup_archive(bundle, backup_full_path)
 
         return JSONResponse({
             "status": "ok",
@@ -238,10 +240,7 @@ def api_download_saved_backup(project_id: str, filename: str):
         return FileResponse(
             backup_found_path,
             media_type=media_type,
-            filename=filename,
-            headers={
-                "Content-Disposition": f"attachment; filename={filename}"
-            }
+            headers={"Content-Disposition": _attachment_disposition(filename)}
         )
     except Exception as e:
         logger.error(f"Failed to download saved backup {filename} for project {project_id}: {e}", exc_info=True)
@@ -428,6 +427,19 @@ def api_restore_project_backup(project_id: str, filename: str):
 
             chapter_map = bundle_data.get("chapter_map") or {}
 
+            # Restoring over a chapter that is rendering would race the render's own
+            # writes, so refuse the whole restore before touching any file.
+            busy_chapter_ids = sorted(chapter_ids_with_active_jobs(chapter_map.keys()))
+            if busy_chapter_ids:
+                return JSONResponse(
+                    {
+                        "status": "error",
+                        "message": "Cannot restore while a chapter has an active job. Cancel it or wait for it to finish.",
+                        "busy_chapter_ids": busy_chapter_ids,
+                    },
+                    status_code=409,
+                )
+
             for chapter_id, chapter_info in chapter_map.items():
                 if not isinstance(chapter_info, dict):
                     skipped_chapter_ids.append(chapter_id)
@@ -472,8 +484,6 @@ def api_restore_project_backup(project_id: str, filename: str):
                     skipped_chapter_ids.append(chapter_id)
                     continue
 
-                audio_bytes = zf.read(audio_arcname)
-
                 # Destination is built entirely from trusted project_id /
                 # chapter_id -- never from the arcname string. Reuse the
                 # chapter's own recorded audio filename (stem) if it has
@@ -487,7 +497,16 @@ def api_restore_project_backup(project_id: str, filename: str):
                 dest_stem = safe_stem(existing_filename) if existing_filename else "chapter"
                 dest_path = secure_join_flat(chapter_dir, f"{dest_stem}.wav")
 
-                dest_path.write_bytes(audio_bytes)
+                # Write beside the live file and swap it in, so a failure mid-write
+                # leaves the previous audio intact.
+                partial_path = dest_path.with_name(dest_path.name + ".restore.part")
+                try:
+                    with zf.open(audio_info) as src, open(partial_path, "wb") as out:
+                        shutil.copyfileobj(src, out)
+                    os.replace(partial_path, dest_path)
+                except BaseException:
+                    partial_path.unlink(missing_ok=True)
+                    raise
 
                 audio_generated_at = time.time()
 
