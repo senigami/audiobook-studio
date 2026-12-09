@@ -28,7 +28,12 @@ def test_cancel_chapter_generation():
 
     response = client.post(f"/api/chapters/{cid}/cancel")
     assert response.status_code == 200
-    assert response.json()["cancelled_count"] >= 1
+    assert response.json() == {"status": "ok", "cancelled_count": 1}
+    assert sum(
+        route.path == "/api/chapters/{chapter_id}/cancel"
+        and "POST" in (getattr(route, "methods", None) or ())
+        for route in app.routes
+    ) == 1
 
 def test_sync_segments():
     pid = create_project("Sync Project")

@@ -1,24 +1,4 @@
-"""Shared plugin context factory.
-
-Extracted from the ~13-line lazy-singleton block (module-global instance +
-dual-import try/except) that was duplicated verbatim across 9 plugin
-handler modules (xtts, voxtral, mixed) — see
-``design-docs/plans/active/simplification/06_plugin_consolidation.md`` PL-1.
-
-Each plugin module hardcodes exactly one ``engine_id`` and expects a single
-shared ``StudioPluginContext`` instance for that engine, lazily created on
-first use and reused thereafter. ``get_plugin_ctx`` preserves that exact
-semantic but keys the cache by ``engine_id`` so unrelated engines never
-collide on the same cached instance.
-
-**Import discipline**: this module is part of ``app.studio_plugin_sdk``,
-so it can import ``StudioPluginContext`` directly — no dual-import
-try/except is needed here (that dance existed in plugin modules only to
-handle the ``studio_plugin_sdk`` vs ``app.studio_plugin_sdk`` alias
-registered by ``plugin_loader.py``). Building the cache itself has no
-import-time side effects, per ``modular_architecture.md``: the dict starts
-empty and instances are constructed only on first ``get_plugin_ctx`` call.
-"""
+"""Share plugin contexts by engine ID and create them lazily on first use."""
 
 from __future__ import annotations
 

@@ -62,14 +62,6 @@ class StorageManager:
                 if p == root or p.is_relative_to(root):
                     return True
 
-            # Test mode exception
-            is_test = os.getenv("APP_TEST_MODE") == "1" or "PYTEST_CURRENT_TEST" in os.environ
-            is_strict = os.getenv("STRICT_PATH_SAFETY") == "1"
-            if is_test and not is_strict:
-                import tempfile
-                temp_root = Path(tempfile.gettempdir()).resolve()
-                if p == temp_root or p.is_relative_to(temp_root):
-                    return True
             return False
         except Exception:
             return False

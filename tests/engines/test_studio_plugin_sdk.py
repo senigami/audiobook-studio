@@ -69,17 +69,17 @@ class TestGetPluginCtxFactory:
     def setup_method(self):
         # The cache is process-lifetime module state; reset it around each
         # test so tests don't leak instances into each other.
-        from app.studio_plugin_sdk import plugin_utils
+        from studio_plugin_sdk import plugin_utils
         plugin_utils._ctx_cache.clear()
 
     def test_same_engine_id_returns_same_cached_instance(self):
-        from app.studio_plugin_sdk import get_plugin_ctx
+        from studio_plugin_sdk import get_plugin_ctx
         first = get_plugin_ctx("xtts")
         second = get_plugin_ctx("xtts")
         assert first is second
 
     def test_different_engine_ids_do_not_collide(self):
-        from app.studio_plugin_sdk import get_plugin_ctx
+        from studio_plugin_sdk import get_plugin_ctx
         xtts_ctx = get_plugin_ctx("xtts")
         voxtral_ctx = get_plugin_ctx("voxtral")
         mixed_ctx = get_plugin_ctx("mixed")
@@ -102,11 +102,11 @@ class TestLoadSettingsSchemaCaching:
     """
 
     def setup_method(self):
-        from app.studio_plugin_sdk import plugin_utils
+        from studio_plugin_sdk import plugin_utils
         plugin_utils._settings_schema_cache.clear()
 
     def test_cache_true_returns_stale_content_after_file_changes(self, tmp_path):
-        from app.studio_plugin_sdk.plugin_utils import load_settings_schema
+        from studio_plugin_sdk.plugin_utils import load_settings_schema
         schema_path = tmp_path / "settings_schema.json"
         schema_path.write_text(json.dumps({"version": 1}))
         first = load_settings_schema(schema_path, engine_name="XTTS", cache=True)
@@ -116,7 +116,7 @@ class TestLoadSettingsSchemaCaching:
         assert second == {"version": 1}  # stale — cached, matching xtts's original lru_cache
 
     def test_cache_false_reflects_file_changes_live(self, tmp_path):
-        from app.studio_plugin_sdk.plugin_utils import load_settings_schema
+        from studio_plugin_sdk.plugin_utils import load_settings_schema
         schema_path = tmp_path / "settings_schema.json"
         schema_path.write_text(json.dumps({"version": 1}))
         first = load_settings_schema(schema_path, engine_name="Voxtral", cache=False)
@@ -145,7 +145,7 @@ class TestMakeSegmentOutputHandlerFactory:
     """
 
     def _build(self, **overrides):
-        from app.studio_plugin_sdk.plugin_utils import make_segment_output_handler
+        from studio_plugin_sdk.plugin_utils import make_segment_output_handler
 
         forwarded: list[str] = []
         update_seg_calls: list[tuple] = []
@@ -290,7 +290,7 @@ class TestGroupNeedsRender:
     (never raw file existence) per modular_architecture.md."""
 
     def _ctx(self):
-        from app.studio_plugin_sdk.context import StudioPluginContext
+        from studio_plugin_sdk.context import StudioPluginContext
         return StudioPluginContext("xtts")
 
     def _write_valid_wav(self, path, seconds: float = 1.0) -> None:
@@ -370,7 +370,7 @@ class TestContextServiceGroups:
     """Each group is called once; we mock only the wrapped app.* symbol."""
 
     def _ctx(self):
-        from app.studio_plugin_sdk.context import StudioPluginContext
+        from studio_plugin_sdk.context import StudioPluginContext
         return StudioPluginContext(engine_id="xtts")
 
     # 3.3.1 Job progress
@@ -739,23 +739,23 @@ class TestVersionFieldValidation:
 
 class TestExceptionHierarchy:
     def test_bridge_error_is_studio_exception(self):
-        from app.studio_plugin_sdk.errors import BridgeError, StudioException
+        from studio_plugin_sdk.errors import BridgeError, StudioException
         assert issubclass(BridgeError, StudioException)
 
     def test_validation_error_is_studio_exception(self):
-        from app.studio_plugin_sdk.errors import ValidationError, StudioException
+        from studio_plugin_sdk.errors import ValidationError, StudioException
         assert issubclass(ValidationError, StudioException)
 
     def test_bridge_error_can_be_raised_and_caught(self):
-        from app.studio_plugin_sdk.errors import BridgeError, StudioException
+        from studio_plugin_sdk.errors import BridgeError, StudioException
         with pytest.raises(StudioException):
             raise BridgeError("synthesis failed")
 
     def test_validation_error_can_be_raised_and_caught(self):
-        from app.studio_plugin_sdk.errors import ValidationError, StudioException
+        from studio_plugin_sdk.errors import ValidationError, StudioException
         with pytest.raises(StudioException):
             raise ValidationError("bad value")
 
     def test_bridge_error_is_also_exception(self):
-        from app.studio_plugin_sdk.errors import BridgeError
+        from studio_plugin_sdk.errors import BridgeError
         assert issubclass(BridgeError, Exception)

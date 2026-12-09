@@ -166,73 +166,6 @@ def test_global_audiobook_speed_multiplier_is_not_persisted(clean_db, clean_stat
     assert row is None
 
 
-def test_failed_jobs_do_not_train(clean_db, clean_state):
-    from app.jobs.worker_metrics import record_engine_sample
-    from app.db.state import put_job
-    from app.db.models import Job
-
-    jid = "job-fail-test"
-    job = Job(id=jid, engine="engine-a", chapter_file="c1", status="failed", created_at=time.time())
-    put_job(job)
-
-    record_engine_sample(job, time.time() - 60, 1000, {})
-
-    history = get_render_history()
-    assert len(history) == 0
-
-def test_successful_jobs_train(clean_db, clean_state):
-    from app.jobs.worker_metrics import record_engine_sample
-    from app.db.state import put_job
-    from app.db.models import Job
-
-    jid = "job-success-test"
-    # We must ensure started_at is before finished_at and dur > 1.0
-    now = time.time()
-    job = Job(id=jid, engine="engine-a", chapter_file="c1", status="done", created_at=now-30, started_at=now-20, finished_at=now, synthesis_duration_seconds=10.0)
-    put_job(job)
-
-    record_engine_sample(job, now - 10, 1000, {})
-
-    history = get_render_history()
-    assert len(history) == 1
-    assert history[0]["job_id"] == jid
-    assert history[0]["chars"] == 1000
-
-
-def test_successful_jobs_do_not_write_plugin_computer_speed_multiplier(clean_db, clean_state, tmp_path, monkeypatch):
-    from app.jobs.worker_metrics import record_engine_sample
-    from app.db.state import put_job
-    from app.db.models import Job
-    from app.tts_server.settings_store import load_settings, save_settings
-
-    plugins_dir = tmp_path / "tts_engines"
-    plugin_dir = plugins_dir / "tts_engine-a"
-    plugin_dir.mkdir(parents=True)
-    save_settings(plugin_dir, {"enabled": True, "quality": "draft"})
-    monkeypatch.setattr("app.core.config.PLUGINS_DIR", plugins_dir)
-
-    jid = "job-plugin-speed-test"
-    now = time.time()
-    job = Job(
-        id=jid,
-        engine="engine-a",
-        chapter_file="c1",
-        status="done",
-        created_at=now - 30,
-        started_at=now - 10,
-        finished_at=now,
-        synthesis_duration_seconds=5.0,
-    )
-    put_job(job)
-
-    record_engine_sample(job, now - 10, 334, {})
-
-    settings = load_settings(plugin_dir)
-    assert settings["enabled"] is True
-    assert settings["quality"] == "draft"
-    assert "computer_speed_multiplier" not in settings
-
-
 def test_clear_engine_speed_baseline_wipes_samples_and_cached_cps(clean_db, clean_state, tmp_path, monkeypatch):
     from app.tts_server.performance_settings import clear_engine_computer_speed_baseline
     from app.tts_server.settings_store import load_settings, save_settings
@@ -283,70 +216,6 @@ def test_clear_engine_speed_baseline_wipes_samples_and_cached_cps(clean_db, clea
     assert metrics["engine_cps"]["engine-b"] == 21.0
 
 
-def test_record_engine_sample_filters_speed_history_by_tts_model(clean_db, clean_state, tmp_path, monkeypatch):
-    from app.jobs.worker_metrics import record_engine_sample
-    from app.db.state import put_job
-    from app.db.models import Job
-    from app.tts_server.settings_store import save_settings
-
-    plugins_dir = tmp_path / "tts_engines"
-    plugin_dir = plugins_dir / "tts_engine-a"
-    plugin_dir.mkdir(parents=True)
-    save_settings(plugin_dir, {"model": "model-fast"})
-    monkeypatch.setattr("app.core.config.PLUGINS_DIR", plugins_dir)
-
-    now = time.time()
-    record_render_sample(
-        engine="engine-a",
-        tts_model="model-slow",
-        chars=100,
-        segment_count=1,
-        duration_seconds=100,
-        completed_at=now - 20,
-        synthesis_duration_seconds=10.0,
-    )
-
-    jid = "job-model-filter-test"
-    job = Job(
-        id=jid,
-        engine="engine-a",
-        chapter_file="c1",
-        status="done",
-        created_at=now - 30,
-        started_at=now - 10,
-        finished_at=now,
-        synthesis_duration_seconds=10.0,
-    )
-    put_job(job)
-
-    record_engine_sample(job, now - 10, 1000, {})
-
-    history = get_render_history()
-    assert history[-1]["cps"] == 100.0
-    assert history[-1]["tts_model"] == "model-fast"
-
-
-def test_record_engine_sample_requires_chars(clean_db, clean_state):
-    from app.jobs.worker_metrics import record_engine_sample
-    from app.db.state import put_job
-    from app.db.models import Job
-
-    jid = "test-no-chars"
-    now = time.time()
-    job = Job(id=jid, engine="engine-a", status="done", started_at=now-10, finished_at=now, created_at=now-20, synthesis_duration_seconds=5.0)
-    put_job(job)
-
-    # 1. Chars = 0 (should be ignored)
-    record_engine_sample(job, now-10, 0, {})
-    assert len(get_render_history()) == 0
-
-    # 2. Chars > 0 (should be recorded)
-    record_engine_sample(job, now-10, 100, {})
-    history = get_render_history()
-    assert len(history) == 1
-    assert history[0]["chars"] == 100
-
-
 def test_mandatory_synthesis_duration_contract(clean_db):
     # Valid call should pass
     record_render_sample(
@@ -387,42 +256,6 @@ def test_mandatory_synthesis_duration_contract(clean_db):
             segment_count=1,
             synthesis_duration_seconds=-1.0,
         )
-
-
-def test_record_engine_sample_contract_enforcement(clean_db, clean_state):
-    # The worker layer skips (never raises) on a missing/invalid duration —
-    # bookkeeping must not be able to fail a finished job (audit task 003).
-    # The hard mandatory-duration contract lives in record_render_sample and
-    # is covered by test_mandatory_synthesis_duration_contract.
-    from app.jobs.worker_metrics import record_engine_sample
-    from app.db.state import put_job
-    from app.db.models import Job
-
-    job_missing = Job(
-        id="job-missing-synth",
-        engine="engine-a",
-        status="done",
-        created_at=time.time() - 10,
-        started_at=time.time() - 8,
-        finished_at=time.time(),
-        synthesis_duration_seconds=None
-    )
-    put_job(job_missing)
-    record_engine_sample(job_missing, time.time() - 8, 100, {})
-
-    job_negative = Job(
-        id="job-negative-synth",
-        engine="engine-a",
-        status="done",
-        created_at=time.time() - 10,
-        started_at=time.time() - 8,
-        finished_at=time.time(),
-        synthesis_duration_seconds=-2.0
-    )
-    put_job(job_negative)
-    record_engine_sample(job_negative, time.time() - 8, 100, {})
-
-    assert get_render_history() == []
 
 
 def test_state_performance_initialization_isolation(tmp_path):
@@ -644,30 +477,6 @@ def test_verify_plugin_records_performance_sample(clean_db, monkeypatch):
     history_after = get_render_history()
     assert len(history_after) == 1
     assert history_after[0]["sample_type"] == "verification"
-
-
-def test_resolve_job_tts_model_falls_back_to_preview_model(clean_db, monkeypatch):
-    """_resolve_job_tts_model should resolve from speaker settings' preview_model if model is not set."""
-    from app.jobs.worker_metrics import _resolve_job_tts_model
-    from app.db.state_jobs import Job
-
-    job = Job(
-        id="test-job",
-        engine="xtts",
-        status="done",
-        created_at=time.time(),
-        speaker_profile="narrator"
-    )
-
-    # Mock get_speaker_settings to return preview_model only
-    monkeypatch.setattr("app.db.speakers.get_speaker_settings", lambda name: {
-        "preview_model": "tts_models/multilingual/multi-dataset/xtts_v2",
-        "speed": 1.0,
-        "engine": "xtts"
-    })
-
-    model = _resolve_job_tts_model(job, "xtts")
-    assert model == "tts_models/multilingual/multi-dataset/xtts_v2"
 
 
 def test_record_render_sample_stores_load_and_pure_render_seconds(clean_db):

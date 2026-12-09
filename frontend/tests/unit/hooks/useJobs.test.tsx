@@ -1,3 +1,6 @@
+import type { Job } from '@/types';
+import type { JobsSnapshot } from '@/api/contracts/events';
+import type { JobLifecycleLiveEvent, JobLifecyclePayload } from '@/api/contracts/liveEvents';
 import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useJobs, resetGlobalSegmentProgressUpdates } from '@/hooks/useJobs';
@@ -1806,5 +1809,75 @@ describe('useJobs', () => {
     const job = result.current.jobs['job-voxtral'];
     expect(job.active_segment_id).toBe('seg-3');
     expect(job.indeterminate).not.toBe(true);
+  });
+});
+
+describe('useJobs completion refreshes', () => {
+  beforeEach(() => {
+    resetStudioSocketBusForTests();
+    resetLiveEventAuditForTests();
+    setStudioSocketConnected(true);
+    setStudioSocketSender(vi.fn());
+  });
+
+  const snapshot = (...jobs: Pick<Job, 'id' | 'status' | 'progress'>[]) => {
+    const frame: JobsSnapshot = { type: 'jobs_snapshot', jobs };
+    publishStudioSocketMessage(frame);
+  };
+
+  const complete = (jobId: string) => {
+    const payload: JobLifecyclePayload = {
+      status: 'done', reasonCode: null, message: null, startedAt: 10, updatedAt: 20,
+    };
+    const frame = {
+      type: 'studio_event', version: 1, topic: 'jobs.lifecycle', eventKind: 'job_lifecycle',
+      source: 'backend', emittedAt: 20, pluginId: null, ids: { jobId }, payload,
+    } satisfies Pick<JobLifecycleLiveEvent, 'topic' | 'eventKind' | 'source' | 'pluginId' | 'payload'> & {
+      type: 'studio_event'; version: 1; emittedAt: number; ids: { jobId: string };
+    };
+    publishStudioSocketMessage(frame);
+  };
+
+  it('hydrates history quietly and refreshes once per live or reconnect batch', () => {
+    const refresh = vi.fn();
+    const { result } = renderHook(() => useJobs(refresh));
+    const history = { id: 'history', status: 'done', progress: 1 } as const;
+    const active = { id: 'offline', status: 'running', progress: 0.5 } as const;
+
+    act(() => snapshot(history, active));
+    expect(result.current.jobs.history).toEqual(history);
+    expect(refresh).not.toHaveBeenCalled();
+
+    act(() => {
+      complete('live');
+      complete('live-2');
+    });
+    expect(result.current.jobs.live.status).toBe('done');
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    act(() => setStudioSocketConnected(false));
+    act(() => setStudioSocketConnected(true));
+    const live = { id: 'live', status: 'done', progress: 1 } as const;
+    const caughtUp = { ...active, status: 'done', progress: 1 } as const;
+    act(() => snapshot(history, live, caughtUp));
+    expect(result.current.jobs.offline).toEqual(caughtUp);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    act(() => snapshot(history, live, caughtUp));
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a live completion that arrives before the first snapshot in the same batch', () => {
+    const refresh = vi.fn();
+    const { result } = renderHook(() => useJobs(refresh));
+    const history = { id: 'history', status: 'done', progress: 1 } as const;
+    act(() => {
+      complete('early');
+      snapshot(history, { id: 'early', status: 'running', progress: 0.8 });
+    });
+    expect(result.current.jobs.history).toEqual(history);
+    expect(result.current.jobs.early.status).toBe('done');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    act(() => snapshot(history, { id: 'early', status: 'done', progress: 1 }));
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

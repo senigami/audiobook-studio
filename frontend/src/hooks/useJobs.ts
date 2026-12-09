@@ -41,11 +41,15 @@ export const resetGlobalSegmentProgressUpdates = () => {
 };
 
 export const useJobs = (onJobComplete?: () => void, onQueueUpdate?: () => void, onPauseUpdate?: (paused: boolean) => void, onSegmentsUpdate?: (chapterId: string) => void, onChapterUpdate?: (chapterId: string) => void) => {
-  const [jobs, setJobs] = useState<Record<string, Job>>({});
+  const [{ jobs, initialHistory }, setJobState] = useState<{
+    jobs: Record<string, Job>;
+    initialHistory: Set<string> | null;
+  }>({ jobs: {}, initialHistory: null });
   const [segmentProgress, setSegmentProgress] = useState<Record<string, SegmentProgress>>({});
   const [loading, setLoading] = useState(true);
   const prevJobsRef = useRef<Record<string, Job>>({});
-  // liveJobsRef is kept in sync inside setJobs functional updaters so overlay-only
+  const historySeededRef = useRef(false);
+  // liveJobsRef is kept in sync inside the job state updaters so overlay-only
   // guards always see the latest committed state, even before React flushes.
   const liveJobsRef = useRef<Record<string, Job>>({});
   // Insertion-order tracking for the FIFO eviction in setSegmentProgress below
@@ -105,11 +109,11 @@ export const useJobs = (onJobComplete?: () => void, onQueueUpdate?: () => void, 
       updates = { ...updates, segmentProgressSocketProvenance: { ...prov, _sequencedEntry: entry } };
     }
 
-    setJobs(prev => {
-      const next = applyJobUpdated(prev, job_id, updates, { overlayOnly: data._overlayOnly });
-      if (next === null) return prev;
+    setJobState(state => {
+      const next = applyJobUpdated(state.jobs, job_id, updates, { overlayOnly: data._overlayOnly });
+      if (next === null) return state;
       liveJobsRef.current = next;
-      return next;
+      return { ...state, jobs: next };
     });
   }, []);
 
@@ -122,8 +126,25 @@ export const useJobs = (onJobComplete?: () => void, onQueueUpdate?: () => void, 
         acc[job.id] = job;
         return acc;
       }, {} as Record<string, Job>);
-      liveJobsRef.current = jobMap;
-      setJobs(jobMap);
+      setJobState(state => {
+        if (state.initialHistory !== null) {
+          liveJobsRef.current = jobMap;
+          return { ...state, jobs: jobMap };
+        }
+
+        const history = new Set(Object.values(jobMap)
+          .filter((job: Job) => job.status === 'done' && !state.jobs[job.id])
+          .map((job: Job) => job.id));
+        const hydrated = { ...jobMap };
+        // A completion can arrive while the first snapshot is in flight.
+        for (const job of Object.values(state.jobs)) {
+          if (job.status === 'done') {
+            hydrated[job.id] = { ...jobMap[job.id], ...job };
+          }
+        }
+        liveJobsRef.current = hydrated;
+        return { jobs: hydrated, initialHistory: history };
+      });
       setLoading(false);
     });
   }, []);
@@ -306,17 +327,17 @@ export const useJobs = (onJobComplete?: () => void, onQueueUpdate?: () => void, 
 
   // Monitor jobs for completions to trigger global data refresh
   useEffect(() => {
-    const hasNewCompletion = Object.values(jobs).some(j => {
-      // Find this job in a ref of previous jobs to see if it just finished
-      const wasDone = prevJobsRef.current[j.id]?.status === 'done';
-      return !wasDone && j.status === 'done';
-    });
+    const history = historySeededRef.current ? null : initialHistory;
+    const hasNewCompletion = Object.values(jobs).some(job =>
+      job.status === 'done' && prevJobsRef.current[job.id]?.status !== 'done' && !history?.has(job.id)
+    );
 
+    historySeededRef.current = initialHistory !== null;
+    prevJobsRef.current = jobs;
     if (hasNewCompletion) {
       callbacksRef.current.onJobComplete?.();
     }
-    prevJobsRef.current = jobs;
-  }, [jobs]);
+  }, [jobs, initialHistory]);
 
   // Snapshot hydration is event-driven only: once on (re)connect, plus explicit
   // refreshJobs() calls on queue-invalidation events. No periodic polling — the

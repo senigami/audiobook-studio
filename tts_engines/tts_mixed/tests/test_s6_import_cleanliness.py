@@ -14,17 +14,6 @@ from pathlib import Path
 
 
 # ---------------------------------------------------------------------------
-# Ensure studio_plugin_sdk alias is registered before importing target modules.
-# In production the plugin_loader registers this; in tests we do it here.
-# ---------------------------------------------------------------------------
-
-import app.studio_plugin_sdk as _sdk_pkg  # noqa: E402
-import sys as _sys
-_sys.modules.setdefault("studio_plugin_sdk", _sdk_pkg)
-import app.studio_plugin_sdk.errors as _sdk_errors  # noqa: E402
-_sys.modules.setdefault("studio_plugin_sdk.errors", _sdk_errors)
-
-# ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
 

@@ -6,14 +6,12 @@ profile-level defaults. Engine-specific work stays behind the bridge.
 
 from __future__ import annotations
 
-from .models import VoicePreviewRequestModel, VoiceProfileModel
+from .models import VoiceProfileModel
 from .compatibility import validate_voice_compatibility
-from .preview import preview_voice_profile
 from .repository import VoiceRepository
-from .samples import build_voice_sample_request
 
 # Upstream: app.api.routers.{voices,projects,chapters}. Downstream: VoiceRepository,
-# validate_voice_compatibility, build_voice_sample_request, preview_voice_profile. Must not
+# validate_voice_compatibility. Must not
 # import app.db.speakers / app.jobs / app.engines.voice_engines directly.
 
 
@@ -71,24 +69,8 @@ class VoiceService:
             asset=self.repository.get_asset(profile.id, engine_id or profile.default_engine_id or ""),
         )
 
-    def run_preview(self, request: VoicePreviewRequestModel) -> dict[str, object]:
-        """Delegate preview or test synthesis requests through the voice domain.
-
-        Args:
-            request: Preview request contract containing profile, script, and
-                optional engine overrides.
-
-        Returns:
-            dict[str, object]: Placeholder preview result payload.
-
-        Raises:
-            NotImplementedError: Phase 1 scaffold only.
-        """
-        resolved_request = self._resolve_preview_request(request=request)
-        return preview_voice_profile(request=resolved_request)
-
     def _load_voice_profile(self, *, voice_profile_id: str) -> VoiceProfileModel:
-        """Load one voice profile before validation or preview operations.
+        """Load one voice profile before validation.
 
         Args:
             voice_profile_id: Stable voice profile identifier.
@@ -103,32 +85,6 @@ class VoiceService:
         if profile is None:
             raise KeyError(f"Voice profile not found: {voice_profile_id}")
         return profile
-
-    def _resolve_preview_request(
-        self, *, request: VoicePreviewRequestModel
-    ) -> VoicePreviewRequestModel:
-        """Normalize preview request fields before bridge-level routing.
-
-        Args:
-            request: Raw preview request contract.
-
-        Returns:
-            VoicePreviewRequestModel: Normalized preview request payload.
-
-        Raises:
-            NotImplementedError: Phase 1 scaffold only.
-        """
-        profile = self._load_voice_profile(voice_profile_id=request.voice_profile_id)
-        return build_voice_sample_request(
-            profile=profile,
-            script_text=request.script_text,
-            engine_id=request.engine_id,
-            reference_text=request.reference_text,
-            reference_audio_path=request.reference_audio_path,
-            voice_asset_id=request.voice_asset_id,
-            output_format=request.output_format,
-        )
-
 
 def create_voice_service(repository: VoiceRepository) -> VoiceService:
     """Create the voice-domain service shell for future API wiring.

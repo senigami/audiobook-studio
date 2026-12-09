@@ -64,30 +64,6 @@ export default defineConfig({
         target: backendTarget,
         changeOrigin: true,
       },
-      '/queue/clear': {
-        target: backendTarget,
-        changeOrigin: true,
-      },
-      '/queue/pause': {
-        target: backendTarget,
-        changeOrigin: true,
-      },
-      '/queue/resume': {
-        target: backendTarget,
-        changeOrigin: true,
-      },
-      '/queue/start_xtts': {
-        target: backendTarget,
-        changeOrigin: true,
-      },
-      '/queue/backfill': {
-        target: backendTarget,
-        changeOrigin: true,
-      },
-      '/upload': {
-        target: backendTarget,
-        changeOrigin: true,
-      },
       '/settings': {
         target: backendTarget,
         changeOrigin: true,
@@ -97,26 +73,6 @@ export default defineConfig({
           }
         }
       },
-      '/split': {
-        target: backendTarget,
-        changeOrigin: true,
-      },
-      '/create_audiobook': {
-        target: backendTarget,
-        changeOrigin: true,
-      },
-      '/cancel': {
-        target: backendTarget,
-        changeOrigin: true,
-      },
-      '/analyze_long': {
-        target: backendTarget,
-        changeOrigin: true,
-      },
-      '/report': {
-        target: backendTarget,
-        changeOrigin: true,
-      }
     }
   },
   test: {

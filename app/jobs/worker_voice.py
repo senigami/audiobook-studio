@@ -8,42 +8,10 @@ from typing import Any, Mapping
 from ..db.state import update_job
 from ..core.config import VOICES_DIR
 from ..engines.errors import EngineBridgeError
-from ..db.speakers import get_profile_wavs as get_speaker_wavs, get_speaker_settings, get_profile_dir as get_voice_profile_dir
+from ..db.speakers import get_speaker_settings, get_profile_dir as get_voice_profile_dir
 from .worker_helpers import _mark_queue_failed
 
 logger = logging.getLogger(__name__)
-
-def _resolve_reference_audio_path(
-    *,
-    engine: str,
-    pdir: Path,
-    settings: Mapping[str, Any],
-    speaker_wavs: str | None,
-) -> str | None:
-    from ..engines.behavior import has_behavior
-    if not has_behavior(engine, "reference_sample"):
-        return None
-
-    reference_sample = settings.get("reference_sample")
-    candidates: list[Path] = []
-    if reference_sample:
-        sample_path = pdir / reference_sample
-        candidates.append(sample_path)
-        candidates.append(Path(reference_sample))
-    if speaker_wavs:
-        first_wav = str(speaker_wavs).split(",", 1)[0].strip()
-        if first_wav:
-            candidates.append(Path(first_wav))
-
-    for candidate in candidates:
-        try:
-            if candidate.exists() and candidate.is_file():
-                return str(candidate)
-        except OSError as e:
-            logger.debug("Failed to check reference audio candidate %s: %s", candidate, e)
-            continue
-    return None
-
 
 def _generate_voice_sample_via_bridge(
     *,
@@ -96,7 +64,6 @@ def handle_voice_job(jid, j, on_output, cancel_check, voice_job_settings=None):
     if j.engine in ("voice_build", "voice_test") or not (sample_path.exists() or sample_mp3_path.exists()):
         on_output(f"Generating test sample for {j.speaker_profile}...\n")
         spk = voice_job_settings or get_speaker_settings(j.speaker_profile)
-        sw = get_speaker_wavs(j.speaker_profile)
         voice_profile_dir = pdir
         engine = spk.get("engine")
         if not engine:

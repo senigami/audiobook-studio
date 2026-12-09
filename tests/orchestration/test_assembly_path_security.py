@@ -69,23 +69,17 @@ def test_assemble_project_name_cannot_escape_m4b_dir(clean_db, monkeypatch, mali
     assert queue_rows[0]["custom_title"] == malicious_name
 
 
-def test_assembly_task_refuses_output_path_outside_storage_roots(tmp_path, monkeypatch):
-    """Defence at the point of action: AssemblyTask.run() must refuse an
-    output_path outside the storage roots regardless of who built it, not just
-    when it arrives via the (now-fixed) router. STRICT_PATH_SAFETY disables the
-    test-mode tempdir exception in StorageManager.is_safe so tmp_path itself
-    (which is otherwise treated as a trusted test root) is judged the same way
-    a real deployment would judge it.
-    """
-    monkeypatch.setenv("STRICT_PATH_SAFETY", "1")
-
+def test_assembly_task_refuses_output_path_outside_storage_roots(tmp_path, monkeypatch, isolated_storage):
+    monkeypatch.setenv("APP_TEST_MODE", "1")
+    monkeypatch.setenv("PYTEST_CURRENT_TEST", "storage confinement")
+    allowed = isolated_storage.projects_dir / "project" / "book.m4b"
+    assert isolated_storage.is_safe(allowed)
     outside = tmp_path / "outside" / "evil.m4b"
     outside.parent.mkdir(parents=True)
 
     task = AssemblyTask(
         task_id="t1",
         output_path=outside,
-        is_audiobook=True,
         book_title="Whatever",
         chapters=[],
     )

@@ -2,7 +2,7 @@
 
 Plan 010 invariant 1 (00-overview.md): after the SDK dependency inversion there
 must be exactly ONE module object per SDK class. The app-side modules
-(``app.engines.voice.sdk``, ``app.engines.voice.base``, ``app.studio_plugin_sdk.*``)
+(``app.engines.voice.sdk``, ``app.engines.voice.base``, ``app.studio_plugin_sdk``)
 are re-export shims over the real top-level ``studio_plugin_sdk`` package, so
 every symbol importable from both places must be the identical object.
 
@@ -94,58 +94,6 @@ class TestEngineModelIdentity:
         assert not hasattr(studio_plugin_sdk, "EngineRegistrationModel"), (
             "EngineRegistrationModel is host glue; it must not be exported by the real SDK package"
         )
-
-
-class TestContextIdentity:
-    """app.studio_plugin_sdk.context.* is studio_plugin_sdk.context.*"""
-
-    def test_context_symbols_identical(self):
-        import app.studio_plugin_sdk.context as app_ctx
-        import studio_plugin_sdk.context as sdk_ctx
-
-        for name in ("StudioPluginContext", "JobSpec", "JobResult"):
-            assert getattr(app_ctx, name) is getattr(sdk_ctx, name), (
-                f"app.studio_plugin_sdk.context.{name} is not studio_plugin_sdk.context.{name}"
-            )
-
-
-class TestPluginUtilsIdentity:
-    """app.studio_plugin_sdk.plugin_utils.* is studio_plugin_sdk.plugin_utils.*"""
-
-    def test_plugin_utils_symbols_identical(self):
-        import app.studio_plugin_sdk.plugin_utils as app_pu
-        import studio_plugin_sdk.plugin_utils as sdk_pu
-
-        for name in (
-            "get_plugin_ctx",
-            "load_settings_schema",
-            "make_segment_output_handler",
-        ):
-            assert getattr(app_pu, name) is getattr(sdk_pu, name), (
-                f"app.studio_plugin_sdk.plugin_utils.{name} is not studio_plugin_sdk.plugin_utils.{name}"
-            )
-
-    def test_module_state_caches_shared(self):
-        # Tests reset plugin_utils._ctx_cache / _settings_schema_cache via the
-        # app shim; those must be the SAME dict objects as the real module's.
-        import app.studio_plugin_sdk.plugin_utils as app_pu
-        import studio_plugin_sdk.plugin_utils as sdk_pu
-
-        assert app_pu._ctx_cache is sdk_pu._ctx_cache
-        assert app_pu._settings_schema_cache is sdk_pu._settings_schema_cache
-
-
-class TestErrorsIdentity:
-    """app.studio_plugin_sdk.errors.* is studio_plugin_sdk.errors.*"""
-
-    def test_error_classes_identical(self):
-        import app.studio_plugin_sdk.errors as app_err
-        import studio_plugin_sdk.errors as sdk_err
-
-        for name in ("StudioException", "BridgeError", "ValidationError"):
-            assert getattr(app_err, name) is getattr(sdk_err, name), (
-                f"app.studio_plugin_sdk.errors.{name} is not studio_plugin_sdk.errors.{name}"
-            )
 
 
 class TestPackageNamespaceIdentity:

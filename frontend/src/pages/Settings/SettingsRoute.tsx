@@ -149,10 +149,3 @@ export const SettingsRoute: React.FC<SettingsRouteProps> = ({
     </section>
   );
 };
-
-export const createSettingsRoute = () => {
-  consumeContractMarkers([SETTINGS_TABS]);
-  return null;
-};
-
-const consumeContractMarkers = (..._values: readonly unknown[]) => undefined;
