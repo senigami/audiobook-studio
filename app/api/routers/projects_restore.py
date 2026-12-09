@@ -34,15 +34,15 @@ def restore_chapter(zf, *, filename, project_id, chapter_id, chapter, chapter_in
     Staging happens beside the live files; nothing live changes until both pieces
     are ready, and a failure at any later step puts the previous state back.
     """
+    # A project or chapter deleted since the caller looked must not get its folder back.
+    if get_chapter(chapter_id, project_id=project_id) is None:
+        raise ChapterGoneError(chapter_id)
     # Destination is built entirely from trusted project_id / chapter_id --
     # never from the arcname string. Reuse the chapter's own recorded audio
     # filename (stem) if it has one, else fall back to the canonical "chapter"
     # stem resolve_chapter_asset_path's own fallback lookup uses. Bundles are
     # WAV-only (backup creation enforces this), so the restored file is always
     # written with a .wav suffix.
-    # A project or chapter deleted since the caller looked must not get its folder back.
-    if get_chapter(chapter_id, project_id=project_id) is None:
-        raise ChapterGoneError(chapter_id)
     chapter_dir = get_chapter_dir(project_id, chapter_id)
     chapter_dir.mkdir(parents=True, exist_ok=True)
     existing_filename = chapter.get("audio_file_path")

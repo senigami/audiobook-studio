@@ -1,4 +1,5 @@
 import json
+import time
 from unittest.mock import patch
 
 from app.db.migration import migrate_state_json_to_db
@@ -20,7 +21,7 @@ def test_v1_state_json_is_rewritten_and_render_history_imported(tmp_path, monkey
                     "duration_seconds": 80.0,
                     "cps": 15.0,
                     "seconds_per_segment": 20.0,
-                    "completed_at": 1700000000.0,
+                    "completed_at": time.time() - 3600,
                 },
             ],
         },
@@ -94,3 +95,16 @@ def test_history_import_adds_no_duplicates_after_a_failed_rewrite(tmp_path, monk
 
     migrate_state_json_to_db()
     assert _history_rows(1796000002.5) == 1
+
+
+def test_v1_speed_calibration_survives_the_state_cleanup(tmp_path, monkeypatch):
+    from app.db.state_performance import get_performance_metrics
+
+    state_file = tmp_path / "state.json"
+    state_file.write_text(json.dumps({"jobs": {}, "settings": {}, "performance_metrics": {"xtts_cps": 21.5}}))
+    monkeypatch.setattr("app.db.state.STATE_FILE", state_file)
+
+    migrate_state_json_to_db()
+
+    assert "performance_metrics" not in json.loads(state_file.read_text())
+    assert get_performance_metrics()["engine_cps"]["xtts"] == 21.5

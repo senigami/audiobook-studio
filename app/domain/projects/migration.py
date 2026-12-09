@@ -106,6 +106,36 @@ def _copy_verified(src_path: str, target: str) -> None:
         _unlink_quietly(partial)
 
 
+def project_needs_v2_migration(project_dir: Path) -> bool:
+    """Same test migrate_project_to_v2 applies: only a readable v1 manifest, or no manifest
+    plus legacy audio/ or text/ folders, is work. Anything else is skipped."""
+    root = os.fspath(project_dir)
+    manifest_path = os.path.join(root, PROJECT_MANIFEST_FILENAME)
+    if os.path.exists(manifest_path):
+        try:
+            with open(manifest_path, "r", encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            return False
+        return isinstance(manifest, dict) and int(manifest.get("version", 1)) < CURRENT_STORAGE_VERSION
+    return any(os.path.isdir(os.path.join(root, legacy)) for legacy in ("audio", "text"))
+
+
+def _warn_about_leftovers(project_id: str, folders: List[str]) -> None:
+    """Name any files still in the legacy folders so nothing stays hidden."""
+    leftovers: List[str] = []
+    for folder in folders:
+        if folder and os.path.isdir(folder):
+            leftovers.extend(f"{os.path.basename(folder)}/{name}" for name in sorted(os.listdir(folder)))
+    if leftovers:
+        shown = ", ".join(leftovers[:20])
+        more = f" and {len(leftovers) - 20} more" if len(leftovers) > 20 else ""
+        logger.warning(
+            "Project %s: %d file(s) in the old audio/ or text/ folders were not recognised and were left in place: %s%s",
+            project_id, len(leftovers), shown, more,
+        )
+
+
 def migrate_project_to_v2(project_id: str) -> bool:
     """Migrates a project from flat v1 layout to nested v2 chapter folders."""
     from app.storage.manager import get_storage_manager
@@ -342,6 +372,7 @@ def migrate_project_to_v2(project_id: str) -> bool:
                     _remove_if_empty(text_root)
         except Exception as e:
             logger.warning("Failed to clean up legacy residue for project %s: %s", project_id, e)
+        _warn_about_leftovers(project_id, [audio_root, text_root])
 
         logger.info("Successfully migrated project %s to v2", project_id)
         return True

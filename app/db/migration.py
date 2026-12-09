@@ -90,6 +90,13 @@ def migrate_state_json_to_db():
         scratch = json.loads(json.dumps(state_data))
         if ensure_state_migrated(scratch):
             drop_metrics = "performance_metrics" in state_data and "performance_metrics" not in scratch
+            if drop_metrics:
+                # v1's speed calibration lives in the blob that is about to be dropped.
+                from .legacy_migration import migrate_performance_metrics
+                from .state_performance import update_performance_metrics
+                engine_cps = migrate_performance_metrics(json.loads(json.dumps(state_data["performance_metrics"]))).get("engine_cps")
+                if isinstance(engine_cps, dict) and engine_cps:
+                    update_performance_metrics(engine_cps=engine_cps)
             with _STATE_LOCK:
                 live = _load_state_for_update_no_lock()
                 before = json.dumps(live, sort_keys=True)

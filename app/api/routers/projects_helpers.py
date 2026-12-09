@@ -221,19 +221,35 @@ async def _store_project_cover(project_id: str, cover):
 
 
 def _create_backup_archive(bundle: ProjectBackupBundleModel, archive_path: Path) -> Path:
-    """Assemble a portable ZIP archive from a backup bundle plan at ``archive_path``.
+    """Assemble a portable ZIP archive from a backup bundle plan and return where it landed.
 
-    The zip is written to a sibling temp file and renamed on success, so a crash or
-    error never leaves a truncated archive under the final name.
+    The zip is written to a uniquely named temp file and linked into place without
+    replacing anything: if ``archive_path`` is taken (two saves in the same second) the
+    name gets a ``_2``, ``_3`` ... suffix. A crash or error never leaves a truncated
+    archive under a final name.
     """
     partial_path = archive_path.with_name(f"{archive_path.name}.{uuid.uuid4().hex}.part")
     try:
         _write_backup_archive(bundle, partial_path)
-        os.replace(partial_path, archive_path)
-    except BaseException:
+        return _place_without_replacing(partial_path, archive_path)
+    finally:
         partial_path.unlink(missing_ok=True)
-        raise
-    return archive_path
+
+
+def _place_without_replacing(partial_path: Path, wanted_path: Path) -> Path:
+    for attempt in range(1, 1000):
+        candidate = wanted_path if attempt == 1 else wanted_path.with_name(f"{wanted_path.stem}_{attempt}{wanted_path.suffix}")
+        try:
+            os.link(partial_path, candidate)  # refuses to replace an existing file
+        except FileExistsError:
+            continue
+        except OSError:
+            # No hard links on this filesystem: check just before the rename.
+            if candidate.exists():
+                continue
+            os.replace(partial_path, candidate)
+        return candidate
+    raise OSError(f"No free backup name next to {wanted_path}")
 
 
 def _write_backup_archive(bundle: ProjectBackupBundleModel, target_path: Path) -> None:

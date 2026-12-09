@@ -1,7 +1,6 @@
 import json
 import logging
 import os
-import shutil
 import urllib.parse
 import uuid
 import zipfile
@@ -132,13 +131,13 @@ def api_save_project_backup_bundle(project_id: str, comment: Optional[str] = Que
         if not storage.is_safe(backup_full_path):
             raise ValueError(f"Invalid backup path for project {project_id}")
 
-        _create_backup_archive(bundle, backup_full_path)
+        saved_path = _create_backup_archive(bundle, backup_full_path)
 
         return JSONResponse({
             "status": "ok",
-            "filename": bundle.bundle_name,
+            "filename": saved_path.name,
             "created_at": bundle.created_at.isoformat(),
-            "size_bytes": os.path.getsize(backup_full_path)
+            "size_bytes": os.path.getsize(saved_path)
         })
     except KeyError:
         return JSONResponse({"status": "error", "message": "Project not found"}, status_code=404)

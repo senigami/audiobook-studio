@@ -352,3 +352,69 @@ def test_copy_fallback_never_replaces_a_destination_that_appears_meanwhile(tmp_p
     assert src.read_bytes() == b"SOURCE"
     assert dest.read_bytes() == b"SOMEONE ELSE"
     assert not list(tmp_path.glob("*.part"))
+
+
+class _Collect(logging.Handler):
+    def __init__(self):
+        super().__init__(logging.INFO)
+        self.records = []
+
+    def emit(self, record):
+        self.records.append((record.levelno, record.getMessage()))
+
+
+def _collect_logs(*names):
+    collector = _Collect()
+    saved = []
+    for name in names:
+        lg = logging.getLogger(name)
+        saved.append((lg, lg.level))
+        lg.addHandler(collector)
+        lg.setLevel(logging.INFO)
+
+    def stop():
+        for lg, level in saved:
+            lg.removeHandler(collector)
+            lg.setLevel(level)
+
+    return collector, stop
+
+
+def test_projects_with_nothing_to_move_are_not_pending_or_warned_about_and_a_second_boot_is_quiet():
+    from app.core.boot import run_project_layout_migration
+
+    manifestless = create_project("No manifest, no v1 folders")
+    (config.PROJECTS_DIR / manifestless / "project.json").unlink()
+    real_v1, _c, _r = _make_v1_project("Real v1")
+    mine = [{"id": manifestless}, {"id": real_v1}]
+
+    with patch("app.db.projects.list_projects", return_value=mine):
+        collector, stop = _collect_logs("app.core.boot", "app.domain.projects.migration")
+        try:
+            run_project_layout_migration()
+            first = list(collector.records)
+            collector.records.clear()
+            run_project_layout_migration()
+            second = list(collector.records)
+        finally:
+            stop()
+
+    assert any("1 project(s) need the v2 layout migration" in m for _l, m in first)
+    assert not [m for lvl, m in first if lvl >= logging.WARNING]
+    assert second == []
+
+
+def test_unrecognised_files_left_in_the_legacy_folders_are_named_in_one_warning():
+    project_id, chapter_id, root = _make_v1_project("Leftovers")
+    (root / "audio" / "mystery.flac").write_bytes(b"?")
+    (root / "text" / "notes.md").write_text("n")
+    collector, stop = _collect_logs("app.domain.projects.migration")
+    try:
+        assert migrate_project_to_v2(project_id) is True
+    finally:
+        stop()
+
+    warnings = [m for lvl, m in collector.records if lvl == logging.WARNING and project_id in m]
+    assert len(warnings) == 1
+    assert "audio/mystery.flac" in warnings[0] and "text/notes.md" in warnings[0]
+    assert (root / "audio" / "mystery.flac").exists()

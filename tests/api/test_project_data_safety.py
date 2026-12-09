@@ -271,7 +271,7 @@ def test_restore_failing_at_any_step_puts_the_before_state_back(client, step, ha
     assert _row_state(cid) == row_before
 
 
-def test_two_saves_in_the_same_second_both_produce_a_valid_archive(tmp_path):
+def test_two_saves_in_the_same_second_end_as_two_distinct_valid_archives(tmp_path):
     import threading
 
     from app.api.routers import projects_helpers
@@ -300,8 +300,9 @@ def test_two_saves_in_the_same_second_both_produce_a_valid_archive(tmp_path):
         [t.start() for t in threads]
         [t.join() for t in threads]
 
-    assert results == [target, target]
-    assert zipfile.ZipFile(target).testzip() is None
+    assert sorted(p.name for p in results) == ["same-name.zip", "same-name_2.zip"]
+    for path in results:
+        assert zipfile.ZipFile(path).testzip() is None
     assert not list(tmp_path.glob("*.part"))
 
 

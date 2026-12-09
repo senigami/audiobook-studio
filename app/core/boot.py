@@ -122,8 +122,7 @@ def run_project_layout_migration() -> None:
     and before startup recovery so recovered tasks see the v2 layout.
     """
     from app.db.projects import list_projects  # noqa: PLC0415
-    from app.domain.projects.manifest import CURRENT_STORAGE_VERSION, get_storage_version  # noqa: PLC0415
-    from app.domain.projects.migration import migrate_project_to_v2  # noqa: PLC0415
+    from app.domain.projects.migration import migrate_project_to_v2, project_needs_v2_migration  # noqa: PLC0415
     from app.storage.manager import get_storage_manager  # noqa: PLC0415
 
     storage = get_storage_manager()
@@ -132,7 +131,7 @@ def run_project_layout_migration() -> None:
         project_id = str(project["id"])
         try:
             project_dir = storage.get_project_context(project_id).root
-            if get_storage_version(project_dir) < CURRENT_STORAGE_VERSION:
+            if project_needs_v2_migration(project_dir):
                 pending.append(project_id)
         except Exception:
             logger.exception("Could not read the layout version of project %s; continuing.", project_id)
