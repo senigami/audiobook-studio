@@ -5,7 +5,8 @@ import type { ChapterEditorState } from '@/hooks/chapter/useChapterEditorState';
 export const useChapterPersistence = (
   state: ChapterEditorState,
   chapterId: string,
-  loadChapter: (source?: string) => Promise<void>
+  loadChapter: (source?: string) => Promise<void>,
+  markLoadedValues?: (chapterId: string, title: string, text: string) => void
 ) => {
   const {
     chapter, setChapter, title, text, runAnalysis,
@@ -23,6 +24,7 @@ export const useChapterPersistence = (
     try {
       const result = await api.updateChapter(chapterId, { title: finalTitle, text_content: finalText });
       if (result.chapter) setChapter(result.chapter);
+      markLoadedValues?.(chapterId, finalTitle, finalText);
       if (finalText !== chapter.text_content) {
           const [updatedSegs, updatedScript] = await Promise.all([
             api.fetchSegments(chapterId),
@@ -35,7 +37,7 @@ export const useChapterPersistence = (
       return true;
     } catch (e) { console.error("Save failed", e); return false; }
     finally { setTimeout(() => setSaving(false), 500); }
-  }, [chapter, chapterId, title, text, runAnalysis, setChapter, setSaving, setSegments, setScriptViewData]);
+  }, [chapter, chapterId, title, text, runAnalysis, markLoadedValues, setChapter, setSaving, setSegments, setScriptViewData]);
 
   const handleVoiceChange = useCallback(async (voice: string, onError?: (msg: string) => void) => {
       const previousVoice = state.localVoice;

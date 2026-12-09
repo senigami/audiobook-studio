@@ -22,7 +22,7 @@ export const useChapterEditor = (
   const state = useChapterEditorState(chapterId);
 
   // 2. Loading & Synchronization logic
-  const { loadChapter, liveSegmentJobIds, hasRenderedOutput } = useChapterLoader(
+  const { loadChapter, markLoadedValues, liveSegmentJobIds, hasRenderedOutput } = useChapterLoader(
     state,
     chapterId,
     projectId,
@@ -35,7 +35,8 @@ export const useChapterEditor = (
   const persistence = useChapterPersistence(
     state,
     chapterId,
-    loadChapter
+    loadChapter,
+    markLoadedValues
   );
 
   // 4. Mapping & Assignment actions

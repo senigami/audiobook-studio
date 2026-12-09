@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { TempCharacterModal } from '@/pages/Book/studio/TempCharacterModal';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlignLeft, AlertTriangle, BookOpen, Brush, Eye, Hash, Mic2 } from 'lucide-react';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { InlineEdit } from '@/components/forms/InlineEdit';
@@ -45,6 +45,8 @@ const CastToolBody: React.FC = () => {
     projectVoiceStatus,
   } = useBookDataContext();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { chapterId: routeChapterId } = useParams<{ chapterId?: string }>();
   const [viewMode, setViewMode] = useState<'book' | 'script'>('book');
   const [showSafeText, setShowSafeText] = useState(false);
   const [showNumbers, setShowNumbers] = useState(false);
@@ -180,6 +182,12 @@ const CastToolBody: React.FC = () => {
     if (!nextId) return;
     const saved = await handleSave(title, text);
     if (!saved) return;
+    // Under the chapter route the route is the single source for the active
+    // chapter (the workspace header and last-chapter memory read it).
+    if (routeChapterId) {
+      navigate(`/book/${bookId}/chapter/${nextId}`);
+      return;
+    }
     const nextSearchParams = new URLSearchParams(searchParams);
     nextSearchParams.set('chapter', nextId);
     setSearchParams(nextSearchParams, { replace: true });

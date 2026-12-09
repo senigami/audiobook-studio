@@ -41,6 +41,30 @@ export const useChapterLoader = (
   const lastLoadedTitleRef = useRef<string | undefined>(undefined);
   const lastLoadedTextRef = useRef<string | undefined>(undefined);
 
+  // The chapter this hook currently serves. Loads started for another chapter
+  // compare against it and drop their result.
+  const activeChapterIdRef = useRef(chapterId);
+  const previousChapterIdRef = useRef(chapterId);
+  useEffect(() => {
+    activeChapterIdRef.current = chapterId;
+    if (previousChapterIdRef.current === chapterId) return;
+    previousChapterIdRef.current = chapterId;
+    // Nothing from the previous chapter may be judged an unsaved edit of this
+    // one, and a null chapter keeps autosave from writing into it meanwhile.
+    lastLoadedTitleRef.current = undefined;
+    lastLoadedTextRef.current = undefined;
+    setChapter(null);
+    setTitle('');
+    setText('');
+    setLoading(true);
+  }, [chapterId, setChapter, setTitle, setText, setLoading]);
+
+  const markLoadedValues = useCallback((savedChapterId: string, savedTitle: string, savedText: string) => {
+    if (savedChapterId !== activeChapterIdRef.current) return;
+    lastLoadedTitleRef.current = savedTitle;
+    lastLoadedTextRef.current = savedText;
+  }, []);
+
   const liveSegmentJobIds = useMemo(() => {
     const ids = new Set<string>();
     for (const chapterJob of chapterJobs) {
@@ -58,6 +82,7 @@ export const useChapterLoader = (
 
   const loadChapter = useCallback(async (source: string = 'unknown') => {
     const loadStartedAt = performance.now();
+    const isStale = () => activeChapterIdRef.current !== chapterId;
     try {
       setScriptViewLoading(true);
       const chaptersStartedAt = performance.now();
@@ -66,6 +91,7 @@ export const useChapterLoader = (
       // metadata/text, and this loader re-runs on mount, on every WS
       // chapter-update tick, and on completion-poll ticks.
       const target = await api.fetchChapter(chapterId, projectId);
+      if (isStale()) return;
       setChapterNotFound(false);
       if (shouldLogLoadTimings) {
         recordStudioDebugSnapshot('load:chapter metadata', {
@@ -96,6 +122,7 @@ export const useChapterLoader = (
         api.fetchCharacters(projectId, chapterId),
         api.fetchScriptView(chapterId).catch(() => null)
       ]);
+      if (isStale()) return;
       if (shouldLogLoadTimings) {
         recordStudioDebugSnapshot('load:chapter details', {
           chapterId,
@@ -145,6 +172,7 @@ export const useChapterLoader = (
         return next.size === prev.size && [...next].every(id => prev.has(id)) ? prev : next;
       });
     } catch (e) {
+      if (isStale()) return;
       console.error(`Failed to load chapter (${source})`, e);
       if ((e as { status?: number })?.status === 404) {
         // Chapter deleted while viewing / bad deep link — clear stale
@@ -157,16 +185,18 @@ export const useChapterLoader = (
         setScriptViewData(null);
       }
     } finally {
-      if (shouldLogLoadTimings) {
-        recordStudioDebugSnapshot('load:chapter view complete', {
-          chapterId,
-          projectId,
-          source,
-          ms: Math.round(performance.now() - loadStartedAt),
-        });
+      if (!isStale()) {
+        if (shouldLogLoadTimings) {
+          recordStudioDebugSnapshot('load:chapter view complete', {
+            chapterId,
+            projectId,
+            source,
+            ms: Math.round(performance.now() - loadStartedAt),
+          });
+        }
+        setLoading(false);
+        setScriptViewLoading(false);
       }
-      setLoading(false);
-      setScriptViewLoading(false);
     }
   }, [chapterId, projectId, setChapter, setTitle, setText, setLocalVoice, setSegments, setCharacters, setScriptViewData, setGeneratingSegmentIds, setLoading, setScriptViewLoading, setChapterNotFound]);
 
@@ -280,5 +310,5 @@ export const useChapterLoader = (
     };
   }, [needsCompletionRefresh, chapterId, loadChapter]);
 
-  return { loadChapter, liveSegmentJobIds, hasRenderedOutput };
+  return { loadChapter, markLoadedValues, liveSegmentJobIds, hasRenderedOutput };
 };
