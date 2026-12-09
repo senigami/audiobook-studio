@@ -99,6 +99,7 @@ def test_assemble_route_runs_task_and_produces_playable_m4b_with_own_chapter_tit
     assert len(list(get_project_m4b_dir(pid).glob("*.m4a"))) == 2
 
 
+@needs_ffmpeg
 def test_orchestrator_dispatch_executes_assembly_task_run(clean_db, monkeypatch, production_handlers):
     pid = _project_with_chapters("Dispatch", ["One"])
     progress = MagicMock()
@@ -197,14 +198,17 @@ def test_cancel_during_encode_stops_encoder_and_leaves_no_files(tmp_path):
     assert list(out.parent.iterdir()) == []
 
 
-def test_on_cancel_before_run_removes_output_and_run_reports_cancelled(tmp_path):
+def test_on_cancel_before_run_removes_temporary_output_only_and_run_reports_cancelled(tmp_path):
     out = tmp_path / "book.m4b"
-    out.write_bytes(b"stale")
+    out.write_bytes(b"finished earlier")
+    temp = tmp_path / "book.m4b.part"
+    temp.write_bytes(b"half")
     task = AssemblyTask(task_id="cancel-2", output_path=out, is_audiobook=True, book_title="Book", chapters=[])
 
     task.on_cancel()
 
-    assert not out.exists()
+    assert not temp.exists()
+    assert out.exists()
     assert task.run().status == "cancelled"
 
 
@@ -264,7 +268,7 @@ def test_failed_encode_leaves_no_cache_file(tmp_path):
     assert list(m4b_dir.iterdir()) == []
 
 
-def test_recovery_fails_interrupted_assembly_and_removes_partial_files(clean_db):
+def test_recovery_fails_interrupted_assembly_and_removes_only_temporary_files(clean_db):
     from app.db.queue import get_queue, upsert_queue_row
     from app.orchestration.progress.service import get_progress_service
     from app.orchestration.scheduler.recovery import load_recoverable_task_contexts
@@ -273,23 +277,12 @@ def test_recovery_fails_interrupted_assembly_and_removes_partial_files(clean_db)
     pid = create_project("Crash Book")
     m4b_dir = get_project_m4b_dir(pid)
     m4b_dir.mkdir(parents=True, exist_ok=True)
-    chapter = get_chapter_dir(pid, create_chapter(pid, "One")) / "chapter.wav"
-    chapter.parent.mkdir(parents=True, exist_ok=True)
-    chapter.write_bytes(b"RIFF")
-    out = m4b_dir / "Crash Book_x_2026.m4b"
-    task = AssemblyTask(
-        task_id="crashjob1", output_path=out, project_id=pid, is_audiobook=True, book_title="Crash Book",
-        cover_path=Path("cover.jpg"), chapters=[{"filename": str(chapter), "title": "One"}],
-    )
-    task._write_marker()
-    cache = next(p for p in m4b_dir.glob(".assembly-*.json"))
-    cache_name = json.loads(cache.read_text())["files"][-1]
-    out.write_bytes(b"half a book")
-    (m4b_dir / "Crash Book_x_2026.jpg").write_bytes(b"cover")
-    (m4b_dir / cache_name).write_bytes(b"partial cache")
-    (m4b_dir / "other_chapter.m4a.part").write_bytes(b"partial")
-    keep = m4b_dir / "earlier-book.m4b"
-    keep.write_bytes(b"finished")
+    (m4b_dir / "Crash Book_x_2026.m4b.part").write_bytes(b"half a book")
+    (m4b_dir / "chapters_one.m4a.part").write_bytes(b"half a cache")
+    finished = m4b_dir / "Finished Book.m4b"
+    finished.write_bytes(b"finished")
+    cache = m4b_dir / "chapters_two.m4a"
+    cache.write_bytes(b"finished cache")
     upsert_queue_row("crashjob1", project_id=pid, status="running", custom_title="Crash Book", engine="audiobook")
 
     contexts = load_recoverable_task_contexts()
@@ -302,16 +295,16 @@ def test_recovery_fails_interrupted_assembly_and_removes_partial_files(clean_db)
     row = next(r for r in get_queue() if r["id"] == "crashjob1")
     assert row["status"] == "failed"
     assert row["error"] == INTERRUPTED_MESSAGE
-    assert sorted(p.name for p in m4b_dir.iterdir()) == ["earlier-book.m4b"]
+    assert sorted(p.name for p in m4b_dir.iterdir()) == ["Finished Book.m4b", "chapters_two.m4a"]
 
 
-def _mux_failing_runner(exit_code):
+def _mux_failing_runner(exit_code, line="Error muxing the output: disk full\n"):
     """Fake run_cmd_stream: encodes succeed; the final mux writes bytes then exits nonzero."""
 
     def runner(cmd, on_output, cancel_check, env=None):
         Path(cmd[-1]).write_bytes(b"partial bytes")
         if "concat" in cmd:
-            on_output("Error muxing the output: disk full\n")
+            on_output(line)
             return exit_code
         return 0
 
@@ -342,7 +335,82 @@ def test_failed_mux_leaves_no_book_and_reports_why(tmp_path):
     assert result.status == "failed"
     assert "255" in result.message and "disk full" in result.message
     assert any("disk full" in line for line in relayed)
-    assert list(out_dir.iterdir()) == []
+    # Only the finished chapter cache survives; no book and no temporary file.
+    assert [p.name for p in out_dir.iterdir()] == ["chapters_one.m4a"]
+
+
+def test_failure_message_carries_no_filesystem_path(tmp_path):
+    task, _ = _assembly_task(tmp_path)
+    relayed: list[str] = []
+    task._output_sink = relayed.append
+    line = "/Users/jane/studio/projects/p1/chapters/one.wav: Invalid data found when processing input\n"
+
+    with patch("app.engines.proc_utils.run_cmd_stream", _mux_failing_runner(1, line)), \
+         patch("app.engines.audio_ops.get_audio_duration", return_value=3.0):
+        result = task.run()
+
+    assert result.status == "failed"
+    assert "Invalid data found" in result.message
+    assert "/Users" not in result.message and "jane" not in result.message
+    assert "one.wav" in result.message
+    assert any("/Users/jane" in relayed_line for relayed_line in relayed)
+
+
+def test_run_leaves_no_bookkeeping_file_beside_the_book(tmp_path):
+    task, out_dir = _assembly_task(tmp_path)
+    seen_during_mux: list[str] = []
+
+    def runner(cmd, on_output, cancel_check, env=None):
+        Path(cmd[-1]).write_bytes(b"encoded")
+        if "concat" in cmd:
+            seen_during_mux.extend(p.name for p in out_dir.iterdir())
+        return 0
+
+    with patch("app.engines.proc_utils.run_cmd_stream", runner), \
+         patch("app.engines.audio_ops.get_audio_duration", return_value=3.0):
+        result = task.run()
+
+    assert result.status == "completed"
+    assert sorted(seen_during_mux) == ["book.m4b.part", "chapters_one.m4a"]
+    assert sorted(p.name for p in out_dir.iterdir()) == ["book.m4b", "chapters_one.m4a"]
+
+
+def test_waiting_run_without_a_status_sink_finishes_and_frees_the_lock(tmp_path):
+    import app.orchestration.tasks.assembly as assembly_module
+
+    real_lock = assembly_module._project_lock(tmp_path / "m4b")
+    task, _ = _assembly_task(tmp_path)
+    blocked = threading.Event()
+
+    class _FirstAcquireTimesOut:
+        """The first acquire reports a timeout at once, so the wait path runs without sleeping."""
+
+        def __init__(self):
+            self.calls = 0
+
+        def acquire(self, timeout=-1):
+            self.calls += 1
+            if self.calls == 1:
+                blocked.set()
+                return False
+            return real_lock.acquire(timeout=timeout)
+
+        def release(self):
+            real_lock.release()
+
+    wrapper = _FirstAcquireTimesOut()
+    results = []
+    with patch.object(assembly_module, "_project_lock", lambda folder: wrapper), \
+         patch("app.engines.proc_utils.run_cmd_stream", _mux_failing_runner(1)), \
+         patch("app.engines.audio_ops.get_audio_duration", return_value=3.0):
+        runner = threading.Thread(target=lambda: results.append(task.run()), daemon=True)
+        runner.start()
+        runner.join(timeout=30)
+
+    assert results[0].status == "failed"
+    assert blocked.is_set()
+    assert real_lock.acquire(blocking=False), "the project lock was left held"
+    real_lock.release()
 
 
 @needs_ffmpeg
@@ -355,9 +423,10 @@ def test_corrupt_cover_fails_assembly_without_leaving_a_book(tmp_path):
     result = task.run()
 
     assert result.status == "failed"
-    assert list(out_dir.iterdir()) == []
+    assert not list(out_dir.glob("*.m4b")) and not list(out_dir.glob("*.part"))
 
 
+@needs_ffmpeg
 def test_dispatch_gives_the_task_the_log_relay(clean_db, monkeypatch, production_handlers):
     pid = _project_with_chapters("Relay", ["One"])
     progress = MagicMock()

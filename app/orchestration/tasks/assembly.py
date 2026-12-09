@@ -6,8 +6,8 @@ after all synthesis batches for a chapter have completed.
 
 from __future__ import annotations
 
-import json
 import logging
+import re
 from collections import deque
 import threading
 import time
@@ -20,7 +20,6 @@ from .base import StudioTask, TaskContext, TaskResult
 
 logger = logging.getLogger(__name__)
 
-_MARKER_PREFIX = ".assembly-"
 INTERRUPTED_MESSAGE = "Audiobook assembly was interrupted when the app stopped. Start it again to rebuild."
 
 
@@ -33,25 +32,23 @@ def _project_lock(folder: Path) -> threading.Lock:
         return _project_locks.setdefault(str(folder), threading.Lock())
 
 
-def _last_error_line(lines, output_dir: Path) -> str:
-    """The last ffmpeg line that reads like an error, without local directory names."""
+_ABSOLUTE_PATH = re.compile(r"(?<![\w.])(?:[A-Za-z]:)?[\\/](?:[^\s:'\"\\/]+[\\/])*([^\s:'\"\\/]+)")
+
+
+def _last_error_line(lines) -> str:
+    """The last ffmpeg line that reads like an error, with every absolute path reduced to its file name."""
     keywords = ("error", "invalid", "no such", "failed", "could not", "missing", "unable")
     candidates = [ln for ln in lines if any(k in ln.lower() for k in keywords)]
     if not candidates:
         return ""
-    return candidates[-1].replace(str(output_dir) + "/", "")[:300]
+    return _ABSOLUTE_PATH.sub(r"\1", candidates[-1])[:300]
 
 
-def _marker_path(m4b_dir: Path, task_id: str) -> Path:
-    return secure_join_flat(m4b_dir, f"{_MARKER_PREFIX}{task_id}.json")
+def cleanup_interrupted_assembly(project_id: str) -> None:
+    """Remove the temporary files an assembly that died with the app left behind.
 
-
-def cleanup_interrupted_assembly(project_id: str, task_id: str) -> None:
-    """Remove what an assembly that died with the app left in its project's m4b dir.
-
-    The run records the file names it is about to write in a marker next to
-    them; names are re-joined through secure_join_flat so a tampered marker
-    cannot point outside the directory.
+    Finished books and finished caches never carry the temporary suffix, so
+    only unfinished work is removed.
     """
     from app.core.config import get_project_m4b_dir  # noqa: PLC0415
     from app.engines.audiobook_utils import PARTIAL_SUFFIX  # noqa: PLC0415
@@ -62,20 +59,12 @@ def cleanup_interrupted_assembly(project_id: str, task_id: str) -> None:
         return
     if not m4b_dir.is_dir():
         return
-    names: list[str] = []
-    try:
-        marker = _marker_path(m4b_dir, task_id)
-        if marker.exists():
-            names = [n for n in json.loads(marker.read_text(encoding="utf-8")).get("files", []) if isinstance(n, str)]
-            names.append(marker.name)
-    except (ValueError, OSError):
-        logger.warning("Unreadable assembly marker for task %s", task_id, exc_info=True)
-    names.extend(p.name for p in m4b_dir.glob(f"*{PARTIAL_SUFFIX}"))
+    names = [p.name for p in m4b_dir.glob(f"*{PARTIAL_SUFFIX}")]
     for name in names:
         try:
             secure_join_flat(m4b_dir, name).unlink(missing_ok=True)
         except (ValueError, OSError):
-            logger.warning("Could not remove %s left by interrupted assembly %s", name, task_id, exc_info=True)
+            logger.warning("Could not remove %s left by an interrupted assembly", name, exc_info=True)
 
 
 class AssemblyTask(StudioTask):
@@ -234,19 +223,19 @@ class AssemblyTask(StudioTask):
         # a cancelled run must not delete a cache another run is reading.
         project_lock = _project_lock(self.output_path.parent)
         announced = False
+        status_sink = getattr(self, "_status_sink", None)
         while not project_lock.acquire(timeout=0.2):
             if not announced:
                 announced = True
-                status_sink = getattr(self, "_status_sink", None)
                 if callable(status_sink):
                     status_sink("Waiting for another assembly of this book to finish.", "waiting_for_prior_task")
             if self._cancelled:
                 break
         else:
-            if announced:
-                # Replace the waiting frame so the live overlay stops showing it.
-                status_sink("Assembling audiobook.", "assembly_started")
             try:
+                if announced and callable(status_sink):
+                    # Replace the waiting frame so the live overlay stops showing it.
+                    status_sink("Assembling audiobook.", "assembly_started")
                 return self._run_locked(on_output, cancel_check, recent_lines)
             finally:
                 project_lock.release()
@@ -259,7 +248,6 @@ class AssemblyTask(StudioTask):
         try:
             if self.is_audiobook:
                 from app.engines.audiobook_utils import assemble_audiobook  # noqa: PLC0415
-                self._write_marker()
                 input_folder = self.output_path.parent
                 rc = assemble_audiobook(
                     input_folder=input_folder,
@@ -290,7 +278,7 @@ class AssemblyTask(StudioTask):
                 return TaskResult(status="completed")
 
             self._remove_partial_output()
-            reason = _last_error_line(recent_lines, self.output_path.parent)
+            reason = _last_error_line(recent_lines)
             return TaskResult(
                 status="failed",
                 message=f"Assembly failed with exit code {rc}" + (f": {reason}" if reason else ""),
@@ -304,10 +292,9 @@ class AssemblyTask(StudioTask):
         finally:
             with self._state_lock:
                 self._running = False
-            self._remove_marker()
 
     def on_cancel(self) -> None:
-        """Flag the run to stop; remove output now only if no run is in flight.
+        """Flag the run to stop; remove temporary output now only if no run is in flight.
 
         The orchestrator calls this from another thread while the encoder is
         still alive, so deleting here would race ffmpeg's writes. The run path
@@ -319,33 +306,15 @@ class AssemblyTask(StudioTask):
         if idle:
             self._remove_partial_output()
 
-    def _write_marker(self) -> None:
-        """Record the files this run may leave behind, for recovery after a crash."""
-        from app.engines.audiobook_utils import _cached_m4a_path  # noqa: PLC0415
-
-        folder = self.output_path.parent
-        files = [self.output_path.name]
-        if self.cover_path:
-            files.append(self.output_path.with_suffix(self.cover_path.suffix).name)
-        for chapter in self.chapters or []:
-            cache = _cached_m4a_path(folder, Path(chapter["filename"]))
-            if not cache.exists():
-                files.append(cache.name)
-        try:
-            _marker_path(folder, self.task_id).write_text(json.dumps({"files": files}), encoding="utf-8")
-        except (ValueError, OSError):
-            logger.warning("AssemblyTask %s could not write its recovery marker", self.task_id, exc_info=True)
-
-    def _remove_marker(self) -> None:
-        try:
-            _marker_path(self.output_path.parent, self.task_id).unlink(missing_ok=True)
-        except (ValueError, OSError):
-            logger.warning("AssemblyTask %s could not remove its recovery marker", self.task_id, exc_info=True)
-
     def _remove_partial_output(self) -> None:
-        paths = [self.output_path]
-        if self.is_audiobook and self.cover_path:
-            paths.append(self.output_path.with_suffix(self.cover_path.suffix))
+        # An audiobook is written under a temporary name and only renamed when
+        # finished, so a stopped run leaves only that temporary file. A chapter
+        # stitch writes its output in place.
+        from app.engines.audiobook_utils import PARTIAL_SUFFIX  # noqa: PLC0415
+
+        paths = [self.output_path.with_name(self.output_path.name + PARTIAL_SUFFIX)]
+        if not self.is_audiobook:
+            paths.append(self.output_path)
         for path in paths:
             try:
                 path.unlink(missing_ok=True)

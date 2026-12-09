@@ -635,7 +635,7 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
 
         if context.project_id:
             try:
-                cleanup_interrupted_assembly(context.project_id, context.task_id)
+                cleanup_interrupted_assembly(context.project_id)
             except Exception:
                 logger.exception("Recovery: task %s — cleanup of interrupted assembly failed.", context.task_id)
         # Startup reconciliation may already have cancelled this row, and the

@@ -8,6 +8,11 @@ All notable changes to this project will be documented in this file.
 
 - **Before:** cancelling while an audiobook was being assembled did not stop the encoder, and a half-written audiobook file could be left behind.
 - **Now:** cancelling stops the encoder and removes the unfinished audiobook and its temporary audio files. Sending a malformed chapter list to the assemble request now returns a clear error instead of quietly assembling every chapter.
+- **Mixed voices:** a book whose chapters were made at different sample rates now comes out at the right speed and pitch. Before, some chapters played slowed down.
+- **Titles:** book and chapter titles containing `=`, `;`, `#` or a line break keep their full text instead of being cut short.
+- **Failed or stopped builds:** a build that fails or is stopped no longer leaves a half-finished audiobook in your library. A book appears only when it is complete.
+- **After a restart:** a build that was running when the app stopped is marked as interrupted with a message saying you can start it again, and its leftover temporary files are cleaned up.
+- **Failures say why:** when the audio tool printed an error, the failed message now includes it.
 
 ## [Added] - 2026-12-08
 

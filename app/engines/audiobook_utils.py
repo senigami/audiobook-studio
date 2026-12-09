@@ -77,8 +77,6 @@ def assemble_audiobook(
     metadata += "\n"
 
     current_offset = 0.0
-    encoded_this_run: list[Path] = []
-    succeeded = False
     # The concat demuxer copies the first file's sample rate, so every chapter
     # must share one rate or the rest play at the wrong speed.
     source_rates = [_probe_sample_rate(input_folder / f) for f in files]
@@ -102,7 +100,6 @@ def assemble_audiobook(
 
                 if needs_encode:
                     on_output(f"Pre-encoding {f} to AAC...\n")
-                    encoded_this_run.append(m4a_path)
                     # Encode under a temporary name so an interrupted or failed
                     # encode can never be mistaken for a finished cache file.
                     part_path = m4a_path.with_name(m4a_path.name + PARTIAL_SUFFIX)
@@ -208,15 +205,11 @@ def assemble_audiobook(
                 logger.warning("Failed to copy cover preview to %s", output_m4b.with_suffix(Path(cover_path).suffix), exc_info=True)
                 on_output("Warning: Failed to copy cover preview.\n")
 
-        succeeded = rc == 0
         return rc
     finally:
         # run_cmd_stream has already reaped ffmpeg by the time we get here, so
         # nothing is still writing these files.
         part_output.unlink(missing_ok=True)
-        if not succeeded:
-            for leftover in [*encoded_this_run, output_m4b]:
-                leftover.unlink(missing_ok=True)
         if list_file.exists():
             list_file.unlink()
         if metadata_file.exists():
