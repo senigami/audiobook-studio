@@ -2052,11 +2052,11 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                 setattr(
                     task,
                     "_status_sink",
-                    lambda message: self._publish(
+                    lambda message, reason_code: self._publish(
                         context=context,
                         status="running",
                         message=message,
-                        reason_code="waiting_for_prior_task",
+                        reason_code=reason_code,
                         force=True,
                     ),
                 )

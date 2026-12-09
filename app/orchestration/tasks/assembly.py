@@ -239,10 +239,13 @@ class AssemblyTask(StudioTask):
                 announced = True
                 status_sink = getattr(self, "_status_sink", None)
                 if callable(status_sink):
-                    status_sink("Waiting for another assembly of this book to finish.")
+                    status_sink("Waiting for another assembly of this book to finish.", "waiting_for_prior_task")
             if self._cancelled:
                 break
         else:
+            if announced:
+                # Replace the waiting frame so the live overlay stops showing it.
+                status_sink("Assembling audiobook.", "assembly_started")
             try:
                 return self._run_locked(on_output, cancel_check, recent_lines)
             finally:

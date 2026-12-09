@@ -466,6 +466,33 @@ def test_cancelling_one_assembly_does_not_break_another_in_the_same_project(tmp_
     assert not (out_dir / "first.m4b").exists()
 
 
+def test_run_clears_the_waiting_frame_once_it_has_the_lock(tmp_path):
+    import app.orchestration.tasks.assembly as assembly_module
+
+    holder_lock = assembly_module._project_lock(tmp_path / "m4b")
+    task, _ = _assembly_task(tmp_path)
+    announced = threading.Event()
+    frames: list[tuple[str, str]] = []
+
+    def status_sink(message, reason_code):
+        frames.append((message, reason_code))
+        announced.set()
+
+    task._status_sink = status_sink
+    results = []
+    assert holder_lock.acquire(blocking=False)
+    with patch("app.engines.proc_utils.run_cmd_stream", _mux_failing_runner(1)), \
+         patch("app.engines.audio_ops.get_audio_duration", return_value=3.0):
+        runner = threading.Thread(target=lambda: results.append(task.run()), daemon=True)
+        runner.start()
+        assert announced.wait(timeout=30)
+        holder_lock.release()
+        runner.join(timeout=30)
+
+    assert [reason for _message, reason in frames] == ["waiting_for_prior_task", "assembly_started"]
+    assert "Waiting" not in frames[-1][0]
+
+
 def test_run_waiting_on_another_assembly_says_so(tmp_path):
     import app.orchestration.tasks.assembly as assembly_module
 
@@ -474,7 +501,7 @@ def test_run_waiting_on_another_assembly_says_so(tmp_path):
     announced = threading.Event()
     messages: list[str] = []
 
-    def status_sink(message):
+    def status_sink(message, reason_code):
         messages.append(message)
         announced.set()
 
