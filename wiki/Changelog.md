@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-09
+
+### Safer upgrades, backups and deletes
+
+- **Upgrading from version 1:** projects stored in the old flat folders are now moved into the new layout when the app starts. Files are copied and checked before the old copy is removed, and anything that could not be moved stays where it was.
+- **Backups:** a project with a title in Japanese, Russian, Greek or other non-Latin letters can now be downloaded as a backup. Large backups are written to disk instead of being held in memory.
+- **Restore:** restoring a backup is refused while one of its chapters is rendering, and a restore that fails part way keeps the audio you already had.
+- **Deleting:** deleting a project or chapter now stops its running render first.
+- **Old render history:** settings and render history from version 1 are now imported correctly.
+
 ## [Added] - 2026-12-08
 
 ### New wiki page on themes and narrow screens, and a Mixed Generation entry

@@ -1,9 +1,9 @@
 # API Conventions
 
 ```
-spec_version: 1.2.0
+spec_version: 1.3.0
 status: active
-updated: 2026-07-16
+updated: 2026-12-09
 sources:
   - app/api/web.py
   - app/api/tts_api.py
@@ -20,6 +20,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.3.0   | 2026-12-09 | **Project backups and deletes (#357).** Backup archives are written to a temp file and renamed on success, and downloads stream from disk (no in-memory archive). `Content-Disposition` on backup downloads carries an ASCII fallback `filename` plus `filename*=UTF-8''<percent-encoded>`, so non-Latin titles download. `POST /projects/{id}/backups/{filename}/restore` returns 409 with `busy_chapter_ids` when any chapter in the backup has an active job, and writes each audio file to a temp path then `os.replace`. `DELETE /projects/{id}` and `DELETE /chapters/{id}` cancel the affected active jobs before removing rows and files. |
 | 1.2.0   | 2026-07-16 | External TTS API: document the queued-job download flow (`status == "done"` gates `download_url` + `/jobs/{id}/audio`, served from `TRANSIENT_DIR/api` via the containment barrier), the `text` length bound (1–100,000), the `/preview` `>= 500` boundary, and the caller-safe (no internal-path-leaking) job `message`. Reflects the PR-10 gateway fixes. |
 | 1.1.0   | 2026-06-23 | Add § Live reads & caching (mutable read endpoints MUST bypass the browser HTTP cache via `cache: 'no-store'`); document that `GET /api/projects/{id}` schedules the per-book segment-orphan GC via `BackgroundTasks` |
 | 1.0.1   | 2026-06-16 | WebSocket endpoint source corrected to `app/api/web.py:209` (`ws.py` holds connection manager/broadcast helpers only) |

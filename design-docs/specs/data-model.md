@@ -1,9 +1,9 @@
 # Data Model
 
 ```
-spec_version: 1.20.0
+spec_version: 1.21.0
 status: active
-updated: 2026-10-03
+updated: 2026-12-09
 sources:
   - app/domain/chapters/operations.py
   - app/db/segment_alignment.py
@@ -30,6 +30,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.21.0  | 2026-12-09 | **Project layout migration runs at boot; it copies, verifies, then removes (#357).** `run_project_layout_migration()` (`app/core/boot.py`) is called from the app startup after the schema migrations and before task recovery. Every project whose `project.json` version is below 2 goes through `migrate_project_to_v2` once; a failure for one project is logged and does not stop the others, and a second boot skips migrated projects. Each file is copied to a temp name, compared with the source, renamed into place, and only then is the source removed, so an interrupted run loses nothing and a re-run finishes it. A file whose destination already holds different data is left where it is. The old `audio/` and `text/` folders are removed only when empty. `migrate_state_json_to_db` now rewrites the cleaned `state.json` and imports legacy render history (two imports were wrong and each legacy sample lacked a synthesis duration). |
 | 1.20.0  | 2026-10-03 | **`tts_parallel_cap` is unset by default (#285).** The store no longer seeds it; unset means automatic, `min(2, safe max)` resolved at read time and never written (precedence settings, then `TTS_PARALLEL_CAP`, then automatic), and an unreadable stored value counts as unset. The `tts_parallel_cap` and `tts_engine_caps` rows now say a raise is refused only above the hard limit (`queue-jobs.md` §7.3d) and that between the safe maximum and the hard limit it saves. |
 | 1.19.0  | 2026-10-03 | **Settings notes for the parallel-cap safe maximum (#251).** The `tts_parallel_cap` and `tts_engine_caps` rows now say the API refuses a raise above the safe maximum (`queue-jobs.md` §7.3d) and that a stored value above it is not rewritten; a non-numeric or non-finite value is refused with 422 `invalid_cap`, and a per-engine `null` clears that override (dropped before saving; an emptied map falls back to `TTS_ENGINE_CAPS`). Drive-by correction: the `tts_parallel_cap` default is `2` (it has been since queue-jobs 1.11.5), not `1`. |
 | 1.18.0  | 2026-10-03 | **`processing_queue` NOT NULL rebuild moves onto the migration runner: registry entry version 3, `processing_queue_nullable_ids` (#245).** The rebuild that drops NOT NULL on `project_id`/`chapter_id` (so system tasks with no project or chapter can be queued) used to run inside `init_db()` behind a swallowing `except Exception`. It is now `app/db/migrations/steps/queue_nullable_ids.py`, run by `run_migrations()` like any other step: one transaction, rolled back and raised as `MigrationError` on failure instead of being logged and skipped. Behavior on existing databases is unchanged (same rebuilt table, rows copied, missing legacy columns defaulted, `idx_processing_queue_chapter_status` restored); it is a no-op where `project_id` is already nullable, which is every fresh database. `init_db()` no longer performs the rebuild, so a legacy database is only fixed once the runner has run (always the case through `startup_event()`/`boot_studio()`). |
