@@ -383,7 +383,7 @@ def test_chapter_deleted_between_the_check_and_the_commit_is_not_restored_or_rec
     assert body["restored_chapter_ids"] == []
     assert body["skipped_chapter_ids"] == [cid]
     # Nothing was written for the deleted chapter: no audio, no timing, no staged or undo files.
-    assert not chapter_dir.exists() or not [p for p in chapter_dir.rglob("*") if p.is_file()]
+    assert not [p for p in chapter_dir.rglob("*") if p.is_file()]
 
 
 def test_restore_refuses_a_chapter_whose_job_is_still_cancelling(client):
@@ -400,3 +400,95 @@ def test_restore_refuses_a_chapter_whose_job_is_still_cancelling(client):
     assert response.status_code == 409
     assert (chapter_dir / "chapter.wav").read_bytes() == b"RIFF-live"
     clear_all_jobs()
+
+
+def test_restore_whose_row_update_reports_the_row_gone_is_undone_and_not_reported(client):
+    pid, cid, chapter_dir, filename = _backed_up_chapter_with_timing(client, "Row gone at commit")
+    timing_before = (chapter_dir / "chapter.timing.json").read_bytes()
+
+    with patch("app.api.routers.projects_restore.update_chapter", return_value=False):
+        response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
+
+    assert response.status_code == 500
+    body = response.json()
+    assert body["restored_chapter_ids"] == []
+    assert body["failed_chapter_id"] == cid
+    assert (chapter_dir / "chapter.wav").read_bytes() == b"RIFF-newer"
+    assert (chapter_dir / "chapter.timing.json").read_bytes() == timing_before
+
+
+def test_job_that_appears_for_a_later_chapter_after_the_first_check_gives_409_with_restored_list(client):
+    clear_all_jobs()
+    pid = create_project("Late job")
+    first, first_dir = _chapter_with_audio(pid, audio=b"RIFF-first-backed-up")
+    second, second_dir = _chapter_with_audio(pid, audio=b"RIFF-second-backed-up")
+    filename = client.post(f"/api/projects/{pid}/backup-bundle/save").json()["filename"]
+    (first_dir / "chapter.wav").write_bytes(b"RIFF-first-newer")
+    (second_dir / "chapter.wav").write_bytes(b"RIFF-second-newer")
+    calls = []
+
+    def second_lookup_finds_a_job(chapter_ids):
+        calls.append(list(chapter_ids)[0])
+        return set(chapter_ids) if len(calls) == 2 else set()
+
+    with patch("app.api.routers.projects_restore.chapter_ids_with_active_jobs", side_effect=second_lookup_finds_a_job):
+        response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
+
+    assert response.status_code == 409
+    body = response.json()
+    assert body["restored_chapter_ids"] == [calls[0]]
+    assert body["busy_chapter_ids"] == [calls[1]]
+    restored_dir = first_dir if calls[0] == first else second_dir
+    busy_dir = second_dir if calls[0] == first else first_dir
+    assert (restored_dir / "chapter.wav").read_bytes().endswith(b"backed-up")
+    assert (busy_dir / "chapter.wav").read_bytes().endswith(b"newer")
+
+
+def _tree(root):
+    return sorted(str(p.relative_to(root)) for p in root.rglob("*")) if root.exists() else None
+
+
+def test_restore_racing_a_chapter_delete_creates_nothing(client):
+    from app.api.routers import projects_backups
+    from app.db.chapters import delete_chapter
+
+    clear_all_jobs()
+    pid = create_project("Chapter deleted first")
+    cid, chapter_dir = _chapter_with_audio(pid)
+    filename = client.post(f"/api/projects/{pid}/backup-bundle/save").json()["filename"]
+    real_restore = projects_backups.restore_chapter
+    seen = {}
+
+    def delete_then_restore(*args, **kwargs):
+        delete_chapter(cid)
+        seen["after_delete"] = _tree(get_project_dir(pid))
+        return real_restore(*args, **kwargs)
+
+    with patch.object(projects_backups, "restore_chapter", side_effect=delete_then_restore):
+        response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
+
+    assert response.status_code == 200
+    assert response.json()["skipped_chapter_ids"] == [cid]
+    assert _tree(get_project_dir(pid)) == seen["after_delete"]
+
+
+def test_restore_racing_a_project_delete_does_not_recreate_the_chapter_folder(client):
+    from app.api.routers import projects_backups
+    from app.db.projects import delete_project
+
+    clear_all_jobs()
+    pid = create_project("Project deleted first")
+    cid, chapter_dir = _chapter_with_audio(pid)
+    filename = client.post(f"/api/projects/{pid}/backup-bundle/save").json()["filename"]
+    real_restore = projects_backups.restore_chapter
+
+    def delete_then_restore(*args, **kwargs):
+        delete_project(pid)
+        return real_restore(*args, **kwargs)
+
+    with patch.object(projects_backups, "restore_chapter", side_effect=delete_then_restore):
+        response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
+
+    assert response.status_code == 200
+    assert response.json()["skipped_chapter_ids"] == [cid]
+    assert not chapter_dir.exists()

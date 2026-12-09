@@ -59,14 +59,9 @@ def _relocate_file(src_path: str, dest_path: str, fallback_path: str | None = No
             return target if os.path.exists(target) else None
         if not os.path.exists(target):
             try:
-                os.link(src_path, target)
+                _place_file(src_path, target)
             except FileExistsError:
                 pass  # a concurrent run placed it; compare below
-            except OSError:
-                # Different device or a filesystem without hard links.
-                _copy_verified(src_path, target)
-                _unlink_quietly(src_path)
-                return target
             else:
                 _unlink_quietly(src_path)
                 return target
@@ -77,6 +72,20 @@ def _relocate_file(src_path: str, dest_path: str, fallback_path: str | None = No
     return None
 
 
+def _place_file(src_path: str, target: str) -> None:
+    """Put the source's data at ``target`` without ever replacing an existing file.
+
+    Raises FileExistsError when ``target`` is already there.
+    """
+    try:
+        os.link(src_path, target)
+    except FileExistsError:
+        raise
+    except OSError:
+        # Different device or a filesystem without hard links.
+        _copy_verified(src_path, target)
+
+
 def _copy_verified(src_path: str, target: str) -> None:
     # Unique per copy so a concurrent run can never truncate or reuse another's partial file.
     partial = f"{target}.{uuid.uuid4().hex}.part"
@@ -84,10 +93,17 @@ def _copy_verified(src_path: str, target: str) -> None:
         shutil.copyfile(src_path, partial)
         if not _same_content(src_path, partial):
             raise OSError(f"Copy of {src_path} did not verify")
-        os.replace(partial, target)
-    except BaseException:
+        try:
+            os.link(partial, target)  # refuses to replace an existing file
+        except FileExistsError:
+            raise
+        except OSError:
+            # No hard links here: the best available guard is a check just before the rename.
+            if os.path.exists(target):
+                raise FileExistsError(target)
+            os.replace(partial, target)
+    finally:
         _unlink_quietly(partial)
-        raise
 
 
 def migrate_project_to_v2(project_id: str) -> bool:

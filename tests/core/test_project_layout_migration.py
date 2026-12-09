@@ -1,4 +1,5 @@
 import errno
+from pathlib import Path
 import logging
 import shutil
 import threading
@@ -288,12 +289,8 @@ def test_cross_device_move_still_verifies_before_removing_the_source():
 def test_boot_logs_how_many_projects_need_migration_and_how_many_finished():
     from app.core.boot import run_project_layout_migration
 
-    # The DB is shared across the session; count only this test's projects.
-    _sql("DELETE FROM chapters")
-    _sql("DELETE FROM projects")
-    _make_v1_project("Log one")
-    _make_v1_project("Log two")
-    create_project("Already v2")
+    # The DB is shared across the session; the migration only sees the projects this test made.
+    mine = [_make_v1_project("Log one")[0], _make_v1_project("Log two")[0], create_project("Already v2")]
 
     class _Collect(logging.Handler):
         def __init__(self):
@@ -309,7 +306,8 @@ def test_boot_logs_how_many_projects_need_migration_and_how_many_finished():
     boot_logger.addHandler(collector)
     boot_logger.setLevel(logging.INFO)
     try:
-        run_project_layout_migration()
+        with patch("app.db.projects.list_projects", return_value=[{"id": pid} for pid in mine]):
+            run_project_layout_migration()
     finally:
         boot_logger.removeHandler(collector)
         boot_logger.setLevel(previous_level)
@@ -317,3 +315,40 @@ def test_boot_logs_how_many_projects_need_migration_and_how_many_finished():
     messages = collector.messages
     assert any("2 project(s) need the v2 layout migration" in m for m in messages)
     assert any("finished, 2 of 2 migrated" in m for m in messages)
+
+
+def test_link_refuses_a_destination_that_appears_with_different_bytes(tmp_path):
+    from app.domain.projects.migration import _relocate_file
+
+    src, dest = tmp_path / "src.wav", tmp_path / "dest.wav"
+    src.write_bytes(b"SOURCE")
+
+    def link_losing_the_race(source, target, *args, **kwargs):
+        Path(target).write_bytes(b"SOMEONE ELSE")
+        raise FileExistsError(target)
+
+    with patch("app.domain.projects.migration.os.link", side_effect=link_losing_the_race), \
+         patch("app.domain.projects.migration.shutil.copyfile", side_effect=AssertionError("copied over it")):
+        assert _relocate_file(str(src), str(dest)) is None
+
+    assert src.read_bytes() == b"SOURCE"
+    assert dest.read_bytes() == b"SOMEONE ELSE"
+
+
+def test_copy_fallback_never_replaces_a_destination_that_appears_meanwhile(tmp_path):
+    from app.domain.projects.migration import _relocate_file
+
+    src, dest = tmp_path / "src.wav", tmp_path / "dest.wav"
+    src.write_bytes(b"SOURCE")
+
+    def no_hard_links(source, target, *args, **kwargs):
+        if str(target) == str(dest):
+            dest.write_bytes(b"SOMEONE ELSE")  # lands between the exists check and the placement
+        raise OSError(errno.EPERM, "no hard links")
+
+    with patch("app.domain.projects.migration.os.link", side_effect=no_hard_links):
+        assert _relocate_file(str(src), str(dest)) is None
+
+    assert src.read_bytes() == b"SOURCE"
+    assert dest.read_bytes() == b"SOMEONE ELSE"
+    assert not list(tmp_path.glob("*.part"))

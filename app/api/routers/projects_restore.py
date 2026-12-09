@@ -40,6 +40,9 @@ def restore_chapter(zf, *, filename, project_id, chapter_id, chapter, chapter_in
     # stem resolve_chapter_asset_path's own fallback lookup uses. Bundles are
     # WAV-only (backup creation enforces this), so the restored file is always
     # written with a .wav suffix.
+    # A project or chapter deleted since the caller looked must not get its folder back.
+    if get_chapter(chapter_id, project_id=project_id) is None:
+        raise ChapterGoneError(chapter_id)
     chapter_dir = get_chapter_dir(project_id, chapter_id)
     chapter_dir.mkdir(parents=True, exist_ok=True)
     existing_filename = chapter.get("audio_file_path")
