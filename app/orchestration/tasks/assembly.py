@@ -233,7 +233,13 @@ class AssemblyTask(StudioTask):
         # One assembly per project at a time: runs share cache file names, and
         # a cancelled run must not delete a cache another run is reading.
         project_lock = _project_lock(self.output_path.parent)
+        announced = False
         while not project_lock.acquire(timeout=0.2):
+            if not announced:
+                announced = True
+                status_sink = getattr(self, "_status_sink", None)
+                if callable(status_sink):
+                    status_sink("Waiting for another assembly of this book to finish.")
             if self._cancelled:
                 break
         else:

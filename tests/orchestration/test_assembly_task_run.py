@@ -368,6 +368,7 @@ def test_dispatch_gives_the_task_the_log_relay(clean_db, monkeypatch, production
 
     def fake_run(self):
         seen["sink"] = getattr(self, "_output_sink", None)
+        seen["status_sink"] = getattr(self, "_status_sink", None)
         return TaskResult(status="completed")
 
     with patch.object(AssemblyTask, "run", fake_run), \
@@ -376,9 +377,30 @@ def test_dispatch_gives_the_task_the_log_relay(clean_db, monkeypatch, production
         client.post(f"/api/projects/{pid}/assemble")
 
     assert callable(seen["sink"])
+    assert callable(seen["status_sink"])
 
 
+class _ObservedLock:
+    """Wraps the project lock so a blocked acquire is observable without timing."""
+
+    def __init__(self, inner, on_blocked):
+        self._inner = inner
+        self._on_blocked = on_blocked
+
+    def acquire(self, timeout=-1):
+        if self._inner.acquire(blocking=False):
+            return True
+        self._on_blocked()
+        return self._inner.acquire(timeout=timeout)
+
+    def release(self):
+        self._inner.release()
+
+
+@needs_ffmpeg
 def test_cancelling_one_assembly_does_not_break_another_in_the_same_project(tmp_path):
+    import app.orchestration.tasks.assembly as assembly_module
+
     chapter = tmp_path / "chapters" / "one.wav"
     _tone(chapter, 440, seconds=3.0)
     out_dir = tmp_path / "m4b"
@@ -392,17 +414,18 @@ def test_cancelling_one_assembly_does_not_break_another_in_the_same_project(tmp_
 
     first, second = task("first"), task("second")
     FakeEncoderControl.started = threading.Event()
-    second_at_mux = threading.Event()
+    second_progressed = threading.Event()
     release_mux = threading.Event()
     real_popen = subprocess.Popen
+    real_lock = assembly_module._project_lock
     encodes = []
 
     class _GatedMux:
         """Real ffmpeg, but the process only starts once the test lets it."""
 
         def __init__(self, argv, **kwargs):
-            second_at_mux.set()
-            release_mux.wait(timeout=30)
+            second_progressed.set()
+            release_mux.wait()
             self._proc = real_popen(argv, **kwargs)
             self.stdout = self._proc.stdout
             self.pid = self._proc.pid
@@ -413,7 +436,7 @@ def test_cancelling_one_assembly_does_not_break_another_in_the_same_project(tmp_
     def popen(argv, **kwargs):
         if argv[0] == "ffprobe":
             return real_popen(argv, **kwargs)
-        if "ffmpeg" in argv[0] and "-f" in argv and "concat" in argv:
+        if "-f" in argv and "concat" in argv:
             return _GatedMux(argv, **kwargs)
         encodes.append(argv)
         if len(encodes) == 1:
@@ -422,15 +445,16 @@ def test_cancelling_one_assembly_does_not_break_another_in_the_same_project(tmp_
 
     results = {}
     with patch("studio_plugin_sdk.proc.subprocess.Popen", popen), \
-         patch("app.engines.audio_ops.get_audio_duration", return_value=3.0):
+         patch("app.engines.audio_ops.get_audio_duration", return_value=3.0), \
+         patch.object(assembly_module, "_project_lock", lambda folder: _ObservedLock(real_lock(folder), second_progressed.set)):
         t1 = threading.Thread(target=lambda: results.update(first=first.run()), daemon=True)
         t1.start()
         assert FakeEncoderControl.started.wait(timeout=10)
         t2 = threading.Thread(target=lambda: results.update(second=second.run()), daemon=True)
         t2.start()
-        # With per-project serialization the second run cannot reach its mux
-        # until the first is gone, so this wait is allowed to time out.
-        second_at_mux.wait(timeout=3)
+        # Ends as soon as the second run is either blocked on the project lock
+        # (fixed code) or has reached its mux (no lock); never on a timeout.
+        assert second_progressed.wait(timeout=30)
         first.on_cancel()
         t1.join(timeout=10)
         release_mux.set()
@@ -440,6 +464,34 @@ def test_cancelling_one_assembly_does_not_break_another_in_the_same_project(tmp_
     assert results["second"].status == "completed"
     assert float(_probe(out_dir / "second.m4b")["streams"][0]["duration"]) > 2.8
     assert not (out_dir / "first.m4b").exists()
+
+
+def test_run_waiting_on_another_assembly_says_so(tmp_path):
+    import app.orchestration.tasks.assembly as assembly_module
+
+    holder_lock = assembly_module._project_lock(tmp_path / "m4b")
+    task, _ = _assembly_task(tmp_path)
+    announced = threading.Event()
+    messages: list[str] = []
+
+    def status_sink(message):
+        messages.append(message)
+        announced.set()
+
+    task._status_sink = status_sink
+    results = []
+    assert holder_lock.acquire(blocking=False)
+    try:
+        runner = threading.Thread(target=lambda: results.append(task.run()), daemon=True)
+        runner.start()
+        assert announced.wait(timeout=30)
+        task.on_cancel()
+        runner.join(timeout=10)
+    finally:
+        holder_lock.release()
+
+    assert messages == ["Waiting for another assembly of this book to finish."]
+    assert results[0].status == "cancelled"
 
 
 @needs_ffmpeg

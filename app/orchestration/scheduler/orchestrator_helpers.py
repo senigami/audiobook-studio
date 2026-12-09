@@ -2049,6 +2049,17 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                         )
 
                 setattr(task, "_output_sink", self._relay_output_wrapper(task))
+                setattr(
+                    task,
+                    "_status_sink",
+                    lambda message: self._publish(
+                        context=context,
+                        status="running",
+                        message=message,
+                        reason_code="waiting_for_prior_task",
+                        force=True,
+                    ),
+                )
                 result = task.run()
                 if result.status == "failed":
                     engine_id = getattr(j, "engine", "unknown")
