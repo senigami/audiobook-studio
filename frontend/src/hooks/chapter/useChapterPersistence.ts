@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { api } from '@/api';
 import type { ChapterEditorState } from '@/hooks/chapter/useChapterEditorState';
 import type { ChapterVisit } from '@/hooks/chapter/useChapterLoader';
@@ -15,6 +15,19 @@ export const useChapterPersistence = (
     setSaving, setSegments, setScriptViewData,
     setCharacters
   } = state;
+
+  // Delayed "saving" indicator reset; cleared on unmount and chapter change so
+  // it never sets state afterwards.
+  const savingResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (savingResetTimerRef.current) {
+        clearTimeout(savingResetTimerRef.current);
+        savingResetTimerRef.current = null;
+        setSaving(false);
+      }
+    };
+  }, [chapterId, setSaving]);
 
   const handleSave = useCallback(async (manualTitle?: string, manualText?: string) => {
     if (!chapter || chapter.id !== chapterId || !chapterVisit.isCurrent()) return false;
@@ -40,7 +53,13 @@ export const useChapterPersistence = (
       }
       return true;
     } catch (e) { console.error("Save failed", e); return false; }
-    finally { setTimeout(() => setSaving(false), 500); }
+    finally {
+      if (savingResetTimerRef.current) clearTimeout(savingResetTimerRef.current);
+      savingResetTimerRef.current = setTimeout(() => {
+        savingResetTimerRef.current = null;
+        setSaving(false);
+      }, 500);
+    }
   }, [chapter, chapterId, title, text, runAnalysis, chapterVisit, markLoadedValues, setChapter, setSaving, setSegments, setScriptViewData]);
 
   const handleVoiceChange = useCallback(async (voice: string, onError?: (msg: string) => void) => {
