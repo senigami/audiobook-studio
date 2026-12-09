@@ -43,11 +43,13 @@ def _remove_if_empty(directory: str) -> None:
 
 
 def _relocate_file(src_path: str, dest_path: str, fallback_path: str | None = None) -> str | None:
-    """Move a file by copying it, verifying the copy in place, then removing the source.
+    """Move a file so the source is only removed once the destination holds its data.
 
-    The source is only unlinked once an identical file sits at its final path, so an
-    interruption at any point leaves the data in at least one place and a re-run
-    finishes the job. Returns the final path, or None when the source was left alone.
+    Within one device this is a hard link followed by an unlink: atomic, it refuses to
+    overwrite, and a kill in between leaves two names for one file that a re-run finishes.
+    Across devices the data is copied to a uniquely named temp file, compared with the
+    source, and renamed into place before the source goes. Returns the final path, or None
+    when the source was left alone.
     """
     for target in (dest_path, fallback_path):
         if target is None:
@@ -55,25 +57,37 @@ def _relocate_file(src_path: str, dest_path: str, fallback_path: str | None = No
         if not os.path.exists(src_path):
             # Another run already moved it.
             return target if os.path.exists(target) else None
-        if os.path.exists(target):
-            if _same_content(src_path, target):
+        if not os.path.exists(target):
+            try:
+                os.link(src_path, target)
+            except FileExistsError:
+                pass  # a concurrent run placed it; compare below
+            except OSError:
+                # Different device or a filesystem without hard links.
+                _copy_verified(src_path, target)
                 _unlink_quietly(src_path)
                 return target
-            continue
-        # Unique per copy so a concurrent run can never truncate or reuse another's partial file.
-        partial = f"{target}.{uuid.uuid4().hex}.part"
-        try:
-            shutil.copyfile(src_path, partial)
-            if not _same_content(src_path, partial):
-                raise OSError(f"Copy of {src_path} did not verify")
-            os.replace(partial, target)
-        except BaseException:
-            _unlink_quietly(partial)
-            raise
-        _unlink_quietly(src_path)
-        return target
+            else:
+                _unlink_quietly(src_path)
+                return target
+        if _same_content(src_path, target):
+            _unlink_quietly(src_path)
+            return target
     logger.warning("Left legacy file in place, destination already holds different data: %s", src_path)
     return None
+
+
+def _copy_verified(src_path: str, target: str) -> None:
+    # Unique per copy so a concurrent run can never truncate or reuse another's partial file.
+    partial = f"{target}.{uuid.uuid4().hex}.part"
+    try:
+        shutil.copyfile(src_path, partial)
+        if not _same_content(src_path, partial):
+            raise OSError(f"Copy of {src_path} did not verify")
+        os.replace(partial, target)
+    except BaseException:
+        _unlink_quietly(partial)
+        raise
 
 
 def migrate_project_to_v2(project_id: str) -> bool:

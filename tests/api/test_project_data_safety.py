@@ -126,7 +126,7 @@ def test_restore_failing_mid_write_keeps_previous_audio(client):
         dst.write(b"RIF")
         raise OSError("power cut")
 
-    with patch("app.api.routers.projects_backups.shutil.copyfileobj", side_effect=broken_copy):
+    with patch("app.api.routers.projects_restore.shutil.copyfileobj", side_effect=broken_copy):
         response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
 
     assert response.status_code == 500
@@ -198,7 +198,7 @@ def test_restore_with_failing_timing_write_changes_nothing(client):
     pid, cid, chapter_dir, filename = _backed_up_chapter_with_timing(client, "Timing fails")
     timing_before = (chapter_dir / "chapter.timing.json").read_bytes()
 
-    with patch("app.api.routers.projects_backups.write_timing_sidecar", side_effect=OSError("disk full")):
+    with patch("app.api.routers.projects_restore.write_timing_sidecar", side_effect=OSError("disk full")):
         response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
 
     assert response.status_code == 500
@@ -228,12 +228,12 @@ def _fail_when(predicate):
 
 _FAILING_STEPS = {
     "undo_copy": lambda: [
-        patch("app.api.routers.projects_backups.os.link", side_effect=OSError("no hardlinks")),
-        patch("app.api.routers.projects_backups.shutil.copyfile", side_effect=OSError("disk full")),
+        patch("app.api.routers.projects_restore.os.link", side_effect=OSError("no hardlinks")),
+        patch("app.api.routers.projects_restore.shutil.copyfile", side_effect=OSError("disk full")),
     ],
-    "audio_swap": lambda: [patch("app.api.routers.projects_backups.os.replace", side_effect=_fail_when(lambda s: s.endswith(".restore.part")))],
-    "timing_swap": lambda: [patch("app.api.routers.projects_backups.os.replace", side_effect=_fail_when(lambda s: s.endswith(".restore")))],
-    "row_update": lambda: [patch("app.api.routers.projects_backups.update_chapter", side_effect=RuntimeError("db locked"))],
+    "audio_swap": lambda: [patch("app.api.routers.projects_restore.os.replace", side_effect=_fail_when(lambda s: s.endswith(".restore.part")))],
+    "timing_swap": lambda: [patch("app.api.routers.projects_restore.os.replace", side_effect=_fail_when(lambda s: s.endswith(".restore")))],
+    "row_update": lambda: [patch("app.api.routers.projects_restore.update_chapter", side_effect=RuntimeError("db locked"))],
 }
 
 
@@ -269,3 +269,134 @@ def test_restore_failing_at_any_step_puts_the_before_state_back(client, step, ha
     reconcile_project_audio(pid)
     assert snapshot() == files_before
     assert _row_state(cid) == row_before
+
+
+def test_two_saves_in_the_same_second_both_produce_a_valid_archive(tmp_path):
+    import threading
+
+    from app.api.routers import projects_helpers
+    from app.api.routers.projects_helpers import _create_backup_archive, _get_project_service
+
+    pid = create_project("Same second")
+    _chapter_with_audio(pid)
+    bundle = _get_project_service().create_backup_bundle(pid)
+    target = tmp_path / "same-name.zip"
+    real_write = projects_helpers._write_backup_archive
+    both_written = threading.Barrier(2, timeout=10)
+    results = []
+
+    def write_then_wait(bundle_arg, path):
+        real_write(bundle_arg, path)
+        both_written.wait()  # both archives are fully written before either is renamed into place
+
+    def save():
+        try:
+            results.append(_create_backup_archive(bundle, target))
+        except Exception as exc:  # pragma: no cover - failure path of the assertion below
+            results.append(exc)
+
+    with patch.object(projects_helpers, "_write_backup_archive", side_effect=write_then_wait):
+        threads = [threading.Thread(target=save) for _ in range(2)]
+        [t.start() for t in threads]
+        [t.join() for t in threads]
+
+    assert results == [target, target]
+    assert zipfile.ZipFile(target).testzip() is None
+    assert not list(tmp_path.glob("*.part"))
+
+
+def test_failed_put_back_keeps_the_undo_file_and_still_restores_the_other_file(client, caplog):
+    pid, cid, chapter_dir, filename = _backed_up_chapter_with_timing(client, "Put back fails")
+    timing_before = (chapter_dir / "chapter.timing.json").read_bytes()
+    real = os.replace
+
+    def replace(src, dst, *args, **kwargs):
+        if str(src).endswith(".restore.undo") and str(dst).endswith(".timing.json"):
+            raise OSError("cannot put timing back")
+        return real(src, dst, *args, **kwargs)
+
+    with patch("app.api.routers.projects_restore.update_chapter", side_effect=RuntimeError("db locked")), \
+         patch("app.api.routers.projects_restore.os.replace", side_effect=replace):
+        response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
+
+    assert response.status_code == 500
+    assert (chapter_dir / "chapter.wav").read_bytes() == b"RIFF-newer"
+    kept = [p for p in chapter_dir.iterdir() if ".timing.json." in p.name and p.name.endswith(".restore.undo")]
+    assert len(kept) == 1 and kept[0].read_bytes() == timing_before
+    assert not [p for p in chapter_dir.iterdir() if p.name.startswith("chapter.wav.") and p.name.endswith(".undo")]
+
+
+def test_multi_chapter_restore_that_fails_part_way_lists_what_was_restored(client):
+    import json
+
+    from app.db.chapters import update_chapter as real_update
+    from tests.api.test_project_backup_restore import _valid_timing_sidecar
+
+    clear_all_jobs()
+    pid = create_project("Two chapters")
+    first, first_dir = _chapter_with_audio(pid, audio=b"RIFF-first-backed-up")
+    second, second_dir = _chapter_with_audio(pid, audio=b"RIFF-second-backed-up")
+    filename = client.post(f"/api/projects/{pid}/backup-bundle/save").json()["filename"]
+    (first_dir / "chapter.wav").write_bytes(b"RIFF-first-newer")
+    (second_dir / "chapter.wav").write_bytes(b"RIFF-second-newer")
+
+    calls = []
+
+    def fail_on_second(chapter_id, **kwargs):
+        calls.append(chapter_id)
+        if len(calls) == 2:
+            raise RuntimeError("db locked")
+        return real_update(chapter_id, **kwargs)
+
+    with patch("app.api.routers.projects_restore.update_chapter", side_effect=fail_on_second):
+        response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
+
+    assert response.status_code == 500
+    body = response.json()
+    assert body["restored_chapter_ids"] == [calls[0]]
+    assert body["failed_chapter_id"] == calls[1]
+    restored_dir = first_dir if calls[0] == first else second_dir
+    failed_dir = second_dir if calls[0] == first else first_dir
+    assert (restored_dir / "chapter.wav").read_bytes().endswith(b"backed-up")
+    assert (failed_dir / "chapter.wav").read_bytes().endswith(b"newer")
+
+
+def test_chapter_deleted_between_the_check_and_the_commit_is_not_restored_or_recreated(client):
+    from app.api.routers import projects_restore
+    from app.db.chapters import delete_chapter
+
+    clear_all_jobs()
+    pid = create_project("Deleted mid restore")
+    cid, chapter_dir = _chapter_with_audio(pid)
+    filename = client.post(f"/api/projects/{pid}/backup-bundle/save").json()["filename"]
+    real_commit = projects_restore.commit_restored_chapter
+
+    def delete_then_commit(*args, **kwargs):
+        delete_chapter(cid)
+        return real_commit(*args, **kwargs)
+
+    with patch.object(projects_restore, "commit_restored_chapter", side_effect=delete_then_commit):
+        response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["restored_chapter_ids"] == []
+    assert body["skipped_chapter_ids"] == [cid]
+    # Nothing was written for the deleted chapter: no audio, no timing, no staged or undo files.
+    assert not chapter_dir.exists() or not [p for p in chapter_dir.rglob("*") if p.is_file()]
+
+
+def test_restore_refuses_a_chapter_whose_job_is_still_cancelling(client):
+    clear_all_jobs()
+    pid = create_project("Cancelling")
+    cid, chapter_dir = _chapter_with_audio(pid, audio=b"RIFF-backed-up")
+    filename = client.post(f"/api/projects/{pid}/backup-bundle/save").json()["filename"]
+    (chapter_dir / "chapter.wav").write_bytes(b"RIFF-live")
+    put_job(Job(id=f"job-{cid}", chapter_id=cid, project_id=pid, chapter_file=cid,
+                created_at=1.0, status="cancelling", engine="xtts"))
+
+    response = client.post(f"/api/projects/{pid}/backups/{filename}/restore")
+
+    assert response.status_code == 409
+    assert (chapter_dir / "chapter.wav").read_bytes() == b"RIFF-live"
+    clear_all_jobs()

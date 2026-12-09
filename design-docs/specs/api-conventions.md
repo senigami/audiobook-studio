@@ -1,7 +1,7 @@
 # API Conventions
 
 ```
-spec_version: 1.5.0
+spec_version: 1.3.0
 status: active
 updated: 2026-12-09
 sources:
@@ -20,9 +20,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
-| 1.5.0   | 2026-12-09 | **Failed restore leaves nothing behind (#357).** When a restore fails on a chapter that had no audio or timing file, the audio and timing it wrote are removed and the row is unchanged, so a later reconcile cannot adopt them. |
-| 1.4.0   | 2026-12-09 | **Restore commits as one unit (#357).** Per chapter, restore stages the audio and the timing sidecar beside the live files, then swaps both in and updates the chapter row; if any step fails the previous audio, timing sidecar and row are put back. |
-| 1.3.0   | 2026-12-09 | **Project backups and deletes (#357).** Backup archives are written to a temp file and renamed on success, and downloads stream from disk (no in-memory archive). `Content-Disposition` on backup downloads carries an ASCII fallback `filename` plus `filename*=UTF-8''<percent-encoded>`, so non-Latin titles download. `POST /projects/{id}/backups/{filename}/restore` returns 409 with `busy_chapter_ids` when any chapter in the backup has an active job, and writes each audio file to a temp path then `os.replace`. `DELETE /projects/{id}` and `DELETE /chapters/{id}` cancel the affected active jobs before removing rows and files. |
+| 1.3.0   | 2026-12-09 | **Project backups, restore and deletes (#357).** Backup archives are written to a uniquely named temp file beside the target and renamed on success; downloads stream from disk. `Content-Disposition` on backup downloads carries an ASCII fallback `filename` plus `filename*=UTF-8''<percent-encoded>`. `POST /projects/{id}/backups/{filename}/restore` returns 409 with `busy_chapter_ids` when a chapter in the backup has an active or cancelling job, checked up front and again just before each chapter commits. Each chapter is staged (audio and timing beside the live files) and then committed as one unit: audio, timing sidecar and chapter row are all replaced or all left as they were, and undo files are kept (and their paths logged) if a put-back itself fails. A chapter deleted during the restore is skipped. A failure part way returns 500 with `restored_chapter_ids` and `failed_chapter_id`, so the guarantee is per chapter. `DELETE /projects/{id}` and `DELETE /chapters/{id}` cancel the affected active jobs before removing rows and files. |
 | 1.2.0   | 2026-07-16 | External TTS API: document the queued-job download flow (`status == "done"` gates `download_url` + `/jobs/{id}/audio`, served from `TRANSIENT_DIR/api` via the containment barrier), the `text` length bound (1–100,000), the `/preview` `>= 500` boundary, and the caller-safe (no internal-path-leaking) job `message`. Reflects the PR-10 gateway fixes. |
 | 1.1.0   | 2026-06-23 | Add § Live reads & caching (mutable read endpoints MUST bypass the browser HTTP cache via `cache: 'no-store'`); document that `GET /api/projects/{id}` schedules the per-book segment-orphan GC via `BackgroundTasks` |
 | 1.0.1   | 2026-06-16 | WebSocket endpoint source corrected to `app/api/web.py:209` (`ws.py` holds connection manager/broadcast helpers only) |

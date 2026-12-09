@@ -6,12 +6,11 @@ All notable changes to this project will be documented in this file.
 
 ### Safer upgrades, backups and deletes
 
-- **Upgrading from version 1:** projects stored in the old flat folders are now moved into the new layout when the app starts. Files are copied and checked before the old copy is removed, and anything that could not be moved stays where it was.
-- **Backups:** a project with a title in Japanese, Russian, Greek or other non-Latin letters can now be downloaded as a backup. Large backups are written to disk instead of being held in memory.
-- **Restore:** restoring a backup is refused while one of its chapters is rendering, and a restore that fails part way keeps the audio, timing and chapter state you already had.
+- **Upgrading from version 1:** projects stored in the old flat folders are moved into the new layout when the app starts. The app begins serving once the move finishes, and the log shows how many projects need it. A file is only removed from the old place once the new copy is in place, and anything that could not be moved stays where it was. A chapter's recorded audio file is updated when it moves, so it still shows as rendered. A project whose settings file cannot be read is skipped instead of being treated as a version 1 project.
+- **Backups:** a project with a title in Japanese, Russian, Greek or other non-Latin letters can now be downloaded as a backup. Large backups are written to disk instead of being held in memory, and two saves in the same second no longer clash.
+- **Restore:** restoring a backup is refused while one of its chapters is rendering or cancelling. Each chapter is either fully restored (audio, timing and chapter state) or keeps what it had. If a restore stops part way, the error lists the chapters already restored and the one that failed.
 - **Deleting:** deleting a project or chapter now stops its running render first.
-- **Upgrade details:** a chapter's recorded audio file is updated when it moves, so it still shows as rendered. A project whose settings file cannot be read is skipped instead of being treated as a version 1 project.
-- **Old render history:** settings and render history from version 1 are now imported correctly.
+- **Old render history:** settings and render history from version 1 are imported correctly, once, and jobs queued while that happens are kept.
 
 ## [Added] - 2026-12-08
 

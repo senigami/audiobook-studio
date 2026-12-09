@@ -1,3 +1,5 @@
+import errno
+import logging
 import shutil
 import threading
 from unittest.mock import patch
@@ -105,7 +107,8 @@ def test_interrupted_copy_leaves_source_and_rerun_completes():
             f.write(b"A" * 10)
         return dst
 
-    with patch("app.domain.projects.migration.shutil.copyfile", side_effect=truncated_copy):
+    with patch("app.domain.projects.migration.os.link", side_effect=OSError(errno.EXDEV, "cross-device")), \
+         patch("app.domain.projects.migration.shutil.copyfile", side_effect=truncated_copy):
         assert migrate_project_to_v2(project_id) is False
 
     assert source.read_bytes() == b"A" * 4096
@@ -216,7 +219,8 @@ def test_each_copy_uses_its_own_temp_name_and_ignores_leftover_temp_files():
         destinations.append(dst)
         return real_copy(src, dst, *args, **kwargs)
 
-    with patch("app.domain.projects.migration.shutil.copyfile", side_effect=recording_copy):
+    with patch("app.domain.projects.migration.os.link", side_effect=OSError(errno.EXDEV, "cross-device")), \
+         patch("app.domain.projects.migration.shutil.copyfile", side_effect=recording_copy):
         assert migrate_project_to_v2(project_id) is True
         # Two copies to the very same target, as two overlapping runs would make.
         target = nested / "again.bin"
@@ -249,3 +253,67 @@ def test_seg_named_v1_segment_audio_is_moved_and_relinked():
             "SELECT audio_status, audio_file_path FROM chapter_segments WHERE id=?", (sid,)
         ).fetchone())
     assert row == ("done", f"{sid}.wav")
+
+
+def test_same_device_move_makes_no_copy():
+    project_id, chapter_id, root = _make_v1_project("Same device", audio=b"BIG" * 1000)
+
+    with patch("app.domain.projects.migration.shutil.copyfile", side_effect=AssertionError("copied")):
+        assert migrate_project_to_v2(project_id) is True
+
+    assert (root / "chapters" / chapter_id / "chapter.wav").read_bytes() == b"BIG" * 1000
+    assert not (root / "audio" / f"{chapter_id}.wav").exists()
+
+
+def test_cross_device_move_still_verifies_before_removing_the_source():
+    project_id, chapter_id, root = _make_v1_project("Cross device", audio=b"DATA" * 500)
+    source = root / "audio" / f"{chapter_id}.wav"
+    exdev = OSError(errno.EXDEV, "cross-device")
+
+    def short_copy(src, dst, *args, **kwargs):
+        with open(dst, "wb") as f:
+            f.write(b"DA")
+
+    with patch("app.domain.projects.migration.os.link", side_effect=exdev), \
+         patch("app.domain.projects.migration.shutil.copyfile", side_effect=short_copy):
+        assert migrate_project_to_v2(project_id) is False
+    assert source.read_bytes() == b"DATA" * 500
+
+    with patch("app.domain.projects.migration.os.link", side_effect=exdev):
+        assert migrate_project_to_v2(project_id) is True
+    assert (root / "chapters" / chapter_id / "chapter.wav").read_bytes() == b"DATA" * 500
+    assert not source.exists()
+
+
+def test_boot_logs_how_many_projects_need_migration_and_how_many_finished():
+    from app.core.boot import run_project_layout_migration
+
+    # The DB is shared across the session; count only this test's projects.
+    _sql("DELETE FROM chapters")
+    _sql("DELETE FROM projects")
+    _make_v1_project("Log one")
+    _make_v1_project("Log two")
+    create_project("Already v2")
+
+    class _Collect(logging.Handler):
+        def __init__(self):
+            super().__init__(logging.INFO)
+            self.messages = []
+
+        def emit(self, record):
+            self.messages.append(record.getMessage())
+
+    boot_logger = logging.getLogger("app.core.boot")
+    collector = _Collect()
+    previous_level = boot_logger.level
+    boot_logger.addHandler(collector)
+    boot_logger.setLevel(logging.INFO)
+    try:
+        run_project_layout_migration()
+    finally:
+        boot_logger.removeHandler(collector)
+        boot_logger.setLevel(previous_level)
+
+    messages = collector.messages
+    assert any("2 project(s) need the v2 layout migration" in m for m in messages)
+    assert any("finished, 2 of 2 migrated" in m for m in messages)

@@ -27,7 +27,8 @@ def chapter_ids_with_active_jobs(chapter_ids: Iterable[str]) -> set[str]:
     wanted = set(chapter_ids)
     busy = set()
     for job in get_jobs().values():
-        if getattr(job, "status", None) not in _ACTIVE_STATUSES:
+        # A job that is still cancelling can write to the chapter until it stops.
+        if getattr(job, "status", None) not in _ACTIVE_STATUSES | {"cancelling"}:
             continue
         busy.update({getattr(job, "chapter_id", None), getattr(job, "chapter_file", None)} & wanted)
     return busy

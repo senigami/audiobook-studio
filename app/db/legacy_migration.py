@@ -134,6 +134,26 @@ def migrate_db_performance_metrics(cursor) -> bool:
     except Exception:
         return False
 
+def _history_sample_exists(sample: Dict[str, Any]) -> bool:
+    """True when this legacy sample was already imported, so a re-run adds no duplicates."""
+    completed_at = sample.get("completed_at")
+    if completed_at is None:
+        return False
+    from .core import get_studio_connection
+    with get_studio_connection() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM render_performance_samples WHERE completed_at = ? AND chars = ? "
+            "AND duration_seconds = ? AND COALESCE(job_id, '') = ? LIMIT 1",
+            (
+                float(completed_at),
+                int(sample.get("chars") or 0),
+                float(sample.get("duration_seconds") or 0),
+                str(sample.get("job_id") or ""),
+            ),
+        ).fetchone()
+    return row is not None
+
+
 def _record_legacy_performance_history_to_db(history: list[Dict[str, Any]]) -> None:
     if not history:
         return
@@ -144,6 +164,8 @@ def _record_legacy_performance_history_to_db(history: list[Dict[str, Any]]) -> N
         if not isinstance(sample, dict):
             continue
         try:
+            if _history_sample_exists(sample):
+                continue
             record_render_sample(
                 engine=str(sample.get("engine") or get_default_profile_engine()),
                 tts_model=sample.get("tts_model"),

@@ -4,6 +4,7 @@ import logging
 import time
 import os
 import unicodedata
+import uuid
 import urllib.parse
 import zipfile
 from datetime import datetime, timezone
@@ -225,7 +226,7 @@ def _create_backup_archive(bundle: ProjectBackupBundleModel, archive_path: Path)
     The zip is written to a sibling temp file and renamed on success, so a crash or
     error never leaves a truncated archive under the final name.
     """
-    partial_path = archive_path.with_name(archive_path.name + ".part")
+    partial_path = archive_path.with_name(f"{archive_path.name}.{uuid.uuid4().hex}.part")
     try:
         _write_backup_archive(bundle, partial_path)
         os.replace(partial_path, archive_path)
