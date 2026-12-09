@@ -366,7 +366,7 @@ describe('CastTool', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
 
     await waitFor(() => {
-      expect(screen.getByTestId('location')).toHaveTextContent('/book/book-1/chapter/c2');
+      expect(screen.getByTestId('location').textContent).toBe('/book/book-1/chapter/c2?chapter=c2');
     });
   });
 

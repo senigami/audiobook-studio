@@ -53,14 +53,20 @@ export const useChapterLoader = (
     // one, and a null chapter keeps autosave from writing into it meanwhile.
     lastLoadedTitleRef.current = undefined;
     lastLoadedTextRef.current = undefined;
+    if (segmentRefreshTimerRef.current) clearTimeout(segmentRefreshTimerRef.current);
     setChapter(null);
     setTitle('');
     setText('');
     setLoading(true);
-  }, [chapterId, setChapter, setTitle, setText, setLoading]);
+  }, [chapterId, setChapter, setTitle, setText, setLoading, segmentRefreshTimerRef]);
+
+  // Bumped on every save; a load that started before a save must not apply
+  // its older server values over what was just saved.
+  const saveSequenceRef = useRef(0);
 
   const markLoadedValues = useCallback((savedChapterId: string, savedTitle: string, savedText: string) => {
     if (savedChapterId !== activeChapterIdRef.current) return;
+    saveSequenceRef.current += 1;
     lastLoadedTitleRef.current = savedTitle;
     lastLoadedTextRef.current = savedText;
   }, []);
@@ -83,6 +89,7 @@ export const useChapterLoader = (
   const loadChapter = useCallback(async (source: string = 'unknown') => {
     const loadStartedAt = performance.now();
     const isStale = () => activeChapterIdRef.current !== chapterId;
+    const saveSequenceAtStart = saveSequenceRef.current;
     try {
       setScriptViewLoading(true);
       const chaptersStartedAt = performance.now();
@@ -91,7 +98,7 @@ export const useChapterLoader = (
       // metadata/text, and this loader re-runs on mount, on every WS
       // chapter-update tick, and on completion-poll ticks.
       const target = await api.fetchChapter(chapterId, projectId);
-      if (isStale()) return;
+      if (isStale() || saveSequenceRef.current !== saveSequenceAtStart) return;
       setChapterNotFound(false);
       if (shouldLogLoadTimings) {
         recordStudioDebugSnapshot('load:chapter metadata', {
@@ -217,6 +224,7 @@ export const useChapterLoader = (
           api.fetchSegments(chapterId),
           api.fetchScriptView(chapterId).catch(() => null),
         ]);
+        if (activeChapterIdRef.current !== chapterId) return;
         setSegments(updatedSegments);
         if (updatedScript) setScriptViewData(updatedScript);
         setGeneratingSegmentIds(prev => {

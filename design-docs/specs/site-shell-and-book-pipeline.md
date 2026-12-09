@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.10.0
+spec_version: 1.10.1
 status: active
 created: 2026-06-13
 updated: 2026-12-09
@@ -36,6 +36,7 @@ sources:
 | 1.8.0   | 2026-06-27 | **Rail collapse handle visual form (pill, not circle-in-bar).** §2.4: collapse control visual shape specified as a **thin vertical pill** — 14px wide × 44px tall, `border-radius` = half-width (7px) for fully-rounded sides — centered at the rail's vertical midpoint. The button hit target spans the full rail height at ≥24px wide (WCAG 2.5.8); only the pill element lights up on hover (background + border-color transition). There is no collapse chevron in the bottom row; the trailing-edge pill is the sole collapse affordance. Pill is designed to double as a drag-resize handle affordance in a future phase — keep the two controls visually consistent (see §2.4 drag-resize paragraph). |
 | 1.9.0   | 2026-06-27 | **Director's Console Cast mode sub-tools (mock-validated).** §3.2 Studio: documented the four Cast sub-tools (Select/Voice/Stage/Cue + S/V/G/C shortcuts), brush-size scope model (paragraph brush outlines/paints all same-`para` blocks), floating painting indicator (position:fixed, upper-right of text area), stage direction interaction (Voice tool converts stage→speech; Select inspector shows textarea + assign-speaker chips), and the Performance Cue three-axis model: Delivery (Whisper/Normal/Loud = pitch, volume-only), Speed (Slow/Normal/Fast = rate, pacing-only), and Emotion (24-item dropdown) as **independent axes** combined into `[Delivery · Speed · Emotion]` label format. |
 | 1.10.0  | 2026-12-09 | **Chapter switching.** The route `/book/:bookId/chapter/:chapterId` is the single source for the active chapter: Cast prev/next MUST navigate the route (as the workspace header does), not rewrite only `?chapter=`. On a chapter change the editor MUST reset its title/text drafts and last-loaded server values, drop any load for a chapter that is no longer active, and record the saved values as last-loaded after a successful save, so one chapter's edits are never judged unsaved edits of another or written into it. |
+| 1.10.1  | 2026-12-09 | Section 3.4 extended to saves, delayed segment refreshes and same-chapter loads that straddle a save; Cast prev/next keeps the query string with `chapter` set to the new chapter. |
 
 ---
 
@@ -266,7 +267,7 @@ When a stage tab is activated, the selection MUST be persisted per book so the n
 ### 3.4 Chapter switching
 
 - The chapter route is the single source for the active chapter. Any in-workspace prev/next (header or Cast tool) navigates `/book/:bookId/chapter/:chapterId`; `?chapter=` is derived from it.
-- On a chapter change the editor MUST clear its title/text drafts and the last-loaded server values before the new chapter loads, MUST drop a load result whose chapter is no longer current, and after a successful save MUST record the saved title/text as the last-loaded server values.
+- On a chapter change the editor MUST clear its title/text drafts and the last-loaded server values before the new chapter loads, and MUST cancel pending delayed refreshes. It MUST drop the result of any load, save or delayed refresh whose chapter is no longer current. After a successful save it MUST record the saved title/text as the last-loaded server values, and a same-chapter load that started before that save MUST NOT apply its older server values.
 
 ---
 

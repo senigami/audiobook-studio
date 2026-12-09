@@ -122,6 +122,56 @@ describe('chapter editor chapter switching', () => {
     expect(api.updateChapter).toHaveBeenCalledWith('B', { title: 'Renamed B', text_content: 'B body' });
   });
 
+  it('does not put the old title back when a same-chapter load that started before a save resolves after it', async () => {
+    (api.fetchChapter as any).mockResolvedValueOnce(chapterFixture('A', 'Ch 1'));
+    (api.updateChapter as any).mockResolvedValue({ chapter: chapterFixture('A', 'Prologue') });
+
+    const { result } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    await waitFor(() => expect(result.current.state.title).toBe('Ch 1'));
+
+    let resolveStaleLoad: (value: unknown) => void = () => {};
+    (api.fetchChapter as any).mockImplementationOnce(() => new Promise((resolve) => { resolveStaleLoad = resolve; }));
+    let loadPromise: Promise<void> = Promise.resolve();
+    act(() => { loadPromise = result.current.loadChapter('completion-refresh'); });
+
+    act(() => { result.current.state.setTitle('Prologue'); });
+    await act(async () => { await result.current.handleSave('Prologue', 'A body'); });
+    await act(async () => { resolveStaleLoad(chapterFixture('A', 'Ch 1')); await loadPromise; });
+
+    expect(result.current.state.title).toBe('Prologue');
+    expect(result.current.state.chapter?.title).toBe('Prologue');
+  });
+
+  it('drops a delayed segment refresh for chapter A when the chapter switches before it fires', async () => {
+    vi.useFakeTimers();
+    try {
+      (api.fetchChapter as any).mockImplementation(async (id: string) => chapterFixture(id, `${id} title`));
+      (api.fetchSegments as any).mockImplementation(async (id: string) => [{ id: `${id}-seg`, audio_status: 'done' }]);
+      (api.fetchScriptView as any).mockImplementation(async (id: string) => ({ chapter: id }));
+
+      const { result, rerender } = renderHook(
+        ({ chapterId, segmentUpdate }: { chapterId: string; segmentUpdate?: { chapterId: string; tick: number } }) => {
+          const state = useChapterEditorState(chapterId);
+          useChapterLoader(state, chapterId, 'proj-1', [], segmentUpdate);
+          return state;
+        },
+        { initialProps: { chapterId: 'A', segmentUpdate: undefined as { chapterId: string; tick: number } | undefined } },
+      );
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+      rerender({ chapterId: 'A', segmentUpdate: { chapterId: 'A', tick: 1 } });
+      rerender({ chapterId: 'B', segmentUpdate: { chapterId: 'A', tick: 1 } });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+
+      expect(result.current.chapter?.id).toBe('B');
+      expect(result.current.segments).toEqual([{ id: 'B-seg', audio_status: 'done' }]);
+      expect(result.current.scriptViewData).toEqual({ chapter: 'B' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('applies a later server change after a save instead of treating the saved edit as unsaved', async () => {
     (api.fetchChapter as any).mockResolvedValueOnce(chapterFixture('A', 'Ch 1'));
     (api.updateChapter as any).mockResolvedValue({ chapter: chapterFixture('A', 'Mine') });

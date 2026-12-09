@@ -185,7 +185,9 @@ const CastToolBody: React.FC = () => {
     // Under the chapter route the route is the single source for the active
     // chapter (the workspace header and last-chapter memory read it).
     if (routeChapterId) {
-      navigate(`/book/${bookId}/chapter/${nextId}`);
+      const nextSearch = new URLSearchParams(searchParams);
+      nextSearch.set('chapter', nextId);
+      navigate({ pathname: `/book/${bookId}/chapter/${nextId}`, search: `?${nextSearch.toString()}` });
       return;
     }
     const nextSearchParams = new URLSearchParams(searchParams);
