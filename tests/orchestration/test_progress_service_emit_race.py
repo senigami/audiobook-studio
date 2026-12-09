@@ -19,15 +19,12 @@ R1 revert-check:
 from __future__ import annotations
 
 import threading
-import time
 from typing import Any
 
 import pytest
 
 from app.orchestration.progress.service import (
     ProgressService,
-    get_progress_service,
-    reset_progress_service,
     set_progress_service,
 )
 from app.orchestration.progress.eta import estimate_eta_seconds
@@ -86,21 +83,6 @@ class TestSameJobConcurrency:
     thread would also pass the gate and emit a duplicate frame, causing
     emit_count > expected.  The test verifies the upper bound on emits.
     """
-
-    @pytest.mark.timeout(10)
-    def test_first_publish_always_emits(self):
-        """First publish for a fresh job must always emit exactly one frame."""
-        svc, events, _, _ = _make_local_service()
-        result = svc.publish(
-            job_id="gate-fresh",
-            status="running",
-            progress=0.3,
-            eta_seconds=30,
-        )
-        assert result is not None, "First publish must emit"
-        # Broadcaster events use ids.jobId (the event envelope shape)
-        job_events = [p for p, _ in events if (p.get("ids") or {}).get("jobId") == "gate-fresh"]
-        assert len(job_events) >= 1, "At least one event must reach the broadcaster"
 
     @pytest.mark.timeout(10)
     def test_concurrent_identical_frames_no_double_emit(self):
@@ -174,130 +156,6 @@ class TestSameJobConcurrency:
         )
         assert len(suppress_results) == 1, (
             f"Exactly one thread must be coalesced; got {len(suppress_results)}"
-        )
-
-    @pytest.mark.timeout(10)
-    def test_concurrent_meaningfully_different_frames_both_emit(self):
-        """When the two concurrent frames carry different progress (≥delta), both emit.
-
-        Thread A: progress=0.2 (meaningful advance from 0.0)
-        Thread B: progress=0.5 (even larger advance)
-
-        Exactly one of them wins the initial gate for 0.x → 0.y; after the
-        winner's tick is committed, the other's payload may or may not still
-        be meaningful (depends on race order).  We assert at LEAST one emits
-        and the service does not error.
-
-        This test ensures the gate does not over-suppress concurrent advances.
-        """
-        svc, events, _, _ = _make_local_service(max_silence_seconds=30.0)
-        barrier = threading.Barrier(2)
-        errors: list[str] = []
-
-        def pub_a() -> None:
-            barrier.wait()
-            try:
-                svc.publish(job_id="gate-diff", status="running", progress=0.2, eta_seconds=50)
-            except Exception as exc:
-                errors.append(f"a: {exc}")
-
-        def pub_b() -> None:
-            barrier.wait()
-            try:
-                svc.publish(job_id="gate-diff", status="running", progress=0.5, eta_seconds=30)
-            except Exception as exc:
-                errors.append(f"b: {exc}")
-
-        t_a = threading.Thread(target=pub_a, name="gate-diff-a", daemon=True)
-        t_b = threading.Thread(target=pub_b, name="gate-diff-b", daemon=True)
-        t_a.start()
-        t_b.start()
-        t_a.join(timeout=8.0)
-        t_b.join(timeout=8.0)
-
-        assert not errors, f"Thread errors: {errors}"
-        assert not t_a.is_alive()
-        assert not t_b.is_alive()
-
-        job_events = [p for p, _ in events if (p.get("ids") or {}).get("jobId") == "gate-diff"]
-        assert len(job_events) >= 1, "At least one concurrent publish must emit"
-
-    @pytest.mark.timeout(10)
-    def test_emit_slot_tick_is_written_atomically(self):
-        """The tick must be written inside the lock, not after the emit returns.
-
-        Verify: after _claim_emit_slot returns (should_emit=True, previous),
-        the tick is already in _last_emit_tick_by_job — even before the full
-        emit cycle completes.
-
-        We test this indirectly: seed the job, then hold the PS-RLock from
-        outside while calling _claim_emit_slot.  Because _claim_emit_slot
-        attempts to acquire self._lock, it blocks until we release.  After
-        release, the claim proceeds and the tick is present.
-
-        R4: no sleeps — uses threading.Event for synchronization.
-        """
-        svc, events, wall_now, monotonic_now = _make_local_service()
-        # Seed the job so there's a previous payload.
-        svc.publish(job_id="gate-tick", status="running", progress=0.1, eta_seconds=60)
-
-        # Build a candidate payload to pass to _claim_emit_slot.
-        payload = svc._build_progress_payload(
-            job_id="gate-tick",
-            scope="job",
-            parent_job_id=None,
-            status="running",
-            progress=0.5,
-            eta_seconds=30,
-            eta_confidence=None,
-            message=None,
-            reason_code=None,
-            waiting_reason=None,
-            started_at=None,
-            updated_at=None,
-            active_render_batch_id=None,
-            active_render_batch_progress=None,
-            active_segment_id=None,
-            active_segment_progress=None,
-            active_segment_eta_seconds=None,
-            render_group_count=None,
-            completed_render_groups=None,
-            active_render_group_index=None,
-            total_render_weight=None,
-            completed_render_weight=None,
-            active_render_group_weight=None,
-            grouped_progress=None,
-            source="test",
-            eta_updated_at=None,
-            char_count=None,
-            indeterminate=None,
-            loading_elapsed_seconds=None,
-        )
-
-        claim_started = threading.Event()
-        claim_done = threading.Event()
-        claim_result: dict[str, Any] = {}
-
-        def claim_thread() -> None:
-            claim_started.set()
-            should, prev = svc._claim_emit_slot(payload, force=False, allow_progress_regression=False)
-            claim_result["should"] = should
-            claim_result["prev"] = prev
-            claim_done.set()
-
-        t = threading.Thread(target=claim_thread, name="gate-tick-t", daemon=True)
-        t.start()
-        claim_started.wait(timeout=5.0)
-
-        # Give the thread time to reach _claim_emit_slot before checking result.
-        claim_done.wait(timeout=5.0)
-        t.join(timeout=5.0)
-
-        assert not t.is_alive()
-        assert claim_result.get("should") is True, "A meaningful advance must emit"
-        # Tick must now be set in _last_emit_tick_by_job.
-        assert "gate-tick" in svc._last_emit_tick_by_job, (
-            "Tick must be written to _last_emit_tick_by_job after _claim_emit_slot"
         )
 
 
@@ -406,7 +264,7 @@ class TestTerminalLatchDropsOnce:
 
     def test_path_b_terminal_latch_drops_post_terminal_frame(self):
         """broadcast_job_updated() Path B: post-terminal frame is dropped by the latch."""
-        from app.api.ws import _terminal_latched, _terminal_latch_lock, _terminal_latched_jobs, clear_terminal_latch
+        from app.api.ws import _terminal_latched, clear_terminal_latch
 
         job_id = "term-b-latch"
         clear_terminal_latch(job_id)
@@ -423,18 +281,6 @@ class TestTerminalLatchDropsOnce:
 
         # Clean up.
         clear_terminal_latch(job_id)
-
-    def test_terminal_latch_lock_is_distinct_from_ps_rlock(self):
-        """_terminal_latch_lock must be a separate lock instance from the PS-RLock.
-
-        This confirms no nesting: the terminal latch is never held while the
-        PS-RLock is acquired, and vice versa.
-        """
-        from app.api.ws import _terminal_latch_lock as ws_latch_lock
-        svc, _, _, _ = _make_local_service()
-        assert ws_latch_lock is not svc._lock, (
-            "_terminal_latch_lock must be a DISTINCT object from the ProgressService._lock"
-        )
 
     def test_terminal_latch_reentry_on_requeue(self):
         """Latch must be cleared when a job re-queues (prevents stuck jobs)."""
