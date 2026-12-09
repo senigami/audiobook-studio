@@ -8,10 +8,9 @@ the post-validation clone/stage body ``_clone_and_stage`` directly with a
 and ``http://`` URLs as a security property.
 
 Trust model pinned here (plan 05 §5.3, backend surface):
-- Official trust is registry membership: every ``get_official_registry()``
-  entry carries ``trust_level == "official"`` and its repo URL matches the
-  in-tree manifest ``distribution.git_url``; an arbitrary community repo URL
-  has no registry entry (the UI renders the Community badge + consent dialog
+- Official trust is registry membership, and the registry is empty until the
+  project names repos it owns; an arbitrary community repo URL has no
+  registry entry (the UI renders the Community badge + consent dialog
   from that absence).
 - No code is loaded until consent: preview stages under ``.preview_<token>``
   only; the plugin reaches ``plugins_dir/tts_<engine_id>`` and the loader only
@@ -229,26 +228,17 @@ class TestUrlValidationHardening:
 class TestTrustLevels:
     """§5.3 trust surface: official = registry membership; community = absence."""
 
-    def test_official_registry_entries_are_official(self):
+    def test_official_registry_is_empty_until_owned_repos_are_named(self):
+        """The label "official" must never point at a repo this project does not own."""
+        from fastapi.testclient import TestClient
+
+        from app.api.web import app
         from app.engines.official_registry import get_official_registry
 
-        registry = get_official_registry()
-        assert registry, "official registry must not be empty"
-        for entry in registry:
-            assert entry["trust_level"] == "official"
-            assert entry["repo_url"].startswith("https://github.com/audiobook-studio/")
-
-    def test_registry_urls_match_in_tree_manifest_distribution(self):
-        """Official ids/urls agree with the shipped manifests' distribution blocks."""
-        from app.engines.official_registry import get_official_registry
-
-        registry = {e["id"]: e for e in get_official_registry()}
-        repo_root = Path(__file__).resolve().parents[2]
-        for plugin_id in ("tts_xtts", "tts_voxtral"):
-            manifest = json.loads(
-                (repo_root / "tts_engines" / plugin_id / "manifest.json").read_text(encoding="utf-8")
-            )
-            assert registry[plugin_id]["repo_url"] == manifest["distribution"]["git_url"]
+        assert get_official_registry() == []
+        response = TestClient(app).get("/api/engines/registry")
+        assert response.status_code == 200
+        assert response.json() == []
 
     def test_unknown_repo_url_is_not_official(self):
         """A community repo URL has no registry entry — the UI's Community/consent basis."""
