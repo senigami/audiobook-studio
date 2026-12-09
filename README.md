@@ -233,13 +233,13 @@ Useful options:
 
 ```bash
 ./run.sh --setup-only
-./run.sh --no-reload
+./run.sh --reload
 ./run.sh --port 9000
 ```
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run.ps1 -SetupOnly
-powershell -ExecutionPolicy Bypass -File .\run.ps1 -NoReload
+powershell -ExecutionPolicy Bypass -File .\run.ps1 -Reload
 powershell -ExecutionPolicy Bypass -File .\run.ps1 -Port 9000
 ```
 
