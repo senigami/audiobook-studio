@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.10.2
+spec_version: 1.10.3
 status: active
 created: 2026-06-13
 updated: 2026-12-09
@@ -38,6 +38,7 @@ sources:
 | 1.10.0  | 2026-12-09 | **Chapter switching.** The route `/book/:bookId/chapter/:chapterId` is the single source for the active chapter: Cast prev/next MUST navigate the route (as the workspace header does), not rewrite only `?chapter=`. On a chapter change the editor MUST reset its title/text drafts and last-loaded server values, drop any load for a chapter that is no longer active, and record the saved values as last-loaded after a successful save, so one chapter's edits are never judged unsaved edits of another or written into it. |
 | 1.10.1  | 2026-12-09 | Section 3.4 extended to saves, delayed segment refreshes and same-chapter loads that straddle a save; Cast prev/next keeps the query string with `chapter` set to the new chapter. |
 | 1.10.2  | 2026-12-09 | Section 3.4: in-flight work is matched to a chapter visit (counter bumped on every chapter change), not a chapter id; a same-chapter load overtaken by a save is run again once. |
+| 1.10.3  | 2026-12-09 | Section 3.4: the visit is bound to each function when it is created for a render, so a load, save or other write kept from an earlier visit changes nothing; the delayed queue sync is cancelled on a chapter change. |
 
 ---
 
@@ -268,7 +269,7 @@ When a stage tab is activated, the selection MUST be persisted per book so the n
 ### 3.4 Chapter switching
 
 - The chapter route is the single source for the active chapter. Any in-workspace prev/next (header or Cast tool) navigates `/book/:bookId/chapter/:chapterId`; `?chapter=` is derived from it.
-- On a chapter change the editor MUST clear its title/text drafts and the last-loaded server values before the new chapter loads, and MUST cancel pending delayed refreshes. It MUST drop the result of any load, save or delayed refresh started in an earlier visit of the chapter (a counter bumped on every chapter change; leaving a chapter and returning is a new visit, so matching by chapter id alone is not enough). After a successful save it MUST record the saved title/text as the last-loaded server values, and a same-chapter load that started before that save MUST NOT apply its older server values and MUST be run again once.
+- On a chapter change the editor MUST clear its title/text drafts and the last-loaded server values before the new chapter loads, and MUST cancel pending delayed refreshes. It MUST drop the result of any load, save or delayed refresh started in an earlier visit of the chapter, however it is called later, including from a function kept from that visit (the visit is bound when the function is created for a render; a counter bumped on every chapter change; leaving a chapter and returning is a new visit, so matching by chapter id alone is not enough). After a successful save it MUST record the saved title/text as the last-loaded server values, and a same-chapter load that started before that save MUST NOT apply its older server values and MUST be run again once.
 
 ---
 

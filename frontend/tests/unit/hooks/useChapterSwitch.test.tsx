@@ -4,6 +4,7 @@ import { api } from '@/api';
 import { useChapterEditorState } from '@/hooks/chapter/useChapterEditorState';
 import { useChapterLoader } from '@/hooks/chapter/useChapterLoader';
 import { useChapterPersistence } from '@/hooks/chapter/useChapterPersistence';
+import { useChapterEditor } from '@/hooks/useChapterEditor';
 
 vi.mock('@/api', () => ({
   api: {
@@ -12,6 +13,7 @@ vi.mock('@/api', () => ({
     fetchCharacters: vi.fn(),
     fetchScriptView: vi.fn(),
     updateChapter: vi.fn(),
+    addProcessingQueue: vi.fn(),
   },
 }));
 
@@ -26,8 +28,8 @@ const chapterFixture = (id: string, title: string, text = `${id} body`) => ({
 // wires them; only the API boundary is mocked.
 const useEditor = ({ chapterId }: { chapterId: string }) => {
   const state = useChapterEditorState(chapterId);
-  const { loadChapter, visitRef, markLoadedValues } = useChapterLoader(state, chapterId, 'proj-1', []);
-  const { handleSave } = useChapterPersistence(state, chapterId, loadChapter, visitRef, markLoadedValues);
+  const { loadChapter, chapterVisit, markLoadedValues } = useChapterLoader(state, chapterId, 'proj-1', []);
+  const { handleSave } = useChapterPersistence(state, chapterId, loadChapter, chapterVisit, markLoadedValues);
   return { state, loadChapter, handleSave };
 };
 
@@ -271,6 +273,60 @@ describe('chapter editor chapter switching', () => {
 
       expect(result.current.chapter?.id).toBe('B');
       expect(result.current.segments).toEqual([{ id: 'B-seg', audio_status: 'done' }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('lets a loadChapter and handleSave kept from chapter A change nothing after the switch to chapter B', async () => {
+    (api.fetchChapter as any).mockImplementation(async (id: string) => (
+      id === 'A' ? chapterFixture('A', 'Ch 1') : chapterFixture('B', 'Ch 2')
+    ));
+    (api.updateChapter as any).mockResolvedValue({ chapter: null });
+
+    const { result, rerender } = renderHook(
+      ({ chapterId }: { chapterId: string }) => useChapterEditor(chapterId, 'proj-1', [], []),
+      { initialProps: { chapterId: 'A' } },
+    );
+    await waitFor(() => expect(result.current.title).toBe('Ch 1'));
+    const keptLoadChapter = result.current.loadChapter;
+    const keptHandleSave = result.current.handleSave;
+
+    rerender({ chapterId: 'B' });
+    await waitFor(() => expect(result.current.chapter?.id).toBe('B'));
+
+    await act(async () => {
+      await keptLoadChapter('queue-sync-delay');
+      await keptHandleSave('Edited in A', 'A body edited');
+    });
+
+    expect(result.current.chapter?.id).toBe('B');
+    expect(result.current.title).toBe('Ch 2');
+    expect(result.current.text).toBe('B body');
+    expect(api.updateChapter).not.toHaveBeenCalled();
+  });
+
+  it('cancels the delayed queue sync when the chapter switches before it fires', async () => {
+    vi.useFakeTimers();
+    try {
+      (api.fetchChapter as any).mockImplementation(async (id: string) => chapterFixture(id, `${id} title`));
+      (api.addProcessingQueue as any).mockResolvedValue({});
+
+      const { result, rerender } = renderHook(
+        ({ chapterId }: { chapterId: string }) => useChapterEditor(chapterId, 'proj-1', [], []),
+        { initialProps: { chapterId: 'A' } },
+      );
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+      await act(async () => { await result.current.executeQueue('', vi.fn(), vi.fn()); });
+      rerender({ chapterId: 'B' });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      (api.fetchChapter as any).mockClear();
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+
+      expect(api.fetchChapter).not.toHaveBeenCalledWith('A', 'proj-1');
+      expect(result.current.chapter?.id).toBe('B');
     } finally {
       vi.useRealTimers();
     }
