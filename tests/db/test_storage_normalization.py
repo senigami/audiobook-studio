@@ -48,6 +48,13 @@ def test_migration_v1_to_v2(clean_db):
     segments = get_chapter_segments(cid)
     sid = segments[0]["id"]
     (audio_dir / f"chunk_{sid}.wav").write_text("segment data")
+    # v1 recorded the flat chunk name on rendered segment rows.
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE chapter_segments SET audio_status = 'done', audio_file_path = ? WHERE id = ?",
+            (f"chunk_{sid}.wav", sid),
+        )
+        conn.commit()
 
     # RUN MIGRATION
     success = migrate_project_to_v2(pid)

@@ -402,6 +402,14 @@ def startup_event():
     except Exception as e:
         logger.warning(f"Startup Warning: Project cover migration failed: {e}")
 
+    # Move v1 flat-layout projects into the v2 chapter folders before recovery
+    # resubmits anything that would look for their files.
+    try:
+        from ..core.boot import run_project_layout_migration
+        run_project_layout_migration()
+    except Exception as e:
+        logger.warning(f"Startup Warning: Project layout migration failed: {e}")
+
     # 0. Snapshot recoverable task contexts BEFORE clearing stuck jobs or
     #    reconciling the DB — the evidence is destroyed by those steps.
     _recovery_contexts: list = []
