@@ -74,10 +74,13 @@ def assemble_audiobook(
     metadata += "\n"
 
     current_offset = 0.0
+    encoded_this_run: list[Path] = []
 
     try:
         with open(list_file, "w") as lf:
             for f in files:
+                if cancel_check():
+                    return 1
                 file_path = input_folder / f
                 if not file_path.exists():
                     on_output(f"Missing input audio file: {file_path}\n")
@@ -97,6 +100,7 @@ def assemble_audiobook(
 
                 if needs_encode:
                     on_output(f"Pre-encoding {f} to AAC...\n")
+                    encoded_this_run.append(m4a_path)
                     encode_cmd = [
                         "ffmpeg",
                         "-y",
@@ -168,6 +172,8 @@ def assemble_audiobook(
             cmd.extend(["-map", "2:v", "-c:v", "copy", "-disposition:v:0", "attached_pic"])
         cmd.extend(["-map_metadata", "1", "-c:a", "copy", "-movflags", "+faststart", str(output_m4b)])
 
+        if cancel_check():
+            return 1
         rc = run_cmd_stream(cmd, on_output, cancel_check)
 
         # 4. Copy cover art if successful so frontend can show it in the library
@@ -184,7 +190,11 @@ def assemble_audiobook(
 
         return rc
     finally:
-        # Cleanup
+        # Cleanup. run_cmd_stream has already reaped ffmpeg by the time we get
+        # here, so nothing is still writing these files.
+        if cancel_check():
+            for leftover in [*encoded_this_run, output_m4b]:
+                leftover.unlink(missing_ok=True)
         if list_file.exists():
             list_file.unlink()
         if metadata_file.exists():

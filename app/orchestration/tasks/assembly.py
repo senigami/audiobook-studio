@@ -7,6 +7,7 @@ after all synthesis batches for a chapter have completed.
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from pathlib import Path
 from typing import List
@@ -62,6 +63,9 @@ class AssemblyTask(StudioTask):
         self.chapters = chapters
         self.cover_path = cover_path
         self._submitted_at = time.monotonic()
+        self._cancelled = False
+        self._running = False
+        self._state_lock = threading.Lock()
 
     def validate(self) -> None:
         """Validate assembly inputs."""
@@ -150,7 +154,14 @@ class AssemblyTask(StudioTask):
                 logger.debug("[assembly] %s", line.strip())
 
         def cancel_check() -> bool:
-            return False
+            return self._cancelled
+
+        with self._state_lock:
+            already_cancelled = self._cancelled
+            self._running = not already_cancelled
+        if already_cancelled:
+            self._remove_partial_output()
+            return TaskResult(status="cancelled", message="Assembly cancelled.")
 
         try:
             if self.is_audiobook:
@@ -177,6 +188,10 @@ class AssemblyTask(StudioTask):
                     cancel_check=cancel_check,
                 )
 
+            if self._cancelled:
+                self._remove_partial_output()
+                return TaskResult(status="cancelled", message="Assembly cancelled.")
+
             if rc == 0 and self.output_path.exists():
                 return TaskResult(status="completed")
 
@@ -186,12 +201,33 @@ class AssemblyTask(StudioTask):
             )
         except Exception as exc:
             logger.exception("AssemblyTask %s failed", self.task_id)
+            if self._cancelled:
+                self._remove_partial_output()
+                return TaskResult(status="cancelled", message="Assembly cancelled.")
             return TaskResult(status="failed", message=str(exc))
+        finally:
+            with self._state_lock:
+                self._running = False
 
     def on_cancel(self) -> None:
-        """Cleanup partial output."""
-        if self.output_path.exists():
+        """Flag the run to stop; remove output now only if no run is in flight.
+
+        The orchestrator calls this from another thread while the encoder is
+        still alive, so deleting here would race ffmpeg's writes. The run path
+        removes the partial files once the subprocess has stopped.
+        """
+        with self._state_lock:
+            self._cancelled = True
+            idle = not self._running
+        if idle:
+            self._remove_partial_output()
+
+    def _remove_partial_output(self) -> None:
+        paths = [self.output_path]
+        if self.is_audiobook and self.cover_path:
+            paths.append(self.output_path.with_suffix(self.cover_path.suffix))
+        for path in paths:
             try:
-                self.output_path.unlink()
+                path.unlink(missing_ok=True)
             except OSError:
-                pass
+                logger.warning("AssemblyTask %s could not remove %s", self.task_id, path, exc_info=True)
