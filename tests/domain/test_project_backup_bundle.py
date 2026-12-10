@@ -304,13 +304,12 @@ def test_backup_download_security(clean_db, client):
 
     # Real traversal defense: call the handler directly with a crafted
     # slash-containing filename (bypassing HTTP/routing entirely) to prove
-    # the Rule 8 os.scandir()-based exact-name match can never resolve a
-    # path-traversal filename to a file outside the project's backups dir.
+    # the preflight rejects non-basename inputs before lookup.
     from app.api.routers.projects_backups import api_download_saved_backup
 
     result = api_download_saved_backup(pid, "../../../etc/passwd.zip")
-    assert result.status_code == 404
-    assert json.loads(result.body)["message"] == "Backup not found"
+    assert result.status_code == 400
+    assert json.loads(result.body) == {"status": "error", "message": "Invalid filename"}
 
 def test_backup_history_missing_project_returns_404(clean_db, client):
     list_response = client.get("/api/projects/missing-project/backups")

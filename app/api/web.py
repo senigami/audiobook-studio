@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from ..core.request_origin import cross_site_write, host_allowed, refused_host_page, request_hostname
 from ..core.config import (
-    VOICES_DIR, COVER_DIR, PROJECTS_DIR, TRANSIENT_DIR,
+    VOICES_DIR, PROJECTS_DIR, TRANSIENT_DIR,
     FRONTEND_DIST, get_project_cover_dir, get_project_m4b_dir,
 )
 from ..db import init_db
@@ -23,8 +23,7 @@ from .ws import manager, broadcast_job_updated
 from .tts_api import tts_app
 from .routers.analysis import AnalysisError
 
-# Compatibility for tests that monkeypatch these
-COVER_DIR = COVER_DIR
+# Compatibility for tests that monkeypatch the project root
 PROJECTS_DIR = PROJECTS_DIR
 
 logger = logging.getLogger(__name__)
@@ -199,15 +198,6 @@ def get_voice_preview_hardened(full_path: str):
 
     # Use _contained_file to handle the relative path from VOICES_DIR (could be nested)
     file_path = _contained_file(VOICES_DIR, full_path)
-    if not file_path:
-        raise HTTPException(status_code=404)
-    return FileResponse(file_path)
-
-
-@app.get("/out/covers/{filename}")
-def get_legacy_cover_output(filename: str):
-    """Legacy route for shared covers in the shared upload directory's covers subfolder."""
-    file_path = _contained_root_file(COVER_DIR, filename)
     if not file_path:
         raise HTTPException(status_code=404)
     return FileResponse(file_path)

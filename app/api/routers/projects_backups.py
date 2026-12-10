@@ -5,6 +5,7 @@ import urllib.parse
 import uuid
 import zipfile
 from datetime import datetime, timezone
+from pathlib import Path, PureWindowsPath
 from typing import Optional
 
 from fastapi import APIRouter, Request, Query, Body, HTTPException
@@ -14,7 +15,7 @@ from fastapi.encoders import jsonable_encoder
 
 from ...db import get_project, get_chapter
 from ...core.config import get_project_dir, TRANSIENT_DIR
-from ...utils.pathing import find_secure_file, secure_join_flat, safe_basename
+from ...utils.pathing import find_secure_file, secure_join_flat
 from .job_control import chapter_ids_with_active_jobs
 from .projects_restore import MAX_RESTORE_MEMBER_BYTES, ChapterBusyError, ChapterGoneError, restore_chapter
 from .projects_helpers import _get_project_service, _create_backup_archive, _attachment_disposition
@@ -196,7 +197,23 @@ def api_list_project_backups(project_id: str):
         logger.error(f"Failed to list backups for project {project_id}: {e}", exc_info=True)
         return JSONResponse({"status": "error", "message": "Internal server error during backup listing"}, status_code=500)
 
-@router.get("/{project_id}/backups/{filename}/download")
+def _saved_backup_name_error(filename: str) -> JSONResponse | None:
+    if (not filename or filename in {".", ".."} or "/" in filename or "\\" in filename
+            or "\0" in filename or PureWindowsPath(filename).drive):
+        return JSONResponse({"status": "error", "message": "Invalid filename"}, status_code=400)
+    if not filename.endswith((".zip", ".abf")):
+        return JSONResponse({"status": "error", "message": "Invalid filename extension"}, status_code=400)
+    return None
+
+
+def _find_saved_backup(directory: Path, filename: str) -> Path | None:
+    if find_secure_file(directory, filename) is not None:
+        # Write and delete touch the named directory entry, even for an in-root link.
+        return directory / filename
+    return None
+
+
+@router.get("/{project_id}/backups/{filename:path}/download")
 def api_download_saved_backup(project_id: str, filename: str):
     """Download a previously saved backup file."""
     try:
@@ -211,20 +228,12 @@ def api_download_saved_backup(project_id: str, filename: str):
         if not storage.is_safe(backups_dir):
              return JSONResponse({"status": "error", "message": "Invalid backups directory"}, status_code=403)
 
-        # Validation
-        if not (filename.endswith(".zip") or filename.endswith(".abf")):
-            return JSONResponse({"status": "error", "message": "Invalid filename extension"}, status_code=400)
+        error = _saved_backup_name_error(filename)
+        if error is not None:
+            return error
 
-        # Rule 8: Enumerate and match from backups dir for local proof
-        backup_found_path = None
-        if backups_dir.exists():
-            for entry in os.scandir(backups_dir):
-                if entry.is_file() and entry.name == filename:
-                    if storage.is_safe(entry.path):
-                        backup_found_path = entry.path
-                        break
-
-        if not backup_found_path:
+        backup_found_path = _find_saved_backup(backups_dir, filename)
+        if backup_found_path is None:
             return JSONResponse({"status": "error", "message": "Backup not found"}, status_code=404)
 
         media_type = "application/zip" if filename.endswith(".zip") else "application/x-audiobook-factory-bundle"
@@ -238,7 +247,7 @@ def api_download_saved_backup(project_id: str, filename: str):
         logger.error(f"Failed to download saved backup {filename} for project {project_id}: {e}", exc_info=True)
         return JSONResponse({"status": "error", "message": "Internal server error during backup download"}, status_code=500)
 
-@router.patch("/{project_id}/backups/{filename}")
+@router.patch("/{project_id}/backups/{filename:path}")
 def api_update_project_backup_metadata(project_id: str, filename: str, comment: str = Body(..., embed=True)):
     """Update metadata (comment) for a saved backup."""
     try:
@@ -253,20 +262,12 @@ def api_update_project_backup_metadata(project_id: str, filename: str, comment: 
         if not storage.is_safe(backups_dir):
              return JSONResponse({"status": "error", "message": "Invalid backups directory"}, status_code=403)
 
-        # Validation
-        if not (filename.endswith(".zip") or filename.endswith(".abf")):
-            return JSONResponse({"status": "error", "message": "Invalid filename extension"}, status_code=400)
+        error = _saved_backup_name_error(filename)
+        if error is not None:
+            return error
 
-        # Rule 8: Enumerate and match for local proof
-        backup_found_path = None
-        if backups_dir.exists():
-            for entry in os.scandir(backups_dir):
-                if entry.is_file() and entry.name == filename:
-                    if storage.is_safe(entry.path):
-                        backup_found_path = entry.path
-                        break
-
-        if not backup_found_path:
+        backup_found_path = _find_saved_backup(backups_dir, filename)
+        if backup_found_path is None:
             return JSONResponse({"status": "error", "message": "Backup not found"}, status_code=404)
 
         # Update bundle.json inside the ZIP
@@ -307,7 +308,7 @@ def api_update_project_backup_metadata(project_id: str, filename: str, comment: 
         logger.error(f"Failed to update backup metadata for {filename}: {e}", exc_info=True)
         return JSONResponse({"status": "error", "message": "Internal server error during backup metadata update"}, status_code=500)
 
-@router.delete("/{project_id}/backups/{filename}")
+@router.delete("/{project_id}/backups/{filename:path}")
 def api_delete_project_backup(project_id: str, filename: str):
     """Delete a saved project backup."""
     try:
@@ -322,20 +323,12 @@ def api_delete_project_backup(project_id: str, filename: str):
         if not storage.is_safe(backups_dir):
              return JSONResponse({"status": "error", "message": "Invalid backups directory"}, status_code=403)
 
-        # Validation
-        if not (filename.endswith(".zip") or filename.endswith(".abf")):
-            return JSONResponse({"status": "error", "message": "Invalid filename extension"}, status_code=400)
+        error = _saved_backup_name_error(filename)
+        if error is not None:
+            return error
 
-        # Rule 8: Enumerate and match for local proof
-        backup_found_path = None
-        if backups_dir.exists():
-            for entry in os.scandir(backups_dir):
-                if entry.is_file() and entry.name == filename:
-                    if storage.is_safe(entry.path):
-                        backup_found_path = entry.path
-                        break
-
-        if not backup_found_path:
+        backup_found_path = _find_saved_backup(backups_dir, filename)
+        if backup_found_path is None:
             return JSONResponse({"status": "error", "message": "Backup not found"}, status_code=404)
 
         os.unlink(backup_found_path)
@@ -344,7 +337,7 @@ def api_delete_project_backup(project_id: str, filename: str):
         logger.error(f"Failed to delete backup {filename} for project {project_id}: {e}", exc_info=True)
         return JSONResponse({"status": "error", "message": "Internal server error during backup deletion"}, status_code=500)
 
-@router.post("/{project_id}/backups/{filename}/restore")
+@router.post("/{project_id}/backups/{filename:path}/restore")
 def api_restore_project_backup(project_id: str, filename: str):
     """Restore chapter WAV + timing sidecar from a previously saved backup.
 
@@ -376,21 +369,12 @@ def api_restore_project_backup(project_id: str, filename: str):
         if not storage.is_safe(backups_dir):
              return JSONResponse({"status": "error", "message": "Invalid backups directory"}, status_code=403)
 
-        # Validation
-        if not (filename.endswith(".zip") or filename.endswith(".abf")):
-            return JSONResponse({"status": "error", "message": "Invalid filename extension"}, status_code=400)
+        error = _saved_backup_name_error(filename)
+        if error is not None:
+            return error
 
-        # Rule 8: Enumerate and match from backups dir for local proof (same
-        # pattern as api_download_saved_backup / api_delete_project_backup).
-        backup_found_path = None
-        if backups_dir.exists():
-            for entry in os.scandir(backups_dir):
-                if entry.is_file() and entry.name == filename:
-                    if storage.is_safe(entry.path):
-                        backup_found_path = entry.path
-                        break
-
-        if not backup_found_path:
+        backup_found_path = _find_saved_backup(backups_dir, filename)
+        if backup_found_path is None:
             return JSONResponse({"status": "error", "message": "Backup not found"}, status_code=404)
 
         restored_chapter_ids = []

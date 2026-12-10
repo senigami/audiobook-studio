@@ -482,3 +482,21 @@ def test_list_and_update_backups_do_not_crash_on_oversized_bundle_json(clean_db,
     )
     assert update_response.status_code == 400
     assert "size" in update_response.json()["message"].lower()
+
+
+@pytest.mark.parametrize("method,suffix,kwargs", [
+    ("GET", "/download", {}),
+    ("PATCH", "", {"json": {"comment": "edited"}}),
+    ("DELETE", "", {}),
+    ("POST", "/restore", {}),
+])
+@pytest.mark.parametrize("filename,message", [
+    ("..%5Cescape.abf", "Invalid filename"),
+    ("..%2Fescape.abf", "Invalid filename"),
+    ("backup.txt", "Invalid filename extension"),
+])
+def test_saved_backup_rejects_invalid_filename(clean_db, client, method, suffix, kwargs, filename, message):
+    pid = create_project("Backup basename")
+    response = client.request(method, f"/api/projects/{pid}/backups/{filename}{suffix}", **kwargs)
+    assert response.status_code == 400
+    assert response.json() == {"status": "error", "message": message}

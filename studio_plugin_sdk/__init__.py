@@ -1,4 +1,4 @@
-"""Studio Plugin SDK — the real, top-level package.
+"""Studio Plugin SDK.
 
 This is the published contract between Audiobook Studio and its TTS plugin
 bundles.  Plugins import from here directly:
@@ -7,12 +7,12 @@ bundles.  Plugins import from here directly:
     from studio_plugin_sdk import StudioPluginContext, JobSpec, JobResult
     from studio_plugin_sdk.errors import BridgeError
 
-The app-side modules (``app.engines.voice.sdk``, ``app.studio_plugin_sdk``)
-are thin re-export shims over this package, so both import paths resolve to
-the identical objects.
+Use this package for SDK types and utilities. The Voxtral Studio adapter
+uses the host-only base engine from ``app.studio_plugin_sdk``. Host engine
+modules re-export shared types to keep their identity across the boundary.
 
 Importing this package has zero side effects (no threads, no listeners, no
-``sys.modules`` mutation) — required by ``modular_architecture.md``.
+``sys.modules`` mutation).
 """
 
 from __future__ import annotations

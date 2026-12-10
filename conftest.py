@@ -69,6 +69,24 @@ _DEFAULT_TEST_TIMEOUT_SECONDS = _TEST_TIMEOUT_SECONDS
 _PYTEST_LOCK_FILE = None
 
 
+@pytest.fixture
+def isolated_storage(tmp_path, monkeypatch):
+    """Configure the four trusted roots for tests that write their own artifacts."""
+    from app.core import config
+    from app.storage.manager import get_storage_manager
+
+    for setting, name in (
+        ("PROJECTS_DIR", "projects"),
+        ("VOICES_DIR", "voices"),
+        ("TRANSIENT_DIR", "transient"),
+        ("REPORT_DIR", "reports"),
+    ):
+        root = tmp_path / name
+        root.mkdir()
+        monkeypatch.setattr(config, setting, root)
+    return get_storage_manager()
+
+
 def _default_pytest_lock_path() -> Path:
     """
     Per-checkout lock path so overlapping runs are serialized *within one

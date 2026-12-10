@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import List, Optional, Dict, Any
+from typing import Optional, Dict, Any
 
 @dataclass
 class VoiceModel:
@@ -32,13 +32,3 @@ class VoiceAssetModel:
     engine_id: str
     path: Optional[str] = None
     metadata: Dict[str, Any] = field(default_factory=dict)
-
-@dataclass
-class VoicePreviewRequestModel:
-    voice_profile_id: str
-    script_text: str
-    engine_id: Optional[str] = None
-    reference_text: Optional[str] = None
-    reference_audio_path: Optional[str] = None
-    voice_asset_id: Optional[str] = None
-    output_format: str = "wav"

@@ -1,7 +1,7 @@
 # API Conventions
 
 ```
-spec_version: 1.3.0
+spec_version: 1.3.1
 status: active
 updated: 2026-12-09
 sources:
@@ -20,6 +20,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.3.1   | 2026-12-09 | **Retired legacy cover route, unified audiobook delete sidecar/guard rules, and saved-backup basename preflight:** `GET /out/covers/{filename}` is retired (returns 404; migrated covers are served at `/projects/{project_id}/cover/{filename}`). `DELETE /api/audiobook/{filename}` applies the same filename guard across scoped (`project_id` set) and unscoped modes (403 `{"status":"error","message":"Invalid filename"}`) and removes only the exact `.m4b`, `<filename>.description`, and `<stem>.{jpg,png,jpeg,webp}` cover sidecars in that project's `m4b` directory. All four saved-backup endpoints (`download`, `PATCH`, `DELETE`, `restore`) reject non-basename or invalid-extension names with 400 before lookup. |
 | 1.3.0   | 2026-12-09 | **Project backups, restore and deletes (#357).** Backup archives are written to a uniquely named temp file beside the target and linked into place without replacing anything, so a save whose name is taken (two saves in the same second) gets a `_2`, `_3` ... suffix and the response `filename` is the name actually used; downloads stream from disk. `Content-Disposition` on backup downloads carries an ASCII fallback `filename` plus `filename*=UTF-8''<percent-encoded>`. `POST /projects/{id}/backups/{filename}/restore` returns 409 with `busy_chapter_ids` when a chapter in the backup has an active or cancelling job, checked up front and again just before each chapter commits. Each chapter is staged (audio and timing beside the live files) and then committed as one unit: audio, timing sidecar and chapter row are all replaced or all left as they were, and undo files are kept (and their paths logged) if a put-back itself fails. A chapter deleted during the restore is skipped. A failure part way returns 500 with `restored_chapter_ids` and `failed_chapter_id`, so the guarantee is per chapter. `DELETE /projects/{id}` and `DELETE /chapters/{id}` cancel the affected active jobs before removing rows and files. |
 | 1.2.0   | 2026-07-16 | External TTS API: document the queued-job download flow (`status == "done"` gates `download_url` + `/jobs/{id}/audio`, served from `TRANSIENT_DIR/api` via the containment barrier), the `text` length bound (1–100,000), the `/preview` `>= 500` boundary, and the caller-safe (no internal-path-leaking) job `message`. Reflects the PR-10 gateway fixes. |
 | 1.1.0   | 2026-06-23 | Add § Live reads & caching (mutable read endpoints MUST bypass the browser HTTP cache via `cache: 'no-store'`); document that `GET /api/projects/{id}` schedules the per-book segment-orphan GC via `BackgroundTasks` |

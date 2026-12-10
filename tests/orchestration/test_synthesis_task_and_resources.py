@@ -102,7 +102,7 @@ class TestSynthesisTask:
         dispatcher-owned ctx (observable via plugins.tts_mixed.handler._ctx_instance).
         """
         import tts_engines.tts_mixed.handler as mixed_handler
-        from app.studio_plugin_sdk import StudioPluginContext
+        from studio_plugin_sdk import StudioPluginContext
 
         task = self._make(engine_id="mixed")
         captured_ctx = {}

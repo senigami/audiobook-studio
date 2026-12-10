@@ -4,7 +4,7 @@ This module will eventually provide structured logger setup for new modules so
 logging concerns do not remain scattered through legacy helpers.
 """
 
-# Upstream: app.api, app.orchestration, app.engines, app.infra. No downstream deps. Must not
+# Upstream: app.api, app.orchestration, app.engines. No downstream deps. Must not
 # import app.domain directly.
 
 

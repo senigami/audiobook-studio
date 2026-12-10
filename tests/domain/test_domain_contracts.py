@@ -200,7 +200,6 @@ def test_project_snapshot_portability_and_validation() -> None:
         "app/domain/projects/snapshots.py",
         "app/domain/settings/ownership.py",
         "app/domain/voices/compatibility.py",
-        "app/domain/voices/preview.py",
     ],
 )
 def test_new_domain_modules_do_not_import_web_or_jobs(module_path: str) -> None:

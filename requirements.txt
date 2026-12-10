@@ -10,7 +10,7 @@ ruff  # dev/CI lint tool (not an app-runtime dependency)
 pytest-cov
 
 # XTTS requirements (Managed separately for compatibility)
-# See plugins/tts_xtts/requirements.txt
+# See tts_engines/tts_xtts/requirements.txt
 psutil
 jsonschema>=4.0
 pillow

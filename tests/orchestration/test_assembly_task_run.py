@@ -155,7 +155,8 @@ class FakeEncoderControl:
     started = threading.Event()
 
 
-def test_cancel_during_encode_stops_encoder_and_leaves_no_files(tmp_path):
+def test_cancel_during_encode_stops_encoder_and_leaves_no_files(isolated_storage):
+    tmp_path = isolated_storage.projects_dir
     FakeEncoderControl.started = threading.Event()
     chapter = tmp_path / "chapters" / "one.wav"
     chapter.parent.mkdir()
@@ -167,7 +168,6 @@ def test_cancel_during_encode_stops_encoder_and_leaves_no_files(tmp_path):
     task = AssemblyTask(
         task_id="cancel-1",
         output_path=out,
-        is_audiobook=True,
         book_title="Book",
         chapters=[{"filename": str(chapter), "title": "One"}],
         cover_path=cover,
@@ -198,12 +198,13 @@ def test_cancel_during_encode_stops_encoder_and_leaves_no_files(tmp_path):
     assert list(out.parent.iterdir()) == []
 
 
-def test_on_cancel_before_run_removes_temporary_output_only_and_run_reports_cancelled(tmp_path):
+def test_on_cancel_before_run_removes_temporary_output_only_and_run_reports_cancelled(isolated_storage):
+    tmp_path = isolated_storage.projects_dir
     out = tmp_path / "book.m4b"
     out.write_bytes(b"finished earlier")
     temp = tmp_path / "book.m4b.part"
     temp.write_bytes(b"half")
-    task = AssemblyTask(task_id="cancel-2", output_path=out, is_audiobook=True, book_title="Book", chapters=[])
+    task = AssemblyTask(task_id="cancel-2", output_path=out, book_title="Book", chapters=[])
 
     task.on_cancel()
 
@@ -318,12 +319,13 @@ def _assembly_task(tmp_path, cover=None):
     out_dir = tmp_path / "m4b"
     out_dir.mkdir(exist_ok=True)
     return AssemblyTask(
-        task_id="mux1", output_path=out_dir / "book.m4b", is_audiobook=True, book_title="Book",
+        task_id="mux1", output_path=out_dir / "book.m4b", book_title="Book",
         chapters=[{"filename": str(chapter), "title": "One"}], cover_path=cover,
     ), out_dir
 
 
-def test_failed_mux_leaves_no_book_and_reports_why(tmp_path):
+def test_failed_mux_leaves_no_book_and_reports_why(isolated_storage):
+    tmp_path = isolated_storage.projects_dir
     task, out_dir = _assembly_task(tmp_path)
     relayed: list[str] = []
     task._output_sink = relayed.append
@@ -339,7 +341,8 @@ def test_failed_mux_leaves_no_book_and_reports_why(tmp_path):
     assert [p.name for p in out_dir.iterdir()] == ["chapters_one.m4a"]
 
 
-def test_failure_message_carries_no_filesystem_path(tmp_path):
+def test_failure_message_carries_no_filesystem_path(isolated_storage):
+    tmp_path = isolated_storage.projects_dir
     task, _ = _assembly_task(tmp_path)
     relayed: list[str] = []
     task._output_sink = relayed.append
@@ -355,7 +358,8 @@ def test_failure_message_carries_no_filesystem_path(tmp_path):
     assert any("/Users/jane" in relayed_line for relayed_line in relayed)
 
 
-def test_run_leaves_no_bookkeeping_file_beside_the_book(tmp_path):
+def test_run_leaves_no_bookkeeping_file_beside_the_book(isolated_storage):
+    tmp_path = isolated_storage.projects_dir
     task, out_dir = _assembly_task(tmp_path)
     seen_during_mux: list[str] = []
 
@@ -396,7 +400,8 @@ def test_failure_reason_is_empty_when_the_error_text_is_a_path():
     assert _last_error_line(["Error opening input file /Users/u/My Books/one two.wav"]) == ""
 
 
-def test_cancel_after_the_book_is_renamed_into_place_still_completes(tmp_path):
+def test_cancel_after_the_book_is_renamed_into_place_still_completes(isolated_storage):
+    tmp_path = isolated_storage.projects_dir
     import os
 
     task, out_dir = _assembly_task(tmp_path)
@@ -416,7 +421,8 @@ def test_cancel_after_the_book_is_renamed_into_place_still_completes(tmp_path):
     assert (out_dir / "book.m4b").exists()
 
 
-def test_waiting_run_without_a_status_sink_finishes_and_frees_the_lock(tmp_path):
+def test_waiting_run_without_a_status_sink_finishes_and_frees_the_lock(isolated_storage):
+    tmp_path = isolated_storage.projects_dir
     import app.orchestration.tasks.assembly as assembly_module
 
     real_lock = assembly_module._project_lock(tmp_path / "m4b")
@@ -455,7 +461,8 @@ def test_waiting_run_without_a_status_sink_finishes_and_frees_the_lock(tmp_path)
 
 
 @needs_ffmpeg
-def test_corrupt_cover_fails_assembly_without_leaving_a_book(tmp_path):
+def test_corrupt_cover_fails_assembly_without_leaving_a_book(isolated_storage):
+    tmp_path = isolated_storage.projects_dir
     cover = tmp_path / "cover.jpg"
     cover.write_bytes(b"not an image")
     task, out_dir = _assembly_task(tmp_path, cover=cover)
@@ -508,7 +515,8 @@ class _ObservedLock:
 
 
 @needs_ffmpeg
-def test_cancelling_one_assembly_does_not_break_another_in_the_same_project(tmp_path):
+def test_cancelling_one_assembly_does_not_break_another_in_the_same_project(isolated_storage):
+    tmp_path = isolated_storage.projects_dir
     import app.orchestration.tasks.assembly as assembly_module
 
     chapter = tmp_path / "chapters" / "one.wav"
@@ -518,7 +526,7 @@ def test_cancelling_one_assembly_does_not_break_another_in_the_same_project(tmp_
 
     def task(name):
         return AssemblyTask(
-            task_id=name, output_path=out_dir / f"{name}.m4b", is_audiobook=True, book_title=name,
+            task_id=name, output_path=out_dir / f"{name}.m4b", book_title=name,
             chapters=[{"filename": str(chapter), "title": "One"}],
         )
 
@@ -576,7 +584,8 @@ def test_cancelling_one_assembly_does_not_break_another_in_the_same_project(tmp_
     assert not (out_dir / "first.m4b").exists()
 
 
-def test_run_clears_the_waiting_frame_once_it_has_the_lock(tmp_path):
+def test_run_clears_the_waiting_frame_once_it_has_the_lock(isolated_storage):
+    tmp_path = isolated_storage.projects_dir
     import app.orchestration.tasks.assembly as assembly_module
 
     holder_lock = assembly_module._project_lock(tmp_path / "m4b")
@@ -603,7 +612,8 @@ def test_run_clears_the_waiting_frame_once_it_has_the_lock(tmp_path):
     assert "Waiting" not in frames[-1][0]
 
 
-def test_run_waiting_on_another_assembly_says_so(tmp_path):
+def test_run_waiting_on_another_assembly_says_so(isolated_storage):
+    tmp_path = isolated_storage.projects_dir
     import app.orchestration.tasks.assembly as assembly_module
 
     holder_lock = assembly_module._project_lock(tmp_path / "m4b")
@@ -687,7 +697,8 @@ def test_escape_ffmetadata_escapes_every_syntax_character():
     assert _escape_ffmetadata("a=b;c#d\\e\nf") == "a\\=b\\;c\\#d\\\\e\\\nf"
 
 
-def test_unexpected_assembly_exception_never_reaches_the_job_message(tmp_path, caplog):
+def test_unexpected_assembly_exception_never_reaches_the_job_message(isolated_storage, caplog):
+    tmp_path = isolated_storage.projects_dir
     import logging
     import re
 

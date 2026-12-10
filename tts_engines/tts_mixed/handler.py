@@ -3,30 +3,13 @@ import logging
 import time
 from pathlib import Path
 
+from studio_plugin_sdk.context import (
+    MAX_SEGMENT_DURATION_SECONDS,
+    _is_valid_segment_artifact,
+    _validated_wav_duration_seconds,
+)
+
 logger = logging.getLogger(__name__)
-
-# ---------------------------------------------------------------------------
-# PL-2: validated-artifact helpers moved to app.studio_plugin_sdk.context
-# (this module had the only one of three ``_group_needs_render`` originals
-# that used validated-artifact-metadata logic instead of raw file existence;
-# the SDK now owns that logic for xtts/voxtral/mixed alike). Re-exported here
-# under their original names — ``MAX_SEGMENT_DURATION_SECONDS``,
-# ``_is_valid_segment_artifact``, and ``_group_needs_render`` are imported
-# directly by name from ``tests/orchestration/test_correctness_invariants.py``.
-# ---------------------------------------------------------------------------
-
-try:
-    from studio_plugin_sdk.context import (  # alias registered by plugin_loader
-        MAX_SEGMENT_DURATION_SECONDS,
-        _is_valid_segment_artifact,
-        _validated_wav_duration_seconds,
-    )
-except ImportError:
-    from app.studio_plugin_sdk.context import (  # fallback for test/direct import
-        MAX_SEGMENT_DURATION_SECONDS,
-        _is_valid_segment_artifact,
-        _validated_wav_duration_seconds,
-    )
 
 __all_reexports__ = (
     "MAX_SEGMENT_DURATION_SECONDS",
@@ -39,19 +22,11 @@ _ctx_instance = None
 
 
 def _get_ctx():
-    """Return a StudioPluginContext singleton.
-
-    Delegates to the shared PL-1 factory (app.studio_plugin_sdk.get_plugin_ctx)
-    for the default (un-injected) case, and caches the result on the module
-    global so ``_ctx_instance`` stays observable for tests and ``set_ctx``
-    can still override it with a dispatcher-owned instance before dispatch.
-    """
+    """Reuse the injected context or lazily use the shared SDK context."""
     global _ctx_instance  # noqa: PLW0603
     if _ctx_instance is None:
-        import app.studio_plugin_sdk as _sdk  # noqa: PLC0415
-        import sys  # noqa: PLC0415
-        sys.modules.setdefault("studio_plugin_sdk", _sdk)
-        from app.studio_plugin_sdk import get_plugin_ctx  # noqa: PLC0415
+        from studio_plugin_sdk import get_plugin_ctx  # noqa: PLC0415
+
         _ctx_instance = get_plugin_ctx("mixed")
     return _ctx_instance
 
@@ -107,16 +82,6 @@ def stitch_segments(pdir, segment_paths, out_wav, on_output, cancel_check):
 def update_job(jid, **kwargs):
     from app.db.state import update_job as _update_job  # noqa: PLC0415
     return _update_job(jid, **kwargs)
-
-
-# Retained intentionally as a patchable guard target — NOT called by this
-# handler. Since W2, the orchestrator is the sole render-performance-sample
-# writer (INV-6); the mixed handler must never record its own sample. Tests
-# patch this symbol and assert it is never invoked, so that re-introducing a
-# handler-side metrics write is caught as a regression.
-def record_engine_sample(j, start, chars, perf, rendered_segment_count):
-    from app.jobs.worker_metrics import record_engine_sample as _record  # noqa: PLC0415
-    return _record(j, start, chars, perf, rendered_segment_count)
 
 
 # ---------------------------------------------------------------------------
@@ -224,7 +189,7 @@ def _get_engine_bridge_error():
     """Return EngineBridgeError class (module-level — patchable by tests).
 
     Returns ``app.engines.errors.EngineBridgeError`` which is the base class
-    for both the internal engine error AND ``app.studio_plugin_sdk.errors.BridgeError``,
+    for engine errors and ``studio_plugin_sdk.errors.BridgeError``,
     so a single ``except EngineBridgeError`` catches both.
     """
     from app.engines.errors import EngineBridgeError  # noqa: PLC0415

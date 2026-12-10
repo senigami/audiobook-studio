@@ -1,4 +1,6 @@
 import os
+
+import pytest
 from fastapi.testclient import TestClient
 from app.api.web import app
 from app.core.config import get_project_m4b_dir
@@ -64,41 +66,41 @@ def test_project_audiobook_history_prefers_title_for_download_filename(tmp_path,
     assert data[0]["filename"] == "The Lantern on Briar Hill_cc00ce37_2026-03-26_12-53-25.m4b"
     assert data[0]["download_filename"] == "The Lantern on Briar Hill.m4b"
 
-def test_delete_audiobook(tmp_path):
+@pytest.mark.parametrize("scoped", [True, False])
+def test_delete_audiobook(scoped):
     pid = create_project("Delete Test")
-    from app.core.config import get_project_m4b_dir
     m4b_dir = get_project_m4b_dir(pid)
     m4b_dir.mkdir(parents=True, exist_ok=True)
+    neighbor = get_project_m4b_dir(create_project("Neighbor"))
+    neighbor.mkdir(parents=True, exist_ok=True)
 
-    filename = "to_delete.m4b"
-    jpg_filename = "to_delete.jpg"
+    filename = f"to_delete_{pid}.m4b"
+    stem = filename.removesuffix(".m4b")
+    owned = [m4b_dir / name for name in (filename, stem + ".jpg", filename + ".description")]
+    unrelated = [m4b_dir / (stem + ".description"), m4b_dir / "sibling.m4b",
+                 neighbor / (filename + ".description"), neighbor / "outside.webp"]
+    if scoped:
+        unrelated.append(neighbor / filename)
+    for path in owned + unrelated:
+        path.write_text("test data")
+    linked_cover = m4b_dir / (stem + ".webp")
+    linked_cover.symlink_to(neighbor / "outside.webp")
 
-    m4b_path = m4b_dir / filename
-    jpg_path = m4b_dir / jpg_filename
-
-    m4b_path.write_text("m4b data")
-    jpg_path.write_text("jpg data")
-
-    assert m4b_path.exists()
-    assert jpg_path.exists()
-
-    response = client.delete(f"/api/audiobook/{filename}?project_id={pid}")
+    response = client.delete(f"/api/audiobook/{filename}", params={"project_id": pid} if scoped else {})
     assert response.status_code == 200
+    assert response.json() == {"status": "ok", "message": f"Deleted {filename}"}
+    assert all(not path.exists() for path in owned)
+    assert all(path.read_text() == "test data" for path in unrelated)
 
-    assert not m4b_path.exists()
-    assert not jpg_path.exists()
 
-
-def test_delete_audiobook_rejects_traversal(tmp_path):
+@pytest.mark.parametrize("scoped", [True, False])
+@pytest.mark.parametrize("filename", ["..%5Cescape.m4b", "..%2Fescape.m4b"])
+def test_delete_audiobook_rejects_traversal(scoped, filename):
     pid = create_project("Traversal Test")
-    from app.core.config import get_project_m4b_dir
-    m4b_dir = get_project_m4b_dir(pid)
-    m4b_dir.mkdir(parents=True, exist_ok=True)
-
-    outside = tmp_path / "escape.m4b"
-    outside.write_text("escape")
-
-    from app.api.routers.settings import delete_audiobook
-    response = delete_audiobook("../../escape.m4b", project_id=pid)
+    outside = get_project_m4b_dir(pid).parent / "escape.m4b"
+    outside.parent.mkdir(parents=True, exist_ok=True)
+    outside.write_text("outside")
+    response = client.delete(f"/api/audiobook/{filename}", params={"project_id": pid} if scoped else {})
     assert response.status_code == 403
-    assert outside.exists()
+    assert response.json() == {"status": "error", "message": "Invalid filename"}
+    assert outside.read_text() == "outside"

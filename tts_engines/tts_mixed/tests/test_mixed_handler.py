@@ -533,8 +533,7 @@ def test_handle_mixed_segment_job_forwards_progress_lines(clean_db, tmp_path):
          patch("tts_engines.tts_mixed.handler.get_speaker_wavs", return_value="ref.wav"), \
          patch("tts_engines.tts_mixed.handler.get_voice_profile_dir", return_value=tmp_path / "voice"), \
          patch("tts_engines.tts_mixed.handler.generate_via_bridge", side_effect=fake_generate_via_bridge), \
-         patch("tts_engines.tts_mixed.handler.update_job") as mock_update, \
-         patch("tts_engines.tts_mixed.handler.record_engine_sample") as mock_record:
+         patch("tts_engines.tts_mixed.handler.update_job") as mock_update:
         output_lines: list[str] = []
         result, _ = handle_mixed_job("mixed-segment-job", job, time.time(), output_lines.append, lambda: False)
 
@@ -550,7 +549,6 @@ def test_handle_mixed_segment_job_forwards_progress_lines(clean_db, tmp_path):
             continue
         assert "progress" not in call.kwargs
         assert "active_segment_progress" not in call.kwargs
-    assert mock_record.call_count == 0
     assert not any("synthesis_duration_seconds" in call.kwargs for call in mock_update.call_args_list)
 
 
@@ -652,12 +650,10 @@ def test_handle_mixed_job_does_not_persist_handler_synthesis_duration_seconds(cl
          patch("tts_engines.tts_mixed.handler.get_voice_profile_dir", return_value=tmp_path / "voice"), \
          patch("tts_engines.tts_mixed.handler.generate_via_bridge", side_effect=fake_generate_via_bridge), \
          patch("tts_engines.tts_mixed.handler.stitch_segments", side_effect=fake_stitch), \
-         patch("tts_engines.tts_mixed.handler.update_job") as mock_update_job, \
-         patch("tts_engines.tts_mixed.handler.record_engine_sample") as mock_record:
+         patch("tts_engines.tts_mixed.handler.update_job") as mock_update_job:
         result, err = handle_mixed_job("mixed-no-duration-job", job, time.time(), lambda _line: None, lambda: False)
 
     assert result == "done", f"handler returned {result!r} instead of 'done': {err}"
-    mock_record.assert_not_called()
 
     duration_updates = [
         call.kwargs.get("synthesis_duration_seconds")

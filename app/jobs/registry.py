@@ -4,7 +4,7 @@ import re
 import sys
 from typing import Callable, Dict, Any, Optional, TYPE_CHECKING
 
-from app.studio_plugin_sdk._import_utils import ensure_plugin_package_hierarchy as _ensure_plugin_package_hierarchy
+from studio_plugin_sdk._import_utils import ensure_plugin_package_hierarchy as _ensure_plugin_package_hierarchy
 
 if TYPE_CHECKING:
     from ..db.models import Job

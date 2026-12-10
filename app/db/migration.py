@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 from typing import Optional, Dict, Any
 
+from ..utils.pathing import secure_join_flat
 from .core import _db_lock, get_connection, init_db
 
 logger = logging.getLogger(__name__)
@@ -116,8 +117,7 @@ def migrate_state_json_to_db():
 
 def migrate_legacy_project_covers() -> int:
     """
-    Migration: Moves any shared global cover files into project-local storage
-    so assets are correctly partitioned in v2.
+    Copy shared v1 covers into project-local storage and repoint their DB links.
     """
     from ..core import config
 
@@ -133,17 +133,20 @@ def migrate_legacy_project_covers() -> int:
                 if not cover_image_path:
                     continue
 
-                shared_name = Path(cover_image_path.replace("/out/covers/", "")).name
-                if not shared_name:
+                shared_name = cover_image_path.removeprefix("/out/covers/")
+                try:
+                    shared_path = secure_join_flat(config.COVER_DIR, shared_name)
+                except ValueError:
                     continue
-
-                shared_path = config.COVER_DIR / shared_name
                 if not shared_path.is_file():
                     continue
 
-                project_cover_dir = config.get_project_cover_dir(project_id)
-                new_name = f"cover{shared_path.suffix.lower()}"
-                destination = project_cover_dir / new_name
+                new_name = f"cover{Path(shared_name).suffix.lower()}"
+                try:
+                    destination = secure_join_flat(config.get_project_cover_dir(project_id), new_name)
+                except ValueError:
+                    logger.warning("Migration cover destination escapes project %s", project_id)
+                    continue
                 new_virtual_path = f"/projects/{project_id}/cover/{new_name}"
                 candidates.append((project_id, shared_path, destination, new_virtual_path))
 
@@ -160,11 +163,10 @@ def migrate_legacy_project_covers() -> int:
         os.makedirs(destination.parent, exist_ok=True)
 
         try:
-            # Proof both sides
-            if storage.is_safe(shared_path) and storage.is_safe(destination):
-                if destination != shared_path:
-                    shutil.copy2(shared_path, destination)
-                migrated_updates.append((project_id, new_virtual_path))
+            # The source was resolved in the shared cover root, which is migration-only.
+            if destination != shared_path:
+                shutil.copy2(shared_path, destination)
+            migrated_updates.append((project_id, new_virtual_path))
         except Exception:
             logger.warning("Failed to migrate legacy shared cover %s for project %s", shared_path, project_id, exc_info=True)
 
