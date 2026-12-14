@@ -1,13 +1,13 @@
 # Voice Portrait Asset Prompt
 
-## Current style prompt (owner, 2026-12-08)
+## Current style prompt (owner, 2026-12-14)
 
-Use verbatim. Only the `Character:` line changes per voice; layout and spacing lines may be added only with the owner's approval. Voice Lab's "Copy icon prompt" button builds exactly this text (`frontend/src/pages/VoiceLab/iconPrompt.ts`).
+The single-portrait form of the owner's reusable sheet prompt: same style paragraphs, with the sheet-only parts (3x2 layout, magenta background, age and gender rows) replaced by one centred portrait on charcoal. Use verbatim. Only the `Character:` line changes per voice; layout and spacing lines may be added only with the owner's approval. Voice Lab's "Copy icon prompt" button builds exactly this text (`frontend/src/pages/VoiceLab/iconPrompt.ts`).
 
 ```text
-Create a square avatar portrait in a sophisticated, semi-realistic, faceted vector illustration style. Combine realistic anatomical proportions with stylized geometric planes of color that follow the natural contours of the face. Render facial features using layered, clearly defined tonal shapes, angular shadows, and selective soft blending rather than heavy outlines or photorealistic textures.
+Create a square avatar portrait in a sophisticated, semi-realistic, vector illustration style. Combine realistic anatomical proportions with stylized geometric planes of color that follow the natural contours of the face. Render facial features using layered, clearly defined tonal shapes, angular shadows, and selective soft blending rather than heavy outlines or photorealistic textures.
 
-Use smooth, matte surfaces with minimal texture, refined facial details, and sculpted hair rendered in flowing sections with selective individual strands. Maintain a muted, sophisticated color palette with warm highlights, rich shadows, and controlled contrast. Illuminate the subject with soft, directional studio lighting from the upper left.
+Use smooth, matte surfaces with minimal texture and refined facial details. Maintain a muted, sophisticated color palette with warm highlights, rich shadows, and controlled contrast. Illuminate the subject with soft, directional studio lighting from the upper left. Use narrow highlights and deep local shadows to make these details readable at avatar size.
 
 Position the character directly facing the viewer at eye level in a centered, symmetrical head-and-shoulders composition. Leave a small amount of space above the head, with the shoulders extending beyond the lower side edges of the frame. Use a neutral charcoal-gray background with a subtle gradient and gentle vignette.
 
