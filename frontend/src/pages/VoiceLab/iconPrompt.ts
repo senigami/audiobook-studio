@@ -7,11 +7,10 @@
  * Built from voice attributes + description so uniform icons can be created
  * across the catalog. No API call is made — clipboard-only (R-F).
  *
- * Framing is square 1:1 head-and-shoulders (2026-07-17, owner request): the
- * archetype appearance_descriptions are portrait-framed to match, and manual
- * attribute selections (class/age/gender/tone/timbre) are translated into
- * visual descriptors via iconPromptFragments instead of bare keywords — on
- * BOTH the archetype-match and composed paths.
+ * The prompt is the owner's avatar style prompt, verbatim; only the
+ * `Character:` line varies. Manual attribute selections (class/age/gender/
+ * tone/timbre) are translated into visual descriptors via iconPromptFragments
+ * instead of bare keywords, on BOTH the archetype-match and composed paths.
  *
  * Spec reference: design-docs/specs/voice-bundles.md §11.1 "Copy icon prompt (doc 04 C6)"
  * and design-docs/plans/final_release/04_voice_metadata_and_tagging.md item C6.
@@ -22,9 +21,20 @@ import { findMatchingArchetype } from '@/pages/Voices/components/metadata/record
 import { visualFragmentsForAttributes } from '@/pages/VoiceLab/iconPromptFragments';
 import { composeImageDescription } from '@/pages/VoiceLab/imagePromptComposer';
 
-/** Shared square-portrait framing (prefix) and constraints (suffix). */
-const FRAME_PREFIX = 'Square 1:1 head-and-shoulders portrait, flat illustration, uniform style';
-const FRAME_SUFFIX = 'Centered, neutral background, no text.';
+/** The owner's avatar style prompt (2026-12-08). Keep verbatim: only the Character line changes. */
+const STYLE_PROMPT = [
+    'Create a square avatar portrait in a sophisticated, semi-realistic, faceted vector illustration style. Combine realistic anatomical proportions with stylized geometric planes of color that follow the natural contours of the face. Render facial features using layered, clearly defined tonal shapes, angular shadows, and selective soft blending rather than heavy outlines or photorealistic textures.',
+    'Use smooth, matte surfaces with minimal texture, refined facial details, and sculpted hair rendered in flowing sections with selective individual strands. Maintain a muted, sophisticated color palette with warm highlights, rich shadows, and controlled contrast. Illuminate the subject with soft, directional studio lighting from the upper left.',
+    'Position the character directly facing the viewer at eye level in a centered, symmetrical head-and-shoulders composition. Leave a small amount of space above the head, with the shoulders extending beyond the lower side edges of the frame. Use a neutral charcoal-gray background with a subtle gradient and gentle vignette.',
+    'The finished illustration should resemble polished editorial vector portraiture, balancing anatomical realism with deliberate geometric stylization. Avoid photorealism, excessive surface texture, painterly brushstrokes, heavy outlines, exaggerated cartoon proportions, and 3D-rendered appearances.',
+].join('\n\n');
+const STYLE_SUFFIX = 'No text, borders, logos, or decorative background elements.';
+/** Shown when there is no voice at all, for the user to fill in. */
+export const CHARACTER_PLACEHOLDER = '[CHARACTER_DESCRIPTION]';
+
+function withCharacter(character: string): string {
+    return `${STYLE_PROMPT}\n\nCharacter: ${character}\n\n${STYLE_SUFFIX}`;
+}
 
 /** Attribute keys rendered as visual fragments — excluded from the keyword tail. */
 const VISUAL_KEYS = new Set<string>(['class', 'gender', 'age', 'tone', 'timbre']);
@@ -33,12 +43,12 @@ const VISUAL_KEYS = new Set<string>(['class', 'gender', 'age', 'tone', 'timbre']
 const CORE_KEYWORD_KEYS: Array<keyof VoiceAttributes> = ['accent', 'pace'];
 
 /**
- * Build a uniform square-portrait image-generation prompt from VoiceMetadata.
+ * Build the avatar image-generation prompt from VoiceMetadata.
  * Only fields present on the object are included — taxonomy-agnostic,
  * same dynamic-walk approach as voicePillsFromMetadata.
  */
 export function buildIconPrompt(meta: VoiceMetadata | null | undefined): string {
-    if (!meta) return `${FRAME_PREFIX}. ${FRAME_SUFFIX}`;
+    if (!meta) return withCharacter(CHARACTER_PLACEHOLDER);
 
     const attrs = meta.attributes ?? {};
 
@@ -80,7 +90,7 @@ export function buildIconPrompt(meta: VoiceMetadata | null | undefined): string 
         });
         const extras = [subject, ...details].filter(Boolean).join('; ');
         const extraSentence = extras ? ` Also: ${extras}.` : '';
-        return `${FRAME_PREFIX}: ${archetype.appearance_description}${extraSentence}${tailSentence} ${FRAME_SUFFIX}`;
+        return withCharacter(`${archetype.appearance_description}${extraSentence}${tailSentence}`);
     }
 
     // Composed path (mad-lib upgrade, 2026-07-17): manual attributes rendered
@@ -96,12 +106,12 @@ export function buildIconPrompt(meta: VoiceMetadata | null | undefined): string 
 
     if (!visual && !tail) {
         // Untagged / name-only fallback
-        return `${FRAME_PREFIX} of "${meta.name}". ${FRAME_SUFFIX}`;
+        return withCharacter(`"${meta.name}"`);
     }
 
     const body = [visual, tail].filter(Boolean).join('. Additional detail: ');
     if (!visual) {
-        return `${FRAME_PREFIX}: ${tail}. ${FRAME_SUFFIX}`;
+        return withCharacter(`${tail}.`);
     }
-    return `${FRAME_PREFIX}: ${body}. ${FRAME_SUFFIX}`;
+    return withCharacter(`${body}.`);
 }

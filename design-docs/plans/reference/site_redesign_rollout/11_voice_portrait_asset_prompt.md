@@ -1,5 +1,27 @@
 # Voice Portrait Asset Prompt
 
+## Current style prompt (owner, 2026-12-08)
+
+Use verbatim. Only the `Character:` line changes per voice; layout and spacing lines may be added only with the owner's approval. Voice Lab's "Copy icon prompt" button builds exactly this text (`frontend/src/pages/VoiceLab/iconPrompt.ts`).
+
+```text
+Create a square avatar portrait in a sophisticated, semi-realistic, faceted vector illustration style. Combine realistic anatomical proportions with stylized geometric planes of color that follow the natural contours of the face. Render facial features using layered, clearly defined tonal shapes, angular shadows, and selective soft blending rather than heavy outlines or photorealistic textures.
+
+Use smooth, matte surfaces with minimal texture, refined facial details, and sculpted hair rendered in flowing sections with selective individual strands. Maintain a muted, sophisticated color palette with warm highlights, rich shadows, and controlled contrast. Illuminate the subject with soft, directional studio lighting from the upper left.
+
+Position the character directly facing the viewer at eye level in a centered, symmetrical head-and-shoulders composition. Leave a small amount of space above the head, with the shoulders extending beyond the lower side edges of the frame. Use a neutral charcoal-gray background with a subtle gradient and gentle vignette.
+
+The finished illustration should resemble polished editorial vector portraiture, balancing anatomical realism with deliberate geometric stylization. Avoid photorealism, excessive surface texture, painterly brushstrokes, heavy outlines, exaggerated cartoon proportions, and 3D-rendered appearances.
+
+Character: [CHARACTER_DESCRIPTION]
+
+No text, borders, logos, or decorative background elements.
+```
+
+Owner's example: Character "green orc with battle scars".
+
+The recipe below is the earlier one and is superseded by the prompt above.
+
 ## Purpose
 
 Reusable prompt recipe for voice profile artwork used in the Studio voice library, Voice Lab, shareable voice bundles, and Hugging Face profile/discovery surfaces.

@@ -2,7 +2,7 @@
  * iconPrompt.test.ts — R5-T7 (+ square-portrait reframe, 2026-07-17)
  *
  * Tests:
- * - Square 1:1 head-and-shoulders framing on every path (no "circular")
+ * - The owner's style prompt on every path, with the subject on the Character line
  * - Manual attributes render as VISUAL descriptors (iconPromptFragments), not bare keywords
  * - Non-fragment attributes (accent/pace/…) + tags/description still included as keywords
  * - Untagged / no attributes → name-only fallback
@@ -10,11 +10,19 @@
  *   manual-attribute visual detail that differs from the archetype
  */
 import { describe, it, expect } from 'vitest';
-import { buildIconPrompt } from '@/pages/VoiceLab/iconPrompt';
+import { buildIconPrompt, CHARACTER_PLACEHOLDER } from '@/pages/VoiceLab/iconPrompt';
 import { TONE_VISUALS, TIMBRE_VISUALS, CLASS_VISUALS } from '@/pages/VoiceLab/iconPromptFragments';
 import type { VoiceMetadata } from '@/types';
 
-const SQUARE_FRAME = 'Square 1:1 head-and-shoulders portrait';
+const STYLE_OPENING = 'Create a square avatar portrait in a sophisticated, semi-realistic, faceted vector illustration style.';
+const STYLE_SUFFIX = 'No text, borders, logos, or decorative background elements.';
+
+/** The text on the prompt's Character line. */
+function characterLine(prompt: string): string {
+    const match = prompt.match(/\nCharacter: (.*)\n/);
+    if (!match) throw new Error('no Character line');
+    return match[1];
+}
 
 const fullMeta: VoiceMetadata = {
     id: 'abc',
@@ -33,7 +41,7 @@ const fullMeta: VoiceMetadata = {
 };
 
 describe('buildIconPrompt — framing', () => {
-    it('uses square head-and-shoulders framing on every path, never circular', () => {
+    it('uses the style prompt with one Character line on every path', () => {
         const inputs: Array<VoiceMetadata | null> = [
             null,
             { id: '2', name: 'My Voice', is_untagged: true },
@@ -42,18 +50,32 @@ describe('buildIconPrompt — framing', () => {
         ];
         for (const meta of inputs) {
             const prompt = buildIconPrompt(meta);
-            expect(prompt).toContain(SQUARE_FRAME);
-            expect(prompt).not.toMatch(/circular/i);
-            expect(prompt).toContain('no text');
+            expect(prompt.startsWith(STYLE_OPENING)).toBe(true);
+            expect(prompt).toContain('studio lighting from the upper left');
+            expect(prompt).toContain('neutral charcoal-gray background');
+            expect(prompt.endsWith(STYLE_SUFFIX)).toBe(true);
+            expect(prompt.match(/^Character: /gm)).toHaveLength(1);
+            expect(prompt).not.toMatch(/circular|flat illustration/i);
         }
     });
 });
 
 describe('buildIconPrompt — fallbacks', () => {
-    it('falls back to a generic square-portrait prompt for null input', () => {
+    it('leaves a placeholder Character line for null input', () => {
         const prompt = buildIconPrompt(null);
-        expect(prompt).toContain(SQUARE_FRAME);
+        expect(characterLine(prompt)).toBe(CHARACTER_PLACEHOLDER);
         expect(prompt).not.toContain('undefined');
+    });
+
+    it('puts the quoted voice name on the Character line for an untagged voice', () => {
+        const prompt = buildIconPrompt({ id: '2', name: 'My Voice', is_untagged: true });
+        expect(characterLine(prompt)).toBe('"My Voice"');
+    });
+
+    it('puts the composed description and keyword tail on the Character line', () => {
+        const line = characterLine(buildIconPrompt(fullMeta));
+        expect(line).toContain('Warm literary narrator.');
+        expect(line).toContain('british-rp');
     });
 });
 
