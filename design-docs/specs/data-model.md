@@ -1,7 +1,7 @@
 # Data Model
 
 ```
-spec_version: 1.22.0
+spec_version: 1.22.1
 status: active
 updated: 2026-12-09
 sources:
@@ -30,6 +30,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.22.1  | 2026-12-14 | `lan_binding_enabled` row corrected: it does not change the bind; it lets other machines make writes (see `security.md` LAN Binding Protection). Settable through `POST /api/settings` and the Settings LAN Access switch (#382). |
 | 1.22.0  | 2026-12-08 | **`tts_parallel_cap` can be cleared (#289).** The `tts_parallel_cap` row now says a `null` in `POST /api/settings` removes the stored number, returning to automatic (`queue-jobs.md` §7.3d). |
 | 1.21.0  | 2026-12-09 | **v1 project layout migration and state.json import (#357).** `run_project_layout_migration()` (`app/core/boot.py`) runs in the startup handler after the schema migrations and before task recovery, so the server accepts requests once it finishes. It logs how many projects need work before it starts and how many finished. A project is pending, and migrated, only when its `project.json` is readable and below version 2, or when it has no manifest and the legacy `audio/` or `text/` folders exist; a project with neither is neither counted nor warned about; an unreadable manifest is left byte for byte and the project is skipped with a warning. A failure in one project is logged and does not stop the others, and migrated projects are skipped on later boots. Files move from the flat `audio/` and `text/` folders into `chapters/<id>/`: within one device by hard link then unlink (refuses to overwrite, so an interrupted run leaves two names for one file and a re-run finishes it); across devices by a copy to a uniquely named temp file that is compared with the source and renamed into place before the source is removed. A destination that already holds different data keeps the source in place. The old `audio/` and `text/` folders are removed only when empty, and any files left in them are named in one warning per project (first 20). A moved chapter audio file updates `chapters.audio_file_path` (v1 stored `<chapter_id>.wav`; the row becomes `chapter.wav` and stays `done`). Segment rows are read raw and relinked only when they still name a legacy file (`chunk_<segment_id>.wav`, or `seg_<segment_id>.wav` from v1.3 to v1.7), so an invalidated segment stays unprocessed. `migrate_state_json_to_db` finds the state file through `get_state_file()`, keeps v1's `xtts_cps` speed calibration (written as the engine's cps setting before the old blob is dropped), imports any legacy render history without duplicating samples already present, and rewrites the cleaned state under the state lock so jobs committed meanwhile are kept. |
 | 1.20.0  | 2026-10-03 | **`tts_parallel_cap` is unset by default (#285).** The store no longer seeds it; unset means automatic, `min(2, safe max)` resolved at read time and never written (precedence settings, then `TTS_PARALLEL_CAP`, then automatic), and an unreadable stored value counts as unset. The `tts_parallel_cap` and `tts_engine_caps` rows now say a raise is refused only above the hard limit (`queue-jobs.md` §7.3d) and that between the safe maximum and the hard limit it saves. |
@@ -129,7 +130,7 @@ Each key is a job UUID. Values conform to:
 | `tts_api_enabled` | bool | `false` | Enables the external `/api/v1/tts` sub-app |
 | `tts_api_key` | string | `""` | Empty = open access (local-only) |
 | `tts_api_rate_limit` | integer | `10` | Requests per window |
-| `lan_binding_enabled` | bool | `false` | Binds to LAN interface |
+| `lan_binding_enabled` | bool | `false` | Other machines may make writes (the bind never changes); set from this machine only |
 | `api_priority_mode` | string | `"studio_first"` | `studio_first` \| `equal` \| `api_first` |
 | `is_paused` | bool | `false` | Pauses the task queue |
 | `default_speaker_profile` | string | `""` | Default voice profile name |
