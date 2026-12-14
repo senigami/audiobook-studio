@@ -27,6 +27,7 @@ export default defineConfig({
     },
   ],
   build: {
+    license: { fileName: 'THIRD-PARTY-LICENSES.txt' },
     rollupOptions: {
       output: {
         manualChunks: {

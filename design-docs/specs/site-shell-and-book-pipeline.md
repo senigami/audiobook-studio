@@ -1,10 +1,10 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.10.3
+spec_version: 1.10.4
 status: active
 created: 2026-06-13
-updated: 2026-12-09
+updated: 2026-12-14
 sources:
   - frontend/src/app/App.tsx
   - frontend/src/app/layout/AppShell.tsx
@@ -39,6 +39,7 @@ sources:
 | 1.10.1  | 2026-12-09 | Section 3.4 extended to saves, delayed segment refreshes and same-chapter loads that straddle a save; Cast prev/next keeps the query string with `chapter` set to the new chapter. |
 | 1.10.2  | 2026-12-09 | Section 3.4: in-flight work is matched to a chapter visit (counter bumped on every chapter change), not a chapter id; a same-chapter load overtaken by a save is run again once. |
 | 1.10.3  | 2026-12-09 | Section 3.4: the visit is bound to each function when it is created for a render, so a load, save or other write kept from an earlier visit changes nothing; the delayed queue sync is cancelled on a chapter change. |
+| 1.10.4  | 2026-12-14 | Section 2.6: Settings > About also carries a static Credits card (publisher, Apache License link, engine-terms note with an Open Engines link, Studio Narrator credit with a Copy Credit button). It renders while the About data is loading or failed, calls no API, and is not on any main screen. About tab description now mentions credits and licenses. |
 
 ---
 
@@ -116,7 +117,7 @@ Engines and the API/Integrations surfaces were RE-HOMED out of Settings into top
 - **Integrations** → `/integrations`. The former Settings "API" tab content — the external `/api/v1/tts` gateway surface (guide cards, security note, endpoint sections, Swagger link, request-count chip). Ships docs-first with honest "coming" labels for unbuilt config (north-star Q5).
 - **Settings stays thin** with three areas:
   - **General**: theme/appearance, stability mode, default engine/voice, dev-mode toggle.
-  - **About**: version, runtime diagnostics + restarts, production tally (with reset), plugins list.
+  - **About**: version, runtime diagnostics + restarts, production tally (with reset), plugins list, credits and licenses (static card).
   - **Developer** (only when developer mode is on): dev links (progress test, event stream).
 
 Legacy Settings deep links MUST keep working by redirecting (current behavior, R5-T13): `/settings/engines` → `/engines` and `/settings/api` → `/integrations`. Redirect, never 404.

@@ -1577,14 +1577,14 @@ page("contributing/security",
 page("contributing/license",
   "License",
   "How the project is licensed.",
-  "Audiobook Studio is open source under a permissive license; engines and models carry their own terms.",
+  "Audiobook Studio is open source under the Apache License 2.0 from version 2.0; engines, models, and voices carry their own terms.",
   glance([
-    "MIT-licensed project code.",
-    "Third-party and engine licenses apply separately."]),
+    "Apache-2.0 project code (2.0).",
+    "Third-party, engine, and voice licenses apply separately."]),
   h2("Project license"),
-  p("<strong>The project code is MIT-licensed.</strong>"),
+  p("<strong>The project code is licensed under the Apache License 2.0</strong>."),
   h2("Third-party &amp; engines"),
-  p("<strong>Engines, models, and voices carry their own licenses.</strong> When you install an engine or import a voice, its license applies — Studio surfaces those terms but doesn't override them."))
+  p("<strong>Engines, models, and voices carry their own licenses.</strong> When you install an engine or import a voice, its license applies, and Studio does not override it. Some engine models, including XTTS, allow non-commercial use only."))
 
 # ---- render: emit unstyled content JSON; the SPA shell + CSS own all design ----
 def resolve(section, target):

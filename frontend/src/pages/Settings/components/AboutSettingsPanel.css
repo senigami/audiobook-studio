@@ -15,3 +15,10 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Loading state: spinner plus the static Credits card, so credits never wait on the backend. */
+.about-panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}

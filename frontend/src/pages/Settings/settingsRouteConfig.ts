@@ -29,7 +29,7 @@ export const SETTINGS_TABS: SettingsTab[] = [
     id: 'about',
     label: 'About',
     path: '/settings/about',
-    description: 'Studio version, runtime health, and system information.',
+    description: 'Studio version, runtime health, credits, and licenses.',
     icon: BadgeInfo,
   },
   {

@@ -1,0 +1,89 @@
+.credits-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--surface-light);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.credits-card__heading {
+  margin: 0;
+  font-size: var(--type-callout);
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.credits-card__row,
+.credits-card__text {
+  margin: 0;
+  font-size: var(--type-callout);
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.credits-card__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-5);
+  color: var(--action-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.credits-card__credit {
+  margin: var(--space-2) 0;
+  font-size: var(--type-callout);
+  color: var(--text-secondary);
+  user-select: text;
+}
+
+.credits-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.credits-card__copy {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  font-size: var(--type-callout);
+  cursor: pointer;
+}
+
+.credits-card__error {
+  margin: var(--space-2) 0 0;
+  font-size: var(--type-caption);
+  color: var(--error);
+}
+
+.credits-card__logo-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-3);
+  min-height: 44px;
+}
+
+.credits-card__colophon {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.credits-card__logo {
+  display: block;
+  height: auto;
+}
+
+[data-theme="dark"] .credits-card__logo {
+  filter: invert(1);
+}

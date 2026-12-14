@@ -3,7 +3,7 @@
 **Local-first audiobook production with AI voice cloning. Runs on your machine. No subscription. No per-word bill.**
 
 [![Build Status](https://github.com/senigami/audiobook-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/senigami/audiobook-studio/actions)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18-green.svg)](https://nodejs.org/)
 
@@ -370,9 +370,23 @@ npm -C frontend run lint -- --ext .tsx,.ts
 npm -C frontend run build
 ```
 
+## Credits
+
+Audiobook Studio is made by Steven L. Dunn and published by [Bright Oddity Press](https://brightodditypress.com/).
+
+The Studio Narrator voice files released with Audiobook Studio 2.0 are Steven's own voice. They are free for non-commercial use, as long as you credit them like this:
+
+> AI voice: Studio Narrator, created from the voice of Steven L. Dunn
+
+The full terms are in [`licenses/STUDIO-VOICE-LICENSE.md`](licenses/STUDIO-VOICE-LICENSE.md). For commercial use, [contact Bright Oddity Press](https://brightodditypress.com/contact). The voice is made to run on the XTTS engine, and the XTTS model is itself licensed for non-commercial use only, so audio made with it cannot be sold whatever the voice license says.
+
+The other sample voices in the demo pack came from a free source whose terms are still being checked, so please don't use them commercially for now.
+
+Voice engines (XTTS, Voxtral and the rest) and their models each have their own licenses, separate from Studio's. Check an engine's terms before you sell audio made with it.
+
 ## License
 
-Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more information.
+Audiobook Studio is licensed under the [Apache License 2.0](LICENSE.txt). That license covers everything in this repository except the logo files listed in [`TRADEMARKS.md`](TRADEMARKS.md), the voice files that come with the Studio Voice Licence, and the third-party components, voices and assets listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). See [`NOTICE.txt`](NOTICE.txt) for attribution.
 
 ---
 

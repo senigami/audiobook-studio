@@ -333,3 +333,20 @@
   color: var(--error);
 }
 
+
+/* ExternalLink primitive (components/ui/ExternalLink.tsx): an underlined inline
+   link so it is not distinguished by color alone (WCAG 1.4.1); min-height keeps
+   the target at least 24px tall (WCAG 2.5.8). No outline rule on purpose. */
+.external-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--space-5);
+  color: var(--action-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.external-link__icon {
+  flex-shrink: 0;
+}
