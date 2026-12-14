@@ -149,3 +149,25 @@ def test_lan_client_cannot_turn_lan_access_on(lan_client):
     assert resp.status_code == 403
     from app.db.state import get_settings
     assert get_settings()["lan_binding_enabled"] is False
+
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_lan_client_cannot_change_lan_access_even_when_on(lan_client, value):
+    update_settings({"lan_binding_enabled": True})
+    resp = lan_client.post("/api/settings", json={"lan_binding_enabled": value})
+    assert resp.status_code == 403
+    from app.db.state import get_settings
+    assert get_settings()["lan_binding_enabled"] is True
+
+
+def test_lan_client_can_change_other_settings_when_on(lan_client):
+    update_settings({"lan_binding_enabled": True, "safe_mode": False})
+    resp = lan_client.post("/api/settings", json={"safe_mode": True})
+    assert resp.status_code == 200
+
+
+def test_dual_stack_local_client_is_loopback():
+    from app.core.request_origin import is_loopback_client
+    assert is_loopback_client("::ffff:127.0.0.1")
+    assert not is_loopback_client("::ffff:192.168.1.50")

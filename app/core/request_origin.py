@@ -92,3 +92,13 @@ def cross_site_write(method: str, origin: Optional[str], sec_fetch_site: str, ho
     if fetch_site == "same-origin":
         return False  # browser-set; covers a proxy that rewrites Host
     return origin is not None and not origin_matches_host(origin, host_header)
+
+
+# "testclient" is Starlette's TestClient address. ::ffff:127.0.0.1 is how a
+# dual-stack bind reports a local IPv4 connection.
+_LOOPBACK_CLIENTS = frozenset({"127.0.0.1", "localhost", "::1", "::ffff:127.0.0.1", "testclient"})
+
+
+def is_loopback_client(host: str) -> bool:
+    """True when the request came from the machine running Studio."""
+    return host in _LOOPBACK_CLIENTS

@@ -8,6 +8,7 @@ import logging
 from pathlib import Path
 from typing import Optional, List, Any
 from fastapi import APIRouter, Form, UploadFile, File, Request, Depends, HTTPException
+from ...core.request_origin import is_loopback_client
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, FileResponse
 from ...core import config
@@ -247,8 +248,7 @@ def api_home(
 _HOSTNAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$")
 
 
-# Settings that are plain on/off switches. lan_binding_enabled can only be
-# changed from this machine: the LAN gate refuses settings writes from others.
+# Settings that are plain on/off switches.
 _BOOL_SETTINGS = ("safe_mode", "lan_binding_enabled")
 
 
@@ -364,6 +364,16 @@ async def save_settings(
     if "safe_mode" not in updates and safe_mode is not None:
         val = to_bool(safe_mode)
         if val is not None: updates["safe_mode"] = val
+
+    # The LAN gate lets other devices write once LAN access is on, so this
+    # check is what keeps the switch itself on the machine running Studio.
+    if "lan_binding_enabled" in updates:
+        client_host = request.client.host if request.client else "127.0.0.1"
+        if not is_loopback_client(client_host):
+            raise HTTPException(
+                status_code=403,
+                detail="LAN access can only be changed on the computer running Studio.",
+            )
 
     # Outside the JSON parse block above on purpose: its broad `except Exception`
     # would swallow a failure here and save anyway.

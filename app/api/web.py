@@ -11,7 +11,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request, Depends, H
 from fastapi.responses import HTMLResponse, JSONResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from ..core.request_origin import cross_site_write, host_allowed, refused_host_page, request_hostname
+from ..core.request_origin import cross_site_write, host_allowed, is_loopback_client, refused_host_page, request_hostname
 from ..core.config import (
     VOICES_DIR, PROJECTS_DIR, TRANSIENT_DIR,
     FRONTEND_DIST, get_project_cover_dir, get_project_m4b_dir,
@@ -504,10 +504,6 @@ def shutdown_event():
 _MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 
-def _is_loopback_client(host: str) -> bool:
-    return host in ("127.0.0.1", "localhost", "::1", "testclient")
-
-
 @app.middleware("http")
 async def lan_protection_middleware(request: Request, call_next):
     """Enforce 'local_only' vs 'lan' binding controls at the application level.
@@ -529,7 +525,7 @@ async def lan_protection_middleware(request: Request, call_next):
         settings = get_settings()
         if not settings.get("lan_binding_enabled"):
             client_host = request.client.host if request.client else "127.0.0.1"
-            if not _is_loopback_client(client_host):
+            if not is_loopback_client(client_host):
                 return JSONResponse(
                     status_code=403,
                     content={

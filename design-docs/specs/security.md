@@ -3,7 +3,7 @@
 ```
 spec_version: 1.6.0
 status: active
-updated: 2026-12-09
+updated: 2026-12-14
 sources:
   - app/utils/pathing.py
   - app/core/security.py
@@ -31,7 +31,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
-| 1.6.0   | 2026-12-14 | **LAN Binding Protection (#382):** every mutating request (POST, PUT, PATCH, DELETE) from a non-loopback client is now refused (403) unless `lan_binding_enabled`, in place of the `_LAN_GATED_MGMT_PREFIXES` list, which is removed. Gating by method means a new write route can never be missed. Reads stay reachable from the LAN. Owner decision 2026-12-09, follow-up to #367. `lan_binding_enabled` is now settable through `POST /api/settings` (JSON or form) and a LAN Access switch in Settings > General > Network; the gate itself refuses that write from another machine, so only the machine running Studio can turn it on. |
+| 1.6.0   | 2026-12-14 | **LAN Binding Protection (#382):** every mutating request (POST, PUT, PATCH, DELETE) from a non-loopback client is now refused (403) unless `lan_binding_enabled`, in place of the `_LAN_GATED_MGMT_PREFIXES` list, which is removed. Gating by method means a new write route can never be missed. Reads stay reachable from the LAN. Owner decision 2026-12-09, follow-up to #367. `lan_binding_enabled` is now settable through `POST /api/settings` (JSON or form) and a LAN Access switch in Settings > General > Network; the gate itself refuses that write from another machine, and `save_settings` refuses any change to it from a non-loopback client (403) even while it is on, so only the machine running Studio can change it. The loopback test (`is_loopback_client`) moved to `app/core/request_origin.py` and now also accepts `::ffff:127.0.0.1` (a dual-stack bind). |
 | 1.5.3   | 2026-12-09 | **Production-equivalent root confinement and path preflight rules:** removed the `APP_TEST_MODE`/`PYTEST_CURRENT_TEST` system-temp exemption from `StorageManager.is_safe()` so tests use explicit fixture roots with the same confinement rules as production; plugin ZIP preview and direct import reject Windows-qualified member names (drive letters, backslashes, NUL bytes) before staging writes and boot sweeps orphaned `.import_<32 hex>` directories; saved-backup routes share a flat-name preflight rejecting non-basename inputs with 400; audiobook delete shares filename validation across scoped and unscoped modes and deletes only the exact M4B and owned sidecars. |
 | 1.5.2   | 2026-12-08 | **Job failure messages (#278):** a job or task failure message (`TaskResult.message` and anything built from it: progress, queue and websocket fields) never carries an exception class name, exception text, URL or path. Every such message in `app/orchestration` is built by one helper, `failure_message` (`app/orchestration/failure_message.py`): when the exception or anything in its `__cause__`/`__context__` chain carries `error_code` and `correlation_id` (a TTS Server failure), the message is the server's fixed message plus `(code, ref <id>)`; otherwise a fixed generic sentence plus `(ref <id>)` with a fresh 12-hex id. Engine id, task kind and handler name (enumerated values) may follow in brackets. The exception class, text and traceback are logged once under the same id. `TtsServerResponseError` gains `server_message` (the server's fixed message). Status and `retriable` behaviour are unchanged. |
 | 1.5.1   | 2026-12-08 | **S20 (TTS Server validation, missing-sample and 503 details, #278):** the two `422 "Request validation failed: {msg}"` responses (`/synthesize`, `/preview`) echoed the engine's validation message, which for a deleted voice sample embeds the absolute sample path. They now return `detail: {code, message, correlation_id}` with `code` `voice_sample_missing` (a `voice_ref` was sent and is not a file on the server) or `request_validation_failed`, and a fixed message per code; the engine's text is logged once under the same id. The app-side containment failure in `ApiSynthesisTask` (job message) now carries a fixed sentence plus `(ref <id>)`, with the path logged under that id. The 503 engine-status details (`not ready (status: ...)`, `failed verification`, `has not passed verification`) were reviewed and stay fixed strings: they interpolate only the loaded plugin's engine id and an enumerated status, never `verification_error` (logged only). The `output_rejected` 422 body still carries the engine's QA `reason` (an owner decision, see the issue). `TtsClient` already reads `error_code` and `correlation_id` from a dict `detail`. The Status Payload Rule is unchanged. |
@@ -388,9 +388,9 @@ Every mutating request (POST/PUT/PATCH/DELETE), on any route, needs the operator
 
 - MUST check `lan_binding_enabled` at request time (not cached at startup).
 - MUST gate the external TTS gateway sub-app (all methods) and every mutating request; MUST NOT gate read (GET) traffic (so a LAN operator can still browse).
-- Loopback clients (`127.0.0.1`, `localhost`, `::1`, `testclient`) are never gated.
+- Loopback clients (`127.0.0.1`, `localhost`, `::1`, `::ffff:127.0.0.1`, `testclient`; `is_loopback_client` in `app/core/request_origin.py`) are never gated.
 - Default MUST be `False` (closed by default; user opts in to LAN exposure).
-- `lan_binding_enabled` MUST stay changeable only from a loopback client; `POST /api/settings` is itself a gated write.
+- `lan_binding_enabled` MUST stay changeable only from a loopback client: `POST /api/settings` refuses the key from any other client with 403, whatever its current value.
 
 ---
 
