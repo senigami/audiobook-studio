@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="2028" viewBox="0 0 960 2028" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<rect x="0" y="0" width="960" height="2028" fill="#ffffff" />
+<text x="24" y="40" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a">Wave 3 K: tests and CI</text>
+<text x="24" y="62" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#475569">classifier: release-k  ·  6 groups, 16 steps</text>
+<rect x="24" y="80" width="912" height="619" rx="8" ry="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+<text x="38" y="102" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1e293b">Group 1  kind=workers  depth=script</text>
+<rect x="38" y="112" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="135" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">s78</text>
+<rect x="854" y="121" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="134" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="152" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Re-check #78: Playwright e2e for voice persistence and the remaining core workflows</text>
+<text x="48" y="168" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: confirmed open with file:line, or recorded as fixed with the commit</text>
+<rect x="38" y="195" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="218" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">s213</text>
+<rect x="854" y="204" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="217" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="235" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Re-check #213: testing-library lint rule and the R4 extension</text>
+<text x="48" y="251" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: confirmed open with file:line, or recorded as fixed with the commit</text>
+<rect x="38" y="278" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="301" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">s368</text>
+<rect x="854" y="287" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="300" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="318" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Re-check #368: tests use fixed /tmp DB paths</text>
+<text x="48" y="334" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: confirmed open with file:line, or recorded as fixed with the commit</text>
+<rect x="38" y="361" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="384" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">s372</text>
+<rect x="854" y="370" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="383" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="401" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Re-check #372: flaky invalid-cap test</text>
+<text x="48" y="417" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: confirmed open with file:line, or recorded as fixed with the commit</text>
+<rect x="38" y="444" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="467" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">s192</text>
+<rect x="854" y="453" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="466" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="484" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Re-check #192: A1 (about 40 prunes), A4 to A9 testability sweeps, A10 ArchetypeQuickPick.tsx:242</text>
+<text x="48" y="500" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: confirmed open with file:line, or recorded as fixed with the commit</text>
+<rect x="38" y="527" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="550" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">ci-gaps</text>
+<rect x="854" y="536" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="549" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="567" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Re-check CI gaps: checks present in the repo but not run in CI</text>
+<text x="48" y="583" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: confirmed open with file:line, or recorded as fixed with the commit</text>
+<rect x="38" y="610" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="633" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">board</text>
+<rect x="854" y="619" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="632" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="650" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Set every ticket in this cluster to In Progress on the board</text>
+<text x="48" y="666" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: each ticket shows In Progress</text>
+<line x1="480" y1="699" x2="480" y2="708" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 708 L 485 708 L 480 715 Z" fill="#64748b" />
+<rect x="250" y="715" width="460" height="26" rx="13" ry="13" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.2" />
+<text x="480" y="732" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#1e293b" text-anchor="middle">checkpoint: proofs run</text>
+<line x1="480" y1="741" x2="480" y2="750" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 750 L 485 750 L 480 757 Z" fill="#64748b" />
+<rect x="24" y="757" width="912" height="152" rx="8" ry="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+<text x="38" y="779" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1e293b">Group 2  kind=workers  depth=script</text>
+<rect x="38" y="789" width="884" height="106" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="812" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">shape</text>
+<rect x="860" y="798" width="52" height="18" rx="4" ry="4" fill="#dbeafe" />
+<text x="886" y="811" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#1e40af" text-anchor="middle">run</text>
+<text x="48" y="829" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Write the build shape and done lines for the confirmed items, with stop stage --until detailed and the writer's model and effort</text>
+<text x="48" y="845" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">stated</text>
+<text x="48" y="861" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: proofs/&lt;key&gt;/shape.md and done-lines.txt exist and cover every confirmed item</text>
+<text x="48" y="876" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#64748b">check: test -s "proofs/$CHECKLIST_KEY/shape.md" &amp;&amp; test -s "proofs/$CHECKLIST_KEY/do...</text>
+<line x1="480" y1="909" x2="480" y2="918" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 918 L 485 918 L 480 925 Z" fill="#64748b" />
+<rect x="250" y="925" width="460" height="26" rx="13" ry="13" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.2" />
+<text x="480" y="942" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#1e293b" text-anchor="middle">checkpoint: proofs run</text>
+<line x1="480" y1="951" x2="480" y2="960" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 960 L 485 960 L 480 967 Z" fill="#64748b" />
+<rect x="24" y="967" width="912" height="121" rx="8" ry="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+<text x="38" y="989" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1e293b">Group 3  kind=workers  depth=adversarial</text>
+<rect x="38" y="999" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1022" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">shape-review</text>
+<rect x="854" y="1008" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="1021" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="1039" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Have a non-writer review the shape and done lines against the scope re-check and the matching specs</text>
+<text x="48" y="1055" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: a different agent recorded verify pass on this group</text>
+<line x1="480" y1="1088" x2="480" y2="1097" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 1097 L 485 1097 L 480 1104 Z" fill="#64748b" />
+<rect x="250" y="1104" width="460" height="26" rx="13" ry="13" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.2" />
+<text x="480" y="1121" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#92400e" text-anchor="middle">checkpoint: adversarial review by a non-writer</text>
+<line x1="480" y1="1130" x2="480" y2="1139" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 1139 L 485 1139 L 480 1146 Z" fill="#64748b" />
+<rect x="24" y="1146" width="912" height="386" rx="8" ry="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+<text x="38" y="1168" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1e293b">Group 4  kind=workers  depth=script</text>
+<rect x="38" y="1178" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1201" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">build</text>
+<rect x="854" y="1187" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="1200" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="1218" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Run one build --until detailed over the whole cluster on a branch named for the lead issue</text>
+<text x="48" y="1234" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: the build run reports its stop stage reached with evidence on every done line</text>
+<rect x="38" y="1261" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1284" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">gates</text>
+<rect x="854" y="1270" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="1283" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="1301" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Run ruff, the backend pytest suite, npx tsc -b and the targeted vitest files on the branch</text>
+<text x="48" y="1317" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: each command and result recorded, all passing</text>
+<rect x="38" y="1344" width="884" height="91" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1367" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">docs</text>
+<rect x="854" y="1353" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="1366" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="1384" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Update the matching specs (spec_version bump and changelog row), wiki/Changelog.md if shipped behaviour changed, and the code-map</text>
+<text x="48" y="1400" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">queue entry</text>
+<text x="48" y="1416" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: each file named in evidence and present in the diff</text>
+<rect x="38" y="1443" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1466" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">pr</text>
+<rect x="854" y="1452" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="1465" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="1483" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Open the PR into studio-2.0 with write-pr and get CI green</text>
+<text x="48" y="1499" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: the PR number and a green CI rollup are recorded</text>
+<line x1="480" y1="1532" x2="480" y2="1541" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 1541 L 485 1541 L 480 1548 Z" fill="#64748b" />
+<rect x="250" y="1548" width="460" height="26" rx="13" ry="13" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.2" />
+<text x="480" y="1565" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#1e293b" text-anchor="middle">checkpoint: proofs run</text>
+<line x1="480" y1="1574" x2="480" y2="1583" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 1583 L 485 1583 L 480 1590 Z" fill="#64748b" />
+<rect x="24" y="1590" width="912" height="121" rx="8" ry="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+<text x="38" y="1612" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1e293b">Group 5  kind=workers  depth=adversarial</text>
+<rect x="38" y="1622" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1645" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">review</text>
+<rect x="854" y="1631" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="1644" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="1662" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Have an independent reviewer walk every done line against the PR diff and try to break it (OD-0031)</text>
+<text x="48" y="1678" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: a different agent recorded verify pass on the PR head</text>
+<line x1="480" y1="1711" x2="480" y2="1720" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 1720 L 485 1720 L 480 1727 Z" fill="#64748b" />
+<rect x="250" y="1727" width="460" height="26" rx="13" ry="13" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.2" />
+<text x="480" y="1744" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#92400e" text-anchor="middle">checkpoint: adversarial review by a non-writer</text>
+<line x1="480" y1="1753" x2="480" y2="1762" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 1762 L 485 1762 L 480 1769 Z" fill="#64748b" />
+<rect x="24" y="1769" width="912" height="235" rx="8" ry="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+<text x="38" y="1791" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1e293b">Group 6  kind=workers  depth=script</text>
+<rect x="38" y="1801" width="884" height="106" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1824" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">merged</text>
+<rect x="860" y="1810" width="52" height="18" rx="4" ry="4" fill="#dbeafe" />
+<text x="886" y="1823" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#1e40af" text-anchor="middle">run</text>
+<text x="48" y="1841" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Merge into studio-2.0, close each issue by hand as completed (#250 and #259 may close as not planned with a reason), set board cards</text>
+<text x="48" y="1857" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Done, delete the branch and worktree</text>
+<text x="48" y="1873" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: every cluster issue is closed</text>
+<text x="48" y="1888" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#64748b">check: gh issue view 78 --json state,stateReason -q '.state+.stateReason' | grep -qx...</text>
+<rect x="38" y="1915" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1938" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">plan-update</text>
+<rect x="854" y="1924" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="1937" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="1955" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Mark this cluster done in the tracked release plan and the handoff</text>
+<text x="48" y="1971" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: the plan file names the merge commit</text>
+</svg>

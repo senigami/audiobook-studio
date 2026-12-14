@@ -1,0 +1,141 @@
+classifier = "release-j"
+title = "Wave 3 J: Stage 5 polish, accessibility and UX"
+
+[[group]]
+title = "Scope re-check against current code"
+kind = "workers"
+depth = "script"
+evidence = "per item: file:line showing it is still open, or the commit that fixed it"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "tokens"
+text = "Re-check 5a tokens and theme: legacy-colour grep clean and theme inversion checked (#190)"
+done_when = "confirmed open with file:line, or recorded as fixed with the commit"
+
+[[group.item]]
+id = "responsive"
+text = "Re-check 5b responsive layout and the doc 07 section 4 viewport x theme snapshots"
+done_when = "confirmed open with file:line, or recorded as fixed with the commit"
+
+[[group.item]]
+id = "perf"
+text = "Re-check doc 11 performance P1 to P6 and npm audit clean"
+done_when = "confirmed open with file:line, or recorded as fixed with the commit"
+
+[[group.item]]
+id = "s321"
+text = "Re-check #321: axe clean as defined in doc 08 Stage 5: known-violations list empty and every test.fixme removed; one h1 per page; icon-button labels"
+done_when = "confirmed open with file:line, or recorded as fixed with the commit"
+
+[[group.item]]
+id = "s322"
+text = "Re-check #322: UX improvements from the final_release plan"
+done_when = "confirmed open with file:line, or recorded as fixed with the commit"
+
+[[group.item]]
+id = "s196"
+text = "Re-check #196: keyboard reorder, AddChapterModal drag and drop (003, 004), ActionMenu hardcoded id, plus its two owner decisions"
+done_when = "confirmed open with file:line, or recorded as fixed with the commit"
+
+[[group.item]]
+id = "board"
+text = "Set every ticket in this cluster to In Progress on the board"
+done_when = "each ticket shows In Progress"
+
+[[group]]
+title = "Build shape"
+kind = "workers"
+depth = "script"
+evidence = "shape.md and done-lines path, stop stage, writer model and effort"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "shape"
+text = "Write the build shape and done lines for the confirmed items, with stop stage --until detailed and the writer's model and effort stated"
+done_when = "proofs/<key>/shape.md and done-lines.txt exist and cover every confirmed item"
+proof = "run"
+check = "test -s \"proofs/$CHECKLIST_KEY/shape.md\" && test -s \"proofs/$CHECKLIST_KEY/done-lines.txt\""
+
+[[group]]
+title = "Shape review gate"
+kind = "workers"
+depth = "adversarial"
+evidence = "verifier notes on missed scope, wrong order or unsafe changes"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "shape-review"
+text = "Have a non-writer review the shape and done lines against the scope re-check and the matching specs"
+done_when = "a different agent recorded verify pass on this group"
+
+[[group]]
+title = "Build and gates"
+kind = "workers"
+depth = "script"
+evidence = "branch, build run key, each gate command with its result"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "build"
+text = "Run one build --until detailed over the whole cluster on a branch named for the lead issue"
+done_when = "the build run reports its stop stage reached with evidence on every done line"
+
+[[group.item]]
+id = "gates"
+text = "Run ruff, the backend pytest suite, npx tsc -b and the targeted vitest files on the branch"
+done_when = "each command and result recorded, all passing"
+
+[[group.item]]
+id = "docs"
+text = "Update the matching specs (spec_version bump and changelog row), wiki/Changelog.md if shipped behaviour changed, and the code-map queue entry"
+done_when = "each file named in evidence and present in the diff"
+
+[[group.item]]
+id = "pr"
+text = "Open the PR into studio-2.0 with write-pr and get CI green"
+done_when = "the PR number and a green CI rollup are recorded"
+
+[[group]]
+title = "Adversarial review gate"
+kind = "workers"
+depth = "adversarial"
+evidence = "reviewer, findings with severity, fixes applied"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "review"
+text = "Have an independent reviewer walk every done line against the PR diff and try to break it (OD-0031)"
+done_when = "a different agent recorded verify pass on the PR head"
+
+[[group]]
+title = "Owner check"
+kind = "human"
+depth = "script"
+evidence = "owner quote"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "owner-eyes"
+text = "Owner: Stage 5 gate: walk the app by keyboard and screen reader, in both themes, at phone and desktop widths"
+done_when = "owner quote saying it works"
+
+[[group]]
+title = "Land"
+kind = "workers"
+depth = "script"
+evidence = "merge commit and closed issues"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "merged"
+text = "Merge into studio-2.0, close each issue by hand as completed (#250 and #259 may close as not planned with a reason), set board cards Done, delete the branch and worktree"
+done_when = "every cluster issue is closed"
+proof = "run"
+check = "gh issue view 321 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED && gh issue view 322 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED && gh issue view 196 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED"
+check_once = true
+
+[[group.item]]
+id = "plan-update"
+text = "Mark this cluster done in the tracked release plan and the handoff"
+done_when = "the plan file names the merge commit"

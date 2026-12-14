@@ -1,0 +1,203 @@
+classifier = "release-ship"
+title = "Wave 4: ship (Stage 6)"
+
+[[group]]
+title = "Owner approval before public repos"
+kind = "human"
+depth = "script"
+evidence = "owner quote"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "approve-pinokio"
+text = "Owner: approve creating the public Pinokio wrapper repo (PK3: name, org, contents) before anything is pushed"
+done_when = "owner quote approving it"
+
+[[group]]
+title = "Release content"
+kind = "workers"
+depth = "script"
+evidence = "PR or issue and its state"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "s343"
+text = "#343: new demo bundle for 2.0 with clearly licensed voices and the Studio Narrator voice file"
+done_when = "#343 closed as completed"
+proof = "run"
+check = "gh issue view 343 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED"
+check_once = true
+
+[[group.item]]
+id = "licence-leftovers"
+text = "#342 leftovers (tracked in their own issue): cover-art and library-cover provenance in THIRD_PARTY_NOTICES.md, voice-licence caveats, CI credit-check snippet wired"
+done_when = "each leftover merged into studio-2.0"
+
+[[group.item]]
+id = "about-link"
+text = "Switch the About-card logo link to the audiobook-studio page once the press page is live"
+done_when = "the link is updated or the owner says to keep it"
+
+[[group.item]]
+id = "docs"
+text = "#201 wiki changelog and #197 plan-doc accuracy fixes"
+done_when = "#201 and #197 closed as completed"
+proof = "run"
+check = "gh issue view 201 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED && gh issue view 197 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED"
+check_once = true
+
+[[group.item]]
+id = "docs-190"
+text = "Doc 13 corrections, user-doc gaps 1 to 5, #190 docs items (20-B1 and its folders, doc 21 Part 2 consolidation ledger, Voices wiki overclaim, COMPLETED_WORK audit), run 06 task 008 wiki text, refresh the 12 stale wiki screenshots"
+done_when = "each merged"
+
+[[group.item]]
+id = "6a"
+text = "6a: plugin-author docs and the Phase 13 docs audit, with the Phase 13 plan checklist complete"
+done_when = "both merged and the Phase 13 checklist shows complete"
+
+[[group.item]]
+id = "sp9"
+text = "SP9 spec conformance (gates the tag)"
+done_when = "every spec checked against code with drift fixed in the same change"
+
+[[group.item]]
+id = "demo-revamp"
+text = "6b: live demo revamp (doc 14)"
+done_when = "merged into studio-2.0"
+
+[[group.item]]
+id = "pinokio"
+text = "#323: Pinokio PK1 to PK10 (PK3 publish wrapper, PK8 smoke test on macOS and Windows)"
+done_when = "#323 closed as completed with smoke results for both platforms"
+proof = "run"
+check = "gh issue view 323 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED"
+check_once = true
+
+[[group.item]]
+id = "coqui-tos"
+text = "The silent COQUI_TOS_AGREED follow-up (REMAINING_TASKS.md)"
+done_when = "merged or closed with the reason"
+
+[[group.item]]
+id = "install-matrix"
+text = "Install validation on macOS, Windows and Linux"
+done_when = "each platform result recorded"
+
+[[group.item]]
+id = "promo"
+text = "Promo assets and the v1.html screenshot refresh"
+done_when = "assets committed"
+
+[[group.item]]
+id = "r6t10"
+text = "R6-T10 dead-code retirement, finishing #194, #205 and #325"
+done_when = "#194, #205, #325 closed as completed"
+proof = "run"
+check = "gh issue view 194 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED && gh issue view 205 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED && gh issue view 325 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED"
+check_once = true
+
+[[group.item]]
+id = "deps"
+text = "#379: clear the open frontend Dependabot alerts (3 critical, react-router high) and get npm audit clean"
+done_when = "#379 closed as completed"
+proof = "run"
+check = "gh issue view 379 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED"
+check_once = true
+
+[[group.item]]
+id = "pretag"
+text = "6e pre-tag: run sync:showcase-tokens and build:demo and commit the output"
+done_when = "the commit is on studio-2.0"
+
+[[group]]
+title = "Release content review gate"
+kind = "workers"
+depth = "adversarial"
+evidence = "reviewer notes on the bundle, licence text, demo and docs"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "content-review"
+text = "Have a non-writer review the demo bundle, the voice licence text, the demo revamp, promo assets and docs for accuracy and licensing"
+done_when = "a different agent recorded verify pass"
+
+[[group]]
+title = "Release readiness review gate"
+kind = "workers"
+depth = "adversarial"
+evidence = "reviewer notes against epic #190's 21 gates"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "readiness"
+text = "Have a non-writer check every gate in epic #190 and doc 08 Stage 6 against the code and board; post-2.0 items labelled and excluded"
+done_when = "a different agent recorded verify pass"
+
+[[group]]
+title = "Owner gates"
+kind = "human"
+depth = "script"
+evidence = "owner quote"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "counsel"
+text = "Owner: counsel glance at LICENSE.txt, NOTICE.txt, TRADEMARKS.md and the Studio Voice Licence"
+done_when = "owner quote"
+
+[[group.item]]
+id = "listen"
+text = "Owner: listen to the Studio Narrator voice and the demo bundle"
+done_when = "owner quote approving the audio"
+
+[[group.item]]
+id = "s195"
+text = "Owner: #195 visual and live verification of the release build"
+done_when = "owner quote passing it"
+
+[[group.item]]
+id = "release-go"
+text = "Owner: approve the release notes (run 06 task 011), install matrix, stripping the planning scaffolding, merging #99 into main, tag v2.0.0 and the press-site sync"
+done_when = "owner quote approving the release"
+
+[[group]]
+title = "Release"
+kind = "workers"
+depth = "script"
+evidence = "merge commit, tag and closed issues"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "strip-scaffold"
+text = "Strip planning scaffolding from the merge branch"
+done_when = "the scaffolding is gone from the merge branch"
+
+[[group.item]]
+id = "merge-99"
+text = "Merge #99 into main"
+done_when = "#99 merged"
+proof = "run"
+check = "gh pr view 99 --json state -q .state | grep -qx MERGED"
+check_once = true
+
+[[group.item]]
+id = "tag"
+text = "Add the dated CHANGELOG.md entry on main, then tag v2.0.0 on main's merge commit"
+done_when = "the tag exists, points at origin/main, and CHANGELOG.md has a dated 2.0.0 entry"
+proof = "run"
+check = "git fetch -q --tags origin main && test \"$(git rev-list -n1 v2.0.0)\" = \"$(git rev-parse origin/main)\" && git show origin/main:CHANGELOG.md | grep -qE '2\\.0\\.0.*[0-9]{4}-[0-9]{2}-[0-9]{2}'"
+check_once = true
+
+[[group.item]]
+id = "press-sync"
+text = "Ask the press-site session to re-sync docs/demo"
+done_when = "the press session confirms the sync commit"
+
+[[group.item]]
+id = "close-epics"
+text = "Close #190, #195 and #79 as completed and move their cards to Done"
+done_when = "#190, #195, #79 closed as completed"
+proof = "run"
+check = "gh issue view 190 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED && gh issue view 195 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED && gh issue view 79 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED"
+check_once = true

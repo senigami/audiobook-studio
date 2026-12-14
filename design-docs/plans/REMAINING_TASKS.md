@@ -6,6 +6,10 @@ that requires a human to look at the live app — tests cannot substitute for th
 is summarized in [COMPLETED_WORK.md](COMPLETED_WORK.md); anything post-release belongs in
 [FUTURE_WORK.md](FUTURE_WORK.md) instead of here.
 
+**Release order:** [active/final_release/RELEASE_PLAN.md](active/final_release/RELEASE_PLAN.md) and its
+checklists in `active/final_release/checklists/` set the order of work for 2.0. Where this file and
+the plan disagree, the plan wins.
+
 Each item links to its detail file where one exists. Check items off in place; when a whole
 section clears, delete it from here and add a line to `COMPLETED_WORK.md`.
 
@@ -13,10 +17,10 @@ section clears, delete it from here and add a line to `COMPLETED_WORK.md`.
 
 ## In review (open PRs into studio-2.0, awaiting the owner's merge word)
 
-Nothing is open. The queue group merged on 2026-10-04 (#328, #331, #334, #340) and its issues are
-closed; the narrative is in `COMPLETED_WORK.md`.
+Nothing is open (2026-12-14). Everything merged since October is listed under "Release 2.0 work" in
+`COMPLETED_WORK.md`.
 
-## Release 2.0 licence and credit (#342, Ready)
+## Release 2.0 licence and credit (#342, merged 2026-12-14 as #376)
 
 Apache-2.0 for the 2.0 line only (`main` and 1.x stay CC0), copyright "Steven L. Dunn, Bright Oddity
 Press", a NOTICE credit, a `TRADEMARKS.md`, and a credited Studio Voice Licence (non-commercial with
@@ -29,7 +33,8 @@ release `demo.zip`.
 - **#344** (commercial-safe local engine, Qwen3-TTS first): the commercial promise is scoped to app
   code because the XTTS model is Coqui CPML (non-commercial); the app sets `COQUI_TOS_AGREED=1`
   silently in the XTTS plugin, which a follow-up ticket from #342 covers.
-- Counsel should glance at the legal files before the release.
+- Leftovers (cover-art provenance, voice-licence caveats, counsel glance at the legal files, the CI
+  credit-check snippet) are tracked in **#378** and in the release ship checklist.
 
 ## Queue-group follow-ups (Backlog or owner decision, found 2026-10-04)
 
@@ -92,8 +97,10 @@ observation is missing.
   (picker ranking/narrowing, dev-mode copy button, mad-lib composed cue/image prompts,
   square-portrait output) — not yet done, this worktree had no local Python venv for a backend
   click-through
-- **Stage 6 demo + screenshots** — `docs/demo/` loads with no broken assets; `v1.html` screenshots
-  reflect the current 2.0 UI; Pinokio PK8 fresh macOS install → launches, home loads, can create a
+- **Stage 6 demo + screenshots** — the public demo is the tour only (#346, merged with #347): check it
+  loads with no broken assets. The `v1.html` demo iframe is retired. The press-site copy in
+  bright-oddity-press `site/audiobook-studio/demo/` was re-synced from `docs/demo` but not deployed.
+  Pinokio PK8 fresh macOS install → launches, home loads, can create a
   project
 
 ## Owner design decisions blocking further work
@@ -152,6 +159,8 @@ observation is missing.
 - [ ] Stage 1 (owner): manual render verification + site-redesign validation (see Visual checks above)
 - [ ] Stage 2: doc-06 cleanup checkpoint + Phase-11 closeout + doc-01 plan-file corrections
 - [ ] Stage 4: voice taxonomy Phase G C6 + standalone plugin repo extraction complete
+- [ ] #343: new 2.0 demo bundle and Studio Narrator voice file (licence release gate above)
+- [ ] #379: open Dependabot alerts, handled in the release ship checklist
 - [ ] Stage 5: perf P1–P6 confirmed; final broad `pytest` gate; `npm audit` re-run (hygiene, was 0
       vulns at last check)
 - [ ] Stage 6: wiki — W1/W3/W4 items (WAV/MP3 callout, responsive/theming/plugin-distro pages,
@@ -170,7 +179,9 @@ observation is missing.
 
 ## Test-suite hygiene
 
-- [ ] **Finish the 2026-07-10 low-value test pruning (~40 tests still present).** The audit landed
+- [ ] **Finish the 2026-07-10 low-value test pruning.** A December pass landed (#361 frontend, #362
+      backend, 2026-12-09); #192 stays open for what is left (cluster K). The notes
+      below are from before that pass. The audit landed
       (`active/final_release/audits/`) and most of its execution branches merged, but three never did:
       Voices/VoiceLab (`751e6bd4`), backend DB (`7753b3fd`), and misc frontend pages (`f3493c36`), all
       on `origin/studio2/phase-12.5-style`. The work is pushed and safe, just unmerged.

@@ -1,0 +1,151 @@
+classifier = "release-h"
+title = "Stage 3 / Wave 2 H: plugin contract"
+
+[[group]]
+title = "Scope re-check against current code"
+kind = "workers"
+depth = "script"
+evidence = "per item: file:line showing it is still open, or the commit that fixed it"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "s204"
+text = "Re-check #204: XTTS and Voxtral still import app.* (Gate 3b)"
+done_when = "confirmed open with file:line, or recorded as fixed with the commit"
+
+[[group.item]]
+id = "s209"
+text = "Re-check #209: plugin preprocess_request hooks never run"
+done_when = "confirmed open with file:line, or recorded as fixed with the commit"
+
+[[group.item]]
+id = "s207"
+text = "Re-check #207: studio_plugin_sdk unusable outside a Studio host"
+done_when = "confirmed open with file:line, or recorded as fixed with the commit"
+
+[[group.item]]
+id = "contract-rules"
+text = "Re-check min_studio never checked, engine-id rules disagree, built_in flag self-declared"
+done_when = "confirmed open with file:line, or recorded as fixed with the commit"
+
+[[group.item]]
+id = "3a"
+text = "Re-check 3a: StudioPluginContext, check_output, and the _ensure_plugin_package_hierarchy dedup"
+done_when = "confirmed open with file:line, or recorded as fixed with the commit"
+
+[[group.item]]
+id = "3c"
+text = "Re-check 3c: AST no-app-imports validation for plugins"
+done_when = "confirmed open with file:line, or recorded as fixed with the commit"
+
+[[group.item]]
+id = "version-tests"
+text = "Re-check Stage 3 gate: tests reject a wrong manifest, SDK, schema and envelope version"
+done_when = "confirmed open with file:line, or recorded as fixed with the commit"
+
+[[group.item]]
+id = "engine-p2s"
+text = "Re-check the engine and plugin P2 findings in .agent/audits/2026-12-09/engines-plugins.md"
+done_when = "confirmed open with file:line, or recorded as fixed with the commit"
+
+[[group.item]]
+id = "board"
+text = "Set every ticket in this cluster to In Progress on the board"
+done_when = "each ticket shows In Progress"
+
+[[group]]
+title = "Build shape"
+kind = "workers"
+depth = "script"
+evidence = "shape.md and done-lines path, stop stage, writer model and effort"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "shape"
+text = "Write the build shape and done lines for the confirmed items, with stop stage --until baked and the writer's model and effort stated"
+done_when = "proofs/<key>/shape.md and done-lines.txt exist and cover every confirmed item"
+proof = "run"
+check = "test -s \"proofs/$CHECKLIST_KEY/shape.md\" && test -s \"proofs/$CHECKLIST_KEY/done-lines.txt\""
+
+[[group]]
+title = "Shape review gate"
+kind = "workers"
+depth = "adversarial"
+evidence = "verifier notes on missed scope, wrong order or unsafe changes"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "shape-review"
+text = "Have a non-writer review the shape and done lines against the scope re-check and the matching specs"
+done_when = "a different agent recorded verify pass on this group"
+
+[[group]]
+title = "Build and gates"
+kind = "workers"
+depth = "script"
+evidence = "branch, build run key, each gate command with its result"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "build"
+text = "Run one build --until baked over the whole cluster on a branch named for the lead issue"
+done_when = "the build run reports its stop stage reached with evidence on every done line"
+
+[[group.item]]
+id = "gates"
+text = "Run ruff, the backend pytest suite, npx tsc -b and the targeted vitest files on the branch"
+done_when = "each command and result recorded, all passing"
+
+[[group.item]]
+id = "docs"
+text = "Update the matching specs (spec_version bump and changelog row), wiki/Changelog.md if shipped behaviour changed, and the code-map queue entry"
+done_when = "each file named in evidence and present in the diff"
+
+[[group.item]]
+id = "pr"
+text = "Open the PR into studio-2.0 with write-pr and get CI green"
+done_when = "the PR number and a green CI rollup are recorded"
+
+[[group]]
+title = "Adversarial review gate"
+kind = "workers"
+depth = "adversarial"
+evidence = "reviewer, findings with severity, fixes applied"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "review"
+text = "Have an independent reviewer walk every done line against the PR diff and try to break it (OD-0031)"
+done_when = "a different agent recorded verify pass on the PR head"
+
+[[group]]
+title = "Owner check"
+kind = "human"
+depth = "script"
+evidence = "owner quote"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "owner-eyes"
+text = "Owner: Stage 3 gate: XTTS, Voxtral and tts_mixed all render through the SDK from a clean data folder"
+done_when = "owner quote saying it works"
+
+[[group]]
+title = "Land"
+kind = "workers"
+depth = "script"
+evidence = "merge commit and closed issues"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "merged"
+text = "Merge into studio-2.0, close each issue by hand as completed (#250 and #259 may close as not planned with a reason), set board cards Done, delete the branch and worktree"
+done_when = "every cluster issue is closed"
+proof = "run"
+check = "gh issue view 204 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED && gh issue view 209 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED && gh issue view 207 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED"
+check_once = true
+
+[[group.item]]
+id = "plan-update"
+text = "Mark this cluster done in the tracked release plan and the handoff"
+done_when = "the plan file names the merge commit"
