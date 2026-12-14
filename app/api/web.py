@@ -498,25 +498,9 @@ def shutdown_event():
     terminate_all_subprocesses()
 
 
-# Mutating management endpoints that accept untrusted input and must not be
-# reachable from the LAN by default. Voice-bundle import is the priority: it
-# writes attacker-supplied files that the XTTS engine later loads (see the
-# weights_only hardening) — an unauthenticated LAN client must not reach it.
-# The socket may still bind 0.0.0.0 (reads/UI stay reachable); these specific
-# write paths are gated unless the operator enables LAN access in Settings.
-_LAN_GATED_MGMT_PREFIXES = (
-    "/api/voices/bundle/import",   # voice-bundle import (RCE vector via torch.load)
-    "/api/voices/huggingface",     # remote fetch + write to disk
-    "/api/settings",               # system settings writes (default speaker, paths, engine config)
-    # Engine-plugin management (the ENTIRE mutating surface). Importing/staging/
-    # confirming a plugin installs and later executes plugin code (interface.py)
-    # inside the TTS server — a direct RCE from an untrusted upload or attacker-
-    # supplied git URL, strictly worse than the voice-bundle torch.load vector and
-    # unmitigated by weights_only. install/delete/settings/calibrate/test/verify
-    # are all admin operations. The whole /api/engines/ write surface is gated so
-    # no dynamic-path member (e.g. /api/engines/{id}/install) can slip the matcher.
-    "/api/engines",
-)
+# Every write from another machine needs the operator's LAN opt-in. The socket
+# may still bind 0.0.0.0 so the UI and reads stay reachable; gating by method
+# rather than by a route list means a new write route can never be missed.
 _MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 
@@ -528,20 +512,17 @@ def _is_loopback_client(host: str) -> bool:
 async def lan_protection_middleware(request: Request, call_next):
     """Enforce 'local_only' vs 'lan' binding controls at the application level.
 
-    The external TTS API (/api/v1/tts) is gated on all methods; the sensitive
-    mutating management endpoints above are gated on mutating methods only, so
-    the main UI (reads, browsing) stays reachable from the LAN while the
-    dangerous write paths require the operator to opt in via ``lan_binding_enabled``.
+    The external TTS API (/api/v1/tts) is gated on all methods and every other
+    route on mutating methods, so the main UI (reads, browsing) stays reachable
+    from the LAN while any write requires the operator to opt in via
+    ``lan_binding_enabled``.
     """
     path = request.url.path
     gated = False
     if path.startswith("/api/v1/tts"):
         gated = True
     elif request.method in _MUTATING_METHODS:
-        gated = any(
-            path == prefix or path.startswith(prefix + "/")
-            for prefix in _LAN_GATED_MGMT_PREFIXES
-        )
+        gated = True
 
     if gated:
         from app.db.state import get_settings  # noqa: PLC0415

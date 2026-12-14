@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ShieldCheck, PlugZap, Music, Palette, FlaskConical, Layers, KeyRound } from 'lucide-react';
+import { ShieldCheck, PlugZap, Music, Palette, FlaskConical, Layers, KeyRound, Wifi } from 'lucide-react';
 import type { Settings as AppSettings, SpeakerProfile, TtsEngine, Speaker } from '@/types';
 import { buildVoiceOptions } from '@/utils/voiceProfiles';
 import { SettingCard, ToggleButton, NumberStepper, CapHintText, CapRefusalMessage, CapWarningMessage } from '@/pages/Settings/components/SettingsComponents';
@@ -78,12 +78,14 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
     [speakerProfiles, speakers, engines]
   );
 
-  const updateBooleanSetting = async (key: 'safe_mode', currentValue: boolean) => {
+  const updateBooleanSetting = async (key: 'safe_mode' | 'lan_binding_enabled', currentValue: boolean) => {
     setSavingKey(key);
     try {
       const formData = new URLSearchParams();
       formData.append(key, (!currentValue).toString());
-      await fetch('/api/settings', { method: 'POST', body: formData });
+      const res = await fetch('/api/settings', { method: 'POST', body: formData });
+      // The LAN gate answers 403 when this is changed from another device.
+      if (!res.ok) throw new Error(`Settings update refused (${res.status})`);
       onRefresh();
     } catch (error) {
       console.error('Failed to update setting', error);
@@ -208,6 +210,29 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
                 <option value="light">Light</option>
                 <option value="dark">Dark</option>
               </select>
+            }
+          />
+        </div>
+      </section>
+
+      {/* Network section */}
+      <section>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
+          <h3 style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
+            Network
+          </h3>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+          <SettingCard
+            icon={Wifi}
+            title="LAN Access"
+            description="Let other devices on your network make changes, such as editing books and starting renders. They can always browse. Only this computer can change this setting."
+            action={
+              <ToggleButton
+                enabled={!!settings?.lan_binding_enabled}
+                busy={savingKey === 'lan_binding_enabled'}
+                onClick={() => updateBooleanSetting('lan_binding_enabled', !!settings?.lan_binding_enabled)}
+              />
             }
           />
         </div>

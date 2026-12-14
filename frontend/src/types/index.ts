@@ -464,6 +464,8 @@ export interface SegmentProgress {
 
 export interface Settings {
   safe_mode: boolean;
+  /** Other devices on the network may make changes. Only changeable from this machine. */
+  lan_binding_enabled?: boolean;
   default_engine: Engine;
   default_speaker_profile?: string;
   cloud_enabled?: boolean;
