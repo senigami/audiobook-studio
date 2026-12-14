@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-14
+
+### Voice Lab icon prompt uses the new avatar style
+
+- **Copy icon prompt:** the copied text is now the same style prompt used for the new avatar art (vector portrait, charcoal background, studio light from the upper left), with the voice's description on its `Character:` line. An untagged voice gets its name there, and the line reads `[CHARACTER_DESCRIPTION]` to fill in when the prompt is built with no voice.
+
 ## [Fixed] - 2026-12-09
 
 ### Legacy cover route retirement, path validation, and initial job-history refresh
