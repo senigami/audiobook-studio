@@ -74,7 +74,7 @@ export function buildIconPrompt(meta: VoiceMetadata | null | undefined): string 
 
     const keywordStr = keywords.length > 0 ? `voice character: ${keywords.join(', ')}` : '';
     const descStr = meta.description?.trim() ? `described as: ${bare(meta.description)}` : '';
-    const tail = [keywordStr, descStr].filter(Boolean).join('; ');
+    const tail = bare([keywordStr, descStr].filter(Boolean).join('; '));
     const tailSentence = tail ? ` Additional detail: ${tail}.` : '';
 
     // Archetype match (user-reported gap, 2026-07-16): the 103-row voice

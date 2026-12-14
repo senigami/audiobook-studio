@@ -92,6 +92,11 @@ describe('buildIconPrompt — fallbacks', () => {
         expect(line).not.toMatch(/\.\./);
     });
 
+    it('never doubles a period when a tag ends the line', () => {
+        const prompt = buildIconPrompt({ id: 't1', name: 'Tagged', attributes: { pace: 'measured' }, tags: ['etc.'], is_untagged: false });
+        expect(characterLine(prompt)).not.toMatch(/\.\./);
+    });
+
     it('never doubles a period on the archetype path', () => {
         const prompt = buildIconPrompt({
             id: 'w2', name: 'Story Voice', description: 'Kind.',
