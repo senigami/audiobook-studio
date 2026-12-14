@@ -13,6 +13,7 @@
 
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { PARALLEL_CAP_COPY } from '@/utils/parallelCapCopy';
 import { GeneralSettingsPanel } from '@/pages/Settings/components/GeneralSettingsPanel';
 import { failureResponse, refusalFixture, refusalResponse } from '../../../../helpers/capSafetyFixtures';
 
@@ -243,5 +244,79 @@ describe('GeneralSettingsPanel parallel cap safety', () => {
       expect(baseProps.onShowNotification).toHaveBeenCalledWith('Settings update failed. Please try again.')
     );
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('GeneralSettingsPanel use automatic', () => {
+  const getParallelCapInputValue = () => (screen.getByLabelText('Max concurrent segment renders') as HTMLInputElement).value;
+  const getButton = () => screen.queryByRole('button', { name: 'Use automatic' });
+
+  beforeEach(() => {
+    baseProps.onRefresh.mockClear();
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ status: 'ok', settings: {} }) }) as any;
+  });
+
+  it('shows a native button beside the number only when a number is saved', () => {
+    const { rerender } = render(<GeneralSettingsPanel {...baseProps} settings={{ safe_mode: false, tts_parallel_cap: 2 } as any} />);
+    const button = getButton() as HTMLButtonElement;
+    expect(button.tagName).toBe('BUTTON');
+    expect(button.type).toBe('button');
+    expect(button).toBeEnabled();
+
+    rerender(<GeneralSettingsPanel {...baseProps} settings={{ safe_mode: false } as any} />);
+    expect(getButton()).toBeNull();
+  });
+
+  it('sends null, and the page says the number is automatic once the saved number is gone', async () => {
+    const { rerender } = render(<GeneralSettingsPanel {...baseProps} settings={{ safe_mode: false, tts_parallel_cap: 2 } as any} />);
+    expect(screen.queryByText(PARALLEL_CAP_COPY.automaticState)).toBeNull();
+
+    fireEvent.click(getButton() as HTMLButtonElement);
+
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+    const [url, init] = (global.fetch as any).mock.calls[0];
+    expect(url).toBe('/api/settings');
+    expect(JSON.parse(init.body)).toEqual({ tts_parallel_cap: null });
+    await waitFor(() => expect(baseProps.onRefresh).toHaveBeenCalled());
+
+    rerender(<GeneralSettingsPanel {...baseProps} settings={{ safe_mode: false } as any} globalCap={2} globalCapIsAuto />);
+    expect(screen.getByText(PARALLEL_CAP_COPY.automaticState)).toBeInTheDocument();
+    expect(getButton()).toBeNull();
+  });
+
+  it('does not call the number automatic when the environment sets it and nothing is stored', () => {
+    render(<GeneralSettingsPanel {...baseProps} settings={{ safe_mode: false } as any} globalCap={4} globalCapIsAuto={false} />);
+    expect(getParallelCapInputValue()).toBe('4');
+    expect(screen.queryByText(PARALLEL_CAP_COPY.automaticState)).toBeNull();
+    expect(document.getElementById('parallel-cap-automatic')).toBeNull();
+    expect(screen.getByLabelText('Max concurrent segment renders')).not.toHaveAttribute('aria-describedby');
+    expect(getButton()).toBeNull();
+  });
+
+  it('can be reached with the keyboard and is disabled while the save is in flight', async () => {
+    let finish: (value: unknown) => void = () => {};
+    global.fetch = vi.fn().mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    ) as any;
+    render(<GeneralSettingsPanel {...baseProps} settings={{ safe_mode: false, tts_parallel_cap: 2 } as any} />);
+    const button = getButton() as HTMLButtonElement;
+    expect(button.tabIndex).not.toBe(-1);
+    button.focus();
+    expect(document.activeElement).toBe(button);
+
+    fireEvent.click(button);
+    await waitFor(() => expect(getButton()).toBeDisabled());
+
+    finish({ ok: true, json: () => Promise.resolve({ status: 'ok', settings: {} }) });
+    await waitFor(() => expect(getButton()).toBeEnabled());
+  });
+
+  it('shows a refusal inline when the server will not return to automatic', async () => {
+    (global.fetch as any).mockResolvedValue(refusalResponse(refusalFixture()));
+    render(<GeneralSettingsPanel {...baseProps} settings={{ safe_mode: false, tts_parallel_cap: 1 } as any} />);
+    fireEvent.click(getButton() as HTMLButtonElement);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server sentence for tests, safe maximum 1.');
   });
 });

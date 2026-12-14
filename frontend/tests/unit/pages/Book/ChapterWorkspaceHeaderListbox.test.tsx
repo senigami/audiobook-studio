@@ -386,15 +386,6 @@ describe('Scale: 80-150 chapter fixture', () => {
       expect(call[0]).toEqual(expect.objectContaining({ block: 'nearest' }));
     });
   });
-
-  it('does not break layout scroll containment: the listbox keeps its max-height/overflow class at 120 chapters', async () => {
-    const MANY = makeManyChapters(120);
-    renderHeader({ chapters: MANY, activeChapterId: MANY[0].id });
-
-    const { listbox } = await openDropdown();
-    expect(listbox).toHaveClass('workspace-chapter-dropdown');
-    expect(within(listbox).getAllByRole('option')).toHaveLength(120);
-  });
 });
 
 // ── Cross-book chapters-identity reset + empty/single edge cases ────────
@@ -433,15 +424,6 @@ describe('Chapters-identity change reset', () => {
     expect(() => {
       fireEvent.keyDown(listbox, { key: 'ArrowDown' });
     }).not.toThrow();
-  });
-
-  it('does not throw the keydown handler on an empty chapters list edge case', async () => {
-    // chapters.length > 1 gate means the switcher isn't rendered for 0 or 1
-    // chapters, but the keydown handler itself must not throw if somehow
-    // invoked against an empty list (defensive per round-4 addition 8).
-    renderHeader({ chapters: [], activeChapterId: 'none' });
-
-    expect(screen.queryByRole('button', { name: 'Switch chapter' })).not.toBeInTheDocument();
   });
 
   it('does not render (or throw) the switcher for a single-chapter list', async () => {

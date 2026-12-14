@@ -15,7 +15,7 @@ import json
 import sys
 import textwrap
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -27,10 +27,6 @@ import pytest
 class TestSDKImportSurface:
     """SDK must expose the full public surface in both process contexts."""
 
-    def test_import_via_app_namespace(self):
-        import app.studio_plugin_sdk as sdk
-        assert sdk.__version__ == "1.3"
-
     def test_top_level_package_resolves_outside_app(self):
         """studio_plugin_sdk is a REAL top-level package, not an alias of
         app.studio_plugin_sdk (the _register_sdk_alias hack is deleted)."""
@@ -39,10 +35,6 @@ class TestSDKImportSurface:
         repo_root = Path(__file__).resolve().parents[2]
         assert sdk_file == repo_root / "studio_plugin_sdk" / "__init__.py"
         assert (repo_root / "app") not in sdk_file.parents
-
-    def test_top_level_package_exposes_studio_tts_engine(self):
-        import studio_plugin_sdk as sdk
-        assert hasattr(sdk, "StudioTTSEngine")
 
     def test_identity_survives_app_shim_and_loader_import(self):
         """Importing the app-namespace shim and the plugin loader must not
@@ -54,55 +46,10 @@ class TestSDKImportSurface:
         repo_root = Path(__file__).resolve().parents[2]
         assert Path(mod.__file__).resolve() == repo_root / "studio_plugin_sdk" / "__init__.py"
 
-    def test_all_public_symbols_present(self):
-        import studio_plugin_sdk as sdk
-        required = [
-            "StudioTTSEngine",
-            "StudioPluginContext",
-            "JobSpec",
-            "JobResult",
-            "TTSRequest",
-            "TTSResult",
-            "TimingEvent",
-            "VerificationResult",
-            "VoiceProcessingHooks",
-            "SynthesisPlan",
-        ]
-        for sym in required:
-            assert hasattr(sdk, sym), f"studio_plugin_sdk missing {sym!r}"
-
-    def test_version_string(self):
-        import studio_plugin_sdk as sdk
-        assert sdk.__version__ == "1.3"
-
 
 # ---------------------------------------------------------------------------
 # §2 — JobSpec / JobResult dataclasses
 # ---------------------------------------------------------------------------
-
-class TestJobDataclasses:
-    def test_jobspec_construction(self):
-        from app.studio_plugin_sdk.context import JobSpec
-        spec = JobSpec(
-            id="j1",
-            engine="xtts",
-            kind="synthesis",
-            chapter_id="ch1",
-            project_id="p1",
-            segment_ids=["s1"],
-            speaker_profile="alice",
-            is_bake=False,
-            make_mp3=False,
-            safe_mode=True,
-        )
-        assert spec.id == "j1"
-        assert spec.extra == {}
-
-    def test_jobresult_defaults(self):
-        from app.studio_plugin_sdk.context import JobResult
-        r = JobResult(status="done")
-        assert r.error is None
-        assert r.progress == 1.0
 
 
 # ---------------------------------------------------------------------------
@@ -122,22 +69,17 @@ class TestGetPluginCtxFactory:
     def setup_method(self):
         # The cache is process-lifetime module state; reset it around each
         # test so tests don't leak instances into each other.
-        from app.studio_plugin_sdk import plugin_utils
+        from studio_plugin_sdk import plugin_utils
         plugin_utils._ctx_cache.clear()
 
-    def test_returns_studio_plugin_context(self):
-        from app.studio_plugin_sdk import get_plugin_ctx, StudioPluginContext
-        ctx = get_plugin_ctx("xtts")
-        assert isinstance(ctx, StudioPluginContext)
-
     def test_same_engine_id_returns_same_cached_instance(self):
-        from app.studio_plugin_sdk import get_plugin_ctx
+        from studio_plugin_sdk import get_plugin_ctx
         first = get_plugin_ctx("xtts")
         second = get_plugin_ctx("xtts")
         assert first is second
 
     def test_different_engine_ids_do_not_collide(self):
-        from app.studio_plugin_sdk import get_plugin_ctx
+        from studio_plugin_sdk import get_plugin_ctx
         xtts_ctx = get_plugin_ctx("xtts")
         voxtral_ctx = get_plugin_ctx("voxtral")
         mixed_ctx = get_plugin_ctx("mixed")
@@ -148,15 +90,6 @@ class TestGetPluginCtxFactory:
         assert get_plugin_ctx("xtts") is xtts_ctx
         assert get_plugin_ctx("voxtral") is voxtral_ctx
         assert get_plugin_ctx("mixed") is mixed_ctx
-
-    def test_engine_id_recorded_on_context(self):
-        # StudioPluginContext stores engine_id privately (_engine_id) and
-        # uses it downstream (e.g. as the logger name / plugin dir lookup
-        # key) — verify the factory threads the exact engine_id through
-        # rather than a hardcoded default.
-        from app.studio_plugin_sdk import get_plugin_ctx
-        ctx = get_plugin_ctx("voxtral")
-        assert ctx._engine_id == "voxtral"
 
 
 class TestLoadSettingsSchemaCaching:
@@ -169,11 +102,11 @@ class TestLoadSettingsSchemaCaching:
     """
 
     def setup_method(self):
-        from app.studio_plugin_sdk import plugin_utils
+        from studio_plugin_sdk import plugin_utils
         plugin_utils._settings_schema_cache.clear()
 
     def test_cache_true_returns_stale_content_after_file_changes(self, tmp_path):
-        from app.studio_plugin_sdk.plugin_utils import load_settings_schema
+        from studio_plugin_sdk.plugin_utils import load_settings_schema
         schema_path = tmp_path / "settings_schema.json"
         schema_path.write_text(json.dumps({"version": 1}))
         first = load_settings_schema(schema_path, engine_name="XTTS", cache=True)
@@ -183,7 +116,7 @@ class TestLoadSettingsSchemaCaching:
         assert second == {"version": 1}  # stale — cached, matching xtts's original lru_cache
 
     def test_cache_false_reflects_file_changes_live(self, tmp_path):
-        from app.studio_plugin_sdk.plugin_utils import load_settings_schema
+        from studio_plugin_sdk.plugin_utils import load_settings_schema
         schema_path = tmp_path / "settings_schema.json"
         schema_path.write_text(json.dumps({"version": 1}))
         first = load_settings_schema(schema_path, engine_name="Voxtral", cache=False)
@@ -212,7 +145,7 @@ class TestMakeSegmentOutputHandlerFactory:
     """
 
     def _build(self, **overrides):
-        from app.studio_plugin_sdk.plugin_utils import make_segment_output_handler
+        from studio_plugin_sdk.plugin_utils import make_segment_output_handler
 
         forwarded: list[str] = []
         update_seg_calls: list[tuple] = []
@@ -357,7 +290,7 @@ class TestGroupNeedsRender:
     (never raw file existence) per modular_architecture.md."""
 
     def _ctx(self):
-        from app.studio_plugin_sdk.context import StudioPluginContext
+        from studio_plugin_sdk.context import StudioPluginContext
         return StudioPluginContext("xtts")
 
     def _write_valid_wav(self, path, seconds: float = 1.0) -> None:
@@ -415,16 +348,6 @@ class TestGroupNeedsRender:
         ctx = self._ctx()
         assert ctx.group_needs_render(group, tmp_path, force_rerender=True) is True
 
-    def test_force_rerender_defaults_to_false(self, tmp_path):
-        """Callers that never pass force_rerender (mixed's original call site)
-        keep exact prior behavior — the parameter must default to False."""
-        seg_dir = tmp_path / "segments"
-        seg_dir.mkdir()
-        self._write_valid_wav(seg_dir / "s1.wav")
-        group = {"segments": [{"id": "s1", "audio_status": "done", "audio_file_path": "s1.wav"}]}
-        ctx = self._ctx()
-        assert ctx.group_needs_render(group, tmp_path) is False
-
     def test_multi_segment_group_all_must_be_done(self, tmp_path):
         seg_dir = tmp_path / "segments"
         seg_dir.mkdir()
@@ -447,7 +370,7 @@ class TestContextServiceGroups:
     """Each group is called once; we mock only the wrapped app.* symbol."""
 
     def _ctx(self):
-        from app.studio_plugin_sdk.context import StudioPluginContext
+        from studio_plugin_sdk.context import StudioPluginContext
         return StudioPluginContext(engine_id="xtts")
 
     # 3.3.1 Job progress
@@ -553,13 +476,6 @@ class TestContextServiceGroups:
             m.assert_called_once()
             assert rc == 0
 
-    # 3.3.7 Engine behavior
-    def test_get_behavior_returns_normalized_dict(self):
-        ctx = self._ctx()
-        # behavior module's normalize_behavior accepts None and returns defaults
-        result = ctx.get_behavior("nonexistent_engine_xyz")
-        assert isinstance(result, dict)
-
     # 3.3.8 Cancellation
     def test_is_cancelled_false_when_no_job(self):
         ctx = self._ctx()
@@ -641,7 +557,6 @@ class TestContextServiceGroups:
 
     def test_stitch_segments_explicit_on_output_cancel_check(self):
         """Explicit on_output and cancel_check are forwarded."""
-        from pathlib import Path
         ctx = self._ctx()
 
         def on_out(line: str) -> None:
@@ -664,12 +579,6 @@ class TestContextServiceGroups:
             ctx.stitch_segments(["/a.wav"], "/tmp/out.wav", pdir="/work/dir")
         args = m.call_args[0]
         assert args[0] == Path("/work/dir")
-
-    def test_wav_to_mp3(self):
-        ctx = self._ctx()
-        with patch("app.engines.audio_ops.wav_to_mp3") as m:
-            ctx.wav_to_mp3("/in.wav", "/out.mp3")
-            m.assert_called_once_with("/in.wav", "/out.mp3", on_output=None, cancel_check=None)
 
     def test_wav_to_mp3_forwards_cancellation_and_returns_rc(self):
         """Issue #200: the render path needs the return code and the cancel hook.
@@ -823,17 +732,6 @@ class TestVersionFieldValidation:
         # Should not raise
         _validate_manifest(manifest=manifest, folder_name="tts_mock")
 
-    def test_all_four_fields_correct_accepted(self):
-        from app.tts_server.plugin_loader import _validate_manifest
-        manifest = {
-            **_BASE_MANIFEST,
-            "contract_version": "1.0",
-            "sdk_version": "1.0",
-            "settings_schema_version": "1.0",
-            "event_envelope_version": "1.0",
-        }
-        _validate_manifest(manifest=manifest, folder_name="tts_mock")  # no raise
-
 
 # ---------------------------------------------------------------------------
 # §5 — Exception hierarchy
@@ -841,23 +739,23 @@ class TestVersionFieldValidation:
 
 class TestExceptionHierarchy:
     def test_bridge_error_is_studio_exception(self):
-        from app.studio_plugin_sdk.errors import BridgeError, StudioException
+        from studio_plugin_sdk.errors import BridgeError, StudioException
         assert issubclass(BridgeError, StudioException)
 
     def test_validation_error_is_studio_exception(self):
-        from app.studio_plugin_sdk.errors import ValidationError, StudioException
+        from studio_plugin_sdk.errors import ValidationError, StudioException
         assert issubclass(ValidationError, StudioException)
 
     def test_bridge_error_can_be_raised_and_caught(self):
-        from app.studio_plugin_sdk.errors import BridgeError, StudioException
+        from studio_plugin_sdk.errors import BridgeError, StudioException
         with pytest.raises(StudioException):
             raise BridgeError("synthesis failed")
 
     def test_validation_error_can_be_raised_and_caught(self):
-        from app.studio_plugin_sdk.errors import ValidationError, StudioException
+        from studio_plugin_sdk.errors import ValidationError, StudioException
         with pytest.raises(StudioException):
             raise ValidationError("bad value")
 
     def test_bridge_error_is_also_exception(self):
-        from app.studio_plugin_sdk.errors import BridgeError
+        from studio_plugin_sdk.errors import BridgeError
         assert issubclass(BridgeError, Exception)

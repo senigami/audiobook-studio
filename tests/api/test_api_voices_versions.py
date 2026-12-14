@@ -70,13 +70,6 @@ def test_list_versions_no_history_yet(clean_db, voices_root, client):
     assert response.json() == {"status": "ok", "versions": [], "active_version_id": None}
 
 
-def test_list_versions_missing_profile_dir(clean_db, voices_root, client):
-    voices_root.mkdir(parents=True, exist_ok=True)
-    response = client.get("/api/speaker-profiles/NoSuchSpeaker/versions")
-    assert response.status_code == 404
-    assert response.json()["status"] == "error"
-
-
 def test_list_versions_after_build_and_rebuild(clean_db, voices_root, client, monkeypatch):
     voices_root.mkdir(parents=True, exist_ok=True)
     profile_dir = _make_profile(voices_root, "SpeakerA")

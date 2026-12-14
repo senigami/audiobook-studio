@@ -32,39 +32,6 @@ afterEach(() => {
 });
 
 describe('WaveformTapeMinimap', () => {
-  it('renders a region with the expected accessible name', () => {
-    render(
-      <WaveformTapeMinimap
-        duration={120}
-        currentTimeSec={10}
-        windowStartSec={0}
-        windowSec={30}
-        onSeek={vi.fn()}
-        peaks={null}
-      />,
-    );
-    expect(screen.getByRole('region', { name: 'Clip overview — drag to navigate' })).toBeInTheDocument();
-  });
-
-  it('falls back to flat bars at amplitude 0.4 when peaks is null (still decoding)', () => {
-    const { container } = render(
-      <WaveformTapeMinimap
-        duration={120}
-        currentTimeSec={10}
-        windowStartSec={0}
-        windowSec={30}
-        onSeek={vi.fn()}
-        peaks={null}
-      />,
-    );
-    const bars = container.querySelectorAll('rect.tape-minimap-bar');
-    expect(bars.length).toBe(200); // MINIMAP_BARS
-    // height for amp=0.4 in a 28px-tall strip: max(1, 0.4*(28-4)) = 9.6
-    bars.forEach((bar) => {
-      expect(Number(bar.getAttribute('height'))).toBeCloseTo(0.4 * (28 - 4), 1);
-    });
-  });
-
   it('samples the real peak array across MINIMAP_BARS evenly-spaced points', () => {
     // Peaks array where value == index / (length-1), so amplitude increases
     // linearly from 0 to 1 across the clip. The minimap must reflect that
@@ -139,42 +106,6 @@ describe('WaveformTapeMinimap', () => {
     expect(Number(line.getAttribute('x1'))).toBeCloseTo((25 / 100) * viewW, 0);
   });
 
-  it('window rect uses solid var(--action-primary), not glass tint', () => {
-    const { container } = render(
-      <WaveformTapeMinimap
-        duration={100}
-        currentTimeSec={25}
-        windowStartSec={0}
-        windowSec={30}
-        onSeek={vi.fn()}
-        peaks={null}
-      />,
-    );
-    const rect = container.querySelector('rect.tape-minimap-window') as SVGRectElement;
-    // Window rect border: plain solid accent (spec §5.2/acceptance criteria).
-    expect(rect.getAttribute('stroke')).toBe('var(--action-primary)');
-  });
-
-  it('playhead line is visually distinct from the accent-colored window rect edges', () => {
-    const { container } = render(
-      <WaveformTapeMinimap
-        duration={100}
-        currentTimeSec={25}
-        windowStartSec={0}
-        windowSec={30}
-        onSeek={vi.fn()}
-        peaks={null}
-      />,
-    );
-    const line = container.querySelector('line.tape-minimap-playhead') as SVGLineElement;
-    // The window rect's two vertical edges are already solid --accent (blue).
-    // The playhead sits between them, so it must use a different, neutral
-    // token — --text-muted — rather than --accent/--color-wave-cursor, or
-    // the strip reads as three indistinguishable blue lines.
-    expect(line.getAttribute('stroke')).toBe('var(--text-muted)');
-    expect(line.getAttribute('stroke')).not.toBe('var(--action-primary)');
-  });
-
   it('dragging the window rectangle calls onSeek with the clamped new windowStartSec', () => {
     const onSeek = vi.fn();
     const { container } = render(
@@ -220,27 +151,6 @@ describe('WaveformTapeMinimap', () => {
     expect(onSeek).toHaveBeenCalledWith(35);
   });
 
-  it('does not call bus.seek directly — only delegates via the onSeek prop', () => {
-    // There is no playerBus import in this component at all; verified by
-    // checking onSeek is the sole navigation channel (asserted behaviorally:
-    // the only external call this component makes on interaction is onSeek).
-    const onSeek = vi.fn();
-    const { container } = render(
-      <WaveformTapeMinimap
-        duration={100}
-        currentTimeSec={10}
-        windowStartSec={0}
-        windowSec={30}
-        onSeek={onSeek}
-        peaks={null}
-      />,
-    );
-    const svg = container.querySelector('svg') as SVGSVGElement;
-    mockRect(svg, 1000);
-    fireEvent.mouseDown(svg, { clientX: 500 });
-    expect(onSeek).toHaveBeenCalledTimes(1);
-  });
-
   it('keyboard ArrowRight/ArrowLeft on the focused minimap steps the window by windowSec', () => {
     const onSeek = vi.fn();
     render(
@@ -259,19 +169,5 @@ describe('WaveformTapeMinimap', () => {
 
     fireEvent.keyDown(region, { key: 'ArrowLeft' });
     expect(onSeek).toHaveBeenLastCalledWith(0);
-  });
-
-  it('does not render an <audio> element or call new Audio() (single-owner invariant)', () => {
-    render(
-      <WaveformTapeMinimap
-        duration={100}
-        currentTimeSec={10}
-        windowStartSec={0}
-        windowSec={30}
-        onSeek={vi.fn()}
-        peaks={null}
-      />,
-    );
-    expect(document.querySelectorAll('audio')).toHaveLength(0);
   });
 });

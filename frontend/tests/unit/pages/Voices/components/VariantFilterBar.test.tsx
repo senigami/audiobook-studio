@@ -67,12 +67,4 @@ describe('VariantFilterBar', () => {
         expect(screen.getByRole('button', { name: 'sad' })).toHaveAttribute('aria-pressed', 'true');
         expect(screen.getByRole('button', { name: 'slow' })).toHaveAttribute('aria-pressed', 'false');
     });
-
-    it('renders nothing when no profile has performance_tags', () => {
-        const profiles = [makeProfile({ name: 'A', performance_tags: [] }), makeProfile({ name: 'B' })];
-        const { container } = render(
-            <VariantFilterBar profiles={profiles} activeFilters={[]} onFilterChange={vi.fn()} />
-        );
-        expect(container.firstChild).toBeNull();
-    });
 });

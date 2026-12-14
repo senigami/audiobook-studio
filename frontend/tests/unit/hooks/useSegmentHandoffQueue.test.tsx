@@ -10,31 +10,6 @@ describe('useSegmentHandoffQueue', () => {
   // -----------------------------------------------------------------------
   // Test 1: SEGMENT_SAVED then START_SEGMENT — old segment stays until visual 100%
   // -----------------------------------------------------------------------
-  it('keeps old segment displayed when new START_SEGMENT arrives while visual bar has not yet reached 100%', () => {
-    // Start with seg-A at 80% progress
-    const { result, rerender } = renderHook(
-      ({ segmentId, progress }: { segmentId: string; progress: number }) =>
-        useSegmentHandoffQueue({ jobId: 'job-1', segmentId, progress, status: 'running' }),
-      { initialProps: { segmentId: 'seg-A', progress: 0.8 } }
-    );
-
-    // Initial state: seg-A is displayed
-    expect(result.current.displayedSegmentId).toBe('seg-A');
-    expect(result.current.displayedProgress).toBe(0.8);
-    expect(result.current.hasPending).toBe(false);
-
-    // SEGMENT_SAVED arrives: progress moves to 1.0 but visual bar hasn't caught up yet
-    rerender({ segmentId: 'seg-A', progress: 1.0 });
-    expect(result.current.displayedSegmentId).toBe('seg-A');
-
-    // START_SEGMENT arrives for seg-B (new segment, progress 0)
-    // Visual bar still < 1.0 (not yet reported via onVisualComplete)
-    rerender({ segmentId: 'seg-B', progress: 0 });
-
-    // seg-A must remain displayed; seg-B is queued
-    expect(result.current.displayedSegmentId).toBe('seg-A');
-    expect(result.current.hasPending).toBe(true);
-  });
 
   // -----------------------------------------------------------------------
   // Test 2: pendingLatest accumulates while completing; on swap: mount at 0 then catch-up

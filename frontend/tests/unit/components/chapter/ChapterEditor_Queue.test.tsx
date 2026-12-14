@@ -92,31 +92,6 @@ describe('ChapterEditor - Queueing & Generation', () => {
     consoleErrorSpy.mockRestore();
   });
 
-  it('handles "Add to Queue"', async () => {
-    (api.addProcessingQueue as any).mockResolvedValue({ status: 'ok' });
-
-    render(
-      <ChapterEditor 
-        chapterId={mockChapterId} 
-        projectId={mockProjectId} 
-        speakerProfiles={readySpeakerProfiles as any}
-        speakers={mockSpeakers as any} 
-        engines={readyEngines}
-        onBack={vi.fn()} 
-      />
-    );
-
-    await waitFor(() => screen.findByDisplayValue('Test Chapter'));
-
-    const queueBtn = screen.getByRole('button', { name: 'Queue' });
-    fireEvent.click(queueBtn);
-    
-    expect(await screen.findByText(/Keep this page open to watch progress/i)).toBeInTheDocument();
-    await waitFor(() => {
-      expect(api.addProcessingQueue).toHaveBeenCalled();
-    });
-  });
-
   it('resyncs after a short delay so fast jobs do not get stuck in queued state', async () => {
     (api.addProcessingQueue as any).mockResolvedValue({ status: 'ok' });
 

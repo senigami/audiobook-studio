@@ -20,7 +20,6 @@ R4: no sleeps — sequences driven directly.
 
 from __future__ import annotations
 
-import pytest
 from unittest.mock import MagicMock, patch
 
 from app.engines.watchdog import TtsServerWatchdog
@@ -411,25 +410,6 @@ class TestWatchdogModelLoadStartedExtraction:
         assert tid == "task-9", (
             f"Single-token MODEL_LOAD_STARTED must extract task_id='task-9', got {tid!r}"
         )
-
-    def test_model_load_started_wrong_job_filtered_by_listener(self):
-        """task_id from MODEL_LOAD_STARTED is used for per-job filtering."""
-        wd = TtsServerWatchdog()
-        received_task_ids: list[str | None] = []
-
-        def listener(line: str, task_id: str | None = None):
-            received_task_ids.append(task_id)
-
-        wd.register_log_listener(listener)
-        wd._drain_stream(None, "stderr", MockStream([
-            "[MODEL_LOAD_STARTED] sid-1 task-9\n",
-            "[MODEL_LOAD_STARTED] other-job\n",
-        ]))
-
-        assert "task-9" in received_task_ids
-        assert "other-job" in received_task_ids
-        # The listener receives both (filtering happens in orchestrator log_listener)
-        assert len(received_task_ids) == 2
 
     def test_model_load_started_with_path_like_sid_extracts_last_token(self):
         """Grammar: task_id is ALWAYS the last token regardless of sid format."""

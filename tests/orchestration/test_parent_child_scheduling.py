@@ -20,19 +20,6 @@ from unittest.mock import patch
 import pytest
 
 
-def _make_segment(seg_id: str, character_id: str = "char-1", text: str = "Hello there friend.") -> dict:
-    return {
-        "id": seg_id,
-        "character_id": character_id,
-        "speaker_profile_name": "narrator",
-        "character_speaker_profile_name": None,
-        "text_content": text,
-        "segment_order": seg_id,
-        "audio_status": "pending",
-        "audio_file_path": None,
-    }
-
-
 def _make_chapter_task(task_id: str, chapter_id: str, groups_count: int, *, bridge_call=None, max_workers: int = 1):
     """Build a ChapterSynthesisTask with N distinct chunk groups.
 
@@ -290,27 +277,6 @@ class TestActiveSegmentsMapMultiEntryAggregation:
             assert entry["phase"] == "rendering"
             assert "progress" in entry
             assert "eta_seconds" in entry
-
-
-class TestRecoverySeesOneJobPerChapter:
-    def test_recovery_sees_one_job_per_chapter(self):
-        """After fan-out of a chapter with 5 groups, exactly 1 job exists per chapter_id
-        in what load_recoverable_task_contexts would surface — children are never queue rows."""
-        from app.orchestration.scheduler.recovery import load_recoverable_task_contexts  # noqa: PLC0415
-
-        fake_jobs = [
-            {"id": "parent-job-1", "type": "synthesis", "chapter_id": "chapter-recover-1"},
-        ]
-
-        with patch(
-            "app.db.queue.list_jobs_by_status",
-            side_effect=lambda status: fake_jobs if status == "running" else [],
-        ):
-            contexts = load_recoverable_task_contexts()
-
-        chapter_ids = [c.chapter_id for c in contexts if c.payload.get("chapter_id") == "chapter-recover-1"]
-        matching = [c for c in contexts if c.payload.get("chapter_id") == "chapter-recover-1"]
-        assert len(matching) == 1, "exactly one durable job per chapter must be recoverable (INV-4)"
 
 
 class TestCancelStopsAllChildren:

@@ -1,4 +1,6 @@
 from __future__ import annotations
+import filecmp
+import json
 import logging
 import os
 import shutil
@@ -7,8 +9,8 @@ from pathlib import Path
 from typing import List, Dict, Any
 
 from app.core import config
-from app.db.chapters import list_chapters
-from .manifest import load_project_manifest, save_project_manifest, CURRENT_STORAGE_VERSION
+from app.db.chapters import list_chapters, update_chapter
+from .manifest import load_project_manifest, save_project_manifest, CURRENT_STORAGE_VERSION, PROJECT_MANIFEST_FILENAME
 
 
 logger = logging.getLogger(__name__)
@@ -20,6 +22,119 @@ def _load_project_manifest_with_v1_fallback(project_dir: Path) -> Dict[str, Any]
     if not manifest:
         return {"version": 1}
     return manifest
+
+
+def _same_content(first: str, second: str) -> bool:
+    return os.path.getsize(first) == os.path.getsize(second) and filecmp.cmp(first, second, shallow=False)
+
+
+def _unlink_quietly(path: str) -> None:
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+
+
+def _remove_if_empty(directory: str) -> None:
+    try:
+        os.rmdir(directory)
+    except OSError:
+        pass
+
+
+def _relocate_file(src_path: str, dest_path: str, fallback_path: str | None = None) -> str | None:
+    """Move a file so the source is only removed once the destination holds its data.
+
+    Within one device this is a hard link followed by an unlink: atomic, it refuses to
+    overwrite, and a kill in between leaves two names for one file that a re-run finishes.
+    Across devices the data is copied to a uniquely named temp file, compared with the
+    source, and renamed into place before the source goes. Returns the final path, or None
+    when the source was left alone.
+    """
+    for target in (dest_path, fallback_path):
+        if target is None:
+            continue
+        if not os.path.exists(src_path):
+            # Another run already moved it.
+            return target if os.path.exists(target) else None
+        if not os.path.exists(target):
+            try:
+                _place_file(src_path, target)
+            except FileExistsError:
+                pass  # a concurrent run placed it; compare below
+            else:
+                _unlink_quietly(src_path)
+                return target
+        if _same_content(src_path, target):
+            _unlink_quietly(src_path)
+            return target
+    logger.warning("Left legacy file in place, destination already holds different data: %s", src_path)
+    return None
+
+
+def _place_file(src_path: str, target: str) -> None:
+    """Put the source's data at ``target`` without ever replacing an existing file.
+
+    Raises FileExistsError when ``target`` is already there.
+    """
+    try:
+        os.link(src_path, target)
+    except FileExistsError:
+        raise
+    except OSError:
+        # Different device or a filesystem without hard links.
+        _copy_verified(src_path, target)
+
+
+def _copy_verified(src_path: str, target: str) -> None:
+    # Unique per copy so a concurrent run can never truncate or reuse another's partial file.
+    partial = f"{target}.{uuid.uuid4().hex}.part"
+    try:
+        shutil.copyfile(src_path, partial)
+        if not _same_content(src_path, partial):
+            raise OSError(f"Copy of {src_path} did not verify")
+        try:
+            os.link(partial, target)  # refuses to replace an existing file
+        except FileExistsError:
+            raise
+        except OSError:
+            # No hard links here: the best available guard is a check just before the rename.
+            if os.path.exists(target):
+                raise FileExistsError(target)
+            os.replace(partial, target)
+    finally:
+        _unlink_quietly(partial)
+
+
+def project_needs_v2_migration(project_dir: Path) -> bool:
+    """Same test migrate_project_to_v2 applies: only a readable v1 manifest, or no manifest
+    plus legacy audio/ or text/ folders, is work. Anything else is skipped."""
+    root = os.fspath(project_dir)
+    manifest_path = os.path.join(root, PROJECT_MANIFEST_FILENAME)
+    if os.path.exists(manifest_path):
+        try:
+            with open(manifest_path, "r", encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            logger.warning("Project %s has an unreadable project.json; it is skipped and left untouched", os.path.basename(root))
+            return False
+        return isinstance(manifest, dict) and int(manifest.get("version", 1)) < CURRENT_STORAGE_VERSION
+    return any(os.path.isdir(os.path.join(root, legacy)) for legacy in ("audio", "text"))
+
+
+def _warn_about_leftovers(project_id: str, folders: List[str]) -> None:
+    """Name any files still in the legacy folders so nothing stays hidden."""
+    leftovers: List[str] = []
+    for folder in folders:
+        if folder and os.path.isdir(folder):
+            leftovers.extend(f"{os.path.basename(folder)}/{name}" for name in sorted(os.listdir(folder)))
+    if leftovers:
+        shown = ", ".join(leftovers[:20])
+        more = f" and {len(leftovers) - 20} more" if len(leftovers) > 20 else ""
+        logger.warning(
+            "Project %s: %d file(s) in the old audio/ or text/ folders were not recognised and were left in place: %s%s",
+            project_id, len(leftovers), shown, more,
+        )
 
 
 def migrate_project_to_v2(project_id: str) -> bool:
@@ -35,6 +150,18 @@ def migrate_project_to_v2(project_id: str) -> bool:
 
     if not project_dir.exists() or not storage.is_safe(project_dir):
         logger.warning("Skipping project migration for missing or unsafe directory: %r", project_id)
+        return False
+    manifest_path = os.path.join(os.fspath(project_dir), PROJECT_MANIFEST_FILENAME)
+    if os.path.exists(manifest_path):
+        try:
+            with open(manifest_path, "r", encoding="utf-8") as f:
+                if not isinstance(json.load(f), dict):
+                    raise ValueError("manifest is not an object")
+        except (OSError, ValueError):
+            logger.warning("Skipping project %s: project.json is unreadable and is left untouched", project_id)
+            return False
+    elif not any(os.path.isdir(os.path.join(os.fspath(project_dir), legacy)) for legacy in ("audio", "text")):
+        logger.warning("Skipping project %s: no manifest and no v1 folders, not treating it as v1", project_id)
         return False
     manifest = _load_project_manifest_with_v1_fallback(project_dir)
 
@@ -116,13 +243,11 @@ def migrate_project_to_v2(project_id: str) -> bool:
                         if not dest_path.startswith(nested_root_prefix) or not dest_path.startswith(projects_root_prefix):
                             continue
 
-                        if not os.path.exists(dest_path):
-                            shutil.move(src_path, dest_path)
-                        else:
-                            fallback_filename = f"legacy_text_{text_index}.txt"
-                            fallback_path = os.path.abspath(os.path.normpath(os.path.join(nested_dir_path, fallback_filename)))
-                            if fallback_path.startswith(nested_root_prefix) and fallback_path.startswith(projects_root_prefix):
-                                shutil.move(src_path, fallback_path)
+                        fallback_filename = f"legacy_text_{text_index}.txt"
+                        fallback_path = os.path.abspath(os.path.normpath(os.path.join(nested_dir_path, fallback_filename)))
+                        if not (fallback_path.startswith(nested_root_prefix) and fallback_path.startswith(projects_root_prefix)):
+                            fallback_path = None
+                        _relocate_file(src_path, dest_path, fallback_path)
 
             # 2. Move main audio files
             if audio_root and os.path.isdir(audio_root):
@@ -148,27 +273,43 @@ def migrate_project_to_v2(project_id: str) -> bool:
                             if not dest_path.startswith(nested_root_prefix) or not dest_path.startswith(projects_root_prefix):
                                 continue
 
-                            if not os.path.exists(dest_path):
-                                shutil.move(src_path, dest_path)
-                            else:
-                                fallback_filename = f"legacy_audio_{audio_index}{ext}"
-                                fallback_path = os.path.abspath(os.path.normpath(os.path.join(nested_dir_path, fallback_filename)))
-                                if fallback_path.startswith(nested_root_prefix) and fallback_path.startswith(projects_root_prefix):
-                                    shutil.move(src_path, fallback_path)
+                            fallback_filename = f"legacy_audio_{audio_index}{ext}"
+                            fallback_path = os.path.abspath(os.path.normpath(os.path.join(nested_dir_path, fallback_filename)))
+                            if not (fallback_path.startswith(nested_root_prefix) and fallback_path.startswith(projects_root_prefix)):
+                                fallback_path = None
+                            _relocate_file(src_path, dest_path, fallback_path)
 
-            # 3. Move segment audio files (chunk_*.wav)
-            from app.db.segments import get_chapter_segments
+            # 2b. Point the chapter row at the moved file; v1 stored the flat name there.
+            recorded_name = os.path.basename(str(chap.get("audio_file_path") or ""))
+            for ext in [".wav", ".mp3", ".m4a"]:
+                if recorded_name in (f"{chapter_id}{ext}", f"{chapter_id}_0{ext}"):
+                    moved_name = f"chapter{ext}"
+                    legacy_still_there = audio_root and os.path.exists(os.path.join(audio_root, recorded_name))
+                    if not legacy_still_there and os.path.exists(os.path.join(nested_dir_path, moved_name)):
+                        update_chapter(chapter_id, audio_file_path=moved_name)
+
+            # 3. Move segment audio files (chunk_*.wav, seg_*.wav)
+            from app.db.core import get_connection
             from app.db.segments import update_segment
-            segments = get_chapter_segments(chapter_id)
+            # Raw rows: get_chapter_segments self-heals "done" rows whose file is not in
+            # the v2 segments folder yet, which is exactly the state before this move.
+            with get_connection() as conn:
+                segments = [
+                    dict(row) for row in conn.execute(
+                        "SELECT id, audio_file_path FROM chapter_segments WHERE chapter_id = ? ORDER BY segment_order",
+                        (chapter_id,),
+                    ).fetchall()
+                ]
             for segment_index, seg in enumerate(segments):
                 sid = str(seg["id"])
-                legacy_name = f"chunk_{sid}.wav"
+                # v1.3 to v1.7 wrote seg_<id>.wav; later v1 builds wrote chunk_<id>.wav.
+                legacy_names = (f"chunk_{sid}.wav", f"seg_{sid}.wav")
                 src_path = None
                 if audio_root and os.path.isdir(audio_root):
                     audio_root_prefix = audio_root if audio_root.endswith(os.sep) else audio_root + os.sep
                     # Rule 8: Enumerate trusted root
                     for entry in os.scandir(audio_root):
-                        if entry.is_file() and entry.name == legacy_name:
+                        if entry.is_file() and entry.name in legacy_names:
                             candidate_src_path = os.path.abspath(os.path.realpath(entry.path))
                             if (
                                 candidate_src_path != audio_root
@@ -187,10 +328,16 @@ def migrate_project_to_v2(project_id: str) -> bool:
                     dest_path.startswith(segments_root_prefix)
                     and dest_path.startswith(projects_root_prefix)
                 ):
+                    # Only a row that still names the v1 chunk file is relinked; an
+                    # invalidated row (path cleared) must stay unprocessed.
+                    row_names_legacy_file = os.path.basename(str(seg.get("audio_file_path") or "")) in legacy_names
                     if src_path and os.path.exists(src_path):
-                        if not os.path.exists(dest_path):
-                            shutil.move(src_path, dest_path)
+                        moved = _relocate_file(src_path, dest_path) == dest_path
+                        if moved and row_names_legacy_file:
                             update_segment(sid, broadcast=False, audio_status="done", audio_file_path=dest_filename)
+                    elif row_names_legacy_file and os.path.exists(dest_path):
+                        # A previous run was interrupted after the file moved but before the row was updated.
+                        update_segment(sid, broadcast=False, audio_status="done", audio_file_path=dest_filename)
 
         # 4. Update manifest
         from app.db.projects import get_project
@@ -202,10 +349,12 @@ def migrate_project_to_v2(project_id: str) -> bool:
             manifest["created_at"] = p.get("created_at")
 
         manifest["version"] = CURRENT_STORAGE_VERSION
-        save_project_manifest(project_dir, manifest)
+        if not save_project_manifest(project_dir, manifest):
+            logger.error("Could not save the v2 manifest for project %s; legacy files kept", project_id)
+            return False
 
         # 5. Cleanup legacy residues
-        # We only remove if migration was fully successful and manifest is saved
+        # Only empty folders are removed: anything still in them was not moved, so it stays.
         try:
             if audio_root and os.path.isdir(audio_root):
                 # Double check: only remove if it's actually the legacy 'audio' dir under project
@@ -214,16 +363,17 @@ def migrate_project_to_v2(project_id: str) -> bool:
                     and os.path.abspath(os.path.realpath(os.path.join(audio_root, ".."))) == project_dir_path
                     and audio_root.startswith(projects_root_prefix)
                 ):
-                    shutil.rmtree(audio_root, ignore_errors=True)
+                    _remove_if_empty(audio_root)
             if text_root and os.path.isdir(text_root):
                 if (
                     os.path.basename(text_root) == "text"
                     and os.path.abspath(os.path.realpath(os.path.join(text_root, ".."))) == project_dir_path
                     and text_root.startswith(projects_root_prefix)
                 ):
-                    shutil.rmtree(text_root, ignore_errors=True)
+                    _remove_if_empty(text_root)
         except Exception as e:
             logger.warning("Failed to clean up legacy residue for project %s: %s", project_id, e)
+        _warn_about_leftovers(project_id, [audio_root, text_root])
 
         logger.info("Successfully migrated project %s to v2", project_id)
         return True

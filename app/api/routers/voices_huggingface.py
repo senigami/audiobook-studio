@@ -26,10 +26,7 @@ end-to-end "import" call:
   newly-imported profile — the same path every other "add samples then build"
   voice flow in this app already uses. ``build_voice_asset_from_download`` in
   the domain module remains an explicit, documented stub
-  (``status: "not_built"``) because the engine bridge's own
-  ``build_voice_asset`` is itself unimplemented for the TTS Server path
-  (raises ``NotImplementedError`` in ``app/engines/bridge.py``) — this router
-  does not paper over that with a fake synchronous "build".
+  (``status: "not_built"``).
 
 This granularity call was made by the implementer, not the plan doc; flagged
 in the delivery report as something the owner may want to revisit (e.g. an

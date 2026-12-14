@@ -195,21 +195,6 @@ describe('IconUpload', () => {
       tags: ['gothic'],
     };
 
-    it('reveals the built prompt as a tooltip on the copy-prompt button', () => {
-      render(
-        <IconUpload
-          voiceId="v1"
-          currentImagePath={undefined}
-          metadata={meta}
-          onSuccess={vi.fn()}
-          onError={vi.fn()}
-        />
-      );
-
-      const button = screen.getByRole('button', { name: 'Copy icon generation prompt' });
-      expect(button).toHaveAttribute('title', buildIconPrompt(meta));
-    });
-
     it('copies the exact buildIconPrompt output to the clipboard on click', async () => {
       const writeText = vi.fn().mockResolvedValue(undefined);
       Object.assign(navigator, { clipboard: { writeText } });

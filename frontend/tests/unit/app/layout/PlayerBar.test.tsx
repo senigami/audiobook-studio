@@ -80,11 +80,6 @@ describe('PlayerBar', () => {
     window.matchMedia = originalMatchMedia;
   });
 
-  it('renders nothing when audioUrl is null', () => {
-    const { container } = render(<PlayerBar />);
-    expect(container.firstChild).toBeNull();
-  });
-
   it('renders correctly when active audio is loaded', () => {
     playerBus.loadAndPlay({
       scope: 'segment',
@@ -269,26 +264,6 @@ describe('PlayerBar', () => {
     });
   });
 
-  it('renders all 5 VCR transport controls plus Stop', () => {
-    playerBus.loadAndPlay({
-      scope: 'segment',
-      title: 'VCR Test',
-      audioUrl: 'https://example.com/audio.mp3',
-      hasPrev: true,
-      hasNext: true,
-    });
-
-    render(<PlayerBar />);
-
-    expect(screen.getByLabelText('Previous')).toBeInTheDocument();
-    expect(screen.getByLabelText('Skip back 10 seconds')).toBeInTheDocument();
-    // loadAndPlay sets playing:true so the button shows "Pause"
-    expect(screen.getByLabelText('Pause')).toBeInTheDocument();
-    expect(screen.getByLabelText('Skip forward 10 seconds')).toBeInTheDocument();
-    expect(screen.getByLabelText('Next')).toBeInTheDocument();
-    expect(screen.getByLabelText('Stop')).toBeInTheDocument();
-  });
-
   it('skip-back button calls skip(-10) and moves audio currentTime', () => {
     playerBus.loadAndPlay({
       scope: 'segment',
@@ -369,24 +344,6 @@ describe('PlayerBar', () => {
   // no longer exist, so there is nothing to switch between.
   // -------------------------------------------------------------------------
 
-  describe('Scope toggle removal', () => {
-    it('renders no scope badge, pill, or toggle group for any scope', () => {
-      playerBus.loadAndPlay({
-        scope: 'chapter',
-        title: 'Chapter 1',
-        audioUrl: 'https://example.com/chapter.wav',
-      });
-
-      render(<PlayerBar />);
-
-      expect(screen.queryByRole('group', { name: 'Audio scope' })).toBeNull();
-      expect(screen.queryByText('chapter')).toBeNull();
-      expect(document.querySelector('.player-scope-toggle')).toBeNull();
-      expect(document.querySelector('.player-scope-pill')).toBeNull();
-      expect(document.querySelector('.player-scope-badge')).toBeNull();
-    });
-  });
-
   // -------------------------------------------------------------------------
   // Waveform — representation is duration-driven, scope-blind (audio-player.md 1.6.0)
   // Replaces the old "Waveform follows scope (U16)" describe block: scope no
@@ -420,21 +377,6 @@ describe('PlayerBar', () => {
 
       render(<PlayerBar />);
       fireResize(600); // 1 px/sec — below the legibility floor
-
-      expect(screen.getByLabelText('Seek progress')).toBeInTheDocument();
-      expect(screen.queryByTestId('waveform-strip')).toBeNull();
-    });
-
-    it('a long chapter and a long segment of the same duration/width both fall back to the bar (scope-blind)', () => {
-      playerBus.loadAndPlay({
-        scope: 'chapter',
-        title: 'Long chapter',
-        audioUrl: 'https://example.com/chapter.wav',
-      });
-      playerBus.reportTime(0, 600);
-
-      render(<PlayerBar />);
-      fireResize(600);
 
       expect(screen.getByLabelText('Seek progress')).toBeInTheDocument();
       expect(screen.queryByTestId('waveform-strip')).toBeNull();

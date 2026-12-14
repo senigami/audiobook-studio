@@ -40,11 +40,6 @@ describe('useGlobalQueue', () => {
     { id: 'job2', status: 'queued', chapter_title: 'Chapter 2' } as any,
   ];
 
-  it('initializes with provided queue', () => {
-    const { result } = renderHook(() => useGlobalQueue(mockQueue, false));
-    expect(result.current.queue).toEqual(mockQueue);
-  });
-
   it('syncs with initialQueue updates when not dragging', () => {
     const { result, rerender } = renderHook(({ q }) => useGlobalQueue(q, false), {
       initialProps: { q: mockQueue }

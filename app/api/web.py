@@ -8,11 +8,12 @@ from typing import Optional, List
 from pathlib import Path
 from urllib.parse import urlparse
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request, Depends, HTTPException
-from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+from ..core.request_origin import cross_site_write, host_allowed, refused_host_page, request_hostname
 from ..core.config import (
-    VOICES_DIR, COVER_DIR, PROJECTS_DIR, TRANSIENT_DIR,
+    VOICES_DIR, PROJECTS_DIR, TRANSIENT_DIR,
     FRONTEND_DIST, get_project_cover_dir, get_project_m4b_dir,
 )
 from ..db import init_db
@@ -22,8 +23,7 @@ from .ws import manager, broadcast_job_updated
 from .tts_api import tts_app
 from .routers.analysis import AnalysisError
 
-# Compatibility for tests that monkeypatch these
-COVER_DIR = COVER_DIR
+# Compatibility for tests that monkeypatch the project root
 PROJECTS_DIR = PROJECTS_DIR
 
 logger = logging.getLogger(__name__)
@@ -203,15 +203,6 @@ def get_voice_preview_hardened(full_path: str):
     return FileResponse(file_path)
 
 
-@app.get("/out/covers/{filename}")
-def get_legacy_cover_output(filename: str):
-    """Legacy route for shared covers in the shared upload directory's covers subfolder."""
-    file_path = _contained_root_file(COVER_DIR, filename)
-    if not file_path:
-        raise HTTPException(status_code=404)
-    return FileResponse(file_path)
-
-
 _AB_TEST_JOB_ID_RE = re.compile(r"^abtest-[0-9a-f]{8}$")
 
 
@@ -274,6 +265,9 @@ async def websocket_endpoint(websocket: WebSocket):
     # since the CSWSH attack vector requires a browser to send the Origin header automatically.
     # NOTE: This is a localhost-first app; the meaningful protection is against pages on
     # other origins running in the same browser session making background WS connections.
+    if not _host_allowed(websocket.headers.get("host", "")):
+        await websocket.close(code=1008)
+        return
     origin = websocket.headers.get("origin")
     if origin is not None:
         host_header = websocket.headers.get("host", "")
@@ -397,6 +391,14 @@ def startup_event():
             logger.info("Startup: Migrated %s shared project cover(s) into project storage.", migrated)
     except Exception as e:
         logger.warning(f"Startup Warning: Project cover migration failed: {e}")
+
+    # Move v1 flat-layout projects into the v2 chapter folders before recovery
+    # resubmits anything that would look for their files.
+    try:
+        from ..core.boot import run_project_layout_migration
+        run_project_layout_migration()
+    except Exception as e:
+        logger.warning(f"Startup Warning: Project layout migration failed: {e}")
 
     # 0. Snapshot recoverable task contexts BEFORE clearing stuck jobs or
     #    reconciling the DB — the evidence is destroyed by those steps.
@@ -556,6 +558,49 @@ async def lan_protection_middleware(request: Request, call_next):
                         )
                     },
                 )
+
+    return await call_next(request)
+
+def _host_allowed(host_header: str) -> bool:
+    hostname = request_hostname(host_header)
+    # Cheap checks first; the settings read only happens for an unfamiliar name.
+    if host_allowed(host_header):
+        return True
+    # The test client's default host; production never sets APP_TEST_MODE.
+    if hostname == "testserver" and os.environ.get("APP_TEST_MODE") == "1":
+        return True
+    return host_allowed(host_header, _allowed_extra_hosts())
+
+
+def _allowed_extra_hosts() -> list:
+    from app.db.state import get_settings  # noqa: PLC0415
+    extra = get_settings().get("allowed_hosts")
+    return extra if isinstance(extra, list) else []
+
+
+@app.middleware("http")
+async def request_origin_middleware(request: Request, call_next):
+    """Refuse cross-site writes and requests addressed to an unexpected Host.
+
+    A browser always sends Origin on a cross-origin write, so a page on another
+    site cannot get past the Origin check. Clients without an Origin header
+    (CLI tools, the external TTS API) are not browsers and pass. The Host check
+    stops a hostile name that resolves to this machine from reading responses.
+    Registered after ``lan_protection_middleware`` so it runs first.
+    """
+    host_header = request.headers.get("host", "")
+    if not _host_allowed(host_header):
+        if "text/html" in request.headers.get("accept", ""):
+            return HTMLResponse(refused_host_page(host_header), status_code=400)
+        return JSONResponse(status_code=400, content={"detail": "Unrecognized Host header."})
+
+    if cross_site_write(
+        request.method,
+        request.headers.get("origin"),
+        request.headers.get("sec-fetch-site", ""),
+        host_header,
+    ):
+        return JSONResponse(status_code=403, content={"detail": "Cross-site request refused."})
 
     return await call_next(request)
 

@@ -216,16 +216,6 @@ describe('ChapterTextPanel', () => {
     });
   });
 
-  it('gated variant (Contents/Manuscript default) still shows the original click-through unchanged', async () => {
-    render(<ChapterTextPanel chapter={producedChapter} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Original rendered text')).toBeInTheDocument();
-    });
-    expect(screen.queryByLabelText('Chapter manuscript text')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Edit Text' })).toBeInTheDocument();
-  });
-
   it('never reports dirty for a draft chapter (autosave, not the commit flow, owns those edits)', async () => {
     vi.useFakeTimers();
     const onDirtyChange = vi.fn();

@@ -1,5 +1,4 @@
 import { createChapterBreadcrumbs, createProjectBreadcrumbs } from '@/app/navigation/breadcrumbs';
-import { GLOBAL_NAVIGATION_NODES } from '@/app/navigation/model';
 import type {
   RouteKind,
   NavigationState,
@@ -8,17 +7,6 @@ import type {
   HydrationStatus,
 } from '@/app/navigation/model';
 import { createProjectSubnav } from '@/app/navigation/project-subnav';
-
-const INTENDED_UPSTREAM_CALLERS = ['frontend/src/app/routes/index.tsx'];
-const INTENDED_DOWNSTREAM_DEPENDENCIES = [
-  'frontend/src/app/navigation/model.ts',
-  'frontend/src/app/navigation/breadcrumbs.ts',
-  'frontend/src/app/navigation/project-subnav.ts',
-];
-const FORBIDDEN_DIRECT_IMPORTS = [
-  'frontend/src/features',
-  'frontend/src/components',
-];
 
 export interface ShellInputs {
   pathname: string;
@@ -148,23 +136,3 @@ export const createStudioShellState = (inputs: ShellInputs): StudioShellState =>
     projectSubnav,
   };
 };
-
-export const createStudioShell = () => {
-  consumeContractMarkers([
-    INTENDED_UPSTREAM_CALLERS,
-    INTENDED_DOWNSTREAM_DEPENDENCIES,
-    FORBIDDEN_DIRECT_IMPORTS,
-    GLOBAL_NAVIGATION_NODES,
-    createProjectBreadcrumbs,
-    createChapterBreadcrumbs,
-    createProjectSubnav,
-  ]);
-  return {
-    // Return a minimal compatibility shape if needed, 
-    // but the main goal is providing the state derivation above.
-    version: '2.0-beta',
-    status: 'state-only'
-  };
-};
-
-const consumeContractMarkers = (..._values: readonly unknown[]) => undefined;

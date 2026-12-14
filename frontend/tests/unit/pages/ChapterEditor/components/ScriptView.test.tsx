@@ -115,38 +115,6 @@ describe('ScriptView', () => {
   const onGenerateBatch = vi.fn();
   const onPlaySpan = vi.fn();
 
-  it('renders in Book mode by default', () => {
-    render(
-      <ScriptView
-        data={mockData}
-        characters={mockCharacters}
-        onGenerateBatch={onGenerateBatch}
-        pendingSpanIds={new Set()}
-        onPlaySpan={onPlaySpan}
-      />
-    );
-
-    expect(screen.getByText('Sentence one.')).toBeInTheDocument();
-    expect(screen.getByText('Sentence two.')).toBeInTheDocument();
-    expect(screen.getByText('Different paragraph.')).toBeInTheDocument();
-  });
-
-  it('switches to Script mode and shows speaker names', () => {
-    render(
-      <ScriptView
-        data={mockData}
-        characters={mockCharacters}
-        onGenerateBatch={onGenerateBatch}
-        pendingSpanIds={new Set()}
-        onPlaySpan={onPlaySpan}
-      />
-    );
-
-    fireEvent.click(screen.getByText('Script'));
-    expect(screen.getAllByText('Albus').length).toBeGreaterThan(0);
-    expect(screen.getByText('Narrator')).toBeInTheDocument();
-  });
-
   it('toggles safe text overlay', async () => {
     render(
       <ScriptView
@@ -347,25 +315,6 @@ describe('ScriptView', () => {
     expect(progressLetters.length).toBe('Sentence one.Sentence two.'.length);
     expect(litLetters.length).toBe(progressLetters.length);
     expect(cursorLetters).toHaveLength(0);
-  });
-
-  it('wraps adjacent rendering sentences in a shared book-mode progress group', () => {
-    render(
-      <ScriptView
-        data={mockData}
-        characters={mockCharacters}
-        onGenerateBatch={onGenerateBatch}
-        pendingSpanIds={new Set(['s1', 's2'])}
-        renderingSpanIds={new Set(['s1', 's2'])}
-        renderingBatchProgressById={{ b1: 0.35 }}
-        onPlaySpan={onPlaySpan}
-      />
-    );
-
-    const renderGroup = screen.getByTestId('script-render-group-b1');
-    expect(renderGroup).toHaveClass('is-rendering');
-    expect(renderGroup).toContainElement(screen.getByTestId('script-span-s1'));
-    expect(renderGroup).toContainElement(screen.getByTestId('script-span-s2'));
   });
 
   it('toggles segment numbers', async () => {

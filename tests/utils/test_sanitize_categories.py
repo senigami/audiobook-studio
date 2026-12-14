@@ -12,7 +12,6 @@ import pytest
 
 from app.utils.text.textops_cleaning import (
     sanitize_text,
-    SANITIZE_CATEGORIES,
     DEFAULT_CATEGORY_ORDER,
 )
 
@@ -261,11 +260,3 @@ def test_resolution_declared_subset_honored():
     )
     assert result is not None
     assert list(result) == declared
-
-
-def test_resolution_none_categories_applies_all():
-    """None categories in sanitize_text means full pipeline — golden spot-check."""
-    result = sanitize_text("Caf\xe9 waits…", categories=None)
-    assert "\xe9" not in result
-    assert "…" not in result
-    assert result.endswith(".")

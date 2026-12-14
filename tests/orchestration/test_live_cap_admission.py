@@ -7,7 +7,6 @@ meaning the manifest ceiling everywhere it's read.
 """
 from __future__ import annotations
 
-import os
 from unittest.mock import patch
 
 import pytest
@@ -188,20 +187,6 @@ class TestReserveTaskResourcesLiveLimit:
 
 
 class TestResourceClaimCapMeansManifestCeiling:
-    def test_manifest_resource_claim_sets_cap_and_manifest_max_equal(self):
-        from app.orchestration.tasks.synthesis import _manifest_resource_claim
-
-        with patch(
-            "app.tts_server.plugin_loader.get_manifest_max_concurrent_workers",
-            return_value=4,
-        ), patch("app.orchestration.scheduler.cap_settings.resolve_effective_cap", return_value=1) as mock_resolve:
-            claim = _manifest_resource_claim("some-engine")
-
-        assert claim.cap == 4, "cap must be the manifest ceiling, not the effective/live cap"
-        assert claim.manifest_max == 4
-        # This function must not bake resolve_effective_cap into `cap` anymore —
-        # the live limit is resolved later, inside reserve_task_resources.
-        mock_resolve.assert_not_called()
 
     def test_generation_pool_sizing_uses_manifest_ceiling_not_lowered_live_cap(self):
         """W-PAR task 014 step 3: generation.py's chapter-parent ThreadPoolExecutor

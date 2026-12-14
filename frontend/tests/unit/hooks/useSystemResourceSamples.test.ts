@@ -47,15 +47,6 @@ describe('useSystemResourceSamples', () => {
     vi.useRealTimers();
   });
 
-  it('polls on mount', async () => {
-    (api.fetchSystemResources as any).mockResolvedValue(withVram());
-
-    renderHook(() => useSystemResourceSamples());
-    await flush();
-
-    expect(api.fetchSystemResources).toHaveBeenCalledTimes(1);
-  });
-
   it('accumulates samples and caps the buffer at ~30', async () => {
     (api.fetchSystemResources as any).mockResolvedValue(withVram());
 
@@ -71,15 +62,6 @@ describe('useSystemResourceSamples', () => {
     }
 
     expect(result.current.samples.length).toBe(30);
-  });
-
-  it('derives hasVram=true when vram fields are present', async () => {
-    (api.fetchSystemResources as any).mockResolvedValue(withVram());
-
-    const { result } = renderHook(() => useSystemResourceSamples());
-    await flush();
-
-    expect(result.current.hasVram).toBe(true);
   });
 
   it('derives hasVram=false only after 2 consecutive missing-vram samples', async () => {

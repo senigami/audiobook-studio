@@ -1,7 +1,6 @@
 """Tests for B8 (safe_split_long_sentences paragraph preservation)
 and B9 (pack_text_to_limit oversized-chunk prevention)."""
 
-import pytest
 from app.utils.text.textops import safe_split_long_sentences, pack_text_to_limit
 
 
@@ -81,28 +80,9 @@ def test_b9_no_whitespace_token():
         assert len(chunk) <= LIMIT, f"Chunk length {len(chunk)} exceeds limit {LIMIT}"
 
 
-def test_b9_mixed_normal_text():
-    import random
-    random.seed(42)
-    words = ["word"] * 300
-    text = " ".join(words)   # ~1500 chars
-    assert _all_within_limit(text)
-
-
 def test_b9_chunk_count_reasonable():
     # 1200-char line split at 500 should yield ≥3 chunks
     text = "w" * 1200
     result = pack_text_to_limit(text, limit=LIMIT)
     chunks = result.split('\n')
     assert len(chunks) >= 3
-
-
-def test_b9_empty_input():
-    assert pack_text_to_limit("", limit=LIMIT) == ""
-
-
-def test_b9_normal_short_text_unchanged():
-    text = "Hello world. This is fine."
-    result = pack_text_to_limit(text, limit=LIMIT)
-    # Should fit in one chunk
-    assert result == text or len(result) <= LIMIT

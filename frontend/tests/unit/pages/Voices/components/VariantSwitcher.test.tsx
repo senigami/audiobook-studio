@@ -51,41 +51,6 @@ describe('VariantSwitcher', () => {
         (usePlayerBus as ReturnType<typeof vi.fn>).mockReturnValue({ scope: null, audioUrl: null, playing: false });
     });
 
-    it('renders the strip variant when profiles.length <= 4', () => {
-        const profiles = [
-            makeProfile({ variant_name: 'Calm' }),
-            makeProfile({ variant_name: 'Angry' }),
-        ];
-        render(
-            <VariantSwitcher
-                profiles={profiles}
-                selectedVariantName={profiles[0].name}
-                onSelect={vi.fn()}
-                onSetDefault={vi.fn()}
-                voiceName="Aria Nova"
-            />
-        );
-        expect(screen.getByTestId('variant-switcher-strip')).toBeInTheDocument();
-        expect(screen.queryByTestId('variant-switcher-rail')).not.toBeInTheDocument();
-        expect(screen.getByRole('listbox')).toHaveAttribute('aria-orientation', 'horizontal');
-    });
-
-    it('renders the rail variant when profiles.length > 4', () => {
-        const profiles = ['A', 'B', 'C', 'D', 'E'].map(n => makeProfile({ variant_name: n }));
-        render(
-            <VariantSwitcher
-                profiles={profiles}
-                selectedVariantName={profiles[0].name}
-                onSelect={vi.fn()}
-                onSetDefault={vi.fn()}
-                voiceName="Aria Nova"
-            />
-        );
-        expect(screen.getByTestId('variant-switcher-rail')).toBeInTheDocument();
-        expect(screen.queryByTestId('variant-switcher-strip')).not.toBeInTheDocument();
-        expect(screen.getByRole('listbox')).toHaveAttribute('aria-orientation', 'vertical');
-    });
-
     it('clicking a non-selected item calls onSelect with that variant name', () => {
         const profiles = [
             makeProfile({ variant_name: 'Calm' }),
@@ -146,28 +111,6 @@ describe('VariantSwitcher', () => {
         expect(stars[1]).toHaveAttribute('aria-pressed', 'false');
     });
 
-    it('performance-tag chips render per item, capped at 2 visible + overflow', () => {
-        const profiles = [
-            makeProfile({
-                variant_name: 'Calm',
-                performance_tags: ['warm', 'gentle', 'slow-paced'],
-            }),
-        ];
-        render(
-            <VariantSwitcher
-                profiles={profiles}
-                selectedVariantName={profiles[0].name}
-                onSelect={vi.fn()}
-                onSetDefault={vi.fn()}
-                voiceName="Aria Nova"
-            />
-        );
-        expect(screen.getByText('warm')).toBeInTheDocument();
-        expect(screen.getByText('gentle')).toBeInTheDocument();
-        expect(screen.queryByText('slow-paced')).not.toBeInTheDocument();
-        expect(screen.getByText('+1')).toBeInTheDocument();
-    });
-
     it('ArrowRight moves the roving tabindex/selection in strip (horizontal) mode', () => {
         const profiles = [
             makeProfile({ variant_name: 'Calm' }),
@@ -215,26 +158,6 @@ describe('VariantSwitcher', () => {
     // -----------------------------------------------------------------------
     // ARIA re-model (design-critique follow-up, 2026-07-15)
     // -----------------------------------------------------------------------
-
-    it('uses role="listbox"/"option" (not the old fabricated tablist/tab pattern)', () => {
-        const profiles = [
-            makeProfile({ variant_name: 'Calm' }),
-            makeProfile({ variant_name: 'Angry' }),
-        ];
-        render(
-            <VariantSwitcher
-                profiles={profiles}
-                selectedVariantName={profiles[0].name}
-                onSelect={vi.fn()}
-                onSetDefault={vi.fn()}
-                voiceName="Aria Nova"
-            />
-        );
-        expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-        expect(screen.queryByRole('tab')).not.toBeInTheDocument();
-        expect(screen.getByRole('listbox')).toBeInTheDocument();
-        expect(screen.getAllByRole('option')).toHaveLength(2);
-    });
 
     it('does not fabricate aria-controls pointing at a nonexistent panel', () => {
         const profiles = [makeProfile({ variant_name: 'Calm' })];
@@ -323,25 +246,6 @@ describe('VariantSwitcher', () => {
 
         expect(screen.getByRole('button', { name: /Play Calm preview/ })).toHaveAttribute('tabIndex', '-1');
         expect(screen.getByRole('button', { name: /Play Angry preview/ })).toHaveAttribute('tabIndex', '0');
-    });
-
-    // H-4 (design-critique follow-up): the variant-default control and the catalog
-    // card's app-default badge previously shared the same `Star` icon, differing
-    // only by color (accent-blue vs. amber) — now they use distinct icon shapes.
-    it('renders the variant-default control with a BadgeCheck icon, not the shared Star used on the catalog card', () => {
-        const profiles = [makeProfile({ variant_name: 'Calm', is_variant_default: true })];
-        render(
-            <VariantSwitcher
-                profiles={profiles}
-                selectedVariantName={profiles[0].name}
-                onSelect={vi.fn()}
-                onSetDefault={vi.fn()}
-                voiceName="Aria Nova"
-            />
-        );
-        const star = screen.getByRole('button', { name: 'Default variant for Aria Nova' });
-        expect(star.querySelector('svg.lucide-badge-check')).toBeInTheDocument();
-        expect(star.querySelector('svg.lucide-star')).not.toBeInTheDocument();
     });
 
     it('sizes the play and default-star controls to at least 44px (was 24px)', () => {

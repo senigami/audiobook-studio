@@ -13,6 +13,7 @@ from ...db import (
     sync_chapter_segments
 )
 from ...core import config
+from .json_body import read_json_body
 from ...utils.text.textops import compute_chapter_metrics
 from ...db.state import get_jobs, get_settings
 from ...db.state import update_job
@@ -21,6 +22,7 @@ from ..ws import broadcast_chapter_updated, broadcast_queue_update
 from ...domain.chunk_groups import rows_as_groups, load_chunk_segments
 
 # Sub-modules
+from .job_control import cancel_jobs_for_chapters
 from .chapters_models import BulkStatusUpdate, BulkSegmentsUpdate
 from .chapters_production import router as production_router
 from .chapters_assets import (
@@ -116,6 +118,7 @@ async def api_update_chapter_details(
 
 @router.delete("/chapters/{chapter_id}")
 def api_delete_chapter_route(chapter_id: str):
+    cancel_jobs_for_chapters([chapter_id])
     success = delete_chapter(chapter_id)
     if success:
         return JSONResponse({"status": "ok"})
@@ -226,14 +229,7 @@ SEGMENT_UPDATE_ALLOWED_FIELDS = {"character_id", "speaker_profile_name", "audio_
 
 @router.put("/segments/{segment_id}")
 async def api_update_segment_route(segment_id: str, request: Request):
-    updates = {}
-    try:
-        # 1. Try JSON
-        updates = await request.json()
-    except Exception:
-        # 2. Fallback to Form
-        form = await request.form()
-        updates = {k: v for k, v in form.items()}
+    updates = await read_json_body(request)
 
     unknown_fields = set(updates) - SEGMENT_UPDATE_ALLOWED_FIELDS
     if unknown_fields:
@@ -273,7 +269,7 @@ async def api_bulk_update_segments(req: BulkSegmentsUpdate):
 
 @router.post("/chapters/{chapter_id}/sync-segments")
 async def api_sync_segments(chapter_id: str, request: Request):
-    data = await request.json()
+    data = await read_json_body(request)
     text = data.get("text")
     lost_assignments_count = 0
     if text is not None:

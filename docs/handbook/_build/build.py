@@ -257,7 +257,7 @@ page("getting-started/launchers",
   h2("Common flags"),
   ul([
     "<code>--setup-only</code> — provision dependencies without starting the server.",
-    "<code>--no-reload</code> — run without the auto-reload dev watcher.",
+    "<code>--reload</code> — turn on the auto-reload dev watcher (off by default; also <code>AUDIOBOOK_STUDIO_RELOAD=1</code>, or <code>-Reload</code> on Windows).",
     "<code>--port &lt;n&gt;</code> — serve on a different port (default 8123)."]),
   p("On Windows, <code>run.ps1</code> exposes the same options. See " + L("../operations/launcher-options.html", "Launcher Options") + " for the full list."),
   note("The two environments are separate on purpose — see " + L("environments.html", "The Two Environments") + "."))
@@ -1416,7 +1416,7 @@ page("operations/launcher-options",
   h2("Flags"),
   ul([
     "<code>--setup-only</code> — provision without starting.",
-    "<code>--no-reload</code> — disable the dev auto-reload.",
+    "<code>--reload</code> — enable the dev auto-reload (off by default; also <code>AUDIOBOOK_STUDIO_RELOAD=1</code>, or <code>-Reload</code> on Windows).",
     "<code>--port &lt;n&gt;</code> — change the port (default 8123)."]),
   h2("Setup loop"),
   p("<strong>The launcher provisions the app and engine environments and installs plugin dependencies</strong> the first time. See " + L("../getting-started/launchers.html", "Launcher Scripts") + "."))

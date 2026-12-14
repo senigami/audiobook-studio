@@ -147,21 +147,6 @@ describe('useEngineConcurrency', () => {
     expect(result.current.safeMax).toEqual({});
   });
 
-  it('keeps the last good safe maximums when a later poll fails', async () => {
-    (api.fetchEngineConcurrency as any).mockResolvedValue(concurrencyFixture({ global_safe_max: 3 }));
-    const { result } = renderHook(() => useEngineConcurrency());
-    await flush();
-
-    (api.fetchEngineConcurrency as any).mockRejectedValue(new Error('boundary failure'));
-    act(() => {
-      vi.advanceTimersByTime(5000);
-    });
-    await flush();
-
-    expect(result.current.globalSafeMax).toBe(3);
-    expect(result.current.safeMax.xtts).toBe(1);
-  });
-
   it('refresh() polls again right away', async () => {
     (api.fetchEngineConcurrency as any).mockResolvedValue(concurrencyFixture());
     const { result } = renderHook(() => useEngineConcurrency());

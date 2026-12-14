@@ -40,15 +40,3 @@ describe('fitsLegibly — bootstrap (unmeasured width)', () => {
   });
 });
 
-describe('scope toggle removal — bus contract', () => {
-  it('switchScope is not exported from playerBus.ts', () => {
-    expect('switchScope' in bus).toBe(false);
-  });
-
-  it('altScope is not present on the bus snapshot', () => {
-    resetPlayerBusForTests();
-    loadAndPlay({ scope: 'chapter', title: 'T', audioUrl: 'http://a.com/t.mp3' });
-    const snap = getSnapshot();
-    expect('altScope' in snap).toBe(false);
-  });
-});

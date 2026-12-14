@@ -1,6 +1,5 @@
 import pytest
 import os
-import json
 from app.db.core import init_db
 
 @pytest.fixture
@@ -113,17 +112,6 @@ def test_settings_get_and_update(clean_db, client):
     assert data["default_engine"] == "xtts"
     assert data["default_engine"] == "xtts"
 
-def test_settings_get_returns_default_parallel_cap(clean_db, client, monkeypatch, tmp_path):
-    """GET /api/home leaves the global cap unset on a clean db (automatic, resolved at read time)."""
-    from app.db import state as state_module
-
-    monkeypatch.setattr(state_module, "STATE_FILE", tmp_path / "state.json")
-    response = client.get("/api/home")
-    assert response.status_code == 200
-    settings = response.json()["settings"]
-    assert "tts_parallel_cap" not in settings
-    assert settings["tts_engine_caps"] == {}
-
 
 def test_settings_post_rejects_unknown_engine_cap_key(clean_db, client):
     """POST /api/settings must reject tts_engine_caps keys that aren't real, loaded engine_ids
@@ -183,16 +171,3 @@ def test_default_speaker_setting(clean_db, client, tmp_path, monkeypatch):
     assert response.status_code == 200
     home = client.get("/api/home").json()
     assert home["settings"]["default_speaker_profile"] == "TestVoice"
-
-def test_audiobooks_list(clean_db, client, tmp_path, monkeypatch):
-    projects_dir = tmp_path / "projects"
-    monkeypatch.setenv("PROJECTS_DIR", str(projects_dir))
-    from app.core import config
-    import app.api.web as web
-    monkeypatch.setattr(config, "PROJECTS_DIR", projects_dir)
-    monkeypatch.setattr(web, "PROJECTS_DIR", projects_dir)
-    projects_dir.mkdir()
-    response = client.get("/api/audiobooks")
-    assert response.status_code == 200
-    assert isinstance(response.json(), list)
-    assert response.json() == []

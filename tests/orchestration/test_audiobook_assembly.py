@@ -1,4 +1,3 @@
-import pytest
 from fastapi.testclient import TestClient
 from app.api.web import app
 from app.core.config import COVER_DIR, get_project_cover_dir

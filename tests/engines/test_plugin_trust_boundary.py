@@ -385,12 +385,6 @@ class TestPluginStagingCancel:
         # Plugin NOT installed
         assert not (plugins_dir / "tts_testplugin").exists()
 
-    def test_cancel_does_not_install(self, tts_client):
-        client, plugins_dir = tts_client
-        token = self._stage(client)
-        client.delete(f"/plugins/staging/{token}")
-        assert not (plugins_dir / "tts_testplugin").exists()
-
     def test_cancel_idempotent(self, tts_client):
         client, plugins_dir = tts_client
         token = self._stage(client)

@@ -13,6 +13,11 @@ describe('capHint', () => {
     );
   });
 
+  it('does not call a number above 1 unmeasurable, so a ceiling-sized limit shows nothing', () => {
+    expect(capHint({ safeMax: 8, hardMax: 8, ceiling: 8, memoryMeasurable: false })).toBeNull();
+    expect(capHint({ safeMax: 0, ceiling: 8, memoryMeasurable: false })).toBe(PARALLEL_CAP_COPY.hintUnmeasurable);
+  });
+
   it('shows nothing when the comfortable number reaches the control ceiling', () => {
     expect(capHint({ safeMax: 8, hardMax: 8, ceiling: 8, memoryMeasurable: true })).toBeNull();
     expect(capHint({ safeMax: 9, hardMax: 9, ceiling: 8, memoryMeasurable: true })).toBeNull();
@@ -61,14 +66,9 @@ describe('capWarning', () => {
 });
 
 describe('PARALLEL_CAP_COPY', () => {
-  it('fills the engine card limit', () => {
-    expect(PARALLEL_CAP_COPY.engineCardDescription(4)).toBe(
-      'How many segments this engine may render at once, up to 4. Changes apply right away, no restart needed.'
-    );
-  });
-
-  it('uses one generic save error string', () => {
-    expect(PARALLEL_CAP_COPY.genericSaveError).toBe('Settings update failed. Please try again.');
+  it('names the automatic action and state in plain words', () => {
+    expect(PARALLEL_CAP_COPY.useAutomatic).toBe('Use automatic');
+    expect(PARALLEL_CAP_COPY.automaticState).toBe("Automatic: Studio picks a number that fits this computer's memory.");
   });
 
   it('contains no em dashes', () => {
@@ -81,6 +81,8 @@ describe('PARALLEL_CAP_COPY', () => {
       PARALLEL_CAP_COPY.hintUnmeasurable,
       PARALLEL_CAP_COPY.engineCardDescription(4),
       PARALLEL_CAP_COPY.genericSaveError,
+      PARALLEL_CAP_COPY.useAutomatic,
+      PARALLEL_CAP_COPY.automaticState,
     ].join(' ');
     expect(all).not.toContain('—');
   });

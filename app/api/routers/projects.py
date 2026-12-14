@@ -17,6 +17,7 @@ from ...db import (
 from ...core.config import get_project_dir
 from ...core.constants import DEFAULT_VOICE_SENTINEL
 
+from .job_control import cancel_jobs_for_project
 from .projects_helpers import _store_project_cover
 from .projects_backups import router as backups_router
 from .projects_assembly import router as assembly_router
@@ -152,6 +153,7 @@ async def api_update_project(
 
 @router.delete("/{project_id}")
 def api_delete_project(project_id: str):
+    cancel_jobs_for_project(project_id)
     success = delete_project(project_id)
     if success:
         return JSONResponse({"status": "ok"})

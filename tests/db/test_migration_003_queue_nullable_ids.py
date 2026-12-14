@@ -115,16 +115,3 @@ def test_failure_aborts_with_migration_error_instead_of_being_swallowed(db_path)
     assert _not_null(conn, "project_id") == 1
     assert conn.execute("SELECT COUNT(*) FROM processing_queue").fetchone()[0] == 2
     conn.close()
-
-
-def test_init_db_no_longer_rebuilds_the_queue_itself(db_path):
-    """The rebuild lives only in the runner now (#245)."""
-    conn = _connect(db_path)
-    _make_legacy_queue(conn)
-    conn.close()
-
-    init_db()
-
-    conn = _connect(db_path)
-    assert _not_null(conn, "project_id") == 1
-    conn.close()

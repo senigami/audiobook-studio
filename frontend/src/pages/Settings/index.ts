@@ -1,1 +1,1 @@
-export { SettingsRoute, createSettingsRoute } from '@/pages/Settings/SettingsRoute';
+export { SettingsRoute } from '@/pages/Settings/SettingsRoute';

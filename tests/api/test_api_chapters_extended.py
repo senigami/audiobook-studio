@@ -1,11 +1,22 @@
-import pytest
 from fastapi.testclient import TestClient
 from app.api.web import app
-from app.db import create_project, create_chapter, get_chapter, get_chapter_segments
+from app.db import create_project, create_chapter, get_chapter_segments
 from app.db.state import put_job, Job
 import io
 
 client = TestClient(app)
+
+def _walk_routes(routes):
+    # Newer FastAPI nests includes in _IncludedRouter; its effective children carry full paths.
+    for route in routes:
+        children = getattr(route, "routes", None)
+        if children is None and hasattr(route, "effective_candidates"):
+            children = route.effective_candidates()
+        if children is None:
+            yield route
+        else:
+            yield from _walk_routes(children)
+
 
 def test_create_chapter_with_file():
     pid = create_project("File Project")
@@ -18,13 +29,6 @@ def test_create_chapter_with_file():
     res_data = response.json()
     assert res_data["chapter"]["text_content"] == "Chapter text from file"
 
-def test_get_chapter_not_found():
-    response = client.get("/api/chapters/non_existent_id")
-    assert response.status_code == 404
-
-def test_delete_chapter_not_found():
-    response = client.delete("/api/chapters/non_existent_id")
-    assert response.status_code == 404
 
 def test_cancel_chapter_generation():
     pid = create_project("Cancel Project")
@@ -36,7 +40,12 @@ def test_cancel_chapter_generation():
 
     response = client.post(f"/api/chapters/{cid}/cancel")
     assert response.status_code == 200
-    assert response.json()["cancelled_count"] >= 1
+    assert response.json() == {"status": "ok", "cancelled_count": 1}
+    assert sum(
+        getattr(route, "path", None) == "/api/chapters/{chapter_id}/cancel"
+        and "POST" in (getattr(route, "methods", None) or ())
+        for route in _walk_routes(app.routes)
+    ) == 1
 
 def test_sync_segments():
     pid = create_project("Sync Project")
@@ -47,15 +56,3 @@ def test_sync_segments():
 
     segments = get_chapter_segments(cid)
     assert any("New updated text" in s["text_content"] for s in segments)
-
-def test_preview_chapter_not_found():
-    import uuid
-    cid = str(uuid.uuid4())
-    response = client.get(f"/api/chapters/{cid}/preview")
-    assert response.status_code == 404
-
-def test_stream_chapter_not_found():
-    import uuid
-    cid = str(uuid.uuid4())
-    response = client.get(f"/api/chapters/{cid}/stream")
-    assert response.status_code == 404

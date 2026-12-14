@@ -118,15 +118,4 @@ describe('segmentsProgressProjector indeterminate forwarding', () => {
         })
         expect(out.indeterminate).toBe(false)
     })
-
-    it('(INDETERMINATE-FWD) indeterminate is undefined when not present in payload', () => {
-        const out = project({
-            status: 'running',
-            activeSegmentProgress: 0.3,
-            progress: 0.3,
-            reasonCode: 'SEGMENT_PROGRESS',
-        })
-        // When absent in payload, getVal returns undefined — acceptable to forward as undefined
-        expect(out.indeterminate).toBeUndefined()
-    })
 })

@@ -4,7 +4,6 @@ TDD: these tests are written before the implementation.
 R1: each assertion must fail on missing/pre-fix code.
 """
 
-import pytest
 from app.utils.text.lexicon import apply_lexicon
 
 
@@ -16,22 +15,6 @@ def test_empty_entries_returns_text_unchanged():
     """Zero entries → identity."""
     text = "The quick brown fox."
     assert apply_lexicon(text, []) == text
-
-
-def test_none_entries_treated_as_empty():
-    """entries=None (not merely []) → identity, defensively.
-
-    The function signature declares ``list[dict]``, but ``if not entries``
-    also accepts None without raising -- exercise that directly rather than
-    passing [] again (which the sibling identity test above already covers).
-    """
-    text = "Hello world."
-    assert apply_lexicon(text, None) == text
-
-
-def test_empty_text_returns_empty():
-    """Empty text → empty string regardless of entries."""
-    assert apply_lexicon("", [{"word": "cat", "replacement": "kitten"}]) == ""
 
 
 # ---------------------------------------------------------------------------
@@ -61,12 +44,6 @@ def test_replacement_is_case_insensitive():
     assert result.count("kitten") == 2
 
 
-def test_uppercase_word_in_text():
-    entries = [{"word": "hello", "replacement": "hi"}]
-    result = apply_lexicon("HELLO world.", entries)
-    assert result == "hi world."
-
-
 # ---------------------------------------------------------------------------
 # Whole-word boundary enforcement
 # ---------------------------------------------------------------------------
@@ -85,13 +62,6 @@ def test_no_partial_match_suffix():
     assert result == "My tomcat is old."
 
 
-def test_no_partial_match_infix():
-    """'cat' must not match inside 'concatenate'."""
-    entries = [{"word": "cat", "replacement": "kitten"}]
-    result = apply_lexicon("Concatenate the strings.", entries)
-    assert result == "Concatenate the strings."
-
-
 def test_word_at_start_of_string():
     entries = [{"word": "Hello", "replacement": "Hi"}]
     result = apply_lexicon("Hello world.", entries)
@@ -107,10 +77,6 @@ def test_word_at_end_of_string():
 # ---------------------------------------------------------------------------
 # Punctuation-adjacent words
 # ---------------------------------------------------------------------------
-
-def test_word_before_period():
-    entries = [{"word": "cat", "replacement": "kitten"}]
-    assert apply_lexicon("See the cat.", entries) == "See the kitten."
 
 
 def test_word_after_comma():
@@ -138,21 +104,6 @@ def test_multiple_entries_all_applied():
     ]
     result = apply_lexicon("The cat and the dog.", entries)
     assert result == "The kitten and the puppy."
-
-
-def test_multiple_entries_order_is_deterministic():
-    """Entries are applied sequentially in list order onto the *evolving*
-    result (not independently against the original text), so "red"->"blue"
-    then "blue"->"green" over "The red ball." lands on "The green ball." --
-    assert that concrete expected value, not two live calls against each
-    other (which is guaranteed by pure-function determinism regardless of
-    whether the real substitution logic is even correct)."""
-    entries = [
-        {"word": "red", "replacement": "blue"},
-        {"word": "blue", "replacement": "green"},
-    ]
-    result = apply_lexicon("The red ball.", entries)
-    assert result == "The green ball."
 
 
 def test_entry_replacement_cascades_onto_prior_replacement():

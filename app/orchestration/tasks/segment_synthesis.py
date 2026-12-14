@@ -29,6 +29,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Callable
 
+from app.orchestration.failure_message import failure_message as safe_failure_message
 from app.orchestration.scheduler.resources import ResourceClaim
 from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
 from app.orchestration.tasks.synthesis import _manifest_resource_claim
@@ -1137,10 +1138,12 @@ class ChapterSynthesisTask(StudioTask):
         try:
             result = child.run()
         except Exception as exc:
-            logger.exception(
-                "ChapterSynthesisTask %s: child %s raised unexpectedly.", self.task_id, child.task_id
+            result = TaskResult(
+                status="failed",
+                message=safe_failure_message(
+                    exc, where=f"ChapterSynthesisTask {self.task_id}: child {child.task_id} raised unexpectedly"
+                ),
             )
-            result = TaskResult(status="failed", message=str(exc))
 
         if result.status == "cancelled" or self.stop_event.is_set():
             return child, result
@@ -1182,11 +1185,13 @@ class ChapterSynthesisTask(StudioTask):
         try:
             retry_result = retry_child.run()
         except Exception as exc:
-            logger.exception(
-                "ChapterSynthesisTask %s: retried segment %s raised unexpectedly.",
-                self.task_id, retry_child.task_id,
+            retry_result = TaskResult(
+                status="failed",
+                message=safe_failure_message(
+                    exc,
+                    where=f"ChapterSynthesisTask {self.task_id}: retried segment {retry_child.task_id} raised unexpectedly",
+                ),
             )
-            retry_result = TaskResult(status="failed", message=str(exc))
 
         if retry_result.status != "completed" and retry_result.status != "cancelled":
             self.permanently_failed_segment_ids.append(retry_child.task_id)
@@ -1233,10 +1238,14 @@ class ChapterSynthesisTask(StudioTask):
                 try:
                     self._stitch_fn(ordered_paths)
                 except Exception as exc:
-                    logger.exception(
-                        "ChapterSynthesisTask %s: stitch failed on full-reuse path.", self.task_id
+                    return TaskResult(
+                        status="failed",
+                        message=safe_failure_message(
+                            exc,
+                            where=f"ChapterSynthesisTask {self.task_id}: stitch failed on full-reuse path",
+                            generic="Stitching failed.",
+                        ),
                     )
-                    return TaskResult(status="failed", message=f"Stitching failed: {exc}")
             self._clear_active_segments_map()
             return TaskResult(status="completed", message="No segment groups to render.")
 
@@ -1293,10 +1302,12 @@ class ChapterSynthesisTask(StudioTask):
                     try:
                         final_child, result = future.result()
                     except Exception as exc:
-                        logger.exception(
-                            "ChapterSynthesisTask %s: child raised unexpectedly.", self.task_id
+                        final_child, result = futures[future], TaskResult(
+                            status="failed",
+                            message=safe_failure_message(
+                                exc, where=f"ChapterSynthesisTask {self.task_id}: child raised unexpectedly"
+                            ),
                         )
-                        final_child, result = futures[future], TaskResult(status="failed", message=str(exc))
 
                     # Live map hygiene (2026-07-05, escaped defect fix): a
                     # resolved child (any outcome) must stop showing as
@@ -1372,8 +1383,12 @@ class ChapterSynthesisTask(StudioTask):
                 # terminal publish overwrote the failure with "done" even
                 # though no chapter WAV exists. The stitch_fn contract is now
                 # raise-on-failure; this converts it to a failed TaskResult.
-                logger.exception("ChapterSynthesisTask %s: stitch failed.", self.task_id)
-                return TaskResult(status="failed", message=f"Stitching failed: {exc}")
+                return TaskResult(
+                    status="failed",
+                    message=safe_failure_message(
+                        exc, where=f"ChapterSynthesisTask {self.task_id}: stitch failed", generic="Stitching failed."
+                    ),
+                )
 
         self._publish_progress(
             completed=total, total=total, status="completed",

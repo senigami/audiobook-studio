@@ -111,14 +111,6 @@ def _extract_eta_seconds(events: list[dict], topic: str) -> int | None:
     return None
 
 
-def _extract_grouped_progress(events: list[dict], topic: str) -> float | None:
-    """Return the ``groupedProgress`` field from the first matching topic payload."""
-    for evt in events:
-        if evt.get("topic") == topic:
-            return evt.get("payload", {}).get("groupedProgress")
-    return None
-
-
 # ---------------------------------------------------------------------------
 # Parity tests
 # ---------------------------------------------------------------------------
@@ -301,52 +293,3 @@ class TestPathABParity:
             f"Path B cold frame with no calibration must yield etaSeconds=None, "
             f"got {path_b_eta} — fabricated baseline has been removed"
         )
-
-    def test_grouped_progress_matches_between_paths(self):
-        """grouped_progress must be value-equal between Path A and Path B."""
-        svc, path_a_events, wall_now, _ = _make_clock_injected_service()
-        set_progress_service(svc)
-
-        job_id = "parity-gp-job"
-        chapter_id = "parity-gp-ch"
-        gp_value = 0.44
-
-        # --- Path A ---
-        path_a_payload = svc.publish(
-            job_id=job_id,
-            status="running",
-            progress=0.44,
-            grouped_progress=gp_value,
-            eta_seconds=30,
-            chapter_id=chapter_id,
-        )
-        assert path_a_payload is not None
-        assert path_a_payload.get("grouped_progress") == pytest.approx(gp_value, abs=0.01)
-
-        path_a_chapter_events = [p for p, _ in path_a_events if p.get("topic") == "chapters.progress"]
-        path_a_gp = path_a_chapter_events[-1].get("payload", {}).get("groupedProgress") if path_a_chapter_events else None
-
-        # --- Path B ---
-        svc_b, _, wall_now_b, _ = _make_clock_injected_service()
-        wall_now_b["value"] = wall_now["value"]
-        set_progress_service(svc_b)
-
-        path_b_captured = _capture_path_b_events(
-            job_id=job_id,
-            merged={
-                "status": "running",
-                "progress": 0.44,
-                "grouped_progress": gp_value,
-                "eta_seconds": 30,
-                "chapter_id": chapter_id,
-                "classification": "chapter",
-            },
-        )
-
-        path_b_gp = _extract_grouped_progress(path_b_captured, "chapters.progress")
-
-        # Both paths must agree on grouped_progress.
-        if path_a_gp is not None and path_b_gp is not None:
-            assert path_a_gp == pytest.approx(path_b_gp, abs=0.01), (
-                f"grouped_progress mismatch: Path A={path_a_gp}, Path B={path_b_gp}"
-            )

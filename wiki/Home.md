@@ -16,7 +16,7 @@ Pinokio handles setup and launch for you, and can optionally install demo conten
 ### Want to preview before installing?
 
 **[Try the Interactive Demo](https://senigami.github.io/audiobook-studio/demo/)**  
-The real production UI (queue, progress bars, status transitions) running live in your browser against a scripted render session. No backend, no install required. See [[Live-Demos]] for stage deep-links and technical notes.
+A guided tour of the real Audiobook Studio screens, running live in your browser. No backend, no install required. See [[Live-Demos]] for the deep link and technical notes.
 
 **[Open the Showcase Page](https://senigami.github.io/audiobook-studio/)**  
 Hear audio samples, review features, and see how the workflow works before installing anything.
@@ -50,12 +50,13 @@ The current Studio 2.0 release line is the best place to begin. It carries forwa
 - **[Pinokio Install](https://beta.pinokio.co/apps/github-com-senigami-audiobook-studio-pinokio)** - Easiest install path
 - **[Interactive Demo](https://senigami.github.io/audiobook-studio/demo/)** - Live UI components running against a scripted session (no install)
 - **[Live Demo / Showcase](https://senigami.github.io/audiobook-studio/)** - Hear audio samples and review features
-- **[Live Demos](https://github.com/senigami/audiobook-studio/wiki/Live-Demos)** - Stage deep-links and demo technical notes
+- **[Live Demos](https://github.com/senigami/audiobook-studio/wiki/Live-Demos)** - The demo link and technical notes
 - **[Getting Started](https://github.com/senigami/audiobook-studio/wiki/Getting-Started)** - Recommended setup and first run
 - **[Concepts](https://github.com/senigami/audiobook-studio/wiki/Concepts)** - Core architecture and terminology
 - **[Library and Projects](https://github.com/senigami/audiobook-studio/wiki/Library-and-Projects)** - Managing books and the book pipeline
 - **[Voices and Voice Profiles](https://github.com/senigami/audiobook-studio/wiki/Voices-and-Voice-Profiles)** - AI Voice Lab guide
 - **[Queue and Jobs](https://github.com/senigami/audiobook-studio/wiki/Queue-and-Jobs)** - Monitoring generation and repair work
+- **[Theming and Responsive Layout](https://github.com/senigami/audiobook-studio/wiki/Theming-and-Responsive)** - Light, dark, and narrow-screen behavior
 - **[Comparison and Cost](https://github.com/senigami/audiobook-studio/wiki/Comparison-and-Cost)** - Hosted vs local tradeoffs
 - **[Recording Guide](https://github.com/senigami/audiobook-studio/wiki/Recording-Guide)** - Best practices for clean voice samples
 - **[Troubleshooting and FAQ](https://github.com/senigami/audiobook-studio/wiki/Troubleshooting-and-FAQ)** - Help when something acts possessed

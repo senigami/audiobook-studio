@@ -57,6 +57,10 @@ The Voices catalog (`/voices`) shows cards for all voices. Clicking a card opens
 5. **Baking**: After all chunks in a chapter are generated, they are stitched into a master WAV and simultaneously encoded into a high-quality **M4A chapter cache**.
 6. **Assembly**: Finally, the system performs **Lossless Concatenation** of the M4A chapter files into a standard `.m4b` container. Because the encodes are cached, rebuilding the audiobook is nearly instantaneous.
 
+## Mixed Generation
+
+A chapter can use more than one voice engine, for example XTTS for one character and Voxtral for another. When you generate it, Studio renders the chunk groups of that chapter with whichever engine each assigned voice uses. In the queue this shows up as a **Mixed Generation** job. See [[Queue and Jobs]] for how jobs appear and progress.
+
 ## Player Bar
 
 A full-width bottom dock provides global audio playback. It is hidden when no audio is loaded and appears when you play chapter or segment audio from any stage. The scope chip lets you cycle between chapter and section playback scope.

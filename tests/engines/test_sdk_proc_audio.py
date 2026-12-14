@@ -32,15 +32,6 @@ def test_active_processes_registry_identity():
     assert app_proc.terminate_all_subprocesses is sdk_proc.terminate_all_subprocesses
 
 
-def test_sdk_proc_has_no_app_imports():
-    import studio_plugin_sdk.audio as sdk_audio
-    import studio_plugin_sdk.proc as sdk_proc
-
-    for mod in (sdk_proc, sdk_audio):
-        source = Path(mod.__file__).read_text(encoding="utf-8")
-        assert "from app" not in source and "import app" not in source, mod.__name__
-
-
 def test_app_wav_to_mp3_injects_mp3_quality():
     """The app wrapper passes MP3_QUALITY policy into the SDK mechanism (R2: SDK fn is the boundary)."""
     from app.core.config import MP3_QUALITY

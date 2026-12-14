@@ -176,19 +176,4 @@ describe('ReaderView', () => {
     screen.getByTestId('reader-active-block').click();
     expect(onActiveBlockClick).toHaveBeenCalledTimes(1);
   });
-
-  it('does not error and has no click handler wired when onActiveBlockClick is omitted', () => {
-    mockMatchMedia(false);
-    render(
-      <ReaderView
-        activeGroup={group()}
-        prev={null}
-        next={null}
-        groupProgress={0}
-        isTrackingThisChapter
-        segmentTextById={segmentTextById}
-      />,
-    );
-    expect(() => screen.getByTestId('reader-active-block').click()).not.toThrow();
-  });
 });

@@ -15,7 +15,6 @@ from app.db.migrations.registry import MIGRATIONS
 from app.db.migrations.runner import run_migrations
 from app.db.segments import (
     segment_text_hash,
-    update_segments_bulk,
     write_back_segment_audio_guarded,
 )
 
@@ -59,34 +58,6 @@ def _fetch_segment(conn, segment_id):
         (segment_id,),
     ).fetchone()
     return dict(row)
-
-
-def test_legacy_blind_bulk_update_incorrectly_applies_stale_render(db_path):
-    """R1 documentation: today's pre-guard write-back path
-    (`update_segments_bulk`, the unconditional `WHERE id IN (...)` this task
-    replaces at the SEGMENT_SAVED call site) has no fingerprint check at all,
-    so it wrongly applies a render for a segment whose text changed
-    underneath it. This is the bug `write_back_segment_audio_guarded` fixes;
-    kept as a permanent regression pin on the legacy helper's known blind
-    behavior (still used as-is for the no-fingerprint marker-driven fallback
-    path)."""
-    with get_connection() as conn:
-        chapter_id, segment_id = _seed_segment(conn, text="Original text.")
-        conn.execute(
-            "UPDATE chapter_segments SET text_content = ?, text_hash = ? WHERE id = ?",
-            ("Edited text.", segment_text_hash("Edited text."), segment_id),
-        )
-        conn.commit()
-
-    # The old call site did exactly this -- no fingerprint, no guard.
-    update_segments_bulk(
-        [segment_id], audio_status="done", audio_file_path="stale.wav", audio_generated_at=time.time()
-    )
-
-    with get_connection() as conn:
-        row = _fetch_segment(conn, segment_id)
-    assert row["audio_status"] == "done"
-    assert row["audio_file_path"] == "stale.wav"
 
 
 def test_stale_text_hash_is_discarded_not_applied(db_path):

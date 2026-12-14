@@ -422,10 +422,10 @@ class VoxtralProcessingHooks(VoiceProcessingHooks):
         if not request.get("reference_audio_path"):
             profile_id = request.get("voice_profile_id")
             if profile_id:
-                from app.db.speakers import get_profile_wavs as get_speaker_wavs
+                from app.db.speakers import get_profile_wavs
                 from ..core.implementation import _resolve_voxtral_reference_audio_path
                 try:
-                    sw = get_speaker_wavs(str(profile_id))
+                    sw = get_profile_wavs(str(profile_id))
                     # Fallback to output_path parent for pdir if needed
                     pdir = Path(str(request.get("output_path", "."))).parent
                     resolved = _resolve_voxtral_reference_audio_path(

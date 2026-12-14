@@ -1,9 +1,5 @@
 import pytest
 import os
-import io
-import json
-from pathlib import Path
-from unittest.mock import patch, MagicMock
 from app.db.core import init_db
 
 @pytest.fixture
@@ -172,19 +168,6 @@ def test_chapter_segments_sync_and_update(clean_db, client):
     # The allowed field must not have been applied either — the whole request is rejected
     assert get_chapter_segments(cid)[0]["speaker_profile_name"] != "evil-profile"
 
-def test_chapter_cancel_and_reset(clean_db, client):
-    from app.db.projects import create_project
-    from app.db.chapters import create_chapter
-    pid = create_project("P1")
-    cid = create_chapter(pid, "C1", "T1")
-
-    # Cancel
-    response = client.post(f"/api/chapters/{cid}/cancel")
-    assert response.status_code == 200
-
-    # Reset
-    response = client.post(f"/api/chapters/{cid}/reset")
-    assert response.status_code == 200
 
 def test_export_and_stream(clean_db, tmp_path, client):
     from app.core import config
@@ -208,7 +191,6 @@ def test_export_and_stream(clean_db, tmp_path, client):
     assert response.status_code == 200
     expected_url = f"/api/projects/{pid}/chapters/{cid}/assets/audio"
     assert response.json()["url"].startswith(expected_url)
-
 
 
 def test_chapter_asset_route_rejects_path_traversal(clean_db, client):

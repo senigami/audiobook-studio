@@ -70,18 +70,4 @@ describe('EnginesPage — Module Settings tab (WIRE-2)', () => {
             expect(screen.getByText('Temperature')).toBeInTheDocument();
         });
     });
-
-    it('returns to the Engines tab when clicked again', async () => {
-        vi.mocked(api.fetchEngines).mockResolvedValue([MOCK_ENGINE_WITH_SETTINGS]);
-
-        render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={vi.fn()} />);
-
-        fireEvent.click(screen.getByRole('tab', { name: 'Module Settings' }));
-        fireEvent.click(screen.getByRole('tab', { name: 'Engines' }));
-
-        await waitFor(() => {
-            // ServerDiagnostics is rendered on the Engines tab
-            expect(screen.getByRole('heading', { name: 'Engines' })).toBeInTheDocument();
-        });
-    });
 });

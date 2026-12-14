@@ -1,13 +1,7 @@
-import pytest
-import os
-import uuid
-import time
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
 from app.api.web import app
 from app.orchestration.scheduler.orchestrator import TaskOrchestrator
-from app.orchestration.tasks.assembly import AssemblyTask
 
 client = TestClient(app)
 
@@ -47,8 +41,7 @@ def test_audiobook_assembly_orchestration_integration(clean_db, monkeypatch, tmp
 
     # 5. Patch external engine call to avoid real FFmpeg
     mock_assemble = MagicMock(return_value=0)
-    with patch("app.engines.audiobook_utils.assemble_audiobook", mock_assemble), \
-         patch("app.jobs.handlers.audiobook.assemble_audiobook", mock_assemble):
+    with patch("app.engines.audiobook_utils.assemble_audiobook", mock_assemble):
 
         # 6. Patch state side-effects and resource admission
         with patch("app.api.routers.projects_assembly.put_job"), \

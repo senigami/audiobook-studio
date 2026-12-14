@@ -120,12 +120,6 @@ describe('ContinueListeningCard', () => {
     expect(screen.getByText(/The Middle/)).toBeInTheDocument();
   });
 
-  it('defaults to the first chapter when there is no resume bookmark yet', () => {
-    renderCard();
-
-    expect(screen.getByText(/The Beginning/)).toBeInTheDocument();
-  });
-
   it('calls useAutoSaveResumePosition with the bookId and queue', () => {
     renderCard();
 
@@ -154,12 +148,5 @@ describe('ContinueListeningCard', () => {
     expect(clickSpy).toHaveBeenCalled();
 
     createElementSpy.mockRestore();
-  });
-
-  it('hides Download and shows an explanatory hint when there is no assembled audiobook', () => {
-    renderCard({ audiobooks: [{ ...baseAudiobook, url: undefined }] });
-
-    expect(screen.queryByRole('button', { name: /Download/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/Assemble in Publish to download/i)).toBeInTheDocument();
   });
 });

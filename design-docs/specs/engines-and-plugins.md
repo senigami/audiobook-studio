@@ -1,8 +1,8 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.3.1
-updated: 2026-10-03
+spec_version: 1.3.2
+updated: 2026-12-09
 status: active
 sources:
   - app/tts_server/server.py
@@ -19,6 +19,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.3.2   | 2026-12-09 | Retired the four `app/studio_plugin_sdk/{_import_utils,context,errors,plugin_utils}.py` submodule shims (consumers import `studio_plugin_sdk.*` directly; only `app/studio_plugin_sdk/__init__.py` remains for `BaseVoiceEngine`), renamed the Voxtral host adapter's `get_speaker_wavs` alias to `get_profile_wavs`, and documented ZIP member path preflight and `.import_<32 hex>` scratch cleanup on boot. |
 | 1.3.1   | 2026-10-03 | `SDK_VERSION` reference updated from `"1.2"` to `"1.3"` (additive optional `TTSResult.exception`, see plugin-contract.md 1.13.0). |
 | 1.3.0   | 2026-08-24 | SDK module list corrected (was missing `engine_adapter`, `engine_models`, `engine_errors`, `text`) and `SDK_VERSION` corrected from stale `"1.0"` to `"1.2"`; import-boundary rule tightened for `tts_xtts`'s `plugin/studio/` extraction targets to ZERO `app.*` imports at any position (was module-level-only), with the older module-level-only rule kept for `tts_voxtral`, which has not been migrated (#200 C5). |
 | 1.2.0   | 2026-07-16 | SDK dependency inversion: `studio_plugin_sdk/` is a real top-level package (`SDK_VERSION = "1.0"`); `app/engines/voice/sdk.py`, `app/engines/voice/base.py` (StudioTTSEngine), and `app/studio_plugin_sdk/*` are re-export shims; the `sys.modules` alias hack in the plugin loader is gone. Documented the plugin import boundary and the `built_in: true` exception (`tts_mixed`: in-tree only, `app.*` imports allowed, uninstall returns 403). |
@@ -243,8 +244,10 @@ permanent architectural constraint, not a temporary gap.
 `engine_models`, `engine_errors`, `context`, `plugin_utils`, `errors`, `text`,
 `proc`, `audio`, `_import_utils`.
 `app/engines/voice/sdk.py`, `app/engines/voice/base.py` (StudioTTSEngine only), and
-`app/studio_plugin_sdk/*` are re-export shims over it — exactly one module object
-exists per class (pinned by `tests/engines/test_sdk_module_identity.py`). Plugins
+`app/studio_plugin_sdk/__init__.py` (root shim only) are re-export shims over it;
+the four duplicate `app/studio_plugin_sdk/{_import_utils,context,errors,plugin_utils}.py`
+submodules are retired, and consumers import `studio_plugin_sdk.*` directly
+(pinned by `tests/engines/test_sdk_module_identity.py`). Plugins
 import `studio_plugin_sdk` directly; there is no `sys.modules` alias in the loader.
 
 Import boundary for extractable plugins (`tts_xtts`, `tts_voxtral`), enforced by the

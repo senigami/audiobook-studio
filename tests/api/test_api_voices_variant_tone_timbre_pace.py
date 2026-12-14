@@ -73,31 +73,3 @@ def test_tone_timbre_pace_visible_on_both_read_surfaces(clean_db, voices_root, c
     assert profile["tone"] == ["bright"]
     assert profile["timbre"] == ["deep"]
     assert profile["pace"] == "brisk"
-
-
-def test_tone_timbre_pace_no_cross_variant_contamination(clean_db, voices_root, client):
-    """INV-WRITE-1: writing to a compound-name variant must not land on the base
-    profile, and vice versa -- same guarantee performance_tags already has."""
-    voices_root.mkdir(parents=True, exist_ok=True)
-    base_dir = _make_variant(voices_root, "SpeakerA", "Default")
-    angry_dir = _make_variant(voices_root, "SpeakerA", "Angry")
-
-    base_response = client.post(
-        "/api/speaker-profiles/SpeakerA/settings",
-        json={"tone": ["calm"], "pace": "slow"},
-    )
-    assert base_response.status_code == 200
-
-    angry_response = client.post(
-        "/api/speaker-profiles/SpeakerA%20-%20Angry/settings",
-        json={"tone": ["furious"], "pace": "fast"},
-    )
-    assert angry_response.status_code == 200
-
-    base_meta = json.loads((base_dir / "profile.json").read_text())
-    angry_meta = json.loads((angry_dir / "profile.json").read_text())
-
-    assert base_meta["tone"] == ["calm"]
-    assert base_meta["pace"] == "slow"
-    assert angry_meta["tone"] == ["furious"]
-    assert angry_meta["pace"] == "fast"

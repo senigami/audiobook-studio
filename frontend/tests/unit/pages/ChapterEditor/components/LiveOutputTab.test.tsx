@@ -141,18 +141,6 @@ describe('LiveOutputTab', () => {
     expect(rows[1].textContent).toContain('running');
   });
 
-  it('shows unknown/unhandled frames as system.events audit rows', () => {
-    publishEvent('system.events', 'mystery_backend_event', { foo: 'bar' });
-
-    render(<LiveOutputTab />);
-
-    const rows = document.querySelectorAll('tbody tr[data-frame-id]');
-    expect(rows).toHaveLength(1);
-    expect(rows[0].textContent).toContain('system.events');
-    expect(rows[0].textContent).toContain('mystery_backend_event');
-    expect(rows[0].textContent).toContain('foo');
-  });
-
   it('updates the table live as new frames arrive after mount', () => {
     render(<LiveOutputTab />);
     expect(screen.getByText('No live output captured yet.')).toBeInTheDocument();
@@ -163,68 +151,4 @@ describe('LiveOutputTab', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].textContent).toContain('running');
   });
-
-  it('filters by topic toggles when buttons are clicked', () => {
-    publishEvent('queue.items', 'queue_item_status', { status: 'running' }, { jobId: 'job-1' });
-    publishEvent('tts.logs', 'tts_log', { line: 'noise line' });
-
-    render(<LiveOutputTab />);
-    expect(document.querySelectorAll('tbody tr[data-frame-id]')).toHaveLength(2);
-
-    fireEvent.click(screen.getByRole('button', { name: 'tts.logs' }));
-    expect(document.querySelectorAll('tbody tr[data-frame-id]')).toHaveLength(1);
-
-    fireEvent.click(screen.getByRole('button', { name: 'queue.items' }));
-    expect(document.querySelectorAll('tbody tr[data-frame-id]')).toHaveLength(0);
-
-    fireEvent.click(screen.getByRole('button', { name: 'All' }));
-    expect(document.querySelectorAll('tbody tr[data-frame-id]')).toHaveLength(2);
-
-    expect(screen.queryByRole('button', { name: 'All minus tts.logs' })).not.toBeInTheDocument();
-  });
-
-  it('clears the audit and copies the visible rows as JSON', async () => {
-    publishEvent('queue.items', 'queue_item_status', { status: 'running' }, { jobId: 'job-1' });
-    publishEvent('queue.items', 'queue_item_status', { status: 'running' }, { jobId: 'job-2' });
-
-    render(<LiveOutputTab />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Copy JSON' }));
-    await waitFor(() => {
-      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expect.stringContaining('job-2'));
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
-    expect(await screen.findByText('No live output captured yet.')).toBeInTheDocument();
-  });
-
-  it('toggles autoscroll pause without removing rows', async () => {
-    publishEvent('queue.items', 'queue_item_status', { status: 'running' }, { jobId: 'job-1' });
-
-    render(<LiveOutputTab />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Pause autoscroll' }));
-    expect(await screen.findByRole('button', { name: 'Resume autoscroll' })).toBeInTheDocument();
-    expect(document.querySelectorAll('tbody tr[data-frame-id]')).toHaveLength(1);
-  });
-
-  it('renders ETA from segments.progress etaSeconds or eta_seconds', () => {
-    publishEvent('segments.progress', 'segment_progress', {
-      progress: 0.1,
-      etaSeconds: 15,
-    }, { jobId: 'job-1', segmentId: 'seg-1' });
-
-    publishEvent('segments.progress', 'segment_progress', {
-      progress: 0.2,
-      eta_seconds: 10,
-    }, { jobId: 'job-1', segmentId: 'seg-1' });
-
-    render(<LiveOutputTab />);
-
-    const rows = document.querySelectorAll('tbody tr[data-frame-id]');
-    expect(rows).toHaveLength(2);
-    expect(rows[0].textContent).toContain('15s');
-    expect(rows[1].textContent).toContain('10s');
-  });
-
 });

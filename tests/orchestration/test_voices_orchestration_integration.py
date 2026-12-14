@@ -1,7 +1,6 @@
 import pytest
 import json
 import io
-import time
 import uuid
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -328,7 +327,6 @@ def test_worker_voice_skips_generation_when_sample_mp3_exists(clean_db, voices_r
     """handle_voice_job must not regenerate when sample.mp3 already exists (existing-mp3 skip)."""
     import json as _json
     from app.jobs.worker_voice import handle_voice_job
-    from app.db.state import update_job as _uj
 
     profile_root = voices_root / "Mp3SkipSpeaker"
     profile_root.mkdir(parents=True, exist_ok=True)

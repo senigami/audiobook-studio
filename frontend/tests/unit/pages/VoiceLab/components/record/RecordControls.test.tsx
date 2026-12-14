@@ -8,7 +8,7 @@
  * useMicRecorder tests use, not a re-implementation of the analyser math).
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, act, fireEvent } from '@testing-library/react';
+import { render, screen, act, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RecordControls } from '@/pages/VoiceLab/components/record/RecordControls';
 import { installMediaRecorderMocks, setMockLevel, makeToneBuffer } from '../../../../../helpers/mediaRecorderMocks';
@@ -46,7 +46,7 @@ describe('RecordControls', () => {
         const startButton = screen.getByRole('button', { name: 'Start recording' });
         await user.click(startButton);
 
-        expect(screen.getByRole('button', { name: 'Stop recording' })).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: 'Stop recording' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Start recording' })).not.toBeInTheDocument();
     });
 
@@ -55,10 +55,12 @@ describe('RecordControls', () => {
         const { container } = render(<RecordControls />);
 
         await user.click(screen.getByRole('button', { name: 'Start recording' }));
-        expect(getLiveRegionText(container)).toBe('Recording started');
+        await waitFor(() => expect(getLiveRegionText(container)).toBe('Recording started'));
 
-        await user.click(screen.getByRole('button', { name: 'Stop recording' }));
-        expect(getLiveRegionText(container)).toMatch(/^Recording stopped, \d+ seconds? captured$/);
+        await user.click(await screen.findByRole('button', { name: 'Stop recording' }));
+        await waitFor(() =>
+            expect(getLiveRegionText(container)).toMatch(/^Recording stopped, \d+ seconds? captured$/),
+        );
     });
 
     it('returns focus to the record button on the record→stopped transition', async () => {
@@ -67,12 +69,14 @@ describe('RecordControls', () => {
 
         const startButton = screen.getByRole('button', { name: 'Start recording' });
         await user.click(startButton);
-        const stopButton = screen.getByRole('button', { name: 'Stop recording' });
+        const stopButton = await screen.findByRole('button', { name: 'Stop recording' });
         stopButton.blur();
 
         await user.click(stopButton);
 
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Start recording' }));
+        await waitFor(() =>
+            expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Start recording' })),
+        );
     });
 
     it('shows a distinct, announced permission-denied state', async () => {
@@ -82,8 +86,10 @@ describe('RecordControls', () => {
 
         await user.click(screen.getByRole('button', { name: 'Start recording' }));
 
-        expect(screen.getByRole('alert')).toHaveTextContent(/denied/i);
-        expect(getLiveRegionText(container)).toMatch(/denied/i);
+        // getUserMedia rejects asynchronously, so the alert and the live-region
+        // announcement land after the click resolves; wait for them.
+        expect(await screen.findByRole('alert')).toHaveTextContent(/denied/i);
+        await waitFor(() => expect(getLiveRegionText(container)).toMatch(/denied/i));
     });
 
     it('throttles periodic aria-live updates to no more than one per ~2-3s during continuous recording', async () => {
@@ -153,7 +159,7 @@ describe('RecordControls', () => {
     describe('captured-state Keep/Retake (task 009)', () => {
         async function recordAndStop(user: ReturnType<typeof userEvent.setup>) {
             await user.click(screen.getByRole('button', { name: 'Start recording' }));
-            await user.click(screen.getByRole('button', { name: 'Stop recording' }));
+            await user.click(await screen.findByRole('button', { name: 'Stop recording' }));
             await screen.findByText(/quality check passed/i);
         }
 
@@ -182,7 +188,7 @@ describe('RecordControls', () => {
 
             expect(onRetake).toHaveBeenCalledTimes(1);
             // Retake resets the recorder back to idle for the next capture.
-            expect(screen.getByRole('button', { name: 'Start recording' })).toBeInTheDocument();
+            expect(await screen.findByRole('button', { name: 'Start recording' })).toBeInTheDocument();
         });
 
         it('moves focus to the "Play back" control on the stopped→playback transition', async () => {
@@ -194,7 +200,7 @@ describe('RecordControls', () => {
             playbackBtn.blur();
 
             await user.click(playbackBtn);
-            expect(document.activeElement).toBe(playbackBtn);
+            await waitFor(() => expect(document.activeElement).toBe(playbackBtn));
         });
 
         it('moves focus to the Keep button on the playback→keep/retake transition', async () => {
@@ -202,14 +208,16 @@ describe('RecordControls', () => {
             const { container } = render(<RecordControls />);
 
             await recordAndStop(user);
-            await user.click(screen.getByRole('button', { name: 'Play back' }));
+            await user.click(await screen.findByRole('button', { name: 'Play back' }));
 
             const audioEl = container.querySelector('audio')!;
             act(() => {
                 fireEvent.ended(audioEl);
             });
 
-            expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep' }));
+            await waitFor(() =>
+                expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep' })),
+            );
         });
 
         // Owner-requested (2026-07-16): clipping must warn, not block --
@@ -224,7 +232,7 @@ describe('RecordControls', () => {
             render(<RecordControls onKeep={onKeep} />);
 
             await user.click(screen.getByRole('button', { name: 'Start recording' }));
-            await user.click(screen.getByRole('button', { name: 'Stop recording' }));
+            await user.click(await screen.findByRole('button', { name: 'Stop recording' }));
             await screen.findByText(/clipping/i);
 
             const keepBtn = screen.getByRole('button', { name: 'Keep' });

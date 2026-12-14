@@ -8,21 +8,11 @@ literals from the version 1.x era.
 
 import json
 import logging
-import os
-import time
-import uuid
-from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 
 from .core import get_connection
-from .projects import create_project
 
 logger = logging.getLogger(__name__)
-
-# Legacy Storage Paths (Version 1.x) - These are NOT for active runtime use.
-BASE_DIR = Path(os.getenv("AUDIOBOOK_BASE_DIR", str(Path(__file__).resolve().parents[2])))
-CHAPTER_DIR = Path(os.getenv("CHAPTER_DIR", str(BASE_DIR / "chapters")))
-AUDIO_OUT_DIR = Path(os.getenv("AUDIO_OUT_DIR", str(BASE_DIR / "audio_out")))
 
 # Legacy Compatibility Keys (Version 1.x)
 _LEGACY_KEY_CPS = "xtts_cps"
@@ -134,16 +124,38 @@ def migrate_db_performance_metrics(cursor) -> bool:
     except Exception:
         return False
 
+def _history_sample_exists(sample: Dict[str, Any]) -> bool:
+    """True when this legacy sample was already imported, so a re-run adds no duplicates."""
+    completed_at = sample.get("completed_at")
+    if completed_at is None:
+        return False
+    from .core import get_studio_connection
+    with get_studio_connection() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM render_performance_samples WHERE completed_at = ? AND chars = ? "
+            "AND duration_seconds = ? AND COALESCE(job_id, '') = ? LIMIT 1",
+            (
+                float(completed_at),
+                int(sample.get("chars") or 0),
+                float(sample.get("duration_seconds") or 0),
+                str(sample.get("job_id") or ""),
+            ),
+        ).fetchone()
+    return row is not None
+
+
 def _record_legacy_performance_history_to_db(history: list[Dict[str, Any]]) -> None:
     if not history:
         return
     from .performance import record_render_sample
-    from .voice_engines import get_default_profile_engine
+    from ..engines.voice_engines import get_default_profile_engine
 
     for sample in history:
         if not isinstance(sample, dict):
             continue
         try:
+            if _history_sample_exists(sample):
+                continue
             record_render_sample(
                 engine=str(sample.get("engine") or get_default_profile_engine()),
                 tts_model=sample.get("tts_model"),
@@ -151,6 +163,7 @@ def _record_legacy_performance_history_to_db(history: list[Dict[str, Any]]) -> N
                 word_count=int(sample.get("word_count") or 0),
                 segment_count=max(1, int(sample.get("segment_count") or 1)),
                 duration_seconds=float(sample.get("duration_seconds") or 0),
+                synthesis_duration_seconds=float(sample.get("duration_seconds") or 0),
                 cps=float(sample["cps"]) if sample.get("cps") is not None else None,
                 seconds_per_segment=(
                     float(sample["seconds_per_segment"])
@@ -168,108 +181,3 @@ def _record_legacy_performance_history_to_db(history: list[Dict[str, Any]]) -> N
             )
         except Exception:
             continue
-
-def import_legacy_filesystem_data() -> Dict[str, Any]:
-    """
-    Migration: Scans CHAPTER_DIR for .txt files and matches them with audio in AUDIO_OUT_DIR.
-    Creates a 'Legacy Import' project and populates it with chapters.
-    """
-    # Rule 8: Enumerate trusted root
-    trusted_chapter_root = os.path.abspath(os.path.realpath(os.fspath(CHAPTER_DIR)))
-    try:
-        if not os.path.isdir(trusted_chapter_root):
-             return {"status": "success", "message": "No legacy chapter directory found."}
-        txt_files = [
-            entry.name
-            for entry in os.scandir(trusted_chapter_root)
-            if entry.is_file() and entry.name.endswith(".txt")
-        ]
-    except OSError:
-        return {"status": "error", "message": "Could not scan chapter directory."}
-
-    if not txt_files:
-        return {"status": "success", "message": "No legacy text files found."}
-
-    # Create a new project for the import
-    project_id = create_project(
-        name=f"Legacy Import ({time.strftime('%Y-%m-%d %H:%M')})",
-        series="Imported",
-        author="System",
-    )
-
-    imported_count = 0
-    with get_connection() as conn:
-        cursor = conn.cursor()
-
-        for txt_name in txt_files:
-            stem = Path(txt_name).stem
-
-            # Rule 9: Locally visible containment proof
-            txt_path_full = os.path.abspath(
-                os.path.realpath(os.path.join(trusted_chapter_root, txt_name))
-            )
-            if not txt_path_full.startswith(trusted_chapter_root + os.sep):
-                continue
-
-            # Read content
-            try:
-                with open(txt_path_full, "r", encoding="utf-8", errors="replace") as f:
-                    content = f.read()
-            except Exception:
-                continue
-
-            char_count = len(content)
-            word_count = len(content.split())
-
-            # Look for matching audio
-            audio_file = None
-            audio_status = "unprocessed"
-
-            trusted_audio_root = os.path.abspath(os.path.realpath(os.fspath(AUDIO_OUT_DIR)))
-            # Priority .mp3 > .wav
-            for ext in [".mp3", ".wav"]:
-                cand_name = f"{stem}{ext}"
-                # Rule 8: Match by name from scanner to prove locality
-                try:
-                    if os.path.isdir(trusted_audio_root):
-                        for entry in os.scandir(trusted_audio_root):
-                            if entry.is_file() and entry.name == cand_name:
-                                audio_file = entry.name
-                                audio_status = "done"
-                                break
-                except OSError:
-                    pass
-                if audio_file:
-                    break
-
-            chap_id = str(uuid.uuid4())
-            now = time.time()
-
-            # Insert into chapters
-            cursor.execute("""
-                INSERT INTO chapters (
-                    id, project_id, title, text_content, sort_order,
-                    audio_status, audio_file_path, text_last_modified,
-                    char_count, word_count
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                chap_id,
-                project_id,
-                stem,
-                content,
-                imported_count,
-                audio_status,
-                audio_file,
-                now,
-                char_count,
-                word_count
-            ))
-            imported_count += 1
-
-        conn.commit()
-
-    return {
-        "status": "success",
-        "message": f"Successfully imported {imported_count} chapters into Project {project_id}.",
-        "project_id": project_id
-    }

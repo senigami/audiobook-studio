@@ -17,7 +17,6 @@ B1-i  `state.json` can be read back to recover `default_variant`.
 from __future__ import annotations
 
 import json
-import pytest
 from pathlib import Path
 from unittest.mock import patch
 
@@ -151,21 +150,6 @@ class TestMigrateVoicesToV1Schema:
         state_data = json.loads((voices_root / "Test" / "state.json").read_text())
         assert state_data["default_variant"] == "Angry"
 
-    def test_no_attributes_block_written_for_untagged_voice(self, tmp_path):
-        """B1-d: migrating a voice.json with no attributes must not add one (D7 --
-        no placeholder). Migration never touches the "attributes" key at all, so
-        this alone can't fail; paired with the sibling test below (a voice that
-        DOES already carry attributes), together they cover the real branch --
-        migration is attributes-neutral, neither adding nor stripping."""
-        voices_root = tmp_path / "voices"
-        _write_voice(voices_root, "Test", {"version": 2, "name": "Test", "id": "abc123"}, {
-            "Default": {"variant_name": "Default", "engine": "xtts"},
-        })
-
-        self._run_migration(voices_root)
-
-        data = json.loads((voices_root / "Test" / "voice.json").read_text())
-        assert "attributes" not in data
 
     def test_pre_existing_attributes_block_is_preserved(self, tmp_path):
         """B1-d corollary: if a voice was already tagged (has an attributes
@@ -280,14 +264,6 @@ class TestMigrateVoicesToV1Schema:
         assert is_untagged is True
         assert result.get("spec") == "audiobook-studio-voice"
 
-    def test_returns_true_on_success(self, tmp_path):
-        """migrate_voices_to_v1_schema returns True when complete."""
-        voices_root = tmp_path / "voices"
-        _write_voice(voices_root, "Test", {"version": 2, "name": "Test", "id": "abc123"}, {
-            "Default": {"variant_name": "Default"},
-        })
-        result = self._run_migration(voices_root)
-        assert result is True
 
     def test_returns_false_on_fatal_scan_error(self, tmp_path):
         """The docstring's other branch: a fatal error scanning voices_root

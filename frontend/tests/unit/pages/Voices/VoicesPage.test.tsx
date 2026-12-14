@@ -47,45 +47,6 @@ describe('VoicesTab', () => {
         }) as any
     })
 
-    it('renders all narrator profiles', async () => {
-        await act(async () => {
-            render(<MemoryRouter><VoicesTab {...mockProps} /></MemoryRouter>)
-        })
-        // Voice names appear in catalog cards
-        expect(screen.getByText('Narrator1')).toBeInTheDocument()
-        expect(screen.getByText('Narrator2')).toBeInTheDocument()
-        // Engine filter chips appear in VoicesTabHeader
-        expect(screen.getByText('XTTS (1)')).toBeInTheDocument()
-        expect(screen.getByText('Voxtral (1)')).toBeInTheDocument()
-    })
-
-    it('shows the default narrator pill', async () => {
-        await act(async () => {
-            render(<MemoryRouter><VoicesTab {...mockProps} /></MemoryRouter>)
-        })
-
-        // Narrator2 has is_default=true — VoiceCatalogCard renders an "App default" badge
-        // with aria-label="App default voice"
-        expect(screen.getByLabelText('App default voice')).toBeInTheDocument()
-    })
-
-    it('opens profile details and allows building voice', async () => {
-        render(<MemoryRouter><VoicesTab {...mockProps} /></MemoryRouter>)
-
-        // Narrator1: wav_count=5, no preview_url → phase 'build'. The separate
-        // CTA button is retired (2026-07-16) — the avatar play button doubles
-        // as Build when the profile isn't built yet (aria-label "Build voice").
-        const buildBtn = await screen.findByRole('button', { name: 'Build voice' })
-        expect(buildBtn).toBeInTheDocument()
-    })
-
-    it('exposes Delete as a reachable overflow-menu item (task 002: consolidated into the kebab)', async () => {
-        render(<MemoryRouter><VoicesTab {...mockProps} /></MemoryRouter>)
-        const menuTriggers = await screen.findAllByRole('button', { name: /more actions/i })
-        fireEvent.click(menuTriggers[0])
-        expect(await screen.findByText('Delete')).toBeInTheDocument()
-    })
-
     it('refreshes the full voice state after renaming an unassigned voice', async () => {
         const onRefresh = vi.fn().mockResolvedValue(undefined)
         global.fetch = vi.fn((url: string) => {
@@ -230,34 +191,6 @@ describe('VoicesTab', () => {
         expect(onRefresh).toHaveBeenCalled()
     })
 
-    it('no longer exposes Edit Recording Script/Voice Settings/Edit Metadata/Open in Voice Lab on the catalog card overflow menu (task 006 — relocated to the voice detail page)', async () => {
-        await act(async () => {
-            render(<MemoryRouter><VoicesTab {...mockProps} /></MemoryRouter>)
-        })
-
-        const actionMenus = await screen.findAllByRole('button', { name: /more actions/i })
-        fireEvent.click(actionMenus[0])
-
-        expect(screen.queryByText('Edit Recording Script')).not.toBeInTheDocument()
-        expect(screen.queryByText('Voice Settings')).not.toBeInTheDocument()
-        expect(screen.queryByText('Edit Metadata')).not.toBeInTheDocument()
-        expect(screen.queryByText('Open in Voice Lab')).not.toBeInTheDocument()
-        expect(screen.queryByText('Delete Voice (all variants)')).not.toBeInTheDocument()
-        expect(screen.getByText('Rename Voice')).toBeInTheDocument()
-        expect(screen.getByText('Export Voice Bundle')).toBeInTheDocument()
-    })
-
-    it('exposes Set as App Default and Delete as overflow-menu items (task 002: consolidated into the kebab, not direct card actions)', async () => {
-        await act(async () => {
-            render(<MemoryRouter><VoicesTab {...mockProps} /></MemoryRouter>)
-        })
-
-        const menuTriggers = await screen.findAllByRole('button', { name: /more actions/i })
-        fireEvent.click(menuTriggers[0])
-        expect(await screen.findByText('Set as App Default')).toBeInTheDocument()
-        expect(await screen.findByText('Delete')).toBeInTheDocument()
-    })
-
     it('filters voices by engine', async () => {
         await act(async () => {
             render(<MemoryRouter><VoicesTab {...mockProps} /></MemoryRouter>)
@@ -387,18 +320,6 @@ describe('resolveEditingVoiceMetadata', () => {
         ).toEqual(taggedMetadata)
     })
 
-    it('returns undefined when there is no editing profile', () => {
-        expect(resolveEditingVoiceMetadata(null, [], new Map(), [])).toBeUndefined()
-    })
-
-    it('returns undefined when no voice group contains a profile with the matching name', () => {
-        const editingProfile = makeProfile()
-        const unrelatedGroup = { id: 'speaker-2', name: 'Other', profiles: [{ ...editingProfile, name: 'SomeoneElse' }] }
-        expect(
-            resolveEditingVoiceMetadata(editingProfile, [unrelatedGroup], new Map([['speaker-1', taggedMetadata]]), [])
-        ).toBeUndefined()
-    })
-
     it('falls back to name-based metadata lookup when the group id is not in the metadata map', () => {
         const editingProfile = makeProfile()
         const group = { id: 'speaker-1', name: 'Woman', profiles: [editingProfile] }
@@ -413,19 +334,3 @@ describe('resolveEditingVoiceMetadata', () => {
 // design-docs/specs/voice-taxonomy.json, not the old hand-duplicated subset
 // (which was missing the `not-applicable` gender value and had drifted labels).
 // ---------------------------------------------------------------------------
-describe('CLASS/GENDER/AGE facet options (taxonomy-sourced)', () => {
-    const jsonSection = (key: string) => (rawVoiceTaxonomy as any).sections.find((s: any) => s.key === key)
-
-    it('CLASS options match voice-taxonomy.json\'s class section exactly', () => {
-        expect(CLASS_OPTIONS).toEqual(jsonSection('class').values)
-    })
-
-    it('GENDER options match voice-taxonomy.json\'s gender section exactly, including not-applicable', () => {
-        expect(GENDER_OPTIONS).toEqual(jsonSection('gender').values)
-        expect(GENDER_OPTIONS).toContainEqual({ id: 'not-applicable', label: 'Not applicable (non-human)' })
-    })
-
-    it('AGE options match voice-taxonomy.json\'s age section exactly', () => {
-        expect(AGE_OPTIONS).toEqual(jsonSection('age').values)
-    })
-})

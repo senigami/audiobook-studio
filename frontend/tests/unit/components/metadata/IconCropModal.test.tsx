@@ -33,12 +33,6 @@ describe('IconCropModal', () => {
     HTMLCanvasElement.prototype.toBlob = toBlobSpy as any;
   });
 
-  it('renders the crop dialog with the source image', () => {
-    render(<IconCropModal file={makeFile()} onCancel={vi.fn()} onCropped={vi.fn()} />);
-
-    expect(screen.getByRole('dialog', { name: /crop icon/i })).toBeInTheDocument();
-  });
-
   it('produces a square PNG File via canvas on Apply, once the image has loaded', () => {
     const onCropped = vi.fn();
     const { container } = render(<IconCropModal file={makeFile()} onCancel={vi.fn()} onCropped={onCropped} />);

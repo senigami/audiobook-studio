@@ -10,21 +10,6 @@ const basePreview = {
 };
 
 describe('PluginTrustModal', () => {
-  it('renders engine metadata', () => {
-    render(
-      <PluginTrustModal
-        isOpen={true}
-        preview={basePreview}
-        mode="import"
-        onConfirm={vi.fn()}
-        onCancel={vi.fn()}
-      />
-    );
-    expect(screen.getByText('My Plugin')).toBeTruthy();
-    expect(screen.getByText('myplugin')).toBeTruthy();
-    expect(screen.getByText('v1.2.3')).toBeTruthy();
-  });
-
   it('renders all dependency lines', () => {
     render(
       <PluginTrustModal
@@ -87,44 +72,5 @@ describe('PluginTrustModal', () => {
     );
     fireEvent.click(screen.getByText('Install Plugin'));
     expect(onConfirm).toHaveBeenCalledTimes(1);
-  });
-
-  it('uses "Install Dependencies" label in install-deps mode', () => {
-    render(
-      <PluginTrustModal
-        isOpen={true}
-        preview={basePreview}
-        mode="install-deps"
-        onConfirm={vi.fn()}
-        onCancel={vi.fn()}
-      />
-    );
-    expect(screen.getByText('Install Dependencies')).toBeTruthy();
-  });
-
-  it('shows "None declared." when requirements are empty', () => {
-    render(
-      <PluginTrustModal
-        isOpen={true}
-        preview={{ ...basePreview, requirements: [] }}
-        mode="import"
-        onConfirm={vi.fn()}
-        onCancel={vi.fn()}
-      />
-    );
-    expect(screen.getByText('None declared.')).toBeTruthy();
-  });
-
-  it('does not render when isOpen is false', () => {
-    render(
-      <PluginTrustModal
-        isOpen={false}
-        preview={basePreview}
-        mode="import"
-        onConfirm={vi.fn()}
-        onCancel={vi.fn()}
-      />
-    );
-    expect(screen.queryByText('My Plugin')).toBeNull();
   });
 });

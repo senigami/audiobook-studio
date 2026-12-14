@@ -1,65 +1,61 @@
-import json
-import subprocess
-import shlex
-import time
 import re
 from pathlib import Path
-from typing import Optional, List
+
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
-from ...core.config import PROJECTS_DIR, get_project_m4b_dir
-from ...db.state import get_jobs, put_job, update_job
 
-from ...db.models import Job
+from ...storage.manager import get_storage_manager
+from ...utils.pathing import secure_join_flat
 from ..utils import list_audiobooks
+
 router = APIRouter(prefix="/api", tags=["settings"])
 SAFE_AUDIOBOOK_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]*$")
+
+
+def _owned_file(root: Path, filename: str) -> Path | None:
+    try:
+        path = secure_join_flat(root, filename)
+    except ValueError:
+        return None
+    if path == root / filename and path.is_file():
+        return path
+    return None
+
 
 @router.get("/audiobooks")
 def api_list_audiobooks():
     return JSONResponse(list_audiobooks())
 
-@router.delete("/audiobook/{filename}")
-def delete_audiobook(filename: str, project_id: Optional[str] = Query(None)):
-    from ...storage.manager import get_storage_manager
+
+@router.delete("/audiobook/{filename:path}")
+def delete_audiobook(filename: str, project_id: str | None = Query(None)):
+    if not SAFE_AUDIOBOOK_NAME_RE.fullmatch(filename) or not filename.lower().endswith(".m4b"):
+        return JSONResponse({"status": "error", "message": "Invalid filename"}, status_code=403)
+
     storage = get_storage_manager()
-    path = None
-
-    if project_id:
+    project_ids = [project_id] if project_id else storage.list_projects()
+    for candidate_id in project_ids:
         try:
-            if not SAFE_AUDIOBOOK_NAME_RE.fullmatch(filename):
-                raise ValueError(f"Invalid filename: {filename}")
-            ctx = storage.get_project_context(project_id)
-            project_m4b_dir = ctx.m4b_dir
-            if project_m4b_dir.exists():
-                cand = project_m4b_dir / filename
-                if cand.exists() and storage.is_safe(cand):
-                    path = cand
-        except (ValueError, TypeError):
-            return JSONResponse({"status": "error", "message": "Invalid filename"}, status_code=403)
+            ctx = storage.get_project_context(candidate_id)
+            m4b_dir = ctx.m4b_dir
+        except ValueError:
+            if project_id:
+                return JSONResponse({"status": "error", "message": "Invalid filename"}, status_code=403)
+            continue
+        if ctx.root != storage.projects_dir.resolve() / candidate_id or m4b_dir != ctx.root / "m4b":
+            continue
 
-    if not path and not project_id:
-        # Search all projects (Global list)
-        for project_id_cand in storage.list_projects():
-             try:
-                 ctx = storage.get_project_context(project_id_cand)
-                 m4b_dir = ctx.m4b_dir
-                 if m4b_dir.exists():
-                     cand = m4b_dir / filename
-                     if cand.exists() and storage.is_safe(cand):
-                         path = cand
-                         break
-             except ValueError:
-                 continue
+        path = _owned_file(m4b_dir, filename)
+        if path is None:
+            continue
 
-    if path and path.exists() and storage.is_safe(path):
-        path.unlink()
-        # Clean up sidecar files
-        for ext in [".jpg", ".png", ".jpeg", ".webp", ".description"]:
-            sidecar = path.with_suffix(ext)
-            if sidecar.exists() and storage.is_safe(sidecar):
-                sidecar.unlink()
+        path.unlink(missing_ok=True)
+        sidecar_names = [f"{filename}.description"]
+        sidecar_names.extend(path.stem + ext for ext in (".jpg", ".png", ".jpeg", ".webp"))
+        for sidecar_name in sidecar_names:
+            sidecar = _owned_file(m4b_dir, sidecar_name)
+            if sidecar is not None:
+                sidecar.unlink(missing_ok=True)
         return JSONResponse({"status": "ok", "message": f"Deleted {filename}"})
 
     return JSONResponse({"status": "error", "message": "File not found"}, status_code=404)
-

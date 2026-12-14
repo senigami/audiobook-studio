@@ -127,3 +127,48 @@ class TestZipInstallPathTraversal:
         )
         # 200 ok (or 409 if somehow the dir already exists, but not 400)
         assert resp.status_code not in (400,), resp.text
+
+
+@pytest.mark.parametrize("entry", ["C:/notes.txt", "C:notes.txt"])
+@pytest.mark.parametrize("action", ["import", "preview"])
+def test_plugin_zip_rejects_windows_member_names(tts_client, action, entry):
+    client, plugins_dir = tts_client
+    response = client.post(
+        f"/plugins/{action}", files={"file": ("plugin.zip", _make_zip_with_entry(entry), "application/zip")},
+    )
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Unsafe path in uploaded archive."}
+    assert list(plugins_dir.iterdir()) == []
+
+
+@pytest.mark.parametrize("action", ["import", "preview"])
+def test_plugin_zip_accepts_nested_members(tts_client, action):
+    client, plugins_dir = tts_client
+    response = client.post(
+        f"/plugins/{action}",
+        files={"file": ("plugin.zip", _make_zip_with_entry("assets/docs/guide.txt", b"guide"), "application/zip")},
+    )
+    assert response.status_code == 200
+    assert [path.read_bytes() for path in plugins_dir.glob("*/assets/docs/guide.txt")] == [b"guide"]
+
+
+def test_sweep_orphaned_direct_imports(tmp_path):
+    from app.tts_server.plugin_staging import sweep_orphaned_staging_dirs
+
+    scratch = tmp_path / (".import_" + "0" * 32)
+    preview = tmp_path / (".preview_" + "1" * 32)
+    installed = tmp_path / "installed_plugin"
+    unrelated = tmp_path / (".import_" + "x" * 32)
+    artifact = tmp_path / (".import_" + "2" * 32)
+    link = tmp_path / (".import_" + "3" * 32)
+    for directory in (scratch, preview, installed, unrelated):
+        directory.mkdir()
+        (directory / "manifest.json").write_text("manifest")
+    artifact.write_text("original")
+    link.symlink_to(installed, target_is_directory=True)
+
+    sweep_orphaned_staging_dirs(tmp_path)
+
+    assert set(tmp_path.iterdir()) == {installed, unrelated, artifact, link}
+    assert (installed / "manifest.json").read_text() == "manifest"
+    assert artifact.read_text() == "original"

@@ -7,6 +7,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Form, File, UploadFile, Request
 from fastapi.responses import JSONResponse
 from . import voices_helpers
+from .json_body import read_json_body
 from ...db import state
 from ...db import models
 from ...utils import pathing
@@ -39,12 +40,7 @@ def reset_speaker_test_text(name: str):
 async def api_update_profile_settings(name: str, request: Request):
     # Rule 9: Early validation
     name = config.canonical_voice_name(name)
-    try:
-        settings = await request.json()
-    except Exception:
-        # Fallback for form data if needed, but JSON is preferred
-        form = await request.form()
-        settings = dict(form)
+    settings = await read_json_body(request)
 
     # Rule 9: Validate against the target engine allowlist while preserving
     # existing profile metadata fields that the drawer still submits.

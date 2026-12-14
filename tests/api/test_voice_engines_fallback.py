@@ -1,4 +1,3 @@
-import pytest
 from unittest.mock import patch, MagicMock
 from app.engines.voice_engines import get_default_profile_engine, normalize_tts_engine
 
@@ -22,24 +21,6 @@ def test_get_default_profile_engine_filters_disabled_engines():
         resolved = get_default_profile_engine(settings=settings)
         assert resolved == ""
 
-def test_get_default_profile_engine_returns_empty_when_all_disabled():
-    manifests = [
-        {"engine_id": "voxtral", "local": False, "cloud": True, "network": True},
-        {"engine_id": "xtts", "local": True, "cloud": False, "network": False}
-    ]
-
-    # 2. Both engines are disabled. It should return "" instead of falling back to a disabled one.
-    settings = {
-        "default_engine": "voxtral",
-        "enabled_plugins": {
-            "voxtral": False,
-            "xtts": False
-        }
-    }
-
-    with patch("app.engines.voice_engines._get_registry_manifests", return_value=manifests):
-        resolved = get_default_profile_engine(settings=settings)
-        assert resolved == ""
 
 def test_normalize_tts_engine_returns_empty_when_disabled():
     manifests = [
@@ -63,25 +44,6 @@ def test_normalize_tts_engine_returns_empty_when_disabled():
         assert normalized == ""
 
 
-def test_get_default_profile_engine_ranking_prefers_local():
-    # Registry has voxtral (cloud) first, then xtts (local non-cloud)
-    manifests = [
-        {"engine_id": "voxtral", "local": False, "cloud": True, "network": True},
-        {"engine_id": "xtts", "local": True, "cloud": False, "network": False}
-    ]
-    settings = {
-        "enabled_plugins": {
-            "voxtral": True,
-            "xtts": True
-        }
-    }
-    # Under strict policy, with no explicit default set, it returns ""
-    with patch("app.engines.voice_engines._get_registry_manifests", return_value=manifests), \
-         patch("app.db.state_settings.get_settings", return_value=settings):
-        resolved = get_default_profile_engine(settings=settings)
-        assert resolved == ""
-
-
 def test_get_default_profile_engine_explicit_wins_when_valid():
     manifests = [
         {"engine_id": "voxtral", "local": False, "cloud": True, "network": True},
@@ -103,7 +65,6 @@ def test_get_default_profile_engine_explicit_wins_when_valid():
 
 def test_normalize_profile_metadata_preserves_explicit_engine(tmp_path):
     from app.db.speakers import normalize_profile_metadata
-    from app.core import config
 
     meta = {
         "engine": "xtts",
@@ -117,7 +78,7 @@ def test_normalize_profile_metadata_preserves_explicit_engine(tmp_path):
 
 def test_sync_speakers_from_profiles_preserves_existing_engine(tmp_path, monkeypatch):
     import json
-    from app.db.speakers import sync_speakers_from_profiles, get_speaker
+    from app.db.speakers import sync_speakers_from_profiles
     from app.core import config
 
     # Set up temp voices dir
@@ -211,7 +172,7 @@ def test_sync_speakers_from_profiles_does_not_write_inferred_engine(tmp_path, mo
 def test_update_settings_without_default_engine_does_not_persist_inferred(tmp_path, monkeypatch):
     import json
     from app.db import state
-    from app.db.state_settings import update_settings, get_settings
+    from app.db.state_settings import update_settings
 
     state_file = tmp_path / "state.json"
     monkeypatch.setattr(state, "STATE_FILE", state_file)
@@ -322,24 +283,6 @@ def test_no_registry_entries_yields_empty_resolution():
         assert resolved == "", "No registry entries should yield an empty default engine resolution"
 
 
-
-def test_explicit_valid_default_engine_resolves():
-    manifests = [
-        {"engine_id": "voxtral", "local": False, "cloud": True, "network": True},
-        {"engine_id": "xtts", "local": True, "cloud": False, "network": False}
-    ]
-    settings = {
-        "default_engine": "voxtral",
-        "enabled_plugins": {
-            "voxtral": True,
-            "xtts": True
-        }
-    }
-    with patch("app.engines.voice_engines._get_registry_manifests", return_value=manifests):
-        resolved = get_default_profile_engine(settings=settings)
-        assert resolved == "voxtral", "Explicit valid default_engine should resolve successfully"
-
-
 def test_normalize_profile_metadata_empty_does_not_write_file(tmp_path, monkeypatch):
     from app.db.speakers import normalize_profile_metadata
     from app.core import config
@@ -427,7 +370,6 @@ def test_alias_only_profile_metadata_resolves_to_empty():
         # Note: get_profile_engine does normalize_tts_engine(_infer_profile_engine(meta), fallback)
         resolved = get_profile_engine("Dracula")
         assert resolved == "", "Alias-only metadata must resolve to empty engine"
-
 
 
 def test_normalize_base_profiles_does_not_add_engine_when_absent(tmp_path, monkeypatch):

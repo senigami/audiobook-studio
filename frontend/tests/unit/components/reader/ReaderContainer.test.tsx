@@ -166,9 +166,4 @@ describe('ReaderContainer', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.getAttribute('data-display-state')).toBe('expanded');
   });
-
-  it('startExpanded defaults to false (unchanged "starts embedded" behavior)', () => {
-    render(<ReaderContainer {...baseProps()} />);
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
 });

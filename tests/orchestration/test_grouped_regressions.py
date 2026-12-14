@@ -2,11 +2,10 @@ import pytest
 import time
 import uuid
 from unittest.mock import MagicMock, patch
-from pathlib import Path
 from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
 from app.orchestration.tasks.base import TaskContext, StudioTask, TaskResult
 from app.engines.watchdog import TtsServerWatchdog
-from app.db.state import put_job, get_jobs, Job
+from app.db.state import put_job, Job
 
 class MockOrchestrator(OrchestratorHelpersMixin):
     def __init__(self):
@@ -89,36 +88,3 @@ def test_whole_job_eta_uses_weighted_group_progress(mock_state):
         # With weighted progress, it should be much larger than raw progress ETA
         assert eta is not None
         assert eta > 30, f"ETA was too small ({eta}), likely using raw segment progress instead of weighted job progress"
-
-def test_script_view_exposes_authoritative_audio_groups(mock_state):
-    """
-    GET /api/chapters/{id}/script-view returns an explicit JSON mapping of 
-    audio/render groups to span IDs/segment IDs/audio_file_path/status.
-    """
-    from app.domain.chapters.operations import get_script_view_payload
-    from app.db import create_chapter, get_connection
-
-    # Setup a dummy chapter with segments
-    project_id = str(uuid.uuid4())
-    with get_connection() as conn:
-        cursor = conn.cursor()
-        cursor.execute("INSERT INTO projects (id, name) VALUES (?, 'Project 1')", (project_id,))
-        conn.commit()
-
-    chapter_id = create_chapter(project_id, "Chapter 1", "Sentence 1. Sentence 2. Sentence 3.")
-
-    payload = get_script_view_payload(chapter_id)
-
-    assert "render_batches" in payload
-    batches = payload["render_batches"]
-    assert len(batches) > 0
-
-    # Check shape
-    first_batch = batches[0]
-    assert "id" in first_batch
-    assert "span_ids" in first_batch
-    assert "status" in first_batch
-    # The requirement asks for audio_groups specifically with these fields
-    assert "audio_file_path" in first_batch
-    assert "asset_url" in first_batch
-

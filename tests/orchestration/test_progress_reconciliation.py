@@ -1,8 +1,6 @@
 from app.domain.artifacts.manifest import build_artifact_manifest
 from app.domain.artifacts.models import ArtifactOutputModel
 from app.orchestration.progress.reconciliation import reconcile_work_item
-from app.orchestration.progress.service import ProgressService
-from app.orchestration.progress.eta import estimate_eta_seconds
 
 
 def _make_request(**overrides):
@@ -210,27 +208,3 @@ def test_reconcile_work_item_marks_incomplete_requests_unknown():
     assert result["can_reuse"] is False
     assert result["reason_code"] == "reconciliation_incomplete"
     assert result["missing_fields"] == ["engine_id", "block_revision_hash"]
-
-
-def test_progress_service_reconcile_passes_request_context():
-    captured: dict[str, object] = {}
-
-    service = ProgressService(
-        reconcile_fn=lambda **kwargs: captured.update(kwargs) or kwargs,
-        eta_fn=estimate_eta_seconds,
-        broadcaster=lambda *, payload, channel: None,
-    )
-
-    request = _make_request()
-    result = service.reconcile(
-        job_id="job-service",
-        task_revision_id="rev-1",
-        artifact_hash="sha256:artifact",
-        scope="chapter",
-        requested_revision=request,
-        artifact_manifest={"artifact_hash": "sha256:artifact", "request_fingerprint": "fp"},
-    )
-
-    assert result["job_id"] == "job-service"
-    assert captured["scope"] == "chapter"
-    assert captured["requested_revision"] == request

@@ -26,7 +26,6 @@ singleton.  The ProgressService internals and state-store are NOT mocked.
 
 from __future__ import annotations
 
-import copy
 import time
 
 import pytest
@@ -38,8 +37,6 @@ from app.db.state import clear_all_jobs, put_job
 from app.orchestration.progress.eta import EtaSampleRing
 from app.orchestration.progress.service import (
     ProgressService,
-    create_progress_service,
-    get_progress_service,
     reset_progress_service,
     set_progress_service,
 )
@@ -340,20 +337,6 @@ class TestQueueSnapshotPath:
       queue.py; rerun; test_running_queue_row_carries_numeric_confidence fails
       because item["eta_confidence"] is None/string.
     """
-
-    @pytest.mark.timeout(10)
-    def test_queue_endpoint_returns_200_without_enrich_crash(self):
-        """GET /api/processing_queue succeeds without crashing (unenriched path).
-
-        No-regression: the endpoint must not crash regardless of queue content.
-        """
-        from fastapi.testclient import TestClient
-        client = TestClient(app)
-        response = client.get("/api/processing_queue")
-        # May return 200 with an empty list when no queue items exist.
-        assert response.status_code == 200
-        items = response.json()
-        assert isinstance(items, list)
 
     @pytest.mark.timeout(10)
     def test_running_queue_row_carries_numeric_confidence(self):

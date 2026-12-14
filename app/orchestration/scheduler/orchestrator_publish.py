@@ -316,7 +316,7 @@ class OrchestratorPublishMixin:
                     if output_path:
                         from pathlib import Path
                         fname = Path(output_path).name
-                        if fname.lower().endswith(".mp3"):
+                        if fname.lower().endswith((".mp3", ".m4b")):
                             updates["output_mp3"] = fname
                         else:
                             updates["output_wav"] = fname

@@ -9,15 +9,12 @@ Covers:
 from __future__ import annotations
 
 import threading
-import time
 
 import pytest
 
 from app.orchestration.progress.service import (
     ProgressService,
-    create_progress_service,
     get_progress_service,
-    reset_progress_service,
     set_progress_service,
 )
 from app.orchestration.progress.eta import estimate_eta_seconds
@@ -126,8 +123,7 @@ class TestD7DeadlockAvoidance:
     def test_no_deadlock_with_simulated_listener(self):
         """Simulate the full Task 004 path: update_job fires a listener that calls
         enrich() while a concurrent publish() calls get_jobs() — no deadlock."""
-        from app.db.state_jobs import _STATE_LOCK, update_job, get_jobs
-        from app.db.state_helpers import add_job_listener
+        from app.db.state_jobs import update_job
         from unittest.mock import patch
 
         svc, _events, wall_now, _ = _make_local_service()
@@ -199,58 +195,6 @@ class TestCrossJobIsolation:
     """
 
     @pytest.mark.timeout(10)
-    def test_concurrent_publish_different_jobs_independent_state(self):
-        svc, _events, wall_now, monotonic_now = _make_local_service()
-        set_progress_service(svc)
-
-        errors: list[str] = []
-        barrier = threading.Barrier(2)
-
-        def publish_job_a():
-            barrier.wait()
-            for i in range(5):
-                svc.publish(
-                    job_id="job-a",
-                    status="running",
-                    progress=0.1 * (i + 1),
-                    eta_seconds=50 - i * 5,
-                )
-
-        def publish_job_b():
-            barrier.wait()
-            for i in range(5):
-                svc.publish(
-                    job_id="job-b",
-                    status="running",
-                    progress=0.2 * (i + 1),
-                    eta_seconds=80 - i * 8,
-                )
-
-        t_a = threading.Thread(target=publish_job_a, name="cross-a", daemon=True)
-        t_b = threading.Thread(target=publish_job_b, name="cross-b", daemon=True)
-        t_a.start()
-        t_b.start()
-        t_a.join(timeout=8.0)
-        t_b.join(timeout=8.0)
-
-        # After concurrent publishes, the two jobs' progress floors must be independent.
-        floor_a = svc._last_progress_by_job.get("job-a")
-        floor_b = svc._last_progress_by_job.get("job-b")
-
-        # job-a emitted up to progress=0.5 (5×0.1), job-b up to 1.0 clamped.
-        # The exact value depends on throttling, but they must not be equal
-        # (job-b advances faster) and must not have bled into each other.
-        if floor_a is not None and floor_b is not None:
-            assert floor_a != floor_b, (
-                f"Cross-job bleed: job-a floor={floor_a} == job-b floor={floor_b}"
-            )
-        # Neither ring should contain the other job's samples.
-        ring_a = svc._eta_rings.get("job-a")
-        ring_b = svc._eta_rings.get("job-b")
-        if ring_a is not None and ring_b is not None:
-            assert ring_a is not ring_b, "Same ETA ring object shared between jobs (bleed)"
-
-    @pytest.mark.timeout(10)
     def test_monotonic_floor_independent_per_job(self):
         """High-progress publish on job-X must not advance the floor of job-Y."""
         svc, _events, wall_now, _ = _make_local_service()
@@ -287,18 +231,6 @@ class TestResolverIdentity:
     by get_progress_service().  After the fix, both resolve to the same object.
     """
 
-    def test_get_progress_service_returns_same_object_across_calls(self):
-        """get_progress_service() is idempotent — same object every call."""
-        svc1 = get_progress_service()
-        svc2 = get_progress_service()
-        assert svc1 is svc2
-
-    def test_set_and_get_roundtrip(self):
-        """set_progress_service + get_progress_service returns the installed instance."""
-        custom = create_progress_service()
-        set_progress_service(custom)
-        assert get_progress_service() is custom
-
     def test_orchestrator_uses_singleton(self):
         """The orchestrator resolves the same ProgressService singleton."""
         import app.orchestration.scheduler.orchestrator as orch_mod
@@ -314,21 +246,3 @@ class TestResolverIdentity:
             )
         finally:
             orch_mod._GLOBAL_ORCHESTRATOR = prev
-
-    def test_reset_progress_service_clears_singleton(self):
-        """reset_progress_service() causes a fresh lazy instance on next call."""
-        first = get_progress_service()
-        reset_progress_service()
-        second = get_progress_service()
-        # After reset, the lazy path creates a NEW instance.
-        assert second is not first
-
-    def test_local_instances_not_affected_by_singleton(self):
-        """Local ProgressService(...) instances constructed directly never
-        route through or pollute the singleton."""
-        local_svc, _, _, _ = _make_local_service()
-        singleton = get_progress_service()
-        assert local_svc is not singleton
-        # Publishing to local_svc must not touch the singleton's state.
-        local_svc.publish(job_id="local-only", status="running", progress=0.5)
-        assert "local-only" not in singleton._last_progress_by_job

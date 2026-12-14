@@ -51,18 +51,16 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '@/components/layout/BrandLogo';
 import './siteMockup/mockup.css';
-import {
-  Col, Row, SemanticChip, ProgressBar, MockWaveTape,
-  IN_FLIGHT_JOBS, QUEUED_JOBS, BOOK_TABS, CHAPTERS,
-  StatusOrb,
-} from './siteMockup/shared';
-import type { BookTab, RailDest } from './siteMockup/shared';
-import { ZoomPresetControl, TapeMinimapStrip, snapZoom, InlineWave } from './siteMockup/MockTapeControls';
-import type { ZoomPreset } from './siteMockup/MockTapeControls';
+import { Col, Row, SemanticChip, ProgressBar, MockWaveTape, StatusOrb } from './siteMockup/shared';
+import { IN_FLIGHT_JOBS, QUEUED_JOBS, BOOK_TABS, CHAPTERS, FOLLOW_DURATION_SEC } from './siteMockup/sharedData';
+import type { RailDest } from './siteMockup/shared';
+import type { BookTab } from './siteMockup/sharedData';
+import { ZoomPresetControl, TapeMinimapStrip, InlineWave } from './siteMockup/MockTapeControls';
+import { snapZoom } from './siteMockup/tapeZoom';
+import type { ZoomPreset } from './siteMockup/tapeZoom';
 import { Rail } from './siteMockup/rail';
 import { LibraryPane } from './siteMockup/panes/library';
 import { BookPane, ContentsPane, CastingPane, BackupsPane } from './siteMockup/panes/book';
-import { STUDIO_FOLLOW_DURATION_SEC } from './siteMockup/panes/studio';
 import { DirectorsConsolePane } from './siteMockup/panes/directorsConsole';
 import { PublishPane } from './siteMockup/panes/publish';
 import { VoicesPane } from './siteMockup/panes/voices';
@@ -1222,7 +1220,7 @@ const SiteMockup: React.FC = () => {
       setActiveTrack({
         trackName: `Chapter ${ref}`,
         subtitle: 'Chapter playback',
-        duration: STUDIO_FOLLOW_DURATION_SEC,
+        duration: FOLLOW_DURATION_SEC,
         currentTime: 0, isPlaying: true, scope: 'chapter',
       });
       return;
@@ -1305,6 +1303,15 @@ const SiteMockup: React.FC = () => {
     }
   };
 
+  const handleHome = () => {
+    setShowSplash(true);
+    setInBook(false);
+    setActiveRail('Library');
+    setActiveBookTab('Book');
+    setActiveChapter(4);
+    setOpenChapter(null);
+  };
+
   const handleRailSelect = (dest: RailDest) => {
     setShowSplash(false);
     setActiveRail(dest);
@@ -1345,7 +1352,7 @@ const SiteMockup: React.FC = () => {
           inBook={!showSplash && inBook && activeRail === 'Library'}
           activeBookTab={activeBookTab}
           onSwitchToPublish={handleSwitchToPublish}
-          onLogoClick={() => setShowSplash(true)}
+          onLogoClick={handleHome}
           onExitBook={() => setInBook(false)}
           queueCount={queueCount}
           isMobile={isMobile}

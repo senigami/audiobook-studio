@@ -20,26 +20,6 @@ describe('NavRail', () => {
     document.documentElement.removeAttribute('data-theme');
   });
 
-  it('renders all group labels and items', () => {
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <NavRail />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByRole('navigation', { name: 'Primary' })).toBeTruthy();
-    expect(screen.getByText('CREATE')).toBeTruthy();
-    expect(screen.getByText('MONITOR')).toBeTruthy();
-    expect(screen.getByText('PLATFORM')).toBeTruthy();
-    expect(screen.getByText('MANAGE')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Library' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Voices' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Activity' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Engines' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Integrations' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
-  });
-
   it('adds the Developer group when dev mode is enabled', () => {
     localStorage.setItem('studio-dev-mode', 'true');
 

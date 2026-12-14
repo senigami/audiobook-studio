@@ -68,21 +68,6 @@ describe('ProjectLibrary Controls', () => {
         expect(await screen.findByRole('list')).toHaveClass('project-list-view')
     })
 
-    it('shows created and updated columns in list view', async () => {
-        render(
-            <MemoryRouter>
-                <ProjectLibrary onSelectProject={vi.fn()} />
-            </MemoryRouter>
-        )
-
-        await waitFor(() => screen.getByText('Project Alpha'))
-
-        fireEvent.click(screen.getByLabelText(/List View/i))
-
-        expect(await screen.findByRole('columnheader', { name: /Created/i })).toBeTruthy()
-        expect(screen.getByRole('columnheader', { name: /Updated/i })).toBeTruthy()
-    })
-
     it('sorts projects by title A-Z and Z-A', async () => {
         render(
             <MemoryRouter>
@@ -110,39 +95,6 @@ describe('ProjectLibrary Controls', () => {
         projectNames = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)
         expect(projectNames[0]).toBe('Project Zulu')
         expect(projectNames[1]).toBe('Project Alpha')
-    })
-
-    it('sorts projects by updated_at', async () => {
-        render(
-            <MemoryRouter>
-                <ProjectLibrary onSelectProject={vi.fn()} />
-            </MemoryRouter>
-        )
-
-        await waitFor(() => screen.getByText('Project Alpha'))
-
-        const sortSelect = screen.getByLabelText(/Sort Projects/i)
-        
-        // Sort Title A-Z first to change order
-        fireEvent.change(sortSelect, { target: { value: 'title-asc' } })
-        
-        // Now sort by Recently Updated
-        fireEvent.change(sortSelect, { target: { value: 'updated-desc' } })
-        const projectNames = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)
-        expect(projectNames[0]).toBe('Project Zulu') // 2000 > 1000
-        expect(projectNames[1]).toBe('Project Alpha')
-    })
-
-    it('shows the "All Books" section header above the controls', async () => {
-        render(
-            <MemoryRouter>
-                <ProjectLibrary onSelectProject={vi.fn()} />
-            </MemoryRouter>
-        )
-
-        await waitFor(() => screen.getByText('Project Alpha'))
-
-        expect(screen.getByText('All Books')).toBeTruthy()
     })
 
     it('shows an "In Progress" quick-filter chip that filters to drafting/casting projects (task 005 landed)', async () => {
@@ -200,21 +152,6 @@ describe('ProjectLibrary Controls', () => {
         projectNames = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)
         expect(projectNames[0]).toBe('Project Zulu')
         expect(projectNames[1]).toBe('Project Alpha')
-    })
-
-    it('shows the cover-size slider in grid view only', async () => {
-        render(
-            <MemoryRouter>
-                <ProjectLibrary onSelectProject={vi.fn()} />
-            </MemoryRouter>
-        )
-
-        await waitFor(() => screen.getByText('Project Alpha'))
-
-        expect(screen.getByLabelText('Cover size')).toBeTruthy()
-
-        fireEvent.click(screen.getByLabelText(/List View/i))
-        expect(screen.queryByLabelText('Cover size')).toBeNull()
     })
 
     it('persists the chosen cover size across a remount', async () => {

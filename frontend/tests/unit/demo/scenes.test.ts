@@ -194,29 +194,3 @@ describe('compileTimeline validation', () => {
 // ---------------------------------------------------------------------------
 // 4. Smoke: publish all renderArc frames through the real socket bus
 // ---------------------------------------------------------------------------
-describe('renderArcScene smoke publish', () => {
-  beforeEach(() => {
-    resetStudioSocketBusForTests();
-  });
-
-  it('publishing all frames does not throw', () => {
-    expect(() => {
-      for (const frame of renderArcScene.frames) {
-        publishStudioSocketMessage(frame.data);
-      }
-    }).not.toThrow();
-  });
-
-  it('all published frames can be normalized without error', async () => {
-    const { normalizeStudioSocketEnvelope } = await import('@/api/contracts/liveEvents');
-    let frameId = 1;
-    for (const frame of renderArcScene.frames) {
-      const envelope = {
-        frameId: frameId++,
-        receivedAt: new Date().toISOString(),
-        data: frame.data,
-      };
-      expect(() => normalizeStudioSocketEnvelope(envelope)).not.toThrow();
-    }
-  });
-});

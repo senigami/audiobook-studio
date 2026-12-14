@@ -13,9 +13,7 @@ Real: DB, apply_lexicon, synthesis task text prep path.
 
 from __future__ import annotations
 
-import pytest
-from unittest.mock import MagicMock, patch
-from pathlib import Path
+from unittest.mock import patch
 
 from app.db.projects import create_project
 from app.db.chapters import create_chapter

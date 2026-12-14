@@ -39,32 +39,6 @@ def _table_columns(conn, table):
     return {row[1] for row in cursor.fetchall()}
 
 
-def test_fresh_db_has_wperf_columns(tmp_path, monkeypatch):
-    db_path = tmp_path / f"test_db_{uuid.uuid4().hex}.db"
-    studio_db_path = tmp_path / f"test_studio_{uuid.uuid4().hex}.db"
-    monkeypatch.setenv("DB_PATH", str(db_path))
-    monkeypatch.setenv("STUDIO_DB_PATH", str(studio_db_path))
-
-    import app.db.core
-    import importlib
-    importlib.reload(app.db.core)
-    app.db.core.init_db()
-
-    with app.db.core.get_connection() as conn:
-        seg_cols = _table_columns(conn, "chapter_segments")
-        char_cols = _table_columns(conn, "characters")
-
-    for col in SEGMENT_COLUMNS:
-        assert col in seg_cols, f"chapter_segments missing {col}"
-    for col in CHARACTER_COLUMNS:
-        assert col in char_cols, f"characters missing {col}"
-
-    assert "span_start" not in seg_cols
-    assert "span_end" not in seg_cols
-    assert "sentence_index" not in seg_cols
-    assert "render" not in seg_cols
-
-
 def test_upgrade_existing_db_gets_wperf_columns_with_null_defaults(tmp_path, monkeypatch):
     db_path = tmp_path / f"test_db_{uuid.uuid4().hex}.db"
     studio_db_path = tmp_path / f"test_studio_{uuid.uuid4().hex}.db"

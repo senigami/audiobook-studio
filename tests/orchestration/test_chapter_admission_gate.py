@@ -29,7 +29,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from app.orchestration.scheduler.resources import ResourceClaim
 from app.orchestration.tasks.base import TaskResult
 from app.orchestration.tasks.segment_synthesis import ChapterSynthesisTask
 

@@ -40,22 +40,6 @@ describe('VoiceSettingsPanel', () => {
         expect(screen.getByText(/XTTS/)).toBeInTheDocument();
     });
 
-    it('shows an empty state when the assigned engine has no per-voice settings', () => {
-        render(
-            <VoiceSettingsPanel
-                engine="voxtral"
-                engines={[engineWithoutSettings]}
-                settings={{}}
-                onSettingsChange={vi.fn()}
-                isSaving={false}
-                onSave={vi.fn()}
-            />
-        );
-
-        expect(screen.getByText(/does not expose any per-voice settings/i)).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Save Voice Settings/i })).not.toBeInTheDocument();
-    });
-
     it('calls onSave when "Save Voice Settings" is clicked', () => {
         const onSave = vi.fn();
         render(

@@ -18,7 +18,6 @@ R4: no sleep; all time values are explicit constants.
 
 from __future__ import annotations
 
-import pytest
 from unittest.mock import MagicMock
 
 from app.orchestration.scheduler.orchestrator import TaskOrchestrator
@@ -119,24 +118,6 @@ class TestEtaClear:
     assertion in test_clear_eta_true_clears_persisted_eta goes RED with:
         AssertionError: After clear_eta=True, eta_seconds must be None …
     """
-
-    def test_positive_eta_is_persisted_on_first_publish(self, monkeypatch):
-        """Precondition: a first publish with eta_seconds=30 writes 30 to the job."""
-        orc, jobs_db = _make_orchestrator(monkeypatch)
-        ctx = _make_context("eta-clear-pre-1")
-
-        orc._publish(
-            context=ctx,
-            status="running",
-            progress=0.1,
-            eta_seconds=30,
-        )
-
-        job = jobs_db.get("eta-clear-pre-1")
-        assert job is not None, "Job must be created after first _publish"
-        assert job.eta_seconds == 30, (
-            f"First publish with eta_seconds=30 must persist eta=30, got {job.eta_seconds!r}"
-        )
 
     def test_clear_eta_true_clears_persisted_eta(self, monkeypatch):
         """Publishing with eta_seconds=None, clear_eta=True clears a positive persisted ETA."""

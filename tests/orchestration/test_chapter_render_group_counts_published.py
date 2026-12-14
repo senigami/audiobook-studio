@@ -57,16 +57,3 @@ def test_publish_progress_includes_real_render_group_counts():
     assert kwargs.get("completed_render_groups") == 39, (
         f"expected the real completed-group count (39), not omitted/None; got {kwargs.get('completed_render_groups')!r}"
     )
-
-
-def test_publish_progress_render_group_counts_track_completed_and_total_exactly():
-    task = _make_task()
-
-    task._publish_progress(completed=0, total=306, status="running", done_chars=0, total_chars=0)
-
-    kwargs = task._progress_service.publish.call_args.kwargs
-    # These must be the REAL group numbers this call was invoked with (58-style
-    # batch counts in production), never silently substituted with a raw
-    # per-sentence segment count from elsewhere.
-    assert kwargs.get("render_group_count") == 306
-    assert kwargs.get("completed_render_groups") == 0

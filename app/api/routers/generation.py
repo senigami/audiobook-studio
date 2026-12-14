@@ -3,7 +3,7 @@
 Split (Task 003 — API router split) out of a single 859-line module into:
 - ``generation_shared.py``  — non-route helpers (engine validation, task/script building)
 - ``generation_chapters.py`` — chapter enqueue + bake routes
-- ``generation_queue.py``    — pause/resume/cancel-all/cancel-chapter routes
+- ``generation_queue.py``    — pause/resume/cancel-all routes
 - ``generation_segments.py`` — segment-level generate route
 
 Names below are re-exported for backward compatibility with callers that
@@ -38,5 +38,4 @@ api_bake_chapter = generation_chapters.api_bake_chapter
 pause_queue = generation_queue.pause_queue
 resume_queue = generation_queue.resume_queue
 cancel_pending = generation_queue.cancel_pending
-cancel_chapter_generation = generation_queue.cancel_chapter_generation
 api_generate_segments = generation_segments.api_generate_segments

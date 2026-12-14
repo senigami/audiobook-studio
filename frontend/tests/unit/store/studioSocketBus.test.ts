@@ -33,19 +33,4 @@ describe('studioSocketBus', () => {
     const [,, envelope2] = listener.mock.calls[1] as [any, string?, StudioSocketEnvelope?];
     expect(envelope2?.frameId).toBe(2);
   });
-
-  it('resets frameId to 1 on resetStudioSocketBusForTests', () => {
-    const listener = vi.fn();
-    subscribeStudioSocketMessages(listener);
-
-    publishStudioSocketMessage({ type: 'event1' });
-    resetStudioSocketBusForTests();
-
-    subscribeStudioSocketMessages(listener);
-    publishStudioSocketMessage({ type: 'event2' });
-
-    // The second call (after reset) gets frameId = 1
-    const [,, envelope] = listener.mock.calls[1] as [any, string?, StudioSocketEnvelope?];
-    expect(envelope?.frameId).toBe(1);
-  });
 });

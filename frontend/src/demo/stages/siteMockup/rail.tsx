@@ -16,13 +16,10 @@ import {
   ChevronRight,
   MoreHorizontal,
 } from 'lucide-react';
-import {
-  StatusOrb,
-  BookCover,
-  ConceptBadge,
-  CHAPTERS, CHAPTER_RENDER_PCT, BOOK_STAGE_LINKS,
-} from './shared';
-import type { OrbStatus, RailDest, BookTab } from './shared';
+import { StatusOrb, BookCover, ConceptBadge } from './shared';
+import { CHAPTERS, CHAPTER_RENDER_PCT, BOOK_STAGE_LINKS } from './sharedData';
+import type { OrbStatus, RailDest } from './shared';
+import type { BookTab } from './sharedData';
 
 const RAIL_ICON: Record<RailDest, React.ReactNode> = {
   Library:      <Library size={16} strokeWidth={1.8} />,

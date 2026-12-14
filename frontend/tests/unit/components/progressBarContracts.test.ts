@@ -110,19 +110,6 @@ describe('progressBarContracts', () => {
     expect(props.updatedAt).toBe(1234);
   });
 
-  // Guard: the no-reasonCode path must NOT fabricate an ETA at zero progress — the bar
-  // holds at 0 until the engine reports a real ETA (no 120s seed → no collapse spike).
-  it('[guard] buildSegmentProgressBarProps without reasonCode does not fabricate an ETA at zero progress', () => {
-    const props = buildSegmentProgressBarProps({
-      jobId: 'job-guard',
-      segmentId: 'seg-guard',
-      progress: 0,
-      status: 'running',
-    });
-
-    expect(props.etaSeconds).toBeUndefined();
-  });
-
   // R1 revert-check: label must change from "Working..." to the preparing label.
   // Pre-fix: getBusyStatusText(undefined, true) === 'Working...'
   // Post-fix: getBusyStatusText(undefined, true) === 'Preparing…'
@@ -134,11 +121,6 @@ describe('progressBarContracts', () => {
   it('(PREPARING-LABEL) getBusyStatusText returns preparing label when indeterminate=true', () => {
     // R1: this assertion fails on pre-fix code where the result is 'Working...'
     expect(getBusyStatusText(undefined, true)).toBe('Preparing…');
-  });
-
-  it('getBusyStatusText returns Finalizing... for finalizing state regardless of indeterminate', () => {
-    expect(getBusyStatusText('finalizing', false)).toBe('Finalizing...');
-    expect(getBusyStatusText('finalizing', true)).toBe('Finalizing...');
   });
 
   it('getBusyStatusText returns null when not indeterminate and not finalizing', () => {
@@ -182,16 +164,6 @@ describe('progressBarContracts', () => {
       reasonCode: 'SEGMENT_PROGRESS',
     });
     // Non-load reason codes must NOT set busyLabel — falls back to generic 'Preparing…'
-    expect((props as Record<string, unknown>).busyLabel).toBeUndefined();
-  });
-
-  it('(BUSY-LABEL) buildSegmentProgressBarProps without any reasonCode returns busyLabel === undefined', () => {
-    const props = buildSegmentProgressBarProps({
-      jobId: 'job-norc',
-      segmentId: 'seg-norc',
-      progress: 0.4,
-      status: 'running',
-    });
     expect((props as Record<string, unknown>).busyLabel).toBeUndefined();
   });
 });

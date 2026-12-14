@@ -46,7 +46,7 @@ def _post(tmp_path: Path, *, result=None, raises=None):
         with patch("app.tts_server.server._plugins", [plugin]), \
              patch("app.tts_server.server.load_settings", return_value={}), \
              patch("app.tts_server.server._engine_readiness_status", return_value="ready"):
-            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://127.0.0.1") as client:
                 return await client.post(
                     "/synthesize",
                     json={"engine_id": "mock_fail", "text": "Hello", "output_path": str(tmp_path / "o.wav")},

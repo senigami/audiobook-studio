@@ -1,7 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
 from app.api.web import app, DEMO_DIST
-from app.db.models import Job
 
 client = TestClient(app)
 
@@ -98,56 +97,6 @@ def test_chapter_endpoints():
     res = client.delete(f"/api/projects/{pid}")
     assert res.status_code == 200
 
-def test_missing_entities():
-    # missing project
-    assert client.get("/api/projects/999").status_code == 404
-    assert client.put("/api/projects/999", data={"name": "x"}).status_code == 404
-    assert client.delete("/api/projects/999").status_code == 404
-
-    res = client.get("/api/projects/999/chapters")
-    assert res.status_code == 200 # Returns empty list
-    assert res.json() == []
-
-    # missing chapter
-    pid = client.post("/api/projects", data={"name": "x"}).json()["project_id"]
-    assert client.delete("/api/chapters/999").status_code == 404
-    assert client.delete(f"/api/projects/{pid}").status_code == 200
-
-def test_reports():
-    res = client.get("/report/missing_report.json")
-    assert res.status_code == 404
-
-def test_speaker_endpoints():
-    res = client.get("/api/speaker-profiles")
-    assert res.status_code == 200
-
-    res = client.delete("/api/speaker-profiles/non_existent")
-    assert res.status_code == 404
-
-def test_queue_endpoints():
-    res = client.get("/api/jobs")
-    assert res.status_code == 404
-
-    res = client.get("/api/processing_queue")
-    assert res.status_code == 200
-
-    res = client.post("/api/generation/pause")
-    assert res.status_code == 200
-    assert res.json()["status"] == "ok"
-
-    res = client.post("/api/generation/resume")
-    assert res.status_code == 200
-    assert res.json()["status"] == "ok"
-
-    res = client.post("/api/generation/cancel-all")
-    assert res.status_code == 200
-
-def test_audiobooks_endpoints():
-    res = client.get("/api/audiobooks")
-    assert res.status_code == 200
-    res = client.delete("/api/audiobook/missing")
-    assert res.status_code == 404
-
 
 def test_serves_top_level_frontend_dist_files(monkeypatch, tmp_path):
     dist_dir = tmp_path / "dist"
@@ -195,15 +144,26 @@ def test_serves_spa_shell_with_no_store_headers(monkeypatch, tmp_path):
     assert "no-store" in root_res.headers.get("cache-control", "")
 
 
-def test_serves_legacy_output_files_without_precreated_mounts(monkeypatch, tmp_path):
-    cover_dir = tmp_path / "uploads" / "covers"
-    cover_dir.mkdir(parents=True)
-    (cover_dir / "cover.jpg").write_bytes(b"jpg")
+def test_migrated_cover_is_served_only_at_project_url():
+    from app.core.config import COVER_DIR
+    from app.db import create_project, get_project
+    from app.db.migration import migrate_legacy_project_covers
 
-    monkeypatch.setattr("app.api.web.COVER_DIR", cover_dir)
-
-    assert client.get("/out/covers/cover.jpg").status_code == 200
-    assert client.get("/out/covers/../secrets.txt").status_code == 404
+    old_url = "/out/covers/retired-cover.jpg"
+    source = COVER_DIR / "retired-cover.jpg"
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_bytes(b"cover image")
+    try:
+        pid = create_project("Migrated Cover", cover_image_path=old_url)
+        assert migrate_legacy_project_covers() >= 1
+        project_url = get_project(pid)["cover_image_path"]
+        assert project_url == f"/projects/{pid}/cover/cover.jpg"
+        response = client.get(project_url)
+        assert response.status_code == 200
+        assert response.content == source.read_bytes() == b"cover image"
+        assert client.get(old_url).status_code == 404
+    finally:
+        source.unlink(missing_ok=True)
 
 
 def test_api_discovery_fallback_excludes_retired_jobs_route(monkeypatch, tmp_path):

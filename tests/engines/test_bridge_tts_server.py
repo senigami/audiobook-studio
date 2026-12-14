@@ -106,27 +106,6 @@ class TestBridgeTtsServerSynthesize:
         assert result["status"] == "ok"
         assert result["tts_server_result"]["timing"] == timing_data
 
-    def test_synthesize_timing_absent_works(self):
-        mock_client = MagicMock()
-        mock_client.synthesize.return_value = {
-            "ok": True,
-            "output_path": "/tmp/out.wav",
-            "duration_sec": 1.5,
-            "warnings": [],
-            "timing": None
-        }
-
-        bridge = _make_bridge_with_client(mock_client)
-        result = bridge.synthesize({
-            "engine_id": "xtts",
-            "script_text": "Hello world",
-            "output_path": "/tmp/out.wav",
-        })
-
-        assert result["status"] == "ok"
-        assert result["tts_server_result"].get("timing") is None
-
-
 
 class TestBridgeTtsServerPreview:
     def test_preview_succeeds_via_tts_server(self):
@@ -190,18 +169,6 @@ class TestBridgeTtsServerPreview:
 
 
 class TestBridgeDescribeRegistry:
-    def test_describe_registry_via_tts_server(self):
-        mock_client = MagicMock()
-        mock_client.get_engines.return_value = [
-            {"engine_id": "xtts", "display_name": "XTTS"}
-        ]
-
-        bridge = _make_bridge_with_client(mock_client)
-
-        result = bridge.describe_registry()
-
-        assert len(result) == 1
-        assert result[0]["engine_id"] == "xtts"
 
     def test_describe_registry_injects_computed_multiplier_into_current_settings(self):
         mock_client = MagicMock()
@@ -339,31 +306,3 @@ class TestTimingContractSlice1:
         # Invalid literal names should be caught (either at run-time init check or type validation check)
         with pytest.raises(ValueError):
             TimingEvent(event_name="invalid_event_name", timestamp=1780000000.0)
-
-    def test_tts_result_timing_payload_schema(self):
-        from app.engines.voice.sdk import TTSResult, TTSTimingResult, SegmentTimingResult
-
-        seg_timing = SegmentTimingResult(
-            segment_id="seg-1",
-            render_started_at=1780000001.0,
-            render_completed_at=1780000003.0,
-            chars=45
-        )
-        timing = TTSTimingResult(
-            engine_activity_started_at=1780000000.0,
-            chapter_render_started_at=1780000001.0,
-            chapter_render_completed_at=1780000005.0,
-            segments=[seg_timing]
-        )
-
-        result = TTSResult(ok=True, output_path="/tmp/test.wav", timing=timing)
-        assert result.timing == timing
-        assert result.timing.segments[0].segment_id == "seg-1"
-        assert result.timing.segments[0].chars == 45
-
-    def test_regression_result_without_timing(self):
-        from app.engines.voice.sdk import TTSResult
-
-        # Regression: existing callers should still construct TTSResult without timing
-        result = TTSResult(ok=True, output_path="/tmp/test.wav")
-        assert result.timing is None

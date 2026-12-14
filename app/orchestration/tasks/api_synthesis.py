@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from app.orchestration.failure_message import failure_message
 from app.orchestration.scheduler.resources import ResourceClaim
 from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
 
@@ -173,10 +174,6 @@ class ApiSynthesisTask(StudioTask):
         in_voices = candidate == voices_norm or candidate.startswith(voices_norm + os.sep)
         in_transient = candidate == transient_norm or candidate.startswith(transient_norm + os.sep)
         if not (in_voices or in_transient):
-            logger.error(
-                "api_synthesis: voice_ref %r is outside allowed dirs for task %s — failing task",
-                self.voice_ref, self.task_id,
-            )
             raise ValueError(f"voice_ref path is not within an allowed directory: {self.voice_ref}")
 
     def run(self) -> TaskResult:
@@ -196,7 +193,11 @@ class ApiSynthesisTask(StudioTask):
         try:
             self._assert_voice_ref_containment()
         except ValueError as exc:
-            return TaskResult(status="failed", message=str(exc), retriable=False)
+            return TaskResult(
+                status="failed",
+                message=failure_message(exc, where=f"api_synthesis: voice_ref check failed for task {self.task_id}"),
+                retriable=False,
+            )
 
         # Import lazily to avoid circular deps and stay behind the bridge boundary.
         from app.engines.bridge import create_voice_bridge  # noqa: PLC0415
@@ -221,8 +222,8 @@ class ApiSynthesisTask(StudioTask):
         except Exception as exc:
             from app.engines.bridge_remote import EngineUnavailableError
             is_retriable = isinstance(exc, EngineUnavailableError)
-            logger.error("api_synthesis: bridge dispatch failed for task %s: %s", self.task_id, exc, exc_info=True)
-            return TaskResult(status="failed", message=str(exc), retriable=is_retriable)
+            message = failure_message(exc, where=f"api_synthesis: bridge dispatch failed for task {self.task_id}")
+            return TaskResult(status="failed", message=message, retriable=is_retriable)
 
     def on_cancel(self) -> None:
         """Release task-level resources when a task is cancelled.

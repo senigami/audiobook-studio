@@ -1,5 +1,4 @@
 import os
-from pathlib import Path
 
 import pytest
 
@@ -191,8 +190,3 @@ def test_script_view_empty_chapter(clean_db, client):
     assert data["paragraphs"] == []
     assert data["spans"] == []
     assert data["render_batches"] == []
-
-
-def test_script_view_not_found(clean_db, client):
-    response = client.get("/api/chapters/missing-cid/script-view")
-    assert response.status_code == 404

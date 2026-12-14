@@ -27,6 +27,7 @@ from ...domain.voices.variant_versions import (
 from ...orchestration.scheduler.orchestrator import create_orchestrator
 from ...orchestration.tasks.sample_test import SampleTestTask
 from . import voices_helpers
+from .json_body import read_json_body
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +115,7 @@ def promote_speaker_version(name: str, version_id: str):
 @router.post("/{name}/versions/ab-test")
 async def ab_test_speaker_versions(name: str, request: Request, background_tasks: BackgroundTasks):
     name = config.canonical_voice_name(name)
-    body = await request.json()
+    body = await read_json_body(request)
     version_a_id = str(body.get("version_a_id") or "")
     version_b_id = str(body.get("version_b_id") or "")
     test_text = str(body.get("test_text") or "")

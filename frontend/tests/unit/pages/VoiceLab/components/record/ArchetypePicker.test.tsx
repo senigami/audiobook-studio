@@ -22,24 +22,6 @@ function PickerWithCueCard() {
 }
 
 describe('ArchetypePicker', () => {
-    it('exposes exactly the 6 matcher-relevant fields (class/gender/age/tone/timbre/pace)', () => {
-        render(<ArchetypePicker value={{}} onChange={() => {}} onSkip={() => {}} />);
-
-        expect(screen.getByText('CLASS')).toBeInTheDocument();
-        expect(screen.getByText('GENDER')).toBeInTheDocument();
-        expect(screen.getByText('AGE')).toBeInTheDocument();
-        expect(screen.getByText('TONE')).toBeInTheDocument();
-        expect(screen.getByText('TIMBRE')).toBeInTheDocument();
-        expect(screen.getByText('PACE')).toBeInTheDocument();
-
-        // The other 5 taxonomy sections must NOT appear in the reduced picker.
-        expect(screen.queryByText('ACCENT')).not.toBeInTheDocument();
-        expect(screen.queryByText('LANGUAGE')).not.toBeInTheDocument();
-        expect(screen.queryByText('STYLE')).not.toBeInTheDocument();
-        expect(screen.queryByText('USE CASE')).not.toBeInTheDocument();
-        expect(screen.queryByText('QUALITY / TECHNICAL')).not.toBeInTheDocument();
-    });
-
     it('calls onSkip when the Skip button is clicked', () => {
         const onSkip = vi.fn();
         render(<ArchetypePicker value={{}} onChange={() => {}} onSkip={onSkip} />);

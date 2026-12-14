@@ -1,22 +1,7 @@
 import React, { useMemo } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
-import { createHydrationCoordinator } from '@/api/hydration';
-import { createStudioQueries } from '@/api/queries';
-import { createLiveJobsStore } from '@/store/live-jobs';
 import { createStudioShellState } from '@/app/layout/StudioShell';
 import type { StudioShellState } from '@/app/navigation/model';
-
-const INTENDED_UPSTREAM_CALLERS = ['frontend/src/app/routes/index.tsx', 'frontend/src/App.tsx'];
-const INTENDED_DOWNSTREAM_DEPENDENCIES = [
-  'frontend/src/api/hydration/index.ts',
-  'frontend/src/api/queries/index.ts',
-  'frontend/src/store/live-jobs.ts',
-  'frontend/src/app/navigation/project-subnav.ts',
-  'frontend/src/app/navigation/breadcrumbs.ts',
-];
-const FORBIDDEN_DIRECT_IMPORTS = [
-  'frontend/src/store/editor-session.ts',
-];
 
 interface ProjectViewRouteProps {
   children: (props: { shellState: StudioShellState }) => React.ReactNode;
@@ -56,16 +41,5 @@ export const ProjectViewRoute: React.FC<ProjectViewRouteProps> = ({
     });
   }, [location.pathname, location.search, loading, connected, isReconnecting, refreshingSource, projectId, routeProjectId, projectTitle, chapterTitle]);
 
-  consumeContractMarkers([
-    INTENDED_UPSTREAM_CALLERS,
-    INTENDED_DOWNSTREAM_DEPENDENCIES,
-    FORBIDDEN_DIRECT_IMPORTS,
-    createHydrationCoordinator,
-    createStudioQueries,
-    createLiveJobsStore,
-  ]);
-
   return <>{children({ shellState })}</>;
 };
-
-const consumeContractMarkers = (..._values: readonly unknown[]) => undefined;

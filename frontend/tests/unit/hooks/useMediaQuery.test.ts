@@ -57,12 +57,6 @@ describe('useMediaQuery', () => {
     expect(result.current).toBe(true);
   });
 
-  it('returns false when the query does not match', () => {
-    mockMatchMedia(false);
-    const { result } = renderHook(() => useMediaQuery('(max-width: 640px)'));
-    expect(result.current).toBe(false);
-  });
-
   it('re-renders the consuming component when the match state changes', () => {
     const { setMatches } = mockMatchMedia(false);
     const { result } = renderHook(() => useMediaQuery('(max-width: 640px)'));

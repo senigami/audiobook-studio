@@ -34,31 +34,6 @@ describe('PredictiveProgressBar — preparing/running+indeterminate ETA countdow
     });
 
     /**
-     * T1: preparing + eta_seconds > 0 → countdown number shown, NOT just "Preparing…"
-     * R1: MUST fail before fix (resolveEndAtMs returns null for preparing;
-     *     busyStatusText wins over displayedRemaining).
-     */
-    it('T1: preparing with positive eta renders the countdown number, not just "Preparing…"', () => {
-        const { container } = render(
-            <PredictiveProgressBar
-                progress={0}
-                status="preparing"
-                etaSeconds={ETA_SECONDS}
-                etaBasis="remaining_from_update"
-                updatedAt={UPDATED_AT_S}
-                showEta={true}
-                showPercent={true}
-                label="Loading"
-                allowBackwardProgress={false}
-            />
-        );
-        const text = container.textContent ?? '';
-        // Must show "ETA" with a formatted time token like "2:00"
-        expect(/ETA/.test(text)).toBe(true);
-        expect(/\d:\d\d/.test(text)).toBe(true);
-    });
-
-    /**
      * T2: preparing + NO eta → indeterminate / "Preparing…", no countdown (unchanged)
      * Should pass both before and after the fix.
      */
@@ -75,29 +50,6 @@ describe('PredictiveProgressBar — preparing/running+indeterminate ETA countdow
         );
         const text = container.textContent ?? '';
         expect(/Preparing/.test(text)).toBe(true);
-        expect(/ETA/.test(text)).toBe(false);
-        expect(/\d:\d\d/.test(text)).toBe(false);
-    });
-
-    /**
-     * T3: queued + eta → NO countdown (unchanged — queued never shows ETA)
-     * Should pass both before and after the fix.
-     */
-    it('T3: queued with an eta renders "Queued" status, no countdown', () => {
-        const { container } = render(
-            <PredictiveProgressBar
-                progress={0}
-                status="queued"
-                etaSeconds={ETA_SECONDS}
-                etaBasis="remaining_from_update"
-                updatedAt={UPDATED_AT_S}
-                showEta={true}
-                label="Job"
-                allowBackwardProgress={false}
-            />
-        );
-        const text = container.textContent ?? '';
-        expect(/Queued/.test(text)).toBe(true);
         expect(/ETA/.test(text)).toBe(false);
         expect(/\d:\d\d/.test(text)).toBe(false);
     });

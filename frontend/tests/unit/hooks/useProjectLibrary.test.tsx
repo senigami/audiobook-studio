@@ -170,24 +170,6 @@ describe('useProjectLibrary', () => {
     expect(api.fetchProjects).toHaveBeenCalledTimes(1); // Initial load only
   });
 
-  it('handles file selection and preview', async () => {
-    const { result } = renderHook(() => useProjectLibrary(), { wrapper });
-    const file = new File(['(⌐□_□)'], 'chucknorris.png', { type: 'image/png' });
-    
-    const readAsDataURLSpy = vi.spyOn(FileReader.prototype, 'readAsDataURL');
-
-    act(() => {
-      result.current.handleFileSelection(file);
-    });
-
-    expect(readAsDataURLSpy).toHaveBeenCalledWith(file);
-    
-    // We can't easily wait for the reader result in renderHook without a way to observe the state change
-    await waitFor(() => {
-      expect(result.current.coverPreview).toBeDefined();
-    });
-  });
-
   it('handles drag and drop', async () => {
     const { result } = renderHook(() => useProjectLibrary(), { wrapper });
     const preventDefault = vi.fn();

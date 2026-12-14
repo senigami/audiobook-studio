@@ -321,12 +321,16 @@ export const api = {
     return data.segments || [];
   },
   updateSegment: async (segmentId: string, data: { character_id?: string | null; speaker_profile_name?: string | null; audio_status?: string; text_content?: string }): Promise<any> => {
-    const formData = new FormData();
-    if (data.character_id !== undefined) formData.append('character_id', data.character_id || "");
-    if (data.speaker_profile_name !== undefined) formData.append('speaker_profile_name', data.speaker_profile_name || "");
-    if (data.audio_status) formData.append('audio_status', data.audio_status);
-    if (data.text_content !== undefined) formData.append('text_content', data.text_content);
-    const res = await fetch(`/api/segments/${segmentId}`, { method: 'PUT', body: formData });
+    const body: Record<string, string> = {};
+    if (data.character_id !== undefined) body.character_id = data.character_id || "";
+    if (data.speaker_profile_name !== undefined) body.speaker_profile_name = data.speaker_profile_name || "";
+    if (data.audio_status) body.audio_status = data.audio_status;
+    if (data.text_content !== undefined) body.text_content = data.text_content;
+    const res = await fetch(`/api/segments/${segmentId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
     return parseApiResponse(res);
   },
   updateSegmentsBulk: async (segmentIds: string[], data: { character_id?: string | null; speaker_profile_name?: string | null; audio_status?: string }): Promise<any> => {
@@ -539,7 +543,7 @@ export const api = {
     const res = await fetch('/api/engines/concurrency');
     return parseApiResponse(res);
   },
-  saveParallelCap: async (cap: number): Promise<any> => {
+  saveParallelCap: async (cap: number | null): Promise<any> => {
     const res = await fetch('/api/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

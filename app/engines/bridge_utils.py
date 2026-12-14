@@ -6,9 +6,7 @@ from app.engines.behavior import extract_engine_settings
 from app.engines.errors import EngineRequestError
 
 # Boundary enforced by tests/orchestration/test_import_boundaries.py: this module must not
-# import app.api.routers / app.db / app.jobs directly. Upstream callers are
-# app.domain.voices.preview and the orchestrator/tasks layer; downstream deps are the engine
-# registry, BaseVoiceEngine, and TtsClient.
+# Keep bridge utilities independent of the API, database and worker loop.
 
 
 def extract_engine_id(request: dict[str, Any]) -> str:

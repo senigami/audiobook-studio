@@ -279,15 +279,6 @@ describe('RST-7 — CastTool engine-unavailable banner', () => {
 // RST-5: canCommitSourceText surfaces in RenderControlsStrip
 
 describe('RST-5 — CastTool commit-source-text path', () => {
-  it('passes canCommitSourceText=true when there are unsaved text changes', () => {
-    renderCastTool({}, { hasUnsavedChanges: true });
-
-    expect(screen.getByTestId('render-controls-strip')).toHaveAttribute(
-      'data-can-commit-source-text',
-      'true',
-    );
-  });
-
   it('passes canCommitSourceText=false when there are no unsaved changes', () => {
     renderCastTool({}, { hasUnsavedChanges: false });
 

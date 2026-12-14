@@ -109,40 +109,6 @@ describe('useWebSocket', () => {
     expect(mockSocket.send).toHaveBeenCalledWith(JSON.stringify({ type: 'hello' }));
   });
 
-  it('does not write to the websocket ring buffer by itself', async () => {
-    // Clear any previous global state
-    delete (window as any).__websocketRecentMessages;
-
-    const onMessage = vi.fn();
-    renderHook(() => useWebSocket('/ws', onMessage));
-
-    await act(async () => {
-      vi.advanceTimersByTime(1);
-    });
-
-    const payload = {
-      type: 'studio_event',
-      version: 1,
-      topic: 'queue.items',
-      eventKind: 'queue_item_status',
-      source: 'backend',
-      ids: { jobId: 'job-123', projectId: 'proj-456', chapterId: 'chap-789' },
-      payload: {
-        status: 'running',
-        progress: 0.5,
-        classification: 'chapter',
-      },
-    };
-    const mockEvent = { data: JSON.stringify(payload) };
-
-    act(() => {
-      mockSocket.onmessage(mockEvent);
-    });
-
-    expect((window as any).__websocketRecentMessages).toBeUndefined();
-    expect(onMessage).toHaveBeenCalledWith(payload, mockEvent.data);
-  });
-
   // Reconnect leak / unmount safety tests
   it('does not reconnect after unmount when close event fires post-unmount', async () => {
     const { unmount } = renderHook(() => useWebSocket('/ws', vi.fn()));

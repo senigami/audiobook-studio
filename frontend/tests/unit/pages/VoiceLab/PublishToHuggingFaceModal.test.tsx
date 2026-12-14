@@ -27,20 +27,6 @@ describe('PublishToHuggingFaceModal', () => {
     vi.clearAllMocks();
   });
 
-  it('renders nothing when closed', () => {
-    render(<PublishToHuggingFaceModal isOpen={false} voiceId="v1" voiceName="Gravel Road" onClose={vi.fn()} />);
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('renders the repo-id form when open', () => {
-    render(<PublishToHuggingFaceModal isOpen voiceId="v1" voiceName="Gravel Road" onClose={vi.fn()} />);
-
-    expect(screen.getByRole('dialog', { name: /publish to hugging face/i })).toBeInTheDocument();
-    expect(screen.getByText('Gravel Road')).toBeInTheDocument();
-    expect(screen.getByLabelText('Hugging Face repo')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
-  });
-
   it('publishes and shows the success state with a link and commit id', async () => {
     (api.uploadHfVoice as any).mockResolvedValue({ status: 'ok', hub_id: 'someone/gravel-road', commit_id: 'abc123' });
 

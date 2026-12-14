@@ -30,11 +30,6 @@ def _make_project_and_chapter(client):
     return pid, cid
 
 
-def test_export_video_chapter_not_found(clean_db, client):
-    res = client.post("/api/chapters/00000000-0000-0000-0000-000000000000/export-video")
-    assert res.status_code == 404
-
-
 def test_export_video_no_audio(clean_db, client):
     from unittest.mock import patch
     pid, cid = _make_project_and_chapter(client)

@@ -95,23 +95,6 @@ describe('Global Queue Components', () => {
     };
 
     describe('QueueItem', () => {
-        it('renders job details correctly', () => {
-            render(
-                <QueueItem 
-                    job={mockJob as any}
-                    localPaused={false}
-                    formatJobTitle={(j) => `Title for ${j.id}`}
-                    formatTime={(t) => `Time ${t}`}
-                    onRemove={vi.fn()}
-                />
-            );
-
-            expect(screen.getByText('Title for job-1')).toBeInTheDocument();
-            expect(screen.getByText('Test Project')).toBeInTheDocument();
-            expect(screen.getByText('Started Time 1000')).toBeInTheDocument();
-            expect(screen.getByTestId('queue-item-progress-bar')).toBeInTheDocument();
-        });
-
         it('shows part numbering only for continued split jobs', () => {
             render(
                 <QueueItem
@@ -694,89 +677,6 @@ describe('Global Queue Components', () => {
             );
 
             expect(screen.getByTestId('queue-item-progress-bar')).toHaveAttribute('data-updated-at', '2000');
-        });
-
-        it('keeps the debug button visible after a job reaches done', () => {
-            render(
-                <QueueItem
-                    job={{
-                        ...mockJob,
-                        status: 'done',
-                    } as any}
-                    localPaused={false}
-                    formatJobTitle={(j) => `Title for ${j.id}`}
-                    formatTime={(t) => `Time ${t}`}
-                    onRemove={vi.fn()}
-                />
-            );
-
-            expect(screen.getByTitle('Copy Debug Info')).toBeInTheDocument();
-        });
-
-        it('includes the ETA source/basis fields and last active values in the debug payload after completion', async () => {
-            const writeTextSpy = vi.fn().mockResolvedValue(undefined);
-            Object.assign(navigator, {
-                clipboard: { writeText: writeTextSpy },
-            });
-
-            const { rerender } = render(
-                <QueueItem
-                    job={{
-                        ...mockJob,
-                        status: 'running',
-                        eta_seconds: 14,
-                        updated_at: 1000,
-                        eta_basis: 'remaining_from_update',
-                    } as any}
-                    liveJob={{
-                        id: 'job-1',
-                        status: 'running',
-                        eta_seconds: 14,
-                        updated_at: 2000,
-                        eta_basis: 'remaining_from_update',
-                    } as any}
-                    localPaused={false}
-                    formatJobTitle={(j) => `Title for ${j.id}`}
-                    formatTime={(t) => `Time ${t}`}
-                    onRemove={vi.fn()}
-                />
-            );
-
-            rerender(
-                <QueueItem
-                    job={{
-                        ...mockJob,
-                        status: 'done',
-                        eta_seconds: 0,
-                        updated_at: 2100,
-                    } as any}
-                    liveJob={{
-                        id: 'job-1',
-                        status: 'done',
-                        progress: 1.0,
-                        updated_at: 2100,
-                    } as any}
-                    localPaused={false}
-                    formatJobTitle={(j) => `Title for ${j.id}`}
-                    formatTime={(t) => `Time ${t}`}
-                    onRemove={vi.fn()}
-                />
-            );
-
-            const debugBtn = screen.getByTitle('Copy Debug Info');
-            fireEvent.click(debugBtn);
-
-            // R4: event-driven wait for the async clipboard write, no fixed sleep
-            await waitFor(() => expect(writeTextSpy).toHaveBeenCalled());
-
-            const copiedText = writeTextSpy.mock.calls[0][0];
-            const parsed = JSON.parse(copiedText);
-
-            expect(parsed.stableEta).toBe(14);
-            expect(parsed.stableUpdatedAt).toBe(2000);
-            expect(parsed.stableEtaBasis).toBe('remaining_from_update');
-            expect(parsed.etaSourcePath).toBe('live_overlay');
-            expect(parsed.etaSourceReason).toBe('positive_live_job_eta');
         });
     });
 

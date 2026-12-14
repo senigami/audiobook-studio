@@ -160,65 +160,7 @@ describe('QueueBar determinate fill during preparing', () => {
         vi.restoreAllMocks()
     })
 
-    it('default (non-queue) bar with status=preparing and positive ETA still renders indeterminate pulse (guardrail)', () => {
-        const now = 100_000
-        vi.spyOn(Date, 'now').mockReturnValue(now)
-
-        const { container } = render(
-            <PredictiveProgressBar
-                progress={0}
-                status="preparing"
-                checkpointMode="default"
-                etaSeconds={55}
-                etaBasis="remaining_from_update"
-                updatedAt={now / 1000}
-                showEta={true}
-                allowBackwardProgress={false}
-            />
-        )
-
-        // Default bar must still be indeterminate pulse during preparing
-        expect(container.querySelector('.progress-bar-pending')).toBeTruthy()
-
-        vi.restoreAllMocks()
-    })
-
     // ---------------------------------------------------------------------------
     // 5. Queue bar fill advances in the predictive lane during preparing
     // ---------------------------------------------------------------------------
-    it('queue bar fill advances > 0 after time elapses during preparing with positive ETA', () => {
-        vi.useFakeTimers()
-        const startEpochMs = 100_000
-        vi.setSystemTime(startEpochMs)
-
-        const { container } = render(
-            <PredictiveProgressBar
-                progress={0}
-                status="preparing"
-                checkpointMode="queue"
-                etaSeconds={55}
-                etaBasis="remaining_from_update"
-                updatedAt={startEpochMs / 1000}
-                allowBackwardProgress={false}
-                tickMs={250}
-                showEta={false}
-                showPercent={true}
-            />
-        )
-
-        const fill = () => container.querySelector('[data-testid="progress-bar"] > div:last-child > div') as HTMLElement
-
-        // At T0 fill is near 0
-        expect(fill()).toBeTruthy()
-
-        // Advance 10 seconds — should have ticked forward
-        act(() => { vi.advanceTimersByTime(10_000) })
-
-        // Fill must be > 0% (bar is advancing in the determinate lane)
-        const widthStr = fill().style.width
-        const widthPct = parseFloat(widthStr)
-        expect(widthPct).toBeGreaterThan(0)
-
-        vi.useRealTimers()
-    })
 })

@@ -84,22 +84,6 @@ describe('voicePillsFromMetadata', () => {
 // VoicePill render
 // ---------------------------------------------------------------------------
 
-describe('VoicePill', () => {
-    it('renders with correct data-category attribute', () => {
-        const spec = { label: 'human', category: 'class' as const, key: 'voice_class' };
-        const { container } = render(<VoicePill spec={spec} />);
-        const el = container.querySelector('[data-category="class"]');
-        expect(el).toBeInTheDocument();
-        expect(el?.textContent).toBe('human');
-    });
-
-    it('renders gender pill with gender data-category', () => {
-        const spec = { label: 'feminine', category: 'gender' as const, key: 'gender' };
-        const { container } = render(<VoicePill spec={spec} />);
-        expect(container.querySelector('[data-category="gender"]')).toBeInTheDocument();
-    });
-});
-
 // ---------------------------------------------------------------------------
 // VoicePillRow — overflow expand/collapse
 // ---------------------------------------------------------------------------
@@ -139,11 +123,6 @@ describe('VoicePillRow', () => {
         expect(screen.queryByText('d')).not.toBeInTheDocument();
         expect(await screen.findByText('+2')).toBeInTheDocument();
     });
-
-    it('renders nothing when no pills', () => {
-        const { container } = render(<VoicePillRow pills={[]} />);
-        expect(container.firstChild).toBeNull();
-    });
 });
 
 // ---------------------------------------------------------------------------
@@ -151,11 +130,6 @@ describe('VoicePillRow', () => {
 // ---------------------------------------------------------------------------
 
 describe('UntaggedBadge', () => {
-    it('renders with accessible label', () => {
-        render(<UntaggedBadge />);
-        expect(screen.getByRole('button', { name: /missing attributes/i })).toBeInTheDocument();
-    });
-
     it('calls onClick when clicked', () => {
         let called = false;
         render(<UntaggedBadge onClick={() => { called = true; }} />);

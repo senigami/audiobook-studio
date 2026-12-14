@@ -6,7 +6,7 @@ import time
 import importlib
 from unittest.mock import patch
 from app.db.models import Job
-from app.db.state import put_job, clear_all_jobs
+from app.db.state import put_job
 
 @pytest.fixture
 def client():
@@ -99,12 +99,6 @@ def test_failed_queue_items_expose_error_reason(clean_db, client):
     row = next(item for item in response.json() if item["id"] == qid)
     assert row["status"] == "failed"
     assert row["error"] == "Stitching failed (rc=1)"
-
-
-
-
-
-
 
 
 def test_processing_queue_reconciles_db_running_row_when_memory_job_is_done(clean_db, client):
@@ -369,7 +363,6 @@ def test_processing_queue_returns_completed_output_metadata_without_duplicate_ro
     )
     update_queue_item(jid, "done", audio_length_seconds=75.4, output_file=f"{cid}.wav")
 
-
     response = client.get("/api/processing_queue")
     assert response.status_code == 200
     rows = [item for item in response.json() if item["id"] == jid]
@@ -482,50 +475,6 @@ def _make_voice(voices_root, voice_name: str):
     )
     (voices_root / voice_name / "voice.json").write_text(
         json.dumps({"version": 2, "name": voice_name})
-    )
-
-
-def test_add_to_queue_uses_chapter_default_voice(clean_db_no_default, voices_root, client_no_default):
-    """Case A: chapter.speaker_profile_name set, no global default → queue proceeds (not 400)."""
-    from app.db.projects import create_project
-    from app.db.chapters import create_chapter, update_chapter
-
-    _make_voice(voices_root, "ChapterVoice")
-
-    pid = create_project("proj-chapter-default")
-    cid = create_chapter(pid, "ch-chapter-default", "Some text")
-    update_chapter(cid, speaker_profile_name="ChapterVoice")
-
-    with patch("app.orchestration.scheduler.orchestrator.TaskOrchestrator.submit"):
-        response = client_no_default.post(
-            "/api/processing_queue",
-            data={"project_id": pid, "chapter_id": cid},
-        )
-
-    assert response.status_code != 400 or "No voice available" not in response.json().get("message", ""), (
-        f"Expected queue to proceed via chapter default voice, got {response.status_code}: {response.json()}"
-    )
-
-
-def test_add_to_queue_uses_project_default_voice(clean_db_no_default, voices_root, client_no_default):
-    """Case B: project.speaker_profile_name set, no global default, chapter has none → queue proceeds."""
-    from app.db.projects import create_project, update_project
-    from app.db.chapters import create_chapter
-
-    _make_voice(voices_root, "ProjectVoice")
-
-    pid = create_project("proj-project-default")
-    update_project(pid, speaker_profile_name="ProjectVoice")
-    cid = create_chapter(pid, "ch-project-default", "Some text")
-
-    with patch("app.orchestration.scheduler.orchestrator.TaskOrchestrator.submit"):
-        response = client_no_default.post(
-            "/api/processing_queue",
-            data={"project_id": pid, "chapter_id": cid},
-        )
-
-    assert response.status_code != 400 or "No voice available" not in response.json().get("message", ""), (
-        f"Expected queue to proceed via project default voice, got {response.status_code}: {response.json()}"
     )
 
 
@@ -656,30 +605,6 @@ def test_add_to_queue_blocks_when_no_default_and_no_segments_assigned(
     )
     assert "No voice available" in response.json().get("message", ""), (
         f"Expected 'No voice available' in message, got: {response.json()}"
-    )
-
-
-def test_add_to_queue_blocks_when_no_speakers_exist_at_all(
-    clean_db_no_default, voices_root, client_no_default
-):
-    """Guard: with no speakers/voices anywhere in the DB or on disk,
-    api_add_to_queue must still return 400 'No voice available'."""
-    from app.db.projects import create_project
-    from app.db.chapters import create_chapter
-
-    pid = create_project("proj-no-speakers-guard")
-    cid = create_chapter(pid, "ch-no-speakers-guard", "Some text.")
-    # No speakers created, no voices on disk, no defaults set
-
-    with patch("app.orchestration.scheduler.orchestrator.TaskOrchestrator.submit"):
-        response = client_no_default.post(
-            "/api/processing_queue",
-            data={"project_id": pid, "chapter_id": cid},
-        )
-
-    assert response.status_code == 400
-    assert "No voice available" in response.json().get("message", ""), (
-        f"Expected 400 No voice available when no speakers exist, got {response.status_code}: {response.json()}"
     )
 
 

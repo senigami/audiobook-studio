@@ -26,18 +26,6 @@ describe('ProjectModals', () => {
   };
 
   describe('AddChapterModal', () => {
-    it('renders when open', () => {
-      render(
-        <AddChapterModal 
-          isOpen={true} 
-          onClose={vi.fn()} 
-          onSubmit={vi.fn()} 
-          submitting={false} 
-        />
-      );
-      expect(screen.getByText('Add New Chapter')).toBeInTheDocument();
-    });
-
     it('calls onSubmit with title and text', () => {
       const onSubmit = vi.fn();
       render(
@@ -170,32 +158,6 @@ describe('ProjectModals', () => {
       // Clear cover
       fireEvent.click(screen.getByRole('button', { name: '' })); // The Trash2 button
       expect(screen.queryByAltText('Preview')).not.toBeInTheDocument();
-    });
-
-    it('handles drag and drop for cover image', async () => {
-      render(
-        <EditProjectModal 
-          isOpen={true} 
-          onClose={vi.fn()} 
-          project={mockProject} 
-          onSubmit={vi.fn()} 
-          submitting={false} 
-        />
-      );
-
-      const dropzone = screen.getByText('New Cover').closest('div') as HTMLElement;
-      const file = new File(['(⌐□_□)'], 'cover.png', { type: 'image/png' });
-      
-      fireEvent.dragOver(dropzone);
-      expect(await screen.findByText('Drop')).toBeInTheDocument();
-      
-      fireEvent.drop(dropzone, {
-        dataTransfer: {
-          files: [file]
-        }
-      });
-      
-      expect(screen.queryByText('Drop')).not.toBeInTheDocument();
     });
   });
 

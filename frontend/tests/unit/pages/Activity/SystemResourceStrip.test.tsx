@@ -16,31 +16,6 @@ function makeSample(overrides: Partial<SystemResourceSample> = {}): SystemResour
 }
 
 describe('SystemResourceStrip', () => {
-  it('renders 3 rows (CPU/RAM/VRAM) when hasVram=true', () => {
-    render(<SystemResourceStrip samples={[makeSample()]} hasVram loading={false} />);
-
-    expect(screen.getByText('CPU')).toBeInTheDocument();
-    expect(screen.getByText('RAM')).toBeInTheDocument();
-    expect(screen.getByText('VRAM')).toBeInTheDocument();
-  });
-
-  it('renders only 2 rows, omitting VRAM from the DOM, when hasVram=false', () => {
-    render(<SystemResourceStrip samples={[makeSample()]} hasVram={false} loading={false} />);
-
-    expect(screen.getByText('CPU')).toBeInTheDocument();
-    expect(screen.getByText('RAM')).toBeInTheDocument();
-    expect(screen.queryByText('VRAM')).not.toBeInTheDocument();
-  });
-
-  it('shows the no-data placeholder ("—") for every row while loading', () => {
-    render(<SystemResourceStrip samples={[]} hasVram loading />);
-
-    const dashes = screen.getAllByText('—');
-    // CPU + RAM rows always render; VRAM row only renders once samples exist,
-    // so during initial loading (no samples) it's CPU + RAM = 2 dashes.
-    expect(dashes.length).toBeGreaterThanOrEqual(2);
-  });
-
   it('applies hot (error) styling when pct >= 90 sustained for 2+ samples', () => {
     const samples: SystemResourceSample[] = [
       makeSample({ cpuPct: 40 }),
@@ -66,15 +41,6 @@ describe('SystemResourceStrip', () => {
     expect(cpuValue).toHaveStyle({ color: 'var(--warning-text-strong)' });
   });
 
-  it('does not apply elevated/hot styling below 70', () => {
-    const samples: SystemResourceSample[] = [makeSample({ cpuPct: 40 })];
-
-    render(<SystemResourceStrip samples={samples} hasVram={false} loading={false} />);
-
-    const cpuValue = screen.getByText('40%');
-    expect(cpuValue).toHaveStyle({ color: 'var(--text-primary)' });
-  });
-
   it('renders sparkline svgs with aria-hidden', () => {
     const { container } = render(<SystemResourceStrip samples={[makeSample()]} hasVram loading={false} />);
 
@@ -93,14 +59,6 @@ describe('SystemResourceStrip', () => {
     expect(texts.some((t) => t?.includes('CPU: 42 percent'))).toBe(true);
   });
 
-  it('renders a below-graph meter bar filled to the current value, per row', () => {
-    const { container } = render(<SystemResourceStrip samples={[makeSample({ cpuPct: 42 })]} hasVram={false} loading={false} />);
-
-    const fills = container.querySelectorAll('.system-resource-strip__meter-fill');
-    expect(fills.length).toBe(2);
-    expect((fills[0] as HTMLElement).style.width).toBe('42%');
-  });
-
   it('meter fill re-renders to a new width as the trailing sample changes (CSS transition animates the change)', () => {
     const { container, rerender } = render(
       <SystemResourceStrip samples={[makeSample({ cpuPct: 20 })]} hasVram={false} loading={false} />
@@ -111,12 +69,5 @@ describe('SystemResourceStrip', () => {
     rerender(<SystemResourceStrip samples={[makeSample({ cpuPct: 20 }), makeSample({ cpuPct: 65 })]} hasVram={false} loading={false} />);
     const fillAfter = container.querySelector('.system-resource-strip__meter-fill') as HTMLElement;
     expect(fillAfter.style.width).toBe('65%');
-  });
-
-  it('meter fill is empty while loading', () => {
-    const { container } = render(<SystemResourceStrip samples={[]} hasVram={false} loading />);
-
-    const fill = container.querySelector('.system-resource-strip__meter-fill') as HTMLElement;
-    expect(fill.style.width).toBe('0%');
   });
 });

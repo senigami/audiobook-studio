@@ -6,6 +6,8 @@ from .base import StudioTask, TaskContext, TaskResult
 from ..scheduler.resources import ResourceClaim
 
 
+from app.orchestration.failure_message import failure_message
+
 class SampleBuildTask(StudioTask):
     """Queueable task for reusable voice-sample generation."""
 
@@ -125,7 +127,7 @@ class SampleBuildTask(StudioTask):
             if res.get("status") != "ok":
                 return TaskResult(status="failed", message=res.get("message", "Synthesis failed"))
         except Exception as e:
-            return TaskResult(status="failed", message=f"Synthesis error: {e}")
+            return TaskResult(status="failed", message=failure_message(e, where="sample_build: synthesis failed", generic="Synthesis failed."))
 
 
         self.report_progress(1.0, message="Synthesis finished.", reason_code="synthesis_finished")
@@ -176,7 +178,7 @@ class SampleBuildTask(StudioTask):
                         "Failed to record new version for %s", self.speaker_profile
                     )
         except Exception as e:
-             return TaskResult(status="failed", message=f"Metadata update failed: {e}")
+             return TaskResult(status="failed", message=failure_message(e, where="sample_build: metadata update failed", generic="Metadata update failed."))
 
         timing_payload = res.get("timing")
         if timing_payload is None and isinstance(res.get("tts_server_result"), dict):

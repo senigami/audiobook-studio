@@ -1,6 +1,5 @@
 """Tests for model_warm field in /health response."""
 from unittest.mock import MagicMock, patch
-import pytest
 from app.tts_server.health import build_health_response
 
 
@@ -29,16 +28,6 @@ def test_health_includes_model_warm_true():
         result = build_health_response([plugin])
     eng = result["engines"][0]
     assert eng["model_warm"] is True
-
-
-def test_health_includes_model_warm_false():
-    """Engine that reports model_warm=False -> field is False in health payload."""
-    plugin = _make_plugin("tts_xtts", model_warm_return=False)
-    with patch("app.tts_server.health.engine_status", return_value="ready"), \
-         patch("app.tts_server.health.load_settings", return_value={}):
-        result = build_health_response([plugin])
-    eng = result["engines"][0]
-    assert eng["model_warm"] is False
 
 
 def test_health_model_warm_none_for_engines_without_method():

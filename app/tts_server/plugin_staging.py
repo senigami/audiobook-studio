@@ -21,10 +21,12 @@ from __future__ import annotations
 import logging
 import re
 import threading
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from fastapi import HTTPException
+
+from app.utils.pathing import safe_join
 
 logger = logging.getLogger(__name__)
 
@@ -170,6 +172,15 @@ def _safe_read_member(zf, member, *, max_bytes: int, what: str) -> bytes:
     return b"".join(chunks)
 
 
+def _validate_member_paths(members: list) -> None:
+    for member in members:
+        name = member.orig_filename
+        relative = name.removesuffix("/") if member.is_dir() else name
+        if ("\\" in name or "\0" in name or PureWindowsPath(name).drive
+                or any(part in {"", ".", ".."} for part in relative.split("/"))):
+            raise HTTPException(status_code=400, detail="Unsafe path in uploaded archive.")
+
+
 def _safe_extractall(zf, members: list, staging_dir: Path, *, max_total_bytes: int) -> None:
     """Extract every member, bounding the CUMULATIVE real decompressed output.
 
@@ -187,7 +198,7 @@ def _safe_extractall(zf, members: list, staging_dir: Path, *, max_total_bytes: i
     total = 0
     try:
         for member in members:
-            target = staging_dir / member.filename
+            target = safe_join(staging_dir, member.filename)
             if member.is_dir():
                 target.mkdir(parents=True, exist_ok=True)
                 continue
@@ -243,20 +254,15 @@ def _parse_requirements(req_text: str) -> list[str]:
 
 
 def sweep_orphaned_staging_dirs(plugins_dir: Path) -> None:
-    """Remove leftover ``.preview_*`` staging dirs from prior runs.
-
-    The in-memory ``_staging`` map does not survive a restart, so any staging
-    dirs left on disk by an un-confirmed/un-cancelled preview would otherwise
-    leak permanently with no token to clean them. Sweep them on startup to
-    cap disk usage (defense against the preview disk-fill vector).
-    """
+    """Reclaim staging directories whose import or preview ended at shutdown."""
     import shutil as _shutil
 
     try:
         if not plugins_dir.exists():
             return
         for entry in plugins_dir.iterdir():
-            if entry.is_dir() and entry.name.startswith(".preview_"):
+            is_scratch = entry.name.startswith(".preview_") or re.fullmatch(r"\.import_[a-f0-9]{32}", entry.name)
+            if is_scratch and not entry.is_symlink() and entry.is_dir():
                 try:
                     _shutil.rmtree(entry)
                     logger.info("Swept orphaned plugin staging dir: %s", entry.name)
@@ -273,7 +279,6 @@ def import_plugin_zip(*, content: bytes, filename: str | None, plugins_dir: Path
     import zipfile
     import shutil
     import uuid
-    from pathlib import PurePosixPath
 
     if not filename or not filename.lower().endswith(".zip"):
         raise HTTPException(status_code=400, detail="Only .zip files are supported.")
@@ -287,14 +292,7 @@ def import_plugin_zip(*, content: bytes, filename: str | None, plugins_dir: Path
         # 1. Size ceilings (issue #219a) before anything else touches the
         # archive's contents, then path safety and member list.
         members = _reject_oversized_zip(zf)
-        for member in members:
-            name = member.filename
-            # Reject Windows-style backslash separators — PurePosixPath won't split these
-            if "\\" in name:
-                raise HTTPException(status_code=400, detail="Unsafe path in uploaded archive.")
-            path = PurePosixPath(name)
-            if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
-                raise HTTPException(status_code=400, detail="Unsafe path in uploaded archive.")
+        _validate_member_paths(members)
 
         # 2. Check for manifest.json
         manifest_names = [m.filename for m in members if m.filename.lower() == "manifest.json"]
@@ -394,7 +392,6 @@ def preview_plugin_zip(*, content: bytes, filename: str | None, plugins_dir: Pat
     import zipfile
     import shutil
     import uuid
-    from pathlib import PurePosixPath
 
     if not filename or not filename.lower().endswith(".zip"):
         raise HTTPException(status_code=400, detail="Only .zip files are supported.")
@@ -407,13 +404,7 @@ def preview_plugin_zip(*, content: bytes, filename: str | None, plugins_dir: Pat
     with zf:
         # Size ceilings (issue #219a) before anything else touches the archive.
         members = _reject_oversized_zip(zf)
-        for member in members:
-            name = member.filename
-            if "\\" in name:
-                raise HTTPException(status_code=400, detail="Unsafe path in uploaded archive.")
-            path = PurePosixPath(name)
-            if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
-                raise HTTPException(status_code=400, detail="Unsafe path in uploaded archive.")
+        _validate_member_paths(members)
 
         manifest_names = [m.filename for m in members if m.filename.lower() == "manifest.json"]
         if not manifest_names:

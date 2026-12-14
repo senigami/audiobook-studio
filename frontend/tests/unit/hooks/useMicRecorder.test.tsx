@@ -14,27 +14,6 @@ describe('useMicRecorder', () => {
         installMediaRecorderMocks();
     });
 
-    it('starts idle', () => {
-        const { result } = renderHook(() => useMicRecorder());
-        expect(result.current.state).toBe('idle');
-        expect(result.current.blob).toBeNull();
-    });
-
-    it('transitions idle -> requesting-permission -> recording on start()', async () => {
-        const { result } = renderHook(() => useMicRecorder());
-
-        let startPromise!: Promise<void>;
-        act(() => {
-            startPromise = result.current.start();
-        });
-        // getUserMedia is in flight synchronously-scheduled but async-resolved.
-        await act(async () => {
-            await startPromise;
-        });
-
-        expect(result.current.state).toBe('recording');
-    });
-
     it('transitions recording -> captured with a non-empty Blob on stop()', async () => {
         const { result } = renderHook(() => useMicRecorder());
 

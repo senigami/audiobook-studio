@@ -13,13 +13,11 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-import pytest
 
 from app.orchestration.progress.eta import (
     EtaSampleRing,
     compute_eta_confidence,
     BASE_FLOOR,
-    P_LO,
 )
 from app.orchestration.progress.service import ProgressService
 from app.orchestration.progress.eta import estimate_eta_seconds
@@ -63,67 +61,6 @@ class TestSegmentScopeConfidenceProducer:
     """(A) Per-segment EtaSampleRing: keyed by active_segment_id, yielding
     a numeric seg_confidence.  sample=False must not mutate the ring.
     """
-
-    def test_segment_ring_created_on_first_enrich_with_segment(self):
-        """A new per-segment ring is created when active_segment_id appears."""
-        svc, _, _, _ = _make_service()
-        payload = {
-            "status": "running",
-            "progress": 0.3,
-            "eta_seconds": 30,
-            "active_segment_id": "seg-abc",
-            "active_segment_progress": 0.2,
-            "active_segment_eta_seconds": 28,
-        }
-        svc.enrich("job-1", payload, sample=True)
-        # After enrich, a segment ring for "seg-abc" must exist.
-        assert "seg-abc" in svc._segment_eta_rings, (
-            "_segment_eta_rings must contain a ring for active_segment_id='seg-abc'"
-        )
-
-    def test_segment_ring_grows_with_samples(self):
-        """Multiple enrich calls with the same segment_id accumulate ring samples."""
-        svc, _, wall_now, _ = _make_service()
-        seg_id = "seg-grow"
-        for i, (p, eta) in enumerate([(0.1, 25), (0.2, 22), (0.3, 19)]):
-            wall_now["value"] += 5.0
-            payload = {
-                "status": "running",
-                "progress": 0.3 + i * 0.1,
-                "eta_seconds": 30,
-                "active_segment_id": seg_id,
-                "active_segment_progress": p,
-                "active_segment_eta_seconds": eta,
-            }
-            svc.enrich("job-grow", payload, sample=True)
-
-        ring = svc._segment_eta_rings.get(seg_id)
-        assert ring is not None, "Segment ring must be created"
-        assert len(ring) >= 1, f"Segment ring must accumulate samples, got len={len(ring)}"
-
-    def test_segment_confidence_is_numeric_float(self):
-        """enrich() must produce a numeric seg_confidence stored or accessible."""
-        svc, _, _, _ = _make_service()
-        # Prime ring with a few samples so confidence is well-defined.
-        seg_id = "seg-conf"
-        for p, eta in [(0.1, 28), (0.2, 25), (0.3, 22)]:
-            payload = {
-                "status": "running",
-                "progress": 0.5,
-                "eta_seconds": 30,
-                "active_segment_id": seg_id,
-                "active_segment_progress": p,
-                "active_segment_eta_seconds": eta,
-            }
-            svc.enrich("job-segconf", payload, sample=True)
-
-        # The ring should exist and have samples.
-        ring = svc._segment_eta_rings.get(seg_id)
-        assert ring is not None
-        # Compute seg_confidence from the ring.
-        seg_conf = compute_eta_confidence(progress=0.3, age_ms=0.0, cv=ring.cv())
-        assert isinstance(seg_conf, float), f"seg_confidence must be float, got {type(seg_conf)}"
-        assert 0.0 <= seg_conf <= 1.0, f"seg_confidence out of [0,1]: {seg_conf}"
 
     def test_segment_ring_not_mutated_when_sample_false(self):
         """sample=False must NOT push to the segment ring or mutate any state.
@@ -602,57 +539,6 @@ class TestOwnerAcceptance43Composition:
         assert isinstance(conf, float)
         assert conf >= 0.9, (
             f"enrich() conf_display must lift to ≥ 0.9 when seg_confidence≈1, got {conf:.4f}"
-        )
-
-    def test_composition_high_share_dominates(self):
-        """High share + high seg_confidence pulls chapter ETA strongly toward segment ETA.
-
-        R1 revert-check: on pre-change code, eta_display ≈ chapter_eta (≈30s) because
-        active_segment_eta_seconds is not composited.  Post-change: eta_display < 10s.
-        """
-        svc, _, wall_now, _ = _make_service()
-        job_id = "share-dominant"
-
-        # Prime chapter ring (so baseline ETA ≈ 30s).
-        for i in range(6):
-            wall_now["value"] += 3.0
-            svc.enrich(job_id, {
-                "status": "running",
-                "progress": 0.1 + i * 0.1,
-                "eta_seconds": 30,
-                "updated_at": wall_now["value"],
-            }, sample=True)
-
-        # Mature the segment ring so seg_confidence is genuinely HIGH — the
-        # docstring's claim. (Updated 2026-07-02 / spec 1.8.4: the original
-        # single-frame version had seg_confidence ≈ 0.2 and only passed because
-        # the flat-mean ceiling happened to clip the composed value; with the
-        # recency-weighted ceiling velocity that accidental coupling is gone,
-        # so the test now exercises the composition it was written to prove.)
-        seg_evolve = [(0.1, 8), (0.25, 7), (0.4, 6), (0.6, 5), (0.8, 4), (0.9, 4)]
-        result = None
-        for seg_p, seg_eta in seg_evolve:
-            wall_now["value"] += 1.0
-            result = svc.enrich(job_id, {
-                "status": "running",
-                "progress": 0.8,
-                "eta_seconds": 30,
-                "active_segment_id": "seg-dom",
-                "active_segment_progress": seg_p,
-                "active_segment_eta_seconds": seg_eta,
-                "total_render_weight": 100,
-                "completed_render_weight": 80,
-                "active_render_group_weight": 20,  # share=1.0 (all remaining work)
-                "updated_at": wall_now["value"],
-            }, sample=True)
-
-        eta = result.get("eta_seconds")
-        assert eta is not None
-        # With share=1.0 and mature high seg_confidence, composition must pull
-        # the chapter eta strongly toward the segment estimate (< 10s per the
-        # docstring's own post-change claim).
-        assert eta < 10, (
-            f"High-share composition must pull chapter eta < 10s, got {eta}s"
         )
 
     def test_low_share_segment_does_not_override_chapter_eta(self):

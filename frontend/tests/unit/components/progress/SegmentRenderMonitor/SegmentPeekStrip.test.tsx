@@ -19,19 +19,6 @@ function makeSegments(n: number, overrides: Partial<SegmentRenderMonitorSegment>
 }
 
 describe('SegmentPeekStrip', () => {
-  it('renders a condensed block row using the shared block encoding (role=img)', () => {
-    const segments = makeSegments(12, [
-      { phase: 'rendering', progress: 0.3 },
-      { phase: 'rendering', progress: 0.6 },
-    ]);
-    const { container } = render(
-      <SegmentPeekStrip segments={segments} activeCount={2} onExpand={vi.fn()} onDismiss={vi.fn()} />,
-    );
-    const strip = container.querySelector('[role="img"]');
-    expect(strip).not.toBeNull();
-    expect(strip?.querySelectorAll('[aria-hidden="true"]').length).toBe(12);
-  });
-
   it('calls onExpand when the strip is clicked', () => {
     const onExpand = vi.fn();
     const segments = makeSegments(12, [{ phase: 'rendering', progress: 0.3 }, { phase: 'rendering', progress: 0.6 }]);

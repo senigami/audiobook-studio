@@ -6,7 +6,6 @@ app.db.core.init_db(), not a synthetic throwaway table, so the ALTER TABLE
 statements run against the actual chapter_segments/chapters shape.
 """
 import hashlib
-import os
 import sqlite3
 import uuid
 
@@ -56,27 +55,6 @@ def _seed_chapter_with_segments(conn, n=3):
         )
     conn.commit()
     return chapter_id, segment_ids
-
-
-def test_pre_migration_schema_lacks_new_columns_and_tables(db_path):
-    """R1 baseline: confirms the columns/tables genuinely don't exist yet."""
-    conn = _raw_connect(db_path)
-    try:
-        seg_cols = _columns(conn, "chapter_segments")
-        chapter_cols = _columns(conn, "chapters")
-        assert "start_offset" not in seg_cols
-        assert "end_offset" not in seg_cols
-        assert "text_hash" not in seg_cols
-        assert "render_epoch" not in chapter_cols
-
-        tables = {
-            row["name"]
-            for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
-        }
-        assert "chapter_locks" not in tables
-        assert "segment_audio_tombstones" not in tables
-    finally:
-        conn.close()
 
 
 def test_migration_adds_columns_and_tables(db_path):

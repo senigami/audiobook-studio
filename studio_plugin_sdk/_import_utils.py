@@ -1,9 +1,4 @@
-"""Shared plugin import utilities.
-
-Provides ``ensure_plugin_package_hierarchy``, extracted from the duplicate
-implementations that previously existed in both ``app.tts_server.plugin_loader``
-and ``app.jobs.registry``.
-"""
+"""Create package hierarchies for the TTS plugin loader and Studio job registry."""
 
 from __future__ import annotations
 

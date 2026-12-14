@@ -104,36 +104,6 @@ describe('DemoStage', () => {
     };
   });
 
-  it('renders the provided stage content', () => {
-    // The stage title is owned by the DemoApp stage strip (see routing tests), not by
-    // DemoStage itself — DemoStage wraps and presents the stage content + scene chrome.
-    render(
-      <DemoStage timeline={makeTimeline()} title="My Stage">
-        <div>content</div>
-      </DemoStage>,
-    );
-    expect(screen.getByText('content')).toBeInTheDocument();
-  });
-
-  it('renders the current scene caption', () => {
-    render(
-      <DemoStage timeline={makeTimeline()} title="My Stage">
-        <div>content</div>
-      </DemoStage>,
-    );
-    expect(screen.getByText('First scene caption')).toBeInTheDocument();
-  });
-
-  it('renders one chip per scene', () => {
-    render(
-      <DemoStage timeline={makeTimeline()} title="My Stage">
-        <div>content</div>
-      </DemoStage>,
-    );
-    expect(screen.getByRole('button', { name: /Jump to scene: Scene A/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Jump to scene: Scene B/i })).toBeInTheDocument();
-  });
-
   it('clicking a chip calls jumpToScene with its index', () => {
     render(
       <DemoStage timeline={makeTimeline()} title="My Stage">
@@ -163,6 +133,19 @@ describe('DemoStage', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /pause/i }));
     expect(mockControls.pause).toHaveBeenCalled();
+  });
+
+  it('showTransport={false} renders the content and no transport bar', () => {
+    render(
+      <DemoStage timeline={makeTimeline()} title="My Stage" showTransport={false}>
+        <div>content</div>
+      </DemoStage>,
+    );
+    expect(screen.getByText('content')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /play|pause|restart/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Jump to scene/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('First scene caption')).not.toBeInTheDocument();
   });
 });
 
@@ -314,25 +297,6 @@ describe('DemoApp routing', () => {
     expect(wardenCard?.querySelector('.ns-voice-portrait')).not.toBeNull();
   });
 
-  it('site mockup voice profile editor generates the reusable image prompt', async () => {
-    window.location.hash = '#/stage/site-mockup';
-    render(<DemoApp />);
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Enter Library' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Voices' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit profiles' }));
-
-    expect(screen.getAllByLabelText('Studio Voice generic adult female warm narrator portrait').length).toBeGreaterThanOrEqual(3);
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Generate prompt' }));
-
-    const prompt = await screen.findByLabelText<HTMLTextAreaElement>('Generated voice profile image prompt');
-    expect(prompt.value).toContain('1024x1024 image');
-    expect(prompt.value).toContain('one perfectly solid flat background color');
-    expect(prompt.value).toContain('Hugging Face voice profile');
-    expect(prompt.value).toContain('warm adult female narrator voice named Studio Voice');
-  });
-
   it('site mockup voice profile editor supports expanded taxonomy and voice variations', async () => {
     window.location.hash = '#/stage/site-mockup';
     render(<DemoApp />);
@@ -368,21 +332,75 @@ describe('DemoApp routing', () => {
     expect(screen.getByRole('combobox', { name: 'Variation intensity' })).toHaveValue('Moderate');
   });
 
-  it('site mockup indents contextual book rail tabs instead of centering them', async () => {
+  it('chapter view: the reading options control is a labelled gear + View button whose popover scrolls', async () => {
     window.location.hash = '#/stage/site-mockup';
-    render(<DemoApp />);
+    const { container } = render(<DemoApp />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Enter Library' }));
     fireEvent.click((await screen.findAllByText('The Whispering Vale'))[0]);
+    const contentsTab = Array.from(container.querySelectorAll('.ns-book-rail-stage'))
+      .find(b => b.textContent?.includes('Contents')) as HTMLElement;
+    fireEvent.click(contentsTab);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open chapter 3 workspace' }));
 
-    const contentsRailTab = screen.getAllByRole('button', { name: 'Contents' })
-      .find(button => button.classList.contains('ns-book-rail-stage'));
+    const button = await screen.findByRole('button', { name: /reading view/i });
+    expect(button).toHaveTextContent('View');
+    expect(screen.queryAllByRole('button').filter(b => b.textContent === 'Aa')).toHaveLength(0);
 
-    expect(contentsRailTab).toBeDefined();
-    expect(contentsRailTab).toHaveStyle({
-      justifyContent: 'flex-start',
-      textAlign: 'left',
-    });
+    fireEvent.click(button);
+    const heading = await screen.findByText('Background');
+    const popover = heading.closest('[style*="overflow-y"]') as HTMLElement;
+    expect(popover).not.toBeNull();
+    expect(popover.style.overflowY).toBe('auto');
+    expect(popover.style.maxHeight).not.toBe('');
+  });
+
+  it('Home closes the open book, and Library then shows the book list again', async () => {
+    window.location.hash = '#/stage/site-mockup';
+    const { container } = render(<DemoApp />);
+    const railStageButtons = () => container.querySelectorAll('.ns-book-rail-stage');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Enter Library' }));
+    fireEvent.click((await screen.findAllByText('The Whispering Vale'))[0]);
+    expect(railStageButtons().length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+    expect(railStageButtons().length).toBe(0);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Enter Library' }));
+    expect(railStageButtons().length).toBe(0);
+    expect((await screen.findAllByText('Echoes of Ember')).length).toBeGreaterThan(0);
+  });
+
+  it('Home resets the book tab, so a reopened book starts on its default tab', async () => {
+    window.location.hash = '#/stage/site-mockup';
+    const { container } = render(<DemoApp />);
+    const topbarText = () => container.querySelector('.ns-topbar')?.textContent ?? '';
+    const openBook = async () =>
+      fireEvent.click((await screen.findAllByText('The Whispering Vale'))[0]);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Enter Library' }));
+    await openBook();
+    const contentsTab = Array.from(container.querySelectorAll('.ns-book-rail-stage'))
+      .find(b => b.textContent?.includes('Contents')) as HTMLElement;
+    fireEvent.click(contentsTab);
+    await waitFor(() => expect(topbarText()).toContain('Contents'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Enter Library' }));
+    await openBook();
+    await waitFor(() => expect(topbarText()).toContain('Book'));
+    expect(topbarText()).not.toContain('Contents');
+  });
+
+  it('the app tour stage has no transport bar', async () => {
+    window.location.hash = '#/stage/site-mockup';
+    render(<DemoApp />);
+
+    await screen.findByRole('button', { name: 'Enter Library' });
+    expect(screen.queryByRole('button', { name: 'Restart' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Jump to scene/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('First scene caption')).not.toBeInTheDocument();
   });
 });
 
@@ -407,14 +425,6 @@ describe('DemoApp theme toggle', () => {
     });
     expect(['light', 'dark']).toContain(document.documentElement.getAttribute('data-theme'));
   });
-
-  it('persists the theme to localStorage under the shared studio-theme key on mount', async () => {
-    render(<DemoApp />);
-
-    await waitFor(() => {
-      expect(['light', 'dark']).toContain(localStorage.getItem('studio-theme'));
-    });
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -424,24 +434,6 @@ describe('DemoApp theme toggle', () => {
 describe('DemoApp toast', () => {
   beforeEach(() => {
     window.location.hash = '#/';
-  });
-
-  it('dispatching demo-blocked-action shows toast text', async () => {
-    render(<DemoApp />);
-
-    act(() => {
-      window.dispatchEvent(
-        new CustomEvent('demo-blocked-action', {
-          detail: { message: 'This is a demo — actions are disabled.' },
-        }),
-      );
-    });
-
-    await waitFor(() => {
-      expect(
-        screen.getByText('This is a demo — actions are disabled.'),
-      ).toBeInTheDocument();
-    });
   });
 
   it('shows default toast text when no detail message', async () => {

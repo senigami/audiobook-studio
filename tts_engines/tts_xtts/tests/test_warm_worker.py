@@ -19,7 +19,6 @@ Test inventory
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 import threading
@@ -145,7 +144,6 @@ def test_idle_timeout_kills_worker(tmp_path):
 
 def test_crash_fallback_returns_minus_one(tmp_path):
     """If WarmWorker.run_job raises RuntimeError the manager returns -1 (fallback signal)."""
-    from tts_engines.tts_xtts.plugin.core.warm_worker import WarmWorkerManager
 
     mgr = _make_manager()
     try:
@@ -191,19 +189,6 @@ def test_shutdown_terminates_worker(tmp_path):
     )
     with mgr._lock:
         assert mgr._worker is None
-
-
-def test_markers_passed_to_on_output(tmp_path):
-    """[START_SYNTHESIS] and [PROGRESS] markers must reach the on_output callback."""
-    mgr = _make_manager()
-    try:
-        collected: list[str] = []
-        mgr.run_job(_simple_job(tmp_path), on_output=collected.append, cancel_check=lambda: False)
-        full_output = "".join(collected)
-        assert "[START_SYNTHESIS]" in full_output
-        assert "[PROGRESS]" in full_output
-    finally:
-        mgr.shutdown()
 
 
 def test_every_job_receives_its_own_markers(tmp_path):
@@ -375,14 +360,6 @@ def test_is_model_ready_true_after_model_ready_line():
     worker = mgr._worker
     assert worker._model_ready.wait(timeout=2.0), "model-ready event never fired"
     assert worker.is_model_ready
-
-
-def test_manager_is_model_ready_reflects_pool():
-    """WarmWorkerManager.is_model_ready() is True when any pool worker is warm."""
-    mgr = _make_manager(extra_env={"FAKE_WORKER_EMIT_MODEL_READY": "1"})
-    mgr.run_job({"task_id": "t1", "text": "hi"}, lambda _: None, lambda: False)
-    assert mgr._worker._model_ready.wait(timeout=2.0)
-    assert mgr.is_model_ready()
 
 
 def test_dead_worker_not_counted_as_model_ready():

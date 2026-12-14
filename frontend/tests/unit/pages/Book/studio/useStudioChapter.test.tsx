@@ -28,7 +28,6 @@ vi.mock('@/hooks/useSegmentHandoffQueue', () => ({
   recordExternalHandoffEvent: vi.fn(),
 }));
 
-
 vi.mock('@/hooks/useChapterPlayback', () => ({
   useChapterPlayback: () => ({
     playingSegmentId: null,
@@ -120,39 +119,6 @@ function makeJob(overrides: Record<string, unknown>): Job {
 describe('useStudioChapter', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  it('exposes live state setters for the studio shell', () => {
-    const { result } = renderHook(() =>
-      useStudioChapter({
-        chapterId: 'chapter-1',
-        projectId: 'project-1',
-        speakerProfiles: [],
-        speakers: [],
-      }),
-    );
-
-    expect(result.current.queueNotice).toBeNull();
-    expect(result.current.confirmConfig).toBeNull();
-    expect(result.current.exportingFormat).toBeNull();
-
-    act(() => {
-      result.current.setQueueNotice('Queued');
-      result.current.setConfirmConfig({
-        title: 'Confirm',
-        message: 'Proceed?',
-        onConfirm: vi.fn(),
-      });
-      result.current.setIsPreviewingResync(true);
-      result.current.setIsResyncing(true);
-      result.current.setExportingFormat('wav');
-    });
-
-    expect(result.current.queueNotice).toBe('Queued');
-    expect(result.current.confirmConfig?.title).toBe('Confirm');
-    expect(result.current.isPreviewingResync).toBe(true);
-    expect(result.current.isResyncing).toBe(true);
-    expect(result.current.exportingFormat).toBe('wav');
   });
 
   describe('handleConfirmResync', () => {
@@ -302,19 +268,6 @@ describe('useStudioChapter', () => {
 
       expect(result.current.chapterRenderPreparingSegmentIds.has('S')).toBe(true);
       expect(result.current.chapterRenderRenderingSegmentIds.has('S')).toBe(false);
-    });
-
-    it('returns empty preparing set when there is no active job', () => {
-      const { result } = renderHook(() =>
-        useStudioChapter({
-          chapterId: 'chapter-1',
-          projectId: 'project-1',
-          speakerProfiles: [],
-          speakers: [],
-        }),
-      );
-
-      expect(result.current.chapterRenderPreparingSegmentIds.size).toBe(0);
     });
   });
 

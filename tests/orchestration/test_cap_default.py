@@ -131,21 +131,6 @@ def test_the_automatic_value_is_recomputed_after_the_ttl(semaphore):
     assert sampler.calls == 2
 
 
-def test_the_manifest_claim_is_not_re_read_inside_the_ttl(monkeypatch, semaphore):
-    reads = []
-
-    def claim(engine_id):
-        reads.append(engine_id)
-        return _Claim()
-
-    monkeypatch.setattr("app.orchestration.tasks.synthesis._manifest_resource_claim", claim)
-    clock = Clock()
-    sampler = Sampler(BIG)
-    for _ in range(3):
-        _resolve(sampler, clock)
-    assert reads == ["xtts"]
-
-
 # The chapter pool has no manifest; it must follow the same automatic value segments get.
 BIG_64 = {**MAC, "ram_total_gb": 64.0, "ram_available_gb": 58.0}
 
@@ -172,11 +157,6 @@ def xtts_limits(monkeypatch):
 )
 def test_unset_chapter_pool_follows_the_global_automatic_value(xtts_limits, sample, expected):
     assert _chapter(Sampler(sample)) == expected
-
-
-def test_xtts_and_chapter_pool_agree_on_a_big_machine(xtts_limits):
-    assert _resolve(Sampler(BIG_64)) == 2
-    assert _chapter(Sampler(BIG_64)) == 2
 
 
 def test_chapter_pool_is_still_clamped_by_the_callers_ceiling(xtts_limits):

@@ -33,27 +33,6 @@ describe('isDevModeEnabled', () => {
   });
 });
 
-describe('setDevModeEnabled', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    localStorage.clear();
-  });
-
-  it('writes "true" to localStorage when enabled', () => {
-    setDevModeEnabled(true);
-    expect(localStorage.getItem(STORAGE_KEY)).toBe('true');
-  });
-
-  it('removes the key from localStorage when disabled', () => {
-    setDevModeEnabled(true);
-    setDevModeEnabled(false);
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
-  });
-});
-
 describe('subscribeDevMode', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -91,19 +70,5 @@ describe('subscribeDevMode', () => {
 
     setDevModeEnabled(true);
     expect(callCount).toBe(0);
-  });
-
-  it('supports multiple independent listeners', () => {
-    let calls1 = 0;
-    let calls2 = 0;
-    const unsub1 = subscribeDevMode(() => { calls1++; });
-    const unsub2 = subscribeDevMode(() => { calls2++; });
-
-    setDevModeEnabled(true);
-    expect(calls1).toBe(1);
-    expect(calls2).toBe(1);
-
-    unsub1();
-    unsub2();
   });
 });

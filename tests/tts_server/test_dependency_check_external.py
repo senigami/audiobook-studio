@@ -58,8 +58,6 @@ def _make_plugin_dir(tmp_path: Path, folder_name: str, manifest: dict, requireme
 
 
 class TestDependencyCheckFieldValidation:
-    def test_absent_dependency_check_is_valid(self):
-        _validate_manifest(manifest=_minimal_manifest(), folder_name="tts_demo")
 
     def test_external_dependency_check_is_valid(self):
         manifest = _minimal_manifest(dependency_check="external")

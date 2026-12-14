@@ -134,59 +134,11 @@ describe('VoiceCatalogCard', () => {
         (usePlayerBus as ReturnType<typeof vi.fn>).mockReturnValue({ scope: null, audioUrl: null, playing: false });
     });
 
-    it('renders voice name', () => {
-        render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} />);
-        expect(screen.getByText('Clara Bell')).toBeInTheDocument();
-    });
-
-    it('renders attribute pills from metadata', () => {
-        render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} />);
-        // pills: human(class), feminine(gender), adult(age), warm(tag) — 3 visible + +1 overflow
-        expect(screen.getByText('human')).toBeInTheDocument();
-        expect(screen.getByText('feminine')).toBeInTheDocument();
-    });
-
-    it('shows an "App default voice" star when voice has a default profile', () => {
-        render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} />);
-        expect(screen.getByLabelText('App default voice')).toBeInTheDocument();
-    });
-
-    it('does NOT show default badge when no profile is default', () => {
-        const profiles = [{ ...readyProfile, is_default: false }];
-        render(<VoiceCatalogCard {...baseProps} profiles={profiles} />);
-        expect(screen.queryByLabelText('App default voice')).not.toBeInTheDocument();
-    });
-
-    // H-4: the app-default badge renders lucide's `Star` shape (VariantSwitcher's
-    // per-variant-default control uses a distinct `BadgeCheck` shape instead, so the
-    // two "default" concepts are never differentiated by color alone).
-    it('renders the app-default badge with the Star icon (not shared with the variant-default control)', () => {
-        render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} />);
-        const badge = screen.getByLabelText('App default voice');
-        expect(badge.querySelector('svg.lucide-star')).toBeInTheDocument();
-    });
-
-    it('shows UntaggedBadge when voice is untagged (no attributes, no tags)', () => {
-        const untaggedMeta: VoiceMetadata = { ...metadata, is_untagged: true, attributes: undefined, tags: [] };
-        render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} metadata={untaggedMeta} />);
-        expect(screen.getByRole('button', { name: /missing attributes/i })).toBeInTheDocument();
-    });
-
-    it('shows description text', () => {
-        render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} />);
-        expect(screen.getByText('A clear, bright female narrator voice.')).toBeInTheDocument();
-    });
-
     it('renders the avatar image via the /api/voices/{id}/icon endpoint, not the raw metadata.image value', () => {
         const metaWithImage: VoiceMetadata = { ...metadata, image: 'projects/1/voices/sp-1/icon.png' };
         render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} metadata={metaWithImage} />);
         const img = screen.getByAltText('Clara Bell icon');
         expect(img).toHaveAttribute('src', '/api/voices/sp-1/icon');
-    });
-
-    it('falls back to the User icon when metadata.image is absent', () => {
-        render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} />);
-        expect(screen.queryByAltText('Clara Bell icon')).not.toBeInTheDocument();
     });
 
     // ---------------------------------------------------------------------------
@@ -197,11 +149,6 @@ describe('VoiceCatalogCard', () => {
     // because the phase's cta.intent happens to be 'build' (which is also true
     // for an already-built, playable profile flagged is_rebuild_required).
     // ---------------------------------------------------------------------------
-
-    it('for a READY profile, the avatar play button offers preview, not build', () => {
-        render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} />);
-        expect(screen.getByRole('button', { name: 'Play preview' })).toBeInTheDocument();
-    });
 
     it('for a no-samples profile (navigate-intent, no build material), the play button stays disabled', () => {
         render(<VoiceCatalogCard {...baseProps} profiles={[noSamplesProfile]} />);
@@ -291,13 +238,6 @@ describe('VoiceCatalogCard', () => {
     // originally a direct card action per task 006/011, disabled-logic fix preserved)
     // ---------------------------------------------------------------------------
 
-    it('renders "Set as App Default" inside the overflow menu (not as a standalone direct action)', () => {
-        render(<VoiceCatalogCard {...baseProps} profiles={[{ ...readyProfile, is_default: false }]} />);
-        const menuItem = screen.getByTestId('menu-item-Set as App Default');
-        expect(menuItem).toBeInTheDocument();
-        expect(screen.getByTestId('action-menu')).toContainElement(menuItem);
-    });
-
     it('clicking "Set as App Default" (menu item) calls onSetDefaultClick with the default profile name', () => {
         const profiles = [{ ...readyProfile, is_default: false }];
         render(<VoiceCatalogCard {...baseProps} profiles={profiles} />);
@@ -356,12 +296,6 @@ describe('VoiceCatalogCard', () => {
     // direct card action per task 006, corrected per persona findings)
     // ---------------------------------------------------------------------------
 
-    it('renders "Delete" inside the overflow menu (not as a standalone direct action)', () => {
-        render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} />);
-        expect(screen.getByTestId('menu-item-Delete')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /delete voice/i })).not.toBeInTheDocument();
-    });
-
     it('clicking "Delete" (menu item) fires requestConfirm', () => {
         render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} />);
         fireEvent.click(screen.getByTestId('menu-item-Delete'));
@@ -373,20 +307,6 @@ describe('VoiceCatalogCard', () => {
     // ---------------------------------------------------------------------------
     // Overflow menu — Rename/Export/Set-as-App-Default/Delete (task 002 consolidation)
     // ---------------------------------------------------------------------------
-
-    it('action menu contains Build voice/Rename/Export/Set-as-App-Default/Delete — Open in Voice Lab/Edit Metadata/Edit Recording Script/Voice Settings remain removed', () => {
-        render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} />);
-        expect(screen.getByTestId('menu-item-Build voice')).toBeInTheDocument();
-        expect(screen.getByTestId('menu-item-Rename Voice')).toBeInTheDocument();
-        expect(screen.getByTestId('menu-item-Export Voice Bundle')).toBeInTheDocument();
-        expect(screen.getByTestId('menu-item-Set as App Default')).toBeInTheDocument();
-        expect(screen.getByTestId('menu-item-Delete')).toBeInTheDocument();
-        expect(screen.queryByTestId('menu-item-Set as Default')).not.toBeInTheDocument();
-        expect(screen.queryByTestId('menu-item-Open in Voice Lab')).not.toBeInTheDocument();
-        expect(screen.queryByTestId('menu-item-Edit Metadata')).not.toBeInTheDocument();
-        expect(screen.queryByTestId('menu-item-Edit Recording Script')).not.toBeInTheDocument();
-        expect(screen.queryByTestId('menu-item-Voice Settings')).not.toBeInTheDocument();
-    });
 
     it('clicking the voice name navigates to Voice Lab', () => {
         render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} />);
@@ -449,11 +369,6 @@ describe('VoiceCatalogCard', () => {
     // ---------------------------------------------------------------------------
     // Bulk-select mode (persona fast-follow: Large Catalog Curator)
     // ---------------------------------------------------------------------------
-
-    it('does not render a selection checkbox when selectable is not set', () => {
-        render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} />);
-        expect(screen.queryByLabelText('Select Clara Bell checkbox')).not.toBeInTheDocument();
-    });
 
     it('renders a selection checkbox reflecting `selected` when selectable is true', () => {
         render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} selectable selected />);

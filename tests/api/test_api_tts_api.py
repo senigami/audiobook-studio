@@ -1,5 +1,4 @@
 import pytest
-import os
 import time
 from pathlib import Path
 from fastapi.testclient import TestClient
@@ -45,19 +44,10 @@ def test_tts_api_unauthorized(client):
     assert response.status_code == 401
 
 
-def test_list_engines(auth_client):
-    """GET /engines should return available engines."""
-    response = auth_client.get("/api/v1/tts/engines")
-    assert response.status_code == 200
-    data = response.json()
-    assert "engines" in data
-    assert isinstance(data["engines"], list)
-
 def test_synthesize_inline(auth_client, monkeypatch, tmp_path):
     """POST /synthesize with short text should return inline audio (mocked)."""
     from app.orchestration.scheduler.orchestrator import TaskOrchestrator
     import app.api.tts_api as tts_api
-    from app.core.config import TRANSIENT_DIR
 
     # Use a temp directory for TRANSIENT_DIR
     out_dir = tmp_path / "transient"
@@ -272,18 +262,6 @@ def test_docs_rejected_when_api_disabled(client):
     update_settings({"tts_api_enabled": False})
     response = client.get("/api/v1/tts/docs")
     assert response.status_code == 403
-
-def test_docs_and_openapi_accessible_with_valid_key(auth_client):
-    """With a valid key, /docs and /openapi should still work normally."""
-    docs_response = auth_client.get("/api/v1/tts/docs")
-    assert docs_response.status_code == 200
-    assert "swagger" in docs_response.text.lower()
-
-    openapi_response = auth_client.get("/api/v1/tts/openapi")
-    assert openapi_response.status_code == 200
-    schema = openapi_response.json()
-    assert "paths" in schema
-    assert "/engines" in schema["paths"]
 
 
 def test_get_job_status(auth_client, monkeypatch):

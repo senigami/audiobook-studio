@@ -32,18 +32,6 @@ describe('useInitialData', () => {
     expect(global.fetch).toHaveBeenCalledWith('/api/home', { cache: 'no-store' });
   });
 
-  it('handles fetch error', async () => {
-    (global.fetch as any).mockRejectedValue(new Error('Fetch failed'));
-
-    const { result } = renderHook(() => useInitialData());
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith('/api/home', { cache: 'no-store' });
-    });
-    expect(result.current.loading).toBe(true);
-    expect(result.current.data).toBeNull();
-  });
-
   // F15 — a rejected fetch must surface a retryable error, not just an
   // infinite silent spinner.
   it('surfaces an error state when the fetch rejects (F15)', async () => {

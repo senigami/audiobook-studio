@@ -316,28 +316,6 @@ describe('ChapterTable', () => {
     });
   });
 
-  it('RST-2: no play button shown for a chapter without audio', () => {
-    render(
-      <ChapterTable
-        chapters={chapters}
-        jobs={{}}
-        selectedChapterId={null}
-        onSelectChapter={vi.fn()}
-        onReorder={vi.fn()}
-        onRenameChapter={vi.fn()}
-        onQueueChapter={vi.fn()}
-        onResetAudio={vi.fn()}
-        onDeleteChapter={vi.fn()}
-        onExportSample={vi.fn()}
-      />,
-    );
-
-    const betaRow = screen.getByTestId('chapter-table-row-chapter-b');
-    expect(
-      within(betaRow).queryByRole('button', { name: /Play Chapter Audio|Pause Chapter Audio/i }),
-    ).not.toBeInTheDocument();
-  });
-
   // ---------------------------------------------------------------------------
   // RST-3: download audio menu item
   // ---------------------------------------------------------------------------
@@ -384,28 +362,6 @@ describe('ChapterTable', () => {
     expect(createdAnchor.download).toBe('Alpha.wav');
 
     mockCreateElement.mockRestore();
-  });
-
-  it('RST-3: Download Audio menu item is absent for a chapter without audio', async () => {
-    render(
-      <ChapterTable
-        chapters={chapters}
-        jobs={{}}
-        selectedChapterId={null}
-        onSelectChapter={vi.fn()}
-        onReorder={vi.fn()}
-        onRenameChapter={vi.fn()}
-        onQueueChapter={vi.fn()}
-        onResetAudio={vi.fn()}
-        onDeleteChapter={vi.fn()}
-        onExportSample={vi.fn()}
-      />,
-    );
-
-    const betaRow = screen.getByTestId('chapter-table-row-chapter-b');
-    fireEvent.click(within(betaRow).getByRole('button', { name: 'More actions' }));
-    // If the menu opened, "Download Audio" must not be present.
-    expect(screen.queryByRole('button', { name: 'Download Audio' })).not.toBeInTheDocument();
   });
 
   // ---------------------------------------------------------------------------

@@ -21,7 +21,6 @@ R4: no sleeps; markers fed synchronously with patched time.time.
 
 from __future__ import annotations
 
-import pytest
 from unittest.mock import patch
 
 from tests.orchestration.test_startup_eta import _make_listener_harness_for_groups

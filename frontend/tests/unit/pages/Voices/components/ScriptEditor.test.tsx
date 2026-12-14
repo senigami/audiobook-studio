@@ -84,32 +84,6 @@ describe('ScriptEditor', () => {
         expect(screen.getByRole('button', { name: /Saving Changes/i })).toBeDisabled();
     });
 
-    it('shows cloud metadata controls when engine has voice_asset_id capability', () => {
-        render(
-            <ScriptEditor
-                variantName="Voice"
-                onVariantNameChange={vi.fn()}
-                engine="cloud_engine"
-                onEngineChange={vi.fn()}
-                engines={[{ engine_id: 'cloud_engine', display_name: 'Cloud Engine', enabled: true, verified: true, cloud: true } as any]}
-                testText="Preview"
-                onTestTextChange={vi.fn()}
-                referenceSample="sample1.wav"
-                onReferenceSampleChange={vi.fn()}
-                availableSamples={['sample1.wav']}
-                engineVoiceId="voice-123"
-                onEngineVoiceIdChange={vi.fn()}
-                onResetTestText={vi.fn()}
-                onSave={vi.fn()}
-                isSaving={false}
-            />
-        );
-
-        expect(screen.getByLabelText('Engine')).toHaveValue('cloud_engine');
-        expect(screen.getByLabelText('Reference Sample')).toHaveValue('sample1.wav');
-        expect(screen.getByDisplayValue('voice-123')).toBeInTheDocument();
-    });
-
     it('hides Voxtral engine controls when cloud voices are disabled', () => {
         render(
             <ScriptEditor

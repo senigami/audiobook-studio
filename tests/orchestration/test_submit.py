@@ -10,10 +10,6 @@ from app.orchestration.tasks.base import TaskResult
 
 
 class TestOrchestratorSubmitValidation:
-    def test_validate_called_before_reconcile(self, orchestrator, make_task):
-        task = make_task()
-        orchestrator.submit(task)
-        task.validate.assert_called_once()
 
     def test_validation_failure_raises_value_error(self, orchestrator, make_task):
         task = make_task(validate_raises=ValueError("bad input"))
@@ -130,12 +126,6 @@ class TestOrchestratorProgressTransitions:
         orchestrator.submit(task)
         statuses = self._get_statuses(progress_service)
         assert "failed" in statuses
-
-    def test_queued_event_published_first(self, orchestrator, progress_service, make_task):
-        progress_service.reconcile.return_value = {"artifact_state": "missing", "can_reuse": False}
-        orchestrator.submit(make_task())
-        first_status = progress_service.publish.call_args_list[0].kwargs["status"]
-        assert first_status == "queued"
 
     def test_publish_exception_does_not_abort_task(self, orchestrator, progress_service, make_task):
         """Progress publication failures must not crash the orchestrator."""
@@ -314,7 +304,8 @@ class TestOrchestratorFailureDiagnostics:
             result = orchestrator._dispatch(task=task, context=context)
 
             assert result.status == "failed"
-            assert "Handler raised exception: ValueError: Something bad happened in the handler" in result.message
+            assert result.message.startswith("The task failed unexpectedly. (ref ")
+            assert "ValueError" not in result.message and "Something bad" not in result.message
             assert "[Handler: failing_handler | Engine: test_engine | Kind: synthesis]" in result.message
 
     def test_registry_handler_returning_non_zero_rc_surfaces_rich_info(self, orchestrator, make_task):

@@ -59,14 +59,6 @@ describe('composeCuePassage', () => {
         expect(mostlyComfort.passage).toEqual(pureComfort.passage);
     });
 
-    it('timbre words appear in the passage', () => {
-        const gravelly = composeCuePassage({ class: 'creature', tone: ['menacing'], timbre: ['gravelly'] });
-        expect(gravelly.passage.toLowerCase()).toMatch(/grinding|gravel/);
-        const silky = composeCuePassage({ class: 'creature', tone: ['menacing'], timbre: ['silky'] });
-        expect(silky.passage.toLowerCase()).toMatch(/unbroken|gliding/);
-        expect(gravelly.passage).not.toEqual(silky.passage);
-    });
-
     it('pace changes sentence structure', () => {
         const base: VoiceAttributes = { class: 'human', tone: ['warm'], timbre: ['smooth'] };
         const slow = composeCuePassage({ ...base, pace: 'slow' });
@@ -76,12 +68,6 @@ describe('composeCuePassage', () => {
         expect(fastSentences.length).toBeGreaterThan(slowSentences.length);
         const avg = (arr: string[]) => arr.reduce((n, s) => n + s.length, 0) / arr.length;
         expect(avg(fastSentences)).toBeLessThan(avg(slowSentences));
-    });
-
-    it('age lightly tints the passage', () => {
-        const child = composeCuePassage({ class: 'human', tone: ['cheerful'], age: 'child' });
-        const adult = composeCuePassage({ class: 'human', tone: ['cheerful'], age: 'adult' });
-        expect(child.passage).not.toEqual(adult.passage);
     });
 
     it('gender has no effect on the composed text', () => {

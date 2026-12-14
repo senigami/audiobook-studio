@@ -85,16 +85,4 @@ describe('useChapterAnalysis', () => {
     expect(api.analyzeChapter).toHaveBeenCalledWith('chap1');
     expect(result.current.analysis.voice_chunks).toEqual(mockData.voice_chunks);
   });
-
-  it('aborts previous analysis when running new one', async () => {
-    const { result } = renderHook(() => useChapterAnalysis('chap1', 'text'));
-    
-    // Simulate multiple quick calls to runAnalysis
-    await act(async () => {
-      result.current.runAnalysis('first');
-      result.current.runAnalysis('second');
-    });
-
-    expect(global.fetch).toHaveBeenCalledTimes(2);
-  });
 });

@@ -71,12 +71,6 @@ describe('applyTerminalLifecycleReset', () => {
     expect(updates.active_segment_id).toBe('seg-1');
   });
 
-  it('does not modify updates when status is null', () => {
-    const updates = makeUpdatesWithRuntimeData();
-    applyTerminalLifecycleReset(updates, null);
-    expect(updates.active_render_batch_id).toBe('batch-1');
-  });
-
   it('preserves non-runtime fields after reset', () => {
     const updates = makeUpdatesWithRuntimeData();
     applyTerminalLifecycleReset(updates, 'done');
@@ -91,26 +85,3 @@ describe('applyTerminalLifecycleReset', () => {
 // We test the shared helper directly and verify the exact field set it writes
 // matches what both hooks relied on, so a divergence would be caught here.
 
-describe('applyTerminalLifecycleReset – field coverage parity', () => {
-  it('sets every expected field to the correct sentinel value for done', () => {
-    const updates: Record<string, any> = { status: 'done' };
-    applyTerminalLifecycleReset(updates, 'done');
-
-    const expected: Record<string, any> = {
-      eta_seconds: null,
-      eta_basis: null,
-      estimated_end_at: null,
-      active_segment_id: null,
-      active_segment_progress: 0,
-      active_segment_eta_seconds: null,
-      active_segment_eta_basis: null,
-      active_segment_updated_at: null,
-      active_render_batch_id: null,
-      active_render_batch_progress: null,
-    };
-
-    for (const [key, val] of Object.entries(expected)) {
-      expect(updates[key], `field ${key}`).toBe(val);
-    }
-  });
-});

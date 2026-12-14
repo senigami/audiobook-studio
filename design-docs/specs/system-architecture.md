@@ -1,10 +1,10 @@
 # SP9 — System Architecture Spec
 
 ```
-spec_version: 1.10.0
+spec_version: 1.11.0
 status: active
 created: 2026-06-10
-updated: 2026-10-03
+updated: 2026-12-09
 sources: run.py, tts_server.py, app/api/web.py, app/core/boot.py, app/core/log_file.py,
          app/engines/watchdog.py, app/engines/bridge.py,
          app/engines/bridge_remote.py, app/engines/tts_client.py,
@@ -21,6 +21,7 @@ sources: run.py, tts_server.py, app/api/web.py, app/core/boot.py, app/core/log_f
 ## Changelog
 
 | Version | Date       | Summary                                                    |
+| 1.11.0  | 2026-12-09 | **§4 step 1d: project layout migration (#357).** `startup_event` calls `run_project_layout_migration()` (`app/core/boot.py`) between the cover migration and the recovery snapshot. It moves v1 flat-layout projects to the v2 chapter folders before the server accepts requests, logs how many projects need it and how many finished, and runs only from `startup_event`, never from `boot_studio()`. See `data-model.md` Migration. |
 | 1.10.0  | 2026-10-03 | **§3.1a/§3.1c: the safe maximum is the guide, a hard limit is the wall (#285).** The guard compares a raised cap to a hard limit (the safe-maximum formula with the 20 percent reserve at zero) and refuses only above it; `GET /api/engines/concurrency` gains `hard_max`, `global_hard_max`, `global_cap` and `global_cap_is_auto`. An unset `tts_parallel_cap` is no longer seeded and resolves at read time to `min(2, safe max)` through the new `app/orchestration/scheduler/cap_default.py` (result cached per engine for 30 s; admission, the ETA bracket and the GET call it). Admission has no clamp to the hard limit. Contract in `queue-jobs.md` §7.3d. |
 | 1.9.0   | 2026-10-03 | **§3.1c save-time safe maximum (#251).** The parallel-cap guard sits in the routers (`app/api/routers/cap_guard.py`), not the orchestrator: it gathers one memory sample and the known engines' manifest claims (manifests on disk plus the registry) and calls the pure functions in `app/orchestration/scheduler/cap_safety.py`. Admission is untouched. `GET /api/engines/concurrency` gains `safe_max`, `global_safe_max`, `memory_measurable`; the PUT concurrency route's out-of-range 422 moves to a coded body. Contract in `queue-jobs.md` §7.3d. |
 | 1.8.0   | 2026-10-03 | **Persistent rotating server log (#252).** New step 0 in §4: `startup_event` first calls `boot_logging()` (`app/core/boot.py`), which attaches a `RotatingFileHandler` (`app/core/log_file.py`: 5 MB x 5 backups, INFO+) to the root logger and `uvicorn.access`, writing `<LOG_DIR>/studio.log` (`LOG_DIR` in `app/core/config.py`, default `<AUDIOBOOK_BASE_DIR>/logs`, env-overridable, gitignored). Idempotent across `uvicorn --reload`; import creates nothing; setup failure is swallowed (the app still boots); token/api-key/password/Bearer values are redacted before they reach the file. |
@@ -263,6 +264,7 @@ The steps are deterministic and MUST execute in this order:
 | 1a | `init_db()` — create SQLite tables if not present | `app/api/web.py:startup_event` → `app/db/__init__.py` |
 | 1b | Migrate voice profiles to V2 storage format | `app/api/web.py:startup_event` → `app/db/migration.py` |
 | 1c | Migrate legacy project covers to project-local storage | `app/api/web.py:startup_event` → `app/db/migration.py` |
+| 1d | `run_project_layout_migration()` — move v1 flat-layout projects to the v2 chapter folders (blocks serving until done; runs only here, not in `boot_studio()`) | `app/api/web.py:startup_event` → `app/core/boot.py` → `app/domain/projects/migration.py` |
 | 2 | **Snapshot** recoverable task contexts (BEFORE clearing stuck jobs) | `app/api/web.py:startup_event` → `app/orchestration/scheduler/recovery.py` |
 | 3 | Clear stuck in-memory jobs (`queued`/`running`/`preparing`/`finalizing`) from `state.json` | `app/api/web.py:startup_event` → `app/db/state_jobs.py` |
 | 4 | Reconcile chapter statuses and SQLite `processing_queue` rows vs live `state.json` | `app/api/web.py:startup_event` → `app/db/reconcile.py`, `app/db/queue.py` |

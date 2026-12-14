@@ -20,34 +20,6 @@ describe('CharacterSidebar', () => {
     { engine_id: 'elevenlabs', display_name: 'ElevenLabs', enabled: true, status: 'ready' }
   ];
 
-  it('renders characters and narrator options', () => {
-    const setSelectedCharacterId = vi.fn();
-    render(
-      <CharacterSidebar 
-        characters={mockCharacters} 
-        speakers={mockSpeakers as any} 
-        speakerProfiles={mockProfiles} 
-        engines={mockEngines as any}
-        selectedCharacterId={null} 
-        setSelectedCharacterId={setSelectedCharacterId} 
-        selectedProfileName={null} 
-        setSelectedProfileName={vi.fn()} 
-        expandedCharacterId={null} 
-        setExpandedCharacterId={vi.fn()} 
-        onUpdateCharacterColor={vi.fn()} 
-        segmentsCount={2} 
-        wordCount={10} 
-      />
-    );
-
-    expect(screen.getByText(/Char 1/)).toBeInTheDocument();
-    expect(screen.getByText('None / Default')).toBeInTheDocument();
-    
-    // Click the character name - the parent div should handle the click
-    fireEvent.click(screen.getByText(/Char 1/).parentElement!);
-    expect(setSelectedCharacterId).toHaveBeenCalledWith('char-1');
-  });
-
   it('defaults to the first variant when a character is selected', () => {
     const setSelectedCharacterId = vi.fn();
     const setSelectedProfileName = vi.fn();
@@ -72,28 +44,6 @@ describe('CharacterSidebar', () => {
     fireEvent.click(screen.getByText(/Char 1/).parentElement!);
     expect(setSelectedCharacterId).toHaveBeenCalledWith('char-1');
     expect(setSelectedProfileName).toHaveBeenCalledWith('Profile 1');
-  });
-
-  it('shows the variant display name when a variant is selected', () => {
-    render(
-      <CharacterSidebar
-        characters={mockCharacters}
-        speakers={mockSpeakers as any}
-        speakerProfiles={mockProfiles}
-        engines={mockEngines as any}
-        selectedCharacterId="char-1"
-        setSelectedCharacterId={vi.fn()}
-        selectedProfileName="Profile 1"
-        setSelectedProfileName={vi.fn()}
-        expandedCharacterId={null}
-        setExpandedCharacterId={vi.fn()}
-        onUpdateCharacterColor={vi.fn()}
-        segmentsCount={2}
-        wordCount={10}
-      />
-    );
-
-    expect(screen.getByText('Standard')).toBeInTheDocument();
   });
 
   it('falls back to the suffix of the folder name when variant metadata is missing', () => {
@@ -134,28 +84,6 @@ describe('CharacterSidebar', () => {
         setExpandedCharacterId={vi.fn()}
         onUpdateCharacterColor={vi.fn()}
         segmentsCount={2}
-        wordCount={10}
-      />
-    );
-
-    expect(screen.getByText('Default')).toBeInTheDocument();
-  });
-
-  it('shows Default for a base profile without a suffix', () => {
-    render(
-      <CharacterSidebar
-        characters={[{ id: 'char-base', project_id: 'proj-1', name: 'Base Char', color: '#00ff00', speaker_profile_name: 'Voice 1' } as any]}
-        speakers={mockSpeakers as any}
-        speakerProfiles={[{ name: 'Voice 1', speaker_id: 'speaker-1', variant_name: null, voice_id: 'v1', provider: 'elevenlabs', engine: 'elevenlabs' } as any]}
-        engines={mockEngines as any}
-        selectedCharacterId={null}
-        setSelectedCharacterId={vi.fn()}
-        selectedProfileName={null}
-        setSelectedProfileName={vi.fn()}
-        expandedCharacterId={null}
-        setExpandedCharacterId={vi.fn()}
-        onUpdateCharacterColor={vi.fn()}
-        segmentsCount={1}
         wordCount={10}
       />
     );

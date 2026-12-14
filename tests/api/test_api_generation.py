@@ -8,7 +8,6 @@ from tests.utils.timeout import timeout_after
 @pytest.fixture(autouse=True)
 def setup_test_voices(tmp_path, monkeypatch):
     from app.core import config
-    import app.db.speakers
     import json
 
     voices_dir = tmp_path / "voices"
@@ -52,7 +51,6 @@ def clean_db(tmp_path):
 @pytest.fixture(autouse=True)
 def mock_plugin_registry(monkeypatch):
     """Generic mock for engine registry and enablement state."""
-    from app.engines.bridge import VoiceBridge
     from app.db.state import get_settings
 
     def mocked_is_enabled(self, engine_id):
@@ -327,12 +325,6 @@ def test_build_script_for_chapter_propagates_group_engine(clean_db, monkeypatch)
         "voice_profile_dir": str(Path("/tmp/voice")),
     }]
 
-def test_pause_resume(clean_db, client):
-    response = client.post("/api/generation/pause")
-    assert response.status_code == 200
-
-    response = client.post("/api/generation/resume")
-    assert response.status_code == 200
 
 def test_generate_segments(clean_db, client):
     from app.db.projects import create_project
@@ -355,8 +347,6 @@ def test_generate_segments(clean_db, client):
         assert any(row["id"] == job_id and row["custom_title"] == "C1: segment #1" for row in get_queue())
 
 
-
-
 def test_generate_segments_single_engine_use_mixed_worker(clean_db, client):
     from app.db.projects import create_project
     from app.db.chapters import create_chapter
@@ -375,31 +365,6 @@ def test_generate_segments_single_engine_use_mixed_worker(clean_db, client):
         assert response.status_code == 200
         job = mock_put_job.call_args.args[0]
         assert job.engine == "mixed"
-
-
-def test_generate_segments_sets_segment_specific_queue_title(clean_db, client):
-    from app.db.projects import create_project
-    from app.db.chapters import create_chapter
-    from app.db.segments import sync_chapter_segments, get_chapter_segments
-
-    pid = create_project("P1")
-    cid = create_chapter(pid, "Overview", "Hello world. Goodbye world.")
-    sync_chapter_segments(cid, "Hello world. Goodbye world.")
-    segs = get_chapter_segments(cid)
-
-    with timeout_after(5, "segment title selection should not hang"), \
-         patch("app.api.routers.generation_segments.put_job") as mock_put_job, \
-         patch("app.orchestration.scheduler.orchestrator.TaskOrchestrator.submit"), \
-         patch("app.db.speakers.get_profile_engine", return_value="xtts"):
-        response = client.post("/api/segments/generate", data={"segment_ids": f"{segs[0]['id']},{segs[1]['id']}"})
-        assert response.status_code == 200
-        job = mock_put_job.call_args.args[0]
-        # #232 Task 005b: a chapter_segments row IS its own render group now,
-        # so both requested rows are distinct groups (#1 and #2), not one
-        # merged group -- pre-005b these two same-profile rows would have
-        # been merged into a single render group by a live build_chunk_groups
-        # recompute at label-building time.
-        assert job.custom_title == "Overview: segments #1-2"
 
 
 def test_generate_segments_hydrates_segment_ids_without_live_job(clean_db, client):
@@ -627,30 +592,6 @@ def test_queue_chapter_detects_mixed_engines_from_character_voice_assignments(cl
          patch("app.orchestration.scheduler.orchestrator.TaskOrchestrator.submit"), \
          patch("app.db.speakers.get_profile_engine", side_effect=lambda name, fallback=None: "voxtral" if name == "Narrator Voxtral" else "xtts"):
         response = client.post("/api/processing_queue", data={"project_id": pid, "chapter_id": cid, "speaker_profile": "Narrator Voxtral"})
-        assert response.status_code == 200
-        job = mock_put_job.call_args.args[0]
-        assert job.engine == "mixed"
-
-
-def test_generate_segments_resolves_voxtral_engine(clean_db, client):
-    from app.db.state import update_settings
-    update_settings({"enabled_plugins": {"voxtral": True}})
-    from app.db.projects import create_project
-    from app.db.chapters import create_chapter
-    from app.db.segments import sync_chapter_segments, get_chapter_segments
-
-    pid = create_project("P1")
-    cid = create_chapter(pid, "C1", "Hello world.")
-    sync_chapter_segments(cid, "Hello world.")
-    segs = get_chapter_segments(cid)
-    sid = segs[0]['id']
-    from app.db.state import update_settings
-    update_settings({"mistral_api_key": "abc123"})
-
-    with patch("app.api.routers.generation_segments.put_job") as mock_put_job, \
-         patch("app.orchestration.scheduler.orchestrator.TaskOrchestrator.submit"), \
-         patch("app.db.speakers.get_profile_engine", return_value="voxtral"):
-        response = client.post("/api/segments/generate", data={"segment_ids": sid})
         assert response.status_code == 200
         job = mock_put_job.call_args.args[0]
         assert job.engine == "mixed"

@@ -22,7 +22,7 @@ export const useChapterEditor = (
   const state = useChapterEditorState(chapterId);
 
   // 2. Loading & Synchronization logic
-  const { loadChapter, liveSegmentJobIds, hasRenderedOutput } = useChapterLoader(
+  const { loadChapter, chapterVisit, markLoadedValues, liveSegmentJobIds, hasRenderedOutput } = useChapterLoader(
     state,
     chapterId,
     projectId,
@@ -35,7 +35,9 @@ export const useChapterEditor = (
   const persistence = useChapterPersistence(
     state,
     chapterId,
-    loadChapter
+    loadChapter,
+    chapterVisit,
+    markLoadedValues
   );
 
   // 4. Mapping & Assignment actions
@@ -45,7 +47,8 @@ export const useChapterEditor = (
     state.characters,
     speakers,
     speakerProfiles,
-    loadChapter
+    loadChapter,
+    chapterVisit
   );
 
   // 5. Job Generation & Queue actions
@@ -57,7 +60,8 @@ export const useChapterEditor = (
     engines,
     chapterJobs,
     loadChapter,
-    liveSegmentJobIds
+    liveSegmentJobIds,
+    chapterVisit
   );
 
   // Cleanup timers on unmount

@@ -7,7 +7,6 @@ Written BEFORE the implementation to confirm red on current code (R1).
 
 from __future__ import annotations
 
-from unittest.mock import patch
 
 import pytest
 
@@ -414,12 +413,6 @@ class TestExclusiveClassRejectsGrowthAboveOne:
 
         with pytest.raises(ValueError, match="exclusive"):
             get_engine_semaphore("exclusive", 2)
-
-    def test_get_engine_semaphore_allows_exclusive_cap_one(self):
-        from app.orchestration.scheduler.resources import get_engine_semaphore
-
-        sem = get_engine_semaphore("exclusive", 1)
-        assert sem.active_count == 0
 
     def test_ensure_min_cap_rejects_growth_above_one_for_exclusive_semaphore(self):
         """A semaphore constructed for the exclusive class must reject growth

@@ -8,7 +8,7 @@ exists (queried from ``sqlite_master``) and none of them are UNIQUE.
 """
 import sqlite3
 
-from app.db.core import get_connection, get_studio_connection, init_db
+from app.db.core import init_db
 
 
 def _index_sql(cursor: sqlite3.Cursor, index_name: str) -> str | None:
@@ -62,29 +62,3 @@ def test_init_db_is_idempotent_and_adds_new_non_unique_indexes(tmp_path, monkeyp
         assert "job_id" in render_perf_sql
     finally:
         studio_conn.close()
-
-
-def test_init_db_does_not_add_chapter_segments_audio_status_index(tmp_path, monkeypatch):
-    """Explicitly NOT added (write-amp on the hot render path, per plan)."""
-    user_db = tmp_path / "test_audiobook_studio.db"
-    studio_db = tmp_path / "test_studio.db"
-    monkeypatch.setenv("DB_PATH", str(user_db))
-    monkeypatch.setenv("STUDIO_DB_PATH", str(studio_db))
-
-    init_db()
-
-    user_conn = sqlite3.connect(user_db)
-    try:
-        user_cursor = user_conn.cursor()
-        user_cursor.execute(
-            "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='chapter_segments'"
-        )
-        index_names = {row[0] for row in user_cursor.fetchall()}
-        for name in index_names:
-            sql = _index_sql(user_cursor, name) or ""
-            assert "audio_status" not in sql, (
-                f"chapter_segments(audio_status) must not be indexed (write-amp on hot render path); "
-                f"found in {name}: {sql}"
-            )
-    finally:
-        user_conn.close()

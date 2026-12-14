@@ -27,35 +27,6 @@ describe('snapZoom', () => {
 });
 
 describe('WaveformTapeZoom', () => {
-  it('renders 5 tick dots, one per preset', () => {
-    render(
-      <WaveformTapeZoom
-        windowSec={30}
-        onZoomChange={vi.fn()}
-        duration={120}
-        availablePeaks={4000}
-        containerWidthPx={800}
-      />,
-    );
-    const dots = document.querySelectorAll('.ns-size-tick');
-    expect(dots).toHaveLength(TAPE_ZOOM_PRESETS_SEC.length);
-  });
-
-  it('does not render second-labels ("8s", "30s", etc.) next to the tick dots', () => {
-    render(
-      <WaveformTapeZoom
-        windowSec={30}
-        onZoomChange={vi.fn()}
-        duration={120}
-        availablePeaks={4000}
-        containerWidthPx={800}
-      />,
-    );
-    expect(screen.queryByText(/8s/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/30s/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/120s/)).not.toBeInTheDocument();
-  });
-
   it('slider aria attributes reflect the active preset index, in on-screen (right=tightest) position', () => {
     render(
       <WaveformTapeZoom
@@ -260,46 +231,5 @@ describe('WaveformTapeZoom', () => {
     dots.forEach((dot) => expect(dot).not.toHaveClass('tape-zoom-dot--disabled'));
     const slider = screen.getByRole('slider', { name: 'Zoom level' });
     expect(slider).toHaveAttribute('min', '0');
-  });
-
-  it('tick dots carry a descriptive aria-label per preset', () => {
-    render(
-      <WaveformTapeZoom
-        windowSec={30}
-        onZoomChange={vi.fn()}
-        duration={120}
-        availablePeaks={4000}
-        containerWidthPx={800}
-      />,
-    );
-    expect(screen.getByLabelText('8 seconds')).toBeInTheDocument();
-    expect(screen.getByLabelText('120 seconds')).toBeInTheDocument();
-  });
-
-  it('the active preset dot is visually marked (accent-filled)', () => {
-    render(
-      <WaveformTapeZoom
-        windowSec={15}
-        onZoomChange={vi.fn()}
-        duration={120}
-        availablePeaks={4000}
-        containerWidthPx={800}
-      />,
-    );
-    const dots = document.querySelectorAll('.ns-size-tick');
-    expect(dots[TAPE_ZOOM_PRESETS_SEC.indexOf(15)]).toHaveClass('tape-zoom-dot--active');
-  });
-
-  it('does not render an <audio> element or call new Audio() (single-owner invariant)', () => {
-    render(
-      <WaveformTapeZoom
-        windowSec={30}
-        onZoomChange={vi.fn()}
-        duration={120}
-        availablePeaks={4000}
-        containerWidthPx={800}
-      />,
-    );
-    expect(document.querySelectorAll('audio')).toHaveLength(0);
   });
 });

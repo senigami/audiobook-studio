@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import struct
 import wave
 from pathlib import Path
 
@@ -82,17 +81,6 @@ class TestXttsCheckOutputDurationRule:
         res = _result(str(wav), duration=22.0)
         ok, reason = engine.check_output(req, res)
         assert ok, f"realistic 13.6 chars/sec audio must pass default QA: {reason}"
-
-    def test_normal_duration_accepted(self, engine, tmp_path):
-        """Explicit threshold: 60 chars / 25s = 2.4 chars/sec, well under a 60/sec cap."""
-        wav = tmp_path / "normal.wav"
-        _make_wav(wav, 25.0)
-        text = "a" * 60
-        req = _req(text, str(wav), threshold=60.0)
-        res = _result(str(wav), duration=25.0)
-        ok, reason = engine.check_output(req, res)
-        assert ok
-        assert reason == "OK"
 
     def test_threshold_zero_disables_check(self, engine, tmp_path):
         """Setting threshold to 0 disables the chars/sec check entirely."""

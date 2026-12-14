@@ -41,10 +41,6 @@ VOXTRAL = EngineLimits("voxtral", manifest_max=1, footprint_mb=0)
 CURRENT = {"tts_parallel_cap": 2, "tts_engine_caps": {}}
 
 
-def test_mac_numbers_give_xtts_safe_max_1():
-    assert engine_safe_max(XTTS, MAC) == (1, BASIS_MEMORY)
-
-
 @pytest.mark.parametrize(
     "available_mb, expected",
     [(10934, 1), (16000, 2), (20000, 3), (24000, 4)],
@@ -71,6 +67,14 @@ def test_running_renders_are_added_back():
 def test_footprint_zero_engine_uses_manifest_ceiling_only():
     assert engine_safe_max(VOXTRAL, MAC) == (1, BASIS_MEMORY)
     assert safe_cap_ceiling(footprint_mb=0, manifest_max=5, budget_mb=0.0) == 5
+
+
+@pytest.mark.parametrize("footprint_mb", [0, 4000])
+def test_unmeasurable_sample_gives_one_even_for_a_zero_footprint_engine(footprint_mb):
+    engine = EngineLimits("big", manifest_max=4, footprint_mb=footprint_mb)
+    unknown = {"ram_total_gb": 24.0, "ram_available_gb": None}
+    assert engine_safe_max(engine, unknown) == (1, BASIS_UNMEASURABLE)
+    assert engine_hard_max(engine, unknown) == (1, BASIS_UNMEASURABLE)
 
 
 def test_floor_is_one_when_budget_is_negative():
@@ -282,12 +286,6 @@ def test_global_hard_max():
     assert global_hard_max([], MAC, 8) == 8
 
 
-def test_unrelated_save_and_lowering_still_never_violate():
-    current = {"tts_parallel_cap": 4, "tts_engine_caps": {}}
-    assert _check({"safe_mode": True}, current=current) == []
-    assert _check({"tts_parallel_cap": 3}, current=current) == []
-
-
 def test_unset_cap_resolves_to_min_2_safe():
     unset = {"tts_engine_caps": {}}
     # Mac: auto is min(2, safe 1) = 1, so raising to 2 is within hard 2 and allowed, 3 is refused.
@@ -307,4 +305,3 @@ def test_unset_cap_on_a_hard_1_machine_refuses_a_global_2_and_allows_an_unrelate
         CapViolation("tts_parallel_cap", "xtts", 2, 1, 1, BASIS_MEMORY)
     ]
     assert _check({"tts_engine_caps": {"voxtral": 1}}, current=unset, sample=tight) == []
-

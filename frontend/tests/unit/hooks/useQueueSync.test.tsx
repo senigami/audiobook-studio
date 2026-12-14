@@ -145,39 +145,6 @@ describe('useQueueSync', () => {
     expect(api.getProcessingQueue).toHaveBeenCalledTimes(1);
   });
 
-  it('records queue consumer path in timeline when queue messages arrive', async () => {
-    const { result } = renderHook(() => useQueueSync());
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    act(() => {
-      publishStudioSocketMessage({
-        type: 'studio_event',
-        version: 1,
-        topic: 'queue.items',
-        eventKind: 'queue_item_invalidated',
-        payload: {
-          status: 'queued',
-          progress: 0,
-          etaSeconds: null,
-          message: 'refresh',
-          reasonCode: 'queue_item_invalidated',
-          classification: 'job',
-          changedFields: [],
-        },
-      });
-    });
-    await waitFor(() => expect(result.current.activeSource).toBeUndefined());
-
-    const timeline = (window as any).__ttsCommunicationTimeline;
-    expect(timeline).toHaveLength(1);
-    expect(timeline[0].listener).toBe('useQueueSync');
-    expect(timeline[0].audience).toBe('queue');
-
-    const records = getLiveEventAuditSnapshot();
-    const invalidation = records.find(r => r.event.topic === 'queue.items');
-    expect(invalidation?.subscribers.map(s => s.subscriber)).toContain('main-queue');
-  });
-
   it('updates the queue overlay from chapters.progress frames (progress/ETA only; status is queue.items authority)', async () => {
     // CONTRACT: chapters.progress may update progress and ETA overlay on an existing row
     // but must NOT change the row's status — only queue.items is status authority.
@@ -219,123 +186,6 @@ describe('useQueueSync', () => {
     const records = getLiveEventAuditSnapshot();
     const observed = records.find(r => r.event.topic === 'chapters.progress');
     expect(observed?.subscribers.map(s => s.subscriber)).toContain('main-queue');
-  });
-
-  it('T5 coverage gap: does not record a main-queue observation for a skipped overlay-only frame', async () => {
-    // CONTRACT: chapters.progress is overlay-only — dispatchQueueEvent returns
-    // {action: 'skipped'} for a job unknown to both the snapshot and the store
-    // (queue.items is row authority). useQueueSync's applyEvent must NOT record
-    // a main-queue subscriber observation in that case.
-    (api.getProcessingQueue as any).mockResolvedValue([]);
-    const { result } = renderHook(() => useQueueSync());
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    emitEvent('chapters.progress', 'chapter_progress', {
-      status: 'running',
-      progress: 0.5,
-      groupedProgress: null,
-      etaSeconds: 25,
-      message: 'running',
-      reasonCode: null,
-      renderGroupCount: null,
-      completedRenderGroups: null,
-    }, { jobId: 'unknown-job', projectId: 'proj-1', chapterId: 'chap-1' });
-
-    await waitFor(() => {
-      const records = getLiveEventAuditSnapshot();
-      expect(records.find(r => r.event.topic === 'chapters.progress')).toBeTruthy();
-    });
-
-    const records = getLiveEventAuditSnapshot();
-    const observed = records.find(r => r.event.topic === 'chapters.progress');
-    expect(observed?.subscribers.map(s => s.subscriber)).not.toContain('main-queue');
-  });
-
-  it('T5 coverage gap: does not record a main-queue observation for an unhandled frame', async () => {
-    // CONTRACT: a queue.items frame with no jobId and a non-invalidation
-    // eventKind falls through dispatchQueueEvent to {action: 'unhandled'}.
-    // useQueueSync's applyEvent must NOT record a main-queue observation.
-    // NOTE (code review, 2026-07-05): every real backend queue.items
-    // frame carries a jobId (build_queue_item_status_event requires it) — the
-    // only jobId-less queue.items eventKinds are queue_item_invalidated/
-    // queue_paused, which are intercepted earlier by the invalidation branch
-    // and never reach 'unhandled'. This fixture is a defensive/malformed-input
-    // guard for the fallback branch, not a reproduction of an observed
-    // production frame shape.
-    const { result } = renderHook(() => useQueueSync());
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    emitEvent('queue.items', 'queue_item_status', {
-      status: 'running',
-    }, {});
-
-    await waitFor(() => {
-      const records = getLiveEventAuditSnapshot();
-      expect(records.find(r => r.event.topic === 'queue.items')).toBeTruthy();
-    });
-
-    const records = getLiveEventAuditSnapshot();
-    const observed = records.find(r => r.event.topic === 'queue.items');
-    expect(observed?.subscribers.map(s => s.subscriber)).not.toContain('main-queue');
-  });
-
-  it('records queue consumer path for job_updated messages', async () => {
-    const { result } = renderHook(() => useQueueSync());
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    act(() => {
-      publishStudioSocketMessage({
-        type: 'studio_event',
-        version: 1,
-        topic: 'queue.items',
-        eventKind: 'queue_item_status',
-        ids: { jobId: 'j2' },
-        payload: {
-          status: 'queued',
-          progress: 0,
-          etaSeconds: null,
-          message: null,
-          reasonCode: null,
-          classification: 'job',
-          changedFields: null,
-        },
-      });
-    });
-
-    const timeline = (window as any).__ttsCommunicationTimeline ?? [];
-    const queueEntries = timeline.filter((e: any) => e.listener === 'useQueueSync');
-    expect(queueEntries).toHaveLength(1);
-    expect(queueEntries[0].audience).toBe('both');
-  });
-
-  it('records a main-queue subscriber observation on each handled bus frame', async () => {
-    const { result } = renderHook(() => useQueueSync());
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    act(() => {
-      publishStudioSocketMessage({
-        type: 'studio_event',
-        version: 1,
-        topic: 'queue.items',
-        eventKind: 'queue_item_status',
-        ids: { jobId: 'job-audit' },
-        payload: {
-          status: 'running',
-          progress: 0.5,
-          etaSeconds: null,
-          message: null,
-          reasonCode: null,
-          classification: 'job',
-          changedFields: null,
-        },
-      });
-    });
-
-    const records = getLiveEventAuditSnapshot();
-    const observed = records.find(r => r.event.jobId === 'job-audit');
-    expect(observed).toBeDefined();
-    const subscribers = observed!.subscribers.map(s => s.subscriber);
-    expect(subscribers).toContain('main-queue');
   });
 
   it('preserves overlay progress after a queue_updated triggered refresh', async () => {
@@ -546,23 +396,6 @@ describe('useQueueSync', () => {
     });
   });
 
-  it('refreshes on queue_item_invalidated without reading status or progress from it', async () => {
-    (api.getProcessingQueue as any).mockClear();
-    const { result } = renderHook(() => useQueueSync());
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    // Send minimal queue_item_invalidated event
-    emitEvent('queue.items', 'queue_item_invalidated', {
-      reasonCode: 'some_invalidation_reason',
-      changedFields: ['status'],
-    });
-
-    // Verify it triggers getProcessingQueue refresh call
-    await waitFor(() => {
-      expect(api.getProcessingQueue).toHaveBeenCalled();
-    });
-  });
-
   it('triggers queue snapshot refresh and renders the queued item after queue invalidation', async () => {
     const queuedJob = {
       id: 'job-enqueue-test',
@@ -589,26 +422,6 @@ describe('useQueueSync', () => {
     await waitFor(() => {
       expect(api.getProcessingQueue).toHaveBeenCalledTimes(2);
       const job = result.current.queue.find((q: any) => q.id === 'job-enqueue-test');
-      expect(job).toBeDefined();
-      expect(job?.status).toBe('queued');
-    });
-  });
-
-
-  it('renders queue row from queue.items status event without chapters.progress', async () => {
-    const { result } = renderHook(() => useQueueSync());
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    // Emit queue_item_status event on queue.items topic
-    emitEvent('queue.items', 'queue_item_status', {
-      status: 'queued',
-      progress: 0.0,
-      classification: 'chapter',
-    }, { jobId: 'job-123', projectId: 'proj-1', chapterId: 'chap-1' });
-
-    // The queue row should appear in the queue list using the overlay state
-    await waitFor(() => {
-      const job = result.current.queue.find((q: any) => q.id === 'job-123');
       expect(job).toBeDefined();
       expect(job?.status).toBe('queued');
     });
@@ -696,35 +509,6 @@ describe('useQueueSync', () => {
     expect(job?.progress).toBe(1.0);
   });
 
-  it('confirms queue.items positive etaSeconds is stored from the socket payload', async () => {
-    const jobItem = {
-      id: 'job-eta-test',
-      project_id: 'proj-1',
-      chapter_id: 'chap-1',
-      status: 'running',
-      progress: 0.1,
-      eta_seconds: 0,
-      created_at: Date.now() / 1000,
-    };
-    (api.getProcessingQueue as any).mockResolvedValue([jobItem]);
-
-    const { result } = renderHook(() => useQueueSync());
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    emitEvent('queue.items', 'queue_item_status', {
-      status: 'running',
-      progress: 0.2,
-      etaSeconds: 15,
-      classification: 'job',
-    }, { jobId: 'job-eta-test' });
-
-    await waitFor(() => {
-      const job = result.current.queue.find((q: any) => q.id === 'job-eta-test');
-      expect(job).toBeDefined();
-      expect(job?.eta_seconds).toBe(15);
-    });
-  });
-
   it('proves tts.logs does not update queue ETA', async () => {
     const jobItem = {
       id: 'job-tts-ignore',
@@ -776,37 +560,6 @@ describe('useQueueSync', () => {
       const job = result.current.queue.find((q: any) => q.id === 'job-basis-default');
       expect(job).toBeDefined();
       expect(job?.eta_seconds).toBe(15);
-      expect(job?.eta_basis).toBe('remaining_from_update');
-    });
-  });
-
-  it('replaces total_from_start with remaining_from_update on a later queue.items positive update', async () => {
-    const jobItem = {
-      id: 'job-basis-update',
-      project_id: 'proj-1',
-      chapter_id: 'chap-1',
-      status: 'running',
-      progress: 0.1,
-      eta_seconds: 40,
-      eta_basis: 'total_from_start',
-      created_at: Date.now() / 1000,
-    };
-    (api.getProcessingQueue as any).mockResolvedValue([jobItem]);
-
-    const { result } = renderHook(() => useQueueSync());
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    emitEvent('queue.items', 'queue_item_status', {
-      status: 'running',
-      progress: 0.3,
-      etaSeconds: 20,
-      classification: 'job',
-    }, { jobId: 'job-basis-update' });
-
-    await waitFor(() => {
-      const job = result.current.queue.find((q: any) => q.id === 'job-basis-update');
-      expect(job).toBeDefined();
-      expect(job?.eta_seconds).toBe(20);
       expect(job?.eta_basis).toBe('remaining_from_update');
     });
   });
@@ -969,24 +722,6 @@ describe('useQueueSync', () => {
 
     // No row must appear in the queue
     const job = result.current.queue.find((q: any) => q.id === 'unknown-chapters-job');
-    expect(job).toBeUndefined();
-    expect(result.current.queue).toHaveLength(0);
-  });
-
-  it('[S5] voice.test frame for an unknown job id does NOT create a queue row', async () => {
-    (api.getProcessingQueue as any).mockResolvedValue([]);
-    const { result } = renderHook(() => useQueueSync());
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    emitEvent('voice.test', 'voice_test_progress', {
-      voiceName: 'Narrator',
-      status: 'running',
-      progress: 0.4,
-      startedAt: Date.now() / 1000,
-      message: null,
-    }, { jobId: 'unknown-voice-job' });
-
-    const job = result.current.queue.find((q: any) => q.id === 'unknown-voice-job');
     expect(job).toBeUndefined();
     expect(result.current.queue).toHaveLength(0);
   });

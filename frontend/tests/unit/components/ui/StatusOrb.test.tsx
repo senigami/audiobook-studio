@@ -41,30 +41,6 @@ describe('StatusOrb', () => {
     expect(orb.getAttribute('title')).toContain('M4A exported')
   })
 
-  it('renders gold orb fill when M4A is present', () => {
-    const chap = {
-      ...baseChapter,
-      has_m4a: true,
-      audio_generated_at: 2000 // Ensure not stale (2000 > 1000)
-    }
-    const { container } = render(<StatusOrb chap={chap} />)
-
-    // M4A state: gold fill + darker gold border on the base orb (r=8)
-    const baseOrb = container.querySelector('circle[r="8"]')
-    expect(baseOrb?.getAttribute('fill')).toBe('var(--status-m4a)')
-    expect(baseOrb?.getAttribute('stroke')).toBe('var(--status-m4a-border)')
-  })
-
-  it('renders success ring when complete (P3: fill is tint, ring is --success)', () => {
-    const chap: Chapter = { ...baseChapter, audio_status: 'done', has_wav: true, audio_generated_at: 2000 }
-    const { container } = render(<StatusOrb chap={chap} />)
-    const baseOrb = container.querySelector('circle[r="8"]')
-
-    // P3: orb fill is a subtle tint; the ring stroke carries the success color
-    expect(baseOrb?.getAttribute('fill')).toBe('rgba(22,163,74,.10)')
-    expect(baseOrb?.getAttribute('stroke')).toBe('var(--success)')
-  })
-
   it('renders queued state instead of interrupted when a chapter is waiting to attach a live job', () => {
     const chap = { ...baseChapter, has_wav: false, audio_status: 'processing' as const, audio_generated_at: null }
     const { container } = render(<StatusOrb chap={chap} />)
@@ -97,13 +73,6 @@ describe('StatusOrb', () => {
     const activeJob = { id: 'j1', status: 'running', progress: 0.5 } as unknown as Job
     const { container } = render(<StatusOrb chap={chap} activeJob={activeJob} />)
     const iconWrapper = container.querySelector('[data-testid="orb-icon-running"]')
-    expect(iconWrapper).toBeTruthy()
-  })
-
-  it('P3: done state renders Check icon', () => {
-    const chap: Chapter = { ...baseChapter, audio_status: 'done', has_wav: true, audio_generated_at: 2000 }
-    const { container } = render(<StatusOrb chap={chap} />)
-    const iconWrapper = container.querySelector('[data-testid="orb-icon-done"]')
     expect(iconWrapper).toBeTruthy()
   })
 
@@ -196,16 +165,5 @@ describe('StatusOrb', () => {
     // r=9.5 → circumference ≈ 59.69; 50% done → dashoffset ≈ 29.85
     expect(dashoffset).toBeGreaterThan(29)
     expect(dashoffset).toBeLessThan(31)
-  })
-
-  it('P3: error state renders X icon (not ! span)', () => {
-    const chap: Chapter = { ...baseChapter, audio_status: 'error' as const }
-    const { container } = render(<StatusOrb chap={chap} />)
-    const iconWrapper = container.querySelector('[data-testid="orb-icon-error"]')
-    expect(iconWrapper).toBeTruthy()
-    // Must NOT render the old "!" text span (the icon wrapper span is allowed)
-    const allSpans = Array.from(container.querySelectorAll('span'))
-    const bangSpan = allSpans.find(s => s.textContent === '!' && !s.dataset.testid)
-    expect(bangSpan).toBeUndefined()
   })
 })

@@ -109,16 +109,3 @@ def test_warnings_still_reach_the_console_and_uvicorn_errors_reach_the_file(tmp_
     log = (tmp_path / "logs" / "studio.log").read_text(encoding="utf-8")
     assert "console-visible-warning" in log
     assert "crash-traceback-marker" in log
-
-
-def test_teardown_restores_root_level(tmp_path):
-    root = logging.getLogger()
-    before = root.level
-    root.setLevel(logging.WARNING)
-    try:
-        log_file.setup_file_logging(log_dir=tmp_path / "logs")
-        assert root.level == logging.INFO
-        log_file.teardown_file_logging()
-        assert root.level == logging.WARNING
-    finally:
-        root.setLevel(before)

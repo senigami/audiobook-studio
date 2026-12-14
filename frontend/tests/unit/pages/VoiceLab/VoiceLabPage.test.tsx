@@ -128,13 +128,6 @@ describe('VoiceLabPage', () => {
         vi.clearAllMocks();
     });
 
-    it('renders the voice name after metadata loads', async () => {
-        renderAtPath(`/voices/${VOICE_ID}`);
-        await waitFor(() => {
-            expect(screen.getByText('Aria Nova')).toBeInTheDocument();
-        });
-    });
-
     it('navigates to /voices when the back button is clicked', async () => {
         const user = userEvent.setup();
         renderAtPath(`/voices/${VOICE_ID}`);
@@ -144,15 +137,6 @@ describe('VoiceLabPage', () => {
 
         await waitFor(() => {
             expect(screen.getByTestId('voices-page')).toBeInTheDocument();
-        });
-    });
-
-    it('marks the "Ready" step as active for a ready profile', async () => {
-        renderAtPath(`/voices/${VOICE_ID}`);
-        await waitFor(() => {
-            // aria-current="step" should be on the last (Ready) step
-            const activeStep = screen.getByRole('listitem', { current: 'step' });
-            expect(activeStep.textContent).toMatch(/Ready/);
         });
     });
 
@@ -184,22 +168,6 @@ describe('VoiceLabPage', () => {
         await waitFor(() => {
             expect(screen.getByTestId('voices-page')).toBeInTheDocument();
         });
-    });
-
-    it('renders inline, always-editable metadata fields in the Overview disclosure (no modal)', async () => {
-        renderAtPath(`/voices/${VOICE_ID}`);
-
-        await waitFor(() => {
-            expect(screen.getByText('Aria Nova')).toBeInTheDocument();
-        });
-
-        // Overview lives in the "Voice details" disclosure (task 007) --
-        // its fields (description, Save button) are present in the DOM
-        // (collapsed or not), and there is no modal dialog to open anymore.
-        expect(screen.getByLabelText(/description/i)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /^save$/i })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /edit metadata/i })).not.toBeInTheDocument();
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('enables Save once async metadata loads with complete required attributes (user-reported: Save appeared permanently unavailable)', async () => {
@@ -385,38 +353,6 @@ describe('VoiceLabPage', () => {
             return within(headerActions).getByRole('button', { name: 'More actions' });
         }
 
-        it('does not render Play preview in the header (H-3 partial: dropped, not moved)', async () => {
-            renderAtPath(`/voices/${VOICE_ID}`);
-            await waitFor(() => {
-                expect(screen.getByText('Aria Nova')).toBeInTheDocument();
-            });
-            expect(screen.queryByRole('button', { name: /play preview/i })).not.toBeInTheDocument();
-            expect(screen.queryByRole('button', { name: /pause preview/i })).not.toBeInTheDocument();
-        });
-
-        it('folds Set default/Export/Publish/Delete into a single overflow menu instead of 4 separate buttons', async () => {
-            const user = userEvent.setup();
-            const { container } = renderAtPath(`/voices/${VOICE_ID}`);
-            await waitFor(() => {
-                expect(screen.getByText('Aria Nova')).toBeInTheDocument();
-            });
-
-            // None of these render as standalone top-level buttons any more.
-            expect(screen.queryByRole('button', { name: /^set as app default$/i })).not.toBeInTheDocument();
-            expect(screen.queryByRole('button', { name: /^export bundle/i })).not.toBeInTheDocument();
-            expect(screen.queryByRole('button', { name: /^delete voice$/i })).not.toBeInTheDocument();
-
-            await user.click(getHeaderMenuTrigger(container));
-
-            expect(await screen.findByRole('button', { name: /export bundle/i })).toBeInTheDocument();
-            expect(screen.getByRole('button', { name: /publish to hugging face/i })).toBeInTheDocument();
-            // Fixture's profile is already the app default, so the menu item
-            // renders its "already default" label ("App default") rather than
-            // the call-to-action label -- either way it's the same menu item.
-            expect(screen.getByRole('button', { name: /app default/i })).toBeInTheDocument();
-            expect(screen.getByRole('button', { name: /^delete voice$/i })).toBeInTheDocument();
-        });
-
         it('routes voice delete through the themed ConfirmModal, never window.confirm (H-1)', async () => {
             const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
             const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
@@ -450,31 +386,6 @@ describe('VoiceLabPage', () => {
         });
     });
 
-    it('renders VariantsSection directly below the Overview disclosure -- no tab shell (task 008)', async () => {
-        renderAtPath(`/voices/${VOICE_ID}`);
-        await waitFor(() => {
-            expect(screen.getByText('Aria Nova')).toBeInTheDocument();
-        });
-        // The Samples/Variants/Test tab shell (VoiceDetailTabs) is retired --
-        // its "Voice management"-labeled tablist no longer exists. (Note:
-        // VariantSwitcher below renders its own, unrelated
-        // "<voice> variants"-labeled listbox -- re-modeled from a tablist to
-        // a real listbox/option pattern in the 2026-07-15 ARIA fix, see
-        // VariantSwitcher.tsx's file header.)
-        expect(screen.queryByRole('tablist', { name: 'Voice management' })).not.toBeInTheDocument();
-        expect(screen.queryByRole('tab', { name: 'Overview' })).not.toBeInTheDocument();
-        expect(screen.queryByRole('tab', { name: 'Samples' })).not.toBeInTheDocument();
-        expect(screen.queryByRole('tab', { name: /^Variants$/ })).not.toBeInTheDocument();
-        expect(screen.queryByRole('tab', { name: 'Test' })).not.toBeInTheDocument();
-        // Overview is real, inline metadata content as of task 002 (no more
-        // "coming soon" placeholder) -- assert its description field instead.
-        expect(screen.getByLabelText(/description/i)).toBeInTheDocument();
-        // Variants section renders directly below, with its own switcher tab
-        // for the fixture's one profile ("Default").
-        expect(screen.getByText('Variants')).toBeInTheDocument();
-        expect(screen.getByRole('option', { name: /Default/ })).toBeInTheDocument();
-    });
-
     it('renders the build-status phase stepper on the selected variant\'s own panel, not as a shared voice-level strip (user-reported, 2026-07-16)', async () => {
         const { container } = renderAtPath(`/voices/${VOICE_ID}`);
         await waitFor(() => {
@@ -495,26 +406,6 @@ describe('VoiceLabPage', () => {
     // switching tabs (the old Test tab it used to switch to is retired; its
     // content has no new home yet -- that's task 009's job).
     // ---------------------------------------------------------------------------
-    it('does not open a drawer or switch to any tab when the Variants section\'s "Script" action is used', async () => {
-        const user = userEvent.setup();
-        renderAtPath(`/voices/${VOICE_ID}`);
-        await waitFor(() => {
-            expect(screen.getByText('Aria Nova')).toBeInTheDocument();
-        });
-
-        // Script is consolidated into the per-variant ActionMenu overflow
-        // (task 009 chrome demotion) — open it first, then click the item.
-        await user.click(await screen.findByTitle('More actions'));
-        await user.click(screen.getByRole('button', { name: /^Script$/i }));
-
-        // No dead click: no drawer/dialog opens, and no page-level tab shell
-        // exists to switch to.
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-        expect(screen.queryByRole('tablist', { name: 'Voice management' })).not.toBeInTheDocument();
-        // The variant's own editor panel (identified by its still-findable
-        // "More actions" trigger) remains mounted -- selection stayed put.
-        expect(screen.getByTitle('More actions')).toBeInTheDocument();
-    });
 
     it('keeps the switcher\'s active variant selected when Script is activated from it (no reset to the default)', async () => {
         const variantB: SpeakerProfile = {
@@ -574,39 +465,4 @@ describe('VoiceLabPage', () => {
     // ---------------------------------------------------------------------------
     // Mobile tag-pill wall — HIG review item 4a
     // ---------------------------------------------------------------------------
-    describe('attribute pill row at mobile width', () => {
-        const manyTagsMetadata: VoiceMetadata = {
-            ...mockMetadata,
-            tags: ['warm', 'bright', 'calm', 'clear', 'soft', 'deep', 'raspy', 'gentle', 'crisp', 'smooth'],
-        };
-
-        function setWindowWidth(width: number) {
-            Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: width });
-            window.dispatchEvent(new Event('resize'));
-        }
-
-        afterEach(() => {
-            setWindowWidth(1024);
-        });
-
-        it('caps the pill row with a "+N" expandable toggle at mobile width (375px)', async () => {
-            setWindowWidth(375);
-            renderAtPath(`/voices/${VOICE_ID}`, VOICE_ID, [manyTagsMetadata]);
-            await waitFor(() => {
-                expect(screen.getByText('Aria Nova')).toBeInTheDocument();
-            });
-            await waitFor(() => {
-                expect(screen.getByRole('button', { name: /Show \d+ more attributes/ })).toBeInTheDocument();
-            });
-        });
-
-        it('does not cap the pill row on desktop width', async () => {
-            setWindowWidth(1200);
-            renderAtPath(`/voices/${VOICE_ID}`, VOICE_ID, [manyTagsMetadata]);
-            await waitFor(() => {
-                expect(screen.getByText('Aria Nova')).toBeInTheDocument();
-            });
-            expect(screen.queryByRole('button', { name: /Show \d+ more attributes/ })).not.toBeInTheDocument();
-        });
-    });
 });

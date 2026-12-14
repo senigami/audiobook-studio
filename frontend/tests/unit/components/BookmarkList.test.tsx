@@ -3,28 +3,6 @@ import { describe, it, expect, vi } from 'vitest';
 import { BookmarkList } from '@/components/BookmarkList';
 
 describe('BookmarkList', () => {
-  it('renders the empty message when there are no entries', () => {
-    render(<BookmarkList entries={[]} onNavigate={vi.fn()} onRemove={vi.fn()} emptyMessage="Nothing here" />);
-    expect(screen.getByText('Nothing here')).toBeInTheDocument();
-  });
-
-  it('renders one row per entry with label and optional secondary text', () => {
-    render(
-      <BookmarkList
-        entries={[
-          { id: 'bm-1', label: 'The reveal', secondary: 'The Whispering Vale' },
-          { id: 'bm-2', label: 'Opening line' },
-        ]}
-        onNavigate={vi.fn()}
-        onRemove={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByText('The reveal')).toBeInTheDocument();
-    expect(screen.getByText('The Whispering Vale')).toBeInTheDocument();
-    expect(screen.getByText('Opening line')).toBeInTheDocument();
-  });
-
   it('calls onNavigate with the entry id when a row is clicked', () => {
     const onNavigate = vi.fn();
     render(

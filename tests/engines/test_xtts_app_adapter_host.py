@@ -140,19 +140,3 @@ def test_xtts_adapter_satisfies_the_sdk_protocol_without_inheriting():
 
     assert XttsVoiceEngine.__bases__ == (object,)
     assert isinstance(_make_engine(), VoiceEngineAdapter)
-
-
-def test_xtts_adapter_declares_every_contract_method_itself():
-    """Nothing is inherited, so every one of the nine must be defined here."""
-    expected = {
-        "hooks",
-        "describe_health",
-        "validate_environment",
-        "validate_request",
-        "synthesize",
-        "preview",
-        "settings_schema",
-        "current_settings",
-        "build_voice_asset",
-    }
-    assert expected <= set(vars(XttsVoiceEngine))

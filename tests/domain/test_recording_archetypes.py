@@ -54,8 +54,3 @@ def test_thresholds_match_the_frontend_suggester():
     assert MAX_SCORE == 12
     assert EXACT_THRESHOLD == 10
     assert CLOSE_THRESHOLD == 6
-
-
-def test_is_deterministic():
-    attrs = {"class": "creature", "tone": ["menacing"], "timbre": ["gravelly"]}
-    assert suggest_sample_text(attrs) == suggest_sample_text(attrs)

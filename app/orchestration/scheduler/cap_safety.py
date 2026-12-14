@@ -109,6 +109,8 @@ def safe_cap_ceiling(*, footprint_mb: int, manifest_max: int, budget_mb: float) 
 def engine_safe_max(limits: EngineLimits, sample: Mapping[str, Any]) -> tuple:
     """Return (safe_max, basis) for one engine."""
     budget, basis = memory_budget_mb(sample, limits)
+    if basis == BASIS_UNMEASURABLE:
+        return 1, basis  # unknown memory never earns the manifest ceiling, even at footprint 0
     safe = safe_cap_ceiling(
         footprint_mb=limits.footprint_mb, manifest_max=limits.manifest_max, budget_mb=budget
     )
@@ -118,6 +120,8 @@ def engine_safe_max(limits: EngineLimits, sample: Mapping[str, Any]) -> tuple:
 def engine_hard_max(limits: EngineLimits, sample: Mapping[str, Any]) -> tuple:
     """Return (hard_max, basis): the same math with no reserve, so never below safe_max."""
     budget, basis = memory_budget_mb(sample, limits, reserve_fraction=0.0)
+    if basis == BASIS_UNMEASURABLE:
+        return 1, basis
     hard = safe_cap_ceiling(
         footprint_mb=limits.footprint_mb, manifest_max=limits.manifest_max, budget_mb=budget
     )

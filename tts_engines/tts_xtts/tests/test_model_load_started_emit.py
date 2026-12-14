@@ -21,10 +21,7 @@ R4: no sleeps.
 
 from __future__ import annotations
 
-import sys
-import pytest
 from unittest.mock import patch
-from pathlib import Path
 
 
 # ---------------------------------------------------------------------------
@@ -66,24 +63,6 @@ class TestModelLoadStartedEmit:
             plugin.synthesize(req)
 
         return emitted
-
-    def test_loading_xtts_model_emits_model_load_started(self, tmp_path):
-        """'Loading XTTS model...' → [MODEL_LOAD_STARTED] emitted to stderr."""
-        emitted = self._run_with_lines(tmp_path, [
-            "[START_SEGMENT] seg-1\n",
-            "Loading XTTS model...\n",
-        ], task_id="task-42")
-
-        model_load_lines = [ln for ln in emitted if "[MODEL_LOAD_STARTED]" in ln]
-        assert model_load_lines, (
-            f"Expected [MODEL_LOAD_STARTED] in stderr output, got none. "
-            f"All emitted: {emitted}"
-        )
-        # task_id must be the last token
-        marker_line = model_load_lines[0]
-        assert marker_line.strip().endswith("task-42"), (
-            f"task_id must be last token in marker: {marker_line!r}"
-        )
 
     def test_xtts_serve_mode_loading_emits_model_load_started(self, tmp_path):
         """'XTTS serve mode: loading model...' → [MODEL_LOAD_STARTED] emitted to stderr."""

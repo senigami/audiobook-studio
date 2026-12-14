@@ -21,8 +21,10 @@ coqui-tts==0.27.5
 # coqpit-config: 0.27.5 declares coqpit-config>=0.2.0,<0.3.0; pin the known-good
 # exact version installed alongside it so the resolve is fully reproducible.
 coqpit-config==0.2.4
-transformers<5.0.0
-torch>=2.10.0
-torchcodec
-torchvision
-torchaudio
+# Upper bounds are the versions tested together with coqui-tts 0.27.5; a newer
+# torch family can break the TTS import or the codec backend.
+transformers<=4.57.6
+torch>=2.10.0,<=2.11.0
+torchcodec<=0.11.0
+torchvision<=0.26.0
+torchaudio<=2.11.0

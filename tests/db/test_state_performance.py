@@ -89,15 +89,3 @@ class TestSecondsPerChar:
 
         assert seconds_per_char("xtts", fallback_cps=0.0) is None
         assert seconds_per_char("xtts", fallback_cps=-1.0) is None
-
-    def test_unknown_engine_with_fallback(self, isolated_studio_db):
-        """An engine with no recorded CPS but a valid fallback returns 1/fallback."""
-        from app.db.state_performance import seconds_per_char, update_performance_metrics
-
-        # Populate a different engine so the dict is non-empty, but not ours.
-        update_performance_metrics(engine_cps={"other_engine": 20.0})
-
-        result = seconds_per_char("xtts", fallback_cps=16.7)
-
-        assert result is not None
-        assert abs(result - 1.0 / 16.7) < 1e-9

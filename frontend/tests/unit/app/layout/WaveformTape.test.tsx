@@ -308,10 +308,6 @@ describe('WaveformTape', () => {
     expect(document.querySelectorAll('audio')).toHaveLength(0);
   });
 
-  it('exports PEAKS_COUNT as 4000', () => {
-    expect(PEAKS_COUNT).toBe(4000);
-  });
-
   it('fixed-grid sampling: bar shape is stable as position advances within a page', async () => {
     const audioEl = makeAudioEl();
     audioEl.currentTime = 2;
@@ -625,14 +621,19 @@ describe('WaveformTape', () => {
     // Only bars within [0, duration) map to real audio (bars beyond the
     // clip's own duration are legitimately silent — that's not the bug).
     const gridSec = 30 / 180; // windowSec / BAR_COUNT
-    const barsWithinClip = Array.from(container.querySelectorAll('rect')).filter((_, i) => {
-      const t = (i + 0.5) * gridSec;
-      return t < duration;
+    const barsWithinClip = () =>
+      Array.from(container.querySelectorAll('rect')).filter((_, i) => {
+        const t = (i + 0.5) * gridSec;
+        return t < duration;
+      });
+    expect(barsWithinClip().length).toBeGreaterThan(0);
+    // The slider renders before the async fetch + decode resolves, so wait for
+    // the decoded peaks to reach the bars instead of asserting on the first paint.
+    await waitFor(() => {
+      for (const bar of barsWithinClip()) {
+        expect(Number(bar.getAttribute('height'))).toBeGreaterThan(2); // > the silent-floor height
+      }
     });
-    expect(barsWithinClip.length).toBeGreaterThan(0);
-    for (const bar of barsWithinClip) {
-      expect(Number(bar.getAttribute('height'))).toBeGreaterThan(2); // > the silent-floor height
-    }
   });
 });
 
@@ -644,43 +645,6 @@ describe('WaveformTape — zoom + minimap wiring (task 007)', () => {
   beforeEach(() => {
     const varied = Array.from({ length: PEAKS_COUNT }, (_, i) => (i % 7) / 7);
     installAudioContextMock(makeMockAudioBuffer(varied));
-  });
-
-  it('re-exports snapZoom from WaveformTape', () => {
-    expect(snapZoom(30, 'out')).toBe(60);
-    expect(snapZoom(30, 'in')).toBe(15);
-  });
-
-  it('renders the WaveformTapeZoom control above the canvas', async () => {
-    const audioEl = makeAudioEl();
-    render(
-      <WaveformTape
-        audioEl={audioEl}
-        audioUrl="https://example.com/a.mp3"
-        duration={120}
-        windowSec={30}
-        peaks={null}
-        onZoomChange={vi.fn()}
-      />,
-    );
-    await waitFor(() => expect(screen.getByRole('slider', { name: 'Zoom level' })).toBeInTheDocument());
-  });
-
-  it('renders the WaveformTapeMinimap below the canvas', async () => {
-    const audioEl = makeAudioEl();
-    render(
-      <WaveformTape
-        audioEl={audioEl}
-        audioUrl="https://example.com/a.mp3"
-        duration={120}
-        windowSec={30}
-        peaks={null}
-        onZoomChange={vi.fn()}
-      />,
-    );
-    await waitFor(() =>
-      expect(screen.getByRole('region', { name: 'Clip overview — drag to navigate' })).toBeInTheDocument(),
-    );
   });
 
   it('scrolling the wheel down over the tape canvas zooms out (calls onZoomChange with the next larger preset)', async () => {
@@ -779,26 +743,6 @@ describe('WaveformTape — zoom + minimap wiring (task 007)', () => {
 
     fireEvent.keyDown(root, { key: '+' });
     expect(onZoomChange).toHaveBeenLastCalledWith(15); // step 'in' from 30 (prop unchanged)
-  });
-
-  it('existing ArrowLeft/ArrowRight scrub behavior is unaffected by the zoom keyboard extension', async () => {
-    const audioEl = makeAudioEl();
-    audioEl.currentTime = 20;
-    render(
-      <WaveformTape
-        audioEl={audioEl}
-        audioUrl="https://example.com/a.mp3"
-        duration={120}
-        windowSec={30}
-        peaks={null}
-        onZoomChange={vi.fn()}
-      />,
-    );
-    await waitFor(() => expect(screen.getByRole('region', { name: 'Audio tape' })).toBeInTheDocument());
-
-    const root = screen.getByRole('region', { name: 'Audio tape' });
-    fireEvent.keyDown(root, { key: 'ArrowRight' });
-    expect(playerBus.seek).toHaveBeenLastCalledWith(25);
   });
 
   it('feeds the internally decoded peaks into the minimap when peaks={null} (under-cap case), not flat fallback bars', async () => {

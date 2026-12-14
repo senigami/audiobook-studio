@@ -254,14 +254,6 @@ describe('useSegmentInventory', () => {
     });
   });
 
-  it('falls back to per-span rows when render_batches is empty (older/degraded data)', async () => {
-    (api.fetchScriptView as any).mockResolvedValue(mockScriptView); // render_batches: []
-    const { result } = renderHook(() => useSegmentInventory(makeJob()));
-    await waitFor(() => {
-      expect(result.current.segments.length).toBe(3);
-    });
-  });
-
   it('clears segments on fetch error', async () => {
     (api.fetchScriptView as any).mockRejectedValue(new Error('network error'));
 

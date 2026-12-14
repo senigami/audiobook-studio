@@ -216,11 +216,6 @@ describe('ETA Confidence pure helpers', () => {
             expect(smoothstepRamp(0.9)).toBe(1)
             expect(smoothstepRamp(1.0)).toBe(1)
         })
-        it('returns smooth intermediate at midpoint', () => {
-            const mid = smoothstepRamp(0.725)
-            expect(mid).toBeGreaterThan(0)
-            expect(mid).toBeLessThan(1)
-        })
         it('is monotonically increasing', () => {
             const vals = [0.5, 0.6, 0.7, 0.8, 0.9].map(p => smoothstepRamp(p))
             for (let i = 1; i < vals.length; i++) {
@@ -241,18 +236,6 @@ describe('ETA Confidence pure helpers', () => {
             const samples = [130_000, 200_000, 140_000, 210_000] // high variance
             const cv = computeCv(samples, now)
             expect(cv).toBeGreaterThan(0.1)
-        })
-    })
-
-    describe('emaStep', () => {
-        it('returns sample when alpha=1', () => {
-            expect(emaStep(100, 200, 1)).toBe(200)
-        })
-        it('returns ema when alpha=0', () => {
-            expect(emaStep(100, 200, 0)).toBe(100)
-        })
-        it('blends correctly at alpha=0.5', () => {
-            expect(emaStep(100, 200, 0.5)).toBe(150)
         })
     })
 

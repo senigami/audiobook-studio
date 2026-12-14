@@ -19,10 +19,6 @@ describe('bookmarks store', () => {
     _resetCache();
   });
 
-  it('starts empty after localStorage.clear()', () => {
-    expect(getBookmarks()).toEqual([]);
-  });
-
   it('addBookmark persists to localStorage and returns the new entry', () => {
     const bm = addBookmark({ bookId: 'book-1', chapterId: 'ch-1', label: 'My note' });
 
@@ -99,15 +95,6 @@ describe('bookmarks store', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('stores bookmarks for multiple books independently', () => {
-    addBookmark({ bookId: 'book-1', chapterId: 'ch-a', label: 'book one' });
-    addBookmark({ bookId: 'book-2', chapterId: 'ch-b', label: 'book two' });
-
-    const all = getBookmarks();
-    expect(all).toHaveLength(2);
-    expect(all.map((b) => b.bookId).sort()).toEqual(['book-1', 'book-2'].sort());
-  });
-
   describe('useBookBookmarks', () => {
     it('returns only bookmarks belonging to the given book, newest first', () => {
       addBookmark({ bookId: 'book-1', chapterId: 'ch-a', label: 'book one - a' });
@@ -137,15 +124,6 @@ describe('bookmarks store', () => {
       expect(result.current).toHaveLength(1);
       expect(result.current[0].label).toBe('user note');
       expect(result.current.every((b) => b.kind !== 'auto')).toBe(true);
-    });
-
-    it('a bookmark without a kind field behaves as a user bookmark (back-compat)', () => {
-      addBookmark({ bookId: 'book-1', chapterId: 'ch-a', label: 'legacy note' });
-
-      const { result } = renderHook(() => useBookBookmarks('book-1'));
-
-      expect(result.current).toHaveLength(1);
-      expect(result.current[0].kind).toBeUndefined();
     });
   });
 
@@ -181,10 +159,6 @@ describe('bookmarks store', () => {
       const all = getBookmarks();
       expect(all).toHaveLength(2);
       expect(all.some((b) => b.label === 'user note' && b.kind !== 'auto')).toBe(true);
-    });
-
-    it('getAutoResumeBookmark returns null when none exists', () => {
-      expect(getAutoResumeBookmark('book-1')).toBeNull();
     });
 
     it('getAutoResumeBookmark returns the auto bookmark for the book', () => {

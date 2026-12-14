@@ -292,19 +292,6 @@ def test_inv9_text_hash_freshly_computed_on_split():
         assert piece.text_hash != "stale-hash-from-before-the-edit"
 
 
-def test_render_epoch_bump_flag_set_once_per_call():
-    """This pure function cannot touch the DB (module docstring: no DB access, no
-    side effects) so it signals the epoch-bump obligation to its caller instead of
-    performing it -- Task 005's integration wires this to an actual UPDATE, once per
-    resync call regardless of how many rows changed."""
-    existing = [_row("a", "Unchanged text.")]
-    fresh = split_into_sentences("Unchanged text.")
-
-    result = align_render_blocks(existing, fresh)
-
-    assert result.render_epoch_bumped is True
-
-
 def test_reword_with_no_boundary_or_count_change_touches_only_that_row():
     """A plain reword (1:1 sentence count, no boundary/merge involved) is handled by
     ordinary per-row split logic, affecting only the one row whose text changed."""

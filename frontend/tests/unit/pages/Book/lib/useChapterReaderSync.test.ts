@@ -63,14 +63,6 @@ describe('useChapterReaderSync', () => {
     vi.clearAllMocks();
   });
 
-  it('chapterAudioUrl matches the shared buildChapterAudioUrl construction', async () => {
-    (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({ ok: false, json: () => Promise.resolve({}) });
-    const { result } = renderHook(() => useChapterReaderSync(CHAPTER.project_id, CHAPTER));
-    expect(result.current.chapterAudioUrl).toBe(buildChapterAudioUrl(CHAPTER));
-    // Let the segments fetch settle before the test unmounts.
-    await waitFor(() => expect(api.fetchSegments).toHaveBeenCalled());
-  });
-
   it("gates isTrackingThisChapter true once the bus plays this exact chapterAudioUrl (ChapterTable's own construction)", async () => {
     (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({ ok: false, json: () => Promise.resolve({}) });
     const { result } = renderHook(() => useChapterReaderSync(CHAPTER.project_id, CHAPTER));

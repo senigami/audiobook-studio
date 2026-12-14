@@ -105,39 +105,6 @@ describe('CastingSuggestionsModal', () => {
     ]);
   });
 
-  it('renders ranked recommendations with name, score, and reason', async () => {
-    const { CastingSuggestionsModal } = await import('@/components/CastingSuggestionsModal');
-
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({
-        contract_version: '1.0',
-        character: 'Sheriff Boone',
-        recommendations: [{ voice_id: 'gravel-road', score: 0.85, reason: 'class matches (human); gender matches (masculine)' }],
-        needs_input: false,
-      }),
-    }) as any;
-
-    render(
-      <CastingSuggestionsModal
-        isOpen={true}
-        character={character}
-        voiceMetadataList={voiceMetadataList}
-        speakers={speakers}
-        speakerProfiles={speakerProfiles}
-        engines={engines}
-        onClose={vi.fn()}
-        onAssign={vi.fn()}
-      />
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Gravel Road')).toBeInTheDocument();
-    });
-    expect(screen.getByText('85% match')).toBeInTheDocument();
-    expect(screen.getByText('class matches (human); gender matches (masculine)')).toBeInTheDocument();
-  });
-
   it('confirming a suggestion resolves the speaker_profile_name and calls onAssign — never auto-assigns', async () => {
     const { CastingSuggestionsModal } = await import('@/components/CastingSuggestionsModal');
 

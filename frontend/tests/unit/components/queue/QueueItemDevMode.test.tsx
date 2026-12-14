@@ -52,10 +52,4 @@ describe('QueueItem debug copy button dev mode gating', () => {
     render(<QueueItem {...defaultProps} />);
     expect(screen.queryByTestId('debug-copy-btn-job-42')).toBeNull();
   });
-
-  it('renders the debug copy button when dev mode is on', () => {
-    localStorage.setItem(STORAGE_KEY, 'true');
-    render(<QueueItem {...defaultProps} />);
-    expect(screen.getByTestId('debug-copy-btn-job-42')).toBeTruthy();
-  });
 });

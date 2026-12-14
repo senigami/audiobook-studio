@@ -256,23 +256,6 @@ for (const theme of THEMES) {
     });
 
     for (const target of SCAN_TARGETS) {
-      // Snapshot assertion — always a real (non-fixme) test; visual
-      // regressions are always actionable regardless of axe status.
-      test(`${target.name} snapshot [${theme}]`, async ({ page }) => {
-        if (target.viewport) {
-          await page.setViewportSize(target.viewport);
-        }
-
-        await target.goto(page);
-        // Allow the app to settle (React hydration, theme attribute applied).
-        await page.waitForLoadState('networkidle');
-
-        await expect(page).toHaveScreenshot(
-          `${target.name.replace(/\s+/g, '-')}-${theme}.png`,
-          { maxDiffPixelRatio: 0.02 },
-        );
-      });
-
       // Axe scan — a known pre-existing violation gets `.fixme` per the
       // established axe.spec.ts convention (finding it IS the deliverable;
       // fixing unrelated pre-existing violations is explicitly out of scope

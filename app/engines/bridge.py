@@ -36,10 +36,6 @@ class VoiceBridge:
         """Signal the remote bridge to cancel a specific task."""
         return self.remote.cancel(task_id)
 
-    def build_voice_asset(self, request: dict[str, Any]) -> dict[str, Any]:
-        """Route voice-asset build request."""
-        raise NotImplementedError("build_voice_asset is not yet implemented via the TTS Server path.")
-
     def is_engine_enabled(self, engine_id: str) -> bool:
         """Check whether an engine is enabled in settings."""
         registry = self._registry_loader()
@@ -219,13 +215,6 @@ class VoiceBridge:
     def get_engine_requirements(self, engine_id: str) -> dict[str, Any]:
         """Return requirements.txt lines for an installed engine."""
         return self.remote.get_engine_requirements(engine_id)
-
-    def install_plugin(self) -> dict[str, Any]:
-        """Provide instructions for manual install."""
-        return {
-            "ok": False,
-            "message": "Automated plugin installation is not yet supported. Please place plugin folders in the 'tts_engines/' directory manually and click 'Refresh Plugins'.",
-        }
 
     def get_logs(self, engine_id: str) -> dict[str, Any]:
         """Fetch recent logs for an engine."""

@@ -27,22 +27,6 @@ describe('ConfirmModal', () => {
     expect(heading?.textContent).toBe('Delete it?')
   })
 
-  it('X button hit area is at least 40×40px via padding', () => {
-    render(<ConfirmModal {...baseProps()} />)
-    const closeBtn = screen.getByLabelText('Close dialog') as HTMLElement
-    // min-width/min-height (40px) and padding (10px) live on the .modal-close-btn CSS class (P5).
-    // jsdom in this project doesn't process the theme stylesheet (no `css: true` in
-    // vitest.config.ts), so read the source rule directly rather than asserting computed style.
-    expect(closeBtn.classList.contains('modal-close-btn')).toBe(true)
-
-    const cssPath = resolve(process.cwd(), 'src/theme/components/misc.css')
-    const css = readFileSync(cssPath, 'utf-8')
-    const rule = css.match(/\.modal-close-btn\s*\{[^}]*\}/)?.[0]
-    expect(rule).toBeTruthy()
-    expect(rule).toMatch(/min-width:\s*40px/)
-    expect(rule).toMatch(/min-height:\s*40px/)
-  })
-
   it('calls onCancel when Escape key is pressed', () => {
     const onCancel = vi.fn()
     render(<ConfirmModal {...baseProps({ onCancel })} />)

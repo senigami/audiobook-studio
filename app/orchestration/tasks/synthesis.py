@@ -20,6 +20,7 @@ import time
 import logging
 from typing import Any, Callable, Dict, List, Optional
 
+from app.orchestration.failure_message import failure_message
 from app.orchestration.scheduler.resources import ResourceClaim
 from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
 
@@ -329,7 +330,7 @@ class SynthesisTask(StudioTask):
 
         from app.db.models import Job  # noqa: PLC0415
         from tts_engines.tts_mixed.handler import handle_mixed_job, set_ctx as _set_mixed_ctx  # noqa: PLC0415
-        from app.studio_plugin_sdk import StudioPluginContext  # noqa: PLC0415
+        from studio_plugin_sdk import StudioPluginContext  # noqa: PLC0415
 
         # Construct and inject the engine-scoped ctx before dispatch so the
         # handler uses the dispatcher's context (enables mock injection in tests).
@@ -365,8 +366,10 @@ class SynthesisTask(StudioTask):
                 message=message,
             )
         except Exception as exc:
-            logger.exception("Mixed synthesis failed for task %s", self.task_id)
-            return TaskResult(status="failed", message=str(exc))
+            return TaskResult(
+                status="failed",
+                message=failure_message(exc, where=f"Mixed synthesis failed for task {self.task_id}"),
+            )
 
     def on_cancel(self) -> None:
         """Release task-level resources on cancellation."""

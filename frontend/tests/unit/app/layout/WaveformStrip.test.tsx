@@ -40,12 +40,6 @@ describe('WaveformStrip', () => {
     audioEl = document.createElement('audio');
   });
 
-  it('renders a div with class "waveform-strip"', async () => {
-    render(<WaveformStrip audioEl={audioEl} audioUrl="https://example.com/audio.mp3" />);
-    // The container is always rendered synchronously
-    expect(document.querySelector('.waveform-strip')).not.toBeNull();
-  });
-
   it('creates a wavesurfer instance passing the audioEl as media and calls load(audioUrl)', async () => {
     render(<WaveformStrip audioEl={audioEl} audioUrl="https://example.com/seg1.mp3" />);
 

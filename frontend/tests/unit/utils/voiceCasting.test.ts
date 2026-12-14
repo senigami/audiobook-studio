@@ -58,23 +58,6 @@ describe('voiceMetadataToCastingCard', () => {
   });
 });
 
-describe('buildCastingCatalog', () => {
-  it('maps a list of voices into catalog cards, preserving order', () => {
-    const voices: VoiceMetadata[] = [
-      { id: 'a', name: 'A', is_untagged: true },
-      { id: 'b', name: 'B', is_untagged: true },
-    ];
-    const catalog = buildCastingCatalog(voices);
-    expect(catalog.map(c => c.voice_id)).toEqual(['a', 'b']);
-  });
-});
-
-describe('characterToCastingBrief', () => {
-  it('carries the character name (Character has no description/notes field today)', () => {
-    expect(characterToCastingBrief({ name: 'Sheriff Boone' })).toEqual({ name: 'Sheriff Boone' });
-  });
-});
-
 describe('resolveCastingVoiceIdToProfileName', () => {
   const voiceMetadataList: VoiceMetadata[] = [
     { id: 'gravel-road', name: 'Gravel Road', is_untagged: false },

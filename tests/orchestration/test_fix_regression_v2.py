@@ -1,7 +1,5 @@
-import pytest
 import time
 from fastapi.testclient import TestClient
-from pathlib import Path
 from app.api.web import app
 from app.db import create_project, create_chapter, update_chapter
 from app.db.state import put_job, Job, get_jobs
@@ -29,35 +27,6 @@ def test_stream_chapter_with_suffixed_filename(tmp_path):
     assert response.status_code == 200
     assert response.text == "dummy audio data"
 
-def test_startup_recovery_clears_stuck_states():
-    # Mock some jobs in various states
-    put_job(Job(id="stuck-preparing", status="preparing", created_at=time.time(), engine="xtts", chapter_file="c1.txt"))
-    put_job(Job(id="stuck-finalizing", status="finalizing", created_at=time.time(), engine="xtts", chapter_file="c2.txt"))
-    put_job(Job(id="safe-done", status="done", created_at=time.time(), engine="xtts", chapter_file="c3.txt"))
-
-    # Trigger the startup event logic (which we updated in app.api.web)
-    # Since we can't easily trigger the real 'startup' event in a test without side effects,
-    # we can call the logic directly or rely on the fact that app instances in TestClient
-    # might trigger it if not careful. 
-    # Actually, let's just import and run the recovery logic block.
-
-    from app.db.state import delete_jobs
-
-    # Re-verify initial state
-    jobs = get_jobs()
-    assert "stuck-preparing" in jobs
-    assert "stuck-finalizing" in jobs
-
-    # Run the logic that was added to startup_event
-    to_del = [jid for jid, j in jobs.items() if j.status in ("queued", "running", "preparing", "finalizing")]
-    if to_del:
-        delete_jobs(to_del)
-
-    # Verify they are gone
-    remaining = get_jobs()
-    assert "stuck-preparing" not in remaining
-    assert "stuck-finalizing" not in remaining
-    assert "safe-done" in remaining
 
 def test_startup_step2b_clears_terminal_jobs_from_snapshot():
     """_clear_terminal_jobs_from_snapshot() removes done/failed/cancelled jobs from
@@ -68,7 +37,6 @@ def test_startup_step2b_clears_terminal_jobs_from_snapshot():
     R2: mocks only the filesystem/network boundary (none needed here — state store is
     the unit under test alongside the helper).
     """
-    import time
     from app.db.state import put_job, Job, get_jobs
     from app.api.web import _clear_terminal_jobs_from_snapshot
 
@@ -136,7 +104,7 @@ def test_audiobook_listing_finds_png_cover():
     assert book["cover_url"] == f"/projects/{pid}/m4b/test_book.png"
 
 def test_state_pruning():
-    from app.db.state import put_job, Job, get_jobs, prune_completed_jobs
+    from app.db.state import prune_completed_jobs
     import time
 
     # Add 60 done jobs

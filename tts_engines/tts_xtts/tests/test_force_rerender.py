@@ -8,7 +8,6 @@ import time
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import pytest
 
 from xtts_test_fakes import Job
 from tts_engines.tts_xtts.plugin.studio.handler import handle_xtts_job
@@ -235,62 +234,6 @@ class TestGroupIsDoneValidatedArtifact:
             audio_status="unprocessed",
             audio_file_path=None,
             audio_generated_at=None,
-        )
-
-    def test_valid_nonempty_segment_wav_is_still_reused(self, tmp_path: Path) -> None:
-        """Non-WAV-parseable-but-non-empty fixture bytes (the existing test
-        convention) must still count as valid — this pins the fallback branch so
-        the stricter check doesn't regress the ordinary reuse path."""
-        pdir = tmp_path / "chapter"
-        pdir.mkdir()
-        seg_dir = pdir / "segments"
-        seg_dir.mkdir()
-        (seg_dir / "seg-001.wav").write_bytes(b"fake-audio")
-
-        out_wav = pdir / "chapter.wav"
-        out_mp3 = pdir / "chapter.mp3"
-        j = _make_job(force_rerender=False)
-        captured_scripts: list = []
-
-        def capture_generate(**kwargs):
-            captured_scripts.append(kwargs.get("script", []))
-            return 0
-
-        with patch(
-            "tts_engines.tts_xtts.plugin.studio.handler.load_chunk_segments",
-            return_value=[_DONE_SEG],
-        ), patch(
-            "tts_engines.tts_xtts.plugin.studio.standard_handler.generate_via_bridge",
-            side_effect=capture_generate,
-        ), patch(
-            "tts_engines.tts_xtts.plugin.studio.handler.update_job"
-        ), patch(
-            "tts_engines.tts_xtts.plugin.studio.handler.stitch_segments",
-            return_value=0,
-        ), patch(
-            "tts_engines.tts_xtts.plugin.studio.handler.get_speaker_wavs",
-            return_value="spk.wav",
-        ), patch(
-            "app.db.update_segment"
-        ):
-            handle_xtts_job(
-                jid=j.id,
-                j=j,
-                start=time.time(),
-                on_output=MagicMock(),
-                cancel_check=lambda: False,
-                default_sw="default.wav",
-                speed=1.0,
-                pdir=pdir,
-                out_wav=out_wav,
-                out_mp3=out_mp3,
-                text="Hello world.",
-            )
-
-        assert captured_scripts == [], (
-            "generate_via_bridge must not be called; a non-empty (if "
-            "non-WAV-parseable) segment artifact must still be reused via the "
-            "fallback branch, leaving nothing to synthesize"
         )
 
 

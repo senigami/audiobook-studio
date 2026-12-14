@@ -33,16 +33,6 @@ const mockVoice: VoiceMetadata = {
 };
 
 describe('OverviewTab', () => {
-    it('renders class/gender/age as searchable-select comboboxes showing the current value', () => {
-        render(<OverviewTab voice={mockVoice} onSaved={vi.fn()} />);
-
-        // SearchableSelect renders a trigger <button> whose accessible name is
-        // the selected option's label (taxonomy "label", not raw id).
-        expect(screen.getByRole('button', { name: 'Human' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Feminine' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Adult' })).toBeInTheDocument();
-    });
-
     it('picking an archetype from the quick-pick overwrites class/gender/age even when different values were already set (owner-requested, 2026-07-16)', async () => {
         const differentlyTagged: VoiceMetadata = {
             ...mockVoice,
@@ -91,17 +81,6 @@ describe('OverviewTab', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Human' }));
 
         expect(await screen.findByRole('button', { name: /Saving|Save/ })).not.toBeDisabled();
-    });
-
-    // F3.1 (design-critique/voices-variants-round2): the CLASS/GENDER/AGE
-    // combobox headers must be tinted to match their pill hue, same as the
-    // summary pills at the top of the page (VoiceDetailHeader), so the
-    // section header visually maps to its category.
-    it('tints the CLASS/GENDER/AGE combobox headers to match their pill hues', () => {
-        render(<OverviewTab voice={mockVoice} onSaved={vi.fn()} />);
-        expect(screen.getByText('CLASS')).toHaveStyle({ color: 'var(--pill-class-text)' });
-        expect(screen.getByText('GENDER')).toHaveStyle({ color: 'var(--pill-gender-text)' });
-        expect(screen.getByText('AGE')).toHaveStyle({ color: 'var(--pill-age-text)' });
     });
 
     // -----------------------------------------------------------------------

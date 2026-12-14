@@ -13,8 +13,8 @@ The TTS API is disabled by default. To enable it:
 
 ### OpenAPI Documentation
 Studio generates interactive documentation for the API:
-- **Swagger UI**: [http://localhost:8000/api/v1/tts/docs](http://localhost:8000/api/v1/tts/docs)
-- **OpenAPI JSON**: [http://localhost:8000/api/v1/tts/openapi](http://localhost:8000/api/v1/tts/openapi)
+- **Swagger UI**: [http://localhost:8123/api/v1/tts/docs](http://localhost:8123/api/v1/tts/docs)
+- **OpenAPI JSON**: [http://localhost:8123/api/v1/tts/openapi](http://localhost:8123/api/v1/tts/openapi)
 
 ---
 
@@ -32,7 +32,7 @@ By default, the API only accepts requests from the loopback address (`127.0.0.1`
 
 To allow other devices on your network to use the gateway:
 1. Enable **Allow LAN Binding** in Settings.
-2. Ensure your firewall allows traffic on the Studio port (default 8000).
+2. Ensure your firewall allows traffic on the Studio port (default 8123).
 
 ### Rate Limiting
 The API includes a basic sliding-window rate limiter (default: 30 requests per minute) to prevent resource flooding. This can be adjusted in Settings.
@@ -45,7 +45,7 @@ The API includes a basic sliding-window rate limiter (default: 30 requests per m
 List all installed and verified TTS engines available for use.
 
 ```bash
-curl http://localhost:8000/api/v1/tts/engines \
+curl http://localhost:8123/api/v1/tts/engines \
   -H "Authorization: Bearer your-api-key"
 ```
 
@@ -56,7 +56,7 @@ Submit text for synthesis.
 
 #### Example (Inline)
 ```bash
-curl -X POST http://localhost:8000/api/v1/tts/synthesize \
+curl -X POST http://localhost:8123/api/v1/tts/synthesize \
   -H "Authorization: Bearer your-api-key" \
   -H "Content-Type: application/json" \
   -d '{
@@ -73,7 +73,7 @@ For long text, you will receive a `job_id`. Poll the status until it is `complet
 import requests
 import time
 
-API_URL = "http://localhost:8000/api/v1/tts"
+API_URL = "http://localhost:8123/api/v1/tts"
 HEADERS = {"Authorization": "Bearer your-api-key"}
 
 # 1. Submit

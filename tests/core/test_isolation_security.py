@@ -89,7 +89,7 @@ def test_import_legacy_data_is_safe(client):
     not just a no-crash smoke test on an empty directory.
     """
     import json
-    from app.core.config import BASE_DIR
+    from app.db.state_helpers import get_state_file
     from app.db.core import get_connection
     from app.db.projects import list_projects
 
@@ -101,7 +101,7 @@ def test_import_legacy_data_is_safe(client):
         conn.execute("DELETE FROM projects")
         conn.commit()
 
-    state_file = BASE_DIR / "state.json"
+    state_file = get_state_file()
     state_file.write_text(json.dumps({
         "jobs": {
             "legacy-job-1": {
