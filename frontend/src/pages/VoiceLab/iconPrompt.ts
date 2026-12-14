@@ -32,6 +32,11 @@ const STYLE_SUFFIX = 'No text, borders, logos, or decorative background elements
 /** Shown when there is no voice at all, for the user to fill in. */
 export const CHARACTER_PLACEHOLDER = '[CHARACTER_DESCRIPTION]';
 
+/** Drop trailing sentence punctuation so the template's own period is never doubled. */
+function bare(text: string): string {
+    return text.trim().replace(/[.!?]+$/, '');
+}
+
 function withCharacter(character: string): string {
     return `${STYLE_PROMPT}\n\nCharacter: ${character}\n\n${STYLE_SUFFIX}`;
 }
@@ -68,7 +73,7 @@ export function buildIconPrompt(meta: VoiceMetadata | null | undefined): string 
     if (meta.tags && meta.tags.length > 0) keywords.push(...meta.tags);
 
     const keywordStr = keywords.length > 0 ? `voice character: ${keywords.join(', ')}` : '';
-    const descStr = meta.description?.trim() ? `described as: ${meta.description.trim()}` : '';
+    const descStr = meta.description?.trim() ? `described as: ${bare(meta.description)}` : '';
     const tail = [keywordStr, descStr].filter(Boolean).join('; ');
     const tailSentence = tail ? ` Additional detail: ${tail}.` : '';
 
@@ -88,7 +93,7 @@ export function buildIconPrompt(meta: VoiceMetadata | null | undefined): string 
             tones: archetype.dominant_tones,
             timbres: archetype.dominant_timbres,
         });
-        const extras = [subject, ...details].filter(Boolean).join('; ');
+        const extras = [subject, ...details].filter(Boolean).map(bare).join('; ');
         const extraSentence = extras ? ` Also: ${extras}.` : '';
         return withCharacter(`${archetype.appearance_description}${extraSentence}${tailSentence}`);
     }

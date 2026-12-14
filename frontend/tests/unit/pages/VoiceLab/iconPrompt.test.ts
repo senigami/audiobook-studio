@@ -17,6 +17,19 @@ import type { VoiceMetadata } from '@/types';
 const STYLE_OPENING = 'Create a square avatar portrait in a sophisticated, semi-realistic, faceted vector illustration style.';
 const STYLE_SUFFIX = 'No text, borders, logos, or decorative background elements.';
 
+/** The owner's style prompt (design-docs/plans/reference/site_redesign_rollout/11_voice_portrait_asset_prompt.md). */
+const STYLE_PROMPT_TEXT = `Create a square avatar portrait in a sophisticated, semi-realistic, faceted vector illustration style. Combine realistic anatomical proportions with stylized geometric planes of color that follow the natural contours of the face. Render facial features using layered, clearly defined tonal shapes, angular shadows, and selective soft blending rather than heavy outlines or photorealistic textures.
+
+Use smooth, matte surfaces with minimal texture, refined facial details, and sculpted hair rendered in flowing sections with selective individual strands. Maintain a muted, sophisticated color palette with warm highlights, rich shadows, and controlled contrast. Illuminate the subject with soft, directional studio lighting from the upper left.
+
+Position the character directly facing the viewer at eye level in a centered, symmetrical head-and-shoulders composition. Leave a small amount of space above the head, with the shoulders extending beyond the lower side edges of the frame. Use a neutral charcoal-gray background with a subtle gradient and gentle vignette.
+
+The finished illustration should resemble polished editorial vector portraiture, balancing anatomical realism with deliberate geometric stylization. Avoid photorealism, excessive surface texture, painterly brushstrokes, heavy outlines, exaggerated cartoon proportions, and 3D-rendered appearances.
+
+Character: [CHARACTER_DESCRIPTION]
+
+No text, borders, logos, or decorative background elements.`;
+
 /** The text on the prompt's Character line. */
 function characterLine(prompt: string): string {
     const match = prompt.match(/\nCharacter: (.*)\n/);
@@ -76,6 +89,20 @@ describe('buildIconPrompt — fallbacks', () => {
         const line = characterLine(buildIconPrompt(fullMeta));
         expect(line).toContain('Warm literary narrator.');
         expect(line).toContain('british-rp');
+        expect(line).not.toMatch(/\.\./);
+    });
+
+    it('never doubles a period on the archetype path', () => {
+        const prompt = buildIconPrompt({
+            id: 'w2', name: 'Story Voice', description: 'Kind.',
+            attributes: { class: 'human', gender: 'feminine', age: 'adult', tone: ['warm', 'friendly'], pace: 'measured' },
+            is_untagged: false,
+        });
+        expect(characterLine(prompt)).not.toMatch(/\.\./);
+    });
+
+    it('is the owner style prompt word for word', () => {
+        expect(buildIconPrompt(null)).toBe(STYLE_PROMPT_TEXT);
     });
 });
 

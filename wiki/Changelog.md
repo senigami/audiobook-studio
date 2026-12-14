@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Voice Lab icon prompt uses the new avatar style
 
-- **Copy icon prompt:** the copied text is now the same style prompt used for the new avatar art (faceted vector portrait, charcoal background, studio light from the upper left), with the voice's description on its `Character:` line. An untagged voice gets its name there, and the line is left as `[CHARACTER_DESCRIPTION]` to fill in when there is nothing to describe.
+- **Copy icon prompt:** the copied text is now the same style prompt used for the new avatar art (faceted vector portrait, charcoal background, studio light from the upper left), with the voice's description on its `Character:` line. An untagged voice gets its name there, and the line reads `[CHARACTER_DESCRIPTION]` to fill in when the prompt is built with no voice.
 
 ## [Fixed] - 2026-12-09
 
