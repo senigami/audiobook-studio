@@ -1,0 +1,220 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="3031" viewBox="0 0 960 3031" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<rect x="0" y="0" width="960" height="3031" fill="#ffffff" />
+<text x="24" y="40" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a">Wave 4: ship (Stage 6)</text>
+<text x="24" y="62" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#475569">classifier: release-ship  ·  6 groups, 27 steps</text>
+<rect x="24" y="80" width="912" height="121" rx="8" ry="8" fill="#fff7ed" stroke="#fdba74" stroke-width="1.5" />
+<text x="38" y="102" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#9a3412">Group 1  kind=human (owner step)  depth=script</text>
+<rect x="38" y="112" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#fed7aa" stroke-width="1" />
+<text x="48" y="135" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">approve-pinokio</text>
+<rect x="854" y="121" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="134" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="152" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Owner: approve creating the public Pinokio wrapper repo (PK3: name, org, contents) before anything is pushed</text>
+<text x="48" y="168" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: owner quote approving it</text>
+<line x1="480" y1="201" x2="480" y2="210" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 210 L 485 210 L 480 217 Z" fill="#64748b" />
+<rect x="250" y="217" width="460" height="26" rx="13" ry="13" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.2" />
+<text x="480" y="234" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#1e293b" text-anchor="middle">checkpoint: proofs run</text>
+<line x1="480" y1="243" x2="480" y2="252" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 252 L 485 252 L 480 259 Z" fill="#64748b" />
+<rect x="24" y="259" width="912" height="1390" rx="8" ry="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+<text x="38" y="281" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1e293b">Group 2  kind=workers  depth=script</text>
+<rect x="38" y="291" width="884" height="90" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="314" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">s343</text>
+<rect x="860" y="300" width="52" height="18" rx="4" ry="4" fill="#dbeafe" />
+<text x="886" y="313" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#1e40af" text-anchor="middle">run</text>
+<text x="48" y="331" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">#343: new demo bundle for 2.0 with clearly licensed voices and the Studio Narrator voice file</text>
+<text x="48" y="347" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: #343 closed as completed</text>
+<text x="48" y="362" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#64748b">check: gh issue view 343 --json state,stateReason -q '.state+.stateReason' | grep -q...</text>
+<rect x="38" y="389" width="884" height="91" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="412" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">licence-leftovers</text>
+<rect x="854" y="398" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="411" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="429" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">#342 leftovers (tracked in their own issue): cover-art and library-cover provenance in THIRD_PARTY_NOTICES.md, voice-licence</text>
+<text x="48" y="445" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">caveats, CI credit-check snippet wired</text>
+<text x="48" y="461" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: each leftover merged into studio-2.0</text>
+<rect x="38" y="488" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="511" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">about-link</text>
+<rect x="854" y="497" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="510" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="528" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Switch the About-card logo link to the audiobook-studio page once the press page is live</text>
+<text x="48" y="544" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: the link is updated or the owner says to keep it</text>
+<rect x="38" y="571" width="884" height="90" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="594" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">docs</text>
+<rect x="860" y="580" width="52" height="18" rx="4" ry="4" fill="#dbeafe" />
+<text x="886" y="593" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#1e40af" text-anchor="middle">run</text>
+<text x="48" y="611" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">#201 wiki changelog and #197 plan-doc accuracy fixes</text>
+<text x="48" y="627" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: #201 and #197 closed as completed</text>
+<text x="48" y="642" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#64748b">check: gh issue view 201 --json state,stateReason -q '.state+.stateReason' | grep -q...</text>
+<rect x="38" y="669" width="884" height="91" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="692" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">docs-190</text>
+<rect x="854" y="678" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="691" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="709" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Doc 13 corrections, user-doc gaps 1 to 5, #190 docs items (20-B1 and its folders, doc 21 Part 2 consolidation ledger, Voices wiki</text>
+<text x="48" y="725" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">overclaim, COMPLETED_WORK audit), run 06 task 008 wiki text, refresh the 12 stale wiki screenshots</text>
+<text x="48" y="741" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: each merged</text>
+<rect x="38" y="768" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="791" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">6a</text>
+<rect x="854" y="777" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="790" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="808" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">6a: plugin-author docs and the Phase 13 docs audit, with the Phase 13 plan checklist complete</text>
+<text x="48" y="824" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: both merged and the Phase 13 checklist shows complete</text>
+<rect x="38" y="851" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="874" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">sp9</text>
+<rect x="854" y="860" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="873" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="891" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">SP9 spec conformance (gates the tag)</text>
+<text x="48" y="907" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: every spec checked against code with drift fixed in the same change</text>
+<rect x="38" y="934" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="957" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">demo-revamp</text>
+<rect x="854" y="943" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="956" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="974" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">6b: live demo revamp (doc 14)</text>
+<text x="48" y="990" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: merged into studio-2.0</text>
+<rect x="38" y="1017" width="884" height="90" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1040" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">pinokio</text>
+<rect x="860" y="1026" width="52" height="18" rx="4" ry="4" fill="#dbeafe" />
+<text x="886" y="1039" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#1e40af" text-anchor="middle">run</text>
+<text x="48" y="1057" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">#323: Pinokio PK1 to PK10 (PK3 publish wrapper, PK8 smoke test on macOS and Windows)</text>
+<text x="48" y="1073" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: #323 closed as completed with smoke results for both platforms</text>
+<text x="48" y="1088" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#64748b">check: gh issue view 323 --json state,stateReason -q '.state+.stateReason' | grep -q...</text>
+<rect x="38" y="1115" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1138" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">coqui-tos</text>
+<rect x="854" y="1124" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="1137" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="1155" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">The silent COQUI_TOS_AGREED follow-up (REMAINING_TASKS.md)</text>
+<text x="48" y="1171" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: merged or closed with the reason</text>
+<rect x="38" y="1198" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1221" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">install-matrix</text>
+<rect x="854" y="1207" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="1220" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="1238" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Install validation on macOS, Windows and Linux</text>
+<text x="48" y="1254" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: each platform result recorded</text>
+<rect x="38" y="1281" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1304" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">promo</text>
+<rect x="854" y="1290" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="1303" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="1321" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Promo assets and the v1.html screenshot refresh</text>
+<text x="48" y="1337" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: assets committed</text>
+<rect x="38" y="1364" width="884" height="90" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1387" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">r6t10</text>
+<rect x="860" y="1373" width="52" height="18" rx="4" ry="4" fill="#dbeafe" />
+<text x="886" y="1386" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#1e40af" text-anchor="middle">run</text>
+<text x="48" y="1404" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">R6-T10 dead-code retirement, finishing #194, #205 and #325</text>
+<text x="48" y="1420" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: #194, #205, #325 closed as completed</text>
+<text x="48" y="1435" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#64748b">check: gh issue view 194 --json state,stateReason -q '.state+.stateReason' | grep -q...</text>
+<rect x="38" y="1462" width="884" height="90" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1485" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">deps</text>
+<rect x="860" y="1471" width="52" height="18" rx="4" ry="4" fill="#dbeafe" />
+<text x="886" y="1484" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#1e40af" text-anchor="middle">run</text>
+<text x="48" y="1502" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">#379: clear the open frontend Dependabot alerts (3 critical, react-router high) and get npm audit clean</text>
+<text x="48" y="1518" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: #379 closed as completed</text>
+<text x="48" y="1533" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#64748b">check: gh issue view 379 --json state,stateReason -q '.state+.stateReason' | grep -q...</text>
+<rect x="38" y="1560" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1583" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">pretag</text>
+<rect x="854" y="1569" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="1582" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="1600" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">6e pre-tag: run sync:showcase-tokens and build:demo and commit the output</text>
+<text x="48" y="1616" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: the commit is on studio-2.0</text>
+<line x1="480" y1="1649" x2="480" y2="1658" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 1658 L 485 1658 L 480 1665 Z" fill="#64748b" />
+<rect x="250" y="1665" width="460" height="26" rx="13" ry="13" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.2" />
+<text x="480" y="1682" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#1e293b" text-anchor="middle">checkpoint: proofs run</text>
+<line x1="480" y1="1691" x2="480" y2="1700" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 1700 L 485 1700 L 480 1707 Z" fill="#64748b" />
+<rect x="24" y="1707" width="912" height="121" rx="8" ry="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+<text x="38" y="1729" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1e293b">Group 3  kind=workers  depth=adversarial</text>
+<rect x="38" y="1739" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1762" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">content-review</text>
+<rect x="854" y="1748" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="1761" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="1779" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Have a non-writer review the demo bundle, the voice licence text, the demo revamp, promo assets and docs for accuracy and licensing</text>
+<text x="48" y="1795" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: a different agent recorded verify pass</text>
+<line x1="480" y1="1828" x2="480" y2="1837" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 1837 L 485 1837 L 480 1844 Z" fill="#64748b" />
+<rect x="250" y="1844" width="460" height="26" rx="13" ry="13" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.2" />
+<text x="480" y="1861" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#92400e" text-anchor="middle">checkpoint: adversarial review by a non-writer</text>
+<line x1="480" y1="1870" x2="480" y2="1879" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 1879 L 485 1879 L 480 1886 Z" fill="#64748b" />
+<rect x="24" y="1886" width="912" height="121" rx="8" ry="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+<text x="38" y="1908" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1e293b">Group 4  kind=workers  depth=adversarial</text>
+<rect x="38" y="1918" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="1941" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">readiness</text>
+<rect x="854" y="1927" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="1940" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="1958" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Have a non-writer check every gate in epic #190 and doc 08 Stage 6 against the code and board; post-2.0 items labelled and excluded</text>
+<text x="48" y="1974" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: a different agent recorded verify pass</text>
+<line x1="480" y1="2007" x2="480" y2="2016" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 2016 L 485 2016 L 480 2023 Z" fill="#64748b" />
+<rect x="250" y="2023" width="460" height="26" rx="13" ry="13" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.2" />
+<text x="480" y="2040" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#92400e" text-anchor="middle">checkpoint: adversarial review by a non-writer</text>
+<line x1="480" y1="2049" x2="480" y2="2058" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 2058 L 485 2058 L 480 2065 Z" fill="#64748b" />
+<rect x="24" y="2065" width="912" height="386" rx="8" ry="8" fill="#fff7ed" stroke="#fdba74" stroke-width="1.5" />
+<text x="38" y="2087" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#9a3412">Group 5  kind=human (owner step)  depth=script</text>
+<rect x="38" y="2097" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#fed7aa" stroke-width="1" />
+<text x="48" y="2120" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">counsel</text>
+<rect x="854" y="2106" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="2119" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="2137" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Owner: counsel glance at LICENSE.txt, NOTICE.txt, TRADEMARKS.md and the Studio Voice Licence</text>
+<text x="48" y="2153" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: owner quote</text>
+<rect x="38" y="2180" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#fed7aa" stroke-width="1" />
+<text x="48" y="2203" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">listen</text>
+<rect x="854" y="2189" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="2202" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="2220" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Owner: listen to the Studio Narrator voice and the demo bundle</text>
+<text x="48" y="2236" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: owner quote approving the audio</text>
+<rect x="38" y="2263" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#fed7aa" stroke-width="1" />
+<text x="48" y="2286" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">s195</text>
+<rect x="854" y="2272" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="2285" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="2303" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Owner: #195 visual and live verification of the release build</text>
+<text x="48" y="2319" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: owner quote passing it</text>
+<rect x="38" y="2346" width="884" height="91" rx="6" ry="6" fill="#ffffff" stroke="#fed7aa" stroke-width="1" />
+<text x="48" y="2369" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">release-go</text>
+<rect x="854" y="2355" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="2368" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="2386" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Owner: approve the release notes (run 06 task 011), install matrix, stripping the planning scaffolding, merging #99 into main, tag</text>
+<text x="48" y="2402" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">v2.0.0 and the press-site sync</text>
+<text x="48" y="2418" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: owner quote approving the release</text>
+<line x1="480" y1="2451" x2="480" y2="2460" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 2460 L 485 2460 L 480 2467 Z" fill="#64748b" />
+<rect x="250" y="2467" width="460" height="26" rx="13" ry="13" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.2" />
+<text x="480" y="2484" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#1e293b" text-anchor="middle">checkpoint: proofs run</text>
+<line x1="480" y1="2493" x2="480" y2="2502" stroke="#64748b" stroke-width="1.5" />
+<path d="M 475 2502 L 485 2502 L 480 2509 Z" fill="#64748b" />
+<rect x="24" y="2509" width="912" height="498" rx="8" ry="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+<text x="38" y="2531" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1e293b">Group 6  kind=workers  depth=script</text>
+<rect x="38" y="2541" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="2564" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">strip-scaffold</text>
+<rect x="854" y="2550" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="2563" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="2581" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Strip planning scaffolding from the merge branch</text>
+<text x="48" y="2597" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: the scaffolding is gone from the merge branch</text>
+<rect x="38" y="2624" width="884" height="90" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="2647" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">merge-99</text>
+<rect x="860" y="2633" width="52" height="18" rx="4" ry="4" fill="#dbeafe" />
+<text x="886" y="2646" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#1e40af" text-anchor="middle">run</text>
+<text x="48" y="2664" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Merge #99 into main</text>
+<text x="48" y="2680" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: #99 merged</text>
+<text x="48" y="2695" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#64748b">check: gh pr view 99 --json state -q .state | grep -qx MERGED</text>
+<rect x="38" y="2722" width="884" height="90" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="2745" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">tag</text>
+<rect x="860" y="2731" width="52" height="18" rx="4" ry="4" fill="#dbeafe" />
+<text x="886" y="2744" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#1e40af" text-anchor="middle">run</text>
+<text x="48" y="2762" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Add the dated CHANGELOG.md entry on main, then tag v2.0.0 on main's merge commit</text>
+<text x="48" y="2778" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: the tag exists, points at origin/main, and CHANGELOG.md has a dated 2.0.0 entry</text>
+<text x="48" y="2793" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#64748b">check: git fetch -q --tags origin main &amp;&amp; test "$(git rev-list -n1 v2.0.0)" = "$(git...</text>
+<rect x="38" y="2820" width="884" height="75" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="2843" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">press-sync</text>
+<rect x="854" y="2829" width="58" height="18" rx="4" ry="4" fill="#f1f5f9" />
+<text x="883" y="2842" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">attest</text>
+<text x="48" y="2860" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Ask the press-site session to re-sync docs/demo</text>
+<text x="48" y="2876" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: the press session confirms the sync commit</text>
+<rect x="38" y="2903" width="884" height="90" rx="6" ry="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+<text x="48" y="2926" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a">close-epics</text>
+<rect x="860" y="2912" width="52" height="18" rx="4" ry="4" fill="#dbeafe" />
+<text x="886" y="2925" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#1e40af" text-anchor="middle">run</text>
+<text x="48" y="2943" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#1e293b">Close #190, #195 and #79 as completed and move their cards to Done</text>
+<text x="48" y="2959" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#334155">done when: #190, #195, #79 closed as completed</text>
+<text x="48" y="2974" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#64748b">check: gh issue view 190 --json state,stateReason -q '.state+.stateReason' | grep -q...</text>
+</svg>

@@ -7,6 +7,16 @@ post-release is in [FUTURE_WORK.md](FUTURE_WORK.md).
 
 ---
 
+## Release 2.0 work (December 2026)
+
+From the 2026-12-09 audit and release plan (`active/final_release/RELEASE_PLAN.md`):
+
+- **Stack #371 (2026-12-09):** install and launch off Apple Silicon (#355, PR #363), Cast tool chapter switch (#356, PR #364), test pruning (#192, PRs #361 and #362), API Origin and Host checks (#354, PR #367), assembly cancel and path safety (#358, PR #370), data safety: layout migration, backups, restore (#357, PR #369).
+- **Stack #373 (2026-12-09):** parallel-render cap back to automatic (#320, PR #349), error details kept free of engine text and paths (#278, PR #350), public demo is the tour only (#346, PR #347).
+- **Legacy removal (PR #374, 2026-12-10):** code flagged by the December audit; #194, #205, #325 stay open for their deferred parts.
+- **Licence (PR #376, 2026-12-14):** 2.0 line under Apache-2.0 with the Bright Oddity Press credit (#342); leftovers in #378.
+- **Housekeeping (2026-12-14):** orchestration reports untracked (#269, PR #377); Voice Lab's copied icon prompt uses the current avatar style prompt (#353, PR #380); transformers alerts accepted as tolerable risk (#243).
+
 ## Progress / ETA engine
 
 - **W-MIX — Mixed-engine model-load progress/ETA fix.** Per-active-engine marker resolution,
