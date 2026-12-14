@@ -180,7 +180,7 @@ observation is missing.
 ## Test-suite hygiene
 
 - [ ] **Finish the 2026-07-10 low-value test pruning.** A December pass landed (#361 frontend, #362
-      backend, in stack #371, 2026-12-09); #192 stays open for what is left (cluster K). The notes
+      backend, 2026-12-09); #192 stays open for what is left (cluster K). The notes
       below are from before that pass. The audit landed
       (`active/final_release/audits/`) and most of its execution branches merged, but three never did:
       Voices/VoiceLab (`751e6bd4`), backend DB (`7753b3fd`), and misc frontend pages (`f3493c36`), all

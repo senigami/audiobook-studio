@@ -12,7 +12,7 @@ failure = "reopen-failed"
 
 [[group.item]]
 id = "wave1-abef"
-text = "Record Wave 1 A, B, E, F as landed (PRs #363, #364, #367, #369, #370, #347, #349, #350)"
+text = "Record Wave 0 PRs #347, #349, #350 and Wave 1 A, B, E, F PRs #363, #364, #367, #369, #370 as landed (A except #382)"
 done_when = "all eight merged"
 proof = "run"
 check = "gh pr view 363 --json state -q .state | grep -qx MERGED && gh pr view 364 --json state -q .state | grep -qx MERGED && gh pr view 367 --json state -q .state | grep -qx MERGED && gh pr view 369 --json state -q .state | grep -qx MERGED && gh pr view 370 --json state -q .state | grep -qx MERGED && gh pr view 347 --json state -q .state | grep -qx MERGED && gh pr view 349 --json state -q .state | grep -qx MERGED && gh pr view 350 --json state -q .state | grep -qx MERGED"
@@ -66,6 +66,14 @@ check_once = true
 id = "post-2-0"
 text = "Label every after-2.0 issue (#20, #115, #188, #191, #198, #253, #307, #308, #375, PR #122) so readiness checks skip them"
 done_when = "each carries the post-2.0 marker"
+
+[[group.item]]
+id = "lan-gate"
+text = "Land #382: the LAN restriction covers every mutating route (cluster A leftover, owner decision 2026-12-09)"
+done_when = "#382 closed as completed"
+proof = "run"
+check = "gh issue view 382 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED"
+check_once = true
 
 [[group.item]]
 id = "plan-tracked"

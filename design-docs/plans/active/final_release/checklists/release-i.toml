@@ -40,7 +40,7 @@ done_when = "confirmed open with file:line, or recorded as fixed with the commit
 
 [[group.item]]
 id = "p1-5"
-text = "Re-check frontend P1-5: the public tour links to the unowned audiobook-factory GitHub org (platform.tsx:58,74,89) and the :240 and :388 placeholders; repoint per the owner's registry answer"
+text = "Re-check frontend P1-5: repoint the public tour's plugin links and its two placeholders per the owner's registry answer"
 done_when = "confirmed open with file:line, or recorded as fixed with the commit"
 
 [[group.item]]
