@@ -111,6 +111,29 @@ def load_recoverable_task_contexts() -> list[TaskContext]:
     return contexts
 
 
+def derive_output_path(context: TaskContext) -> str:
+    """Chapter WAV path for a recovered row, which stores none.
+
+    Mirrors the name the enqueue route gives a chapter render (``chapter.wav``,
+    ``chapter_<n>.wav`` for a split part). Empty when the row has no chapter or
+    project to derive it from, so validation still fails plainly.
+    """
+    from pathlib import Path  # noqa: PLC0415
+
+    payload = context.payload or {}
+    project_id = context.project_id or payload.get("project_id")
+    if not context.chapter_id or not project_id:
+        return ""
+    from app.core.config import get_chapter_dir  # noqa: PLC0415
+
+    try:
+        split_part = int(payload.get("split_part") or 0)
+    except (TypeError, ValueError):
+        split_part = 0
+    name = "chapter.wav" if split_part == 0 else f"chapter_{split_part}.wav"
+    return str(Path(get_chapter_dir(project_id, context.chapter_id)) / name)
+
+
 def write_queue_failure(job_id: str, message: str) -> None:
     """Record a terminal failure on a queue row that has no live job object."""
     from app.db.queue import update_queue_item  # noqa: PLC0415

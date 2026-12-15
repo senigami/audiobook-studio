@@ -25,7 +25,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional
 
 from app.engines.bridge import create_voice_bridge
@@ -34,8 +34,8 @@ from app.orchestration.progress.service import create_progress_service, get_prog
 from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
 
 from .policies import choose_next_task
-from .recovery import load_recoverable_task_contexts, write_queue_failure
-from .resources import reserve_task_resources, release_task_resources, set_admission_order
+from .recovery import derive_output_path, load_recoverable_task_contexts, write_queue_failure
+from .resources import forget_waiter, reserve_task_resources, release_task_resources, set_admission_order
 
 from .orchestrator_helpers import OrchestratorHelpersMixin, _claim_to_dict
 
@@ -151,12 +151,31 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         )
         job_seen = self._job_exists(task_id)
 
+        # Registered before reconcile so a cancel() landing in that window finds
+        # the task, stops it and owns the terminal event; reconcile can be slow.
+        stop_event = threading.Event()
+        with self._registry_lock:
+            self._waiting[task_id] = (task, stop_event)
+
         # Step 3 — reconcile per batch
-        reconcile_result = self._reconcile_task(context)
+        try:
+            reconcile_result = self._reconcile_task(context)
+        except BaseException:
+            self._forget_waiting(task_id, stop_event)
+            raise
         decision = reconcile_result.get("decision", "queue")
+
+        if stop_event.is_set():
+            logger.info("Task %s: cancelled during reconcile; not scheduling it.", task_id)
+            return task_id
 
         if decision == "reuse":
             # All batches are already valid — nothing to render.
+            with self._registry_lock:
+                cancelled = stop_event.is_set()
+            self._forget_waiting(task_id, stop_event)
+            if cancelled:
+                return task_id
             self._publish(
                 context=context,
                 status="completed",
@@ -185,9 +204,6 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         claim_dict = _claim_to_dict(getattr(task, "resource_claim", None))
         claim_dict["task_id"] = task_id  # needed by GpuAdmissionGate
 
-        # Registered BEFORE admission so a concurrent cancel() can find and
-        # stop a task that is still waiting for a slot.
-        stop_event = threading.Event()
         pending = _PendingAdmission(
             task=task,
             context=context,
@@ -198,13 +214,21 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
             preparing_reason_code=preparing_reason_code,
         )
         with self._registry_lock:
-            self._waiting[task_id] = (task, stop_event)
+            if stop_event.is_set():
+                # cancel() took the waiting entry between reconcile and here and owns the terminal event.
+                return task_id
             self._pending[task_id] = pending
             self._pending_seq += 1
             pending.seq = self._pending_seq
             self._ensure_admission_thread_locked()
         self._admission_wake.set()
         return task_id
+
+    def _forget_waiting(self, task_id: str, stop_event: threading.Event) -> None:
+        with self._registry_lock:
+            entry = self._waiting.get(task_id)
+            if entry is not None and entry[1] is stop_event:
+                del self._waiting[task_id]
 
     def submit_and_wait(self, task: StudioTask, timeout: Optional[float] = None) -> str:
         """``submit`` then block until the task reaches a terminal state.
@@ -359,6 +383,9 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
                 del self._waiting[task_id]
             if self._pending.get(task_id) is pending:
                 del self._pending[task_id]
+        # A task that never got a slot may still hold a place in the semaphores'
+        # FIFO ledger; left there it blocks the next task until it goes stale.
+        forget_waiter(task_id)
         pending.done.set()
 
     def _activate(self, pending: "_PendingAdmission") -> None:
@@ -422,58 +449,64 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         """Steps 5-7 of submit(): run a task that already holds its resource slot."""
         task_id = context.task_id
 
-        # Step 5 — publish preparing, now that a slot is actually held.
-        self._publish(
-            context=context,
-            status="preparing",
-            message=preparing_message,
-            reason_code=preparing_reason_code,
-        )
-
-        # Step 6 — dispatch
-        max_attempts = 3
-        attempt = 0
         result = TaskResult(status="failed", message="Unknown error")
+        owns_terminal = False
+        try:
+            # Step 5: publish preparing, now that a slot is actually held.
+            self._publish(
+                context=context,
+                status="preparing",
+                message=preparing_message,
+                reason_code=preparing_reason_code,
+            )
 
-        while attempt < max_attempts:
-            if not self._owns_active(task_id, task):
-                break
-            attempt += 1
-            try:
-                result = self._dispatch(task=task, context=context)
-                if result.status == "completed":
+            # Step 6: dispatch
+            max_attempts = 3
+            attempt = 0
+
+            while attempt < max_attempts:
+                if not self._owns_active(task_id, task):
                     break
-
-                # Check if it's a retriable error (e.g. infrastructure failure)
-                if not getattr(result, "retriable", False):
-                    break
-
-                if attempt < max_attempts:
-                    if not self._owns_active(task_id, task):
+                attempt += 1
+                try:
+                    result = self._dispatch(task=task, context=context)
+                    if result.status == "completed":
                         break
-                    logger.warning(
-                        "Task %s: retriable failure (attempt %d/%d): %s. Retrying in 2s...",
-                        task_id, attempt, max_attempts, result.message
-                    )
-                    time.sleep(2.0)
-                else:
-                    logger.error(
-                        "Task %s: retriable failure exceeded max attempts (%d).",
-                        task_id, max_attempts
-                    )
-            except Exception as exc:
-                result = TaskResult(
-                    status="failed",
-                    message=failure_message(exc, where=f"Task {task_id}: unexpected dispatch exception"),
-                )
-                break
 
-        # Final cleanup - always release resources after all attempts
-        release_task_resources(task_id=task_id, resource_claims=claim_dict)
-        with self._registry_lock:
-            owns_terminal = self._active.get(task_id) is task
-            if owns_terminal:
-                del self._active[task_id]
+                    # Check if it's a retriable error (e.g. infrastructure failure)
+                    if not getattr(result, "retriable", False):
+                        break
+
+                    if attempt < max_attempts:
+                        if not self._owns_active(task_id, task):
+                            break
+                        logger.warning(
+                            "Task %s: retriable failure (attempt %d/%d): %s. Retrying in 2s...",
+                            task_id, attempt, max_attempts, result.message
+                        )
+                        time.sleep(2.0)
+                    else:
+                        logger.error(
+                            "Task %s: retriable failure exceeded max attempts (%d).",
+                            task_id, max_attempts
+                        )
+                except Exception as exc:
+                    result = TaskResult(
+                        status="failed",
+                        message=failure_message(exc, where=f"Task {task_id}: unexpected dispatch exception"),
+                    )
+                    break
+        finally:
+            # Runs for any exit, including a BaseException out of the dispatch
+            # loop: a leaked slot or registry entry blocks every later task.
+            try:
+                release_task_resources(task_id=task_id, resource_claims=claim_dict)
+            finally:
+                forget_waiter(task_id)
+                with self._registry_lock:
+                    owns_terminal = self._active.get(task_id) is task
+                    if owns_terminal:
+                        del self._active[task_id]
 
         if not owns_terminal:
             # cancel() took the task and already published the terminal state.
@@ -481,9 +514,13 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
             # A later in-dispatch preparing frame can reactivate the row; put it
             # back. update_job is a no-op for a deleted row, so no stub returns.
             if self._job_exists(task_id) and not self._is_task_cancelled_in_db(task_id):
-                from app.db.state import update_job  # noqa: PLC0415
-
-                update_job(task_id, status="cancelled", force_broadcast=True)
+                self._publish(
+                    context=context,
+                    status="cancelled",
+                    message="Task cancelled.",
+                    reason_code="cancelled_ok",
+                    force=True,
+                )
             return task_id
 
         if result.status == "completed":
@@ -873,6 +910,9 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
                     if chapter_task is not None:
                         return chapter_task
                 from app.orchestration.tasks.synthesis import SynthesisTask
+                if not payload.get("output_path"):
+                    # The queue row stores no output path; without one validate() rejects the rebuild.
+                    context = replace(context, payload={**payload, "output_path": derive_output_path(context)})
                 return SynthesisTask.from_task_context(context)
             elif task_type == "assembly":
                 from app.orchestration.tasks.assembly import AssemblyTask
@@ -1139,6 +1179,8 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
 
 
 _GLOBAL_ORCHESTRATOR = None
+_GLOBAL_ORCHESTRATOR_LOCK = threading.Lock()
+
 
 def create_orchestrator() -> TaskOrchestrator:
     """Create the TaskOrchestrator with production dependency wiring.
@@ -1147,9 +1189,10 @@ def create_orchestrator() -> TaskOrchestrator:
         TaskOrchestrator: Ready for use by API route handlers and boot sequence.
     """
     global _GLOBAL_ORCHESTRATOR
-    if _GLOBAL_ORCHESTRATOR is None:
-        _GLOBAL_ORCHESTRATOR = TaskOrchestrator(
-            progress_service=get_progress_service(),
-            voice_bridge=create_voice_bridge(),
-        )
-    return _GLOBAL_ORCHESTRATOR
+    with _GLOBAL_ORCHESTRATOR_LOCK:
+        if _GLOBAL_ORCHESTRATOR is None:
+            _GLOBAL_ORCHESTRATOR = TaskOrchestrator(
+                progress_service=get_progress_service(),
+                voice_bridge=create_voice_bridge(),
+            )
+        return _GLOBAL_ORCHESTRATOR

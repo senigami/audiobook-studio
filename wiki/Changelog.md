@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-12-15
 
+### Recovery after a restart and cancelling a render
+
+- **Recovered chapters:** chapters that were rendering when Studio closed now rebuild correctly after a restart, including segment re-renders and chapters on the Voxtral voice. Some used to fail on restart with an internal error.
+- **Cancelling at the wrong instant:** cancelling a render in the moment it was being queued no longer leaves a ghost render that runs anyway.
+- **Cancelled renders stay cancelled:** a cancelled chapter no longer flips back to "rendering" in the queue and gets stuck there.
+- **Cancelled chapters free the queue:** a chapter that is cancelled or fails while waiting no longer holds up the one behind it, and a render that hits an unexpected error gives its slot back.
+- **Mixed voices:** cancelling a chapter that uses mixed voices now tells the voice server to stop right away.
+- **Parallel renders:** a low render limit on one voice no longer holds back another voice that shares its slots.
+
+## [Fixed] - 2026-12-15
+
 ### Queue pause, reorder and long queues
 
 - **Pause and resume:** pausing the queue now keeps the chapters that were waiting. Resume starts them again and they finish. They used to be dropped and never ran.
