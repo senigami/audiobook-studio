@@ -27,12 +27,13 @@ vi.mock('@/components/overlays/ConfirmModal', async () => {
 
 // PredictiveProgressBar relies on internal timers — stub it so tests stay fast.
 vi.mock('@/components/progress/PredictiveProgressBar/PredictiveProgressBar', () => ({
-  PredictiveProgressBar: ({ dataTestId, status, state, label }: { dataTestId?: string; status?: string; state?: string; label?: string }) => (
+  PredictiveProgressBar: ({ dataTestId, status, state, label, showLabel }: { dataTestId?: string; status?: string; state?: string; label?: string; showLabel?: boolean }) => (
     <div
       data-testid={dataTestId ?? 'predictive-progress-bar'}
       data-status={status ?? ''}
       data-state={state ?? ''}
       data-label={label ?? ''}
+      data-show-label={showLabel === false ? 'false' : 'true'}
     />
   ),
 }));
@@ -280,6 +281,44 @@ describe('ChapterTable', () => {
     expect(waitingBar.getAttribute('data-label')).toBe(expected.label);
     expect(waitingBar.getAttribute('data-state')).toBe(expected.state);
     expect(waitingBar.getAttribute('data-status')).toBe(expected.status);
+  });
+
+  it.each(['queued', 'waiting_for_resources'])('shows one status word for a %s job, not a second lowercase label', (status) => {
+    const job = { id: 'job-1', project_id: 'book-1', chapter_id: 'chapter-b', status, progress: 0, created_at: 1000 } as unknown as Job;
+    render(
+      <ChapterTable
+        chapters={chapters}
+        jobs={{ [job.id]: job }}
+        selectedChapterId={null}
+        onSelectChapter={vi.fn()}
+        onReorder={vi.fn()}
+        onRenameChapter={vi.fn()}
+        onQueueChapter={vi.fn()}
+        onResetAudio={vi.fn()}
+        onDeleteChapter={vi.fn()}
+        onExportSample={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('chapter-list-progress-bar-chapter-b').getAttribute('data-show-label')).toBe('false');
+  });
+
+  it('keeps the bar label for a running job', () => {
+    const job = { id: 'job-1', project_id: 'book-1', chapter_id: 'chapter-b', status: 'running', progress: 0.2, created_at: 1000 } as unknown as Job;
+    render(
+      <ChapterTable
+        chapters={chapters}
+        jobs={{ [job.id]: job }}
+        selectedChapterId={null}
+        onSelectChapter={vi.fn()}
+        onReorder={vi.fn()}
+        onRenameChapter={vi.fn()}
+        onQueueChapter={vi.fn()}
+        onResetAudio={vi.fn()}
+        onDeleteChapter={vi.fn()}
+        onExportSample={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('chapter-list-progress-bar-chapter-b').getAttribute('data-show-label')).toBe('true');
   });
 
   // ---------------------------------------------------------------------------

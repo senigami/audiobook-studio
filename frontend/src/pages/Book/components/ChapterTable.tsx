@@ -211,6 +211,8 @@ export function ChapterTable({
                               : (displayStatus === 'error' ? 'failed' : displayStatus as any)
                       }
                       label={displayStatus}
+                      // The bar's own right-hand text already says Queued; a second word is noise.
+                      showLabel={!isPendingJobStatus(activeJob.status)}
                       predictive={true}
                       allowBackwardProgress={!isGroupedChapterJob}
                       checkpointMode={

@@ -76,6 +76,17 @@ describe('StatusOrb', () => {
     expect(iconWrapper).toBeTruthy()
   })
 
+  it.each(['queued', 'waiting_for_resources'])('shows a still queued orb, not a spinner, for a %s job', (status) => {
+    const chap = { ...baseChapter, has_wav: false, audio_status: 'processing' as const, audio_generated_at: null }
+    const activeJob = { id: 'j1', status, progress: 0 } as unknown as Job
+    const { container } = render(<StatusOrb chap={chap} activeJob={activeJob} />)
+
+    expect(container.querySelector('[data-testid="orb-icon-running"]')).toBeNull()
+    expect(container.querySelector('.animate-spin')).toBeNull()
+    expect(container.querySelector('[data-testid="orb-icon-queued"]')).toBeTruthy()
+    expect(screen.getByRole('img').getAttribute('aria-label')).not.toContain('Rendering')
+  })
+
   it('renders partial arc at actual segment percentage, not forced to 100%', () => {
     // R1: before fix, isPartial forced percent=100 → dashoffset=0 (full ring shown at 50%)
     // After fix: dashoffset reflects actual 50% — half the circumference (2π×8 × 0.5 ≈ 25.13)

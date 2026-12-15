@@ -96,4 +96,30 @@ describe('RailBookBlock', () => {
     expect(screen.getByRole('link', { name: 'Cast' })).toHaveAttribute('href', '/book/book-1/cast');
     expectNoChapterList();
   });
+
+  it.each(['queued', 'waiting_for_resources'])('counts a %s chapter as queued, not rendering', (status) => {
+    setIdentity([chapter], { 'job-1': { ...job, status: status as Job['status'] } });
+
+    render(
+      <MemoryRouter initialEntries={['/book/book-1/contents']}>
+        <RailBookBlock />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('1 queued')).toBeInTheDocument();
+    expect(screen.queryByText(/rendering/)).toBeNull();
+  });
+
+  it('still counts a running chapter as rendering', () => {
+    setIdentity([chapter], { 'job-1': job });
+
+    render(
+      <MemoryRouter initialEntries={['/book/book-1/contents']}>
+        <RailBookBlock />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('1 rendering')).toBeInTheDocument();
+    expect(screen.queryByText(/queued/)).toBeNull();
+  });
 });
