@@ -51,6 +51,30 @@ _DEFAULT_IDLE_SECONDS = 300
 _DONE_PREFIX = '{"done":'
 
 
+# The worker runs in its own session (so a cancel can kill its whole group),
+# which means it is not taken down with the TTS server when the server is killed.
+# This bootstrap wraps the real script and exits the worker as soon as its
+# parent is gone, even while it is loading the model or mid-job (stdin EOF is
+# only noticed between jobs).
+_PARENT_WATCH_INTERVAL_SECONDS = 1.0
+_PARENT_WATCH_BOOTSTRAP = """
+import os, runpy, sys, threading
+parent_pid, interval = int(sys.argv[1]), float(sys.argv[2])
+script = sys.argv[3]
+sys.argv = sys.argv[3:]
+sys.path[0] = os.path.dirname(os.path.abspath(script))
+
+def _exit_with_parent():
+    gone = threading.Event()
+    while not gone.wait(interval):
+        if os.getppid() != parent_pid:
+            os._exit(1)
+
+threading.Thread(target=_exit_with_parent, daemon=True).start()
+runpy.run_path(script, run_name="__main__")
+"""
+
+
 class WarmWorker:
     """Long-lived xtts_inference.py ``--serve`` subprocess manager.
 
@@ -76,7 +100,15 @@ class WarmWorker:
         self._start()
 
     def _start(self) -> None:
-        cmd = [str(self._python_exe), str(self._script_path), "--serve"]
+        cmd = [
+            str(self._python_exe),
+            "-c",
+            _PARENT_WATCH_BOOTSTRAP,
+            str(os.getpid()),
+            str(_PARENT_WATCH_INTERVAL_SECONDS),
+            str(self._script_path),
+            "--serve",
+        ]
         logger.debug("WarmWorker: spawning %s", cmd)
         self._proc = subprocess.Popen(
             cmd,

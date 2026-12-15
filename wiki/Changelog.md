@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-15
+
+### Voice server restarts, shutdown and plugin refresh
+
+- **Restart voice server:** restarting the voice server from Settings now brings it back. It used to stop it and leave it off until you restarted Studio.
+- **Closing the app:** closing Studio now stops the voice server too, and the voice workers it started exit with it.
+- **Refreshing plugins:** a refresh is refused with a clear message while a render is in progress, and your loaded plugins stay as they were. A plugin that hangs while loading is skipped after two minutes instead of freezing startup.
+- **Paused queue after a restart:** if the queue was paused when Studio closed, chapters that were mid-render stay parked until you resume. They no longer start on their own.
+
 ## [Changed] - 2026-12-14
 
 ### Writes from other machines need LAN access turned on

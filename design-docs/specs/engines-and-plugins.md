@@ -1,8 +1,8 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.3.2
-updated: 2026-12-09
+spec_version: 1.4.0
+updated: 2026-12-15
 status: active
 sources:
   - app/tts_server/server.py
@@ -19,6 +19,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.4.0   | 2026-12-15 | **Server lifecycle hardening.** The watchdog loop is Event-based: `restart()` stops the old loop, waits for its thread and starts a new one, so a manual restart leaves a running server (it used to return "already running" and leave it dead). A failed first spawn registers the watchdog anyway and the loop retries on the normal restart schedule; `shutdown_event` calls `stop_watchdog()`. XTTS warm workers wrap the inference script in a parent-watch bootstrap and exit when the TTS server dies. `POST /plugins/refresh` (TTS Server) and `POST /api/engines/refresh` (Studio) answer 409 while any synthesis or job is active, leaving the old plugins loaded. Plugin module import runs under `_IMPORT_TIMEOUT_SECONDS`; a plugin that exceeds it is reported as failed and the rest still load. |
 | 1.3.2   | 2026-12-09 | Retired the four `app/studio_plugin_sdk/{_import_utils,context,errors,plugin_utils}.py` submodule shims (consumers import `studio_plugin_sdk.*` directly; only `app/studio_plugin_sdk/__init__.py` remains for `BaseVoiceEngine`), renamed the Voxtral host adapter's `get_speaker_wavs` alias to `get_profile_wavs`, and documented ZIP member path preflight and `.import_<32 hex>` scratch cleanup on boot. |
 | 1.3.1   | 2026-10-03 | `SDK_VERSION` reference updated from `"1.2"` to `"1.3"` (additive optional `TTSResult.exception`, see plugin-contract.md 1.13.0). |
 | 1.3.0   | 2026-08-24 | SDK module list corrected (was missing `engine_adapter`, `engine_models`, `engine_errors`, `text`) and `SDK_VERSION` corrected from stale `"1.0"` to `"1.2"`; import-boundary rule tightened for `tts_xtts`'s `plugin/studio/` extraction targets to ZERO `app.*` imports at any position (was module-level-only), with the older module-level-only rule kept for `tts_voxtral`, which has not been migrated (#200 C5). |
@@ -66,7 +67,7 @@ Ownership split — these boundaries MUST NOT bleed into each other:
 | POST | `/engines/{id}/plan` | Query preferred chunking plan for a text body |
 | POST | `/engines/{id}/verify` | Run verification test |
 | POST | `/engines/{id}/install` | Install missing pip dependencies |
-| POST | `/plugins/refresh` | Hot-reload all plugins from disk |
+| POST | `/plugins/refresh` | Hot-reload all plugins from disk; 409 while a synthesis is running (old plugins stay loaded) |
 | POST | `/plugins/import` | Upload and stage a plugin `.zip` |
 | POST | `/plugins/preview` | Inspect a staged plugin before confirming |
 | POST | `/plugins/preview_github` | Clone and inspect a GitHub plugin repository before confirming |
@@ -188,7 +189,15 @@ registry or pasted-URL install path.
 | Spawn | Starts `tts_server.py` as a subprocess; waits for `READY:{port}` line on stdout |
 | Heartbeat | Polls `GET /ready` on a fixed interval; failure increments circuit-breaker counter |
 | Restart | On failure, watchdog restarts the process after a back-off delay; circuit-breaker halts restart after a threshold |
-| Shutdown | Studio `shutdown_event` sends `SIGTERM`; watchdog waits for clean exit before returning |
+| First-spawn failure | The watchdog is registered before the first spawn, so a failed spawn is retried by the loop on the restart schedule and `stop_watchdog()` can still reach it |
+| Manual restart | `restart()` sets the loop's stop Event, waits for the old thread, then starts a fresh loop and server; the restart cannot be mistaken for "already running" |
+| Shutdown | Studio `shutdown_event` calls `stop_watchdog()`, which stops the loop and terminates the server process |
+
+**Plugin refresh and load:** a refresh shuts down the loaded engines, so both the Studio route
+and the TTS Server route refuse (409, "a render is in progress") while any job or synthesis is
+active; the old plugins stay loaded. Each plugin module import runs under
+`_IMPORT_TIMEOUT_SECONDS` (`app/tts_server/plugin_loader.py`); on timeout that plugin fails to
+load and the others load normally.
 
 **MUST:** The watchdog MUST be started only from `boot_tts_server()` in `app/core/boot.py`.
 Importing `watchdog` MUST NOT start the process.

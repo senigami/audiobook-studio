@@ -461,14 +461,6 @@ def startup_event():
     configure_progress_broadcaster(lambda payload, _channel: manager.broadcast(payload))
     logger.info("Startup: Job listeners registered.")
 
-    # 3b. Recover interrupted tasks — must happen after listener registration so
-    #     recovery progress events broadcast to the UI.
-    try:
-        from ..core.boot import run_startup_recovery
-        run_startup_recovery(_recovery_contexts)
-    except Exception as _e:
-        logger.warning("Startup Warning: run_startup_recovery raised unexpectedly: %s", _e)
-
     # 4. Restore Pause State
     from ..db.state import get_settings
     from ..orchestration.scheduler.resources import set_paused
@@ -479,13 +471,20 @@ def startup_event():
 
     # 5. Studio 2.0 boot sequence — starts the TTS Server watchdog explicitly.
     #    Run in a background thread to prevent blocking the web server startup
-    #    while engines are being verified.
+    #    while engines are being verified. Recovery runs last in that thread: the
+    #    server is up (or retrying) and the saved pause state is already restored,
+    #    so a paused queue keeps recovered tasks parked.
     def _background_boot():
         try:
             from ..core.boot import boot_studio
             boot_studio()
         except Exception as e:
             logger.warning(f"Startup Warning: Studio 2.0 boot sequence failed: {e}")
+        try:
+            from ..core.boot import run_startup_recovery
+            run_startup_recovery(_recovery_contexts)
+        except Exception as _e:
+            logger.warning("Startup Warning: run_startup_recovery raised unexpectedly: %s", _e)
 
     threading.Thread(target=_background_boot, name="StudioBoot", daemon=True).start()
 
@@ -494,7 +493,9 @@ def startup_event():
 def shutdown_event():
     from ..orchestration.progress.broadcaster import configure_progress_broadcaster
     from ..engines.proc_utils import terminate_all_subprocesses
+    from ..engines.watchdog import stop_watchdog
     configure_progress_broadcaster(None)
+    stop_watchdog()
     terminate_all_subprocesses()
 
 

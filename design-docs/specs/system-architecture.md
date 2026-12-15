@@ -1,10 +1,10 @@
 # SP9 — System Architecture Spec
 
 ```
-spec_version: 1.11.0
+spec_version: 1.12.0
 status: active
 created: 2026-06-10
-updated: 2026-12-09
+updated: 2026-12-15
 sources: run.py, tts_server.py, app/api/web.py, app/core/boot.py, app/core/log_file.py,
          app/engines/watchdog.py, app/engines/bridge.py,
          app/engines/bridge_remote.py, app/engines/tts_client.py,
@@ -21,6 +21,7 @@ sources: run.py, tts_server.py, app/api/web.py, app/core/boot.py, app/core/log_f
 ## Changelog
 
 | Version | Date       | Summary                                                    |
+| 1.12.0  | 2026-12-15 | **§4 recovery order and shutdown.** Pause state is restored first (step 6); startup recovery (step 9) now runs last in the `boot_studio()` background thread, after the TTS server has been started (or is retrying), so recovered tasks never start while the queue is paused. `shutdown_event` calls `stop_watchdog()` and so stops the TTS server. Boot-time first-spawn failure no longer abandons the watchdog (see `engines-and-plugins.md` 1.4.0). |
 | 1.11.0  | 2026-12-09 | **§4 step 1d: project layout migration (#357).** `startup_event` calls `run_project_layout_migration()` (`app/core/boot.py`) between the cover migration and the recovery snapshot. It moves v1 flat-layout projects to the v2 chapter folders before the server accepts requests, logs how many projects need it and how many finished, and runs only from `startup_event`, never from `boot_studio()`. See `data-model.md` Migration. |
 | 1.10.0  | 2026-10-03 | **§3.1a/§3.1c: the safe maximum is the guide, a hard limit is the wall (#285).** The guard compares a raised cap to a hard limit (the safe-maximum formula with the 20 percent reserve at zero) and refuses only above it; `GET /api/engines/concurrency` gains `hard_max`, `global_hard_max`, `global_cap` and `global_cap_is_auto`. An unset `tts_parallel_cap` is no longer seeded and resolves at read time to `min(2, safe max)` through the new `app/orchestration/scheduler/cap_default.py` (result cached per engine for 30 s; admission, the ETA bracket and the GET call it). Admission has no clamp to the hard limit. Contract in `queue-jobs.md` §7.3d. |
 | 1.9.0   | 2026-10-03 | **§3.1c save-time safe maximum (#251).** The parallel-cap guard sits in the routers (`app/api/routers/cap_guard.py`), not the orchestrator: it gathers one memory sample and the known engines' manifest claims (manifests on disk plus the registry) and calls the pure functions in `app/orchestration/scheduler/cap_safety.py`. Admission is untouched. `GET /api/engines/concurrency` gains `safe_max`, `global_safe_max`, `memory_measurable`; the PUT concurrency route's out-of-range 422 moves to a coded body. Contract in `queue-jobs.md` §7.3d. |
@@ -269,17 +270,17 @@ The steps are deterministic and MUST execute in this order:
 | 3 | Clear stuck in-memory jobs (`queued`/`running`/`preparing`/`finalizing`) from `state.json` | `app/api/web.py:startup_event` → `app/db/state_jobs.py` |
 | 4 | Reconcile chapter statuses and SQLite `processing_queue` rows vs live `state.json` | `app/api/web.py:startup_event` → `app/db/reconcile.py`, `app/db/queue.py` |
 | 5 | Register job listeners for WebSocket broadcast | `app/api/web.py:startup_event` → `app/api/ws.py` |
-| 6 | `run_startup_recovery(contexts)` — re-submit interrupted tasks | `app/api/web.py:startup_event` → `app/core/boot.py:run_startup_recovery` |
-| 7 | Restore pause state from settings | `app/api/web.py:startup_event` → `app/orchestration/scheduler/resources.py` |
-| 8 | `boot_studio()` in background thread — runs DB migration (`migrate_state_json_to_db()`), initializes job handlers (`initialize_default_handlers()`), then calls `boot_tts_server()` | `app/core/boot.py` |
-| 9 | `boot_tts_server()` → orphan cleanup + start watchdog | `app/core/boot.py` → `app/engines/watchdog.py` |
+| 6 | Restore pause state from settings | `app/api/web.py:startup_event` → `app/orchestration/scheduler/resources.py` |
+| 7 | `boot_studio()` in background thread: runs DB migration (`migrate_state_json_to_db()`), initializes job handlers (`initialize_default_handlers()`), then calls `boot_tts_server()` | `app/core/boot.py` |
+| 8 | `boot_tts_server()` → orphan cleanup + start watchdog (a failed first spawn is retried by the watchdog loop) | `app/core/boot.py` → `app/engines/watchdog.py` |
+| 9 | `run_startup_recovery(contexts)`: re-submit interrupted tasks; last step of the same background thread, so it runs after step 6 and after step 8 | `app/core/boot.py:run_startup_recovery` |
 
 Step 2 MUST precede step 3.  Snapshotting after clearing would lose the
 contexts needed for recovery and is a critical ordering invariant (see
 [queue-jobs.md §5.3](queue-jobs.md)).
 
 Note: `init_db()` is called directly in `startup_event` (step 1a); the separate
-`migrate_state_json_to_db()` call happens inside `boot_studio()` (step 8) via
+`migrate_state_json_to_db()` call happens inside `boot_studio()` (step 7) via
 `app/db/migration.py`.  `app/db/__init__.py` MUST NOT auto-migrate on import;
 callers invoke migration explicitly through the boot sequence.
 
