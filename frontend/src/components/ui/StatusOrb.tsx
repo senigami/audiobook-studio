@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, Clock, Loader2, Check, X } from 'lucide-react';
 import type { Chapter, Job } from '@/types';
+import { isPendingJobStatus } from '@/utils/jobStatus';
 
 interface StatusOrbProps {
   chap: Chapter;
@@ -26,7 +27,9 @@ export const StatusOrb: React.FC<StatusOrbProps> = ({
   
   // We only count it as 'processing' (spinner) if we HAVE a live active job.
   // Otherwise, it's a "stuck" indicator and we should show it as partial/unprocessed but stale.
-  const isTrulyProcessing = !!activeJob;
+  // A queued or parked job (including every job while the queue is paused) has not
+  // started, so it reads as queued with a still orb, never as a spinner.
+  const isTrulyProcessing = !!activeJob && !isPendingJobStatus(activeJob.status);
   // Preparing = the model-load / indeterminate window WITHIN an active job. Derived
   // from the same signal useStudioChapter.ts uses (reason_code SEGMENT_PENDING /
   // LOADING_MODEL, or indeterminate). This is NOT a new signal — it rides fields
@@ -37,7 +40,7 @@ export const StatusOrb: React.FC<StatusOrbProps> = ({
     activeJob?.reason_code === 'LOADING_MODEL' ||
     activeJob?.indeterminate === true
   );
-  const isQueued = !activeJob && (queuePending || chap.audio_status === 'processing');
+  const isQueued = (!!activeJob && isPendingJobStatus(activeJob.status)) || (!activeJob && queuePending || chap.audio_status === 'processing');
   const isStuckProcessing = !activeJob && chap.audio_status === 'processing' && !queuePending;
 
   // Real completed-vs-total segment ratio — a discrete manuscript count, not a
