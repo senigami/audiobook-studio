@@ -179,3 +179,26 @@ def test_segment_scoped_task_never_cleans_chapter_audio(chapter):
     _Orchestrator()._dispatch(task=_ScriptedChapterTask(render), context=context)
 
     assert old_mp3.exists()
+
+
+def test_reconcile_after_a_failed_rerender_readopts_the_old_audio_as_done(chapter):
+    from app.db.reconcile import reconcile_project_audio
+
+    pid, cid, chapter_dir = chapter
+    old_wav = _old(chapter_dir / "chapter.wav")
+    add_to_queue(pid, cid)
+    assert get_chapter(cid)["audio_status"] == "processing"
+    _dispatch(lambda: TaskResult(status="failed", message="engine down"), pid, cid, old_wav)
+    from app.db.queue import update_queue_item
+    update_queue_item("job-1", "failed", chapter_scoped=False)
+    from app.db.core import get_connection
+    with get_connection() as conn:
+        conn.execute("UPDATE chapters SET audio_status = 'unprocessed' WHERE id = ?", (cid,))
+        conn.commit()
+
+    reconcile_project_audio(pid)
+
+    row = get_chapter(cid)
+    assert row["audio_status"] == "done"
+    assert row["audio_file_path"] == "chapter.wav"
+    assert old_wav.exists()

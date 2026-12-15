@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Keeping your audio safe
 
-- **Re-rendering a chapter:** your old audio stays until the new one is ready. If the new render fails or you cancel it, the old audio is still there.
+- **Re-rendering a chapter:** your old audio stays until the new one is ready. If the new render fails or you cancel it, the old audio is still there and the chapter shows as done again on the next refresh.
 - **Edited text:** audio for sentences you removed is now cleaned up even if the first attempt to delete it failed.
 - **Leftover temporary files:** temporary audio files from API requests and voice previews are cleaned up after a week.
 - **Rejected renders:** a chapter that is turned away when you queue it no longer leaves an empty entry in the queue.

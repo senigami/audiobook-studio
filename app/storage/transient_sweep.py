@@ -63,11 +63,15 @@ def sweep_transient_outputs(*, now: float | None = None) -> dict:
     summary = {"deleted": 0, "errors": 0}
     base = os.path.abspath(os.fspath(config.TRANSIENT_DIR))
 
+    # A root that is itself a link could point at any folder, so it is never swept.
     api_root = str(contained_path(base, _API_FOLDER))
-    for entry in list(_old_regular_files(api_root, cutoff)):
-        _delete(entry, api_root, summary)
+    if not os.path.islink(api_root):
+        for entry in list(_old_regular_files(api_root, cutoff)):
+            _delete(entry, api_root, summary)
 
     preview_root = str(contained_path(base, _PREVIEW_FOLDER))
+    if os.path.islink(preview_root):
+        return summary
     for entry in list(_old_regular_files(preview_root, cutoff)):
         _delete(entry, preview_root, summary)
     try:

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib
 import os
+import shutil
 import time
 from unittest.mock import patch
 
@@ -96,6 +97,25 @@ def test_symlinks_are_neither_followed_nor_deleted(tmp_path):
     assert file_link.is_symlink()
     assert dir_link.is_symlink()
     assert (preview_root / "joblink").is_symlink()
+
+
+def test_a_symlinked_sweep_root_is_left_alone(tmp_path):
+    broad = tmp_path / "broad"
+    precious = _make(broad / "old.wav", age_seconds=OLD)
+    job = _make(broad / "job" / "render.wav", age_seconds=OLD)
+    config.TRANSIENT_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(config.TRANSIENT_DIR / "api", ignore_errors=True)
+    shutil.rmtree(config.TRANSIENT_DIR / "voice-ab-test", ignore_errors=True)
+    (config.TRANSIENT_DIR / "api").symlink_to(broad, target_is_directory=True)
+    (config.TRANSIENT_DIR / "voice-ab-test").symlink_to(broad, target_is_directory=True)
+
+    try:
+        sweep_transient_outputs()
+        assert precious.exists()
+        assert job.exists()
+    finally:
+        (config.TRANSIENT_DIR / "api").unlink()
+        (config.TRANSIENT_DIR / "voice-ab-test").unlink()
 
 
 def test_missing_folders_are_fine():
