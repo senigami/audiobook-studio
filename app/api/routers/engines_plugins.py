@@ -25,8 +25,9 @@ router = APIRouter(prefix="/api/engines", tags=["engines"])
 MAX_PLUGIN_UPLOAD_BYTES = 200 * 1024 * 1024  # 200 MB
 
 
+# Parked or queued jobs hold no engine, so a backlog must not block a refresh.
 _BUSY_JOB_STATUSES = frozenset(
-    {"queued", "waiting_for_resources", "preparing", "running", "finalizing", "cancelling"}
+    {"preparing", "running", "finalizing", "cancelling"}
 )
 _REFRESH_BUSY_MESSAGE = (
     "Plugins can't be refreshed while a render is in progress. "

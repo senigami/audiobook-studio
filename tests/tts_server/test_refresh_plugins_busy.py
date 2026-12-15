@@ -79,6 +79,17 @@ def test_studio_refresh_is_refused_while_a_job_is_active(clean_db, client):
     bridge.refresh_plugins.assert_not_called()
 
 
+def test_studio_refresh_is_allowed_with_only_queued_jobs(clean_db, client):
+    bridge = MagicMock()
+    jobs = {"j1": SimpleNamespace(status="queued"), "j2": SimpleNamespace(status="waiting_for_resources")}
+    with patch("app.api.routers.engines_plugins.create_voice_bridge", return_value=bridge), \
+         patch("app.api.routers.engines_plugins.get_jobs", return_value=jobs):
+        response = client.post("/api/engines/refresh")
+
+    assert response.status_code != 409
+    bridge.refresh_plugins.assert_called_once()
+
+
 def test_studio_refresh_passes_the_server_refusal_through(clean_db, client):
     from app.engines.tts_client import TtsServerResponseError
 
