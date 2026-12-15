@@ -397,6 +397,11 @@ class EngineClassSemaphore:
                     task_id,
                 )
 
+    def forget_waiter(self, task_id: str) -> None:
+        """Drop ``task_id`` from the FIFO ledger without touching a slot it may hold."""
+        with self._lock:
+            self._waiters.pop(task_id, None)
+
     @property
     def active_count(self) -> int:
         """Number of slots currently held."""
@@ -557,6 +562,20 @@ def get_engine_id_semaphore(engine_id: str, cap: int = 1) -> EngineClassSemaphor
         return _engine_id_semaphores[registry_key]
 
 
+def forget_waiter(task_id: str) -> None:
+    """Remove ``task_id`` from every semaphore's FIFO ledger.
+
+    For a task that stopped waiting without a slot (cancelled, failed): its
+    place in line would otherwise block later tasks until it went stale.
+    """
+    with _semaphore_registry_lock:
+        class_sems = list(_engine_semaphores.values())
+    with _engine_id_semaphore_registry_lock:
+        id_sems = list(_engine_id_semaphores.values())
+    for sem in (*class_sems, *id_sems, _global_cap_gate):
+        sem.forget_waiter(task_id)
+
+
 # ===========================================================================
 # Deprecated binary gates — thin wrappers kept for backward compatibility
 # ===========================================================================
@@ -715,7 +734,8 @@ def reserve_task_resources(
       admission limit is resolved fresh on every call via
       ``resolve_live_effective_cap(engine_id, manifest_max)`` (``cap_default``, which
       defers to ``resolve_effective_cap`` for an explicit cap) and passed as
-      ``limit`` to ``try_acquire`` — this is what makes a settings change to
+      ``limit`` to the per-engine-id semaphore's ``try_acquire`` (never the shared class
+      semaphore), which is what makes a settings change to
       ``tts_parallel_cap``/``tts_engine_caps`` take effect on already-queued
       work without a restart (M7).
 
@@ -843,8 +863,12 @@ def reserve_task_resources(
         # `cap` here is always the structural ceiling (ensure_min_cap never
         # shrinks); `live_limit` (task 014), when resolved above, narrows
         # admission for THIS call only — never mutates the semaphore itself.
+        # The class semaphore is shared by every engine in the class, so it only
+        # enforces its own cap. The engine's live limit belongs to its own id
+        # semaphore below; applying it here let one engine's low cap throttle its siblings.
+        assert live_limit is None or engine_id, "a live limit exists only for a claim that names its engine"
         sem = get_engine_semaphore(engine_class, cap)
-        admitted, waiting_reason = sem.try_acquire(task_id, limit=live_limit)
+        admitted, waiting_reason = sem.try_acquire(task_id)
         if admitted and engine_id:
             # Task 007 (review finding): a secondary per-engine-id ceiling so
             # this engine's OWN declared cap can never be inflated by a

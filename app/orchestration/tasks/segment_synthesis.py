@@ -359,10 +359,10 @@ class _SyntheticSegmentTask(StudioTask):
 
     def on_cancel(self) -> None:
         self._cancelled = True
-        if self.engine_id != "mixed":
-            from app.engines.bridge import create_voice_bridge  # noqa: PLC0415
-            bridge = create_voice_bridge()
-            bridge.cancel(self.task_id)
+        # Mixed renders segments through the TTS Server too; the orchestrator frees
+        # this task's slots right after, so the engine must be told first.
+        from app.engines.bridge import create_voice_bridge  # noqa: PLC0415
+        create_voice_bridge().cancel(self.task_id)
 
     def to_bridge_request(self) -> dict[str, Any] | None:
         """Bridge-routed path — reached for any non-mixed engine (e.g. xtts).

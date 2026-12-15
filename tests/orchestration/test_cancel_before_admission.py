@@ -10,14 +10,14 @@ def test_delete_during_reconcile_is_not_dispatched(orchestrator, progress_servic
     seen: list[bool] = []
 
     def reconcile(*_a, **_k):
-        seen.append(orchestrator.cancel("t258-g2"))   # not registered yet, so False (route fallback path)
+        seen.append(orchestrator.cancel("t258-g2"))   # registered before reconcile, so cancel finds it
         delete_jobs(["t258-g2"])
         return {"artifact_state": "missing", "can_reuse": False}
 
     progress_service.reconcile.side_effect = reconcile
     orchestrator.submit_and_wait(task)
 
-    assert seen == [False]
+    assert seen == [True]
     task.run.assert_not_called()
     assert "t258-g2" not in get_jobs(), "no stub may be recreated for a deleted job"
 
