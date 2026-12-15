@@ -200,7 +200,7 @@ def _run_chapter_fanout(
          patch("app.orchestration.tasks.segment_synthesis._manifest_resource_claim", side_effect=_raised_cap_claim):
         result = task.run()
 
-    # Parent job row is created by the caller (orchestrator.submit()), not by
+    # Parent job row is created by the caller (orchestrator.submit_and_wait()), not by
     # task.run() itself in this harness — simulate that single durable write
     # here so the assertion below reflects the real production shape (one
     # parent write + N children, none of which should create rows for

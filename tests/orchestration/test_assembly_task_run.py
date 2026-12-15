@@ -84,6 +84,7 @@ def test_assemble_route_runs_task_and_produces_playable_m4b_with_own_chapter_tit
     with patch("app.orchestration.scheduler.orchestrator.reserve_task_resources", return_value={"admitted": True}), \
          patch("app.orchestration.scheduler.orchestrator.release_task_resources"):
         response = client.post(f"/api/projects/{pid}/assemble")
+        assert orchestrator.wait_for_task(response.json()["job_id"], timeout=60)
 
     assert response.status_code == 200
     m4b_dir = get_project_m4b_dir(pid)
@@ -111,6 +112,7 @@ def test_orchestrator_dispatch_executes_assembly_task_run(clean_db, monkeypatch,
          patch("app.orchestration.scheduler.orchestrator.reserve_task_resources", return_value={"admitted": True}), \
          patch("app.orchestration.scheduler.orchestrator.release_task_resources"):
         response = client.post(f"/api/projects/{pid}/assemble")
+        assert orchestrator.wait_for_task(response.json()["job_id"], timeout=30)
 
     assert response.status_code == 200
     assert run.call_count == 1
@@ -491,7 +493,8 @@ def test_dispatch_gives_the_task_the_log_relay(clean_db, monkeypatch, production
     with patch.object(AssemblyTask, "run", fake_run), \
          patch("app.orchestration.scheduler.orchestrator.reserve_task_resources", return_value={"admitted": True}), \
          patch("app.orchestration.scheduler.orchestrator.release_task_resources"):
-        client.post(f"/api/projects/{pid}/assemble")
+        response = client.post(f"/api/projects/{pid}/assemble")
+        assert orchestrator.wait_for_task(response.json()["job_id"], timeout=30)
 
     assert callable(seen["sink"])
     assert callable(seen["status_sink"])

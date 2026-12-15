@@ -82,7 +82,7 @@ def _submit_with_admitted_resources(orchestrator, task):
         "app.orchestration.scheduler.orchestrator.reserve_task_resources",
         return_value={"admitted": True},
     ), patch("app.orchestration.scheduler.orchestrator.release_task_resources"):
-        return orchestrator.submit(task)
+        return orchestrator.submit_and_wait(task)
 
 
 def test_completed_chapter_render_emits_peaks_sidecar(orchestrator, progress_service, chapter_wav):

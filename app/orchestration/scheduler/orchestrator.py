@@ -25,6 +25,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from dataclasses import dataclass, field
 from typing import Optional
 
 from app.engines.bridge import create_voice_bridge
@@ -34,7 +35,7 @@ from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
 
 from .policies import choose_next_task
 from .recovery import load_recoverable_task_contexts, write_queue_failure
-from .resources import reserve_task_resources, release_task_resources
+from .resources import reserve_task_resources, release_task_resources, set_admission_order
 
 from .orchestrator_helpers import OrchestratorHelpersMixin, _claim_to_dict
 
@@ -44,6 +45,23 @@ logger = logging.getLogger(__name__)
 # depend on the legacy app.jobs package (worker/core submodules) or app.db.queue directly.
 # Upstream callers are app.api.routers.{queue,projects,chapters}; downstream deps are
 # StudioTask, the progress service, scheduler resources/recovery/policies, and VoiceBridge.
+
+
+@dataclass
+class _PendingAdmission:
+    """A submitted task waiting for (or past) resource admission."""
+
+    task: StudioTask
+    context: TaskContext
+    claim_dict: dict
+    stop_event: threading.Event
+    job_seen: bool
+    preparing_message: str
+    preparing_reason_code: str
+    seq: int = 0
+    admitted: bool = False
+    parked_published: bool = False
+    done: threading.Event = field(default_factory=threading.Event)
 
 
 class TaskOrchestrator(OrchestratorHelpersMixin):
@@ -75,6 +93,12 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         # cancel() must observe/mutate them atomically (no lock existed on
         # self._active before; this is the first thing that needed one).
         self._registry_lock = threading.Lock()
+        # Admission state, guarded by the same lock. The admission thread is
+        # started on the first waiter (never at import) and exits when none are left.
+        self._pending: dict[str, _PendingAdmission] = {}
+        self._pending_seq = 0
+        self._admission_thread: Optional[threading.Thread] = None
+        self._admission_wake = threading.Event()
 
     # ------------------------------------------------------------------
     # Public API
@@ -82,6 +106,10 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
 
     def submit(self, task: StudioTask) -> str:
         """Submit a task through the orchestrator.
+
+        Returns once the task is registered as waiting; admission, dispatch and
+        the terminal event run on orchestrator threads, never on the caller's
+        (``submit_and_wait`` blocks for callers that need the result).
 
         Submission flow:
         1. Validate the task payload.
@@ -151,76 +179,217 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
             preparing_message = "Preparing synthesis resources."
             preparing_reason_code = "new_work"
 
-        # Step 4 — reserve resources
+        # Step 4: register as a waiter and hand admission to the admission
+        # thread. submit() never holds the caller's thread: a request-pool
+        # thread pinned per queued chapter starves the whole API.
         claim_dict = _claim_to_dict(getattr(task, "resource_claim", None))
         claim_dict["task_id"] = task_id  # needed by GpuAdmissionGate
 
-        # Register the task as "waiting" BEFORE entering the admission loop so a
-        # concurrent cancel() can find and stop it while it spins here (COR-B-2).
+        # Registered BEFORE admission so a concurrent cancel() can find and
+        # stop a task that is still waiting for a slot.
         stop_event = threading.Event()
+        pending = _PendingAdmission(
+            task=task,
+            context=context,
+            claim_dict=claim_dict,
+            stop_event=stop_event,
+            job_seen=job_seen,
+            preparing_message=preparing_message,
+            preparing_reason_code=preparing_reason_code,
+        )
         with self._registry_lock:
             self._waiting[task_id] = (task, stop_event)
+            self._pending[task_id] = pending
+            self._pending_seq += 1
+            pending.seq = self._pending_seq
+            self._ensure_admission_thread_locked()
+        self._admission_wake.set()
+        return task_id
 
-        admitted = False
-        try:
-            while True:
-                if stop_event.is_set() or self._is_task_cancelled_in_db(task_id, job_was_seen=job_seen):
-                    logger.info(
-                        "Task %s: cancelled while waiting for resource admission — not dispatching.",
-                        task_id,
-                    )
-                    return task_id
+    def submit_and_wait(self, task: StudioTask, timeout: Optional[float] = None) -> str:
+        """``submit`` then block until the task reaches a terminal state.
 
-                reservation = reserve_task_resources(
-                    task_type=context.task_type,
-                    resource_claims=claim_dict,
+        For callers that need the finished render (inline API synthesis) and
+        already run on their own worker thread. A queued task parked by a
+        pause keeps this call waiting until the queue resumes.
+        """
+        task_id = self.submit(task)
+        self.wait_for_task(task_id, timeout=timeout)
+        return task_id
+
+    def wait_for_task(self, task_id: str, timeout: Optional[float] = None) -> bool:
+        """Block until ``task_id`` is no longer waiting or running here.
+
+        Returns True when it finished (or was never queued here), False on timeout.
+        """
+        with self._registry_lock:
+            pending = self._pending.get(task_id)
+        if pending is None:
+            return True
+        return pending.done.wait(timeout)
+
+    def wait_until_idle(self, timeout: Optional[float] = None) -> bool:
+        """Block until every task registered here has finished. False on timeout."""
+        with self._registry_lock:
+            pending = list(self._pending.values())
+        return all(p.done.wait(timeout) for p in pending)
+
+    def resume_parked(self) -> None:
+        """Re-submit tasks parked by a pause: wake admission now instead of at its next poll."""
+        with self._registry_lock:
+            if self._pending:
+                self._ensure_admission_thread_locked()
+        self._admission_wake.set()
+
+    # ------------------------------------------------------------------
+    # Admission (runs on its own thread, never on a request-pool thread)
+    # ------------------------------------------------------------------
+
+    def _ensure_admission_thread_locked(self) -> None:
+        """Start the admission thread if none is alive. Caller holds the registry lock."""
+        thread = self._admission_thread
+        if thread is not None and thread.is_alive():
+            return
+        thread = threading.Thread(target=self._admission_loop, daemon=True, name="task-admission")
+        self._admission_thread = thread
+        thread.start()
+
+    def _admission_loop(self) -> None:
+        """Admit waiting tasks in stored queue order until none are left waiting."""
+        while True:
+            with self._registry_lock:
+                waiters = [p for p in self._pending.values() if not p.admitted]
+                if not waiters:
+                    self._admission_thread = None
+                    return
+            try:
+                self._admission_pass(waiters)
+            except Exception:
+                logger.exception("Admission pass failed; retrying on the next poll.")
+            with self._registry_lock:
+                if not any(not p.admitted for p in self._pending.values()):
+                    self._admission_thread = None
+                    return
+            # Event.wait (not time.sleep) so a cancel, resume or new waiter is
+            # observed immediately instead of after the full poll interval.
+            self._admission_wake.wait(1.0)
+            self._admission_wake.clear()
+
+    def _admission_pass(self, waiters: list["_PendingAdmission"]) -> None:
+        order = self._stored_queue_order()
+        rank = {tid: i for i, tid in enumerate(order)}
+        waiters.sort(key=lambda p: (rank.get(p.context.task_id, len(rank)), p.seq))
+        # The semaphores' FIFO ledger honours this order over arrival order, so
+        # a reorder moves the task that gets the next free slot.
+        set_admission_order([p.context.task_id for p in waiters])
+
+        for pending in waiters:
+            task_id = pending.context.task_id
+            if pending.stop_event.is_set() or self._is_task_cancelled_in_db(
+                task_id, job_was_seen=pending.job_seen
+            ):
+                logger.info(
+                    "Task %s: cancelled while waiting for resource admission — not dispatching.",
+                    task_id,
                 )
-                if reservation.get("admitted", True):
-                    admitted = True
-                    break
+                self._drop_waiter(pending)
+                continue
 
-                waiting_reason = reservation.get("waiting_reason", "Resources unavailable.")
-                if waiting_reason == "Orchestrator is paused.":
+            reservation = reserve_task_resources(
+                task_type=pending.context.task_type,
+                resource_claims=pending.claim_dict,
+            )
+            if reservation.get("admitted", True):
+                pending.parked_published = False
+                self._activate(pending)
+                continue
+
+            waiting_reason = reservation.get("waiting_reason", "Resources unavailable.")
+            if waiting_reason == "Orchestrator is paused.":
+                # Parked, not dropped: resume_parked() wakes this loop again.
+                if not pending.parked_published:
+                    pending.parked_published = True
                     self._publish(
-                        context=context,
+                        context=pending.context,
                         status="waiting_for_resources",
                         waiting_reason=waiting_reason,
                     )
                     logger.warning("Task %s: resource admission failed: %s", task_id, waiting_reason)
-                    return task_id
+                continue
 
-                logger.info("Task %s waiting for resources: %s", task_id, waiting_reason)
-                # Event.wait (not time.sleep) so a cancel() arriving mid-wait is
-                # observed immediately instead of after the full poll interval.
-                stop_event.wait(1.0)
-        finally:
-            # Atomic waiting→active handoff (COR-B-2): pop from `_waiting` and
-            # insert into `_active` under a SINGLE lock hold, re-checking
-            # stop_event inside it. This closes the gap where the task would
-            # otherwise sit in NEITHER registry (between a separate pop and a
-            # separate insert) while holding a reserved slot — a cancel()
-            # landing there returned False and let the caller's fallback
-            # resurrect a render we were about to dispatch.
-            with self._registry_lock:
-                self._waiting.pop(task_id, None)
-                if admitted and stop_event.is_set():
-                    # Cancelled in the admission→active window: don't activate;
-                    # released below (outside the lock).
-                    admitted = False
-                elif admitted:
-                    self._active[task_id] = task
+            pending.parked_published = False
+            logger.info("Task %s waiting for resources: %s", task_id, waiting_reason)
 
+    def _drop_waiter(self, pending: "_PendingAdmission") -> None:
+        task_id = pending.context.task_id
+        with self._registry_lock:
+            entry = self._waiting.get(task_id)
+            if entry is not None and entry[1] is pending.stop_event:
+                del self._waiting[task_id]
+            if self._pending.get(task_id) is pending:
+                del self._pending[task_id]
+        pending.done.set()
+
+    def _activate(self, pending: "_PendingAdmission") -> None:
+        """Atomic waiting→active handoff, then run the task on its own thread.
+
+        Pop from `_waiting` and insert into `_active` under a SINGLE lock hold,
+        re-checking stop_event inside it, so a cancel() landing between the two
+        never finds the task in neither registry while it holds a slot.
+        """
+        task_id = pending.context.task_id
+        with self._registry_lock:
+            entry = self._waiting.get(task_id)
+            if entry is not None and entry[1] is pending.stop_event:
+                del self._waiting[task_id]
+            admitted = not pending.stop_event.is_set()
+            if admitted:
+                self._active[task_id] = pending.task
+                pending.admitted = True
         if not admitted:
-            # We reserved a slot but a cancel() landed before we could activate
-            # (stop_event set during the handoff): release it and never
-            # dispatch. The not-admitted early exits above already returned
-            # inside the try without reserving anything.
-            release_task_resources(task_id=task_id, resource_claims=claim_dict)
+            # Slot reserved but a cancel() landed first: release, never dispatch.
+            release_task_resources(task_id=task_id, resource_claims=pending.claim_dict)
             logger.info(
                 "Task %s: cancelled at the moment resources were admitted; releasing without dispatch.",
                 task_id,
             )
-            return task_id
+            self._drop_waiter(pending)
+            return
+        threading.Thread(
+            target=self._run_admitted,
+            args=(pending,),
+            daemon=True,
+            name=f"task-run-{task_id}",
+        ).start()
+
+    def _run_admitted(self, pending: "_PendingAdmission") -> None:
+        try:
+            self._dispatch_admitted(
+                task=pending.task,
+                context=pending.context,
+                claim_dict=pending.claim_dict,
+                preparing_message=pending.preparing_message,
+                preparing_reason_code=pending.preparing_reason_code,
+            )
+        except Exception:
+            logger.exception("Task %s: unexpected failure after admission.", pending.context.task_id)
+        finally:
+            with self._registry_lock:
+                if self._pending.get(pending.context.task_id) is pending:
+                    del self._pending[pending.context.task_id]
+            pending.done.set()
+
+    def _dispatch_admitted(
+        self,
+        *,
+        task: StudioTask,
+        context: TaskContext,
+        claim_dict: dict,
+        preparing_message: str,
+        preparing_reason_code: str,
+    ) -> str:
+        """Steps 5-7 of submit(): run a task that already holds its resource slot."""
+        task_id = context.task_id
 
         # Step 5 — publish preparing, now that a slot is actually held.
         self._publish(

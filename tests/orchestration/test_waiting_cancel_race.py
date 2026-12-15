@@ -18,7 +18,7 @@ def test_cancel_during_paused_admission_stays_cancelled(orchestrator, make_task)
         return paused
 
     with patch("app.orchestration.scheduler.orchestrator.reserve_task_resources", side_effect=reserve):
-        orchestrator.submit(task)
+        orchestrator.submit_and_wait(task)
 
     assert get_jobs()["t1"].status == "cancelled"
 

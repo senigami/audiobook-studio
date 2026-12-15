@@ -17,6 +17,7 @@ def pause_queue():
 @router.post("/generation/resume")
 def resume_queue():
     set_paused(False)
+    create_orchestrator().resume_parked()
     return JSONResponse({"status": "ok"})
 
 @router.post("/generation/cancel-all")

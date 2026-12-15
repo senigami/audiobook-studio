@@ -221,11 +221,11 @@ async def synthesize(request: SynthesisRequest, req_context: Request, background
     # Threshold for inline vs queued (default 500 chars)
     if len(request.text) < 500:
         try:
-            # orchestrator.submit() is fully blocking (admission loop with
-            # time.sleep, HTTP dispatch, retries) — run it off the event loop
+            # submit_and_wait() blocks until the render finishes (admission wait,
+            # HTTP dispatch, retries), so run it off the event loop
             # so it doesn't stall every other API request, /jobs poll, and
             # websocket broadcast for the duration of this request (PERF-2).
-            await run_in_threadpool(orchestrator.submit, task)
+            await run_in_threadpool(orchestrator.submit_and_wait, task)
             if not output_path.exists():
                 raise HTTPException(status_code=500, detail="Synthesis failed to produce output.")
             return FileResponse(

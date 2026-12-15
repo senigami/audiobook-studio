@@ -732,6 +732,7 @@ def test_generation_orchestration_integration(clean_db, client, monkeypatch):
         })
 
         assert response.status_code == 200
+        assert real_orchestrator.wait_until_idle(timeout=30)
 
     # 8. Verify bridge was called with expected context
     # FastAPI TestClient runs BackgroundTasks before returning
@@ -799,6 +800,7 @@ def test_voice_profile_dir_propagation(clean_db, client, monkeypatch):
             "chapter_id": cid
         })
         assert response.status_code == 200
+        assert real_orchestrator.wait_until_idle(timeout=30)
 
     assert mock_bridge.synthesize.called
     request = mock_bridge.synthesize.call_args.args[0]
@@ -864,6 +866,7 @@ def test_mixed_generation_orchestration_integration(clean_db, client, monkeypatc
         })
 
         assert response.status_code == 200
+        assert real_orchestrator.wait_until_idle(timeout=30)
 
     # 1. Verify bridge.synthesize was NOT called for 'mixed'
     # (Individual segments might call it, but not the root task)
@@ -983,6 +986,7 @@ def test_queue_chapter_mixed_render_runs_end_to_end(clean_db, client, monkeypatc
          patch("app.orchestration.scheduler.orchestrator.release_task_resources"):
 
         response = client.post("/api/processing_queue", data={"project_id": pid, "chapter_id": cid, "speaker_profile": "Voice1"})
+        assert real_orchestrator.wait_until_idle(timeout=60)
 
     assert response.status_code == 200
 

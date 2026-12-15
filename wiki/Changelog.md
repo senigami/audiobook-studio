@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-12-15
 
+### Queue pause, reorder and long queues
+
+- **Pause and resume:** pausing the queue now keeps the chapters that were waiting. Resume starts them again and they finish. They used to be dropped and never ran.
+- **Reordering the queue:** moving a chapter up or down now changes which one renders next.
+- **Long queues:** a long queue of waiting chapters no longer slows the rest of the app.
+
+## [Fixed] - 2026-12-15
+
 ### Voice server restarts, shutdown and plugin refresh
 
 - **Restart voice server:** restarting the voice server from Settings now brings it back. It used to stop it and leave it off until you restarted Studio.

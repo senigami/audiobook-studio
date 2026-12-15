@@ -232,6 +232,21 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
             pass
         return None
 
+    def _stored_queue_order(self) -> list[str]:
+        """Waiting task ids in the order the queue stores them (reorder rewrites it).
+
+        Fails open to an empty list so admission falls back to submission order.
+        """
+        try:
+            from app.db import list_jobs_by_status  # noqa: PLC0415
+
+            rows = list_jobs_by_status("queued") + list_jobs_by_status("waiting_for_resources")
+            rows.sort(key=lambda row: row.get("created_at") or 0.0)
+            return [str(row["id"]) for row in rows]
+        except Exception:
+            logger.debug("Stored queue order unavailable; admitting in submission order.", exc_info=True)
+            return []
+
     def _publish_chapter_dispatch_eta(self, *, task: StudioTask, context: TaskContext) -> None:
         """Publish the chapter-level dispatch ETA for a fan-out parent.
 

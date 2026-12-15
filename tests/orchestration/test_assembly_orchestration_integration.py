@@ -53,6 +53,7 @@ def test_audiobook_assembly_orchestration_integration(clean_db, monkeypatch, tmp
             response = client.post(f"/api/projects/{pid}/assemble")
 
             assert response.status_code == 200
+            assert real_orchestrator.wait_for_task(response.json()["job_id"], timeout=30)
 
             # 8. Verify orchestrator dispatched the task
             # Since TestClient runs BackgroundTasks, we can check mocks immediately

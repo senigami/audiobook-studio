@@ -161,7 +161,7 @@ class TestRecoveryThreadIsolation:
             assert thread_in_bridge.wait(timeout=10), "recovery thread never reached the bridge"
             # recover() has returned but its submit thread is still alive —
             # exactly the leaked state a test would leave behind.
-            assert any(t.name.startswith("recovery-") for t in threading.enumerate())
+            assert any(t.name.startswith("task-run-") for t in threading.enumerate())
 
             release_bridge.set()
             survivors = join_recovery_threads()
@@ -169,4 +169,4 @@ class TestRecoveryThreadIsolation:
         # After the isolation join (run by the autouse fixture between tests),
         # no recovery thread may remain to pollute the next patch window.
         assert survivors == []
-        assert not any(t.name.startswith("recovery-") for t in threading.enumerate())
+        assert not any(t.name.startswith(("recovery-", "task-run-")) for t in threading.enumerate())

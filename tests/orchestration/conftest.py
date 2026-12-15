@@ -12,6 +12,10 @@ from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
 from app.orchestration.scheduler.resources import ResourceClaim
 
 
+# Recovery submit threads plus the orchestrator's own admission and run threads.
+_LEAKABLE_THREAD_PREFIXES = ("recovery-", "task-admission", "task-run-")
+
+
 def join_recovery_threads(timeout: float = 10.0) -> list[str]:
     """Join any background ``recovery-*`` submit threads spawned by recover().
 
@@ -22,10 +26,15 @@ def join_recovery_threads(timeout: float = 10.0) -> list[str]:
     CI-only ``assert 2 == 1`` flake in test_submit.py). Returns the names of
     any threads still alive after the join timeout.
     """
-    for t in threading.enumerate():
-        if t.name.startswith("recovery-"):
+    # A joined thread can start another (recovery submit -> admission -> run),
+    # so keep joining until a pass finds nothing left.
+    for _ in range(5):
+        alive = [t for t in threading.enumerate() if t.name.startswith(_LEAKABLE_THREAD_PREFIXES)]
+        if not alive:
+            break
+        for t in alive:
             t.join(timeout=timeout)
-    return [t.name for t in threading.enumerate() if t.name.startswith("recovery-")]
+    return [t.name for t in threading.enumerate() if t.name.startswith(_LEAKABLE_THREAD_PREFIXES)]
 
 
 @pytest.fixture(autouse=True)

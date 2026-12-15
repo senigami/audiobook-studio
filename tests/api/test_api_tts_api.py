@@ -81,14 +81,14 @@ def test_synthesize_inline(auth_client, monkeypatch, tmp_path):
 
 
 def test_synthesize_inline_offloads_submit_to_threadpool(auth_client, monkeypatch, tmp_path):
-    """PERF-2: the inline /synthesize path must run orchestrator.submit() (a
+    """PERF-2: the inline /synthesize path must run orchestrator.submit_and_wait() (a
     fully blocking call — admission loop with time.sleep, HTTP dispatch,
     retries) off the asyncio event loop via run_in_threadpool, not directly
     on the async handler. Otherwise it freezes the whole event loop for the
     request's duration, stalling every other API request, /jobs poll, and
     websocket broadcast.
 
-    Revert-check (R1): pre-fix, the handler called `orchestrator.submit(task)`
+    Revert-check (R1): pre-fix, the handler called `orchestrator.submit_and_wait(task)`
     directly — `tts_api.run_in_threadpool` is never invoked, so the
     `threadpool_calls == 1` assertion below fails (0 calls) on that code.
     """
@@ -127,7 +127,7 @@ def test_synthesize_inline_offloads_submit_to_threadpool(auth_client, monkeypatc
     assert response.status_code == 200
     assert response.content == b"fake wav data"
     assert len(threadpool_calls) == 1, (
-        "inline /synthesize must call orchestrator.submit() via run_in_threadpool "
+        "inline /synthesize must call orchestrator.submit_and_wait() via run_in_threadpool "
         f"exactly once (off the event loop); got {len(threadpool_calls)} call(s)"
     )
 

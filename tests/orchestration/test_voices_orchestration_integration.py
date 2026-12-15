@@ -55,6 +55,7 @@ def test_voice_build_api_uses_real_orchestrator_submit(clean_db, voices_root, cl
          patch("app.jobs.registry.JobHandlerRegistry.get_handler", return_value=None), \
          patch("app.engines.audio_ops.wav_to_mp3", side_effect=fake_wav_to_mp3):
         response = client.post("/api/speaker-profiles/ApiOrchSpeaker/build", files=files)
+        assert orchestrator.wait_for_task(response.json()["job_id"], timeout=30)
 
     if not mock_bridge.synthesize.called:
         print(f"\n[DEBUG] response: {response.json()}")

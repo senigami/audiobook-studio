@@ -46,6 +46,7 @@ def _build_via_api(client, monkeypatch, name, files):
          patch("app.jobs.registry.JobHandlerRegistry.get_handler", return_value=None), \
          patch("app.engines.audio_ops.wav_to_mp3", side_effect=fake_wav_to_mp3):
         response = client.post(f"/api/speaker-profiles/{name}/build", files=files)
+        assert orchestrator.wait_until_idle(timeout=30)
     return response
 
 
