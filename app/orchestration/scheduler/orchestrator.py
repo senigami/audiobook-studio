@@ -210,11 +210,13 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         """``submit`` then block until the task reaches a terminal state.
 
         For callers that need the finished render (inline API synthesis) and
-        already run on their own worker thread. A queued task parked by a
-        pause keeps this call waiting until the queue resumes.
+        already run on their own worker thread. On ``timeout`` the task is
+        cancelled and ``TimeoutError`` is raised.
         """
         task_id = self.submit(task)
-        self.wait_for_task(task_id, timeout=timeout)
+        if not self.wait_for_task(task_id, timeout=timeout):
+            self.cancel(task_id)
+            raise TimeoutError(f"Task {task_id} did not finish within {timeout}s.")
         return task_id
 
     def wait_for_task(self, task_id: str, timeout: Optional[float] = None) -> bool:
@@ -284,41 +286,70 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         set_admission_order([p.context.task_id for p in waiters])
 
         for pending in waiters:
-            task_id = pending.context.task_id
-            if pending.stop_event.is_set() or self._is_task_cancelled_in_db(
-                task_id, job_was_seen=pending.job_seen
-            ):
-                logger.info(
-                    "Task %s: cancelled while waiting for resource admission — not dispatching.",
-                    task_id,
-                )
-                self._drop_waiter(pending)
-                continue
+            try:
+                self._admit_one(pending)
+            except Exception as exc:
+                self._fail_waiter(pending, exc)
 
-            reservation = reserve_task_resources(
-                task_type=pending.context.task_type,
-                resource_claims=pending.claim_dict,
+    def _fail_waiter(self, pending: "_PendingAdmission", exc: Exception) -> None:
+        """End one waiter that raised during admission so it cannot block those behind it."""
+        task_id = pending.context.task_id
+        logger.exception("Task %s: admission failed.", task_id)
+        try:
+            release_task_resources(task_id=task_id, resource_claims=pending.claim_dict)
+        except Exception:
+            logger.exception("Task %s: releasing slots after a failed admission raised.", task_id)
+        with self._registry_lock:
+            if self._active.get(task_id) is pending.task:
+                del self._active[task_id]
+        try:
+            self._publish(
+                context=pending.context,
+                status="failed",
+                message=failure_message(exc, where=f"Task {task_id}: admission failed"),
+                reason_code="admission_error",
+                force=True,
             )
-            if reservation.get("admitted", True):
-                pending.parked_published = False
-                self._activate(pending)
-                continue
+        except Exception:
+            logger.exception("Task %s: publishing the admission failure raised.", task_id)
+        self._drop_waiter(pending)
 
-            waiting_reason = reservation.get("waiting_reason", "Resources unavailable.")
-            if waiting_reason == "Orchestrator is paused.":
-                # Parked, not dropped: resume_parked() wakes this loop again.
-                if not pending.parked_published:
-                    pending.parked_published = True
-                    self._publish(
-                        context=pending.context,
-                        status="waiting_for_resources",
-                        waiting_reason=waiting_reason,
-                    )
-                    logger.warning("Task %s: resource admission failed: %s", task_id, waiting_reason)
-                continue
+    def _admit_one(self, pending: "_PendingAdmission") -> None:
+        task_id = pending.context.task_id
+        if pending.stop_event.is_set() or self._is_task_cancelled_in_db(
+            task_id, job_was_seen=pending.job_seen
+        ):
+            logger.info(
+                "Task %s: cancelled while waiting for resource admission — not dispatching.",
+                task_id,
+            )
+            self._drop_waiter(pending)
+            return
 
+        reservation = reserve_task_resources(
+            task_type=pending.context.task_type,
+            resource_claims=pending.claim_dict,
+        )
+        if reservation.get("admitted", True):
             pending.parked_published = False
-            logger.info("Task %s waiting for resources: %s", task_id, waiting_reason)
+            self._activate(pending)
+            return
+
+        waiting_reason = reservation.get("waiting_reason", "Resources unavailable.")
+        if waiting_reason == "Orchestrator is paused.":
+            # Parked, not dropped: resume_parked() wakes this loop again.
+            if not pending.parked_published:
+                pending.parked_published = True
+                self._publish(
+                    context=pending.context,
+                    status="waiting_for_resources",
+                    waiting_reason=waiting_reason,
+                )
+                logger.warning("Task %s: resource admission failed: %s", task_id, waiting_reason)
+            return
+
+        pending.parked_published = False
+        logger.info("Task %s waiting for resources: %s", task_id, waiting_reason)
 
     def _drop_waiter(self, pending: "_PendingAdmission") -> None:
         task_id = pending.context.task_id

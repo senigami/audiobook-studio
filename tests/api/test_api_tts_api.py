@@ -440,3 +440,36 @@ def test_voice_ref_symlink_escape_rejected(tmp_path, monkeypatch):
     with pytest.raises(HTTPException) as exc:
         tts_api_mod._validate_voice_ref(ref)
     assert exc.value.status_code == 400
+
+
+def test_inline_synthesis_answers_503_while_the_queue_is_paused(auth_client, monkeypatch):
+    from app.orchestration.scheduler.orchestrator import TaskOrchestrator
+    from app.orchestration.scheduler.resources import set_paused
+
+    calls = []
+    monkeypatch.setattr(TaskOrchestrator, "submit_and_wait", lambda self, task, timeout=None: calls.append(task))
+    set_paused(True)
+    try:
+        response = auth_client.post("/api/v1/tts/synthesize", json={"engine_id": "xtts", "text": "Short text"})
+    finally:
+        set_paused(False)
+
+    assert response.status_code == 503
+    assert "paused" in response.json()["detail"].lower()
+    assert calls == []
+
+
+def test_inline_synthesis_answers_504_when_the_render_times_out(auth_client, monkeypatch):
+    from app.orchestration.scheduler.orchestrator import TaskOrchestrator
+
+    seen = {}
+
+    def timed_out(self, task, timeout=None):
+        seen["timeout"] = timeout
+        raise TimeoutError
+
+    monkeypatch.setattr(TaskOrchestrator, "submit_and_wait", timed_out)
+    response = auth_client.post("/api/v1/tts/synthesize", json={"engine_id": "xtts", "text": "Short text"})
+
+    assert response.status_code == 504
+    assert seen["timeout"] and seen["timeout"] > 0

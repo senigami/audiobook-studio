@@ -15,11 +15,15 @@ from starlette.concurrency import run_in_threadpool
 from app.core.security import verify_api_key, rate_limit
 from app.orchestration.tasks.api_synthesis import ApiSynthesisTask
 from app.orchestration.scheduler.orchestrator import create_orchestrator
+from app.orchestration.scheduler.resources import is_paused
 from app.db.state import get_settings, get_jobs
 from app.core.config import TRANSIENT_DIR, VOICES_DIR
 from app.utils.pathing import contained_path
 
 logger = logging.getLogger(__name__)
+
+# Longest an inline request holds its worker thread before the render is cancelled.
+INLINE_SYNTHESIS_TIMEOUT_SECONDS = 120.0
 
 # Create the dedicated sub-app for the external TTS API.
 #
@@ -220,12 +224,19 @@ async def synthesize(request: SynthesisRequest, req_context: Request, background
 
     # Threshold for inline vs queued (default 500 chars)
     if len(request.text) < 500:
+        if is_paused():
+            raise HTTPException(
+                status_code=503,
+                detail="The queue is paused. Resume it, then try again.",
+            )
         try:
             # submit_and_wait() blocks until the render finishes (admission wait,
             # HTTP dispatch, retries), so run it off the event loop
             # so it doesn't stall every other API request, /jobs poll, and
             # websocket broadcast for the duration of this request (PERF-2).
-            await run_in_threadpool(orchestrator.submit_and_wait, task)
+            await run_in_threadpool(
+                orchestrator.submit_and_wait, task, INLINE_SYNTHESIS_TIMEOUT_SECONDS
+            )
             if not output_path.exists():
                 raise HTTPException(status_code=500, detail="Synthesis failed to produce output.")
             return FileResponse(
@@ -233,6 +244,9 @@ async def synthesize(request: SynthesisRequest, req_context: Request, background
                 media_type=f"audio/{output_format}",
                 filename=f"tts_{task_id}.{output_format}"
             )
+        except TimeoutError:
+            logger.warning("Inline synthesis %s timed out and was cancelled.", task_id)
+            raise HTTPException(status_code=504, detail="Synthesis timed out and was cancelled.")
         except Exception:
             logger.exception("Inline synthesis failed")
             raise HTTPException(status_code=500, detail="Synthesis failed.")

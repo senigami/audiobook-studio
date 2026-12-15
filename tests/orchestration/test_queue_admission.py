@@ -113,3 +113,40 @@ def test_reorder_changes_which_waiting_chapter_is_admitted_first(orchestrator, p
         sem.reset()
 
     assert started[first_in_line].wait(timeout=10)
+
+
+def test_a_waiter_that_raises_in_admission_does_not_strand_the_next(orchestrator, progress_service, make_task):
+    bad = make_task(task_id="bad-waiter", task_type="synthesis")
+    good = make_task(task_id="good-waiter", task_type="synthesis")
+
+    def reserve(*, task_type, resource_claims):
+        if resource_claims["task_id"] == "bad-waiter":
+            raise RuntimeError("reserve blew up")
+        return {"admitted": True}
+
+    with patch(RESERVE, side_effect=reserve), patch(
+        "app.orchestration.scheduler.orchestrator.release_task_resources"
+    ) as release:
+        orchestrator.submit(bad)
+        orchestrator.submit(good)
+        assert orchestrator.wait_for_task("good-waiter", timeout=10)
+        assert orchestrator.wait_for_task("bad-waiter", timeout=10)
+
+    good.run.assert_called_once()
+    bad.run.assert_not_called()
+    assert _statuses(progress_service, "bad-waiter")[-1] == "failed"
+    assert any(c.kwargs["task_id"] == "bad-waiter" for c in release.call_args_list)
+
+
+def test_submit_and_wait_timeout_cancels_the_task(orchestrator, make_task):
+    import pytest
+
+    task = make_task(task_id="slow-1", task_type="synthesis")
+    denied = {"admitted": False, "waiting_reason": "All slots are occupied."}
+    with patch(RESERVE, return_value=denied):
+        with pytest.raises(TimeoutError):
+            orchestrator.submit_and_wait(task, timeout=0.2)
+        assert orchestrator.wait_for_task("slow-1", timeout=10)
+
+    task.on_cancel.assert_called_once()
+    task.run.assert_not_called()
