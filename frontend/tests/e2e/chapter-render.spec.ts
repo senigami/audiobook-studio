@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
 
+// The app appends a query string (?project_id=..., ?chapter_id=...) to these
+// requests; a bare glob does not match it, so the mock would never fire.
+const chapterUrl = (chapterId: string) => new RegExp(`/api/chapters/${chapterId}(\\?.*)?$`);
+const charactersUrl = (projectId: string) => new RegExp(`/api/projects/${projectId}/characters(\\?.*)?$`);
+
 test('chapter segment rendering highlights correctly', async ({ page }) => {
   const chapterId = 'test-chapter-1';
   const projectId = 'test-project-1';
@@ -41,7 +46,7 @@ test('chapter segment rendering highlights correctly', async ({ page }) => {
     });
   });
 
-  await page.route(`**/api/chapters/${chapterId}`, async route => {
+  await page.route(chapterUrl(chapterId), async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -98,7 +103,7 @@ test('chapter segment rendering highlights correctly', async ({ page }) => {
     });
   });
 
-  await page.route(`**/api/projects/${projectId}/characters`, async route => {
+  await page.route(charactersUrl(projectId), async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -241,7 +246,7 @@ test('W-PAR concurrent fan-out: active_segments_map highlights multiple non-adja
     });
   });
 
-  await page.route(`**/api/chapters/${chapterId}`, async route => {
+  await page.route(chapterUrl(chapterId), async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -254,10 +259,8 @@ test('W-PAR concurrent fan-out: active_segments_map highlights multiple non-adja
     });
   });
 
-  // Two DIFFERENT render batches (b1=[s1,s2], b2=[s3]) — matching a real
-  // multi-chunk-group chapter fan-out, so lighting up both batches at once
-  // proves genuinely separate concurrent children, not just one entry's
-  // batch-sibling expansion.
+  // Three single-span render batches, so the two active segments (s1, s3) are
+  // separate concurrent children with an idle batch (s2) between them.
   await page.route(`**/api/chapters/${chapterId}/script-view`, async route => {
     await route.fulfill({
       status: 200,
@@ -275,16 +278,22 @@ test('W-PAR concurrent fan-out: active_segments_map highlights multiple non-adja
           { id: 's3', order_index: 2, text: 'Paragraph 2 segment 3.', status: 'idle', char_count: 20, sanitized_char_count: 20 }
         ],
         render_batches: [
-          { id: 'b1', span_ids: ['s1', 's2'], status: 'idle', estimated_work_weight: 40 },
-          { id: 'b2', span_ids: ['s3'], status: 'idle', estimated_work_weight: 20 }
+          { id: 'b1', span_ids: ['s1'], status: 'idle', estimated_work_weight: 20 },
+          { id: 'b2', span_ids: ['s2'], status: 'idle', estimated_work_weight: 20 },
+          { id: 'b3', span_ids: ['s3'], status: 'idle', estimated_work_weight: 20 }
         ],
         audio_groups: []
       })
     });
   });
 
-  await page.route(`**/api/projects/${projectId}/characters`, async route => {
+  await page.route(charactersUrl(projectId), async route => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+  });
+  // fetchSegments sits in the same Promise.all as the characters and
+  // script-view fetches; left unmocked it rejects and the span list never loads.
+  await page.route(`**/api/chapters/${chapterId}/segments`, async route => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ segments: [] }) });
   });
   await page.route(`**/api/projects/${projectId}/chapters/${chapterId}/render_groups`, async route => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
@@ -328,6 +337,7 @@ test('W-PAR concurrent fan-out: active_segments_map highlights multiple non-adja
       status: 'running',
       project_id: projectId,
       chapter_id: chapterId,
+      segment_ids: ['s1', 's2', 's3'],
       progress: 0.1,
       created_at: Date.now() / 1000,
       has_segment_support: true,
@@ -396,7 +406,9 @@ test('W-PAR concurrent fan-out: active_segments_map highlights multiple non-adja
   // children, not one entry's batch-sibling expansion) rendering AT THE
   // SAME TIME, not one-at-a-time.
   await expect(s1).toHaveAttribute('data-render-status', 'rendering');
-  await expect(s2).toHaveAttribute('data-render-status', 'rendering'); // batch b1 sibling of s1
+  // s2 sits between them in its own batch and is NOT in the map: it must stay
+  // queued. Only a true N-way fan-out lights s1 and s3 without s2.
+  await expect(s2).toHaveAttribute('data-render-status', 'queued');
   await expect(s3).toHaveAttribute('data-render-status', 'rendering');
 
   // ---------------------------------------------------------------------
