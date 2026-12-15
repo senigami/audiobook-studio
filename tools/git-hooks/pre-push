@@ -191,7 +191,10 @@ if [ "${#FRONTEND_FILES[@]}" -gt 0 ]; then
         fi
         [ -e "$FILE" ] || continue
         if [[ "$REL" =~ \.(js|jsx|ts|tsx)$ ]]; then FRONTEND_LINT_FILES+=("$REL"); fi
-        if [[ "$REL" =~ \.(test|spec)\.(js|jsx|ts|tsx)$ ]]; then
+        # Playwright specs: vitest excludes tests/e2e/, so it would find no files and fail.
+        if [[ "$REL" =~ ^tests/e2e/ ]]; then
+            continue
+        elif [[ "$REL" =~ \.(test|spec)\.(js|jsx|ts|tsx)$ ]]; then
             FRONTEND_TEST_FILES+=("$REL")
         elif [[ "$REL" =~ \.(js|jsx|ts|tsx)$ ]]; then
             FRONTEND_RELATED_FILES+=("$REL")

@@ -247,3 +247,17 @@ jobs:
           PLAYWRIGHT_NO_WEB_SERVER=1 npx playwright test tests/e2e/a11y/axe.spec.ts tests/e2e/a11y/mobile_mode_gate.spec.ts \
             --project=chromium --reporter=list || true
           kill $PREVIEW_PID || true
+
+      - name: Run e2e specs (headless)
+        run: |
+          cd frontend
+          npx vite preview --port 4173 &
+          PREVIEW_PID=$!
+          for i in $(seq 1 30); do
+            curl -s http://localhost:4173 > /dev/null && break
+            sleep 1
+          done
+          EXIT_CODE=0
+          PLAYWRIGHT_NO_WEB_SERVER=1 npx playwright test tests/e2e/chapter-render.spec.ts tests/e2e/settings-navigation.spec.ts --project=chromium --reporter=list || EXIT_CODE=$?
+          kill $PREVIEW_PID || true
+          exit $EXIT_CODE
