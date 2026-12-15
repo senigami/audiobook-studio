@@ -10,6 +10,7 @@ The client uses ``httpx`` (already in requirements.txt) for transport.
 from __future__ import annotations
 
 import logging
+import uuid
 from typing import Any, Optional
 
 import httpx
@@ -32,6 +33,10 @@ class TtsServerError(RuntimeError):
 
 class TtsServerConnectionError(TtsServerError):
     """The TTS Server is unreachable or refused the connection."""
+
+
+class TtsServerTimeoutError(TtsServerConnectionError):
+    """The server accepted the connection but did not answer within the read timeout."""
 
 
 class TtsServerResponseError(TtsServerError):
@@ -180,25 +185,35 @@ class TtsClient:
         Returns:
             dict[str, Any]: Synthesis result payload.
         """
-        return self._post(
-            "/synthesize",
-            payload={
-                "engine_id": engine_id,
-                "text": text,
-                "output_path": output_path,
-                "voice_ref": voice_ref,
-                "settings": settings or {},
-                "language": language,
-                "script": script,
-                "task_id": task_id,
-            },
-            timeout=_READ_TIMEOUT,
-        )
+        # The server cancels by this id, so every request carries one.
+        request_id = task_id or uuid.uuid4().hex
+        try:
+            return self._post(
+                "/synthesize",
+                payload={
+                    "engine_id": engine_id,
+                    "text": text,
+                    "output_path": output_path,
+                    "voice_ref": voice_ref,
+                    "settings": settings or {},
+                    "language": language,
+                    "script": script,
+                    "task_id": request_id,
+                },
+                timeout=_READ_TIMEOUT,
+            )
+        except TtsServerTimeoutError:
+            # The server keeps rendering after the client gives up; stop it so
+            # a retry does not run a second copy of the same render.
+            self.cancel(request_id)
+            raise
 
     def cancel(self, task_id: str) -> bool:
         """POST /tasks/{task_id}/cancel — request task termination."""
         try:
-            self._post(f"/tasks/{_safe_id(task_id)}/cancel", payload={})
+            self._post(
+                f"/tasks/{_safe_id(task_id)}/cancel", payload={}, timeout=_LIST_TIMEOUT
+            )
             return True
         except Exception as exc:
             logger.warning("TtsClient.cancel(%s) failed: %s", task_id, exc)
@@ -362,7 +377,7 @@ class TtsClient:
                 f"Could not connect to TTS Server at {url}: {exc}"
             ) from exc
         except httpx.TimeoutException as exc:
-            raise TtsServerConnectionError(
+            raise TtsServerTimeoutError(
                 f"TTS Server request timed out: {url}: {exc}"
             ) from exc
         _raise_for_status(resp, url)

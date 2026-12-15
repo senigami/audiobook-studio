@@ -114,13 +114,20 @@ def test_grouped_progress_is_size_weighted_and_order_independent(tmp_path):
         _make_segment("seg-large", order=1, character_id="char-large", text=large_text),
     ]
 
+    watchdogs: dict[str, TtsServerWatchdog] = {}
+    small_may_finish = threading.Event()
+
     progress_service = MagicMock()
     published_calls: list[dict] = []
-    progress_service.publish.side_effect = lambda **kw: published_calls.append(kw)
 
-    watchdogs: dict[str, TtsServerWatchdog] = {}
-    large_started = threading.Event()
-    small_may_finish = threading.Event()
+    def _record_publish(**kw):
+        published_calls.append(kw)
+        # The parent publishes after it has recorded a child's completion, so
+        # the small child is only released once the large one is on record.
+        if (kw.get("progress") or 0) > 0:
+            small_may_finish.set()
+
+    progress_service.publish.side_effect = _record_publish
 
     def _fake_generate_via_bridge(**kwargs):
         task_id = kwargs["task_id"]
@@ -129,10 +136,9 @@ def test_grouped_progress_is_size_weighted_and_order_independent(tmp_path):
         leader = Path(str(out_wav)).stem
 
         if leader == "seg-small":
-            # Force the SMALL segment to wait for the LARGE one to finish
-            # first -- completion order is the REVERSE of manuscript order.
-            large_started.wait(timeout=10)
-            small_may_finish.wait(timeout=10)
+            # Hold the SMALL segment until the parent has recorded the LARGE
+            # one -- completion order is the REVERSE of manuscript order.
+            assert small_may_finish.wait(timeout=10), "large completion never recorded"
 
         wd = watchdogs.setdefault(threading.current_thread().name, TtsServerWatchdog())
         _write_tiny_wav(out_wav)
@@ -141,10 +147,6 @@ def test_grouped_progress_is_size_weighted_and_order_independent(tmp_path):
             f"[PROGRESS] 100% {task_id}\n",
         ]))
         on_output(f"[stub] wrote {out_wav}\n")
-
-        if leader == "seg-large":
-            large_started.set()
-            small_may_finish.set()
         return 0
 
     def _bridge_call(child):
