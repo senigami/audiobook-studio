@@ -47,6 +47,7 @@ test('chapter segment rendering highlights correctly', async ({ page }) => {
   });
 
   await page.route(chapterUrl(chapterId), async route => {
+    if (route.request().method() !== 'GET') return route.continue();
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -104,6 +105,7 @@ test('chapter segment rendering highlights correctly', async ({ page }) => {
   });
 
   await page.route(charactersUrl(projectId), async route => {
+    if (route.request().method() !== 'GET') return route.continue();
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -247,6 +249,7 @@ test('W-PAR concurrent fan-out: active_segments_map highlights multiple non-adja
   });
 
   await page.route(chapterUrl(chapterId), async route => {
+    if (route.request().method() !== 'GET') return route.continue();
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -288,6 +291,7 @@ test('W-PAR concurrent fan-out: active_segments_map highlights multiple non-adja
   });
 
   await page.route(charactersUrl(projectId), async route => {
+    if (route.request().method() !== 'GET') return route.continue();
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
   });
   // fetchSegments sits in the same Promise.all as the characters and
@@ -363,7 +367,6 @@ test('W-PAR concurrent fan-out: active_segments_map highlights multiple non-adja
   await page.goto(`/chapter/${chapterId}`);
 
   const s1 = page.locator('[data-testid="script-span-s1"]');
-  const s2 = page.locator('[data-testid="script-span-s2"]');
   const s3 = page.locator('[data-testid="script-span-s3"]');
   await expect(s1).toBeVisible({ timeout: 15000 });
   // No explicit wait needed here: the jobs_snapshot was pushed the instant
@@ -405,11 +408,11 @@ test('W-PAR concurrent fan-out: active_segments_map highlights multiple non-adja
   // segments (different render batches — genuinely separate concurrent
   // children, not one entry's batch-sibling expansion) rendering AT THE
   // SAME TIME, not one-at-a-time.
-  await expect(s1).toHaveAttribute('data-render-status', 'rendering');
   // s2 sits between them in its own batch and is NOT in the map: it must stay
   // queued. Only a true N-way fan-out lights s1 and s3 without s2.
-  await expect(s2).toHaveAttribute('data-render-status', 'queued');
-  await expect(s3).toHaveAttribute('data-render-status', 'rendering');
+  await expect.poll(() => page.evaluate(() => ['s1', 's2', 's3'].map(id =>
+    document.querySelector(`[data-testid="script-span-${id}"]`)?.getAttribute('data-render-status')
+  ))).toEqual(['rendering', 'queued', 'rendering']);
 
   // ---------------------------------------------------------------------
   // Animated per-segment text fill (H5, progress-presentation.md 1.10.0,

@@ -111,7 +111,9 @@ test.describe('settings navigation', () => {
     const sections = page.getByRole('navigation', { name: 'Settings sections' });
     await expect(sections.getByRole('link')).toHaveText(['General', 'About']);
 
+    await expect(page.getByText('Production Tally')).not.toBeVisible();
     await sections.getByRole('link', { name: 'About' }).click();
+    await expect(page.getByRole('heading', { name: 'General' })).not.toBeVisible();
     await expect(page.getByRole('heading', { name: 'About' })).toBeVisible();
     await expect(page.getByText('Production Tally')).toBeVisible();
     await expect(page.getByText('2h 5m')).toBeVisible();
