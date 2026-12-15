@@ -89,6 +89,9 @@ export const ReorderableQueueItem: React.FC<ReorderableQueueItemProps> = React.m
             <div style={{ flex: 1, minWidth: 0 }}>
                 <h4 style={{ fontWeight: 600, fontSize: compact ? '0.85rem' : '0.95rem', marginBottom: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{formatJobTitle(job)}</h4>
                 <div style={{ fontSize: compact ? '0.7rem' : '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>{formatQueueContext(job, engines)}</div>
+                {job.status === 'waiting_for_resources' && (
+                    <div style={{ fontSize: compact ? '0.7rem' : '0.8rem', color: 'var(--text-muted)' }}>Waiting to start</div>
+                )}
             </div>
             <button
                 onClick={(e) => { e.stopPropagation(); handleRemove(job.id); }}

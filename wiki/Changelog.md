@@ -11,6 +11,10 @@ All notable changes to this project will be documented in this file.
 - **Leftover temporary files:** temporary audio files from API requests and voice previews are cleaned up after a week.
 - **Rejected renders:** a chapter that is turned away when you queue it no longer leaves an empty entry in the queue.
 
+### Paused and queued chapters
+
+- **One clear status:** A paused chapter now shows one clear status and no spinning icon. The sidebar says "1 queued" instead of "1 rendering" while nothing is running, and a chapter waiting for the voice server says "Waiting to start" in the queue.
+
 ## [Fixed] - 2026-12-15
 
 ### Recovery after a restart and cancelling a render
