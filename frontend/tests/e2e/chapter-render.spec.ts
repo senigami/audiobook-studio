@@ -5,6 +5,9 @@ import { test, expect } from '@playwright/test';
 const chapterUrl = (chapterId: string) => new RegExp(`/api/chapters/${chapterId}(\\?.*)?$`);
 const charactersUrl = (projectId: string) => new RegExp(`/api/projects/${projectId}/characters(\\?.*)?$`);
 
+// Script mode uses is-rendering, book mode is-book-rendering.
+const RENDERING_CLASS = /\bis-(book-)?rendering\b/;
+
 test('chapter segment rendering highlights correctly', async ({ page }) => {
   const chapterId = 'test-chapter-1';
   const projectId = 'test-project-1';
@@ -195,6 +198,9 @@ test('chapter segment rendering highlights correctly', async ({ page }) => {
   await expect(s1).toHaveAttribute('data-render-status', 'rendering');
   await expect(s2).toHaveAttribute('data-render-status', 'rendering');
   await expect(s3).toHaveAttribute('data-render-status', 'queued');
+  // The visible highlight comes from the class, which ScriptView picks separately from the attribute.
+  await expect(s1).toHaveClass(RENDERING_CLASS);
+  await expect(s3).not.toHaveClass(RENDERING_CLASS);
 
   // Move to next segment (next batch): a fresh jobs_snapshot push moving the
   // active segment (and active_segments_map entry) from s1 to s3.
@@ -219,6 +225,8 @@ test('chapter segment rendering highlights correctly', async ({ page }) => {
   await expect(s1).not.toHaveAttribute('data-render-status', 'rendering');
   await expect(s2).not.toHaveAttribute('data-render-status', 'rendering');
   await expect(s3).toHaveAttribute('data-render-status', 'rendering');
+  await expect(s1).not.toHaveClass(RENDERING_CLASS);
+  await expect(s3).toHaveClass(RENDERING_CLASS);
 });
 
 test('W-PAR concurrent fan-out: active_segments_map highlights multiple non-adjacent segments simultaneously', async ({ page }) => {
