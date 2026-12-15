@@ -92,8 +92,10 @@ def start_watchdog(
         port=port,
         host=host,
     )
-    watchdog.start()
+    # Registered before start() so a failed first spawn, which the watchdog
+    # thread keeps retrying, is still reachable by stop_watchdog() and the bridge.
     _global_watchdog = watchdog
+    watchdog.start()
     return watchdog
 
 
@@ -130,6 +132,7 @@ _CIRCUIT_MAX_RESTARTS = 5     # max restarts within the circuit period
 _READY_TIMEOUT        = 60.0  # seconds to wait for TTS Server READY signal
 _DEFAULT_PORT         = 7862
 _PORT_RANGE           = 10    # number of ports to try
+_STOP_JOIN_TIMEOUT    = 10.0  # seconds stop() waits for the loop thread to exit
 
 
 class WatchdogError(RuntimeError):
@@ -171,7 +174,7 @@ class TtsServerWatchdog:
         self._healthy: bool = False
         self._circuit_open: bool = False
         self._client: TtsClient | None = None
-        self._stopping: bool = False
+        self._stop_event = threading.Event()
         self._log_buffer: deque[str] = deque(maxlen=200)
 
         # Readiness signaling
@@ -182,26 +185,48 @@ class TtsServerWatchdog:
         # Background watchdog thread.
         self._thread: threading.Thread | None = None
 
+    @property
+    def _stopping(self) -> bool:
+        return self._stop_event.is_set()
+
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
 
     def start(self) -> None:
-        """Spawn the TTS Server and start the watchdog thread."""
+        """Spawn the TTS Server and start the watchdog thread.
+
+        A failed first spawn still starts the thread, which retries on the
+        normal restart schedule, and then re-raises so the caller can log it.
+        """
         with self._lock:
-            if self._thread is not None and self._thread.is_alive():
+            if (
+                self._thread is not None
+                and self._thread.is_alive()
+                and not self._stop_event.is_set()
+            ):
                 logger.warning("Watchdog is already running.")
                 return
-            self._stopping = False
+            # Each run owns its event, so a loop that outlived stop()'s join
+            # can never be revived by this start.
+            self._stop_event = threading.Event()
+            stop_event = self._stop_event
 
-        self._spawn()
+        spawn_error: WatchdogError | None = None
+        try:
+            self._spawn()
+        except WatchdogError as exc:
+            spawn_error = exc
 
         self._thread = threading.Thread(
             target=self._run_watchdog_loop,
+            args=(stop_event,),
             daemon=True,
             name="tts-server-watchdog",
         )
         self._thread.start()
+        if spawn_error is not None:
+            raise spawn_error
 
     def register_log_listener(self, callback: Callable[[str, Optional[str]], None]) -> None:
         """Attach a listener to receive real-time log lines from the server."""
@@ -228,11 +253,12 @@ class TtsServerWatchdog:
     def stop(self) -> None:
         """Signal the watchdog to stop and terminate the TTS Server."""
         logger.info("Watchdog stopping...")
-        with self._lock:
-            self._stopping = True
+        self._stop_event.set()
 
-        if self._thread:
-            self._thread.join(timeout=3.0)
+        # Every wait in the loop watches the stop event, so the thread exits
+        # promptly and a following start() never sees the old one alive.
+        if self._thread and self._thread is not threading.current_thread():
+            self._thread.join(timeout=_STOP_JOIN_TIMEOUT)
 
         self._terminate_process()
         logger.info("Watchdog stopped.")
@@ -387,6 +413,10 @@ class TtsServerWatchdog:
                 if self._ready_port is not None:
                     return self._ready_port
 
+            if self._stop_event.is_set():
+                proc.kill()
+                raise WatchdogError("TTS Server startup aborted: watchdog is stopping.")
+
             if proc.poll() is not None:
                 # Capture whatever we can from the log buffer if it died
                 with self._lock:
@@ -433,19 +463,18 @@ class TtsServerWatchdog:
     # Private: watchdog loop
     # ------------------------------------------------------------------
 
-    def _run_watchdog_loop(self) -> None:
+    def _run_watchdog_loop(self, stop_event: threading.Event) -> None:
         """Main watchdog loop — runs in a background daemon thread."""
-        while True:
+        while not stop_event.is_set():
             with self._lock:
-                if self._stopping:
-                    break
-                if self._circuit_open:
-                    time.sleep(5)
-                    continue
+                circuit_open = self._circuit_open
+            if circuit_open:
+                stop_event.wait(5)
+                continue
 
-            # Check health immediately then sleep
+            # Check health immediately then wait
             self._heartbeat()
-            time.sleep(_HEARTBEAT_INTERVAL)
+            stop_event.wait(_HEARTBEAT_INTERVAL)
 
 
     def _heartbeat(self) -> None:
@@ -468,7 +497,10 @@ class TtsServerWatchdog:
             return
 
         if client is None:
-            # This should only happen during startup race, but we handle it.
+            # No spawn has ever succeeded (the first one failed): treat it as a
+            # failure so the normal restart schedule retries it.
+            if proc is None:
+                self._on_failure(reason="spawn_failed")
             return
 
         alive = client.ping()
@@ -521,11 +553,8 @@ class TtsServerWatchdog:
         logger.info(
             "Waiting %.0fs before restart...", _RESTART_COOLDOWN
         )
-        time.sleep(_RESTART_COOLDOWN)
-
-        with self._lock:
-            if self._stopping:
-                return
+        if self._stop_event.wait(_RESTART_COOLDOWN):
+            return
 
         try:
             self._spawn()
@@ -534,6 +563,10 @@ class TtsServerWatchdog:
                 self._consecutive_failures = 0
             logger.info("TTS Server restarted successfully.")
         except WatchdogError as exc:
+            if self._stopping:
+                # A stop() aborted this spawn; opening the circuit here would
+                # outlive restart()'s reset and strand the next loop.
+                return
             logger.error("TTS Server restart failed: %s. TTS services will remain unavailable.", exc)
             with self._lock:
                 self._circuit_open = True

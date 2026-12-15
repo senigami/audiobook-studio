@@ -16,6 +16,7 @@ import json
 import logging
 import re
 import sys
+from threading import Thread
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,32 @@ _PLUGIN_FOLDER_RE = re.compile(r"^tts_[a-z][a-z0-9]{1,14}$")
 
 # Maximum seconds allowed for a plugin's __init__ / module load.
 _IMPORT_TIMEOUT_SECONDS = 120
+
+
+def _exec_module_with_timeout(spec: Any, module: Any, folder_name: str) -> None:
+    """Run ``spec.loader.exec_module`` on a helper thread, abandoning it at the timeout.
+
+    A plugin whose import never returns would otherwise freeze server startup
+    and every plugin refresh. Python cannot kill the stuck thread, so it is left
+    as a daemon and the plugin is reported as failed; the rest still load.
+    """
+    outcome: dict[str, BaseException] = {}
+
+    def _run() -> None:
+        try:
+            spec.loader.exec_module(module)
+        except BaseException as exc:  # noqa: BLE001 - re-raised on the caller's thread
+            outcome["error"] = exc
+
+    worker = Thread(target=_run, name=f"plugin-import-{folder_name}", daemon=True)
+    worker.start()
+    worker.join(timeout=_IMPORT_TIMEOUT_SECONDS)
+    if worker.is_alive():
+        raise PluginLoadError(
+            f"Importing {folder_name} timed out after {_IMPORT_TIMEOUT_SECONDS}s"
+        )
+    if "error" in outcome:
+        raise outcome["error"]
 
 
 class PluginLoadError(Exception):
@@ -549,8 +576,9 @@ def _import_engine_class(
             )
         module = importlib.util.module_from_spec(spec)
         sys.modules[spec_name] = module
-        spec.loader.exec_module(module)  # type: ignore[attr-defined]
+        _exec_module_with_timeout(spec, module, folder_name)
     except PluginLoadError:
+        sys.modules.pop(spec_name, None)
         raise
     except Exception as exc:
         raise PluginLoadError(

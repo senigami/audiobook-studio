@@ -158,6 +158,9 @@ _plugins_dir: Path = PLUGINS_DIR
 _cancelled_tasks: dict[str, float] = {}
 _CANCELLED_TASK_TTL_SECONDS = 300.0
 _ready_port: int | None = None
+# Syntheses currently inside an engine call. A plugin refresh shuts the old
+# engines down, which would kill these mid-render, so refresh refuses instead.
+_active_syntheses = 0
 
 
 def _is_task_cancelled(task_id: str) -> bool:
@@ -716,6 +719,9 @@ async def synthesize(body: SynthesizeRequest) -> dict[str, Any]:
         cancel_check=lambda: _is_task_cancelled(body.task_id) if body.task_id else False,
     )
 
+    global _active_syntheses  # noqa: PLW0603
+    with _state_lock:
+        _active_syntheses += 1
     try:
         ok, msg = plugin.engine.check_request(req)
         if not ok:
@@ -737,9 +743,10 @@ async def synthesize(body: SynthesizeRequest) -> dict[str, Any]:
         )
         raise _synthesis_failure(_classify_synthesis_exception(exc), correlation_id) from None
     finally:
-        # Cleanup cancellation flag after synthesis attempt
-        if body.task_id:
-            with _state_lock:
+        with _state_lock:
+            _active_syntheses -= 1
+            # Cleanup cancellation flag after synthesis attempt
+            if body.task_id:
                 _cancelled_tasks.pop(body.task_id, None)
 
     if not result.ok:
@@ -957,9 +964,18 @@ def refresh_plugins() -> dict[str, Any]:
     Newly added plugins are loaded with persisted verification state only.
     Removed plugins are unloaded. Existing plugins that are already loaded are
     not reloaded unless their folder was removed and re-added.
+
+    Refused with 409 while any synthesis is running: shutting an engine down
+    mid-render would kill it, so the old plugins stay loaded until it finishes.
     """
     with _state_lock:
         current_dir = _plugins_dir
+        busy = _active_syntheses > 0
+    if busy:
+        raise HTTPException(
+            status_code=409,
+            detail="A render is in progress. Try again when it has finished.",
+        )
 
     # Shutdown previously loaded plugins before reload.
     with _state_lock:

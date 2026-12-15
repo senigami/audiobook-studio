@@ -47,9 +47,10 @@ def boot_logging() -> None:
 def run_startup_recovery(recovery_contexts: list) -> None:
     """Re-submit interrupted tasks that were snapshotted before reconciliation.
 
-    This helper is called from the web.py startup sequence *after*
-    reconciliation and job-listener registration, so recovery progress events
-    reach the UI.  It is factored out here (boot.py) so tests can invoke it
+    This helper is called last in the web.py background boot thread: after
+    reconciliation, job-listener registration, the saved pause state being
+    restored and the TTS server being started, so recovery progress events
+    reach the UI and a paused queue keeps recovered tasks parked.  It is factored out here (boot.py) so tests can invoke it
     directly without spinning uvicorn.
 
     The ``recovery_contexts`` list must be captured *before* the stuck-job
@@ -223,19 +224,24 @@ def boot_tts_server(
         port: Starting port number (default: 7862).
         host: Bind address (default: 127.0.0.1).
     """
+    from app.engines.watchdog import WatchdogError, start_watchdog  # noqa: PLC0415
+
     try:
         cleanup_orphaned_tts_server_processes(
             server_script=BASE_DIR / "tts_server.py",
             plugins_dir=plugins_dir or PLUGINS_DIR,
         )
-        from app.engines.watchdog import start_watchdog  # noqa: PLC0415
-
         start_watchdog(
             plugins_dir=plugins_dir or PLUGINS_DIR,
             port=port,
             host=host,
         )
         logger.info("TTS Server watchdog started via boot sequence.")
+    except WatchdogError:
+        logger.exception(
+            "TTS Server failed its first start during boot. "
+            "The watchdog keeps retrying; TTS services are unavailable until it succeeds."
+        )
     except Exception:
         logger.exception(
             "TTS Server watchdog failed to start during boot. "

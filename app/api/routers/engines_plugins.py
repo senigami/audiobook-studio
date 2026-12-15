@@ -7,6 +7,7 @@ import logging
 import os
 from fastapi import APIRouter, File, UploadFile
 from fastapi.responses import JSONResponse
+from ...db.state import get_jobs
 from ...engines.bridge import create_voice_bridge
 from .engines_shared import GithubPreviewRequest
 
@@ -24,6 +25,16 @@ router = APIRouter(prefix="/api/engines", tags=["engines"])
 MAX_PLUGIN_UPLOAD_BYTES = 200 * 1024 * 1024  # 200 MB
 
 
+# Parked or queued jobs hold no engine, so a backlog must not block a refresh.
+_BUSY_JOB_STATUSES = frozenset(
+    {"preparing", "running", "finalizing", "cancelling"}
+)
+_REFRESH_BUSY_MESSAGE = (
+    "Plugins can't be refreshed while a render is in progress. "
+    "Try again when the queue is idle."
+)
+
+
 async def _read_capped_upload(file: UploadFile) -> bytes | None:
     """Read an upload capped at ``MAX_PLUGIN_UPLOAD_BYTES``.
 
@@ -39,12 +50,24 @@ async def _read_capped_upload(file: UploadFile) -> bytes | None:
 
 @router.post("/refresh")
 def refresh_plugins():
-    """Trigger a plugin re-scan (TTS Server path only)."""
+    """Trigger a plugin re-scan (TTS Server path only).
+
+    Refused with 409 while any job is active: the re-scan shuts the loaded
+    engines down, which would kill a render in progress.
+    """
     from ...engines.errors import EngineUnavailableError
+    from ...engines.tts_client import TtsServerResponseError
+    if any(getattr(job, "status", None) in _BUSY_JOB_STATUSES for job in get_jobs().values()):
+        return JSONResponse({"status": "error", "message": _REFRESH_BUSY_MESSAGE}, status_code=409)
     bridge = create_voice_bridge()
     try:
         result = bridge.refresh_plugins()
         return JSONResponse(result)
+    except TtsServerResponseError as exc:
+        if exc.status_code == 409:
+            return JSONResponse({"status": "error", "message": _REFRESH_BUSY_MESSAGE}, status_code=409)
+        logger.exception("Plugin refresh failed")
+        return JSONResponse({"status": "error", "message": "Failed to refresh plugins"}, status_code=500)
     except EngineUnavailableError:
         logger.warning("TTS Server unavailable while refreshing plugins", exc_info=True)
         return JSONResponse({"status": "error", "message": "TTS Server is unavailable"}, status_code=503)
