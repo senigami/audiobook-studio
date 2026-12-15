@@ -40,7 +40,9 @@ export const StatusOrb: React.FC<StatusOrbProps> = ({
     activeJob?.reason_code === 'LOADING_MODEL' ||
     activeJob?.indeterminate === true
   );
-  const isQueued = (!!activeJob && isPendingJobStatus(activeJob.status)) || (!activeJob && queuePending || chap.audio_status === 'processing');
+  const isQueued = activeJob
+    ? isPendingJobStatus(activeJob.status)
+    : (queuePending || chap.audio_status === 'processing');
   const isStuckProcessing = !activeJob && chap.audio_status === 'processing' && !queuePending;
 
   // Real completed-vs-total segment ratio — a discrete manuscript count, not a
