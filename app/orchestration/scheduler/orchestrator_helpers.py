@@ -155,6 +155,7 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
         ``TaskResult``, byte-identical to the pre-003 single-``_dispatch``
         path (INV-1).
         """
+        started_at = time.time()
         if getattr(task, "is_chapter_fanout", False):
             # Chapter-level dispatch ETA (W-MIX-LA parity restoration,
             # 2026-07-06): before the fan-out, the parent itself went through
@@ -171,9 +172,38 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
             # `eta_seconds` stayed null through preparing and the queue bar
             # fell back to the indeterminate pulse ("stuck on preparing").
             self._publish_chapter_dispatch_eta(task=task, context=context)
-            return task.run()
-        result = self._dispatch_segment(task=task, context=context)
-        return result.task_result
+            result = task.run()
+        else:
+            result = self._dispatch_segment(task=task, context=context).task_result
+        self._remove_superseded_chapter_audio(context=context, result=result, started_at=started_at)
+        return result
+
+    def _remove_superseded_chapter_audio(
+        self, *, context: TaskContext, result: TaskResult, started_at: float
+    ) -> None:
+        """Whole-chapter completion: drop the old chapter audio the new render replaced.
+
+        Runs once per chapter task, never per segment (a saved segment is
+        ``audio_status='done'`` long before the chapter finishes). Best effort: it
+        must never fail a render that already succeeded.
+        """
+        payload = context.payload or {}
+        if (
+            result.status != "completed"
+            or context.task_type != "synthesis"
+            or payload.get("scope") != "chapter"
+            or not payload.get("output_path")
+        ):
+            return
+        try:
+            from app.db.chapters_cleanup import remove_superseded_chapter_audio  # noqa: PLC0415
+            remove_superseded_chapter_audio(
+                context.project_id, context.chapter_id, str(payload["output_path"]), started_at
+            )
+        except Exception:
+            logger.warning(
+                "Could not clear superseded chapter audio for task %s.", context.task_id, exc_info=True
+            )
 
     def _resolve_engine_calibration(self, engine_id: str) -> tuple[float | None, float, str | None]:
         """Real calibrated throughput for an engine from recorded render history.

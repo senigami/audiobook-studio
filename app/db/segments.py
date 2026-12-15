@@ -6,7 +6,8 @@ import re
 import time
 from typing import List, Dict, Any, Optional
 from .core import _db_lock, get_connection
-from .segment_tombstones import has_tombstone
+import sqlite3
+from .segment_tombstones import has_tombstone, write_tombstone
 from ..utils.render_trace import trace
 
 logger = logging.getLogger(__name__)
@@ -882,6 +883,19 @@ def sync_chapter_segments(chapter_id: str, text_content: str, conn=None):
                 "UPDATE chapters SET render_epoch = render_epoch + 1 WHERE id = ?",
                 (chapter_id,),
             )
+
+        # Tombstone every removed file in the same transaction as the row delete, so
+        # a failed disk delete later is still reclaimable by segment_gc.
+        for row in existing:
+            filename = row.get("audio_file_path")
+            if row["id"] in preserved_ids or not filename:
+                continue
+            try:
+                write_tombstone(conn, chapter_id, os.path.basename(filename))
+            except sqlite3.OperationalError as exc:
+                if "no such table" not in str(exc):
+                    raise
+                break
 
         return existing, preserved_ids, project_id
 

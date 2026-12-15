@@ -2,6 +2,7 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+import stat
 import uuid
 from pathlib import Path
 from typing import List, Optional
@@ -105,6 +106,55 @@ def cleanup_chapter_audio_files(
                     logger.warning("Failed to delete segment audio file %s", f_path, exc_info=True)
 
     return True
+
+
+def remove_superseded_chapter_audio(
+    project_id: Optional[str],
+    chapter_id: str,
+    new_output_path: str,
+    render_started_at: float,
+) -> bool:
+    """Delete the chapter outputs a successful re-render left behind.
+
+    Call only once the whole chapter task has completed. The new output is
+    checked first (a non-empty regular file in the chapter folder written after
+    ``render_started_at``); a file that predates the render is the old audio and
+    never counts, so a stale file cannot be mistaken for a finished render. Only
+    chapter-level audio older than ``render_started_at`` is removed, so every
+    output the new render wrote stays. Returns True when stale files were cleared.
+    """
+    from ..storage.manager import get_storage_manager
+    storage = get_storage_manager()
+
+    if not project_id or not new_output_path:
+        return False
+    try:
+        chapter_dir = storage.get_project_context(project_id).get_chapter_dir(chapter_id)
+        new_path = Path(new_output_path)
+        if not storage.is_safe(chapter_dir) or not storage.is_safe(new_path):
+            return False
+        if new_path.parent.resolve() != chapter_dir.resolve():
+            return False
+        new_stat = os.stat(new_path, follow_symlinks=False)
+        if not stat.S_ISREG(new_stat.st_mode) or new_stat.st_size <= 0 or new_stat.st_mtime < render_started_at:
+            return False
+
+        stale = [
+            entry.name
+            for entry in os.scandir(chapter_dir)
+            if entry.name.startswith("chapter.")
+            and entry.name.lower().endswith((".wav", ".mp3", ".m4a"))
+            and entry.is_file(follow_symlinks=False)
+            and entry.stat(follow_symlinks=False).st_mtime < render_started_at
+        ]
+    except (OSError, ValueError):
+        return False
+
+    if not stale:
+        return False
+    return cleanup_chapter_audio_files(
+        project_id, chapter_id, explicit_files=stale, delete_chapter_outputs=False
+    )
 
 
 def move_chapter_artifacts_to_trash(

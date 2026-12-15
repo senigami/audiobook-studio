@@ -76,10 +76,10 @@ def add_to_queue(project_id: str, chapter_id: str, split_part: int = 0):
             if cursor.fetchone():
                 return None
 
-            # Keep completed segment history intact when queueing a chapter again.
-            # Only clear the chapter-level outputs so the new run can replace them.
+            # Keep completed segment history and the finished chapter audio when
+            # queueing again. The old chapter outputs are removed only after the
+            # new render succeeds (chapters_cleanup.remove_superseded_chapter_audio).
             from .chapters import cleanup_chapter_audio_files
-            cleanup_chapter_audio_files(project_id, chapter_id)
 
             cursor.execute(
                 "SELECT id FROM chapter_segments WHERE chapter_id = ? AND audio_status = 'processing'",

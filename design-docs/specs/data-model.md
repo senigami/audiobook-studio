@@ -1,9 +1,9 @@
 # Data Model
 
 ```
-spec_version: 1.22.1
+spec_version: 1.23.0
 status: active
-updated: 2026-12-09
+updated: 2026-12-15
 sources:
   - app/domain/chapters/operations.py
   - app/db/segment_alignment.py
@@ -18,6 +18,9 @@ sources:
   - app/utils/text/lexicon.py
   - app/db/segment_gc.py
   - app/db/chapters_cleanup.py
+  - app/db/segments.py
+  - app/db/queue.py
+  - app/storage/transient_sweep.py
   - app/db/performance.py
   - app/domain/chapters/timing.py
   - app/domain/chapters/timing_generator.py
@@ -30,6 +33,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.23.0  | 2026-12-15 | **Data safety: old chapter audio survives a re-render, removed-segment files are reclaimed, transient outputs expire (#327, P2-5, P2-11).** (1) `add_to_queue` no longer deletes the chapter's finished audio (`chapter.wav`/`.mp3`/`.m4a`) at enqueue. When a whole chapter task completes, `_dispatch` calls `chapters_cleanup.remove_superseded_chapter_audio`, which first checks the new output (non-empty regular file in the chapter folder written after the dispatch began; a file that predates it is the old audio and never counts) and then deletes only chapter-level audio older than the dispatch start. Never called per segment. A failed or cancelled render leaves the old audio available; the chapter returns to `done` on the next refresh, when `reconcile_project_audio` re-adopts the kept file (pinned by a test). (2) `POST /processing_queue` rolls back the queue row (and any job entry) when it answers 400 after enqueueing. (3) `sync_chapter_segments` writes a `segment_audio_tombstones` row for every removed segment's audio file in the same transaction as the row delete; if the disk delete then fails, `segment_gc` removes the file once the tombstone is past the grace period. GC also clears a tombstone whose file is already gone. A schema without the tombstone table is tolerated. (4) `app/storage/transient_sweep.py` deletes regular files older than 7 days (`TRANSIENT_MAX_AGE_SECONDS`) directly inside `TRANSIENT_DIR/api` and in each job folder of `TRANSIENT_DIR/voice-ab-test` (removing an emptied job folder); symlinks, a symlinked `api` or `voice-ab-test` root, and other folders are untouched. It runs from `boot_studio()` only, never at import. Tests: `tests/orchestration/test_chapter_requeue_keeps_old_audio.py`, `tests/db/test_removed_segment_tombstones.py`, `tests/core/test_transient_sweep.py`, `tests/api/test_api_generation.py` (R1 revert-checked). |
 | 1.22.1  | 2026-12-14 | `lan_binding_enabled` row corrected: it does not change the bind; it lets other machines make writes (see `security.md` LAN Binding Protection). Settable through `POST /api/settings` and the Settings LAN Access switch (#382). |
 | 1.22.0  | 2026-12-08 | **`tts_parallel_cap` can be cleared (#289).** The `tts_parallel_cap` row now says a `null` in `POST /api/settings` removes the stored number, returning to automatic (`queue-jobs.md` §7.3d). |
 | 1.21.0  | 2026-12-09 | **v1 project layout migration and state.json import (#357).** `run_project_layout_migration()` (`app/core/boot.py`) runs in the startup handler after the schema migrations and before task recovery, so the server accepts requests once it finishes. It logs how many projects need work before it starts and how many finished. A project is pending, and migrated, only when its `project.json` is readable and below version 2, or when it has no manifest and the legacy `audio/` or `text/` folders exist; a project with neither is neither counted nor warned about; an unreadable manifest is left byte for byte and the project is skipped with a warning. A failure in one project is logged and does not stop the others, and migrated projects are skipped on later boots. Files move from the flat `audio/` and `text/` folders into `chapters/<id>/`: within one device by hard link then unlink (refuses to overwrite, so an interrupted run leaves two names for one file and a re-run finishes it); across devices by a copy to a uniquely named temp file that is compared with the source and renamed into place before the source is removed. A destination that already holds different data keeps the source in place. The old `audio/` and `text/` folders are removed only when empty, and any files left in them are named in one warning per project (first 20). A moved chapter audio file updates `chapters.audio_file_path` (v1 stored `<chapter_id>.wav`; the row becomes `chapter.wav` and stays `done`). Segment rows are read raw and relinked only when they still name a legacy file (`chunk_<segment_id>.wav`, or `seg_<segment_id>.wav` from v1.3 to v1.7), so an invalidated segment stays unprocessed. `migrate_state_json_to_db` finds the state file through `get_state_file()`, keeps v1's `xtts_cps` speed calibration (written as the engine's cps setting before the old blob is dropped), imports any legacy render history without duplicating samples already present, and rewrites the cleaned state under the state lock so jobs committed meanwhile are kept. |
@@ -217,6 +221,9 @@ Consequences and rules:
 
 - **DB is the source of truth, not the disk.** A segment file is "live" only while at least one row references its basename. Reset paths (text re-segmentation, `update_segments_status_bulk('unprocessed')`, reassignment) NULL `audio_file_path` on rows; because the deletion helper (`cleanup_chapter_audio_files`) matches a segment file either by exact name (`explicit_files`) or by the `{segment_id}.*` prefix — and group files are named `<ts>_<index>`, never `{segment_id}` — a reset that does not pass `explicit_files` strands the group WAVs as **orphans** (on disk, referenced by no row).
 - **Orphans are garbage-collected, never adopted.** `app/db/segment_gc.py::reconcile_orphan_segment_files_for_project(project_id)` deletes every file in a chapter's `segments/` dir whose basename is not in the keep-set `{audio_file_path basenames of that chapter's rows}`. It is keyed on **referenced filenames** (NOT on `file.stem` as a segment id — that mistake, still present in the legacy `cleanup_orphaned_segments`, would delete valid shared group files). It skips chapters with an active render (`_chapter_has_active_generation`) and never touches chapter-root outputs (`chapter.wav`/`.m4a`).
+- **Removed segments are tombstoned.** `sync_chapter_segments` writes a tombstone for each removed row's audio file in the same transaction as the delete, so a failed disk delete is reclaimed by a later GC run once the tombstone is past `GC_TOMBSTONE_GRACE_PERIOD_SECONDS`. A tombstone whose file no longer exists is cleared by the same pass.
+- **Chapter-level audio outlives a re-queue.** Queueing a chapter again keeps its finished `chapter.*` audio; it is removed only when the new whole-chapter render completes (`chapters_cleanup.remove_superseded_chapter_audio`), and only files older than that render.
+- **Transient outputs expire.** `TRANSIENT_DIR/api` and `TRANSIENT_DIR/voice-ab-test` files older than 7 days are deleted at boot (`app/storage/transient_sweep.py`).
 - **The GC runs per-book, on book open** (`GET /api/projects/{id}` schedules it via FastAPI `BackgroundTasks`), **not library-wide at boot.** Rationale and the boot-vs-on-open decision: [ADR-0013](../decisions/ADR-0013-segment-orphan-reconciliation.md).
 
 ### processing_queue

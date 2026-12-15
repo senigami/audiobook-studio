@@ -1,7 +1,7 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.21.0
+spec_version: 1.22.0
 status: active
 updated: 2026-12-15
 created: 2026-06-10
@@ -10,7 +10,7 @@ sources: app/db/models.py, app/db/state_jobs.py, app/db/state_job_guards.py, app
          app/orchestration/tasks/{synthesis,segment_synthesis}.py,
          tts_engines/tts_xtts/plugin/studio/standard_handler.py,
          tts_engines/tts_mixed/handler.py,
-         app/orchestration/progress/eta.py, app/core/boot.py, app/api/web.py,
+         app/orchestration/progress/eta.py, app/db/chapters_cleanup.py, app/core/boot.py, app/api/web.py,
          app/db/performance.py, app/db/state_settings.py, app/api/routers/engines.py,
          frontend/src/components/queue/QueueItem.tsx,
          tests/db/test_state_rules.py, test_state_job_guards.py, test_state_jobs_broadcast.py, test_db_reconcile.py,
@@ -29,6 +29,7 @@ sources: app/db/models.py, app/db/state_jobs.py, app/db/state_job_guards.py, app
 
 ## Changelog
 
+| 1.22.0  | 2026-12-15 | **Re-queue keeps the old chapter audio until the new render completes (P2-5).** `add_to_queue` no longer deletes `chapter.*` audio at enqueue (§3.7). `_dispatch` calls `chapters_cleanup.remove_superseded_chapter_audio` once, when a whole chapter task (`scope == "chapter"`) returns `completed`, never per segment; it deletes only chapter-level audio older than that dispatch and only after the new output is a non-empty file written during it. A failed or cancelled render leaves the old audio available (the chapter returns to `done` on the next refresh via `reconcile_project_audio`), and a segment save does not trigger cleanup. `POST /processing_queue` removes its queue row when it answers 400 after enqueueing. Tests: `tests/orchestration/test_chapter_requeue_keeps_old_audio.py`, `tests/api/test_api_generation.py` (R1 revert-checked). |
 | 1.21.0  | 2026-12-15 | **Recovery rebuild, cancel during reconcile, cleanup in a `finally`, engine cancel before slots free, live limit on the right semaphore (#332, #335, #338, #339, #387 F4).** (1) Recovery rebuild: a recovered segment-scoped or single-task row (the queue row stores no output path) rebuilds as a `SynthesisTask` with an output path derived from the chapter and project (`recovery.derive_output_path`: `chapter.wav`, `chapter_<n>.wav` for a split part, in the chapter directory), so `validate()` no longer raises "output_path is required". No schema column was added; a row with no chapter or project still fails validation, and its message still goes through `failure_message`. (2) Cancel during reconcile: `submit()` registers the waiter before `_reconcile_task`, so a `cancel()` landing in that window finds the task, stops it and owns the terminal event; after reconcile `submit()` returns without scheduling or publishing `completed`. Before, `cancel()` returned False and the task then ran. (3) A cancelled task that an in-dispatch frame revived is repaired by publishing `cancelled` through `ProgressService` (`cancelled_ok`), not by a direct `update_job`. (4) The dispatch cleanup (release the slots, drop the FIFO ledger entry, remove the task from `_active`) runs in a `finally`, so a `BaseException` out of the dispatch loop no longer leaks a slot; a waiter that leaves admission without a slot (cancelled, failed) is removed from every semaphore's FIFO ledger (`resources.forget_waiter`) instead of blocking the next task until it goes stale. `create_orchestrator` takes a lock around its check-then-set. (5) `on_cancel()` of a mixed-engine `SynthesisTask` and mixed segment child now calls `bridge.cancel` like every other engine, and `cancel()` runs it before releasing the slots. (6) F4: the live per-engine limit is applied to the per-engine-id semaphore only; the class semaphore enforces its own cap, so a low cap on one engine no longer throttles a sibling engine in the same class (§7.3b). Regression tests: `tests/orchestration/test_recovery_output_path.py`, `test_queue_cancel_and_cleanup.py`, `test_mixed_cancel_and_live_limit.py` (R1 revert-checked). |
 | 1.20.0  | 2026-12-15 | **Pause parks waiting tasks, reorder sets admission order, `submit()` holds no request thread (#360).** (1) A task that meets the pause gate is published `waiting_for_resources` and stays parked in the orchestrator; `POST /generation/resume` calls `resume_parked()`, which wakes admission so the task is admitted and runs to `done`. Before, `submit()` returned at the pause gate and nothing ever re-submitted the task. (2) `submit()` validates, publishes `queued`, reconciles, registers the waiter and returns. One admission thread (started on the first waiter, never at import, exits when none are left) admits waiters, and each admitted task runs on its own `task-run-<id>` thread, so a queued chapter no longer pins a Starlette threadpool thread for its wait and render. `submit_and_wait()` is the blocking form (inline `/api/v1/tts`); `wait_for_task()` waits on one task. (3) The admission pass reads the stored queue order (`list_jobs_by_status` `created_at`, which `reorder_queue` rewrites) and hands it to `resources.set_admission_order()`, which the semaphore FIFO ledger honours ahead of arrival order, so a reorder changes which waiting chapter gets the next free slot. Tasks with no queue row (API synthesis, segment children) queue behind the ordered ones in arrival order. Inline `/api/v1/tts/synthesize` answers 503 while paused and 504 on timeout; one waiter that raises in admission is failed alone. Regression tests: `tests/orchestration/test_queue_admission.py` (R1 revert-checked), `tests/orchestration/test_submit.py::TestOrchestratorPausedSubmit`. |
 | 1.19.1  | 2026-12-09 | **Book-only assembly task and canonical SDK context path.** Removed chapter-stitch mode (`is_audiobook`, `segment_paths`, `stitch_segments`) and its cancellation branch from `AssemblyTask` (`app/orchestration/tasks/assembly.py`), and updated `StudioPluginContext` references from the retired `app/studio_plugin_sdk/context.py` shim to the canonical `studio_plugin_sdk/context.py`. |
@@ -361,6 +362,11 @@ bake, and mixed via the shared `StudioPluginContext.group_needs_render`
 (`standard_handler.py`) via the same context's `.is_valid_segment_artifact`
 method (1.11.2 — closes the residual drift recorded in 1.11.1, where this
 path still checked bare `chunk_path.exists()`).
+
+Queueing a chapter that already has finished audio keeps that audio on disk
+while the new render runs. The old chapter-level outputs are removed only when
+the whole chapter task completes and its new output is validated (a non-empty
+file written during that dispatch); a failed or cancelled render leaves them.
 
 **Rebuild (destructive).** `POST /chapters/{id}/reset`
 (`app/api/routers/chapters.py`) followed by a queue submission with

@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from unittest.mock import patch
 
 from app.db import add_to_queue, create_chapter, create_project, reorder_queue
+from app.orchestration.scheduler import resources
 from app.orchestration.scheduler.resources import (
     ResourceClaim,
     get_engine_semaphore,
@@ -100,6 +102,18 @@ def test_reorder_changes_which_waiting_chapter_is_admitted_first(orchestrator, p
         orchestrator.submit(tasks[first_in_line])
         orchestrator.submit(tasks[second_in_line])
         assert reorder_queue([second_in_line, first_in_line])
+
+        # An admission pass started by the submits may still be running with the
+        # old order. The ranking flips only when a pass starts after the reorder,
+        # and passes run one at a time, so releasing after that is deterministic.
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            orchestrator.resume_parked()
+            rank = resources._admission_rank
+            if rank.get(second_in_line, 99) < rank.get(first_in_line, 99):
+                break
+            time.sleep(0.01)
+        assert resources._admission_rank.get(second_in_line, 99) < resources._admission_rank.get(first_in_line, 99)
 
         sem.release("slot-holder")
         orchestrator.resume_parked()
