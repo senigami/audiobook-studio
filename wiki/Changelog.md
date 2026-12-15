@@ -11,10 +11,6 @@ All notable changes to this project will be documented in this file.
 - **Refreshing plugins:** a refresh is refused with a clear message while a render is in progress, and your loaded plugins stay as they were. A plugin that hangs while loading is skipped after two minutes instead of freezing startup.
 - **Paused queue after a restart:** if the queue was paused when Studio closed, chapters that were mid-render stay parked until you resume. They no longer start on their own.
 
-### Slow renders
-
-- **Slow renders:** when the voice server takes too long to answer a render request, Studio now tells it to stop that render before giving up, so a retry does not run the same chapter twice.
-
 ## [Changed] - 2026-12-14
 
 ### Writes from other machines need LAN access turned on
