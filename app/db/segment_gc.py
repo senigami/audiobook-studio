@@ -223,17 +223,20 @@ def _process_chapter(
     # Resolve the segments directory
     chapter_dir = config.get_chapter_dir(project_id, chapter_id)
     seg_dir = config.secure_join_flat(chapter_dir, "segments")
-    if seg_dir is None or not seg_dir.exists():
-        return
+    # A missing segments dir still has to prune its tombstones below, so it is
+    # an empty listing rather than an early return.
+    entries: list = []
 
     # Scan and collect deletion CANDIDATES (unreferenced files) — not yet
     # deletions. Whether a candidate is actually removed is gated below by
     # tombstone status (INV-3).
-    try:
-        entries = list(os.scandir(seg_dir))
-    except OSError:
-        logger.warning("segment_gc: cannot scandir %s", seg_dir, exc_info=True)
-        return
+    if seg_dir is not None and seg_dir.exists():
+        try:
+            entries = list(os.scandir(seg_dir))
+        except OSError:
+            logger.warning("segment_gc: cannot scandir %s", seg_dir, exc_info=True)
+            return
+    present_names = {entry.name for entry in entries}
 
     candidates: list[str] = []
     for entry in entries:
@@ -275,6 +278,10 @@ def _process_chapter(
                 tombstones = {row[0]: row[1] for row in tombstone_rows}
 
                 stale_tombstone_names = [name for name in tombstones if name in live_now]
+                # A tombstone whose file is already gone has nothing left to reclaim.
+                stale_tombstone_names += [
+                    name for name in tombstones if name not in live_now and name not in present_names
+                ]
 
                 for name in candidates:
                     if name in live_now:

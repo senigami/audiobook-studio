@@ -681,6 +681,47 @@ def test_queue_chapter_rejects_missing_registry_engine_with_named_message(clean_
     assert response.json()["message"] == "Enable Some-engine in Settings to use these voices."
 
 
+def test_queue_chapter_400_after_enqueue_leaves_no_orphan_queue_row(clean_db, client):
+    from app.db.projects import create_project
+    from app.db.chapters import create_chapter
+    from app.db.queue import get_queue
+    from app.db.segments import sync_chapter_segments
+
+    pid = create_project("P1")
+    cid = create_chapter(pid, "C1", "Hello world.")
+    sync_chapter_segments(cid, "Hello world.")
+
+    with patch("app.api.routers.generation_chapters.put_job", side_effect=RuntimeError("state write failed")):
+        response = client.post("/api/processing_queue", data={"project_id": pid, "chapter_id": cid})
+
+    assert response.status_code == 400
+    assert [row for row in get_queue() if row["chapter_id"] == cid] == []
+
+
+def test_queue_chapter_engine_rejection_leaves_no_orphan_queue_row(clean_db, client):
+    from app.db.projects import create_project
+    from app.db.chapters import create_chapter
+    from app.db.queue import get_queue
+    from app.db.segments import sync_chapter_segments
+
+    pid = create_project("P1")
+    cid = create_chapter(pid, "C1", "Hello world.")
+    sync_chapter_segments(cid, "Hello world.")
+
+    bridge = MagicMock()
+    bridge.describe_registry.return_value = []
+    bridge.is_engine_enabled.return_value = False
+
+    with patch("app.api.routers.generation_shared.create_voice_bridge", return_value=bridge), \
+         patch("app.api.routers.generation_chapters._validate_generation_engines", return_value=None), \
+         patch("app.api.routers.generation_chapters.get_settings", return_value={"default_speaker_profile": "Voice1", "default_engine": "some-engine"}), \
+         patch("app.api.routers.generation_chapters.resolve_tts_engine_for_profiles", return_value=("some-engine", ["some-engine"])):
+        response = client.post("/api/processing_queue", data={"project_id": pid, "chapter_id": cid, "speaker_profile": "Voice1"})
+
+    assert response.status_code == 400
+    assert [row for row in get_queue() if row["chapter_id"] == cid] == []
+
+
 def test_generation_orchestration_integration(clean_db, client, monkeypatch):
     """Exercises the real TaskOrchestrator.submit path from the API."""
     from app.db.projects import create_project

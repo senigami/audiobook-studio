@@ -16,10 +16,10 @@ from ...db import (
     add_to_queue as db_add_to_queue, get_chapter_segments,
     get_connection, get_chapter, get_project
 )
-from ...db.queue import upsert_queue_row
+from ...db.queue import upsert_queue_row, remove_from_queue
 
 from ...db.models import Job
-from ...db.state import put_job, get_settings
+from ...db.state import put_job, get_settings, delete_jobs
 from ...orchestration.scheduler.orchestrator import create_orchestrator
 from ...engines.voice_engines import resolve_tts_engine_for_profiles
 from ...engines.behavior import supports_bake_rendering
@@ -38,6 +38,18 @@ router = APIRouter(tags=["generation"])
 logger = logging.getLogger(__name__)
 
 
+def _drop_unstarted_queue_row(queue_id: str) -> None:
+    """Undo the queue row (and any job entry) of a request that is answered 400.
+
+    Without this the row sits in the queue as 'queued' with no task behind it.
+    """
+    try:
+        remove_from_queue(queue_id)
+        delete_jobs([queue_id])
+    except Exception:
+        logger.warning("Could not remove queue row %s after a rejected request", queue_id, exc_info=True)
+
+
 @router.post("/processing_queue")
 def api_add_to_queue(
     background_tasks: BackgroundTasks,
@@ -47,6 +59,8 @@ def api_add_to_queue(
     speaker_profile: Optional[str] = Form(None),
     force_rerender: bool = Form(False)
 ):
+    qid: Optional[str] = None
+    handed_to_orchestrator = False
     try:
         settings = get_settings()
         # Resolve a working voice. Priority chain:
@@ -137,6 +151,7 @@ def api_add_to_queue(
             ) or [resolved_engine]
             engine_error = _ensure_engines_enabled(engines_to_check)
             if engine_error:
+                _drop_unstarted_queue_row(qid)
                 return engine_error
             queue_engine = "mixed" if mixed_engines else resolved_engine
 
@@ -214,6 +229,7 @@ def api_add_to_queue(
                 script_group_count=len(task.script or []),
             )
             background_tasks.add_task(orchestrator.submit, task)
+            handed_to_orchestrator = True
 
             broadcast_chapter_updated(chapter_id)
             broadcast_queue_update()
@@ -226,6 +242,8 @@ def api_add_to_queue(
             project_id,
             exc_info=True,
         )
+        if qid and not handed_to_orchestrator:
+            _drop_unstarted_queue_row(qid)
         return JSONResponse({"status": "error", "message": "Failed to queue chapter"}, status_code=400)
 
 @router.post("/generation/bake/{chapter_id}")

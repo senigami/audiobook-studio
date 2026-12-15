@@ -151,6 +151,15 @@ def run_project_layout_migration() -> None:
     logger.info("Startup: project layout migration finished, %d of %d migrated.", migrated, len(pending))
 
 
+def run_transient_sweep() -> None:
+    """Delete week-old transient outputs. Best effort: a failure never stops boot."""
+    try:
+        from app.storage.transient_sweep import sweep_transient_outputs  # noqa: PLC0415
+        sweep_transient_outputs()
+    except Exception:
+        logger.exception("Transient output sweep failed during boot.")
+
+
 def boot_studio() -> None:
     """Run the full Studio 2.0 boot sequence.
 
@@ -203,7 +212,10 @@ def boot_studio() -> None:
     except Exception:
         logger.exception("ProgressService singleton installation failed during boot.")
 
-    # 4. Start services
+    # 4. Clear out transient outputs nobody will read again.
+    run_transient_sweep()
+
+    # 5. Start services
     boot_tts_server()
 
 

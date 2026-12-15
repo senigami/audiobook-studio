@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-12-15
 
+### Keeping your audio safe
+
+- **Re-rendering a chapter:** your old audio stays until the new one is ready. If the new render fails or you cancel it, the old audio is still there.
+- **Edited text:** audio for sentences you removed is now cleaned up even if the first attempt to delete it failed.
+- **Leftover temporary files:** temporary audio files from API requests and voice previews are cleaned up after a week.
+- **Rejected renders:** a chapter that is turned away when you queue it no longer leaves an empty entry in the queue.
+
+## [Fixed] - 2026-12-15
+
 ### Recovery after a restart and cancelling a render
 
 - **Recovered chapters:** chapters that were rendering when Studio closed now rebuild correctly after a restart, including segment re-renders and chapters on the Voxtral voice. Some used to fail on restart with an internal error.
