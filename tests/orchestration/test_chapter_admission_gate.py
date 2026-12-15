@@ -110,7 +110,7 @@ class TestChapterAdmissionGate:
 
         try:
             with ThreadPoolExecutor(max_workers=n_chapters) as pool:
-                futures = [pool.submit(orchestrator.submit, task) for task in tasks]
+                futures = [pool.submit(orchestrator.submit_and_wait, task) for task in tasks]
 
                 # Wait for exactly `cap` chapters to actually start running.
                 deadline = threading.Event()

@@ -33,7 +33,7 @@ def test_cancel_then_remove_publishes_nothing_after_cancelled(orchestrator, prog
         return result
 
     task.run.side_effect = run
-    orchestrator.submit(task)
+    orchestrator.submit_and_wait(task)
 
     statuses = _statuses(progress_service)
     assert statuses[-1] == "cancelled"
@@ -45,7 +45,7 @@ def test_cancelled_result_without_cancel_call_ends_cancelled(orchestrator, progr
     # A2: a task that stops itself (real ChapterSynthesisTask returns "cancelled") is not a failure.
     _seed_job("t258-self")
     task = make_task("t258-self", result=TaskResult(status="cancelled", message="Chapter render cancelled."))
-    orchestrator.submit(task)
+    orchestrator.submit_and_wait(task)
 
     statuses = _statuses(progress_service)
     assert statuses[-1] == "cancelled" and "failed" not in statuses
@@ -57,7 +57,7 @@ def test_cancel_during_retry_wait_does_not_redispatch(orchestrator, progress_ser
     _seed_job("t258-retry")
     task = make_task("t258-retry", result=TaskResult(status="failed", message="engine down", retriable=True))
     with patch(_SLEEP, side_effect=lambda _s: orchestrator.cancel("t258-retry")):
-        orchestrator.submit(task)
+        orchestrator.submit_and_wait(task)
 
     assert task.run.call_count == 1
     statuses = _statuses(progress_service)
@@ -75,7 +75,7 @@ def test_cancel_wins_over_a_completed_result(orchestrator, progress_service, mak
         return TaskResult(status="completed")
 
     task.run.side_effect = run
-    orchestrator.submit(task)
+    orchestrator.submit_and_wait(task)
 
     statuses = _statuses(progress_service)
     assert statuses[-1] == "cancelled" and "done" not in statuses
@@ -86,7 +86,7 @@ def test_cancel_wins_over_a_completed_result(orchestrator, progress_service, mak
 
 def test_genuine_failure_still_publishes_failed(orchestrator, progress_service, make_task):
     _seed_job("t258-fail")
-    orchestrator.submit(make_task("t258-fail", result=TaskResult(status="failed", message="disk full")))
+    orchestrator.submit_and_wait(make_task("t258-fail", result=TaskResult(status="failed", message="disk full")))
     last = progress_service.publish.call_args_list[-1].kwargs
     assert last["status"] == "failed" and last["reason_code"] == "synthesis_error"
     assert last["message"].startswith("disk full")      # _dispatch_segment decorates the message with an engine/kind suffix
@@ -97,7 +97,7 @@ def test_retriable_failure_exhausted_still_publishes_failed(orchestrator, progre
     _seed_job("t258-exhaust")
     task = make_task("t258-exhaust", result=TaskResult(status="failed", message="down", retriable=True))
     with patch(_SLEEP):
-        orchestrator.submit(task)
+        orchestrator.submit_and_wait(task)
     assert task.run.call_count == 3
     last = progress_service.publish.call_args_list[-1].kwargs
     assert last["status"] == "failed" and last["reason_code"] == "synthesis_error_retriable"
@@ -105,6 +105,6 @@ def test_retriable_failure_exhausted_still_publishes_failed(orchestrator, progre
 
 def test_completion_still_publishes_done(orchestrator, progress_service, make_task):
     _seed_job("t258-ok")
-    orchestrator.submit(make_task("t258-ok"))
+    orchestrator.submit_and_wait(make_task("t258-ok"))
     assert _statuses(progress_service)[-1] == "done"
     assert get_jobs()["t258-ok"].status == "done"

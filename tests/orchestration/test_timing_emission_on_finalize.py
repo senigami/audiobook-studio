@@ -151,7 +151,7 @@ def _submit_with_admitted_resources(orchestrator, task):
         "app.orchestration.scheduler.orchestrator.reserve_task_resources",
         return_value={"admitted": True},
     ), patch("app.orchestration.scheduler.orchestrator.release_task_resources"):
-        return orchestrator.submit(task)
+        return orchestrator.submit_and_wait(task)
 
 
 def _sidecar_path_for(chapter_wav: Path) -> Path:

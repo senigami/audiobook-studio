@@ -135,7 +135,7 @@ class TestSynthesisTask:
         # We need to mock resource reservation so it doesn't wait
         with patch("app.orchestration.scheduler.orchestrator.reserve_task_resources", return_value={"admitted": True}), \
              patch("app.jobs.registry.JobHandlerRegistry.get_handler", return_value=None):
-            orch.submit(task)
+            orch.submit_and_wait(task)
 
         published_reasons = [c.kwargs.get("reason_code") for c in progress.publish.call_args_list]
         assert "synthesis_error_retriable" in published_reasons

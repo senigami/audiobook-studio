@@ -14,12 +14,12 @@ class TestOrchestratorSubmitValidation:
     def test_validation_failure_raises_value_error(self, orchestrator, make_task):
         task = make_task(validate_raises=ValueError("bad input"))
         with pytest.raises(ValueError, match="Task validation failed"):
-            orchestrator.submit(task)
+            orchestrator.submit_and_wait(task)
 
     def test_validation_failure_does_not_publish(self, orchestrator, progress_service, make_task):
         task = make_task(validate_raises=ValueError("bad"))
         with pytest.raises(ValueError):
-            orchestrator.submit(task)
+            orchestrator.submit_and_wait(task)
         progress_service.publish.assert_not_called()
 
 
@@ -27,7 +27,7 @@ class TestOrchestratorSubmitReconciliation:
     def test_reuse_decision_skips_dispatch(self, orchestrator, progress_service, make_task):
         progress_service.reconcile.return_value = {"artifact_state": "valid", "can_reuse": True}
         task = make_task()
-        task_id = orchestrator.submit(task)
+        task_id = orchestrator.submit_and_wait(task)
 
         assert task_id == "t1"
         task.run.assert_not_called()
@@ -35,7 +35,7 @@ class TestOrchestratorSubmitReconciliation:
     def test_reuse_decision_publishes_queued_then_completed(self, orchestrator, progress_service, make_task):
         progress_service.reconcile.return_value = {"artifact_state": "valid", "can_reuse": True}
         task = make_task()
-        orchestrator.submit(task)
+        orchestrator.submit_and_wait(task)
 
         statuses = [c.kwargs["status"] for c in progress_service.publish.call_args_list]
         assert statuses[0] == "queued"
@@ -44,19 +44,19 @@ class TestOrchestratorSubmitReconciliation:
 
     def test_reuse_decision_publishes_progress_1(self, orchestrator, progress_service, make_task):
         progress_service.reconcile.return_value = {"artifact_state": "valid", "can_reuse": True}
-        orchestrator.submit(make_task())
+        orchestrator.submit_and_wait(make_task())
         last = progress_service.publish.call_args_list[-1]
         assert last.kwargs["progress"] == 1.0
 
     def test_missing_artifact_dispatches(self, orchestrator, progress_service, make_task):
         progress_service.reconcile.return_value = {"artifact_state": "missing", "can_reuse": False}
         task = make_task()
-        orchestrator.submit(task)
+        orchestrator.submit_and_wait(task)
         task.run.assert_called_once()
 
     def test_stale_artifact_publishes_rerender_reason(self, orchestrator, progress_service, make_task):
         progress_service.reconcile.return_value = {"artifact_state": "stale", "can_reuse": False}
-        orchestrator.submit(make_task())
+        orchestrator.submit_and_wait(make_task())
         reason_codes = [c.kwargs.get("reason_code") for c in progress_service.publish.call_args_list]
         assert "artifact_stale" in reason_codes
 
@@ -64,7 +64,7 @@ class TestOrchestratorSubmitReconciliation:
         progress_service.reconcile.side_effect = RuntimeError("db down")
         task = make_task()
         # Should not raise — defaults to queue decision and dispatches
-        task_id = orchestrator.submit(task)
+        task_id = orchestrator.submit_and_wait(task)
         assert task_id == "t1"
         task.run.assert_called_once()
 
@@ -74,6 +74,13 @@ class TestOrchestratorPausedSubmit:
         from typing import get_args
         from app.db.models import Status
 
+        parked = threading.Event()
+
+        def publish(**kwargs):
+            if kwargs.get("status") == "waiting_for_resources":
+                parked.set()
+
+        progress_service.publish.side_effect = publish
         paused = {
             "admitted": False,
             "task_type": "synthesis",
@@ -83,10 +90,13 @@ class TestOrchestratorPausedSubmit:
         task = make_task()
         with patch("app.orchestration.scheduler.orchestrator.reserve_task_resources", return_value=paused):
             orchestrator.submit(task)
+            assert parked.wait(timeout=10)
+            assert orchestrator.cancel("t1") is True
+            assert orchestrator.wait_for_task("t1", timeout=10)
 
         statuses = [c.kwargs["status"] for c in progress_service.publish.call_args_list]
-        assert statuses[-1] == "waiting_for_resources"
-        assert set(statuses) <= set(get_args(Status))
+        until_parked = statuses[: statuses.index("waiting_for_resources") + 1]
+        assert set(until_parked) <= set(get_args(Status))
         task.run.assert_not_called()
 
 
@@ -96,7 +106,7 @@ class TestOrchestratorProgressTransitions:
 
     def test_full_success_transition_sequence(self, orchestrator, progress_service, make_task):
         progress_service.reconcile.return_value = {"artifact_state": "missing", "can_reuse": False}
-        orchestrator.submit(make_task())
+        orchestrator.submit_and_wait(make_task())
         statuses = self._get_statuses(progress_service)
         assert statuses[0] == "queued"
         assert "preparing" in statuses
@@ -106,7 +116,7 @@ class TestOrchestratorProgressTransitions:
 
     def test_running_event_includes_started_at(self, orchestrator, progress_service, make_task):
         progress_service.reconcile.return_value = {"artifact_state": "missing", "can_reuse": False}
-        orchestrator.submit(make_task())
+        orchestrator.submit_and_wait(make_task())
         running_calls = [c for c in progress_service.publish.call_args_list if c.kwargs.get("status") == "running"]
         assert len(running_calls) == 1
         assert running_calls[0].kwargs.get("started_at") is not None
@@ -114,7 +124,7 @@ class TestOrchestratorProgressTransitions:
     def test_task_failure_publishes_failed_not_completed(self, orchestrator, progress_service, make_task):
         progress_service.reconcile.return_value = {"artifact_state": "missing", "can_reuse": False}
         task = make_task(result=TaskResult(status="failed", message="engine crashed"))
-        orchestrator.submit(task)
+        orchestrator.submit_and_wait(task)
         statuses = self._get_statuses(progress_service)
         assert "failed" in statuses
         assert "done" not in statuses
@@ -123,7 +133,7 @@ class TestOrchestratorProgressTransitions:
         progress_service.reconcile.return_value = {"artifact_state": "missing", "can_reuse": False}
         task = make_task()
         task.run.side_effect = RuntimeError("unexpected crash")
-        orchestrator.submit(task)
+        orchestrator.submit_and_wait(task)
         statuses = self._get_statuses(progress_service)
         assert "failed" in statuses
 
@@ -133,7 +143,7 @@ class TestOrchestratorProgressTransitions:
         progress_service.publish.side_effect = RuntimeError("ws disconnected")
         task = make_task()
         # Should not raise — task still runs
-        task_id = orchestrator.submit(task)
+        task_id = orchestrator.submit_and_wait(task)
         assert task_id == "t1"
 
     def test_bridge_tasks_wait_for_resources_before_dispatching(self, orchestrator, progress_service, make_task):
@@ -164,8 +174,10 @@ class TestOrchestratorProgressTransitions:
         # Patch Event.wait itself (returns False, i.e. "timed out") so the retry is
         # instant instead of a real 1s wait (R4: no sleep-based timing in tests).
         with patch("app.orchestration.scheduler.orchestrator.reserve_task_resources", side_effect=[reservation_denied, reservation_admitted]) as mock_reserve, \
-             patch.object(threading.Event, "wait", return_value=False) as mock_wait:
-            orchestrator.submit(task)
+             patch.object(orchestrator, "_admission_wake", MagicMock(spec=threading.Event)) as wake:
+            wake.wait.return_value = False
+            mock_wait = wake.wait
+            orchestrator.submit_and_wait(task)
 
         assert mock_reserve.call_count == 2
         assert mock_wait.call_count == 1
@@ -211,7 +223,7 @@ class TestOrchestratorProgressTransitions:
                     }
                 },
             }
-            orchestrator.submit(task)
+            orchestrator.submit_and_wait(task)
 
         assert mock_record.call_count == 1
         assert mock_record.call_args.kwargs["engine"] == "xtts"
@@ -256,7 +268,7 @@ class TestOrchestratorCancelDuringAdmissionWait:
         # signaling, not a timed sleep.
         with patch("app.orchestration.scheduler.orchestrator.reserve_task_resources", side_effect=_fake_reserve), \
              patch("app.orchestration.scheduler.orchestrator.release_task_resources") as mock_release:
-            t = threading.Thread(target=orchestrator.submit, args=(task,), daemon=True)
+            t = threading.Thread(target=orchestrator.submit_and_wait, args=(task,), daemon=True)
             t.start()
             try:
                 assert reached_wait.wait(timeout=5), "submit() never reached the admission wait loop"

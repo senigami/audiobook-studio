@@ -38,7 +38,7 @@ def test_cancel_before_first_dispatch_ends_cancelled_and_never_runs(orchestrator
     _seed_job("rv1")
     task = make_task("rv1")
     with patch.object(orchestrator, "_publish", side_effect=_cancel_on_first_new_work_preparing(orchestrator, "rv1")):
-        orchestrator.submit(task)
+        orchestrator.submit_and_wait(task)
 
     task.run.assert_not_called()
     assert get_jobs()["rv1"].status == "cancelled"
@@ -60,7 +60,7 @@ def test_cancel_between_retry_check_and_dispatch_ends_cancelled(orchestrator, pr
         return owned
 
     with patch.object(orchestrator, "_owns_active", side_effect=owns), patch(_SLEEP):
-        orchestrator.submit(task)
+        orchestrator.submit_and_wait(task)
 
     assert get_jobs()["rv2"].status == "cancelled"
     assert task.run.call_count == 2  # the check passed, then cancel landed: that dispatch is the race window
@@ -79,7 +79,7 @@ def test_nonforced_preparing_frame_revives_cancelled_row_and_tail_restores_it(or
         return TaskResult(status="cancelled", message="Chapter render cancelled.")
 
     task.run.side_effect = run
-    orchestrator.submit(task)
+    orchestrator.submit_and_wait(task)
 
     assert revived["status"] == "preparing"  # the frame does revive the row
     assert get_jobs()["rv3"].status == "cancelled"  # and the tail puts it back
@@ -107,7 +107,7 @@ def test_fanout_cancel_after_loop_top_check_with_eta_frame_ends_cancelled(orches
 
     task.run.side_effect = run
     with patch.object(orchestrator, "_owns_active", side_effect=owns):
-        orchestrator.submit(task)
+        orchestrator.submit_and_wait(task)
 
     task.run.assert_called_once()
     assert get_jobs()["rv3b"].status == "cancelled"
@@ -119,7 +119,7 @@ def test_row_deleted_after_cancel_is_not_recreated(orchestrator, progress_servic
     task = make_task("rv4")
     hook = _cancel_on_first_new_work_preparing(orchestrator, "rv4", then=lambda: delete_jobs(["rv4"]))
     with patch.object(orchestrator, "_publish", side_effect=hook):
-        orchestrator.submit(task)
+        orchestrator.submit_and_wait(task)
 
     assert "rv4" not in get_jobs()
 
@@ -128,7 +128,7 @@ def test_cancelled_result_for_deleted_row_does_not_recreate_stub(orchestrator, p
     _seed_job("rv5")
     task = make_task("rv5")
     task.run.side_effect = lambda *_a, **_k: (delete_jobs(["rv5"]), TaskResult(status="cancelled"))[1]
-    orchestrator.submit(task)
+    orchestrator.submit_and_wait(task)
 
     assert "rv5" not in get_jobs()
 
@@ -145,7 +145,7 @@ def test_completion_racing_cancel_yields_no_terminal_after_cancelled(orchestrato
         return TaskResult(status="completed")
 
     task.run.side_effect = run
-    worker = threading.Thread(target=orchestrator.submit, args=(task,))
+    worker = threading.Thread(target=orchestrator.submit_and_wait, args=(task,))
     worker.start()
     assert in_run.wait(5)
     assert orchestrator.cancel("rv6") is True

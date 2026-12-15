@@ -80,7 +80,7 @@ class TestChapterAdmissionGlobalCapDeadlock:
 
         # Simulate `n_chapters` ChapterSynthesisTasks already admitted and
         # holding their slots for their whole lifetime (real claim shape,
-        # real reserve call — mirrors what orchestrator.submit() does for a
+        # real reserve call — mirrors what orchestrator.submit_and_wait() does for a
         # ChapterSynthesisTask).
         chapter_claims = []
         for i in range(n_chapters):

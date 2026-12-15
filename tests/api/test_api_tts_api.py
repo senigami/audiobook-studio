@@ -81,14 +81,14 @@ def test_synthesize_inline(auth_client, monkeypatch, tmp_path):
 
 
 def test_synthesize_inline_offloads_submit_to_threadpool(auth_client, monkeypatch, tmp_path):
-    """PERF-2: the inline /synthesize path must run orchestrator.submit() (a
+    """PERF-2: the inline /synthesize path must run orchestrator.submit_and_wait() (a
     fully blocking call — admission loop with time.sleep, HTTP dispatch,
     retries) off the asyncio event loop via run_in_threadpool, not directly
     on the async handler. Otherwise it freezes the whole event loop for the
     request's duration, stalling every other API request, /jobs poll, and
     websocket broadcast.
 
-    Revert-check (R1): pre-fix, the handler called `orchestrator.submit(task)`
+    Revert-check (R1): pre-fix, the handler called `orchestrator.submit_and_wait(task)`
     directly — `tts_api.run_in_threadpool` is never invoked, so the
     `threadpool_calls == 1` assertion below fails (0 calls) on that code.
     """
@@ -127,7 +127,7 @@ def test_synthesize_inline_offloads_submit_to_threadpool(auth_client, monkeypatc
     assert response.status_code == 200
     assert response.content == b"fake wav data"
     assert len(threadpool_calls) == 1, (
-        "inline /synthesize must call orchestrator.submit() via run_in_threadpool "
+        "inline /synthesize must call orchestrator.submit_and_wait() via run_in_threadpool "
         f"exactly once (off the event loop); got {len(threadpool_calls)} call(s)"
     )
 
@@ -440,3 +440,36 @@ def test_voice_ref_symlink_escape_rejected(tmp_path, monkeypatch):
     with pytest.raises(HTTPException) as exc:
         tts_api_mod._validate_voice_ref(ref)
     assert exc.value.status_code == 400
+
+
+def test_inline_synthesis_answers_503_while_the_queue_is_paused(auth_client, monkeypatch):
+    from app.orchestration.scheduler.orchestrator import TaskOrchestrator
+    from app.orchestration.scheduler.resources import set_paused
+
+    calls = []
+    monkeypatch.setattr(TaskOrchestrator, "submit_and_wait", lambda self, task, timeout=None: calls.append(task))
+    set_paused(True)
+    try:
+        response = auth_client.post("/api/v1/tts/synthesize", json={"engine_id": "xtts", "text": "Short text"})
+    finally:
+        set_paused(False)
+
+    assert response.status_code == 503
+    assert "paused" in response.json()["detail"].lower()
+    assert calls == []
+
+
+def test_inline_synthesis_answers_504_when_the_render_times_out(auth_client, monkeypatch):
+    from app.orchestration.scheduler.orchestrator import TaskOrchestrator
+
+    seen = {}
+
+    def timed_out(self, task, timeout=None):
+        seen["timeout"] = timeout
+        raise TimeoutError
+
+    monkeypatch.setattr(TaskOrchestrator, "submit_and_wait", timed_out)
+    response = auth_client.post("/api/v1/tts/synthesize", json={"engine_id": "xtts", "text": "Short text"})
+
+    assert response.status_code == 504
+    assert seen["timeout"] and seen["timeout"] > 0

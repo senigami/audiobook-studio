@@ -15,7 +15,7 @@ def test_delete_during_reconcile_is_not_dispatched(orchestrator, progress_servic
         return {"artifact_state": "missing", "can_reuse": False}
 
     progress_service.reconcile.side_effect = reconcile
-    orchestrator.submit(task)
+    orchestrator.submit_and_wait(task)
 
     assert seen == [False]
     task.run.assert_not_called()
@@ -32,7 +32,7 @@ def test_clear_queue_delete_without_cancel_is_not_dispatched(orchestrator, progr
         return {"artifact_state": "missing", "can_reuse": False}
 
     progress_service.reconcile.side_effect = reconcile
-    orchestrator.submit(task)
+    orchestrator.submit_and_wait(task)
 
     task.run.assert_not_called()
     assert "t258-clear" not in get_jobs()
@@ -69,6 +69,6 @@ def test_api_style_task_without_a_precreated_job_still_dispatches(orchestrator, 
     # queued publish creates the row, so the loop sees it and admits the task
     clear_all_jobs()
     task = make_task("t258-api")
-    orchestrator.submit(task)
+    orchestrator.submit_and_wait(task)
     task.run.assert_called_once()
     assert get_jobs()["t258-api"].status == "done"

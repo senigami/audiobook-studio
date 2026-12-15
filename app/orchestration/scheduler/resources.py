@@ -47,6 +47,24 @@ _STALE_WAITER_SECONDS = 10.0
 logger = logging.getLogger(__name__)
 _pause_flag = threading.Event()
 
+# Task id -> position in the stored queue order, set by the orchestrator's
+# admission pass. Replaced wholesale (never mutated), so a reader needs no lock.
+_admission_rank: dict[str, int] = {}
+
+
+def set_admission_order(task_ids: list[str]) -> None:
+    """Make semaphore FIFO fairness follow ``task_ids`` instead of arrival order.
+
+    Tasks not listed (segment children) keep their arrival order and queue
+    behind the listed ones.
+    """
+    global _admission_rank
+    _admission_rank = {tid: idx for idx, tid in enumerate(task_ids)}
+
+
+def _wait_key(task_id: str, seq: int) -> tuple[int, int]:
+    return (_admission_rank.get(task_id, len(_admission_rank)), seq)
+
 # Global concurrency backstop — checked before the per-engine-class semaphore.
 # Prevents a misconfigured or newly-added engine from saturating the host.
 # Override via environment variable MAX_GLOBAL_CONCURRENT_SYNTHESIS (default 8).
@@ -307,11 +325,13 @@ class EngineClassSemaphore:
                 # no registered wait (its very first call, or already the
                 # sole/earliest waiter) is admitted immediately, matching
                 # today's behavior when there is no contention.
-                other_waiters = {tid: seq for tid, (seq, _) in self._waiters.items() if tid != task_id}
+                other_waiters = {
+                    tid: _wait_key(tid, seq) for tid, (seq, _) in self._waiters.items() if tid != task_id
+                }
                 if other_waiters:
                     my_seq = self._waiters.get(task_id, (self._next_seq, now))[0]
-                    earliest_seq = min(other_waiters.values())
-                    if my_seq > earliest_seq:
+                    earliest_key = min(other_waiters.values())
+                    if _wait_key(task_id, my_seq) > earliest_key:
                         if task_id not in self._waiters:
                             self._waiters[task_id] = (self._next_seq, now)
                             self._next_seq += 1

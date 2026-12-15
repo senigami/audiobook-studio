@@ -50,6 +50,7 @@ def test_assemble_project_name_cannot_escape_m4b_dir(clean_db, monkeypatch, mali
         response = client.post(f"/api/projects/{pid}/assemble")
         assert response.status_code == 200
         job_id = response.json()["job_id"]
+        assert real_orchestrator.wait_for_task(job_id, timeout=30)
 
         assert mock_assemble.called, "assembly never reached the engine call -- test setup is broken"
         _, kwargs = mock_assemble.call_args
