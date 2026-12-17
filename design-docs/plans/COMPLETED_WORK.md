@@ -11,6 +11,8 @@ post-release is in [FUTURE_WORK.md](FUTURE_WORK.md).
 
 From the 2026-12-09 audit and release plan (`active/final_release/RELEASE_PLAN.md`):
 
+- **Engines (2026-12-17):** Voxtral test voice and an on-open re-verify banner (#399, #400, PR #403); Mistral's real error shown instead of HTTP 422 (#405, PR #406); ElevenLabs engine with a stock-voice picker (#409, #410, PR #415); Voxtral key masked (PR #416); Voxtral and ElevenLabs moved to their own repos and installed from the official registry at a pinned commit (#204, #407, PR #417).
+- **Queue and data safety (2026-12-15 to 12-16):** paused wording (#333, #389, PR #397); old chapter audio kept until a re-render succeeds, segment tombstones (#327, PR #398).
 - **Wave 1 A, B, E, F (2026-12-09):** install and launch off Apple Silicon (#355, PR #363), Cast tool chapter switch (#356, PR #364), test pruning (#192, PRs #361 and #362), API Origin and Host checks (#354, PR #367), assembly cancel and path safety (#358, PR #370), data safety: layout migration, backups, restore (#357, PR #369).
 - **Wave 0 (2026-12-09):** parallel-render cap back to automatic (#320, PR #349), error details kept free of engine text and paths (#278, PR #350), public demo is the tour only (#346, PR #347).
 - **Legacy removal (PR #374, 2026-12-10):** code flagged by the December audit; #194, #205, #325 stay open for their deferred parts.
