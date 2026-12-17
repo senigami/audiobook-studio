@@ -15,9 +15,31 @@ section clears, delete it from here and add a line to `COMPLETED_WORK.md`.
 
 ---
 
-## In review (open PRs into studio-2.0, awaiting the owner's merge word)
+## Next up (checklist, 2026-12-17)
 
-Nothing is open (2026-12-14). Everything merged since October is listed under "Release 2.0 work" in
+Tick in place. Each line names who does it.
+
+- [ ] **Owner:** restart the server, install ElevenLabs from the Engines page, verify, and render one
+  ElevenLabs voice. First real run of an Engines-page install since the engines moved out (PR #417).
+- [ ] **Owner, Stage 1 check (release-cd):** already confirmed: a 3-voice XTTS chapter and an
+  ElevenLabs test render. Still to try:
+  - [ ] a mixed chapter (XTTS plus ElevenLabs)
+  - [ ] more than one chapter in one render session
+  - [ ] cancel mid-render, requeue, reload the page mid-render, restart the TTS Server, pause and
+    resume, reorder chapters
+  - [ ] finished audio still there after a requeue
+  - [ ] site-redesign checks 1 to 18 (below, under Visual checks)
+- [ ] **Agent:** after the owner's Stage 1 words, record the check, then the merged and plan-update
+  steps of the release-cd checklist, then mark cluster cd on the release master checklist.
+- [ ] **Agent:** #390 plugin extraction acceptance, now that both engines install from their own
+  repos: clean-machine install, UI walkthrough, a CI guard that each registry pin matches its repo's
+  manifest.
+- [ ] **Agent:** move #401 (Mistral help links) to the Voxtral repo, and close or re-scope #402 (lost
+  Mistral key) now that Voxtral is an install.
+
+## In review (open PRs into studio-2.0)
+
+Nothing is open (2026-12-17). Everything merged since October is listed under "Release 2.0 work" in
 `COMPLETED_WORK.md`.
 
 ## Release 2.0 licence and credit (#342, merged 2026-12-14 as #376)
@@ -60,7 +82,7 @@ These are the highest-value remaining items — the code is in and gate-passed, 
 observation is missing.
 
 - **Release gating, Stage 1** — [release sequence](active/final_release/08_release_sequence.md)
-  - Manual XTTS / Voxtral / mixed render verification session: cold-load preparing state → correct
+  - Manual XTTS / ElevenLabs (an install since 2026-12-17; Voxtral is now optional) / mixed render verification session: cold-load preparing state → correct
     ETA; Voxtral immediate synthesis; mixed groups show preparing only where expected; cancel
     mid-render clears cleanly; concurrent renders respect fairness/priority mode
   - Site-redesign live-app validation items 1–18 + manually verify fixed-but-pending Phase-11

@@ -1,6 +1,8 @@
 # Plan 05 — Standalone Plugin Repos And Official Registry
 
-> **Status: READY FOR IMPLEMENTATION.**
+> **Status (2026-12-17): extraction done for Voxtral and ElevenLabs** (PR #417): repos `senigami/studio-tts-voxtral` and `senigami/studio-tts-elevenlabs`, official list in `app/engines/official_registry.json` (pinned commits, senigami repos only). Repos live under the owner's account, not an `audiobook-studio` org, so read this doc's org examples accordingly. XTTS and mixed stay bundled. Still open: #390 (clean-machine install, UI walkthrough, CI guard).
+>
+> **Original status: READY FOR IMPLEMENTATION.**
 > Decision record + extraction steps for moving TTS engine plugins from the main repo into
 > standalone GitHub repositories and installing them through an owner-controlled registry
 > or a pasted GitHub repository URL. Supersedes
