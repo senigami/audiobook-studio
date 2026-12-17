@@ -1,14 +1,15 @@
 # Plugin Contract
 
 ```
-spec_version: 1.13.1
-updated: 2026-10-03
+spec_version: 1.14.0
+updated: 2026-12-17
 status: active
 sources:
   - app/engines/voice/sdk.py
   - app/tts_server/plugin_loader.py
   - app/tts_server/plugin_manifest.py
   - app/tts_server/server.py
+  - app/tts_server/stock_voices.py
   - app/engines/registry.py
   - studio_plugin_sdk/__init__.py
   - studio_plugin_sdk/context.py
@@ -18,6 +19,8 @@ sources:
   - tts_engines/tts_xtts/plugin/core/implementation.py
   - tts_engines/tts_xtts/plugin/server/engine.py
   - tts_engines/tts_voxtral/manifest.json
+  - tts_engines/tts_elevenlabs/manifest.json
+  - tts_engines/tts_elevenlabs/plugin/server/engine.py
   - tts_engines/tts_mixed/manifest.json
 ```
 
@@ -27,6 +30,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.14.0  | 2026-12-17 | **Optional `stock_voices` feature and `list_voices(settings)` method (additive, no version field moves).** An engine that offers a list of ready-made voices declares `"stock_voices"` in `behavior.features` and implements `list_voices(self, settings: dict) -> list[dict]`, each item `{id, name, labels, preview_url, category}` (`id` required, the rest optional). The TTS Server exposes it as `GET /engines/{id}/voices` (404 when the feature or the method is absent; 502 with a fixed message and a correlation id when the engine raises, the engine's text only logged). The method is NOT on the `StudioTTSEngine` ABC and the SDK is unchanged (SDK_VERSION stays), so no `sdk_version` or `contract_version` bump: it is the same class of change as the `segment_orchestration` and `delegation_only` flags (1.6.0, 1.12.0), detected by the manifest flag plus the method's presence, and the plugin loader signature-checks `list_voices(settings)` when present. The app route is `GET /api/engines/{id}/voices` (cached about a minute per engine, dropped when that engine's settings are saved; `?refresh=true` skips the cache). Voice Lab shows its voice picker only for engines declaring the flag (voice-bundles.md §11.3). New bundled engine `tts_elevenlabs` (cloud, `elevenlabs_api_key`, no `standard_rendering`/`worker_logic`: declaring `standard_rendering` would hand its chapters to another plugin's handler); its app adapter satisfies `VoiceEngineAdapter` structurally and imports nothing from `app.*`. The `secret` marker (Settings schema section) is used by its key field. |
 | 1.13.1  | 2026-10-03 | **Documentation clarification (#251), no schema change:** `resource.vram_mb` is the engine's declared per-worker memory footprint and is also read by the host's save-time parallel-cap safety check; when no VRAM is measurable the host charges it against system RAM. A local or heavy engine (`resource.gpu`, `resource.cpu_heavy`, or `local: true`) MUST declare `vram_mb` above 0 or the host cannot bound its parallel renders; a footprint of 0 means "no memory limit". A guard test (`tests/engines/test_manifest_resource_footprint.py`) enforces this for the shipped manifests. A dedicated `ram_mb` field is a deferred follow-up. |
 | 1.13.0  | 2026-10-03 | **SDK 1.3 (#255): optional `TTSResult.exception`.** Additive: an engine that catches its own exception and returns `ok=False` MAY also set `exception` to it. The TTS Server uses its TYPE to pick the `/synthesize` failure code (`timeout`, `engine_unavailable`, `invalid_request`, `synthesis_failed`, see security.md 1.4.4) and logs its traceback under the response's correlation id; it is never sent to a client. Absent keeps prior behavior (`synthesis_failed`). `tts_xtts` sets it. Shipped manifests stay valid (derived `sdk_version` rule, 1.9.0). |
 | 1.12.0  | 2026-08-26 | **New optional `behavior.features` flag: `delegation_only`.** Additive, same class of change as `segment_orchestration`/`cps_eta` (see 1.6.0). Marks an engine that dispatches every segment to a real sub-engine and does no synthesis itself — today, only `tts_mixed`. Frontend's per-engine concurrency-cap control (`EngineCard.tsx`) previously gated on `segment_orchestration` to hide itself for delegation-only engines, but that flag actually means "this engine's chapters use Studio's chunk-group fan-out with resumable recovery" (`app/engines/behavior.py`), which `tts_xtts` also declares despite being a real synthesizer with genuine, capped per-engine concurrency. The conflation hid the control for XTTS entirely — the one engine an operator would most want to tune — leaving it visible only for Voxtral, whose manifest caps it at 1 anyway. `tts_mixed/manifest.json` now also declares `delegation_only`; `EngineCard.tsx` gates on that instead. Also fixed in the same change: the control's own description text claimed "takes effect on next app restart", stale since 1.12.0 of `queue-jobs.md` (task 014, 2026-07-11) made both `tts_parallel_cap` and `tts_engine_caps` live, re-resolved fresh on every admission attempt. |
@@ -95,7 +99,7 @@ All keys live inside an optional `behavior` object:
 | `text_split_target`  | int     | Preferred split size (must be ≤ `text_chunk_limit` when both present) |
 | `progress_pattern`   | string  | Regex the engine logs against for progress extraction |
 | `timing_markers`     | object  | Named timing event labels emitted during synthesis |
-| `features`           | array   | Feature-flag strings consumed by Studio UI |
+| `features`           | array   | Feature-flag strings consumed by Studio UI. `stock_voices` (1.14.0): the engine implements `list_voices(settings)`; Voice Lab then shows a searchable voice picker |
 | `sanitize_categories`| array   | Ordered subset of sanitization category names to apply (absent → all; unknown name → load error). Valid names: `quotes`, `acronyms`, `fractions`, `dashes`, `punct_spacing`, `ascii`, `terminal` |
 | `required_settings`  | array   | `[{name, message}]` — settings that must be populated before synthesis |
 | `synthesis_settings` | array   | Names of settings that are switchable per-synthesis call |
@@ -176,6 +180,7 @@ All five methods MUST be implemented or plugin load fails:
 | `run_test` | `() -> VerificationResult` | Engine can never reach `ready` status |
 | `check_output` | `(req: TTSRequest, result: TTSResult) -> tuple[bool, str]` | Returns `(True, 'OK')` — accept all; called after synthesize() succeeds; return `(False, reason)` to reject artifact |
 | `shutdown` | `() -> None` | No cleanup on unload |
+| `list_voices` | `(settings: dict) -> list[dict]` | Only read when the manifest declares `stock_voices`; each item `{id, name, labels, preview_url, category}`. Not on the ABC (1.14.0) |
 
 ---
 

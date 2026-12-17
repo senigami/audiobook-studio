@@ -10,6 +10,16 @@ vi.mock('@/pages/Voices/components/metadata/recordingPromptSuggester', () => ({
     suggestRecordingPrompt: vi.fn(),
 }));
 
+// The picker owns its own network and player behaviour (StockVoicePicker.test.tsx);
+// here only the decision to show it is under test.
+vi.mock('@/pages/Voices/components/StockVoicePicker', () => ({
+    StockVoicePicker: ({ engineId, value, onChange }: any) => (
+        <div data-testid="stock-voice-picker" data-engine={engineId} data-value={value}>
+            <button onClick={() => onChange('picked-voice')}>pick</button>
+        </div>
+    ),
+}));
+
 const mockSuggestRecordingPrompt = vi.mocked(suggestRecordingPrompt);
 
 describe('ScriptEditor', () => {
@@ -191,6 +201,55 @@ describe('ScriptEditor', () => {
 
             expect(mockSuggestRecordingPrompt).toHaveBeenCalledWith(attributes);
             expect(onTestTextChange).toHaveBeenCalledWith('A suggested recording prompt.');
+        });
+    });
+
+    describe('remote voice choice', () => {
+        const renderFor = (engine: Record<string, any>, onEngineVoiceIdChange = vi.fn()) => {
+            render(
+                <ScriptEditor
+                    engine={engine.engine_id}
+                    onEngineChange={vi.fn()}
+                    engines={[{ enabled: true, display_name: 'Engine', ...engine } as any]}
+                    testText=""
+                    onTestTextChange={vi.fn()}
+                    referenceSample=""
+                    onReferenceSampleChange={vi.fn()}
+                    availableSamples={[]}
+                    engineVoiceId="saved-id"
+                    onEngineVoiceIdChange={onEngineVoiceIdChange}
+                    onResetTestText={vi.fn()}
+                    onSave={vi.fn()}
+                    isSaving={false}
+                />
+            );
+            return onEngineVoiceIdChange;
+        };
+
+        it('shows the picker, not the id box, for an engine declaring stock_voices', () => {
+            const onChange = renderFor({ engine_id: 'elevenlabs', cloud: true, behavior: { features: ['cloud_synthesis', 'stock_voices'] } });
+
+            const picker = screen.getByTestId('stock-voice-picker');
+            expect(picker).toHaveAttribute('data-engine', 'elevenlabs');
+            expect(picker).toHaveAttribute('data-value', 'saved-id');
+            expect(screen.queryByPlaceholderText(/remote voice asset id/i)).not.toBeInTheDocument();
+
+            fireEvent.click(screen.getByText('pick'));
+            expect(onChange).toHaveBeenCalledWith('picked-voice');
+        });
+
+        it('keeps the plain id box for a cloud engine without stock_voices', () => {
+            renderFor({ engine_id: 'other', cloud: true, behavior: { features: ['cloud_synthesis'] } });
+
+            expect(screen.queryByTestId('stock-voice-picker')).not.toBeInTheDocument();
+            expect(screen.getByPlaceholderText(/remote voice asset id/i)).toHaveValue('saved-id');
+        });
+
+        it('keeps the plain id box when the engine record has no behavior at all', () => {
+            renderFor({ engine_id: 'legacy', capabilities: ['voice_asset_id'] });
+
+            expect(screen.queryByTestId('stock-voice-picker')).not.toBeInTheDocument();
+            expect(screen.getByPlaceholderText(/remote voice asset id/i)).toBeInTheDocument();
         });
     });
 });

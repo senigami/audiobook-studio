@@ -661,6 +661,8 @@ _OPTIONAL_METHOD_PARAMS: dict[str, list[str]] = {
     "run_test": [],
     "check_output": ["req", "result"],
     "shutdown": [],
+    # Optional additive feature (``stock_voices``), not part of the ABC.
+    "list_voices": ["settings"],
 }
 
 

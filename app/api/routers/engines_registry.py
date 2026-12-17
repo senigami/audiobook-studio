@@ -191,6 +191,9 @@ def update_engine_settings(engine_id: str, settings: dict[str, Any] = Body(...))
     bridge = create_voice_bridge()
     try:
         result = bridge.update_engine_settings(engine_id, settings)
+        # A new API key can change which voices the engine lists.
+        from .engines_voices import clear_voice_cache
+        clear_voice_cache(engine_id)
         return JSONResponse(result)
     except EngineUnavailableError:
         logger.warning("TTS Server unavailable while updating settings for %r", engine_id, exc_info=True)

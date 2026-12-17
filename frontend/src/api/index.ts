@@ -437,6 +437,10 @@ export const api = {
     const res = await fetch('/api/engines');
     return parseApiResponse(res);
   },
+  fetchEngineVoices: async (engineId: string): Promise<{ engine_id: string; voices: any[] }> => {
+    const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/voices`);
+    return parseApiResponse(res);
+  },
   updateEngineSettings: async (engineId: string, settings: Record<string, any>): Promise<any> => {
     const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/settings`, {
       method: 'PUT',

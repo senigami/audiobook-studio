@@ -216,6 +216,10 @@ class VoiceBridge:
         """Return requirements.txt lines for an installed engine."""
         return self.remote.get_engine_requirements(engine_id)
 
+    def list_engine_voices(self, engine_id: str) -> dict[str, Any]:
+        """Return the voices an engine offers (engines declaring ``stock_voices``)."""
+        return self.remote.list_engine_voices(engine_id)
+
     def get_logs(self, engine_id: str) -> dict[str, Any]:
         """Fetch recent logs for an engine."""
         from .watchdog import get_watchdog # noqa: PLC0415

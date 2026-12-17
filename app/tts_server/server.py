@@ -44,6 +44,7 @@ from app.tts_server.settings_store import (
     _load_settings_schema,
 )
 from app.tts_server.verification import verify_plugin
+from app.tts_server.stock_voices import StockVoicesNotOffered, list_stock_voices
 from app.tts_server import plugin_staging
 
 logger = logging.getLogger(__name__)
@@ -318,6 +319,32 @@ def get_engine(engine_id: str) -> dict[str, Any]:
     except Exception:
         logger.exception("Failed to get engine %s", engine_id)
         raise HTTPException(status_code=500, detail="Failed to retrieve engine detail.")
+
+
+@app.get("/engines/{engine_id}/voices")
+def get_engine_voices(engine_id: str) -> dict[str, Any]:
+    """List the engine's own voices (engines declaring the ``stock_voices`` feature).
+
+    A plain ``def`` so FastAPI runs the engine's network call in its threadpool.
+    The engine's error text is logged, never returned (Status Payload Rule).
+    """
+    plugin = _plugin_by_id(engine_id)
+    try:
+        voices = list_stock_voices(plugin, load_settings(plugin.plugin_dir))
+    except StockVoicesNotOffered:
+        raise HTTPException(status_code=404, detail="This engine does not offer stock voices.") from None
+    except Exception:
+        correlation_id = uuid.uuid4().hex[:12]
+        logger.error("Listing voices failed for engine %s [correlation_id=%s]", engine_id, correlation_id, exc_info=True)
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "code": "voices_unavailable",
+                "message": "The engine could not list its voices. Check its settings on the Engines page.",
+                "correlation_id": correlation_id,
+            },
+        ) from None
+    return {"engine_id": engine_id, "voices": voices}
 
 
 @app.get("/engines/{engine_id}/settings")
