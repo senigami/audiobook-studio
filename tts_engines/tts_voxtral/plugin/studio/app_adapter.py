@@ -14,58 +14,56 @@ from pathlib import Path
 from typing import Any
 
 from studio_plugin_sdk import (
+    EngineExecutionError,
+    EngineHealthModel,
+    EngineManifestModel,
+    EngineRequestError,
     SynthesisPlan,
     TTSRequest,
     TTSResult,
     VoiceProcessingHooks,
     load_settings_schema,
 )
-
-# App-adapter contract (BaseVoiceEngine + engine data/error models) is
-# app-side only — deliberately NOT part of the real SDK package (see
-# app/studio_plugin_sdk/__init__.py). app_adapter.py is the documented
-# host-integration module: it only ever loads inside a Studio host, so the
-# guarded app.* import below is the sanctioned exception to the
-# module-body-app-free rule (S5 gate audits module-body import statements).
-try:
-    from app.studio_plugin_sdk import (
-        BaseVoiceEngine,
-        EngineExecutionError,
-        EngineHealthModel,
-        EngineManifestModel,
-        EngineRequestError,
-    )
-except ImportError as exc:  # pragma: no cover — host-only integration module
-    raise ImportError(
-        "tts_voxtral app_adapter requires the Studio host (app package)"
-    ) from exc
+from studio_plugin_sdk.engine_adapter import (
+    normalize_output_format,
+    resolve_cancel_check,
+    resolve_on_output,
+    resolve_output_path,
+)
 
 logger = logging.getLogger(__name__)
 
-# Upstream: app.engines.registry. Downstream: BaseVoiceEngine. Must
-# not import app.orchestration / app.api.routers / app.jobs directly.
+# Satisfies studio_plugin_sdk.VoiceEngineAdapter structurally and subclasses
+# nothing host-side, so no file in this plugin imports app.* at any scope.
 
 
 def _get_ctx():
-    """Resolve the plugin context via the SDK alias (falls back for direct import)."""
+    """Resolve the plugin context via the SDK alias."""
     from studio_plugin_sdk import get_plugin_ctx  # noqa: PLC0415
     return get_plugin_ctx("voxtral")
 
 
+def _voxtral_settings() -> dict[str, Any]:
+    """The two host settings the generator reads, in the shape its ``settings=`` argument takes."""
+    ctx = _get_ctx()
+    return {
+        "mistral_api_key": ctx.get_setting("mistral_api_key"),
+        "voxtral_model": ctx.get_setting("voxtral_model"),
+    }
+
+
 def resolve_mistral_api_key() -> str | None:
     """Resolve the Voxtral API key through the core helper lazily."""
-    from app.db.state import get_settings
     from ..core.implementation import resolve_mistral_api_key as resolver
 
-    return resolver(settings=get_settings())
+    return resolver(settings=_voxtral_settings())
 
 
 def resolve_voxtral_model() -> str:
     """Resolve the Voxtral model name through the core helper lazily."""
-    from app.db.state import get_settings
     from ..core.implementation import resolve_voxtral_model as resolver
 
-    return resolver(settings=get_settings())
+    return resolver(settings=_voxtral_settings())
 
 
 def voxtral_generate(
@@ -82,7 +80,6 @@ def voxtral_generate(
     voice_profile_dir: Path | None = None,
 ) -> int:
     """Invoke the Voxtral generator lazily."""
-    from app.db.state import get_settings
     from ..core.implementation import voxtral_generate as generate
 
     return generate(
@@ -96,12 +93,12 @@ def voxtral_generate(
         reference_sample=reference_sample,
         task_id=task_id,
         voice_profile_dir=voice_profile_dir,
-        settings=get_settings(),
+        settings=_voxtral_settings(),
     )
 
 
-class VoxtralVoiceEngine(BaseVoiceEngine):
-    """Standard Voxtral adapter placeholder."""
+class VoxtralVoiceEngine:
+    """Studio-side Voxtral adapter."""
 
     def __init__(self, *, manifest: EngineManifestModel):
         self.manifest = manifest
@@ -141,14 +138,18 @@ class VoxtralVoiceEngine(BaseVoiceEngine):
 
     def current_settings(self) -> dict[str, object]:
         """Return the current Voxtral-related settings snapshot."""
-        from app.db.state import get_settings  # noqa: PLC0415
-
-        settings = get_settings()
+        ctx = _get_ctx()
         return {
-            "enabled": bool((settings.get("enabled_plugins") or {}).get("voxtral")),
-            "mistral_api_key": str(settings.get("mistral_api_key") or ""),
-            "voxtral_model": str(settings.get("voxtral_model") or ""),
+            "enabled": bool((ctx.get_setting("enabled_plugins") or {}).get("voxtral")),
+            "mistral_api_key": str(ctx.get_setting("mistral_api_key") or ""),
+            "voxtral_model": str(ctx.get_setting("voxtral_model") or ""),
         }
+
+    def validate_environment(self) -> None:
+        raise NotImplementedError("Voxtral readiness is reported by describe_health(), not validate_environment().")
+
+    def build_voice_asset(self, request: dict[str, object]) -> dict[str, object]:
+        raise NotImplementedError("Voxtral does not build voice assets through the app adapter.")
 
     def validate_request(self, request: dict[str, object]) -> None:
         """Describe Voxtral request validation."""
@@ -162,7 +163,7 @@ class VoxtralVoiceEngine(BaseVoiceEngine):
         if not str(request.get("script_text") or "").strip():
             raise EngineRequestError("Voxtral requests must include script_text.")
         is_synthesis_request = bool(str(request.get("output_path") or "").strip())
-        output_format = self.normalize_output_format(request, engine_name="Voxtral", allow_mp3=is_synthesis_request)
+        output_format = normalize_output_format(request, engine_name="Voxtral", allow_mp3=is_synthesis_request)
         reference_audio_path = str(request.get("reference_audio_path") or "").strip()
         _ = str(request.get("reference_sample") or "").strip()
         if reference_audio_path:
@@ -192,13 +193,13 @@ class VoxtralVoiceEngine(BaseVoiceEngine):
 
         script_text = str(request["script_text"]).strip()
         voice_profile_id = str(request["voice_profile_id"]).strip()
-        output_format = self.normalize_output_format(request, engine_name="Voxtral", allow_mp3=True)
-        output_path = self.resolve_output_path(request, engine_name="Voxtral")
+        output_format = normalize_output_format(request, engine_name="Voxtral", allow_mp3=True)
+        output_path = resolve_output_path(request, engine_name="Voxtral")
         voice_asset_id = str(request.get("voice_asset_id") or "").strip() or None
         reference_audio_path = str(request.get("reference_audio_path") or "").strip() or None
         reference_sample = str(request.get("reference_sample") or "").strip() or None
-        on_output = self.resolve_on_output(request, engine_name="Voxtral")
-        cancel_check = self.resolve_cancel_check(request, engine_name="Voxtral")
+        on_output = resolve_on_output(request, engine_name="Voxtral")
+        cancel_check = resolve_cancel_check(request, engine_name="Voxtral")
 
         # Priority 1: Resolved voice_id from hook (becomes voice_asset_id for Voxtral)
         if request.get("voice_id"):
@@ -241,11 +242,9 @@ class VoxtralVoiceEngine(BaseVoiceEngine):
             raise EngineExecutionError("Voxtral synthesis did not produce an audio file.")
 
         if output_format == "mp3":
-            from app.engines.audio_ops import wav_to_mp3
-
-            conversion_rc = wav_to_mp3(
-                render_wav_path,
-                output_path,
+            conversion_rc = _get_ctx().wav_to_mp3(
+                str(render_wav_path),
+                str(output_path),
                 on_output=on_output,
                 cancel_check=cancel_check,
             )
@@ -284,7 +283,7 @@ class VoxtralVoiceEngine(BaseVoiceEngine):
 
         script_text = str(request["script_text"]).strip()
         voice_profile_id = str(request["voice_profile_id"]).strip()
-        output_format = self.normalize_output_format(request, engine_name="Voxtral")
+        output_format = normalize_output_format(request, engine_name="Voxtral")
         voice_asset_id = str(request.get("voice_asset_id") or "").strip() or None
         reference_audio_path = str(request.get("reference_audio_path") or "").strip() or None
 
@@ -363,9 +362,9 @@ class VoxtralVoiceEngine(BaseVoiceEngine):
             )
             voice_profile_dir = cleanup_root
         elif not voice_asset_id:
-            from app.db.speakers import get_profile_dir as get_voice_profile_dir
             try:
-                voice_profile_dir = get_voice_profile_dir(voice_profile_id)
+                profile_dir = _get_ctx().get_voice_profile_dir(voice_profile_id)
+                voice_profile_dir = Path(profile_dir) if profile_dir else None
             except Exception:
                 pass
 
@@ -422,10 +421,9 @@ class VoxtralProcessingHooks(VoiceProcessingHooks):
         if not request.get("reference_audio_path"):
             profile_id = request.get("voice_profile_id")
             if profile_id:
-                from app.db.speakers import get_profile_wavs
                 from ..core.implementation import _resolve_voxtral_reference_audio_path
                 try:
-                    sw = get_profile_wavs(str(profile_id))
+                    sw = ",".join(_get_ctx().get_speaker_wavs(str(profile_id)))
                     # Fallback to output_path parent for pdir if needed
                     pdir = Path(str(request.get("output_path", "."))).parent
                     resolved = _resolve_voxtral_reference_audio_path(
@@ -440,15 +438,12 @@ class VoxtralProcessingHooks(VoiceProcessingHooks):
 
         # 2. Apply model from settings if not in request
         if not request.get("voxtral_model"):
-            from app.db.state import get_settings
-            settings = get_settings()
-            request["voxtral_model"] = settings.get("voxtral_model")
+            request["voxtral_model"] = _get_ctx().get_setting("voxtral_model")
 
     def select_voice(self, profile_id: str, settings: dict[str, Any]) -> str | None:
         """Resolve a Voxtral speaker profile into a voice ID."""
-        from app.db.speakers import get_speaker_settings
         try:
-            spk = get_speaker_settings(profile_id)
+            spk = _get_ctx().get_voice_settings(profile_id)
             return spk.get("voxtral_voice_id")
         except Exception:
             return None

@@ -1,7 +1,7 @@
 # Standalone-repo packaging metadata for the ElevenLabs plugin.
-# In-tree this file is inert: the Studio repo's root pytest.ini governs test
-# collection, and the plugin is loaded from the folder by the TTS Server's
-# plugin loader, never pip-installed.
+# Studio loads the plugin from the folder by the TTS Server's plugin loader; it
+# is never pip-installed. The pytest block below applies when tests run from
+# this folder (a clone of the repo, or `cd` into it inside a Studio checkout).
 
 [project]
 name = "studio-plugin-tts-elevenlabs"
@@ -13,8 +13,8 @@ requires-python = ">=3.11"
 # Runtime deps for the TTS Server env live in requirements.txt.
 dependencies = []
 
-# The SDK is not on PyPI yet. On extraction day, uncomment and pin:
-# dependencies = ["studio-plugin-sdk>=1.0"]
+# The SDK is not on PyPI yet. Once it is, add: "studio-plugin-sdk>=1.0".
+# Until then the tests locate it through STUDIO_SDK_PATH (see README).
 
 [project.urls]
 Homepage = "https://github.com/senigami/studio-tts-elevenlabs"

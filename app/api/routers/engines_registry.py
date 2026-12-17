@@ -32,8 +32,12 @@ def list_engines():
 @router.get("/registry")
 def get_official_registry_list():
     """Return the official plugin registry."""
-    from ...engines.official_registry import get_official_registry
-    return JSONResponse(get_official_registry())
+    from ...engines.official_registry import RegistryError, get_official_registry
+    try:
+        return JSONResponse(get_official_registry())
+    except RegistryError:
+        logger.exception("Official plugin registry is invalid")
+        return JSONResponse({"status": "error", "message": "Plugin registry is unavailable"}, status_code=500)
 
 
 def _resolved_global_cap(global_safe: int, cap_is_auto: bool) -> int:

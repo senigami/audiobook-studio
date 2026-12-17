@@ -310,12 +310,16 @@ class TtsClient:
         files = {"file": (filename, file_content, "application/zip")}
         return self._post_files("/plugins/preview", files=files)
 
-    def preview_github_plugin(self, git_url: str) -> dict[str, Any]:
+    def preview_github_plugin(self, git_url: str, commit: str | None = None) -> dict[str, Any]:
         """POST /plugins/preview_github — stage a GitHub repo and return manifest metadata.
 
+        ``commit`` pins the staged checkout (official registry repos only).
         Does NOT install; caller must confirm or cancel via the staging token.
         """
-        return self._post("/plugins/preview_github", payload={"git_url": git_url})
+        payload: dict[str, Any] = {"git_url": git_url}
+        if commit is not None:
+            payload["commit"] = commit
+        return self._post("/plugins/preview_github", payload=payload)
 
     def confirm_plugin_import(self, token: str) -> dict[str, Any]:
         """POST /plugins/confirm/{token} — complete a staged plugin import."""

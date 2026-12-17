@@ -510,12 +510,43 @@ def preview_plugin_zip(*, content: bytes, filename: str | None, plugins_dir: Pat
     }
 
 
-def preview_github_repo(*, git_url: str, plugins_dir: Path) -> dict[str, Any]:
-    """Stage a GitHub plugin repo and return manifest metadata + requirements WITHOUT installing."""
-    return _clone_and_stage(_normalize_github_repo_url(git_url), plugins_dir)
+def preview_github_repo(*, git_url: str, plugins_dir: Path, commit: str | None = None) -> dict[str, Any]:
+    """Stage a GitHub plugin repo and return manifest metadata + requirements WITHOUT installing.
+
+    ``commit`` pins the checkout to one exact commit (an official registry entry
+    supplies it); without it the repo's default branch is staged.
+    """
+    return _clone_and_stage(_normalize_github_repo_url(git_url), plugins_dir, commit=commit)
 
 
-def _clone_and_stage(git_url: str, plugins_dir: Path) -> dict[str, Any]:
+_COMMIT_RE = re.compile(r"[0-9a-f]{40}")
+
+
+def _checkout_pinned_commit(staging_dir: Path, commit: str) -> None:
+    """Detach ``staging_dir`` at exactly ``commit`` or raise a 400.
+
+    The clone is made without a checkout so no file from the branch tip is ever
+    written. HEAD is read back afterwards, so a ref that merely resolves
+    somewhere else cannot pass for the pinned commit.
+    """
+    import subprocess
+
+    if not _COMMIT_RE.fullmatch(commit):
+        raise HTTPException(status_code=400, detail="Pinned commit must be a full 40-character SHA.")
+    checkout = subprocess.run(
+        ["git", "-C", str(staging_dir), "checkout", "--detach", commit],
+        capture_output=True, text=True, check=False, timeout=120,
+    )
+    head = subprocess.run(
+        ["git", "-C", str(staging_dir), "rev-parse", "HEAD"],
+        capture_output=True, text=True, check=False, timeout=30,
+    )
+    if checkout.returncode != 0 or head.returncode != 0 or head.stdout.strip() != commit:
+        logger.error("Pinned commit %s not available in staged repo: %s", commit, (checkout.stderr or "").strip()[-2000:])
+        raise HTTPException(status_code=400, detail="The pinned commit is not available in the GitHub repository.")
+
+
+def _clone_and_stage(git_url: str, plugins_dir: Path, commit: str | None = None) -> dict[str, Any]:
     """Clone an already-validated git URL into a ``.preview_*`` staging dir.
 
     Post-validation body of :func:`preview_github_repo` — callers MUST pass a
@@ -535,13 +566,20 @@ def _clone_and_stage(git_url: str, plugins_dir: Path) -> dict[str, Any]:
     try:
         # 1. Clone the repository into the staging directory
         staging_dir.mkdir(parents=True)
-        # Using depth=1 for shallow clone to be faster and save disk space
-        cmd = ["git", "clone", "--depth", "1", git_url, str(staging_dir)]
+        if commit is None:
+            # Using depth=1 for shallow clone to be faster and save disk space
+            cmd = ["git", "clone", "--depth", "1", git_url, str(staging_dir)]
+        else:
+            # A pinned commit may sit behind the branch tip, so history is needed.
+            cmd = ["git", "clone", "--no-checkout", git_url, str(staging_dir)]
         result = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=120)
         if result.returncode != 0:
             output = "\n".join(part.strip() for part in (result.stderr, result.stdout) if part and part.strip())
             logger.error("Git clone failed for %s: %s", git_url, output[-4000:])
             raise HTTPException(status_code=400, detail="Failed to clone GitHub repository.")
+
+        if commit is not None:
+            _checkout_pinned_commit(staging_dir, commit)
 
         _reject_staging_symlinks(staging_dir)
 

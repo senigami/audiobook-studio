@@ -167,9 +167,11 @@ class RemoteBridgeHandler:
         """Stage plugin zip and return manifest metadata without installing."""
         return self._get_tts_client().preview_plugin(file_content, filename)
 
-    def preview_github_plugin(self, git_url: str) -> dict[str, Any]:
+    def preview_github_plugin(self, git_url: str, commit: str | None = None) -> dict[str, Any]:
         """Stage a GitHub plugin repo and return manifest metadata without installing."""
-        return self._get_tts_client().preview_github_plugin(git_url)
+        if commit is None:
+            return self._get_tts_client().preview_github_plugin(git_url)
+        return self._get_tts_client().preview_github_plugin(git_url, commit=commit)
 
     def confirm_plugin_import(self, token: str) -> dict[str, Any]:
         """Complete a staged plugin import."""

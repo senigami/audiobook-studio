@@ -85,7 +85,7 @@ class TestShippedManifests:
 
     @pytest.mark.parametrize(
         ("plugin", "repo"),
-        [("tts_xtts", "audiobook-studio/tts-xtts"), ("tts_voxtral", "audiobook-studio/tts-voxtral")],
+        [("tts_xtts", "audiobook-studio/tts-xtts"), ("tts_voxtral", "senigami/studio-tts-voxtral")],
     )
     def test_distribution_block_matches_official_registry(self, plugin: str, repo: str):
         manifest = json.loads(

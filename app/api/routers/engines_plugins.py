@@ -177,9 +177,16 @@ def preview_github_plugin(body: GithubPreviewRequest):
     from ...engines.errors import EngineUnavailableError
     from ...engines.tts_client import TtsServerError, TtsServerResponseError
 
+    from ...engines.official_registry import pinned_commit_for
+
     bridge = create_voice_bridge()
+    # An official repo installs at the commit the registry pins; anything else
+    # is a community install and follows the repo as before.
+    commit = pinned_commit_for(body.git_url)
     try:
-        return bridge.preview_github_plugin(body.git_url)
+        if commit is None:
+            return bridge.preview_github_plugin(body.git_url)
+        return bridge.preview_github_plugin(body.git_url, commit=commit)
     except EngineUnavailableError:
         logger.warning("TTS Server unavailable during GitHub plugin preview", exc_info=True)
         return JSONResponse({"status": "error", "message": "TTS Server is unavailable"}, status_code=503)

@@ -1,5 +1,5 @@
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 import base64
 
 import pytest
@@ -198,7 +198,11 @@ def test_handle_voxtral_job_wav_only_even_when_make_mp3_true(tmp_path):
         Path(kwargs["out_wav"]).write_text("wav")
         return 0
 
-    with patch("tts_engines.tts_voxtral.plugin.studio.handler._chapter_text_from_segments", return_value="hello world"), \
+    ctx = MagicMock()
+    ctx.get_voice_profile_dir.return_value = None
+
+    with patch("tts_engines.tts_voxtral.plugin.studio.handler._get_ctx", return_value=ctx), \
+         patch("tts_engines.tts_voxtral.plugin.studio.handler._chapter_text_from_segments", return_value="hello world"), \
          patch("tts_engines.tts_voxtral.plugin.studio.handler._chapter_uses_multiple_profiles", return_value=False), \
          patch("tts_engines.tts_voxtral.plugin.studio.handler.get_chapter_dir", return_value=tmp_path), \
          patch("tts_engines.tts_voxtral.plugin.studio.handler.get_speaker_settings", return_value={"voice_asset_id": "asset-1"}), \
@@ -246,14 +250,19 @@ def test_handle_voxtral_job_sample_test_renders_into_voice_profile_dir(tmp_path)
         Path(kwargs["out_wav"]).write_text("wav")
         return 0
 
-    def fake_wav_to_mp3(in_wav, out_mp3, on_output=None, cancel_check=None):
-        out_mp3.write_text("mp3 audio")
-        return 0
+    def fake_finalize_sample_artifact(wav_path):
+        mp3_path = wav_path.with_suffix(".mp3")
+        mp3_path.write_text("mp3 audio")
+        wav_path.unlink()
+        return mp3_path
 
-    with patch("app.db.speakers.get_profile_dir", return_value=tmp_path), \
+    ctx = MagicMock()
+    ctx.get_voice_profile_dir.return_value = str(tmp_path)
+    ctx.finalize_sample_artifact.side_effect = fake_finalize_sample_artifact
+
+    with patch("tts_engines.tts_voxtral.plugin.studio.handler._get_ctx", return_value=ctx), \
          patch("tts_engines.tts_voxtral.plugin.studio.handler.get_speaker_settings", return_value={"voice_asset_id": "asset-1"}), \
          patch("tts_engines.tts_voxtral.plugin.studio.handler.generate_via_bridge", side_effect=fake_generate_via_bridge), \
-         patch("app.engines.audio_ops.wav_to_mp3", side_effect=fake_wav_to_mp3), \
          patch("tts_engines.tts_voxtral.plugin.studio.handler.update_job") as mock_update:
         result = handle_voxtral_job(
             "voxtral-sample", job, 0.0, lambda _line: None, lambda: False,
@@ -291,7 +300,11 @@ def test_handle_voxtral_job_chapter_render_still_requires_context():
         speaker_profile="VoiceA",
     )
 
-    with patch("tts_engines.tts_voxtral.plugin.studio.handler._chapter_uses_multiple_profiles", return_value=False), \
+    ctx = MagicMock()
+    ctx.get_voice_profile_dir.return_value = None
+
+    with patch("tts_engines.tts_voxtral.plugin.studio.handler._get_ctx", return_value=ctx), \
+         patch("tts_engines.tts_voxtral.plugin.studio.handler._chapter_uses_multiple_profiles", return_value=False), \
          patch("tts_engines.tts_voxtral.plugin.studio.handler.update_job") as mock_update:
         result = handle_voxtral_job("voxtral-chapter", job, 0.0, lambda _line: None, lambda: False)
 

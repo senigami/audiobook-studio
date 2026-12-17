@@ -7,9 +7,16 @@ picker in Voice Lab.
 
 ## Install
 
-- **ZIP:** download the repo as a ZIP and use Studio's ZIP upload.
+Install it from inside Studio: open the **Engines page**, find ElevenLabs in
+the Plugin Registry and press **Install**. Studio fetches the exact release the
+registry pins, shows what it will install, and asks you to confirm.
+
+You can also install by hand:
+
 - **GitHub:** paste `https://github.com/senigami/studio-tts-elevenlabs.git`
-  into Studio's engine import.
+  into the Engines page's "Install from GitHub" box (a community-style
+  install, without the registry's version pin).
+- **ZIP:** download this repo as a ZIP and use the Engines page's ZIP upload.
 
 The engine stays in `needs_setup` until you add an **ElevenLabs API key** in
 Studio, on the Engines page. Create one at
@@ -42,3 +49,16 @@ plugin's license.
 This plugin imports only the `studio_plugin_sdk` package, the standard library
 and `httpx`. It never imports Studio's `app.*` internals, in any folder, and a
 test (`tests/test_elevenlabs_liftability.py`) fails if any file does.
+
+## Running the tests
+
+The tests need no running Studio and no network (HTTP is faked at the httpx
+transport), only the SDK and `ffmpeg`. In a Studio checkout run
+`pytest tts_engines/tts_elevenlabs/tests` from the checkout root. From a clone
+of this repo, point `STUDIO_SDK_PATH` at a directory that contains the
+`studio_plugin_sdk` package (a Studio checkout works), or install the SDK:
+
+```bash
+pip install pytest httpx
+STUDIO_SDK_PATH=/path/to/audiobook-factory pytest tests
+```

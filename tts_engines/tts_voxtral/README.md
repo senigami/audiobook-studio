@@ -8,10 +8,20 @@ same Studio-facing interface contract as a local engine.
 
 ## Install
 
-- **ZIP:** download the repo as a ZIP and use Studio's ZIP upload.
+Install it from inside Studio: open the **Engines page**, find Voxtral in the
+Plugin Registry and press **Install**. Studio fetches the exact release the
+registry pins, shows what it will install, and asks you to confirm.
 
-The engine stays in `needs_setup` until you add a **Mistral API key** in
-Studio → Settings → TTS Engines → Voxtral.
+You can also install by hand:
+
+- **GitHub:** paste `https://github.com/senigami/studio-tts-voxtral.git` into
+  the Engines page's "Install from GitHub" box (a community-style install,
+  without the registry's version pin).
+- **ZIP:** download this repo as a ZIP and use the Engines page's ZIP upload.
+
+The engine stays in `needs_setup` until you add a **Mistral API key** on the
+Engines page. Mistral's speech API is pay-as-you-go; see
+<https://mistral.ai/pricing>.
 
 ## Resource profile
 
@@ -27,23 +37,16 @@ engine requires a Mistral API key to synthesize; your use of the Voxtral API
 is governed by Mistral AI's own terms of service, separate from this plugin's
 license.
 
-## Import contract and the `plugin/studio/` boundary
+## Import contract
 
-This plugin imports only the `studio_plugin_sdk` package (plus the standard
-library and its own modules). It never imports Studio's `app.*` internals —
-with one deliberate, documented exception:
-
-**`plugin/studio/` is host-integration code.** It runs in-process inside the
-Studio app (not in the TTS Server subprocess) and bridges Studio's job system
-to this engine. Its modules use lazy, function-body `from app.…` imports that
-only execute inside a running Studio host. Everything else — `plugin/server/`,
-`plugin/core/`, `interface.py`, `cli.py` — imports only `studio_plugin_sdk`
-and is enforced by import-cleanliness tests in `tests/`.
-
-Host APIs used by `plugin/studio/`: `app.core.config`, `app.db` (incl.
-`lexicon`, `speakers`, `state`), `app.engines.audio_ops`,
-`app.engines.errors`, `app.jobs.handlers.bridge_helpers`, and
-`app.utils.text.lexicon`.
+This plugin imports only the `studio_plugin_sdk` package, the standard library,
+`httpx` and its own modules. It never imports Studio's `app.*` internals, in
+any folder and at any scope. Everything it needs from the host (settings, the
+job and segment records, the lexicon, audio conversion, the synthesis bridge)
+comes through the plugin context, `studio_plugin_sdk.get_plugin_ctx("voxtral")`.
+It needs SDK 1.4 or newer, which the manifest declares as `sdk_version`.
+A test (`tests/test_voxtral_liftability.py`) fails if any file in this repo
+imports the host.
 
 ## Public contract
 
@@ -81,10 +84,22 @@ or run with `VITE_DEV_MODE=true`, then open the Plugin Developer tab.
 ## Internal layout
 
 - `plugin/server/` implements the TTS Server `StudioTTSEngine` contract.
-- `plugin/studio/` contains the host-integration adapter and worker dispatch
-  glue (see the boundary section above).
+- `plugin/studio/` contains the Studio-side adapter and job handlers; they
+  reach the host only through the plugin context.
 - `plugin/core/` contains Voxtral API and audio conversion helpers.
-- `tests/` travels with the plugin and runs standalone (`pytest tests`).
+- `tests/` travels with the plugin (see below).
 
 Mutable runtime data is stored by Studio in `plugin_data/voxtral/`, not in
 this plugin source folder.
+
+## Running the tests
+
+The tests need no running Studio, only the SDK. In a Studio checkout run
+`pytest tts_engines/tts_voxtral/tests` from the checkout root. From a clone of
+this repo, point `STUDIO_SDK_PATH` at a directory that contains the
+`studio_plugin_sdk` package (a Studio checkout works), or install the SDK:
+
+```bash
+pip install pytest httpx
+STUDIO_SDK_PATH=/path/to/audiobook-factory pytest tests
+```

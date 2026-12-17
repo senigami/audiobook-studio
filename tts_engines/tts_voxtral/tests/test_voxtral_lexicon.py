@@ -210,35 +210,15 @@ class TestVoxtralHandlerLexicon:
 
         pdir = Path("/tmp/voxtral_lex_handler")
 
-        # Mock both DB queries in handler: _chapter_uses_multiple_profiles and
-        # _chapter_text_from_segments both call get_db_connection.
-        # We supply a single-profile result for the first call, and a text row
-        # for the second call.
-        call_count = [0]
-
-        def make_conn_ctx(rows):
-            cursor = MagicMock()
-            cursor.fetchall.return_value = rows
-            conn = MagicMock()
-            conn.cursor.return_value = cursor
-            ctx_mgr = MagicMock()
-            ctx_mgr.__enter__ = MagicMock(return_value=conn)
-            ctx_mgr.__exit__ = MagicMock(return_value=False)
-            return ctx_mgr
-
-        def get_conn_side_effect():
-            call_count[0] += 1
-            if call_count[0] == 1:
-                # _chapter_uses_multiple_profiles: needs speaker_profile_name key
-                return make_conn_ctx([{"speaker_profile_name": "TestVoice"}])
-            else:
-                # _chapter_text_from_segments: needs text_content key
-                return make_conn_ctx([{"text_content": text}])
+        # One segment row serves both reads the handler makes: the profile
+        # check (character_speaker_profile_name) and the chapter text.
+        mock_ctx.get_chapter_segments.return_value = [
+            {"character_speaker_profile_name": "TestVoice", "text_content": text}
+        ]
 
         with patch.object(h_mod, "_get_ctx", return_value=mock_ctx), \
              patch.object(h_mod, "get_chapter_dir", return_value=pdir), \
              patch.object(h_mod, "get_speaker_settings", return_value={}), \
-             patch.object(h_mod, "get_db_connection", side_effect=get_conn_side_effect), \
              patch.object(h_mod, "get_project_lexicon", return_value=lexicon_entries), \
              patch.object(h_mod, "generate_via_bridge", side_effect=fake_bridge), \
              patch.object(h_mod, "update_job"), \

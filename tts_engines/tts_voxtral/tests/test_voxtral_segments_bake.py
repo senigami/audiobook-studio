@@ -98,8 +98,8 @@ class TestVoxtralSegments:
             return 0
 
         with patch("tts_engines.tts_voxtral.plugin.studio.segments.generate_via_bridge", side_effect=fake_bridge), \
-             patch("app.db.get_chapter_segments", return_value=segs), \
-             patch("app.db.update_segment") as mock_update_seg, \
+             patch("tts_engines.tts_voxtral.plugin.studio.segments.get_chapter_segments", return_value=segs), \
+             patch("tts_engines.tts_voxtral.plugin.studio.segments.update_segment") as mock_update_seg, \
              patch("tts_engines.tts_voxtral.plugin.studio.segments._get_ctx") as mock_ctx_factory, \
              patch("tts_engines.tts_voxtral.plugin.studio.segments._handler") as mock_handler_factory:
 
@@ -151,8 +151,8 @@ class TestVoxtralSegments:
             return 0
 
         with patch("tts_engines.tts_voxtral.plugin.studio.segments.generate_via_bridge", side_effect=fake_bridge), \
-             patch("app.db.get_chapter_segments", return_value=segs), \
-             patch("app.db.update_segment") as mock_update_seg, \
+             patch("tts_engines.tts_voxtral.plugin.studio.segments.get_chapter_segments", return_value=segs), \
+             patch("tts_engines.tts_voxtral.plugin.studio.segments.update_segment") as mock_update_seg, \
              patch("tts_engines.tts_voxtral.plugin.studio.segments._get_ctx") as mock_ctx_factory, \
              patch("tts_engines.tts_voxtral.plugin.studio.segments._handler") as mock_handler_factory:
 
@@ -198,8 +198,8 @@ class TestVoxtralSegments:
             return 0
 
         with patch("tts_engines.tts_voxtral.plugin.studio.segments.generate_via_bridge", side_effect=fake_bridge), \
-             patch("app.db.get_chapter_segments", return_value=segs), \
-             patch("app.db.update_segment"), \
+             patch("tts_engines.tts_voxtral.plugin.studio.segments.get_chapter_segments", return_value=segs), \
+             patch("tts_engines.tts_voxtral.plugin.studio.segments.update_segment"), \
              patch("tts_engines.tts_voxtral.plugin.studio.segments._get_ctx") as mock_ctx_factory, \
              patch("tts_engines.tts_voxtral.plugin.studio.segments._handler") as mock_handler_factory:
 
@@ -233,7 +233,7 @@ class TestVoxtralSegments:
         segs = _fake_segments()
         groups = _fake_groups(segs)
 
-        with patch("app.db.get_chapter_segments", return_value=segs), \
+        with patch("tts_engines.tts_voxtral.plugin.studio.segments.get_chapter_segments", return_value=segs), \
              patch("tts_engines.tts_voxtral.plugin.studio.segments._get_ctx") as mock_ctx_factory, \
              patch("tts_engines.tts_voxtral.plugin.studio.segments._handler") as mock_handler_factory:
 
@@ -304,11 +304,11 @@ class TestVoxtralBake:
         out_wav.write_bytes(b"stitched")  # pre-create so stitch succeeds
 
         with patch("tts_engines.tts_voxtral.plugin.studio.bake.generate_via_bridge", side_effect=fake_bridge), \
-             patch("app.db.get_chapter_segments", side_effect=[segs, fresh_segs]), \
-             patch("app.db.update_segment"), \
-             patch("app.db.update_queue_item"), \
-             patch("app.engines.audio_ops.stitch_segments", return_value=0), \
-             patch("app.engines.audio_ops.get_audio_duration", return_value=10.0), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.get_chapter_segments", side_effect=[segs, fresh_segs]), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.update_segment"), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.update_queue_item"), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.stitch_segments", return_value=0), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.get_audio_duration", return_value=10.0), \
              patch("tts_engines.tts_voxtral.plugin.studio.bake._get_ctx") as mock_ctx_factory, \
              patch("tts_engines.tts_voxtral.plugin.studio.bake._handler") as mock_handler_factory:
 
@@ -371,11 +371,11 @@ class TestVoxtralBake:
         out_wav.write_bytes(b"stitched")
 
         with patch("tts_engines.tts_voxtral.plugin.studio.bake.generate_via_bridge", side_effect=fake_bridge), \
-             patch("app.db.get_chapter_segments", side_effect=[segs, fresh_segs]), \
-             patch("app.db.update_segment"), \
-             patch("app.db.update_queue_item"), \
-             patch("app.engines.audio_ops.stitch_segments", return_value=0), \
-             patch("app.engines.audio_ops.get_audio_duration", return_value=10.0), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.get_chapter_segments", side_effect=[segs, fresh_segs]), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.update_segment"), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.update_queue_item"), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.stitch_segments", return_value=0), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.get_audio_duration", return_value=10.0), \
              patch("tts_engines.tts_voxtral.plugin.studio.bake._get_ctx") as mock_ctx_factory, \
              patch("tts_engines.tts_voxtral.plugin.studio.bake._handler") as mock_handler_factory:
 
@@ -420,10 +420,11 @@ class TestVoxtralBake:
 
         stitch_calls = []
 
-        with patch("app.db.get_chapter_segments", return_value=segs), \
-             patch("app.db.update_queue_item"), \
-             patch("app.engines.audio_ops.stitch_segments", side_effect=lambda *a, **kw: stitch_calls.append(a) or 0), \
-             patch("app.engines.audio_ops.get_audio_duration", return_value=10.0), \
+        with patch("tts_engines.tts_voxtral.plugin.studio.bake.get_chapter_segments", return_value=segs), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.update_queue_item"), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.generate_via_bridge", return_value=0), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.stitch_segments", side_effect=lambda *a, **kw: stitch_calls.append(a) or 0), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.get_audio_duration", return_value=10.0), \
              patch("tts_engines.tts_voxtral.plugin.studio.bake._get_ctx") as mock_ctx_factory, \
              patch("tts_engines.tts_voxtral.plugin.studio.bake._handler") as mock_handler_factory:
 
@@ -470,8 +471,8 @@ class TestVoxtralBake:
             return cancelled[0]
 
         with patch("tts_engines.tts_voxtral.plugin.studio.bake.generate_via_bridge", side_effect=fake_bridge), \
-             patch("app.db.get_chapter_segments", return_value=segs), \
-             patch("app.db.update_segment"), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.get_chapter_segments", return_value=segs), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.update_segment"), \
              patch("tts_engines.tts_voxtral.plugin.studio.bake._get_ctx") as mock_ctx_factory, \
              patch("tts_engines.tts_voxtral.plugin.studio.bake._handler") as mock_handler_factory:
 
@@ -507,7 +508,7 @@ class TestVoxtralBake:
             raise BridgeError("network error")
 
         with patch("tts_engines.tts_voxtral.plugin.studio.bake.generate_via_bridge", side_effect=fake_bridge), \
-             patch("app.db.get_chapter_segments", return_value=segs), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.get_chapter_segments", return_value=segs), \
              patch("tts_engines.tts_voxtral.plugin.studio.bake._get_ctx") as mock_ctx_factory, \
              patch("tts_engines.tts_voxtral.plugin.studio.bake._handler") as mock_handler_factory:
 
@@ -560,11 +561,11 @@ class TestVoxtralBake:
         out_wav.write_bytes(b"stitched")
 
         with patch("tts_engines.tts_voxtral.plugin.studio.bake.generate_via_bridge", side_effect=fake_bridge), \
-             patch("app.db.get_chapter_segments", side_effect=[segs, fresh_segs]), \
-             patch("app.db.update_segment"), \
-             patch("app.db.update_queue_item"), \
-             patch("app.engines.audio_ops.stitch_segments", return_value=0), \
-             patch("app.engines.audio_ops.get_audio_duration", return_value=10.0), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.get_chapter_segments", side_effect=[segs, fresh_segs]), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.update_segment"), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.update_queue_item"), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.stitch_segments", return_value=0), \
+             patch("tts_engines.tts_voxtral.plugin.studio.bake.get_audio_duration", return_value=10.0), \
              patch("tts_engines.tts_voxtral.plugin.studio.bake._get_ctx") as mock_ctx_factory, \
              patch("tts_engines.tts_voxtral.plugin.studio.bake._handler") as mock_handler_factory:
 

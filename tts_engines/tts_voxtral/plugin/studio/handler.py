@@ -3,6 +3,9 @@ import time
 import logging
 from pathlib import Path
 
+from studio_plugin_sdk.engine_errors import EngineBridgeError
+from studio_plugin_sdk.text import apply_lexicon
+
 from .segments import handle_voxtral_segments
 from .bake import handle_voxtral_bake
 
@@ -22,106 +25,69 @@ def _get_ctx():
 
 
 # ---------------------------------------------------------------------------
-# Module-level residue wrappers — kept so existing tests that monkeypatch
-# ``plugins.tts_voxtral.plugin.studio.handler.<name>`` still intercept calls.
-# The real implementations are loaded lazily inside each wrapper.
-# Resolves when S9 test patch targets move to the context.  (S4 residue
-# convention.)
+# Module-level aliases for host services. Each routes through the SDK context
+# rather than importing app.*. The names stay because tests patch them.
 # ---------------------------------------------------------------------------
 
-def update_job(jid, **kwargs):
-    """Residue wrapper for app.db.state.update_job — patchable by legacy tests."""
-    from app.db.state import update_job as _fn  # noqa: PLC0415
-    return _fn(jid, **kwargs)
+def update_job(jid, force_broadcast: bool = False, **kwargs):
+    """Alias for ctx.update_job_fields; extra kwargs (skip_* flags) reach the host unchanged."""
+    return _get_ctx().update_job_fields(jid, broadcast=force_broadcast, **kwargs)
 
 
 def get_chapter_dir(project_id, chapter_id):
-    """Residue wrapper for app.core.config.get_chapter_dir — patchable by legacy tests."""
-    from app.core.config import get_chapter_dir as _fn  # noqa: PLC0415
-    return _fn(project_id, chapter_id)
+    """Alias for ctx.get_chapter_dir, returned as a Path."""
+    return Path(_get_ctx().get_chapter_dir(chapter_id, project_id=project_id))
 
 
 def get_speaker_settings(profile_name):
-    """Residue wrapper for app.db.speakers.get_speaker_settings — patchable by legacy tests."""
-    from app.db.speakers import get_speaker_settings as _fn  # noqa: PLC0415
-    return _fn(profile_name)
+    """Alias for ctx.get_voice_settings."""
+    return _get_ctx().get_voice_settings(profile_name)
 
 
 def generate_via_bridge(**kwargs):
-    """Residue wrapper for bridge_helpers.generate_via_bridge — patchable by legacy tests."""
-    from app.jobs.handlers.bridge_helpers import generate_via_bridge as _fn  # noqa: PLC0415
-    return _fn(**kwargs)
+    """Alias for ctx.generate_via_bridge."""
+    return _get_ctx().generate_via_bridge(**kwargs)
 
 
-def get_db_connection():
-    """Module-level alias for app.db.get_connection — patchable by tests."""
-    from app.db import get_connection as _fn  # noqa: PLC0415
-    return _fn()
+def get_chapter_segments(chapter_id: str) -> list:
+    """Alias for ctx.get_chapter_segments."""
+    return _get_ctx().get_chapter_segments(chapter_id)
 
 
 def get_project_lexicon(project_id: str) -> list:
-    """Module-level alias for db.lexicon.get_lexicon — patchable by tests."""
-    from app.db.lexicon import get_lexicon as _fn  # noqa: PLC0415
-    return _fn(project_id)
+    """Alias for ctx.get_lexicon."""
+    return _get_ctx().get_lexicon(project_id)
 
 
 def apply_project_lexicon(text: str, entries: list) -> str:
-    """Module-level alias for utils.text.lexicon.apply_lexicon — patchable by tests."""
-    from app.utils.text.lexicon import apply_lexicon as _fn  # noqa: PLC0415
-    return _fn(text, entries)
+    """Alias for the SDK's pure lexicon utility."""
+    return apply_lexicon(text, entries)
 
 
 def _get_bridge_error():
-    """Return EngineBridgeError — module-level, patchable by tests.
-
-    Returns ``app.engines.errors.EngineBridgeError`` which is the superclass of
-    both the internal engine error and ``studio_plugin_sdk.errors.BridgeError``.
-    """
-    from app.engines.errors import EngineBridgeError  # noqa: PLC0415
+    """Return the bridge error root the host raises (identical class object on both sides)."""
     return EngineBridgeError
 
 
 # ---------------------------------------------------------------------------
-# Private helpers (DB queries)
+# Private helpers (chapter reads go through the context, never SQL)
 # ---------------------------------------------------------------------------
 
 def _chapter_text_from_segments(chapter_id: str) -> str:
-    with get_db_connection() as conn:
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT text_content
-            FROM chapter_segments
-            WHERE chapter_id = ?
-            ORDER BY segment_order
-            """,
-            (chapter_id,),
-        )
-        return " ".join((row["text_content"] or "").strip() for row in cursor.fetchall() if (row["text_content"] or "").strip())
+    texts = ((row.get("text_content") or "").strip() for row in get_chapter_segments(chapter_id))
+    return " ".join(text for text in texts if text)
 
 
 def _chapter_uses_multiple_profiles(job) -> bool:
     if not job.chapter_id:
         return False
 
-    with get_db_connection() as conn:
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT s.character_id, c.speaker_profile_name
-            FROM chapter_segments s
-            LEFT JOIN characters c ON s.character_id = c.id
-            WHERE s.chapter_id = ?
-            ORDER BY s.segment_order
-            """,
-            (job.chapter_id,),
-        )
-        profiles = {
-            (row["speaker_profile_name"] or job.speaker_profile or "").strip()
-            for row in cursor.fetchall()
-            if (row["speaker_profile_name"] or job.speaker_profile)
-        }
-        return len(profiles) > 1
+    profiles = {
+        (row.get("character_speaker_profile_name") or job.speaker_profile or "").strip()
+        for row in get_chapter_segments(job.chapter_id)
+        if (row.get("character_speaker_profile_name") or job.speaker_profile)
+    }
+    return len(profiles) > 1
 
 
 def _is_sample_job(j) -> bool:

@@ -399,10 +399,19 @@ class StudioPluginContext:
         script: list[dict[str, Any]] | None = None,
         task_id: str | None = None,
         safe_mode: bool = True,
+        voice_profile_dir: Path | str | None = None,
+        voice_asset_id: str | None = None,
+        reference_sample: str | None = None,
+        model: str | None = None,
     ) -> int:
         """Send a synthesis request to the TTS Server via the bridge.
 
         Returns 0 on success.  Raises ``BridgeError`` on failure.
+
+        ``voice_profile_dir``, ``voice_asset_id``, ``reference_sample`` and
+        ``model`` carry per-voice inputs for engines that read them (cloud
+        engines with a stored voice id or a reference clip). Added in SDK 1.4;
+        before that the wrapper silently dropped them.
         """
         from app.jobs.handlers.bridge_helpers import generate_via_bridge  # noqa: PLC0415
         return generate_via_bridge(
@@ -416,6 +425,10 @@ class StudioPluginContext:
             script=script,
             task_id=task_id,
             safe_mode=safe_mode,
+            voice_profile_dir=voice_profile_dir,
+            voice_asset_id=voice_asset_id,
+            reference_sample=reference_sample,
+            model=model,
         )
 
     # ------------------------------------------------------------------
@@ -540,6 +553,18 @@ class StudioPluginContext:
             error=fields.get("error"),
             chapter_scoped=fields.get("chapter_scoped", True),
         )
+
+    def get_setting(self, name: str, default: Any = None) -> Any:
+        """Return one host setting by name, or ``default`` when it is not set.
+
+        A scoped read, deliberately not the whole settings dict: a plugin names
+        the keys it owns (for example its own API key). Mutable values come back
+        as copies, so a plugin cannot edit host state through the result.
+        Added in SDK 1.4.
+        """
+        import copy  # noqa: PLC0415
+        from app.db.state import get_settings  # noqa: PLC0415
+        return copy.deepcopy(get_settings().get(name, default))
 
     # ------------------------------------------------------------------
     # §3.3.11 Path and Directory Resolution

@@ -4,6 +4,7 @@ import time
 
 from studio_plugin_sdk.errors import BridgeError
 from studio_plugin_sdk.plugin_utils import make_segment_output_handler
+from studio_plugin_sdk.text import apply_lexicon
 
 logger = logging.getLogger(__name__)
 
@@ -21,42 +22,33 @@ def _get_ctx():
 
 
 # ---------------------------------------------------------------------------
-# Module-level patchable alias for generate_via_bridge.
-# Tests patch ``plugins.tts_voxtral.plugin.studio.segments.generate_via_bridge``.
+# Module-level aliases for host services, routed through the SDK context.
+# The names stay because tests patch them.
 # ---------------------------------------------------------------------------
 
 def generate_via_bridge(**kwargs):
-    """Module-level alias for bridge_helpers.generate_via_bridge — patchable."""
-    from app.jobs.handlers.bridge_helpers import generate_via_bridge as _fn  # noqa: PLC0415
-    return _fn(**kwargs)
+    """Alias for ctx.generate_via_bridge."""
+    return _get_ctx().generate_via_bridge(**kwargs)
 
-
-# ---------------------------------------------------------------------------
-# Module-level patchable aliases for DB helpers.
-# ---------------------------------------------------------------------------
 
 def get_chapter_segments(chapter_id: str):
-    """Module-level alias for app.db.get_chapter_segments — patchable by tests."""
-    from app.db import get_chapter_segments as _fn  # noqa: PLC0415
-    return _fn(chapter_id)
+    """Alias for ctx.get_chapter_segments."""
+    return _get_ctx().get_chapter_segments(chapter_id)
 
 
 def update_segment(segment_id: str, **kwargs):
-    """Module-level alias for app.db.update_segment — patchable by tests."""
-    from app.db import update_segment as _fn  # noqa: PLC0415
-    return _fn(segment_id, **kwargs)
+    """Alias for ctx.update_segment."""
+    return _get_ctx().update_segment(segment_id, **kwargs)
 
 
 def get_project_lexicon(project_id: str) -> list:
-    """Module-level alias for db.lexicon.get_lexicon — patchable by tests."""
-    from app.db.lexicon import get_lexicon as _fn  # noqa: PLC0415
-    return _fn(project_id)
+    """Alias for ctx.get_lexicon."""
+    return _get_ctx().get_lexicon(project_id)
 
 
 def apply_project_lexicon(text: str, entries: list) -> str:
-    """Module-level alias for utils.text.lexicon.apply_lexicon — patchable by tests."""
-    from app.utils.text.lexicon import apply_lexicon as _fn  # noqa: PLC0415
-    return _fn(text, entries)
+    """Alias for the SDK's pure lexicon utility."""
+    return apply_lexicon(text, entries)
 
 
 # ---------------------------------------------------------------------------

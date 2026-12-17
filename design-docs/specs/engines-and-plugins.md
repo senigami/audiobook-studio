@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.6.0
+spec_version: 1.7.0
 updated: 2026-12-17
 status: active
 sources:
@@ -10,6 +10,9 @@ sources:
   - app/engines/watchdog.py
   - app/engines/bridge.py
   - app/engines/registry.py
+  - app/engines/official_registry.py
+  - app/engines/official_registry.json
+  - app/tts_server/plugin_staging.py
   - app/core/boot.py
 ```
 
@@ -19,6 +22,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.7.0   | 2026-12-17 | **Official registry is a versioned JSON file, and an official install is pinned.** `app/engines/official_registry.json` replaces the in-code empty list. It declares `"registry_version": "1.0"` and a `plugins` list; the loader (`app/engines/official_registry.py`, `load_registry`) validates it when called (never at import) and raises `RegistryError` naming the entry: each entry needs `id` (`tts_<name>`), `name`, `summary`, `trust_level: "official"`, `repo_url` (https GitHub URL under an owned account, today `senigami`), `commit` (full 40-character lower-case SHA, never a branch or tag) and `version`; `homepage`, `docs_url`, `icon`, `tags`, `compatibility`, `requirements` and `min_studio` are optional. `GET /api/engines/registry` serves the validated entries (the shape the Engines page already reads) and answers 500 with a fixed message when the file is invalid. `POST /api/engines/preview_github` looks the URL up in the registry: an official repo is staged at its pinned commit (`commit` passes through `VoiceBridge` and the TTS Server's `POST /plugins/preview_github`; staging clones without a checkout, detaches at the SHA and reads HEAD back, 400 when the commit is missing from the repo), any other URL stages the default branch as before. `scripts/validate_plugin_manifests.py` also validates the registry file. The shipped file is empty until Phase B of #407 publishes the Voxtral and ElevenLabs repos and pins their commits. The import-boundary rule below now covers `tts_voxtral` too (see plugin-contract.md 1.15.0). |
 | 1.6.0   | 2026-12-17 | **ElevenLabs engine and stock voices.** New bundled cloud engine `tts_elevenlabs` (key-only setup: verify checks the account and reports the characters left, the Engines-page test speaks with the account's first premade voice and needs no sample file, so `tests/engines/test_bundled_engine_verify_assets.py` now names it, and `tts_mixed`, in an explicit no-asset list and fails any other engine that skips the shared flow). New TTS Server route `GET /engines/{id}/voices` and app route `GET /api/engines/{id}/voices` for engines declaring `stock_voices` (see plugin-contract.md 1.14.0). |
 | 1.5.0   | 2026-12-17 | **Verification that always has a test asset, and a reason when it is lost.** Every bundled engine that uses the shared `run_test` flow ships at least one file from its own `asset_search_order` in its `assets/` folder (enforced by `tests/engines/test_bundled_engine_verify_assets.py`); `tts_voxtral` ships `assets/sample.mp3` (a short MP3 voice sample) so Voxtral verifies with no voice from the user's library, and its `.gitignore` tracks exactly that file while generated audio (`test_output.wav`) stays ignored. When `plugin_loader` drops a saved verification because the plugin version, requirements hash or settings hash no longer matches, it sets `verification_error` to a plain reason (updated, requirements changed, or settings changed) that surfaces as the engine's `health_message`. Studio shows one dismissible banner on app open for enabled engines whose status is `unverified` (see site-shell-and-book-pipeline.md §2.6). Engine-problem messages (not enabled, needs setup, needs verification) point to the Engines page, not Settings. |
 | 1.4.0   | 2026-12-15 | **Server lifecycle hardening.** The watchdog loop is Event-based: `restart()` stops the old loop, waits for its thread and starts a new one, so a manual restart leaves a running server (it used to return "already running" and leave it dead). A failed first spawn registers the watchdog anyway and the loop retries on the normal restart schedule; `shutdown_event` calls `stop_watchdog()`. XTTS warm workers wrap the inference script in a parent-watch bootstrap and exit when the TTS server dies. `POST /plugins/refresh` (TTS Server) and `POST /api/engines/refresh` (Studio) answer 409 while any synthesis or job is active, leaving the old plugins loaded. Plugin module import runs under `_IMPORT_TIMEOUT_SECONDS`; a plugin that exceeds it is reported as failed and the rest still load. |
@@ -187,6 +191,15 @@ Open GitHub topic search/browse and richer installed-plugin update/pull UX are p
 unless explicitly promoted. They MUST NOT be treated as prerequisites for the release
 registry or pasted-URL install path.
 
+### Official registry file
+
+`app/engines/official_registry.json` is the registry (`registry_version` `"1.0"`).
+"Official" is two checks made when the file is read: the repository is owned by this
+project, and the entry pins an exact commit. An entry that fails either makes the
+whole file invalid; the route then answers 500 and a pasted official URL falls back to
+the community install path (consent dialog, no pin). See the 1.7.0 changelog row for
+the entry fields and the pinned-staging behaviour.
+
 ---
 
 ## Watchdog and server lifecycle
@@ -257,7 +270,7 @@ permanent architectural constraint, not a temporary gap.
 ## Plugin SDK and import boundary
 
 `studio_plugin_sdk/` (repo root) is the real top-level SDK package
-(`SDK_VERSION = "1.3"`, ships `py.typed`): `types`, `engine` (StudioTTSEngine),
+(`SDK_VERSION = "1.4"`, ships `py.typed`): `types`, `engine` (StudioTTSEngine),
 `engine_adapter` (VoiceEngineAdapter Protocol + the four request helpers),
 `engine_models`, `engine_errors`, `context`, `plugin_utils`, `errors`, `text`,
 `proc`, `audio`, `_import_utils`.
@@ -268,16 +281,17 @@ submodules are retired, and consumers import `studio_plugin_sdk.*` directly
 (pinned by `tests/engines/test_sdk_module_identity.py`). Plugins
 import `studio_plugin_sdk` directly; there is no `sys.modules` alias in the loader.
 
-Import boundary for extractable plugins (`tts_xtts`, `tts_voxtral`), enforced by the
-per-plugin `test_s4/s5_import_cleanliness.py` gates and the SDK cleanliness gate:
+Import boundary for extractable plugins (`tts_xtts`, `tts_voxtral`, `tts_elevenlabs`),
+enforced by each plugin's own import-cleanliness gate and the SDK cleanliness gate:
 
 - ZERO `app.*` imports (any position) in `plugin/server/`, `plugin/core/`,
   `interface.py`, `cli.py`.
 - ZERO `app.*` imports at ANY position in `tts_xtts`'s `plugin/studio/`
   extraction targets (`adapter.py`, `bake.py`, `segments.py`, `app_adapter.py`,
-  `standard_handler.py`), with no exemptions, since issue #200 Stage C. The
-  older module-level-only rule (function-body `app.*` imports permitted) still
-  applies to `tts_voxtral`'s `plugin/studio/`, which has not been migrated.
+  `standard_handler.py`), with no exemptions, since issue #200 Stage C, and the
+  same for every file of `tts_voxtral` and `tts_elevenlabs` (tests included,
+  `tests/test_voxtral_liftability.py`, `tests/test_elevenlabs_liftability.py`),
+  since issue #204.
 - ZERO `app.*` imports anywhere in `studio_plugin_sdk/` except function-body imports
   inside `context.py` (the host-implemented context; they execute only in the Studio
   host process).
