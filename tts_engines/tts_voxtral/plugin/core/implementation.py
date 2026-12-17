@@ -211,6 +211,23 @@ def _extract_audio_bytes(response: httpx.Response) -> bytes:
     return response.content
 
 
+_SHAPE_REJECTED_STATUSES = {400, 422}
+
+_ACCOUNT_ERROR_HINTS = {
+    401: "Mistral did not accept the API key. Check the key on the Engines page.",
+    402: "Your Mistral account needs billing set up (a subscription or an API budget) in the Mistral console before Voxtral can speak.",
+    403: "Mistral refused the request for this API key. Check the key and its permissions on the Engines page.",
+    429: "Mistral is rate limiting this key. Try again in a minute.",
+}
+
+
+def _explain_account_error(exc: VoxtralError) -> VoxtralError:
+    hint = _ACCOUNT_ERROR_HINTS.get(exc.status_code or 0)
+    if not hint:
+        return exc
+    return VoxtralError(f"{hint} (Mistral said: {exc})", status_code=exc.status_code)
+
+
 def _request_payload_variants(text: str, model: str) -> list[dict]:
     return [
         {"model": model, "input": text, "response_format": "wav"},
@@ -291,10 +308,13 @@ def voxtral_generate(
                 response = client.post(endpoint, headers=headers, json=request_payload)
             audio_bytes = _extract_audio_bytes(response)
         except VoxtralError as exc:
-            last_error = exc
-            if exc.status_code is not None and exc.status_code >= 500:
-                break
-            continue
+            # Only a rejected request shape is worth retrying with the next one.
+            # Anything else (billing, key, rate limit, server error) would be
+            # masked by a later shape's 422, so stop and report it as is.
+            if exc.status_code in _SHAPE_REJECTED_STATUSES:
+                last_error = exc
+                continue
+            raise _explain_account_error(exc) from exc
         except httpx.HTTPError as exc:
             raise VoxtralError(f"Could not reach Mistral API: {exc}") from exc
 

@@ -298,3 +298,63 @@ def test_handle_voxtral_job_chapter_render_still_requires_context():
     assert result == "failed"
     errors = [c.kwargs.get("error") for c in mock_update.call_args_list if c.kwargs.get("error")]
     assert any("project and chapter context" in e for e in errors)
+
+
+class SequenceClient(FakeClient):
+    """Returns one queued response per POST, so a test can see every shape tried."""
+
+    def __init__(self, responses):
+        super().__init__(None)
+        self.responses = list(responses)
+
+    def post(self, *args, **kwargs):
+        self.calls.append((args, kwargs))
+        return self.responses.pop(0)
+
+
+def _error(status, message):
+    return FakeResponse(
+        status_code=status,
+        headers={"content-type": "application/json"},
+        json_payload={"object": "error", "message": message},
+    )
+
+
+def _generate_with(client, tmp_path):
+    ref_audio = tmp_path / "ref.wav"
+    ref_audio.write_bytes(b"ref")
+    with patch("tts_engines.tts_voxtral.plugin.core.implementation.resolve_reference_audio_path", return_value=ref_audio), \
+         patch("tts_engines.tts_voxtral.plugin.core.implementation.httpx.Client", return_value=client):
+        return voxtral_generate("Hello", tmp_path / "out.wav", profile_name="VoiceA", settings={"mistral_api_key": "k"})
+
+
+@pytest.mark.parametrize(
+    "status,server_message,expected",
+    [
+        (402, "You need a subscription to access this API.", "billing"),
+        (401, "Unauthorized", "API key"),
+        (403, "Forbidden", "API key"),
+        (429, "Rate limit exceeded", "Try again"),
+    ],
+)
+def test_account_errors_stop_at_once_and_keep_the_real_reason(tmp_path, status, server_message, expected):
+    client = SequenceClient([_error(status, server_message), _error(422, "bad field"), _error(422, "bad field"), _error(422, "bad field")])
+
+    with pytest.raises(VoxtralError) as excinfo:
+        _generate_with(client, tmp_path)
+
+    assert len(client.calls) == 1
+    assert excinfo.value.status_code == status
+    assert expected in str(excinfo.value)
+    assert server_message in str(excinfo.value)
+
+
+def test_a_rejected_request_shape_still_tries_the_next_shape(tmp_path):
+    wav_bytes = b"RIFF\x24\x00\x00\x00WAVEfmt "
+    client = SequenceClient([
+        _error(422, "unknown field response_format"),
+        FakeResponse(status_code=200, content=wav_bytes, headers={"content-type": "audio/wav"}),
+    ])
+
+    assert _generate_with(client, tmp_path) == 0
+    assert len(client.calls) == 2
