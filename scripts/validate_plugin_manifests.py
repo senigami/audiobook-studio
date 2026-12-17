@@ -11,6 +11,9 @@ Checks every bundled plugin (``tts_engines/tts_*/``) for:
   3. AST module-level import gate — no module-level ``app.*`` imports in
      ``plugin/studio/`` handler files (adapter files excluded).
 
+It also validates the official registry (``app/engines/official_registry.json``):
+declared version, owned repos, exact 40-character commit pins.
+
 Exit codes
 ----------
 0 — all plugins pass
@@ -239,6 +242,28 @@ def validate_plugins(plugins_dir: Path, *, strict: bool = False) -> int:
     return 0 if all_passed else 1
 
 
+def validate_registry(registry_path: Path) -> int:
+    """Validate the official registry file with the same loader the app uses.
+
+    The module is loaded from its file so this stays runnable in the bare
+    requirements env without importing the ``app`` package.
+    """
+    import importlib.util
+
+    module_path = _REPO_ROOT / "app" / "engines" / "official_registry.py"
+    spec = importlib.util.spec_from_file_location("_official_registry_check", module_path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    try:
+        entries = module.load_registry(registry_path)
+    except module.RegistryError as exc:
+        print(f"FAIL [registry]: {exc}")
+        return 1
+    print(f"OK   [registry] ({len(entries)} entries)")
+    return 0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
@@ -252,8 +277,16 @@ def main() -> None:
         action="store_true",
         help="Also flag function-body app.* imports (S9 full flip target).",
     )
+    parser.add_argument(
+        "--registry",
+        type=Path,
+        default=_REPO_ROOT / "app" / "engines" / "official_registry.json",
+        help="Path to the official registry JSON (default: app/engines/official_registry.json)",
+    )
     args = parser.parse_args()
-    sys.exit(validate_plugins(args.plugins_dir, strict=args.strict))
+    plugins_rc = validate_plugins(args.plugins_dir, strict=args.strict)
+    registry_rc = validate_registry(args.registry)
+    sys.exit(1 if plugins_rc or registry_rc else 0)
 
 
 if __name__ == "__main__":

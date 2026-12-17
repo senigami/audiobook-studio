@@ -40,4 +40,13 @@ describe('resolveVoiceEngineStatus wording', () => {
     expect(result.message).toContain('Engines page');
     expect(result.message).not.toContain('Settings');
   });
+
+  it('says an engine is not installed, and where to install it, when the profile names one this install lacks', () => {
+    const cloudProfiles = [{ name: 'Mara', engine: 'cloudvoice' }] as unknown as SpeakerProfile[];
+    const result = resolveVoiceEngineStatus('Mara', [engine({})], cloudProfiles);
+    expect(result.enabled).toBe(false);
+    expect(result.message).toContain('not installed');
+    expect(result.message).toContain('Install it from the Engines page');
+    expect(result.message).not.toContain('turned off');
+  });
 });

@@ -125,13 +125,6 @@ class TestLoadSettingsSchemaCaching:
         assert first == {"version": 1}
         assert second == {"version": 2}  # live — matching voxtral's original uncached behavior
 
-    def test_voxtral_call_site_passes_cache_false(self):
-        # Pins the actual call site, not just the helper's capability — a future edit that drops
-        # the cache=False kwarg would silently regress voxtral back to permanent caching.
-        repo_root = Path(__file__).parents[2]
-        source = (repo_root / "tts_engines/tts_voxtral/plugin/studio/app_adapter.py").read_text(encoding="utf-8")
-        assert 'load_settings_schema(schema_path, engine_name="Voxtral", cache=False)' in source
-
 
 # ---------------------------------------------------------------------------
 # §2c — make_segment_output_handler factory (PL-2: kills 4 on_output copies)

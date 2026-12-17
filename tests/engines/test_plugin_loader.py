@@ -1030,11 +1030,11 @@ class TestContractVersionGate:
         assert SUPPORTED_MANIFEST_VERSION in err
 
     def test_bundled_plugins_have_valid_contract_version(self):
-        """All three bundled plugins carry studio_tts_manifest == SUPPORTED_MANIFEST_VERSION."""
+        """Both bundled plugins carry studio_tts_manifest == SUPPORTED_MANIFEST_VERSION."""
         import os
         from pathlib import Path as _Path
         plugins_dir = _Path(os.environ["PLUGINS_DIR"])
-        for folder in ["tts_xtts", "tts_voxtral", "tts_mixed"]:
+        for folder in ["tts_xtts", "tts_mixed"]:
             manifest_path = plugins_dir / folder / "manifest.json"
             assert manifest_path.is_file(), f"{folder}/manifest.json not found"
             data = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -1186,12 +1186,6 @@ class TestEngine(StudioTTSEngine):
         from tts_engines.tts_xtts.plugin.server.engine import XttsPlugin
         # Should not raise
         _validate_engine_signatures(XttsPlugin, "XttsPlugin", "tts_xtts")
-
-    def test_bundled_voxtral_engine_passes_signature_audit(self):
-        """Real VoxtralPlugin must pass the signature audit without error."""
-        from app.tts_server.plugin_loader import _validate_engine_signatures
-        from tts_engines.tts_voxtral.plugin.server.engine import VoxtralPlugin
-        _validate_engine_signatures(VoxtralPlugin, "VoxtralPlugin", "tts_voxtral")
 
     def test_bundled_mixed_engine_passes_signature_audit(self):
         """Real MixedPlugin must pass the signature audit without error."""

@@ -4,7 +4,7 @@ This guide explains how to create a TTS plugin for Audiobook Studio 2.0.
 
 The short version:
 
-- Plugins live in `tts_engines/tts_<name>/`
+- Plugins live in `tts_engines/tts_<name>/`. XTTS and the mixed engine ship with Studio; Voxtral and ElevenLabs install from their own repos on the Engines page.
 - Studio discovers plugins through the TTS Server
 - Each plugin implements the `StudioTTSEngine` contract
 - Plugin manifests declare capabilities, behavior, and hook ownership

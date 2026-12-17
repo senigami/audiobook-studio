@@ -259,6 +259,8 @@ class PreviewRequest(BaseModel):
 
 class PreviewGithubRequest(BaseModel):
     git_url: str
+    # Exact commit to stage; sent only for an official registry repo.
+    commit: Optional[str] = None
 
 
 class SettingsUpdateRequest(BaseModel):
@@ -1067,7 +1069,7 @@ def preview_github_plugin(body: PreviewGithubRequest) -> dict[str, Any]:
     The caller MUST either POST ``/plugins/confirm/{token}`` to complete the install or
     DELETE ``/plugins/staging/{token}`` to discard.
     """
-    return plugin_staging.preview_github_repo(git_url=body.git_url, plugins_dir=_plugins_dir)
+    return plugin_staging.preview_github_repo(git_url=body.git_url, plugins_dir=_plugins_dir, commit=body.commit)
 
 
 @app.post("/plugins/confirm/{token}")

@@ -463,7 +463,7 @@ def test_the_settings_check_and_write_run_off_the_event_loop(machine, monkeypatc
     assert guard_thread[0] != loop_thread, "the cap check ran on the event loop thread"
 
 
-def test_get_concurrency_agrees_with_the_guard_when_the_server_registry_is_empty(client, machine, monkeypatch):
+def test_get_concurrency_agrees_with_the_guard_when_the_server_registry_is_empty(installed_cloud_engine, client, machine, monkeypatch):
     monkeypatch.setattr("app.engines.registry.load_engine_registry", lambda: {})
     body = client.get("/api/engines/concurrency").json()
     by_id = {e["engine_id"]: e for e in body["engines"]}

@@ -399,10 +399,19 @@ class StudioPluginContext:
         script: list[dict[str, Any]] | None = None,
         task_id: str | None = None,
         safe_mode: bool = True,
+        voice_profile_dir: Path | str | None = None,
+        voice_asset_id: str | None = None,
+        reference_sample: str | None = None,
+        model: str | None = None,
     ) -> int:
         """Send a synthesis request to the TTS Server via the bridge.
 
         Returns 0 on success.  Raises ``BridgeError`` on failure.
+
+        ``voice_profile_dir``, ``voice_asset_id``, ``reference_sample`` and
+        ``model`` carry per-voice inputs for engines that read them (cloud
+        engines with a stored voice id or a reference clip). Added in SDK 1.4;
+        before that the wrapper silently dropped them.
         """
         from app.jobs.handlers.bridge_helpers import generate_via_bridge  # noqa: PLC0415
         return generate_via_bridge(
@@ -416,6 +425,10 @@ class StudioPluginContext:
             script=script,
             task_id=task_id,
             safe_mode=safe_mode,
+            voice_profile_dir=voice_profile_dir,
+            voice_asset_id=voice_asset_id,
+            reference_sample=reference_sample,
+            model=model,
         )
 
     # ------------------------------------------------------------------
@@ -540,6 +553,45 @@ class StudioPluginContext:
             error=fields.get("error"),
             chapter_scoped=fields.get("chapter_scoped", True),
         )
+
+    # Host-wide, non-secret settings any plugin may read.
+    _SHARED_SETTINGS = frozenset({"enabled_plugins"})
+
+    def _own_setting_names(self) -> set[str]:
+        """Names this plugin declares: settings-schema properties, manifest
+        ``setting_aliases`` keys and ``required_settings`` names."""
+        import json as _json  # noqa: PLC0415
+        from app.tts_server.plugin_loader import get_plugin_dir  # noqa: PLC0415
+        names: set[str] = set()
+        try:
+            plugin_dir = get_plugin_dir(self._engine_id)
+            schema_path = plugin_dir / "settings_schema.json"
+            if schema_path.is_file():
+                schema = _json.loads(schema_path.read_text(encoding="utf-8"))
+                names.update((schema.get("properties") or {}).keys())
+            manifest_path = plugin_dir / "manifest.json"
+            if manifest_path.is_file():
+                behavior = _json.loads(manifest_path.read_text(encoding="utf-8")).get("behavior") or {}
+                names.update((behavior.get("setting_aliases") or {}).keys())
+                names.update(r.get("name") for r in behavior.get("required_settings") or [] if isinstance(r, dict))
+        except Exception:
+            return set()
+        return {n for n in names if isinstance(n, str)}
+
+    def get_setting(self, name: str, default: Any = None) -> Any:
+        """Return one of this plugin's own host settings, or ``default``.
+
+        Readable names are those the plugin declares (settings-schema
+        properties, manifest ``setting_aliases`` keys and ``required_settings``
+        names) plus the shared non-secret ``enabled_plugins``. Any other name,
+        including another plugin's API key, returns ``default``; it never
+        raises. Mutable values come back as copies. Added in SDK 1.4.
+        """
+        import copy  # noqa: PLC0415
+        from app.db.state import get_settings  # noqa: PLC0415
+        if name not in self._SHARED_SETTINGS and name not in self._own_setting_names():
+            return default
+        return copy.deepcopy(get_settings().get(name, default))
 
     # ------------------------------------------------------------------
     # §3.3.11 Path and Directory Resolution

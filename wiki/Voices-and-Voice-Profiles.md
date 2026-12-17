@@ -83,7 +83,7 @@ Per-project or per-chapter voice selection does not affect these stored override
 - XTTS and Voxtral voices appear together in the same Voices catalog.
 - The engine is assigned per voice profile, not per project.
 - Mixed-engine chapters are supported, so one section can use XTTS while another uses Voxtral if the assigned profiles differ.
-- Voxtral is hidden entirely unless the user enables it under **PLATFORM > Engines**.
+- Voxtral and ElevenLabs appear only after you install them from the Plugin Registry under **PLATFORM > Engines**. Voices already assigned to one keep their settings and show a not-installed message until you do.
 
 ## Voice Bundles
 

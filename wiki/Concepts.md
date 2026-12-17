@@ -44,7 +44,7 @@ The rail collapses to icon-only mode. Inside a book, it shows a contextual block
 - **Voice**: A higher-level identity (e.g., "Dracula"). This is what you assign to Characters in your projects.
 - **Variant**: A specific stylistic or emotional performance of a Voice (e.g., "Main - Calm", "Main - Shouting").
 - **Sample**: High-quality `.wav` reference audio used to clone a Voice.
-- **Engine**: The synthesis path attached to a profile, currently `XTTS (Local)` or `Voxtral (Cloud)`.
+- **Engine**: The synthesis path attached to a profile, `XTTS (Local)` ships with Studio; `Voxtral (Cloud)` and `ElevenLabs (Cloud)` install from the Engines page.
 
 The Voices catalog (`/voices`) shows cards for all voices. Clicking a card opens the **Voice Lab** (`/voices/:id`), a full-page editor for that voice.
 

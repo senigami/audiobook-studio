@@ -205,6 +205,17 @@ def export_capabilities_for(
     }
 
 
+def _installed_manifests(plugins_root: Path) -> list[Path]:
+    """Manifests of installed engines; dot-prefixed staging folders (``.preview_*``) are not installed."""
+    return [m for m in plugins_root.glob("*/manifest.json") if not m.parent.name.startswith(".")]
+
+
+def clear_manifest_caches() -> None:
+    """Forget cached manifests; call after an engine is installed, imported or removed."""
+    _load_full_manifest.cache_clear()
+    _load_manifest_behavior.cache_clear()
+
+
 @lru_cache(maxsize=64)
 def _load_full_manifest(engine_id: str) -> dict[str, Any]:
     """Load the full manifest payload for an engine.
@@ -217,9 +228,11 @@ def _load_full_manifest(engine_id: str) -> dict[str, Any]:
     if not _ENGINE_ID_RE.match(normalized_engine_id):
         return {}
 
-    plugins_root = Path(__file__).resolve().parents[2] / "tts_engines"
+    from app.core.config import PLUGINS_DIR  # noqa: PLC0415 (read per call so an installed engine is found where it landed)
+
+    plugins_root = Path(PLUGINS_DIR)
     direct_path = plugins_root / f"tts_{normalized_engine_id}" / "manifest.json"
-    candidates = [direct_path] if direct_path.is_file() else sorted(plugins_root.glob("*/manifest.json"))
+    candidates = [direct_path] if direct_path.is_file() else sorted(_installed_manifests(plugins_root))
     for manifest_path in candidates:
         try:
             payload = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -341,11 +354,11 @@ def _load_persisted_settings(engine_id: str) -> dict[str, Any]:
         from app.core.config import PLUGINS_DIR  # noqa: PLC0415
 
         # Try the conventional plugin folder name first.
-        plugins_root = Path(__file__).resolve().parents[2] / "tts_engines"
+        plugins_root = Path(PLUGINS_DIR)
         plugin_dir = plugins_root / f"tts_{engine_id}"
         if not plugin_dir.is_dir():
             # Fall back: scan for a manifest whose engine_id matches.
-            for candidate in sorted(plugins_root.glob("*/manifest.json")):
+            for candidate in sorted(_installed_manifests(plugins_root)):
                 try:
                     import json as _json
                     data = _json.loads(candidate.read_text(encoding="utf-8"))

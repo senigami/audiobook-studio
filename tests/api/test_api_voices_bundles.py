@@ -88,7 +88,7 @@ def test_export_voice_bundle_includes_source_wavs_when_requested(clean_db, voice
     assert "Angry/source.wav" in names
 
 
-def test_export_voice_bundle_includes_engine_declared_test_sample(clean_db, voices_root, client):
+def test_export_voice_bundle_includes_engine_declared_test_sample(installed_cloud_engine, clean_db, voices_root, client):
     voices_root.mkdir()
     voice_root = voices_root / "CloudVoice"
     default_dir = voice_root / "Default"

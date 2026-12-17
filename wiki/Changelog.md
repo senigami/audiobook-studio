@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-17
+
+### Voxtral and ElevenLabs install from the Engines page
+
+- **Voxtral and ElevenLabs are separate installs:** open Engines, find them in the Plugin Registry and press Install. Studio installs the exact version the project has checked.
+- **Your voices and settings are kept:** a voice assigned to Voxtral or ElevenLabs, and the settings and key you saved for either, are not touched. Until you install the engine the voice says it is not installed and points you to the Engines page; once it is installed the voice works again.
+
 ## [Added] - 2026-12-17
 
 ### ElevenLabs

@@ -422,6 +422,34 @@ def reset_job_handler_registry():
     get_handler_registry().clear()
 
 
+@pytest.fixture
+def installed_cloud_engine(tmp_path, monkeypatch):
+    """A plugins dir holding the bundled engines plus a manifest-only cloud engine (id ``voxtral``).
+
+    Voxtral installs from its own repo now, so host tests that need an installed
+    cloud engine get its manifest from a fixture instead of the checkout.
+    """
+    import shutil
+
+    import app.core.config as config
+    from app.engines import behavior
+
+    root = tmp_path / "plugins"
+    root.mkdir()
+    repo = Path(__file__).resolve().parent
+    for bundled in ("tts_xtts", "tts_mixed"):
+        (root / bundled).mkdir()
+        shutil.copy(repo / "tts_engines" / bundled / "manifest.json", root / bundled / "manifest.json")
+    fixture = repo / "tests" / "fixtures" / "cloud_engine" / "tts_voxtral"
+    shutil.copytree(fixture, root / "tts_voxtral")
+    monkeypatch.setattr(config, "PLUGINS_DIR", root)
+    behavior._load_full_manifest.cache_clear()
+    behavior._load_manifest_behavior.cache_clear()
+    yield root
+    behavior._load_full_manifest.cache_clear()
+    behavior._load_manifest_behavior.cache_clear()
+
+
 @pytest.fixture(autouse=True)
 def mock_tts_server_watchdog(monkeypatch):
     """

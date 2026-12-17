@@ -37,11 +37,11 @@ Step-by-step setup, feature walkthroughs, and troubleshooting.
 
 **Audiobook Studio** is built for real long-form work, not just one-click text-to-speech. You can assign voices to characters, repair individual segments, requeue partial chapters, build portable voice profiles, and assemble finished books without sending your manuscript or cloned voices to a paid cloud service.
 
-XTTS is the private local-default engine. Voxtral is available as an optional cloud voice engine after you add your own Mistral API key in Settings.
+XTTS is the private local-default engine. Voxtral and ElevenLabs are optional cloud voice engines: install either one from the Engines page, then add your own API key.
 
 > [!IMPORTANT]
 > **This is the current recommended release line for new users.**
-> It keeps XTTS as the private local-default path, adds optional Voxtral support behind Settings, and includes the latest patch-line fixes for persisted voice defaults, clearer XTTS startup visibility, and post-1.8.0 workflow stability.
+> It keeps XTTS as the private local-default path, offers Voxtral and ElevenLabs as optional installs from the Engines page, and includes the latest patch-line fixes for persisted voice defaults, clearer XTTS startup visibility, and post-1.8.0 workflow stability.
 
 <details>
 <summary>What's New In The Current Release</summary>
@@ -50,7 +50,7 @@ XTTS is the private local-default engine. Voxtral is available as an optional cl
 - **Project and chapter voice choices now persist correctly**: Voice selections now save through the API, survive refreshes, and properly clear back to inherited defaults when you choose the default option again.
 - **Default voice labels are clearer**: Default options now show the actual effective fallback voice in parentheses using the same display-name logic as the rest of the picker.
 - **XTTS first-run setup is easier to understand**: Worker output now surfaces more Hugging Face and model-download progress so long first-run preparation looks like active work instead of a silent stall.
-- **Patch-line stability work continues**: This release keeps the local-first XTTS path and optional Voxtral support while tightening the voice workflow and speeding up PR validation.
+- **Patch-line stability work continues**: This release keeps the local-first XTTS path and the optional cloud engines while tightening the voice workflow and speeding up PR validation.
 
 If you want the earlier patch-release details for chunking, playback, and Windows startup fixes, see the [changelog](https://github.com/senigami/audiobook-studio/wiki/Changelog).
 </details>
@@ -154,8 +154,8 @@ If you want the longer written breakdown, see the wiki page: [Comparison and Cos
 | **Voice variants** | Build multiple styles of the same voice, such as `Default`, `Angry`, or `Calm`. |
 | **Production queue** | Queue chapters, watch progress live, and recover cleanly from interruptions. |
 | **Audiobook assembly** | Export finished chapter audio into long-form outputs with ffmpeg-based tooling. |
-| **Optional cloud voices** | Keep XTTS fully local, or unlock Voxtral with your own Mistral API key when you want hosted TTS. |
-| **Local-first privacy** | XTTS stays private by default; Voxtral remains explicit and opt-in. |
+| **Optional cloud voices** | Keep XTTS fully local, or install Voxtral or ElevenLabs from the Engines page and use your own API key when you want hosted TTS. |
+| **Local-first privacy** | XTTS stays private by default; the cloud engines are separate installs you choose to add. |
 
 ## What The Workflow Looks Like
 
@@ -166,7 +166,7 @@ If you want the longer written breakdown, see the wiki page: [Comparison and Cos
 5. Generate chapters, inspect the performance view, and repair only the lines that need work.
 6. Assemble the finished project into audiobook outputs.
 
-If you want a fully local workflow, keep your voices on `XTTS (Local)`. If you want to try Voxtral, add a Mistral API key in Settings first and switch only the voices you want to `Voxtral (Cloud)`.
+If you want a fully local workflow, keep your voices on `XTTS (Local)`. If you want to try Voxtral, install it from the Engines page, add a Mistral API key, and switch only the voices you want to `Voxtral (Cloud)`.
 
 ## Screenshots
 
@@ -306,7 +306,7 @@ Audiobook Studio supports reusable voice profiles across more than one engine.
 Voice profiles now carry their own engine assignment:
 
 - `XTTS (Local)` keeps generation on your machine
-- `Voxtral (Cloud)` appears only after you add a Mistral API key in Settings
+- `Voxtral (Cloud)` and `ElevenLabs (Cloud)` appear after you install them from the Engines page and add your own API key
 - mixed-engine chapters can use XTTS and Voxtral voices together when segments call for different profiles
 
 Voice profiles can also now work as lightweight starter assets. A reusable profile can ship with:
@@ -335,7 +335,7 @@ Audiobook Studio is designed for **local-first production**.
 
 Your manuscript, chapter text, voice samples, latent files, and rendered audio stay under your control on your own machine.
 
-If you enable `Voxtral (Cloud)`, preview text, render text, and any selected reference audio for Voxtral requests are sent to Mistral for synthesis. That mode is optional and stays hidden unless you explicitly add your own API key.
+If you install and enable `Voxtral (Cloud)`, preview text, render text, and any selected reference audio for Voxtral requests are sent to Mistral for synthesis. If you install and enable ElevenLabs, the text of each request is sent to ElevenLabs. Both are optional and do nothing until you install them and add your own API key.
 
 ## Release Notes and History
 

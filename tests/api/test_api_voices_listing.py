@@ -22,7 +22,7 @@ def test_list_speaker_profiles(clean_db, voices_root, client):
         assert data[0]["asset_base_url"] == "/out/voices/SpeakerA/Default"
 
 
-def test_list_speaker_profiles_uses_engine_declared_test_sample(clean_db, voices_root, client):
+def test_list_speaker_profiles_uses_engine_declared_test_sample(installed_cloud_engine, clean_db, voices_root, client):
     voices_root.mkdir()
     profile_dir = voices_root / "SpeakerA" / "Default"
     profile_dir.mkdir(parents=True)
@@ -43,6 +43,20 @@ def test_list_speaker_profiles_uses_engine_declared_test_sample(clean_db, voices
     data = response.json()
     assert data[0]["engine"] == "voxtral"
     assert data[0]["has_latent"] is True
+
+
+def test_a_profile_naming_an_engine_that_is_not_installed_still_lists(clean_db, voices_root, client):
+    voices_root.mkdir()
+    profile_dir = voices_root / "SpeakerA" / "Default"
+    profile_dir.mkdir(parents=True)
+    (voices_root / "SpeakerA" / "voice.json").write_text(json.dumps({"version": 2, "name": "SpeakerA", "default_variant": "Default"}))
+    (profile_dir / "profile.json").write_text(json.dumps({"variant_name": "Default", "engine": "notinstalled"}))
+
+    response = client.get("/api/speaker-profiles")
+
+    assert response.status_code == 200
+    assert response.json()[0]["engine"] == "notinstalled"
+    assert json.loads((profile_dir / "profile.json").read_text())["engine"] == "notinstalled"
 
 
 def test_engine_active_falls_back_to_local_manifest_when_registry_unavailable():
