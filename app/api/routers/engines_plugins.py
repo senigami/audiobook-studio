@@ -48,6 +48,12 @@ async def _read_capped_upload(file: UploadFile) -> bytes | None:
     return content
 
 
+def _forget_cached_manifests() -> None:
+    """The install runs in the TTS Server process; this process caches manifests and must drop them."""
+    from ...engines.behavior import clear_manifest_caches
+    clear_manifest_caches()
+
+
 @router.post("/refresh")
 def refresh_plugins():
     """Trigger a plugin re-scan (TTS Server path only).
@@ -62,6 +68,7 @@ def refresh_plugins():
     bridge = create_voice_bridge()
     try:
         result = bridge.refresh_plugins()
+        _forget_cached_manifests()
         return JSONResponse(result)
     except TtsServerResponseError as exc:
         if exc.status_code == 409:
@@ -121,7 +128,9 @@ async def import_engine_plugin(file: UploadFile = File(...)):
                 {"status": "error", "message": "Plugin upload exceeds the maximum allowed size."},
                 status_code=413,
             )
-        return bridge.import_plugin(content, safe_name)
+        result = bridge.import_plugin(content, safe_name)
+        _forget_cached_manifests()
+        return result
     except TtsServerError:
         logger.exception("TTS Server error during plugin import")
         return JSONResponse({"status": "error", "message": "Plugin import failed"}, status_code=500)
@@ -218,7 +227,9 @@ def confirm_engine_plugin(token: str):
 
     bridge = create_voice_bridge()
     try:
-        return bridge.confirm_plugin_import(token)
+        result = bridge.confirm_plugin_import(token)
+        _forget_cached_manifests()
+        return result
     except EngineUnavailableError:
         logger.warning("TTS Server unavailable during plugin confirm", exc_info=True)
         return JSONResponse({"status": "error", "message": "TTS Server is unavailable"}, status_code=503)

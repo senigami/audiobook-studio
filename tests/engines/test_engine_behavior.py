@@ -135,3 +135,37 @@ class TestGetSanitizeCategoriesResolution:
         text = "Hello, world"
         result = sanitize_text(text, categories=())
         assert result == text
+
+
+def test_an_engine_installed_after_the_app_started_is_seen_without_a_restart(tmp_path, monkeypatch):
+    import json
+
+    import app.core.config as config
+    from app.engines import behavior
+
+    monkeypatch.setattr(config, "PLUGINS_DIR", tmp_path)
+    behavior.clear_manifest_caches()
+    assert behavior.is_engine_locally_available("latecomer") is False
+
+    (tmp_path / "tts_latecomer").mkdir()
+    (tmp_path / "tts_latecomer" / "manifest.json").write_text(json.dumps({"engine_id": "latecomer"}), encoding="utf-8")
+    assert behavior.is_engine_locally_available("latecomer") is False  # still the cached answer
+
+    behavior.clear_manifest_caches()
+    assert behavior.is_engine_locally_available("latecomer") is True
+    behavior.clear_manifest_caches()
+
+
+def test_staging_folders_are_not_engines(tmp_path, monkeypatch):
+    import json
+
+    import app.core.config as config
+    from app.engines import behavior
+
+    monkeypatch.setattr(config, "PLUGINS_DIR", tmp_path)
+    behavior.clear_manifest_caches()
+    (tmp_path / ".preview_abc").mkdir()
+    (tmp_path / ".preview_abc" / "manifest.json").write_text(json.dumps({"engine_id": "staged"}), encoding="utf-8")
+
+    assert behavior.is_engine_locally_available("staged") is False
+    behavior.clear_manifest_caches()

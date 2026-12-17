@@ -119,6 +119,9 @@ def official_install(tmp_path, monkeypatch):
 
     plugins = tmp_path / "plugins"
     plugins.mkdir()
+    import app.core.config as config_mod
+
+    monkeypatch.setattr(config_mod, "PLUGINS_DIR", plugins)
     monkeypatch.setattr(server_mod, "_plugins_dir", plugins)
     monkeypatch.setattr(server_mod, "_plugins", [])
     monkeypatch.setattr(staging_mod, "_staging", {})
@@ -154,6 +157,13 @@ def test_official_entry_installs_at_the_pin_loads_and_survives_a_restart(officia
 
     studio = TestClient(studio_app)
 
+    from app.engines import behavior
+
+    # An upgrade can leave an engine folder with no manifest behind; it must not block the install.
+    (plugins / "tts_fixture" / "__pycache__").mkdir(parents=True)
+    behavior.clear_manifest_caches()
+    assert behavior.is_engine_locally_available("fixture") is False
+
     # Settings a user saved while the engine shipped in the checkout live outside the plugin folder.
     seeded = Path(config.PLUGIN_DATA_DIR) / "fixture"
     seeded.mkdir(parents=True)
@@ -179,6 +189,7 @@ def test_official_entry_installs_at_the_pin_loads_and_survives_a_restart(officia
     def engine_rows():
         return {row["engine_id"]: row for row in server.get("/engines").json()}
 
+    assert behavior.is_engine_locally_available("fixture") is True, "the app's manifest cache must refresh after the install"
     assert _loaded(engine_rows()["fixture"])
     assert engine_rows()["fixture"]["current_settings"].get("enabled") is not True
     from app.tts_server.settings_store import load_settings

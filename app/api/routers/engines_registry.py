@@ -250,8 +250,11 @@ def get_engine_requirements(engine_id: str):
 @router.delete("/{engine_id}")
 def remove_engine_plugin(engine_id: str):
     """Remove an engine plugin."""
+    from ...engines.behavior import clear_manifest_caches
     bridge = create_voice_bridge()
-    return bridge.remove_plugin(engine_id)
+    result = bridge.remove_plugin(engine_id)
+    clear_manifest_caches()
+    return result
 
 
 @router.get("/{engine_id}/logs")

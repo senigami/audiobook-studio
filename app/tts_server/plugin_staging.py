@@ -76,6 +76,29 @@ MAX_PLUGIN_ZIP_MEMBERS = 10_000
 MAX_PLUGIN_CONFIG_FILE_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
+
+def clear_leftover_folder(plugins_dir: Path, target_dir: Path) -> None:
+    """Remove ``target_dir`` when it is only leftovers (no ``manifest.json``); 409 when it is a real install.
+
+    An upgrade that deletes tracked engine files can leave ``__pycache__`` or other
+    untracked files behind, which would otherwise read as "already installed".
+    Symlinks and folders outside ``plugins_dir`` are never touched.
+    """
+    import shutil
+
+    conflict = HTTPException(status_code=409, detail="A plugin with this engine_id is already installed.")
+    if target_dir.is_symlink():
+        raise conflict
+    if not target_dir.exists():
+        return
+    if not target_dir.is_dir() or (target_dir / "manifest.json").exists():
+        raise conflict
+    if target_dir.resolve().parent != plugins_dir.resolve():
+        raise conflict
+    logger.info("Removing leftover folder with no manifest: %s", target_dir)
+    shutil.rmtree(target_dir)
+
+
 def _reject_oversized_zip(zf) -> list:
     """Cheap, early member-count and declared-size pre-filter.
 
@@ -336,8 +359,7 @@ def import_plugin_zip(*, content: bytes, filename: str | None, plugins_dir: Path
         # 4. Check for conflicts
         target_folder = f"tts_{engine_id}"
         target_dir = plugins_dir / target_folder
-        if target_dir.exists():
-            raise HTTPException(status_code=409, detail="A plugin with this engine_id is already installed.")
+        clear_leftover_folder(plugins_dir, target_dir)
 
         # 5. Extract to staging
         staging_dir = plugins_dir / f".import_{uuid.uuid4().hex}"
@@ -445,8 +467,7 @@ def preview_plugin_zip(*, content: bytes, filename: str | None, plugins_dir: Pat
 
         target_folder = f"tts_{engine_id}"
         target_dir = plugins_dir / target_folder
-        if target_dir.exists():
-            raise HTTPException(status_code=409, detail="A plugin with this engine_id is already installed.")
+        clear_leftover_folder(plugins_dir, target_dir)
 
         # Read requirements before extraction — we only need the text content.
         req_text = ""
@@ -631,8 +652,7 @@ def _clone_and_stage(git_url: str, plugins_dir: Path, commit: str | None = None)
 
         target_folder = f"tts_{engine_id}"
         target_dir = plugins_dir / target_folder
-        if target_dir.exists():
-            raise HTTPException(status_code=409, detail="A plugin with this engine_id is already installed.")
+        clear_leftover_folder(plugins_dir, target_dir)
 
         # 4. Parse requirements
         req_text = ""
@@ -703,10 +723,12 @@ def confirm_staged_plugin(*, token: str, plugins_dir: Path) -> dict[str, Any]:
     engine_id: str = entry["engine_id"]
     target_dir = plugins_dir / f"tts_{engine_id}"
 
-    if target_dir.exists():
+    try:
+        clear_leftover_folder(plugins_dir, target_dir)
+    except HTTPException:
         if staging_dir.exists():
             shutil.rmtree(staging_dir)
-        raise HTTPException(status_code=409, detail="A plugin with this engine_id is already installed.")
+        raise
 
     try:
         staging_dir.rename(target_dir)
