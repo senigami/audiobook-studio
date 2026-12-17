@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-12-17
 
+### Voxtral error messages
+
+- **Clear Voxtral errors:** when Mistral refuses a request because billing is not set up, the key is wrong, or the key is rate limited, verify and rendering now say so plainly instead of showing "HTTP 422".
+
+## [Fixed] - 2026-12-17
+
 ### Engines
 
 - **Voxtral can be verified:** Voxtral now comes with a short sample voice, so pressing Verify works without any voice in your library.
