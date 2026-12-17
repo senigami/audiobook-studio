@@ -522,6 +522,20 @@ def preview_github_repo(*, git_url: str, plugins_dir: Path, commit: str | None =
 _COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 
 
+# Variables that point git at a specific repository. Inherited from a launching
+# shell or hook, they would redirect staging commands away from the staged clone.
+_GIT_REPO_ENV_VARS = (
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX",
+)
+
+
+def _isolated_git_env() -> dict[str, str]:
+    import os
+
+    return {k: v for k, v in os.environ.items() if k not in _GIT_REPO_ENV_VARS}
+
+
 def _checkout_pinned_commit(staging_dir: Path, commit: str) -> None:
     """Detach ``staging_dir`` at exactly ``commit`` or raise a 400.
 
@@ -535,11 +549,11 @@ def _checkout_pinned_commit(staging_dir: Path, commit: str) -> None:
         raise HTTPException(status_code=400, detail="Pinned commit must be a full 40-character SHA.")
     checkout = subprocess.run(
         ["git", "-C", str(staging_dir), "checkout", "--detach", commit],
-        capture_output=True, text=True, check=False, timeout=120,
+        capture_output=True, text=True, check=False, timeout=120, env=_isolated_git_env(),
     )
     head = subprocess.run(
         ["git", "-C", str(staging_dir), "rev-parse", "HEAD"],
-        capture_output=True, text=True, check=False, timeout=30,
+        capture_output=True, text=True, check=False, timeout=30, env=_isolated_git_env(),
     )
     if checkout.returncode != 0 or head.returncode != 0 or head.stdout.strip() != commit:
         logger.error("Pinned commit %s not available in staged repo: %s", commit, (checkout.stderr or "").strip()[-2000:])
@@ -572,7 +586,7 @@ def _clone_and_stage(git_url: str, plugins_dir: Path, commit: str | None = None)
         else:
             # A pinned commit may sit behind the branch tip, so history is needed.
             cmd = ["git", "clone", "--no-checkout", git_url, str(staging_dir)]
-        result = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=120)
+        result = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=120, env=_isolated_git_env())
         if result.returncode != 0:
             output = "\n".join(part.strip() for part in (result.stderr, result.stdout) if part and part.strip())
             logger.error("Git clone failed for %s: %s", git_url, output[-4000:])

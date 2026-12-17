@@ -153,3 +153,17 @@ class TestPinTravelsFromRouteToStaging:
         assert seen == {"git_url": "https://github.com/o/r.git", "commit": "b" * 40}
         client.post("/plugins/preview_github", json={"git_url": "https://github.com/o/r.git"})
         assert seen["commit"] is None
+
+
+def test_pinned_install_ignores_an_inherited_git_dir(two_commit_repo, plugins_dir, tmp_path, monkeypatch):
+    """A GIT_DIR inherited from the launching shell must not redirect staging git commands."""
+    from app.tts_server.plugin_staging import _clone_and_stage
+
+    other = tmp_path / "other"
+    other.mkdir()
+    _git("init", "-q", "-b", "main", cwd=other)
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(other))
+
+    url, first, _second = two_commit_repo
+    assert _clone_and_stage(url, plugins_dir, commit=first)["version"] == "1.0.0"
