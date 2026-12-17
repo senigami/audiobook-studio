@@ -50,7 +50,7 @@ export const resolveVoiceEngineStatus = (
   let message: string | null = null;
   if (!enabled) {
     if (engine?.enabled && engine.status === 'unverified') {
-      message = `${targetVoice} is a ${engineLabel} voice, but ${engineLabel} needs to be verified again. Open the Engines page and press Verify, or choose an available voice.`;
+      message = `${targetVoice} is a ${engineLabel} voice, but ${engineLabel} needs to be verified. Open the Engines page and press Verify, or choose an available voice.`;
     } else if (engine?.enabled) {
       message = `${targetVoice} is a ${engineLabel} voice, but ${engineLabel} is not ready. Open the Engines page to finish its setup, or choose an available voice.`;
     } else {

@@ -15,8 +15,9 @@ interface VerifyResult {
 }
 
 /**
- * Non-blocking notice shown when an enabled engine lost its saved verification
- * (version, requirements or settings changed). Reuses the engine's existing
+ * Non-blocking notice shown when an enabled engine is unverified: either it lost
+ * its saved verification (version, requirements or settings changed) or, on a
+ * fresh install, it was never verified. Reuses the engine's existing
  * `unverified` status and the same verify action as the Engines page.
  */
 export function EngineVerifyBanner({ engines, onRefresh }: EngineVerifyBannerProps) {
@@ -71,14 +72,14 @@ export function EngineVerifyBanner({ engines, onRefresh }: EngineVerifyBannerPro
           <>
             <strong>
               {needing.length === 1
-                ? `${needing[0].display_name} needs to be verified again.`
-                : `${needing.length} engines need to be verified again.`}
+                ? `${needing[0].display_name} needs to be verified before it can be used.`
+                : `${needing.length} engines need to be verified before they can be used.`}
             </strong>
             <ul style={{ margin: 0, paddingLeft: '1.1rem', color: 'var(--text-secondary)' }}>
               {needing.map((e) => (
                 <li key={e.engine_id}>
                   {needing.length > 1 ? `${e.display_name}: ` : ''}
-                  {e.health_message || 'Its saved verification no longer applies.'}
+                  {e.health_message || 'It has not been verified yet.'}
                 </li>
               ))}
             </ul>

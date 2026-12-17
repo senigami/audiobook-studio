@@ -51,6 +51,14 @@ describe('EngineVerifyBanner', () => {
     expect(screen.getByRole('link', { name: /engines page/i })).toHaveAttribute('href', '/engines');
   });
 
+  it('does not claim a lost verification for an engine that was never verified', () => {
+    renderBanner([engine({ health_message: null as unknown as string })]);
+    const banner = screen.getByTestId('engine-verify-banner');
+    expect(banner).toHaveTextContent('XTTS needs to be verified before it can be used.');
+    expect(banner).toHaveTextContent('It has not been verified yet.');
+    expect(banner).not.toHaveTextContent(/again|no longer applies/);
+  });
+
   it('lists every engine that lost its verification', () => {
     renderBanner([engine({}), engine({ engine_id: 'voxtral', display_name: 'Voxtral', health_message: 'Engine settings changed since it was last verified. Please re-verify.' })]);
     const banner = screen.getByTestId('engine-verify-banner');
