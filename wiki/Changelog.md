@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Added] - 2026-12-17
+
+### ElevenLabs
+
+- **ElevenLabs engine:** add an ElevenLabs API key on the Engines page and Studio can read chapters in ElevenLabs voices. Verify checks the key and shows how many characters your plan has left. The test line uses the first ready-made voice on your account, so no sample file is needed.
+- **Plain ElevenLabs errors:** a wrong key, a used-up plan or too many requests at once now say so in plain words, with ElevenLabs' own message after it. Your key is never shown in a message.
+- **Voice picker:** for an engine that offers a voice list, Voice Lab now shows a searchable list with a play button to hear each voice before you pick it. You can still paste a voice id.
+
 ## [Fixed] - 2026-12-17
 
 ### Voxtral error messages

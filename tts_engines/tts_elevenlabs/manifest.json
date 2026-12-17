@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "studio_tts_manifest": "1.0",
+  "contract_version": "1.0",
+  "sdk_version": "1.0",
+  "settings_schema_version": "1.0",
+  "event_envelope_version": "1.0",
+  "engine_id": "elevenlabs",
+  "display_name": "ElevenLabs",
+  "version": "1.0.0",
+  "min_studio": "2.0.0",
+  "entry_class": "interface:ElevenLabsPlugin",
+  "app_adapter_class": "ElevenLabsVoiceEngine",
+  "app_adapter_module": "interface",
+  "capabilities": ["synthesis", "preview"],
+  "behavior": {
+    "features": [
+      "cloud_synthesis",
+      "voice_asset_id",
+      "stock_voices",
+      "verbose_logging",
+      "simulated_finalizing"
+    ],
+    "required_settings": [
+      {
+        "name": "elevenlabs_api_key",
+        "message": "Add an ElevenLabs API key in engine settings before enabling this engine."
+      }
+    ],
+    "setting_aliases": {},
+    "synthesis_settings": ["model"],
+    "max_concurrent_workers": 1,
+    "text_chunk_limit": 2500,
+    "text_split_target": 2000
+  },
+  "local": false,
+  "cloud": true,
+  "network": true,
+  "languages": ["en", "es", "fr", "de", "it", "pt", "pl", "nl", "ja", "ko", "zh", "hi"],
+  "resource": {
+    "gpu": false,
+    "vram_mb": 0,
+    "cpu_heavy": false
+  },
+  "author": "ElevenLabs",
+  "homepage": "https://elevenlabs.io",
+  "license": "MIT",
+  "distribution": {
+    "host": "github",
+    "base_url": "https://github.com",
+    "repo": "senigami/studio-tts-elevenlabs",
+    "git_url": "https://github.com/senigami/studio-tts-elevenlabs.git",
+    "topic": "audiobook-studio-tts",
+    "pin_ref": null,
+    "official": false
+  },
+  "test_text": "Hello, this is a verification test of the ElevenLabs synthesis engine."
+}

@@ -1,0 +1,3 @@
+# ElevenLabs Standalone Requirements
+# Base packages for ElevenLabs synthesis. Audio conversion also needs ffmpeg on PATH.
+httpx>=0.25.0

@@ -5,6 +5,7 @@ Split (Task 003 — API router split) out of a single 704-line module into:
 - ``engines_registry.py`` — list/describe/concurrency/settings/requirements/logs/calibration routes
 - ``engines_plugins.py``  — refresh/install/import/preview/confirm/staging routes
 - ``engines_test.py``     — verify/self-test/dev-scenario/asset routes
+- ``engines_voices.py``   — stock voice list for engines that declare ``stock_voices``
 
 Names below are re-exported for backward compatibility with callers that
 import directly from ``app.api.routers.engines``.
@@ -12,7 +13,7 @@ import directly from ``app.api.routers.engines``.
 import logging
 from fastapi import APIRouter
 
-from . import engines_registry, engines_plugins, engines_test
+from . import engines_registry, engines_plugins, engines_test, engines_voices
 from .engines_shared import (
     GithubPreviewRequest,
     ConcurrencyUpdateRequest,
@@ -28,6 +29,7 @@ router = APIRouter(tags=["engines"])
 router.include_router(engines_registry.router)
 router.include_router(engines_plugins.router)
 router.include_router(engines_test.router)
+router.include_router(engines_voices.router)
 
 # Backward-compatible aliases for route handlers moved into sub-modules.
 list_engines = engines_registry.list_engines

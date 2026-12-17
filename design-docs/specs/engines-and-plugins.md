@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.5.0
+spec_version: 1.6.0
 updated: 2026-12-17
 status: active
 sources:
@@ -19,6 +19,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.6.0   | 2026-12-17 | **ElevenLabs engine and stock voices.** New bundled cloud engine `tts_elevenlabs` (key-only setup: verify checks the account and reports the characters left, the Engines-page test speaks with the account's first premade voice and needs no sample file, so `tests/engines/test_bundled_engine_verify_assets.py` now names it, and `tts_mixed`, in an explicit no-asset list and fails any other engine that skips the shared flow). New TTS Server route `GET /engines/{id}/voices` and app route `GET /api/engines/{id}/voices` for engines declaring `stock_voices` (see plugin-contract.md 1.14.0). |
 | 1.5.0   | 2026-12-17 | **Verification that always has a test asset, and a reason when it is lost.** Every bundled engine that uses the shared `run_test` flow ships at least one file from its own `asset_search_order` in its `assets/` folder (enforced by `tests/engines/test_bundled_engine_verify_assets.py`); `tts_voxtral` ships `assets/sample.mp3` (a short MP3 voice sample) so Voxtral verifies with no voice from the user's library, and its `.gitignore` tracks exactly that file while generated audio (`test_output.wav`) stays ignored. When `plugin_loader` drops a saved verification because the plugin version, requirements hash or settings hash no longer matches, it sets `verification_error` to a plain reason (updated, requirements changed, or settings changed) that surfaces as the engine's `health_message`. Studio shows one dismissible banner on app open for enabled engines whose status is `unverified` (see site-shell-and-book-pipeline.md §2.6). Engine-problem messages (not enabled, needs setup, needs verification) point to the Engines page, not Settings. |
 | 1.4.0   | 2026-12-15 | **Server lifecycle hardening.** The watchdog loop is Event-based: `restart()` stops the old loop, waits for its thread and starts a new one, so a manual restart leaves a running server (it used to return "already running" and leave it dead). A failed first spawn registers the watchdog anyway and the loop retries on the normal restart schedule; `shutdown_event` calls `stop_watchdog()`. XTTS warm workers wrap the inference script in a parent-watch bootstrap and exit when the TTS server dies. `POST /plugins/refresh` (TTS Server) and `POST /api/engines/refresh` (Studio) answer 409 while any synthesis or job is active, leaving the old plugins loaded. Plugin module import runs under `_IMPORT_TIMEOUT_SECONDS`; a plugin that exceeds it is reported as failed and the rest still load. |
 | 1.3.2   | 2026-12-09 | Retired the four `app/studio_plugin_sdk/{_import_utils,context,errors,plugin_utils}.py` submodule shims (consumers import `studio_plugin_sdk.*` directly; only `app/studio_plugin_sdk/__init__.py` remains for `BaseVoiceEngine`), renamed the Voxtral host adapter's `get_speaker_wavs` alias to `get_profile_wavs`, and documented ZIP member path preflight and `.import_<32 hex>` scratch cleanup on boot. |
@@ -75,6 +76,7 @@ Ownership split — these boundaries MUST NOT bleed into each other:
 | POST | `/plugins/confirm/{token}` | Promote staged plugin to active |
 | DELETE | `/plugins/staging/{token}` | Discard a staged import |
 | GET | `/engines/{id}/requirements` | List missing pip deps for an engine |
+| GET | `/engines/{id}/voices` | An engine's own voices (engines declaring `stock_voices`); 404 otherwise |
 | POST | `/tasks/{task_id}/cancel` | Cancel an in-flight synthesis task |
 
 ---

@@ -1,7 +1,7 @@
 # Voice Bundle & Voice Directory Contract
 
 ```
-spec_version: 1.14.0
+spec_version: 1.15.0
 status: active
 sources:
   - app/domain/voices/manifest.py
@@ -22,6 +22,7 @@ sources:
 
 ## Changelog
 
+| 1.15.0  | 2026-12-17 | §11.3: for an engine that declares the `stock_voices` feature (plugin-contract.md 1.14.0), the variant's engine-config panel replaces the free-text REMOTE VOICE ASSET ID box with a searchable voice picker (list from `GET /api/engines/{id}/voices`, search by name or label, a play/pause button per voice with a preview, still a field to paste an id). The choice saves to the same `voice_asset_id` setting and reaches synthesis unchanged. Engines without the flag keep the plain id box. |
 | 1.14.0  | 2026-12-14 | §11.1: the copied icon prompt is now the owner's avatar style prompt (vector portrait, charcoal background, studio light from the upper left), kept verbatim in `iconPrompt.ts`, with the voice's description on its `Character:` line (archetype, composed and name-only paths; a placeholder when there is no voice). The prompt text's tracked home is `design-docs/plans/reference/site_redesign_rollout/11_voice_portrait_asset_prompt.md` (#353). |
 | 1.13.0  | 2026-12-09 | §6.3/§6.4 import hardening (#354): the upload is capped at the plugin upload ceiling (413). `import_voice_bundle()` rejects any member name containing a backslash or colon, requires each write target to resolve inside the staging root, caps member count and total uncompressed bytes through the `plugin_staging` bounded helpers, streams each member to disk in bounded chunks (never `ZipFile.read`), requires `voice.json` to declare a supported version (`spec_version` major 1, or the legacy `version` 2) and `bundle.json`, when present, to declare `schema_version` 1. The HTTP route runs the import in a threadpool. |
 | 1.12.0  | 2026-07-15 | §11 spec sync for voices-variants-round2 (tasks 001–009): the 4-tab Voice Lab shell (Overview/Samples/Variants/Test, `VoiceDetailTabs`) is retired — §11 status note, §11.2's page-composition table, and the icon-controls row now describe the shipped shape: a `<details open>` disclosure panel (voice-level metadata, ex-`OverviewTab`) above a single variant switcher (`VariantsSection`/`VariantsTab`) rendering one `VariantEditor`, which now also owns per-variant engine-config, test-text, and Record-mode sample capture (previously spread across the deleted `TestTab`/`SamplesTab`). Icon upload/replace moved off the old standalone Overview-tab section onto `VoiceDetailHeader`'s avatar directly (`useIconUpload`, upload/replace button + drag-and-drop on the image); the "copy icon prompt" button (§11.2, unchanged behavior) now sits next to it there instead of in `IconUpload.tsx`/Overview tab. §11.1's catalog-card content set corrected to match `VoiceCatalogCard`: default-voice status renders as a star badge (not a text pill), the avatar's ▶/⏸ preview is a hover/focus-reveal overlay (not a separate inline element), Build (or the phase-appropriate primary CTA) is the sole always-visible action button, and the ⋯ `ActionMenu` is Rename Voice / Export Voice Bundle / Set as App Default / Delete. No data-shape, bundle-contract, or taxonomy change — presentation-only correction. |
@@ -396,3 +397,20 @@ catalog.
 shape that diverges from §6.
 **MUST NOT** branch on engine ID in the Voice Lab's core layout/behaviour; engine
 specifics live behind the variant's engine settings (§4.2).
+
+### 11.3 Stock voice picker (engines that offer a voice list)
+
+In a variant's engine-config panel, the voice choice depends on what the engine declares,
+never on its id:
+
+- **Engine declares `stock_voices`** (plugin-contract.md 1.14.0): a searchable list from
+  `GET /api/engines/{id}/voices` replaces the REMOTE VOICE ASSET ID box. Search matches
+  name, labels and category. Each voice with a `preview_url` has a play/pause button that
+  plays on the shared player (scope `preview`, one preview at a time). Clicking a row
+  chooses it. A field below it still takes a pasted id, because a shared or cloned voice
+  is a valid id that no list shows. A failed list shows the server's plain message, and
+  the paste field keeps working.
+- **Otherwise** (cloud engine or `voice_asset_id` capability): the plain id box, unchanged.
+
+Either way the value saves as the variant's `voice_asset_id` and reaches synthesis through
+the usual synthesis-settings path.

@@ -2,6 +2,7 @@ import React from 'react';
 import { RotateCcw, Loader2, Sparkles } from 'lucide-react';
 import { GlassInput } from '@/components/forms/GlassInput';
 import type { VoiceEngine, TtsEngine, VoiceAttributes } from '@/types';
+import { StockVoicePicker } from './StockVoicePicker';
 import { suggestRecordingPrompt } from './metadata/recordingPromptSuggester';
 
 interface ScriptEditorProps {
@@ -120,12 +121,25 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = ({
                                 </div>
 
                                 <div className="script-editor-field-group">
-                                    <label className="voice-field-label">REMOTE VOICE ASSET ID</label>
-                                    <GlassInput
-                                        placeholder="Optional remote voice asset id"
-                                        value={engineVoiceId}
-                                        onChange={(e) => onEngineVoiceIdChange(e.target.value)}
-                                    />
+                                    {activeEngine.behavior?.features?.includes('stock_voices') ? (
+                                        <>
+                                            <label className="voice-field-label">VOICE</label>
+                                            <StockVoicePicker
+                                                engineId={activeEngine.engine_id}
+                                                value={engineVoiceId}
+                                                onChange={onEngineVoiceIdChange}
+                                            />
+                                        </>
+                                    ) : (
+                                        <>
+                                            <label className="voice-field-label">REMOTE VOICE ASSET ID</label>
+                                            <GlassInput
+                                                placeholder="Optional remote voice asset id"
+                                                value={engineVoiceId}
+                                                onChange={(e) => onEngineVoiceIdChange(e.target.value)}
+                                            />
+                                        </>
+                                    )}
                                 </div>
                             </div>
                         );
