@@ -81,7 +81,7 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = ({
                             if (!e.enabled && !isSelected) return null;
                             return (
                                 <option key={`${e.engine_id}-${idx}`} value={e.engine_id}>
-                                    {e.enabled ? e.display_name : `${e.display_name} (disabled in Settings)`}
+                                    {e.enabled ? e.display_name : `${e.display_name} (turned off on the Engines page)`}
                                 </option>
                             );
                         })}
@@ -91,7 +91,7 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = ({
                         if (activeEngine && !activeEngine.enabled) {
                             return (
                                 <p className="script-editor-helper-text" style={{ margin: 'var(--space-1) 0 0' }}>
-                                    This profile is assigned to {activeEngine.display_name}, but it is currently turned off in Settings. New generation is blocked until you turn it back on.
+                                    This profile is assigned to {activeEngine.display_name}, but it is currently turned off on the Engines page. New generation is blocked until you turn it back on.
                                 </p>
                             );
                         }

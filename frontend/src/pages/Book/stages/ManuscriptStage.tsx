@@ -97,7 +97,7 @@ export function ManuscriptStage() {
           className="btn-ghost"
           onClick={() => void actions.handleQueueAllUnprocessed(chapters, jobs, effectiveProjectVoice)}
           disabled={actions.submitting || !projectVoiceStatus.enabled}
-          title={!projectVoiceStatus.enabled ? 'All TTS engines are disabled in Settings' : 'Queue all unprocessed chapters'}
+          title={!projectVoiceStatus.enabled ? 'All TTS engines are turned off on the Engines page' : 'Queue all unprocessed chapters'}
         >
           Queue Remaining
         </button>

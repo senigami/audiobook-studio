@@ -407,7 +407,7 @@ def api_create_speaker_profile(
     try:
         normalized_engine = voices_helpers._normalize_profile_engine(engine)
         if not voices_helpers._is_engine_active(normalized_engine):
-            return JSONResponse({"status": "error", "message": f"Engine {normalized_engine} is not enabled in Settings."}, status_code=400)
+            return JSONResponse({"status": "error", "message": f"Engine {normalized_engine} is not enabled. Turn it on from the Engines page."}, status_code=400)
         # Try to use speaker name instead of ID if possible for folder name
         spk = db.get_speaker(speaker_id)
         spk_name = spk["name"] if spk else speaker_id

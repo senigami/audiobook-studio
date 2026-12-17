@@ -295,8 +295,8 @@ const ChapterRow: React.FC<ChapterRowProps> = ({
                 onClick={e => { e.stopPropagation(); onQueueChapter(chap, isFullyRendered); }}
                 className="btn-ghost"
                 disabled={chap.audio_status === 'processing' || !anyEnginesEnabled}
-                title={!anyEnginesEnabled ? 'All TTS engines are disabled in Settings' : (chap.audio_status === 'processing' ? 'Processing' : queueActionLabel)}
-                aria-label={!anyEnginesEnabled ? 'All TTS engines are disabled in Settings' : (chap.audio_status === 'processing' ? 'Processing' : queueActionLabel)}
+                title={!anyEnginesEnabled ? 'All TTS engines are turned off on the Engines page' : (chap.audio_status === 'processing' ? 'Processing' : queueActionLabel)}
+                aria-label={!anyEnginesEnabled ? 'All TTS engines are turned off on the Engines page' : (chap.audio_status === 'processing' ? 'Processing' : queueActionLabel)}
                 style={{ padding: '0.4rem', color: anyEnginesEnabled ? 'var(--action-primary)' : 'var(--text-muted)' }}
               >
                 <Zap size={16} />

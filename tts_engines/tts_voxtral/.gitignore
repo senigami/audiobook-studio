@@ -2,6 +2,8 @@ settings.json
 state.json
 *.wav
 *.mp3
+# The shipped verification sample must be tracked; generated audio stays ignored.
+!assets/sample.mp3
 __pycache__/
 *.pyc
 .DS_Store

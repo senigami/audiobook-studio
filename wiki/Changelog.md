@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-17
+
+### Engines
+
+- **Voxtral can be verified:** Voxtral now comes with a short sample voice, so pressing Verify works without any voice in your library.
+- **Told when an engine needs verifying again:** if an engine you turned on lost its verification (it was updated, or its settings changed), a notice at the top of the app names it, says why, and has a Verify now button that runs the check right there.
+- **Messages point to the Engines page:** when an engine is turned off, needs setup or needs verifying, the message now sends you to the Engines page instead of Settings.
+
 ## [Fixed] - 2026-12-15
 
 ### Keeping your audio safe

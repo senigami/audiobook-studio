@@ -678,7 +678,7 @@ def test_queue_chapter_rejects_missing_registry_engine_with_named_message(clean_
         response = client.post("/api/processing_queue", data={"project_id": pid, "chapter_id": cid, "speaker_profile": "Voice1"})
 
     assert response.status_code == 400
-    assert response.json()["message"] == "Enable Some-engine in Settings to use these voices."
+    assert response.json()["message"] == "Enable Some-engine on the Engines page to use these voices."
 
 
 def test_queue_chapter_400_after_enqueue_leaves_no_orphan_queue_row(clean_db, client):

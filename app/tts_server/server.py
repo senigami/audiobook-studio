@@ -207,7 +207,7 @@ def load_plugins(plugins_dir: Path) -> None:
     Called by the entry point after the server configuration is applied.
     Thread-safe — writes to the shared plugin list under the lock. Verification
     synthesis is intentionally not run here; plugin ``run_test()`` may generate
-    audio and must only run from the explicit engine verify action in Settings.
+    audio and must only run from the explicit engine verify action on the Engines page.
 
     Args:
         plugins_dir: Absolute path to the ``tts_engines/`` directory.

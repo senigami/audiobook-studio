@@ -235,12 +235,12 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
           }}
           aria-label={!canGenerate
             ? (unavailableEngine
-                ? `Engine ${formatVoiceEngineLabel(unavailableEngine)} is disabled in Settings`
+                ? `Engine ${formatVoiceEngineLabel(unavailableEngine)} is turned off on the Engines page`
                 : 'All engines disabled')
             : (!anyEnginesEnabled ? 'All engines disabled' : (isReady ? 'Rebuild segment audio' : 'Generate segment audio'))}
           title={!canGenerate
             ? (unavailableEngine
-                ? `Engine ${formatVoiceEngineLabel(unavailableEngine)} is disabled in Settings`
+                ? `Engine ${formatVoiceEngineLabel(unavailableEngine)} is turned off on the Engines page`
                 : 'All engines disabled')
             : (!anyEnginesEnabled ? 'All engines disabled' : (isReady ? 'Rebuild' : 'Generate'))}
           disabled={isPending || !canGenerate || !onGenerateBatch}

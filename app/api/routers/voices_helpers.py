@@ -332,7 +332,7 @@ def submit_sample_test_job(name: str, background_tasks) -> dict:
     if not engine:
         return {"ok": False, "status_code": 400, "message": "No TTS engine is configured for this profile."}
     if not _is_engine_active(engine):
-        return {"ok": False, "status_code": 400, "message": f"Engine {engine} is not enabled in Settings."}
+        return {"ok": False, "status_code": 400, "message": f"Engine {engine} is not enabled. Turn it on from the Engines page."}
     if not _voice_has_generation_material(name):
         return {
             "ok": False,

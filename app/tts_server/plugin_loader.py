@@ -326,13 +326,18 @@ def _load_plugin(*, plugin_dir: Path, folder_name: str) -> LoadedPlugin:
     from app.tts_server.settings_store import calculate_verification_metadata, load_state # noqa: PLC0415
     state = load_state(plugin_dir)
     verified = False
+    lost_reason: str | None = None
     if state.get("verified") and ok:
         # Check if metadata matches to avoid stale verification.
         current_metadata = calculate_verification_metadata(plugin_dir, manifest)
         persisted_metadata = state.get("metadata", {})
-        if all(current_metadata.get(k) == persisted_metadata.get(k) for k in current_metadata):
+        changed = [k for k in current_metadata if current_metadata.get(k) != persisted_metadata.get(k)]
+        if not changed:
             verified = True
             logger.info("Plugin %s has valid persisted verification.", folder_name)
+        else:
+            lost_reason = _lost_verification_reason(changed)
+            logger.info("Plugin %s lost its verification (%s).", folder_name, ", ".join(changed))
 
     # Still return the plugin — it will show in Settings as "needs_setup".
     # 6. Dependency check (requirements.txt) — skipped for engines that
@@ -369,12 +374,23 @@ def _load_plugin(*, plugin_dir: Path, folder_name: str) -> LoadedPlugin:
         settings_schema=settings_schema,
     )
     plugin.verified = verified
-    if state.get("verification_error") and not verified:
+    if lost_reason:
+        plugin.verification_error = lost_reason
+    elif state.get("verification_error") and not verified:
         plugin.verification_error = state.get("verification_error")
     plugin.dependencies_satisfied = deps_ok
     plugin.missing_dependencies = missing
     plugin.setup_message = setup_message
     return plugin
+
+
+def _lost_verification_reason(changed_keys: list[str]) -> str:
+    """User-facing reason a saved verification no longer applies."""
+    if "plugin_version" in changed_keys:
+        return "Engine was updated since it was last verified. Please re-verify."
+    if "requirements_hash" in changed_keys:
+        return "Engine requirements changed since it was last verified. Please re-verify."
+    return "Engine settings changed since it was last verified. Please re-verify."
 
 
 def _load_pip_plugin(ep: Any, plugins_dir: Path) -> LoadedPlugin:

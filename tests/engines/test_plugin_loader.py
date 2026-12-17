@@ -918,6 +918,80 @@ class TestSettingsAwareVerificationRestore:
         # And check_env with the persisted settings means no setup message.
         assert plugin.load_error is None
 
+class TestLostVerificationReason:
+    """A dropped verification must say why, so the user is not left with an
+    engine that silently reads as unavailable."""
+
+    _SRC = """
+    class MockEngine:
+        def check_env(self):
+            return True, "OK"
+
+        def check_request(self, req):
+            return True, "OK"
+
+        def synthesize(self, req):
+            raise NotImplementedError
+
+        def info(self):
+            return {}
+
+        def settings_schema(self):
+            return {"properties": {"voice": {"type": "string"}}}
+    """
+
+    def _verified_dir(self, tmp_path, engine_id):
+        from app.tts_server.settings_store import calculate_verification_metadata, save_state
+
+        manifest = _minimal_manifest(engine_id)
+        plugin_dir = _make_plugin_dir(tmp_path, f"tts_{engine_id}", manifest, self._SRC)
+        save_state(plugin_dir, {
+            "verified": True,
+            "verification_error": None,
+            "last_verified_at": "2026-06-11T00:00:00Z",
+            "metadata": calculate_verification_metadata(plugin_dir, manifest),
+        })
+        return manifest, plugin_dir
+
+    def test_version_change_names_the_update(self, tmp_path):
+        manifest, plugin_dir = self._verified_dir(tmp_path, "lostver")
+        manifest["version"] = "9.9.9"
+        (plugin_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+        plugin = discover_plugins(tmp_path)[0]
+
+        assert plugin.verified is False
+        assert "updated" in plugin.verification_error.lower()
+
+    def test_requirements_change_names_the_requirements(self, tmp_path):
+        _, plugin_dir = self._verified_dir(tmp_path, "lostreq")
+        (plugin_dir / "requirements.txt").write_text("somepkg==1.0\n", encoding="utf-8")
+
+        plugin = discover_plugins(tmp_path)[0]
+
+        assert plugin.verified is False
+        assert "requirements" in plugin.verification_error.lower()
+
+    def test_settings_change_names_the_settings(self, tmp_path):
+        from app.tts_server.settings_store import save_settings
+
+        _, plugin_dir = self._verified_dir(tmp_path, "lostset")
+        save_settings(plugin_dir, {"voice": "changed"})
+
+        plugin = discover_plugins(tmp_path)[0]
+
+        assert plugin.verified is False
+        assert "settings" in plugin.verification_error.lower()
+
+    def test_matching_metadata_keeps_verification_without_an_error(self, tmp_path):
+        self._verified_dir(tmp_path, "lostnone")
+
+        plugin = discover_plugins(tmp_path)[0]
+
+        assert plugin.verified is True
+        assert plugin.verification_error is None
+
+
 # ---------------------------------------------------------------------------
 # Contract version gate (studio_tts_manifest field)
 # ---------------------------------------------------------------------------

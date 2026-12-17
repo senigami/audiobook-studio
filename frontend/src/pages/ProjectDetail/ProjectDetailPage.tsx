@@ -444,7 +444,7 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
                           onClick={() => handleQueueAllUnprocessed(chapters, jobs, effectiveProjectVoice)}
                           className="btn-ghost"
                           disabled={!anyEnginesEnabled}
-                          title={!anyEnginesEnabled ? 'All TTS engines are disabled in Settings' : (showTooltips ? 'Queue all unprocessed chapters' : undefined)}
+                          title={!anyEnginesEnabled ? 'All TTS engines are turned off on the Engines page' : (showTooltips ? 'Queue all unprocessed chapters' : undefined)}
                           aria-label="Queue all unprocessed chapters"
                           style={{ border: '1px solid var(--border)', color: anyEnginesEnabled ? 'var(--action-primary)' : 'var(--text-muted)', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
                         >
