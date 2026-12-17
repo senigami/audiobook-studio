@@ -16,23 +16,47 @@ def _ctx() -> StudioPluginContext:
     return StudioPluginContext(engine_id="voxtral")
 
 
-def test_get_setting_returns_the_named_host_setting():
-    with patch("app.db.state.get_settings", return_value={"mistral_api_key": "k", "other": 1}):
-        assert _ctx().get_setting("mistral_api_key") == "k"
+HOST = {
+    "mistral_api_key": "k",
+    "voxtral_model": "voxtral-x",
+    "elevenlabs_api_key": "SECRET",
+    "enabled_plugins": {"voxtral": True},
+    "unrelated": 1,
+}
 
 
-def test_get_setting_falls_back_to_default_when_absent():
-    with patch("app.db.state.get_settings", return_value={}):
-        assert _ctx().get_setting("voxtral_model") is None
-        assert _ctx().get_setting("voxtral_model", "m") == "m"
+def _read(name, default=None, engine="voxtral"):
+    with patch("app.db.state.get_settings", return_value=HOST):
+        return StudioPluginContext(engine_id=engine).get_setting(name, default)
 
 
-def test_get_setting_hands_back_a_copy_of_mutable_values():
-    enabled = {"voxtral": True}
-    with patch("app.db.state.get_settings", return_value={"enabled_plugins": enabled}):
-        got = _ctx().get_setting("enabled_plugins")
+def test_get_setting_returns_the_plugins_own_declared_settings():
+    assert _read("mistral_api_key") == "k"
+    assert _read("voxtral_model") == "voxtral-x"  # an alias the manifest declares
+
+
+def test_get_setting_refuses_another_plugins_secret():
+    assert _read("elevenlabs_api_key") is None
+    assert _read("elevenlabs_api_key", "fallback") == "fallback"
+
+
+def test_get_setting_refuses_undeclared_host_settings():
+    assert _read("unrelated") is None
+
+
+def test_each_plugin_sees_its_own_names_only():
+    assert _read("elevenlabs_api_key", engine="elevenlabs") == "SECRET"
+    assert _read("mistral_api_key", engine="elevenlabs") is None
+
+
+def test_get_setting_allows_the_enabled_flag_allowlist_as_a_copy():
+    got = _read("enabled_plugins")
     got["voxtral"] = False
-    assert enabled == {"voxtral": True}
+    assert HOST["enabled_plugins"] == {"voxtral": True}
+
+
+def test_get_setting_with_unknown_engine_returns_default():
+    assert _read("mistral_api_key", "d", engine="nosuchengine") == "d"
 
 
 def test_generate_via_bridge_forwards_the_voice_inputs():

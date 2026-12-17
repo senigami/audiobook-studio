@@ -30,6 +30,11 @@ Engines page. Mistral's speech API is pay-as-you-go; see
 - **Account:** a Mistral API key (usage billed under your Mistral account).
 - **Languages:** en, fr, es, de, it, pt.
 
+## Licences
+
+The code is MIT (see `LICENSE`). The bundled voice sample `assets/sample.mp3` is
+not MIT and may be used only to verify this engine; see `NOTICE.md`.
+
 ## License
 
 The plugin code is licensed under the **MIT License** (see `LICENSE`). The

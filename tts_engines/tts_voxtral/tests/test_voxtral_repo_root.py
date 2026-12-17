@@ -38,3 +38,13 @@ def test_no_runtime_file_is_ignored_by_the_repo():
     ignored = (ROOT / ".gitignore").read_text(encoding="utf-8")
     for needed in ("manifest.json", "settings_schema.json", "interface.py", "requirements.txt"):
         assert needed not in ignored
+
+
+def test_notice_excludes_the_voice_sample_from_the_mit_licence():
+    notice = (ROOT / "NOTICE.md").read_text(encoding="utf-8")
+    assert "assets/sample.mp3" in notice
+    assert "not covered by the MIT" in notice
+    assert "all rights reserved" in notice.lower()
+    assert (ROOT / "assets" / "sample.mp3").is_file()
+    assert "NOTICE.md" in (ROOT / "LICENSE").read_text(encoding="utf-8")
+    assert "NOTICE.md" in (ROOT / "README.md").read_text(encoding="utf-8")
