@@ -144,3 +144,76 @@ def test_mp3_output_is_supported(api, mp3_bytes, tmp_path):
 
     assert result.ok, result.error
     assert (tmp_path / "out.mp3").stat().st_size > 0
+
+
+def _fake_ffmpeg(monkeypatch, outputs):
+    """Stand in for the ffmpeg process (the boundary): exits 0 and writes the next canned file."""
+    import subprocess
+
+    from tts_engines.tts_elevenlabs.plugin.core import implementation as impl
+
+    queue = list(outputs)
+
+    def run(cmd, **kwargs):
+        Path(cmd[-1]).write_bytes(queue.pop(0))
+        return subprocess.CompletedProcess(cmd, 0, b"", b"")
+
+    monkeypatch.setattr(impl.subprocess, "run", run)
+
+
+def _empty_wav() -> bytes:
+    import io
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(22050)
+    return buf.getvalue()
+
+
+BAD_CONVERSIONS = {
+    "zero-length file": b"",
+    "not a wav": b"this is not RIFF audio at all",
+    "wav header with no audio": _empty_wav(),
+}
+
+
+@pytest.mark.parametrize("bad", list(BAD_CONVERSIONS))
+def test_a_single_request_fails_when_the_converted_file_is_not_real_audio(api, mp3_bytes, tmp_path, monkeypatch, bad):
+    api.handler = lambda r: audio_response(mp3_bytes)
+    _fake_ffmpeg(monkeypatch, [BAD_CONVERSIONS[bad]])
+
+    result = ElevenLabsPlugin().synthesize(_request(tmp_path, "Hello there."))
+
+    assert not result.ok
+    assert "could not be converted to WAV" in result.error
+    assert not (tmp_path / "out.wav").exists()
+
+
+def test_a_long_text_fails_when_one_converted_chunk_is_not_real_audio(api, mp3_bytes, tmp_path, monkeypatch):
+    import subprocess
+
+    limit = json.loads((Path(__file__).parents[1] / "manifest.json").read_text())["behavior"]["text_chunk_limit"]
+    sentence = ("word " * 40).strip() + ". "
+    text = (sentence * ((limit // len(sentence)) * 2 + 3)).strip()
+    api.handler = lambda r: audio_response(mp3_bytes)
+
+    from tts_engines.tts_elevenlabs.plugin.core import implementation as impl
+
+    real = subprocess.run
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        proc = real(cmd, **kwargs)
+        if len(calls) == 2:
+            Path(cmd[-1]).write_bytes(b"")
+        return proc
+
+    monkeypatch.setattr(impl.subprocess, "run", run)
+
+    result = ElevenLabsPlugin().synthesize(_request(tmp_path, text))
+
+    assert not result.ok and "could not be converted to WAV" in result.error
+    assert not (tmp_path / "out.wav").exists()

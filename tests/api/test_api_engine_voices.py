@@ -124,3 +124,26 @@ def test_the_client_asks_the_tts_server_for_voices():
         assert TtsClient("http://127.0.0.1:7862").get_engine_voices("elevenlabs") == {"voices": []}
 
     assert get.call_args.args[0] == "http://127.0.0.1:7862/engines/elevenlabs/voices"
+
+
+def test_a_fetch_started_before_a_settings_save_does_not_refill_the_cache(client):
+    settings_bridge = MagicMock()
+    settings_bridge.update_engine_settings.return_value = {"status": "ok"}
+    bridge = MagicMock()
+    calls = []
+
+    def slow_fetch(engine_id):
+        calls.append(engine_id)
+        if len(calls) == 1:
+            # The settings save lands while the first (old-key) fetch is in flight.
+            with patch("app.api.routers.engines_registry.create_voice_bridge", return_value=settings_bridge):
+                client.put("/api/engines/elevenlabs/settings", json={"elevenlabs_api_key": "new"})
+        return {"engine_id": engine_id, "voices": VOICES}
+
+    bridge.list_engine_voices.side_effect = slow_fetch
+
+    with patch(PATH, return_value=bridge):
+        client.get("/api/engines/elevenlabs/voices")
+        client.get("/api/engines/elevenlabs/voices")
+
+    assert len(calls) == 2

@@ -23,6 +23,9 @@ router = APIRouter(prefix="/api/engines", tags=["engines"])
 _CACHE_SECONDS = 60.0
 _cache: dict[str, tuple[float, dict[str, Any]]] = {}
 _cache_lock = threading.Lock()
+# Bumped when an engine's cache is cleared, so a fetch that began before the
+# clear (with the old key) cannot store its result afterwards.
+_generation: dict[str, int] = {}
 
 NOT_OFFERED = "This engine does not offer stock voices."
 UNAVAILABLE = "The engine could not list its voices. Check its settings on the Engines page."
@@ -33,8 +36,11 @@ def clear_voice_cache(engine_id: str | None = None) -> None:
     with _cache_lock:
         if engine_id is None:
             _cache.clear()
+            for key in list(_generation):
+                _generation[key] += 1
         else:
             _cache.pop(engine_id, None)
+            _generation[engine_id] = _generation.get(engine_id, 0) + 1
 
 
 def _error(message: str, status_code: int) -> JSONResponse:
@@ -56,6 +62,8 @@ def list_engine_voices(engine_id: str, refresh: bool = False):
     from ...engines.errors import EngineUnavailableError
     from ...engines.tts_client import TtsServerError, TtsServerResponseError
 
+    with _cache_lock:
+        started = _generation.get(engine_id, 0)
     try:
         payload = create_voice_bridge().list_engine_voices(engine_id)
     except EngineUnavailableError:
@@ -71,5 +79,6 @@ def list_engine_voices(engine_id: str, refresh: bool = False):
         return _error("TTS Server is unavailable", 503)
 
     with _cache_lock:
-        _cache[engine_id] = (time.monotonic(), payload)
+        if _generation.get(engine_id, 0) == started:
+            _cache[engine_id] = (time.monotonic(), payload)
     return payload

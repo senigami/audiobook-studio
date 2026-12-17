@@ -297,7 +297,19 @@ def _convert_to_wav(in_file: Path, out_wav: Path) -> None:
         raise ElevenLabsError("ffmpeg was not found. Install ffmpeg so Studio can convert ElevenLabs audio.") from exc
     except subprocess.TimeoutExpired as exc:
         raise ElevenLabsError(f"Audio conversion timed out after {exc.timeout:.0f}s (ffmpeg may be stuck).") from exc
-    if proc.returncode != 0 or not out_wav.exists():
+    if proc.returncode != 0:
+        raise ElevenLabsError("ElevenLabs returned audio that could not be converted to WAV.")
+    validate_wav(out_wav)
+
+
+def validate_wav(path: Path) -> None:
+    """Refuse anything that is not a WAV with audio in it: a zero exit and a file on disk prove neither."""
+    try:
+        with wave.open(str(path), "rb") as w:
+            ok = w.getnframes() > 0 and w.getframerate() > 0
+    except (wave.Error, EOFError, OSError):
+        ok = False
+    if not ok:
         raise ElevenLabsError("ElevenLabs returned audio that could not be converted to WAV.")
 
 
@@ -366,6 +378,7 @@ def elevenlabs_generate(
             shutil.move(str(parts[0]), staged)
         else:
             _join_wavs(parts, staged)
+        validate_wav(staged)
         # Moved last so a failure or cancel never leaves a partial file at the output path.
         shutil.move(str(staged), out_wav)
     on_output(f"Saved ElevenLabs audio to {out_wav.name}.\n")
