@@ -40,21 +40,30 @@ export const resolveVoiceEngineStatus = (
       engineId: null,
       engineLabel,
       enabled: false,
-      message: `${targetVoice} is unavailable. Choose an available voice or enable its engine in Settings.`,
+      message: `${targetVoice} is unavailable. Choose an available voice or enable its engine on the Engines page.`,
     };
   }
 
   const engine = engines.find(e => e.engine_id === engineId);
   const enabled = Boolean(engine?.enabled && engine.status === 'ready');
-  
+
+  let message: string | null = null;
+  if (!enabled) {
+    if (engine?.enabled && engine.status === 'unverified') {
+      message = `${targetVoice} is a ${engineLabel} voice, but ${engineLabel} needs to be verified. Open the Engines page and press Verify, or choose an available voice.`;
+    } else if (engine?.enabled) {
+      message = `${targetVoice} is a ${engineLabel} voice, but ${engineLabel} is not ready. Open the Engines page to finish its setup, or choose an available voice.`;
+    } else {
+      message = `${targetVoice} is a ${engineLabel} voice, but ${engineLabel} is turned off. Turn it on from the Engines page, or choose an available voice.`;
+    }
+  }
+
   return {
     profileName: targetVoice,
     engineId,
     engineLabel,
     enabled,
-    message: enabled
-      ? null
-      : `${targetVoice} is a ${engineLabel} voice, but ${engineLabel} is disabled in Settings. Enable the engine or choose an available voice.`,
+    message,
   };
 };
 

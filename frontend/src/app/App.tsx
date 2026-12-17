@@ -17,6 +17,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useQueueDrawer, QueueDrawerHost } from '@/app/QueueDrawerHost';
 import { useNotifications, NotificationsHost } from '@/app/NotificationsHost';
 import { StartupGate } from '@/app/StartupGate';
+import { EngineVerifyBanner } from '@/app/EngineVerifyBanner';
 import { getDevRoutes } from '@/app/runtimeDebug';
 
 const VoicesTab = lazy(() => import('@/pages/Voices/VoicesPage').then(m => ({ default: m.VoicesTab })));
@@ -240,6 +241,7 @@ function App() {
           position: 'relative'
         }}>
           <div style={{ flex: 1 }}>
+            <EngineVerifyBanner engines={initialData?.engines || []} onRefresh={handleRefresh} />
             <Suspense fallback={<RouteFallback />}>
             <AnimatePresence mode="wait" initial={false}>
               <motion.div

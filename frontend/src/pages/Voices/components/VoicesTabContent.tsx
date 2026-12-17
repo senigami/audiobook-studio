@@ -112,7 +112,7 @@ export const VoicesTabContent: React.FC<VoicesTabContentProps> = ({
                         </h3>
                         <p style={{ color: 'var(--text-muted)', marginBottom: '24px', maxWidth: '320px', margin: '0 auto 24px' }}>
                             {engineFilter === 'disabled'
-                                ? 'Every voice is currently active. Disable an engine in Settings to see its voices here.'
+                                ? 'Every voice is currently active. Turn off an engine on the Engines page to see its voices here.'
                                 : 'Create your first voice to start generating premium AI audio.'}
                         </p>
                         {engineFilter !== 'disabled' && (

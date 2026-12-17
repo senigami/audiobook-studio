@@ -46,7 +46,7 @@ def _engine_usable_error(engine_id: str):
     return JSONResponse(
         {
             "status": "error",
-            "message": f"Enable {display_name} in Settings to use these voices."
+            "message": f"Enable {display_name} on the Engines page to use these voices."
         },
         status_code=400,
     )
@@ -77,7 +77,7 @@ def _ensure_engines_enabled(engine_ids: list[str]) -> Optional[JSONResponse]:
             return JSONResponse(
                 {
                     "status": "error",
-                    "message": entry.get("enablement_message") or f"Enable {engine_id} in Settings to use these voices.",
+                    "message": entry.get("enablement_message") or f"Enable {engine_id} on the Engines page to use these voices.",
                 },
                 status_code=400,
             )
@@ -128,7 +128,7 @@ def _validate_generation_engines(
             return JSONResponse(
                 {
                     "status": "error",
-                    "message": entry.get("enablement_message") or f"Enable {display_name} in Settings to use these voices.",
+                    "message": entry.get("enablement_message") or f"Enable {display_name} on the Engines page to use these voices.",
                 },
                 status_code=400,
             )
@@ -138,7 +138,7 @@ def _validate_generation_engines(
             return JSONResponse(
                 {
                     "status": "error",
-                    "message": f"Engine {display_name} is disabled. Enable {display_name} in Settings to use these voices."
+                    "message": f"Engine {display_name} is disabled. Enable {display_name} on the Engines page to use these voices."
                 },
                 status_code=400,
             )
@@ -150,7 +150,7 @@ def _validate_generation_engines(
                 return JSONResponse(
                     {
                         "status": "error",
-                        "message": f"Engine {engine_id} is not ready (status: {status}). Please configure {display_name} in Settings."
+                        "message": f"Engine {engine_id} is not ready (status: {status}). Open the Engines page to set up {display_name}."
                     },
                     status_code=400,
                 )

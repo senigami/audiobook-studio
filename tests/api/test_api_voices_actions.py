@@ -200,7 +200,7 @@ def test_engine_actions_reject_when_disabled(clean_db, voices_root, client):
         response = client.post("/api/speaker-profiles/SpeakerA/test")
 
     assert response.status_code == 400
-    assert "enabled in Settings" in response.json()["message"]
+    assert "Engines page" in response.json()["message"]
 
 
 def test_upload_samples_collision_guard_auto_suffixes(clean_db, voices_root, client):

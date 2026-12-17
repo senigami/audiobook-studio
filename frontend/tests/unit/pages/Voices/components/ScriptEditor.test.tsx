@@ -131,7 +131,7 @@ describe('ScriptEditor', () => {
         );
 
         expect(screen.getByLabelText('Engine')).toHaveValue('cloud_engine');
-        expect(screen.getByText(/assigned to Cloud Engine, but it is currently turned off in Settings/i)).toBeInTheDocument();
+        expect(screen.getByText(/assigned to Cloud Engine, but it is currently turned off on the Engines page/i)).toBeInTheDocument();
     });
 
     describe('"Suggest from voice qualities" button', () => {

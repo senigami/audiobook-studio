@@ -1,10 +1,10 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.10.4
+spec_version: 1.11.0
 status: active
 created: 2026-06-13
-updated: 2026-12-14
+updated: 2026-12-17
 sources:
   - frontend/src/app/App.tsx
   - frontend/src/app/layout/AppShell.tsx
@@ -40,6 +40,7 @@ sources:
 | 1.10.2  | 2026-12-09 | Section 3.4: in-flight work is matched to a chapter visit (counter bumped on every chapter change), not a chapter id; a same-chapter load overtaken by a save is run again once. |
 | 1.10.3  | 2026-12-09 | Section 3.4: the visit is bound to each function when it is created for a render, so a load, save or other write kept from an earlier visit changes nothing; the delayed queue sync is cancelled on a chapter change. |
 | 1.10.4  | 2026-12-14 | Section 2.6: Settings > About also carries a static Credits card (publisher, Apache License link, engine-terms note with an Open Engines link, Studio Narrator credit with a Copy Credit button). It renders while the About data is loading or failed, calls no API, and is not on any main screen. About tab description now mentions credits and licenses. |
+| 1.11.0  | 2026-12-17 | Section 2.6: on app open the shell shows one non-blocking, session-dismissible engine-verification banner above the routed page when any enabled engine has status `unverified` (reused from `/api/home` engines; no new status). It names each engine with its `health_message` reason, offers **Verify now** (runs the existing verify action in place and shows each result inline, then refreshes engine data) and a link to the Engines page, and is hidden on `/engines`. Engine-problem copy elsewhere (disabled, needs setup, needs verification) sends the user to the Engines page, not Settings; the default engine and default voice stay in Settings. |
 
 ---
 
@@ -113,7 +114,7 @@ At mobile widths, the rail MAY be hidden and the same navigation data MUST be re
 
 Engines and the API/Integrations surfaces were RE-HOMED out of Settings into top-level rail destinations under the **PLATFORM** group (Engines, Integrations). Settings is intentionally **THIN**: nothing you do weekly should live in Settings. This is current behavior — the pages exist as real routes (`/engines`, `/integrations`) and the redirects below are live.
 
-- **Engines** → `/engines`. The former Settings "TTS Engines" tab content (engine cards: enable-gated-on-verify, calibration reset, run test, verify, install deps via the trust modal, uninstall, metadata, schema settings, dev panel; footer: import plugin `.zip`, refresh, diagnostics log viewer; server-restart surfacing). Engine *backend* mechanics — discovery, manifests, the engine registry/voice bridge — are NOT specified here; see [engines-and-plugins.md](engines-and-plugins.md).
+- **Engines** → `/engines`. The former Settings "TTS Engines" tab content (engine cards: enable-gated-on-verify, calibration reset, run test, verify, install deps via the trust modal, uninstall, metadata, schema settings, dev panel; footer: import plugin `.zip`, refresh, diagnostics log viewer; server-restart surfacing). **Engine verification banner:** `EngineVerifyBanner` (`frontend/src/app/EngineVerifyBanner.tsx`) renders in the shell above the routed page whenever an engine is `enabled` and `status === 'unverified'`; copy names the engine and the `health_message` reason, with **Verify now**, an "Open the Engines page" link and a dismiss button (dismissal lasts until the page is reloaded). It is hidden on `/engines`, where the engine cards already show the state. Engine *backend* mechanics — discovery, manifests, the engine registry/voice bridge — are NOT specified here; see [engines-and-plugins.md](engines-and-plugins.md).
 - **Integrations** → `/integrations`. The former Settings "API" tab content — the external `/api/v1/tts` gateway surface (guide cards, security note, endpoint sections, Swagger link, request-count chip). Ships docs-first with honest "coming" labels for unbuilt config (north-star Q5).
 - **Settings stays thin** with three areas:
   - **General**: theme/appearance, stability mode, default engine/voice, dev-mode toggle.

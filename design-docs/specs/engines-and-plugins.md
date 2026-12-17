@@ -1,8 +1,8 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.4.0
-updated: 2026-12-15
+spec_version: 1.5.0
+updated: 2026-12-17
 status: active
 sources:
   - app/tts_server/server.py
@@ -19,6 +19,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.5.0   | 2026-12-17 | **Verification that always has a test asset, and a reason when it is lost.** Every bundled engine that uses the shared `run_test` flow ships at least one file from its own `asset_search_order` in its `assets/` folder (enforced by `tests/engines/test_bundled_engine_verify_assets.py`); `tts_voxtral` ships `assets/sample.mp3` (a short MP3 voice sample) so Voxtral verifies with no voice from the user's library, and its `.gitignore` tracks exactly that file while generated audio (`test_output.wav`) stays ignored. When `plugin_loader` drops a saved verification because the plugin version, requirements hash or settings hash no longer matches, it sets `verification_error` to a plain reason (updated, requirements changed, or settings changed) that surfaces as the engine's `health_message`. Studio shows one dismissible banner on app open for enabled engines whose status is `unverified` (see site-shell-and-book-pipeline.md §2.6). Engine-problem messages (not enabled, needs setup, needs verification) point to the Engines page, not Settings. |
 | 1.4.0   | 2026-12-15 | **Server lifecycle hardening.** The watchdog loop is Event-based: `restart()` stops the old loop, waits for its thread and starts a new one, so a manual restart leaves a running server (it used to return "already running" and leave it dead). A failed first spawn registers the watchdog anyway and the loop retries on the normal restart schedule; `shutdown_event` calls `stop_watchdog()`. XTTS warm workers wrap the inference script in a parent-watch bootstrap and exit when the TTS server dies. `POST /plugins/refresh` (TTS Server) and `POST /api/engines/refresh` (Studio) answer 409 while any synthesis or job is active, leaving the old plugins loaded. Plugin module import runs under `_IMPORT_TIMEOUT_SECONDS`; a plugin that exceeds it is reported as failed and the rest still load. |
 | 1.3.2   | 2026-12-09 | Retired the four `app/studio_plugin_sdk/{_import_utils,context,errors,plugin_utils}.py` submodule shims (consumers import `studio_plugin_sdk.*` directly; only `app/studio_plugin_sdk/__init__.py` remains for `BaseVoiceEngine`), renamed the Voxtral host adapter's `get_speaker_wavs` alias to `get_profile_wavs`, and documented ZIP member path preflight and `.import_<32 hex>` scratch cleanup on boot. |
 | 1.3.1   | 2026-10-03 | `SDK_VERSION` reference updated from `"1.2"` to `"1.3"` (additive optional `TTSResult.exception`, see plugin-contract.md 1.13.0). |
@@ -109,7 +110,13 @@ trusts it for production work.
    `test_sample` and `test_text` assets (declared in `manifest.json`).
 3. On success: result metadata and a hash of the plugin state are persisted to
    `plugin_dir/state.json`. Status advances to `ready`.
-4. **Settings invalidation:** any `PUT /engines/{id}/settings` call resets the engine
+   `run_test()` reads its reference voice from the plugin's own `assets/` folder, so
+   verification never depends on a voice in the user's library. The SDK writes its output
+   to `assets/test_output.wav`, which each plugin's `.gitignore` keeps out of git.
+4. **Verification invalidation:** a saved verification is also dropped at load when the
+   plugin version, `requirements.txt` hash or settings hash differs from the saved
+   metadata; the loader records the reason in `verification_error` so the user is told
+   why. **Settings invalidation:** any `PUT /engines/{id}/settings` call resets the engine
    from `ready` to `unverified` and MUST prompt re-verification before synthesis is
    allowed.
 5. `verify` vs `run_test`: `verify(req)` is a lightweight, request-scoped readiness
