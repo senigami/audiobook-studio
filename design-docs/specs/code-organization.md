@@ -1,10 +1,10 @@
 # SP10 — Code Organization Spec
 
 ```
-spec_version: 1.5.2
+spec_version: 1.5.3
 status: active
 created: 2026-06-10
-updated: 2026-12-09
+updated: 2026-12-17
 sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
          app/core/boot.py, app/core/config.py, app/core/security.py,
          app/db/state.py, app/engines/bridge.py, app/engines/registry.py,
@@ -20,6 +20,7 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 
 | Version | Date       | Summary                                                     |
 |---------|------------|-------------------------------------------------------------|
+| 1.5.3   | 2026-12-17 | **Installed engines land in `tts_engines/` but are not tracked.** Voxtral and ElevenLabs left the checkout (they install from their own repos, see engines-and-plugins.md 1.8.0); `.gitignore` ignores `tts_engines/*` except `__init__.py`, `tts_xtts` and `tts_mixed`, and §4 lists only those two as shipped. |
 | 1.5.2   | 2026-12-09 | **Legacy and v1 surface cleanup.** Retired `app/infra/`, the four duplicate `app/studio_plugin_sdk/{_import_utils,context,errors,plugin_utils}.py` shims (only `app/studio_plugin_sdk/__init__.py` remains as a host-compatibility shim), the unused `app/jobs/worker_metrics.py` module, `app/domain/voices/{preview,samples}.py`, the shadowed chapter-cancel route, and the frontend marker/stub factories (`editor-session.ts`, `notifications.ts`, throwing `api/client.ts` and `api/queries/index.ts` factories, null route/provider/shell factories) plus the eleven unprefixed v1 Vite proxies. `app.jobs.worker_voice` remains only as the live host dispatch target for `tts_xtts`'s `voice_adapter`. |
 | 1.5.1   | 2026-10-06 | **§5.1 clarified.** The file allowlist applies to the tour build only; `build:demo:full` still uses all of `frontend/public`. The stage index also sits behind the `demoExtras` seam, so the tour bundle carries no index or styleguide text, and `check_demo_build.py` flags it. |
 | 1.5.0   | 2026-10-06 | **Public demo is the app tour only.** New §5.1: `build:demo` is tour-only by default (other stages, scenes and the styleguide are aliased out via `demoExtras`), `build:demo:full` keeps the internal showcase; demo images resolve through `demoAsset()` (no root-absolute asset paths); the tour build ships only the files in `frontend/demo-public-allowlist.json`; the app tour stage has no transport bar; `scripts/check_demo_build.py` and `scripts/demo_subpath_crawl.mjs` are the checks. |
@@ -188,7 +189,7 @@ New TTS engines MUST be added as `tts_engines/tts_<id>/` directories.  No engine
 registration is needed in core code; discovery is automatic via
 `app/tts_server/plugin_loader.py`.
 
-Shipped plugins: `tts_xtts`, `tts_voxtral`, `tts_mixed`.
+Shipped plugins: `tts_xtts`, `tts_mixed`. Engines installed from the Engines page (Voxtral, ElevenLabs, community repos) also land in `tts_engines/tts_<id>/`; `.gitignore` ignores everything there except the bundled engines.
 
 ---
 

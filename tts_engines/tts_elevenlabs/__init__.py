@@ -1,1 +1,0 @@
-"""ElevenLabs plugin package marker."""

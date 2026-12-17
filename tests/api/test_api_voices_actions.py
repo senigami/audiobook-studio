@@ -73,7 +73,7 @@ def test_update_managed_engine_requires_active_status(clean_db, voices_root, cli
     assert response.status_code == 400
 
 
-def test_update_profile_reference_sample(clean_db, voices_root, client):
+def test_update_profile_reference_sample(installed_cloud_engine, clean_db, voices_root, client):
     voices_root.mkdir(parents=True, exist_ok=True)
     profile_root = voices_root / "SpeakerA"
     profile_root.mkdir(parents=True, exist_ok=True)
@@ -92,7 +92,7 @@ def test_update_profile_reference_sample(clean_db, voices_root, client):
     assert meta["reference_sample"] == "sample1.wav"
 
 
-def test_update_profile_voice_asset_id(clean_db, voices_root, client):
+def test_update_profile_voice_asset_id(installed_cloud_engine, clean_db, voices_root, client):
     voices_root.mkdir(parents=True, exist_ok=True)
     profile_root = voices_root / "SpeakerA"
     profile_root.mkdir(parents=True, exist_ok=True)

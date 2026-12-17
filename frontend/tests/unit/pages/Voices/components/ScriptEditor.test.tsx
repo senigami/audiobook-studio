@@ -144,6 +144,31 @@ describe('ScriptEditor', () => {
         expect(screen.getByText(/assigned to Cloud Engine, but it is currently turned off on the Engines page/i)).toBeInTheDocument();
     });
 
+    it('keeps the assignment and points to the Engines page when the engine is not installed', () => {
+        render(
+            <ScriptEditor
+                variantName="Voice"
+                onVariantNameChange={vi.fn()}
+                engine="cloud_engine"
+                onEngineChange={vi.fn()}
+                engines={[{ engine_id: 'xtts', display_name: 'XTTS', enabled: true, verified: true } as any]}
+                testText="Preview"
+                onTestTextChange={vi.fn()}
+                referenceSample=""
+                onReferenceSampleChange={vi.fn()}
+                availableSamples={[]}
+                engineVoiceId=""
+                onEngineVoiceIdChange={vi.fn()}
+                onResetTestText={vi.fn()}
+                onSave={vi.fn()}
+                isSaving={false}
+            />
+        );
+
+        expect(screen.getByLabelText('Engine')).toHaveValue('cloud_engine');
+        expect(screen.getByText(/not installed\. Install it from the Engines page/i)).toBeInTheDocument();
+    });
+
     describe('"Suggest from voice qualities" button', () => {
         const baseProps = {
             variantName: 'Voice',

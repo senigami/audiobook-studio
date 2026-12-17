@@ -4,7 +4,7 @@ This guide covers the current recommended first-run path for **Audiobook Studio*
 
 ## Best Starting Point
 
-If you are new to the project, start with the current Studio 2.0 release line or the latest `main` after that release. Studio 2.0 is the plugin-based release family for local XTTS production, optional Voxtral support, mixed rendering, schema-driven engine settings, and the redesigned Studio 2.0 UI.
+If you are new to the project, start with the current Studio 2.0 release line or the latest `main` after that release. Studio 2.0 is the plugin-based release family for local XTTS production, optional Voxtral and ElevenLabs engines you install from the Engines page, mixed rendering, schema-driven engine settings, and the redesigned Studio 2.0 UI.
 
 ## Requirements
 
@@ -67,7 +67,7 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1 -Port 9000
 4. Open the book — it opens to the **Manuscript** stage. Add or import chapter text here.
 5. Build or import a voice profile under **CREATE > Voices** in the left rail.
 6. Switch to the **Casting** stage to assign narration and dialogue voices.
-7. If you want cloud synthesis, add your own Mistral API key under **PLATFORM > Engines** to unlock `Voxtral (Cloud)`.
+7. If you want cloud synthesis, open **PLATFORM > Engines**, install Voxtral or ElevenLabs from the Plugin Registry, then add your own API key.
 8. In the **Studio** stage, queue a chapter or generate individual segments.
 9. Use the **Review** stage to listen through and annotate sections.
 10. Assemble the finished audiobook from the **Publish** stage once chapter audio is ready.
@@ -113,7 +113,7 @@ This allows a voice to remain usable for preview and generation without shipping
 ## XTTS And Voxtral
 
 - `XTTS (Local)` is still the default local-first workflow.
-- `Voxtral (Cloud)` stays hidden unless you add your own Mistral API key under **PLATFORM > Engines**.
+- `Voxtral (Cloud)` and `ElevenLabs (Cloud)` are not part of the base install. Install them from the Plugin Registry under **PLATFORM > Engines**, then add your own API key.
 - Voices store their engine per profile, so one chapter can mix XTTS narration and Voxtral character voices when needed.
 
 ## Manual Install

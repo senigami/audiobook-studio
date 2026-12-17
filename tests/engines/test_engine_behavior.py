@@ -9,7 +9,7 @@ from app.engines.behavior import (
 from app.engines.enablement import can_enable_engine
 
 
-def test_behavior_helpers_read_plugin_metadata_without_engine_name_checks() -> None:
+def test_behavior_helpers_read_plugin_metadata_without_engine_name_checks(installed_cloud_engine) -> None:
     assert has_behavior("voxtral", "cloud_synthesis")
     assert required_settings_for("voxtral")[0]["name"] == "mistral_api_key"
 

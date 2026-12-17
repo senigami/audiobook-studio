@@ -1,7 +1,7 @@
 # Plugin Contract
 
 ```
-spec_version: 1.15.0
+spec_version: 1.16.0
 updated: 2026-12-17
 status: active
 sources:
@@ -18,10 +18,6 @@ sources:
   - tts_engines/tts_xtts/manifest.json
   - tts_engines/tts_xtts/plugin/core/implementation.py
   - tts_engines/tts_xtts/plugin/server/engine.py
-  - tts_engines/tts_voxtral/manifest.json
-  - tts_engines/tts_voxtral/plugin/studio/app_adapter.py
-  - tts_engines/tts_elevenlabs/manifest.json
-  - tts_engines/tts_elevenlabs/plugin/server/engine.py
   - tts_engines/tts_mixed/manifest.json
 ```
 
@@ -31,6 +27,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.16.0  | 2026-12-17 | **Voxtral and ElevenLabs are separate repos (#407); no contract field changes.** The engines that used SDK 1.4's `ctx.get_setting` and the extended `generate_via_bridge` now live in `senigami/studio-tts-voxtral` and `senigami/studio-tts-elevenlabs`, and the host tests that pinned them (`tests/engines/test_sdk_voxtral_capabilities.py`) use temporary plugin folders instead of the removed in-tree ones. The zero-`app.*` import gates travel with each engine. |
 | 1.15.0  | 2026-12-17 | **SDK 1.4 (#204, #407): two additive context capabilities, and `tts_voxtral` joins the zero-import rule.** (1) `ctx.get_setting(name, default=None) -> Any`: a read of one host setting by name, limited to the calling plugin's own names (its settings-schema properties, its manifest `setting_aliases` keys and `required_settings` names) plus the non-secret `enabled_plugins`; any other name, such as another plugin's API key, returns `default` and never raises. Values are deep copies. Voxtral reads `mistral_api_key`, `voxtral_model` and `enabled_plugins`; there is deliberately no accessor for the whole settings dict. (2) `ctx.generate_via_bridge(...)` gains optional `voice_profile_dir`, `voice_asset_id`, `reference_sample` and `model`, forwarded to the host bridge helper, which already accepted them; before 1.4 the wrapper dropped them, so a cloud engine with a stored voice id or a reference clip could not use the context. `SDK_VERSION` is `"1.4"`. A plugin that calls either needs `"sdk_version": "1.4"` in its manifest, so an older host refuses it by the 1.9.0 rule; `tts_voxtral` declares it. Existing manifests at `"1.0"` stay valid. (3) `tts_voxtral` has zero `app.*` imports at any scope in every file of its folder, tests and conftest included (gate: `tests/test_voxtral_liftability.py`, the same shape as `tts_elevenlabs`'s; the old `test_s5_import_cleanliness.py`, which walked module scope only, is gone). Its adapter satisfies `VoiceEngineAdapter` structurally and no longer subclasses the host's `BaseVoiceEngine`. Chapter reads that were raw SQL in the handler (chapter text, per-segment profile check) now use `ctx.get_chapter_segments`, which also resets stale `processing` segments as it does for every other caller. (4) Both engine folders are valid standalone repo roots (README with install-from-Studio steps, LICENSE, .gitignore, pyproject, manifest `distribution` pointing at `senigami/studio-tts-<name>`); their tests run from the folder alone given the SDK on `STUDIO_SDK_PATH`, with no Studio host and no `app` package. |
 | 1.14.0  | 2026-12-17 | **Optional `stock_voices` feature and `list_voices(settings)` method (additive, no version field moves).** An engine that offers a list of ready-made voices declares `"stock_voices"` in `behavior.features` and implements `list_voices(self, settings: dict) -> list[dict]`, each item `{id, name, labels, preview_url, category}` (`id` required, the rest optional). The TTS Server exposes it as `GET /engines/{id}/voices` (404 when the feature or the method is absent; 502 with a fixed message and a correlation id when the engine raises, the engine's text only logged). The method is NOT on the `StudioTTSEngine` ABC and the SDK is unchanged (SDK_VERSION stays), so no `sdk_version` or `contract_version` bump: it is the same class of change as the `segment_orchestration` and `delegation_only` flags (1.6.0, 1.12.0), detected by the manifest flag plus the method's presence, and the plugin loader signature-checks `list_voices(settings)` when present. The app route is `GET /api/engines/{id}/voices` (cached about a minute per engine, dropped when that engine's settings are saved; `?refresh=true` skips the cache). Voice Lab shows its voice picker only for engines declaring the flag (voice-bundles.md §11.3). New bundled engine `tts_elevenlabs` (cloud, `elevenlabs_api_key`, no `standard_rendering`/`worker_logic`: declaring `standard_rendering` would hand its chapters to another plugin's handler); its app adapter satisfies `VoiceEngineAdapter` structurally and imports nothing from `app.*`. The `secret` marker (Settings schema section) is used by its key field. |
 | 1.13.1  | 2026-10-03 | **Documentation clarification (#251), no schema change:** `resource.vram_mb` is the engine's declared per-worker memory footprint and is also read by the host's save-time parallel-cap safety check; when no VRAM is measurable the host charges it against system RAM. A local or heavy engine (`resource.gpu`, `resource.cpu_heavy`, or `local: true`) MUST declare `vram_mb` above 0 or the host cannot bound its parallel renders; a footprint of 0 means "no memory limit". A guard test (`tests/engines/test_manifest_resource_footprint.py`) enforces this for the shipped manifests. A dedicated `ram_mb` field is a deferred follow-up. |

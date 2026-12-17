@@ -33,10 +33,13 @@ def clean_db():
         os.unlink(db_path)
 
 
-def test_get_registry_list_is_empty_until_owned_repos_are_named(clean_db, client):
+def test_get_registry_lists_the_official_engines_that_install_from_their_own_repos(clean_db, client):
     response = client.get("/api/engines/registry")
     assert response.status_code == 200
-    assert response.json() == []
+    by_id = {entry["id"]: entry for entry in response.json()}
+    assert set(by_id) == {"tts_voxtral", "tts_elevenlabs"}
+    assert all(entry["trust_level"] == "official" for entry in by_id.values())
+    assert by_id["tts_voxtral"]["repo_url"] == "https://github.com/senigami/studio-tts-voxtral.git"
 
 
 def test_preview_github_plugin_delegates_to_bridge(clean_db, client):

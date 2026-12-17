@@ -22,7 +22,6 @@ _MANIFESTS = sorted(_ENGINES_ROOT.glob("*/manifest.json"))
 
 NO_ASSET_ENGINES = {
     "tts_mixed": "delegates to the engines it mixes and has no test of its own",
-    "tts_elevenlabs": "run_test speaks with a premade voice from the account's own voice list",
 }
 
 
@@ -51,7 +50,7 @@ def _search_order_for(manifest_path: Path):
 
 def test_manifests_are_discovered():
     names = {m.parent.name for m in _MANIFESTS}
-    assert {"tts_voxtral", "tts_xtts", "tts_elevenlabs"} <= names
+    assert names == {"tts_xtts", "tts_mixed"}
 
 
 @pytest.mark.parametrize("manifest_path", _MANIFESTS, ids=lambda p: p.parent.name)

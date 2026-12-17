@@ -26,7 +26,8 @@ To use this template for your own plugin:
 illustration of the SDK-facade shape for custom job handlers (segment-level control beyond
 plain `synthesize()`/`preview()`), not something every plugin needs. Read its module docstring
 before copying it into a real plugin; the exact call signature Studio's dispatcher uses today
-still differs from the clean shape shown there (see `tts_engines/tts_voxtral/plugin/studio/handler.py`
+still differs from the clean shape shown there (see the Voxtral engine's
+[`plugin/studio/handler.py`](https://github.com/senigami/studio-tts-voxtral/blob/main/plugin/studio/handler.py)
 for a real, currently-dispatched example).
 
 ## Security Boundary Notice

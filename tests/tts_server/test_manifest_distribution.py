@@ -81,11 +81,11 @@ class TestDistributionBlockValidation:
 
 
 class TestShippedManifests:
-    """The in-tree xtts/voxtral manifests carry final-shape distribution blocks."""
+    """The in-tree xtts manifest carry final-shape distribution blocks."""
 
     @pytest.mark.parametrize(
         ("plugin", "repo"),
-        [("tts_xtts", "audiobook-studio/tts-xtts"), ("tts_voxtral", "senigami/studio-tts-voxtral")],
+        [("tts_xtts", "audiobook-studio/tts-xtts")],
     )
     def test_distribution_block_matches_official_registry(self, plugin: str, repo: str):
         manifest = json.loads(
@@ -106,7 +106,7 @@ class TestShippedManifests:
         if plugin in entries:
             assert entries[plugin]["repo_url"] == dist["git_url"]
 
-    @pytest.mark.parametrize("plugin", ["tts_xtts", "tts_voxtral"])
+    @pytest.mark.parametrize("plugin", ["tts_xtts"])
     def test_standalone_manifests_never_set_built_in(self, plugin: str):
         manifest = json.loads(
             (REPO_ROOT / "tts_engines" / plugin / "manifest.json").read_text(encoding="utf-8")

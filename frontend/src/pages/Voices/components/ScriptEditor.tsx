@@ -77,6 +77,9 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = ({
                         onChange={(e) => onEngineChange(e.target.value as VoiceEngine)}
                         className="script-editor-select"
                     >
+                        {engine && !engines.some(e => e.engine_id === engine) && (
+                            <option value={engine}>{engine} (not installed)</option>
+                        )}
                         {engines.map((e, idx) => {
                             const isSelected = engine === e.engine_id;
                             if (!e.enabled && !isSelected) return null;
@@ -89,6 +92,13 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = ({
                     </select>
                     {(() => {
                         const activeEngine = engines.find(e => e.engine_id === engine);
+                        if (engine && !activeEngine) {
+                            return (
+                                <p className="script-editor-helper-text" style={{ margin: 'var(--space-1) 0 0' }}>
+                                    This profile is assigned to an engine that is not installed. Install it from the Engines page; the profile and its settings are kept. New generation is blocked until then.
+                                </p>
+                            );
+                        }
                         if (activeEngine && !activeEngine.enabled) {
                             return (
                                 <p className="script-editor-helper-text" style={{ margin: 'var(--space-1) 0 0' }}>

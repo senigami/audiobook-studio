@@ -8,8 +8,8 @@ the post-validation clone/stage body ``_clone_and_stage`` directly with a
 and ``http://`` URLs as a security property.
 
 Trust model pinned here (plan 05 §5.3, backend surface):
-- Official trust is registry membership, and the registry is empty until the
-  project names repos it owns; an arbitrary community repo URL has no
+- Official trust is registry membership, and the registry names only repos the
+  project owns; an arbitrary community repo URL has no
   registry entry (the UI renders the Community badge + consent dialog
   from that absence).
 - No code is loaded until consent: preview stages under ``.preview_<token>``
@@ -228,17 +228,19 @@ class TestUrlValidationHardening:
 class TestTrustLevels:
     """§5.3 trust surface: official = registry membership; community = absence."""
 
-    def test_official_registry_is_empty_until_owned_repos_are_named(self):
+    def test_official_registry_names_only_owned_repos(self):
         """The label "official" must never point at a repo this project does not own."""
         from fastapi.testclient import TestClient
 
         from app.api.web import app
         from app.engines.official_registry import get_official_registry
 
-        assert get_official_registry() == []
+        entries = get_official_registry()
+        assert {e["id"] for e in entries} == {"tts_voxtral", "tts_elevenlabs"}
+        assert all(e["repo_url"].startswith("https://github.com/senigami/") for e in entries)
         response = TestClient(app).get("/api/engines/registry")
         assert response.status_code == 200
-        assert response.json() == []
+        assert [e["id"] for e in response.json()] == [e["id"] for e in entries]
 
     def test_unknown_repo_url_is_not_official(self):
         """A community repo URL has no registry entry — the UI's Community/consent basis."""

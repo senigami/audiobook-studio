@@ -20,7 +20,8 @@ Check the job row in the **Queue Drawer** (top bar button) or the **Activity** p
 
 ### 3. Why is Voxtral missing from the UI?
 
-- Voxtral stays hidden unless you add a Mistral API key under **PLATFORM > Engines**.
+- Voxtral installs from the Plugin Registry under **PLATFORM > Engines**; until you install it, it does not appear.
+- A voice already assigned to Voxtral says the engine is not installed and keeps its settings. Install the engine and the voice works again.
 - You can keep the key saved and still toggle Voxtral off if you want a cleaner local-only interface.
 - If you want a fully local workflow, stay on `XTTS (Local)`.
 
@@ -58,7 +59,7 @@ Check the job row in the **Queue Drawer** (top bar button) or the **Activity** p
 ### How to Enable Voxtral
 
 1. Go to **PLATFORM > Engines** in the left rail.
-2. Expand the **Voxtral** engine card.
+2. In the Plugin Registry, install **Voxtral**, then expand its engine card.
 3. Enter your Mistral API key in the engine form and enable the plugin.
 4. Open the Voice Lab for a voice profile and switch its engine to `Voxtral (Cloud)`.
 

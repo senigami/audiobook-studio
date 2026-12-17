@@ -23,7 +23,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 FAKE_MODULES = {
     "xtts": REPO_ROOT / "tts_engines" / "tts_xtts" / "tests" / "xtts_test_fakes.py",
-    "voxtral": REPO_ROOT / "tts_engines" / "tts_voxtral" / "tests" / "voxtral_test_fakes.py",
 }
 
 

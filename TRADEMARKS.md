@@ -35,7 +35,7 @@ These files, and copies and derivatives of them elsewhere in this repository (fo
 
 ## Other people's marks
 
-Names such as XTTS, Coqui, Voxtral, Mistral AI and Pinokio belong to their owners. This project uses them only to say what it works with.
+Names such as XTTS, Coqui, Voxtral, Mistral AI, ElevenLabs and Pinokio belong to their owners. This project uses them only to say what it works with.
 
 ## Questions
 

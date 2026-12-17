@@ -6,10 +6,33 @@ inputs the bridge helper already accepts but the context did not forward.
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from studio_plugin_sdk import SDK_VERSION, StudioPluginContext
+
+
+@pytest.fixture(autouse=True)
+def _two_cloud_plugins(tmp_path, monkeypatch):
+    """Two installed cloud plugins, each declaring only its own key; they install from their own repos now."""
+    plugins = {
+        "tts_voxtral": (
+            {"behavior": {"required_settings": [{"name": "mistral_api_key"}], "setting_aliases": {"voxtral_model": "model"}}},
+            {"properties": {"mistral_api_key": {}}},
+        ),
+        "tts_elevenlabs": (
+            {"behavior": {"required_settings": [{"name": "elevenlabs_api_key"}]}},
+            {"properties": {"elevenlabs_api_key": {}}},
+        ),
+    }
+    for folder, (manifest, schema) in plugins.items():
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        (tmp_path / folder / "settings_schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    monkeypatch.setattr("app.core.config.PLUGINS_DIR", tmp_path)
 
 
 def _ctx() -> StudioPluginContext:

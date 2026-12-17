@@ -49,9 +49,12 @@ export const resolveVoiceEngineStatus = (
 
   let message: string | null = null;
   if (!enabled) {
-    if (engine?.enabled && engine.status === 'unverified') {
+    if (!engine) {
+      // The profile names an engine this install does not have (for example one that installs from the Engines page).
+      message = `${targetVoice} is a ${engineLabel} voice, but ${engineLabel} is not installed. Install it from the Engines page, or choose an available voice.`;
+    } else if (engine.enabled && engine.status === 'unverified') {
       message = `${targetVoice} is a ${engineLabel} voice, but ${engineLabel} needs to be verified. Open the Engines page and press Verify, or choose an available voice.`;
-    } else if (engine?.enabled) {
+    } else if (engine.enabled) {
       message = `${targetVoice} is a ${engineLabel} voice, but ${engineLabel} is not ready. Open the Engines page to finish its setup, or choose an available voice.`;
     } else {
       message = `${targetVoice} is a ${engineLabel} voice, but ${engineLabel} is turned off. Turn it on from the Engines page, or choose an available voice.`;
