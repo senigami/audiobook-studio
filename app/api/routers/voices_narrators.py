@@ -20,7 +20,7 @@ def api_create_speaker_route(name: str = Form(...), default_profile_name: Option
     linked_profile_name = voices_management._ensure_default_speaker_profile(sid, name, default_profile_name)
     if linked_profile_name != default_profile_name:
         db.update_speaker(sid, default_profile_name=linked_profile_name)
-    return JSONResponse({"status": "ok", "id": sid, "speaker_id": sid})
+    return JSONResponse({"status": "ok", "id": sid, "speaker_id": sid, "profile_name": linked_profile_name})
 
 @router.put("/speakers/{speaker_id}")
 @router.post("/speakers/{speaker_id}")

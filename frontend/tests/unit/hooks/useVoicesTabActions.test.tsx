@@ -93,4 +93,42 @@ describe('useVoicesTabActions', () => {
         expect(hit?.[0]).toBe(`/api/speaker-profiles/${encodeURIComponent('Aria - V2')}/voice-asset-id`);
         expect(String(hit?.[1].body)).toBe('voice_id=v-9');
     });
+
+    it('uses the profile name the server returns when it differs from the typed name', async () => {
+        vi.stubGlobal('fetch', vi.fn(async (url: string, init: any) => {
+            calls.push([url, init]);
+            return { ok: true, json: async () => ({ id: 'new-id', profile_name: 'Aria_1' }) };
+        }));
+        const { result, management } = setup(makeState({ newVoiceEngine: 'elevenlabs', newVoiceVoiceId: 'v-1' }));
+        await act(async () => { await result.current.handleCreateVoice(); });
+        expect(management.handleUpdateEngine).toHaveBeenCalledWith('Aria_1', 'elevenlabs');
+        expect(calls.some(([u]) => u === '/api/speaker-profiles/Aria_1/voice-asset-id')).toBe(true);
+    });
+
+    it('tells the user when saving the chosen voice fails', async () => {
+        vi.stubGlobal('fetch', vi.fn(async (url: string, init: any) => {
+            calls.push([url, init]);
+            const ok = !url.endsWith('/voice-asset-id');
+            return { ok, status: ok ? 200 : 400, json: async () => ({ id: 'new-id' }), text: async () => '' };
+        }));
+        const state = makeState({ newVoiceEngine: 'elevenlabs', newVoiceVoiceId: 'v-1' });
+        const { result } = setup(state);
+        await act(async () => { await result.current.handleCreateVoice(); });
+        expect(state.handleRequestConfirm).toHaveBeenCalledWith(expect.objectContaining({ isAlert: true, message: expect.stringContaining('the chosen voice') }));
+    });
+
+    it('tells the user when creating the voice fails', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 400, text: async () => 'bad name' })));
+        const state = makeState();
+        const { result } = setup(state);
+        await act(async () => { await result.current.handleCreateVoice(); });
+        expect(state.handleRequestConfirm).toHaveBeenCalledWith(expect.objectContaining({ isAlert: true }));
+    });
+
+    it('does not upload samples for a stock-voice engine', async () => {
+        const f = new File(['x'], 'a.mp3');
+        const { result } = setup(makeState({ newVoiceEngine: 'elevenlabs', newVoiceSamples: [f] }));
+        await act(async () => { await result.current.handleCreateVoice(); });
+        expect(calls.some(([u]) => u.endsWith('/samples/upload'))).toBe(false);
+    });
 });

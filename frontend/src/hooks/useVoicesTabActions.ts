@@ -25,15 +25,21 @@ export function useVoicesTabActions({
         formatError
     } = management;
 
-    const saveVoiceAssetId = async (profileName: string, voiceId: string) => {
+    const saveVoiceAssetId = async (profileName: string, voiceId: string): Promise<boolean> => {
         try {
-            await fetch(`/api/speaker-profiles/${encodeURIComponent(profileName)}/voice-asset-id`, {
+            const resp = await fetch(`/api/speaker-profiles/${encodeURIComponent(profileName)}/voice-asset-id`, {
                 method: 'POST',
                 body: new URLSearchParams({ voice_id: voiceId })
             });
+            return resp.ok;
         } catch (err) {
             console.error('Failed to save the chosen voice', err);
+            return false;
         }
+    };
+
+    const alertSaveFailed = (message: string) => {
+        state.handleRequestConfirm({ title: 'Voice not fully saved', message, onConfirm: () => {}, isAlert: true });
     };
 
     const handleCreateVoice = async () => {
@@ -46,21 +52,27 @@ export function useVoicesTabActions({
             });
             if (resp.ok) {
                 const firstReadyEngine = engines.find(e => e.enabled && e.status === 'ready')?.engine_id || engines?.[0]?.engine_id || '';
-                await handleUpdateEngine(nameToUse, state.newVoiceEngine);
                 const data = await resp.json();
+                // The server may store the profile under a different name (taken or invalid name).
+                const profileName: string = data.profile_name || nameToUse;
+                const isStock = engineHasStockVoices(engines, state.newVoiceEngine);
+                const failures: string[] = [];
+                if (!(await handleUpdateEngine(profileName, state.newVoiceEngine))) {
+                    failures.push('the engine');
+                }
 
                 const stockVoiceId = (state.newVoiceVoiceId ?? '').trim();
-                if (stockVoiceId && engineHasStockVoices(engines, state.newVoiceEngine)) {
-                    await saveVoiceAssetId(nameToUse, stockVoiceId);
+                if (stockVoiceId && isStock && failures.length === 0) {
+                    if (!(await saveVoiceAssetId(profileName, stockVoiceId))) failures.push('the chosen voice');
                 }
 
                 // Upload any samples provided at creation time.
-                const samplesToUpload: File[] = state.newVoiceSamples ?? [];
+                const samplesToUpload: File[] = isStock ? [] : (state.newVoiceSamples ?? []);
                 if (samplesToUpload.length > 0) {
                     const formData = new FormData();
                     samplesToUpload.forEach((f: File) => formData.append('files', f));
                     try {
-                        await fetch(`/api/speaker-profiles/${encodeURIComponent(nameToUse)}/samples/upload`, {
+                        await fetch(`/api/speaker-profiles/${encodeURIComponent(profileName)}/samples/upload`, {
                             method: 'POST',
                             body: formData
                         });
@@ -76,6 +88,11 @@ export function useVoicesTabActions({
                 state.setNewVoiceVoiceId?.('');
                 await Promise.all([Promise.resolve(onRefresh()), fetchSpeakers()]);
                 if (data.id) state.setExpandedVoiceId(data.id);
+                if (failures.length > 0) {
+                    alertSaveFailed(`"${nameToUse}" was created, but saving ${failures.join(' and ')} failed. Open the voice and set it again.`);
+                }
+            } else {
+                alertSaveFailed(`Could not create "${nameToUse}". ${await resp.text().catch(() => '')}`.trim());
             }
         } finally {
             state.setIsCreatingVoice(false);
@@ -145,7 +162,9 @@ export function useVoicesTabActions({
                 const created = await resp.json().catch(() => null);
                 const stockVoiceId = (state.newVariantVoiceId ?? '').trim();
                 if (stockVoiceId && created?.name && engineHasStockVoices(engines, state.newVariantEngine)) {
-                    await saveVoiceAssetId(created.name, stockVoiceId);
+                    if (!(await saveVoiceAssetId(created.name, stockVoiceId))) {
+                        alertSaveFailed(`The variant was created, but saving the chosen voice failed. Open the variant and set it again.`);
+                    }
                 }
                 state.setNewVariantVoiceId?.('');
                 state.setIsAddVariantModalOpen(false);

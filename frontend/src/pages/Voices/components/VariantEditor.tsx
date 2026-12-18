@@ -237,16 +237,20 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
     const isStockVoiceEngine = Boolean(activeEngine?.behavior?.features?.includes('stock_voices'));
     const [isSavingVoice, setIsSavingVoice] = useState(false);
 
+    const [voiceSaveError, setVoiceSaveError] = useState<string | null>(null);
     const handleSaveStockVoice = async () => {
         setIsSavingVoice(true);
+        setVoiceSaveError(null);
         try {
             const resp = await fetch(`/api/speaker-profiles/${encodeURIComponent(profile.name)}/voice-asset-id`, {
                 method: 'POST',
                 body: new URLSearchParams({ voice_id: engineVoiceId }),
             });
             if (resp.ok) onRefresh();
+            else setVoiceSaveError(`Saving the voice failed (${resp.status}). ${await resp.text().catch(() => '')}`.trim());
         } catch (err) {
             console.error('Failed to save the chosen voice', err);
+            setVoiceSaveError('Saving the voice failed. Check that the server is running.');
         } finally {
             setIsSavingVoice(false);
         }
@@ -408,6 +412,7 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
                     >
                         {isSavingVoice ? 'Saving...' : 'Save voice'}
                     </button>
+                    {voiceSaveError && <p role="alert" className="script-editor-helper-text">{voiceSaveError}</p>}
                 </div>
             )}
             {!isStockVoiceEngine && <SampleManager
