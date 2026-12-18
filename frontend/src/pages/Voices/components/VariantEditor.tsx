@@ -20,6 +20,7 @@ import { EngineBadge } from '@/components/ui/EngineBadge';
 import { ArchetypePicker, type ArchetypeAttrs } from '@/pages/VoiceLab/components/record/ArchetypePicker';
 import { RecordingCueCard } from '@/pages/VoiceLab/components/record/RecordingCueCard';
 import { TakeManager } from '@/pages/VoiceLab/components/record/TakeManager';
+import { StockVoicePicker } from '@/pages/Voices/components/StockVoicePicker';
 import { PhaseStepper } from '@/pages/VoiceLab/components/PhaseStepper';
 import { getVoicePhase } from '@/pages/Voices/voicePhase';
 
@@ -233,6 +234,28 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
         }
     };
 
+    const isStockVoiceEngine = Boolean(activeEngine?.behavior?.features?.includes('stock_voices'));
+    const [isSavingVoice, setIsSavingVoice] = useState(false);
+
+    const [voiceSaveError, setVoiceSaveError] = useState<string | null>(null);
+    const handleSaveStockVoice = async () => {
+        setIsSavingVoice(true);
+        setVoiceSaveError(null);
+        try {
+            const resp = await fetch(`/api/speaker-profiles/${encodeURIComponent(profile.name)}/voice-asset-id`, {
+                method: 'POST',
+                body: new URLSearchParams({ voice_id: engineVoiceId }),
+            });
+            if (resp.ok) onRefresh();
+            else setVoiceSaveError(`Saving the voice failed (${resp.status}). ${await resp.text().catch(() => '')}`.trim());
+        } catch (err) {
+            console.error('Failed to save the chosen voice', err);
+            setVoiceSaveError('Saving the voice failed. Check that the server is running.');
+        } finally {
+            setIsSavingVoice(false);
+        }
+    };
+
     const handleResetTestText = async () => {
         setIsSavingScript(true);
         try {
@@ -354,7 +377,9 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
                 getVoicePhase accepts an array and resolves is_default/first --
                 passing an array of just this one profile makes it resolve to
                 this profile specifically. */}
-            <PhaseStepper phase={getVoicePhase([profile], engines, buildingProfiles)} />
+            {!isStockVoiceEngine && (
+                <PhaseStepper phase={getVoicePhase([profile], engines, buildingProfiles)} />
+            )}
 
             {isRebuildRequired && profile.rebuild_reasons && profile.rebuild_reasons.length > 0 && (
                 <div className="variant-editor__rebuild-banner">
@@ -371,7 +396,26 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
                     </div>
                 </div>
             )}
-            <SampleManager
+            {isStockVoiceEngine && activeEngine && (
+                <div className="script-editor-field-group">
+                    <label className="voice-field-label">VOICE</label>
+                    <StockVoicePicker
+                        engineId={activeEngine.engine_id}
+                        value={engineVoiceId}
+                        onChange={setEngineVoiceId}
+                    />
+                    <button
+                        type="button"
+                        className="btn-primary script-editor-btn-compact"
+                        disabled={isSavingVoice || engineVoiceId === (profile.voice_asset_id ?? '')}
+                        onClick={handleSaveStockVoice}
+                    >
+                        {isSavingVoice ? 'Saving...' : 'Save voice'}
+                    </button>
+                    {voiceSaveError && <p role="alert" className="script-editor-helper-text">{voiceSaveError}</p>}
+                </div>
+            )}
+            {!isStockVoiceEngine && <SampleManager
                 profile={profile}
                 title={isCloudEngine ? 'Reference Samples' : 'Samples'}
                 isSamplesExpanded={isSamplesExpanded}
@@ -382,7 +426,7 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
                 handlePlaySample={handlePlaySample}
                 handleDeleteSample={handleDeleteSample}
                 onRecordClick={() => setIsRecordModeOpen(v => !v)}
-            />
+            />}
 
             {isRecordModeOpen && (
                 <div

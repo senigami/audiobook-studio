@@ -3,6 +3,16 @@ import { describe, it, expect, vi } from 'vitest';
 import { NewVoiceModal, RenameVoiceModal, AddVariantModal, MoveVariantModal } from '@/pages/Voices/components/VoiceModals';
 import { ScriptEditor } from '@/pages/Voices/components/ScriptEditor';
 
+vi.mock('@/pages/Voices/components/StockVoicePicker', () => ({
+  StockVoicePicker: ({ engineId, value, onChange }: any) => (
+    <div data-testid="stock-voice-picker" data-engine={engineId} data-value={value}>
+      <button onClick={() => onChange('picked-voice')}>pick</button>
+    </div>
+  ),
+}));
+
+const stockEngine = { engine_id: 'elevenlabs', display_name: 'ElevenLabs', enabled: true, status: 'ready', behavior: { features: ['stock_voices'] } } as any;
+
 // Mock framer-motion
 vi.mock('framer-motion', () => ({
   motion: {
@@ -109,6 +119,55 @@ describe('Voice Modals', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Move Variant' }));
         expect(onSubmit).toHaveBeenCalled();
+    });
+  });
+
+  describe('stock voice engines', () => {
+    it('New Voice shows the picker instead of sample upload and reports the choice', () => {
+      const onVoiceIdChange = vi.fn();
+      render(
+        <NewVoiceModal
+          isOpen={true}
+          onClose={vi.fn()}
+          value="Aria"
+          onChange={vi.fn()}
+          engine="elevenlabs"
+          onEngineChange={vi.fn()}
+          engines={[stockEngine]}
+          onSubmit={vi.fn()}
+          isCreating={false}
+          sampleFiles={[]}
+          onSampleFilesChange={vi.fn()}
+          voiceId=""
+          onVoiceIdChange={onVoiceIdChange}
+        />
+      );
+      expect(screen.getByTestId('stock-voice-picker')).toHaveAttribute('data-engine', 'elevenlabs');
+      expect(screen.queryByText(/Drop audio samples here/i)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByText('pick'));
+      expect(onVoiceIdChange).toHaveBeenCalledWith('picked-voice');
+    });
+
+    it('Add Variant shows the picker and reports the choice', () => {
+      const onVoiceIdChange = vi.fn();
+      render(
+        <AddVariantModal
+          isOpen={true}
+          onClose={vi.fn()}
+          speakerName="Narrator"
+          value="V2"
+          onChange={vi.fn()}
+          engine="elevenlabs"
+          onEngineChange={vi.fn()}
+          engines={[stockEngine]}
+          onSubmit={vi.fn()}
+          isAdding={false}
+          voiceId=""
+          onVoiceIdChange={onVoiceIdChange}
+        />
+      );
+      fireEvent.click(screen.getByText('pick'));
+      expect(onVoiceIdChange).toHaveBeenCalledWith('picked-voice');
     });
   });
 });

@@ -277,4 +277,27 @@ describe('ScriptEditor', () => {
             expect(screen.getByPlaceholderText(/remote voice asset id/i)).toBeInTheDocument();
         });
     });
+
+    it('shows a selected "Choose an engine" placeholder when the engine is empty', () => {
+        render(
+            <ScriptEditor
+                engine=""
+                onEngineChange={vi.fn()}
+                engines={[{ engine_id: 'xtts', display_name: 'XTTS', enabled: true } as any]}
+                testText=""
+                onTestTextChange={vi.fn()}
+                referenceSample=""
+                onReferenceSampleChange={vi.fn()}
+                availableSamples={[]}
+                engineVoiceId=""
+                onEngineVoiceIdChange={vi.fn()}
+                onResetTestText={vi.fn()}
+                onSave={vi.fn()}
+                isSaving={false}
+            />
+        );
+        const select = screen.getByLabelText('Engine') as HTMLSelectElement;
+        expect(select.value).toBe('');
+        expect(select.selectedOptions[0]).toHaveTextContent(/choose an engine/i);
+    });
 });

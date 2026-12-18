@@ -68,6 +68,7 @@ def test_speaker_crud(clean_db, client):
     response = client.post("/api/speakers", data={"name": "Narrator", "default_profile_name": "P1"})
     assert response.status_code == 200
     sid = response.json()["id"]
+    assert response.json()["profile_name"] == "P1"
 
     # List
     response = client.get("/api/speakers")

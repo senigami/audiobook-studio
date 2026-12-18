@@ -39,6 +39,8 @@ export function useVoicesTabState({ speakerProfiles, engines }: { speakerProfile
     const [newVariantNameModal, setNewVariantNameModal] = useState('');
     const [newVariantEngine, setNewVariantEngine] = useState<VoiceEngine>(firstReadyEngine);
     const [newVoiceSamples, setNewVoiceSamples] = useState<File[]>([]);
+    const [newVoiceVoiceId, setNewVoiceVoiceId] = useState('');
+    const [newVariantVoiceId, setNewVariantVoiceId] = useState('');
     const [isCreatingVoice, setIsCreatingVoice] = useState(false);
     const [isAddingVariantModal, setIsAddingVariantModal] = useState(false);
     const [isRenamingSpeaker, setIsRenamingSpeaker] = useState(false);
@@ -92,6 +94,8 @@ export function useVoicesTabState({ speakerProfiles, engines }: { speakerProfile
         newVoiceName, setNewVoiceName,
         newVoiceEngine, setNewVoiceEngine,
         newVoiceSamples, setNewVoiceSamples,
+        newVoiceVoiceId, setNewVoiceVoiceId,
+        newVariantVoiceId, setNewVariantVoiceId,
         addVariantSpeaker, setAddVariantSpeaker,
         newVariantNameModal, setNewVariantNameModal,
         newVariantEngine, setNewVariantEngine,

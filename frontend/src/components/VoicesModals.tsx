@@ -24,6 +24,8 @@ interface VoicesModalsProps {
     handleCreateVoice: () => void;
     newVoiceSamples?: File[];
     setNewVoiceSamples?: (files: File[]) => void;
+    newVoiceVoiceId?: string;
+    setNewVoiceVoiceId?: (id: string) => void;
 
     // Rename Modal
     isRenameModalOpen: boolean;
@@ -42,6 +44,8 @@ interface VoicesModalsProps {
     setNewVariantNameModal: (name: string) => void;
     newVariantEngine: VoiceEngine;
     setNewVariantEngine: (engine: VoiceEngine) => void;
+    newVariantVoiceId?: string;
+    setNewVariantVoiceId?: (id: string) => void;
     isAddingVariantModal: boolean;
     handleAddVariant: () => void;
 
@@ -81,12 +85,14 @@ export const VoicesModals: React.FC<VoicesModalsProps> = (props) => {
                 value={props.newVoiceName}
                 onChange={props.setNewVoiceName}
                 engine={props.newVoiceEngine}
-                onEngineChange={props.setNewVoiceEngine}
+                onEngineChange={(e) => { props.setNewVoiceEngine(e); props.setNewVoiceVoiceId?.(''); }}
                 engines={props.engines}
                 onSubmit={props.handleCreateVoice}
                 isCreating={props.isCreatingVoice}
                 sampleFiles={props.newVoiceSamples}
                 onSampleFilesChange={props.setNewVoiceSamples}
+                voiceId={props.newVoiceVoiceId}
+                onVoiceIdChange={props.setNewVoiceVoiceId}
             />
 
             <RenameVoiceModal
@@ -106,9 +112,11 @@ export const VoicesModals: React.FC<VoicesModalsProps> = (props) => {
                 value={props.newVariantNameModal}
                 onChange={props.setNewVariantNameModal}
                 engine={props.newVariantEngine}
-                onEngineChange={props.setNewVariantEngine}
+                onEngineChange={(e) => { props.setNewVariantEngine(e); props.setNewVariantVoiceId?.(''); }}
                 engines={props.engines}
                 isAdding={props.isAddingVariantModal}
+                voiceId={props.newVariantVoiceId}
+                onVoiceIdChange={props.setNewVariantVoiceId}
                 onSubmit={props.handleAddVariant}
             />
 
