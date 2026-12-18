@@ -5,6 +5,10 @@ import { VoiceDropzone } from '@/components/forms/VoiceDropzone';
 import SearchableSelect from '@/components/forms/SearchableSelect';
 import type { TtsEngine, VoiceEngine } from '@/types';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { StockVoicePicker } from './StockVoicePicker';
+
+const hasStockVoices = (engines: TtsEngine[], engine: VoiceEngine): boolean =>
+    Boolean(engines.find(e => e.engine_id === engine)?.behavior?.features?.includes('stock_voices'));
 
 const engineSelectStyle: React.CSSProperties = {
     width: '100%',
@@ -30,12 +34,15 @@ interface NewVoiceModalProps {
     isCreating: boolean;
     sampleFiles?: File[];
     onSampleFilesChange?: (files: File[]) => void;
+    voiceId?: string;
+    onVoiceIdChange?: (id: string) => void;
 }
 
-export const NewVoiceModal: React.FC<NewVoiceModalProps> = ({ isOpen, onClose, value, onChange, engine, onEngineChange, engines = [], onSubmit, isCreating, sampleFiles = [], onSampleFilesChange }) => {
+export const NewVoiceModal: React.FC<NewVoiceModalProps> = ({ isOpen, onClose, value, onChange, engine, onEngineChange, engines = [], onSubmit, isCreating, sampleFiles = [], onSampleFilesChange, voiceId = '', onVoiceIdChange }) => {
     const dialogRef = useRef<HTMLDivElement>(null);
     useFocusTrap(dialogRef, isOpen);
     if (!isOpen) return null;
+    const stockVoices = hasStockVoices(engines, engine) && Boolean(onVoiceIdChange);
     return (
         <div className="voice-modal-overlay">
             <motion.div
@@ -82,7 +89,14 @@ export const NewVoiceModal: React.FC<NewVoiceModalProps> = ({ isOpen, onClose, v
                     </select>
                 </div>
 
-                {onSampleFilesChange && (
+                {stockVoices && onVoiceIdChange && (
+                    <div className="voice-modal-field-group">
+                        <label className="voice-modal-field-label">VOICE</label>
+                        <StockVoicePicker engineId={engine} value={voiceId} onChange={onVoiceIdChange} />
+                    </div>
+                )}
+
+                {!stockVoices && onSampleFilesChange && (
                     <div style={{ marginBottom: 'var(--space-5)' }}>
                         <VoiceDropzone
                             files={sampleFiles}
@@ -179,9 +193,11 @@ interface AddVariantModalProps {
     engines?: TtsEngine[];
     onSubmit: () => void;
     isAdding: boolean;
+    voiceId?: string;
+    onVoiceIdChange?: (id: string) => void;
 }
 
-export const AddVariantModal: React.FC<AddVariantModalProps> = ({ isOpen, onClose, speakerName, value, onChange, engine, onEngineChange, engines = [], onSubmit, isAdding }) => {
+export const AddVariantModal: React.FC<AddVariantModalProps> = ({ isOpen, onClose, speakerName, value, onChange, engine, onEngineChange, engines = [], onSubmit, isAdding, voiceId = '', onVoiceIdChange }) => {
     const dialogRef = useRef<HTMLDivElement>(null);
     useFocusTrap(dialogRef, isOpen);
     if (!isOpen) return null;
@@ -230,6 +246,13 @@ export const AddVariantModal: React.FC<AddVariantModalProps> = ({ isOpen, onClos
                         )}
                     </select>
                 </div>
+
+                {hasStockVoices(engines, engine) && onVoiceIdChange && (
+                    <div className="voice-modal-field-group">
+                        <label className="voice-modal-field-label">VOICE</label>
+                        <StockVoicePicker engineId={engine} value={voiceId} onChange={onVoiceIdChange} />
+                    </div>
+                )}
 
                 <div className="voice-modal-button-row">
                     <button onClick={onClose} className="btn-ghost voice-modal-btn">Cancel</button>

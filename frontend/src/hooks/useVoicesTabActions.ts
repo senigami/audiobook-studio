@@ -9,6 +9,9 @@ interface UseVoicesTabActionsProps {
     allVoices: any[];
 }
 
+export const engineHasStockVoices = (engines: TtsEngine[], engineId: string): boolean =>
+    Boolean(engines.find(e => e.engine_id === engineId)?.behavior?.features?.includes('stock_voices'));
+
 export function useVoicesTabActions({
     state,
     management,
@@ -22,6 +25,17 @@ export function useVoicesTabActions({
         formatError
     } = management;
 
+    const saveVoiceAssetId = async (profileName: string, voiceId: string) => {
+        try {
+            await fetch(`/api/speaker-profiles/${encodeURIComponent(profileName)}/voice-asset-id`, {
+                method: 'POST',
+                body: new URLSearchParams({ voice_id: voiceId })
+            });
+        } catch (err) {
+            console.error('Failed to save the chosen voice', err);
+        }
+    };
+
     const handleCreateVoice = async () => {
         state.setIsCreatingVoice(true);
         const nameToUse = state.newVoiceName.trim();
@@ -32,10 +46,13 @@ export function useVoicesTabActions({
             });
             if (resp.ok) {
                 const firstReadyEngine = engines.find(e => e.enabled && e.status === 'ready')?.engine_id || engines?.[0]?.engine_id || '';
-                if (state.newVoiceEngine !== firstReadyEngine) {
-                    await handleUpdateEngine(nameToUse, state.newVoiceEngine);
-                }
+                await handleUpdateEngine(nameToUse, state.newVoiceEngine);
                 const data = await resp.json();
+
+                const stockVoiceId = (state.newVoiceVoiceId ?? '').trim();
+                if (stockVoiceId && engineHasStockVoices(engines, state.newVoiceEngine)) {
+                    await saveVoiceAssetId(nameToUse, stockVoiceId);
+                }
 
                 // Upload any samples provided at creation time.
                 const samplesToUpload: File[] = state.newVoiceSamples ?? [];
@@ -56,7 +73,8 @@ export function useVoicesTabActions({
                 state.setNewVoiceName('');
                 state.setNewVoiceEngine(firstReadyEngine);
                 state.setNewVoiceSamples([]);
-                await fetchSpeakers();
+                state.setNewVoiceVoiceId?.('');
+                await Promise.all([Promise.resolve(onRefresh()), fetchSpeakers()]);
                 if (data.id) state.setExpandedVoiceId(data.id);
             }
         } finally {
@@ -124,6 +142,12 @@ export function useVoicesTabActions({
                 body: formData
             });
             if (resp.ok) {
+                const created = await resp.json().catch(() => null);
+                const stockVoiceId = (state.newVariantVoiceId ?? '').trim();
+                if (stockVoiceId && created?.name && engineHasStockVoices(engines, state.newVariantEngine)) {
+                    await saveVoiceAssetId(created.name, stockVoiceId);
+                }
+                state.setNewVariantVoiceId?.('');
                 state.setIsAddVariantModalOpen(false);
                 state.setAddVariantSpeaker(null);
                 state.setNewVariantNameModal('');

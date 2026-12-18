@@ -77,6 +77,14 @@ vi.mock('framer-motion', async (importOriginal) => {
     };
 });
 
+vi.mock('@/pages/Voices/components/StockVoicePicker', () => ({
+    StockVoicePicker: ({ engineId, value, onChange }: any) => (
+        <div data-testid="stock-voice-picker" data-engine={engineId} data-value={value}>
+            <button onClick={() => onChange('picked-voice')}>pick</button>
+        </div>
+    ),
+}));
+
 import { VariantEditor } from '@/pages/Voices/components/VariantEditor';
 import { useVariantActions } from '@/hooks/useVariantActions';
 import { useReducedMotion } from 'framer-motion';
@@ -378,6 +386,33 @@ describe('VariantEditor', () => {
             );
             const calls = (fetch as any).mock.calls.map((c: any[]) => String(c[0]));
             expect(calls.some((u: string) => u.endsWith('/rename') || u.endsWith('/variant-name'))).toBe(false);
+        });
+    });
+
+    describe('stock voice engine', () => {
+        const stockEngine = { engine_id: 'elevenlabs', display_name: 'ElevenLabs', enabled: true, status: 'ready', cloud: true, behavior: { features: ['stock_voices'] } } as any;
+        const stockProfile = { ...softProfile, engine: 'elevenlabs' } as SpeakerProfile;
+
+        beforeEach(() => {
+            vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
+        });
+
+        it('shows the picker without opening Script and hides the Samples/Build stepper', () => {
+            render(<VariantEditor {...baseProps} profile={stockProfile} engines={[stockEngine]} showControlsInline />);
+            expect(screen.getByTestId('stock-voice-picker')).toHaveAttribute('data-engine', 'elevenlabs');
+            expect(screen.queryByText(/^Samples$|Reference Samples/)).not.toBeInTheDocument();
+            expect(screen.queryByText(/^Build$/)).not.toBeInTheDocument();
+        });
+
+        it('saves the picked voice through voice-asset-id then refreshes', async () => {
+            const onRefresh = vi.fn();
+            render(<VariantEditor {...baseProps} onRefresh={onRefresh} profile={stockProfile} engines={[stockEngine]} showControlsInline />);
+            fireEvent.click(screen.getByText('pick'));
+            fireEvent.click(screen.getByRole('button', { name: 'Save voice' }));
+            const [url, init] = vi.mocked(fetch).mock.calls.find(([u]) => String(u).endsWith('/voice-asset-id')) as [string, any];
+            expect(url).toBe(`/api/speaker-profiles/${encodeURIComponent(stockProfile.name)}/voice-asset-id`);
+            expect(String(init.body)).toBe('voice_id=picked-voice');
+            await vi.waitFor(() => expect(onRefresh).toHaveBeenCalled());
         });
     });
 });

@@ -77,6 +77,7 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = ({
                         onChange={(e) => onEngineChange(e.target.value as VoiceEngine)}
                         className="script-editor-select"
                     >
+                        {!engine && <option value="">Choose an engine…</option>}
                         {engine && !engines.some(e => e.engine_id === engine) && (
                             <option value={engine}>{engine} (not installed)</option>
                         )}

@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-18
+
+### Creating an ElevenLabs voice
+
+- **New voices appear right away:** a voice you create now shows in the list without a page refresh, and always keeps the engine you picked.
+- **Pick the ElevenLabs voice when you create it:** for an engine with a voice list, New Voice and Add Variant show the voice picker in place of sample upload. A variant of that engine shows the picker directly, with no Samples or Build steps.
+- **Empty engine is clear:** a profile with no engine shows "Choose an engine" in the Script panel instead of silently showing the first engine.
+
 ## [Changed] - 2026-12-17
 
 ### Voxtral and ElevenLabs install from the Engines page
