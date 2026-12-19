@@ -199,6 +199,7 @@ class TestRoutes:
                 json={"git_url": "https://github.com/senigami/studio-tts-fixture.git"},
             )
         assert response.status_code == 200
+        assert response.json()["official"] is True
         bridge.preview_github_plugin.assert_called_once_with(
             "https://github.com/senigami/studio-tts-fixture.git", commit=SHA
         )
@@ -209,5 +210,6 @@ class TestRoutes:
         with patch.object(registry, "REGISTRY_PATH", FIXTURE), patch(
             "app.api.routers.engines_plugins.create_voice_bridge", return_value=bridge
         ):
-            client.post("/api/engines/preview_github", json={"git_url": "https://github.com/someone/else.git"})
+            response = client.post("/api/engines/preview_github", json={"git_url": "https://github.com/someone/else.git"})
+        assert response.json()["official"] is False
         bridge.preview_github_plugin.assert_called_once_with("https://github.com/someone/else.git")

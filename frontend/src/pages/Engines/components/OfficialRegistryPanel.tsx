@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Upload, Download, Github, Book, Globe, Shield, Tag, Cpu, Loader2, Plus } from 'lucide-react';
+import { Upload, Download, Github, Book, Globe, Shield, Tag, Cpu, Loader2, Plus, Check } from 'lucide-react';
 import { api } from '@/api';
 
 interface RegistryPlugin {
@@ -20,9 +20,11 @@ interface RegistryPlugin {
 interface OfficialRegistryPanelProps {
   onInstallGithubUrl: (url: string) => void;
   importing: boolean;
+  /** Registry ids (tts_<engine_id>) of engines already installed. */
+  installedIds?: string[];
 }
 
-export const OfficialRegistryPanel: React.FC<OfficialRegistryPanelProps> = ({ onInstallGithubUrl, importing }) => {
+export const OfficialRegistryPanel: React.FC<OfficialRegistryPanelProps> = ({ onInstallGithubUrl, importing, installedIds = [] }) => {
   const [plugins, setPlugins] = useState<RegistryPlugin[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -126,6 +128,14 @@ export const OfficialRegistryPanel: React.FC<OfficialRegistryPanelProps> = ({ on
                   </div>
                   <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{plugin.summary}</p>
                 </div>
+                {installedIds.includes(plugin.id) ? (
+                  <span
+                    data-testid={`registry-installed-${plugin.id}`}
+                    style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--success-text)', padding: 'var(--space-2) var(--space-3)' }}
+                  >
+                    <Check size={14} aria-hidden="true" /> Installed
+                  </span>
+                ) : (
                 <button
                   type="button"
                   className="btn-glass"
@@ -137,6 +147,7 @@ export const OfficialRegistryPanel: React.FC<OfficialRegistryPanelProps> = ({ on
                   <Download size={14} />
                   Install
                 </button>
+                )}
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', marginTop: 'var(--space-1)' }}>
