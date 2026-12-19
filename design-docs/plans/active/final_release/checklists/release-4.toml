@@ -20,7 +20,7 @@ done_when = "confirmed open with file:line, or recorded as fixed with the commit
 
 [[group.item]]
 id = "s189"
-text = "Re-check #189 items 0.2 to 6.3 including the plugin template check, doc 05a sections 1 to 3, AR2-1 to AR2-8, the S6 allowlist"
+text = "Re-check #189 items 0.2 to 6.3 including the plugin template check and doc 05a sections 1 to 3 (AR2-1 to AR2-8 moved post-2.0 to #436 and the S6 allowlist is struck, owner rulings 2026-12-19)"
 done_when = "confirmed open with file:line, or recorded as fixed with the commit"
 
 [[group.item]]

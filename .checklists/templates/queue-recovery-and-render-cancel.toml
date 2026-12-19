@@ -1,0 +1,37 @@
+classifier = "queue-recovery-and-render-cancel"
+title = "Queue recovery naming, server-side render cancel and cancelled-chapter progress"
+
+[[item]]
+id = "server-cancel-design-noted"
+text = "#393 The server-side cancel design (per-attempt id on the wire, or markers keyed by task id and attempt) is written into plugin-contract.md with a version bump"
+done_when = "#393 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 393 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "timed-out-render-cancelled-on-server"
+text = "#393 A test shows timeout, cancel, then a retry with the same task id that runs once and is not aborted by the old marker"
+done_when = "#393 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 393 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "recovered-fanout-uses-live-naming"
+text = "#396 Recovery and live enqueue name the chapter WAV through one helper, and a test shows a recovered and a live render produce the same file name"
+done_when = "#396 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 396 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "cancelled-chapter-shows-finished-segments"
+text = "#388 After a cancel the chapter orb shows the finished segments' progress (owner check)"
+done_when = "#388 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 388 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "non-bake-resume-skips-done-segments"
+text = "#388 A non-bake resume never re-queues finished segments, proven by a test that fails if the generation_shared skip check is bake-only"
+done_when = "#388 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 388 --json state -q .state | grep -qx CLOSED"

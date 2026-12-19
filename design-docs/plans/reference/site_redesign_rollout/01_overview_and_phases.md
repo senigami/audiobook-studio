@@ -1,7 +1,7 @@
 # Overview & Phase Map
 
 *Read after `00_execution_contract.md`. This subsumes the earlier phasing in
-`design-docs/plans/site_experience_north_star.md` §11 and `design-docs/plans/site_shell_phase_a_plan.md` — those remain
+`design-docs/plans/reference/site_experience_north_star.md` §11, which remains
 as design rationale; THIS folder is the execution truth for the conversion.*
 
 ## What we're building (one paragraph)

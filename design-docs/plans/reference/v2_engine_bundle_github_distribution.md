@@ -4,6 +4,10 @@
 > The release path changed from open GitHub topic-search discovery to an owner-controlled
 > official registry plus paste-a-GitHub-repo-URL install. The technical decisions in this doc
 > remain broadly valid, but plan 05 is the authoritative distribution spec.
+>
+> **Contradicts OD-0047:** anything here about auto-installing XTTS from its own repo is dead. XTTS and
+> mixed stay bundled; only cloud engines (Voxtral, ElevenLabs and later ones) install from their own
+> `senigami/studio-tts-*` repos.
 > Do not implement from this doc. Kept for historical reference only.
 
 

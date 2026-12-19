@@ -1,4 +1,8 @@
 # Plan 06 — Code Organization & Dead-Code Cleanup
+> **Status (2026-12-19):** mostly done. Wave 2 G landed as #374 and the 2026-12-09 audit replaced
+> this list, so the unticked boxes below are stale, not open work. The residue that is still open is
+> tracked in #325 (the #300 line) and #194; 4.6 and 4.7 are obsolete (both files are under 500 lines).
+
 Phase 12 final polish. Execute items in the order shown: safe deletions first, then moves, then refactors. Each step lists exact paths, the action, and an acceptance criterion.
 
 > **Policy — Studio 2.0 is NOT in production.** Legacy v1 code is **deleted**, not documented-and-retained. The ONLY v1 surface that survives is the v1→v2 **data migration path**: `app/db/legacy_migration.py` and the legacy import flows that call it (`app/db/migration.py`, `app/api/routers/migration.py:api_import_legacy_migration`). Every item below that previously read "remove or document why retained" is a **removal with a verification step**. Do not add `# TODO retain` comments as an escape hatch.

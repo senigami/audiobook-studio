@@ -1,6 +1,6 @@
 # Task 002 — Parent/child segment scheduling
 
-**Workstream:** W-PAR  ·  **Depends on:** 001  ·  **Blocks:** 003, 005, 006  ·  **Status:** Not started
+**Workstream:** W-PAR  ·  **Depends on:** 001  ·  **Blocks:** 003, 005, 006  ·  **Status:** Done (shipped; README, status.json and #197)
 
 > Read [`../01-map.md`](../01-map.md) (Parts **C**, **F** connections; invariants **INV-4**, **INV-5**)
 > and [`../00-overview.md`](../00-overview.md) before starting. Task 001 (semaphores) MUST be merged

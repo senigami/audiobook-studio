@@ -1,6 +1,9 @@
 # Plan — rename/relocate the `app/jobs` package (BE-6)
 
-**Status:** DRAFT — awaiting plan review. No code changes made producing this plan.
+**Status (2026-12-19):** post-2.0 by owner ruling. The module list below is stale
+(`worker_metrics` and `handlers.audiobook` are gone; `app/jobs/handlers/` holds only
+`bridge_helpers.py`): pick the destination package and re-map before any stage. Build checklist
+`jobs-move-and-large-file-splits`. Earlier status: DRAFT.
 **Feeds from:** a blast-radius reference (BR-1, 2026-07-18) — that reference already contains a
 complete staged move plan; this document formalizes it as an executable task breakdown. See BR-1
 for the full importer classification (A/B/C/D/E) and per-hazard code citations; not fully repeated

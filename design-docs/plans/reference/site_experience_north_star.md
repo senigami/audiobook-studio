@@ -1,6 +1,6 @@
 # Audiobook Studio — Site Experience North Star (Proposal)
 
-*Author: Claude, 2026-06-11. Status: PROPOSAL — for discussion, nothing here is committed work.*
+*Author: Claude, 2026-06-11. Status: current product reference (2026-12-19). Phases A to C shipped through the site redesign rollout; Phase D and the gap issues #422 to #431 are open. Where `design-docs/workflows/chapter-editor-modes.md` (Cast, Listen, Revise, Write) differs, the modes doc wins.*
 *Companion mockups: the design spec sheet at `/demo/#/styleguide` (U15/U16/U8/U1 cards). Appendix A is the factual map of today's site; Appendix B is the inventory of recorded future goals. Both were compiled fresh from the repo on this date.*
 
 ---
@@ -173,7 +173,7 @@ Decisions: **Q1 left rail** · **Q2 five stages** · **Q3 one ScriptView, two ro
 - **Owner review round 4 (2026-06-12) — space + ownership decisions (binding, mocked in v3.2):**
   - **No book header strip** — it taxed every stage's working space. Book metadata's canonical editor (cover change, title, author, narrator, series, runtime/created info) lives in **Publish** ("Book info"); **Manuscript** gets a collapsed "Book details ▸" disclosure with an "Edit in Publish →" link.
   - **Default narrator = pinned first row of Casting** ("Narrator (default)" — fallback for any unassigned line). The default-narrator concept appears nowhere else.
-  - **Text editing happens ONLY in Studio book view** (edits re-analyze affected sections, keep/invalidate logic). Manuscript's preview is read-only.
+  - ~~**Text editing happens ONLY in Studio book view** (edits re-analyze affected sections, keep/invalidate logic). Manuscript's preview is read-only.~~ *Superseded by round 5b (Manuscript owns the text) and by Write mode in `design-docs/workflows/chapter-editor-modes.md` (owner ruling 2026-12-19).*
   - **Review annotations attach to SECTIONS (§N), not timestamps** — re-renders change audio timing, so timestamps would drift; section ids are stable. Annotations kept (owner: useful), with re-render-section remaining the primary gesture.
   - **The rail owns chapter navigation** (overriding the round-3 hold): full chapter list with status orbs + render bars + the ⋯ action menu nests under the Studio stage link; Studio's in-page chapter rail is REMOVED and the prose column takes the width. Hidden when the rail is collapsed. Owner confirmed round 5: chapters flooding the rail while on Studio is acceptable and better than the old dropdown selector — it's a quick-link list shown only when Studio is active.
 - **Owner review round 5 (2026-06-12) — mocked in v3.3:**

@@ -2,6 +2,10 @@
 
 *From the 2026-06-11 prep audit (full violation inventory with file:line in the audit transcript; re-grep before cutting — lines drift). Binds to doc 02 (contract), doc 03 (template), design-docs/specs/plugin-contract.md (1.2.0). 120+ `app.*` violation lines across 8 studio-handler files; zero of doc 02's 13 `StudioPluginContext` service groups implemented yet. `check_output` ALREADY exists in base.py — doc 02's "does not exist yet" note is stale; update the doc, not the code.*
 
+> **2026-12-19 corrections:** the SDK package is the repo-root `studio_plugin_sdk/`, not
+> `app/studio_plugin_sdk/` (S1). S6's `BUILTIN_PLUGINS` allowlist half is struck by owner ruling;
+> the per-manifest `built_in` key shipped instead. XTTS stays bundled (OD-0047).
+
 ## Slices (each independently landable, one commit each)
 
 - **S1 — SDK infrastructure**: `app/studio_plugin_sdk/` package — `__init__` re-exports (StudioTTSEngine, StudioPluginContext, JobSpec, JobResult, TTSRequest/TTSResult/TimingEvent/VerificationResult/VoiceProcessingHooks/SynthesisPlan, `__version__="1.0"`); `context.py` implements ALL 13 doc-02 §3.3 service groups as thin wrappers over existing app modules, plus `run_voice_job` and `resolve_voice_preview_inputs` (mentioned in doc 02 text but missing from its tables — add them to the doc); `errors.py` StudioException hierarchy (BridgeError, ValidationError) — DECIDED 2026-06-11: hierarchy yes. plugin_loader registers `studio_plugin_sdk` in sys.modules and `_validate_manifest` gains the four version fields (contract/sdk/settings_schema/event_envelope, all "1.0"). Acceptance: importable in both processes; missing version field → PluginLoadError.

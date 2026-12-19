@@ -1,7 +1,7 @@
 # Proposal — Book vs. Chapter workflow IA (two-level)
 
 ```
-status: DRAFT — propose-before-mock. For quick iteration. No code, no mock until this is agreed.
+status: SUPERSEDED (2026-12-19) by book_view_ia_proposal.md and design-docs/workflows/chapter-editor-modes.md. Kept as history only.
 date: 2026-06-16
 problem owner: Steven
 relates to: design-docs/plans/ethereal-booping-frost.md (rail/library), audio-player.md (PlayerBar transport),

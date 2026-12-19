@@ -82,6 +82,6 @@ record and the engine's plugin manifest.
 
 | Existing plan | Relationship |
 |---|---|
-| `sub_sentence_speaker_assignment.md` | Spans ARE the sub-sentence model. This plan adds the performance layer on top. Ship together. |
+| `sub_sentence_speaker_assignment.md` | Spans ARE the sub-sentence model. This plan adds the performance layer on top. No shared migration (execution task 000). |
 | `book_view_redesign/` (WL1 bugs B1–B4) | B1 (voice-change invalidates audio) and B2 (409 adjacent paints) are prerequisites — span-level assignments amplify these bugs if not fixed first. |
 | `quiet_studio_migration/` | UI for Voices mode (paint gestures) is the editor surface for span assignment — that work is downstream of this data model. |

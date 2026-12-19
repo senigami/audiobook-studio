@@ -1,6 +1,10 @@
 # Plan — harden the cap-resolution / admission clamp chain
 
-**Status:** DRAFT — awaiting plan review. No code changes made producing this plan.
+**Status (2026-12-19):** F3 and F4 fixed (#199, #395). F1, F5 and the #286 admission clamp remain,
+tracked in #387 and #286 inside the release-cd run. Owner rulings 2026-12-19: F5 approved as written
+(an explicitly cleared cap map beats the env var); the #286 trade is approved (the clamp reads the
+saved cap against the hard limit at admission, new admissions only); the per-chapter cap stays in
+FUTURE_WORK. F2 (the stale lesson) is corrected in the lessons database. Earlier status: DRAFT.
 **Feeds from:** an adversarial review (AD-2, 2026-07-18) — 5 findings (F1-F5) plus F6 (sound
 axes, not touched here).
 
@@ -94,18 +98,14 @@ actually take effect (manifest ceiling or global backstop) — reuses the `effec
 already computed. This directly closes the existing FUTURE_WORK "Settings UI silent-clamp warning"
 item — do not duplicate a separate backlog entry once this lands.
 
-### Task 5 — F2: correct the stale always-on lesson (near-zero code risk, pure doc fix)
+### Task 5 (F2): correct the stale always-on lesson
 
-A recorded lesson describes the admission gate as still defaulting OFF; the code has
-defaulted ON since `7c3d5b9d` (2026-07-06). See the dedicated SD-1 finding/plan for the exact
-correction text — **do not duplicate this fix in two places; this task just confirms SD-1's
-correction has landed before this plan is considered closed.**
+Done 2026-12-19: lesson L-0151 now says the admission gate defaults ON since `7c3d5b9d`.
 
 ## Sequencing
 
 Task 1 (F3) first — it's the only one with a live correctness/availability impact (a real, if
-narrow-trigger, deadlock). Tasks 2-4 are independent of each other and of Task 1; Task 5 is a
-dependency check on the separate SD-1 plan, not new work.
+narrow-trigger, deadlock). Tasks 2-4 are independent of each other and of Task 1.
 
 ## Tests required across all tasks (per testing-standards.md R1)
 

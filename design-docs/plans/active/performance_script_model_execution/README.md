@@ -1,5 +1,14 @@
 # Performance Script Model — Execution Plan
 
+> **Status (2026-12-19, owner rulings):** tasks 000 to 004 are done. The AI extraction pipeline
+> (Workload 4, tasks 005 to 009) and the review-state UI (task 012) stay on hold and move post-2.0
+> with AI casting (#429), which is scoped as a high-level proposal in
+> `design-docs/plans/proposals/ai_studio_agent/`. Any later build keeps two done lines from this
+> plan: a consent gate that names the cloud provider before any manuscript text is sent, and one
+> measured cost and reliability run on a real chapter before a book-wide run is offered. The export
+> layer (Workload 5, tasks 010 and 011) is merged into #432 (post-2.0), checklist
+> `performance-cue-export`.
+
 **What this is:** an execution plan for W-PERF (per-span performance metadata / rich character
 profiles / casting export), built from the existing proposal docs at
 `design-docs/plans/proposals/performance_script_model/`. That proposal was marked "not scheduled"

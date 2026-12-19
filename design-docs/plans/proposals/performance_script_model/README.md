@@ -1,6 +1,8 @@
 # Performance Script Model — Plan
 
-**Status:** DESIGN DRAFT — not yet scheduled for implementation
+**Status (2026-12-19):** design record, partly built. The canonical format shipped as
+`design-docs/specs/performance-script-format.md` (execution tasks 000 to 004 done). AI extraction
+is post-2.0 (#429, `proposals/ai_studio_agent/`); engine export is #432 (post-2.0).
 
 **Related research:**
 `design-docs/plans/proposals/research_character_brief_extraction_and_persona_casting.md`
@@ -21,7 +23,7 @@ A plan for extending the Studio data model to support:
 
 | Dependency | What it means |
 |---|---|
-| [[sub_sentence_speaker_assignment]] | The "span" model described here IS the sub-sentence plan. These docs add performance metadata and AI seeding on top of the same data shape. Both must ship together or the DB migrates twice. |
+| [[sub_sentence_speaker_assignment]] | The "span" model described here IS the sub-sentence plan. These docs add performance metadata and AI seeding on top of the same data shape. (The old claim that both must ship together was false: execution task 000 found no shared migration.) |
 | [[book_view_redesign]] WL1 bugs (B1–B4) | Speaker assignment must be correct before AI-suggested assignments are useful. The extraction pipeline seeds suggestions; humans confirm them. |
 | Engine plugin manifest `behavior` | Export targets (§04) depend on what each engine declares it supports — the exporter reads the manifest, not a hardcoded engine list. |
 

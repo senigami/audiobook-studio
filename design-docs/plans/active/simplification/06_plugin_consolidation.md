@@ -1,5 +1,10 @@
 # Phase 5 — Plugin consolidation (lift duplication into the SDK)
 
+> **Status (2026-12-19):** not started, and needs re-scoping after OD-0047: Voxtral now lives in its
+> own repo and XTTS and mixed stay bundled, so items the extracted repos own are struck before any
+> build. The SDK is the repo-root `studio_plugin_sdk/`. Tracked as its own issue in the release-ship
+> simplification remainder.
+
 > Map: [00_overview.md](00_overview.md). The three TTS plugins (`tts_xtts`, `tts_voxtral`,
 > `tts_mixed`) copy-paste a lot of structural boilerplate that belongs in the shared SDK
 > (`app/studio_plugin_sdk/`, `app/engines/voice/base.py`). Lifting it shrinks every plugin and makes

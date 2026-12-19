@@ -63,7 +63,7 @@ not on COMPLETED_WORK's word.)
 - **HuggingFace voice browse/upload** — code + endpoints landed, but **untested end-to-end; needs
   owner sign-off**. The premature CL entry (written earlier 07-18) was reverted. Keep the plan.
 - **AI casting + voice-metadata UI** — **marked future in the app; placeholder UI**, not shipped.
-  Belongs in Future Work, not Completed. CL entry stays unwritten. The `Voices` wiki page (line ~132)
+  Belongs in Future Work, not Completed (owner ruling 2026-12-19: post-2.0, #429). CL entry stays unwritten. The `Voices` wiki page (line ~132)
   describes a "voice suggestion panel" as if live — **⚠ verify/soften that wording** (it may
   overclaim a placeholder). Keep the plan.
 - **Recording-cue / persona expansion** — mad-lib composer + 103-archetype library code landed, but

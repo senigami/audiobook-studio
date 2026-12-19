@@ -1,0 +1,51 @@
+classifier = "snap-parity-and-span-save-tests"
+title = "UTF-16 snap parity and span-save regression tests (post-2.0)"
+
+[[item]]
+id = "shared-snap-golden-fixture"
+text = "#433 One JSON golden fixture of (text, offset, boundary) is read by both pytest and vitest and includes U+FEFF, U+0085, U+001C and an astral character"
+done_when = "#433 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 433 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "selection-posts-code-point-offset"
+text = "#433 A selection after an emoji or CJK extension character posts the code-point offset and snaps to the selected word (revert-checked)"
+done_when = "#433 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 433 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "sanitized-selection-maps-to-raw"
+text = "#433 With sanitized text shown, a selection maps to the raw offset or range selection is disabled"
+done_when = "#433 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 433 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "snap-comments-word-level-only"
+text = "#433 Both snap twins claim word-level integrity only and operations.py no longer says disagreement can only over-expand"
+done_when = "#433 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 433 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "span-survives-unrelated-save-api-test"
+text = "#434 An API-route test assigns a sub-sentence speaker, saves unrelated text, reloads, and finds the assignment and audio intact (revert-checked)"
+done_when = "#434 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 434 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "save-warns-when-assignments-lost"
+text = "#434 A save that destroyed real assignments shows a warning built from lost_assignments_count"
+done_when = "#434 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 434 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "epic-191-closed"
+text = "#191 The epic is closed once #433, #434 and #424 are done"
+done_when = "#191 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 191 --json state -q .state | grep -qx CLOSED"
