@@ -1,0 +1,19 @@
+{
+  "registry_version": "1.0",
+  "plugins": [
+    {
+      "id": "tts_fixture",
+      "name": "Fixture Engine",
+      "summary": "A registry entry used only by the registry tests.",
+      "trust_level": "official",
+      "repo_url": "https://github.com/senigami/studio-tts-fixture.git",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "version": "1.2.3",
+      "homepage": "https://github.com/senigami/studio-tts-fixture",
+      "icon": "assets/logo.png",
+      "tags": ["cloud"],
+      "min_studio": "2.0.0",
+      "requirements": ["API key"]
+    }
+  ]
+}
