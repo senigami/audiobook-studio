@@ -1,0 +1,116 @@
+classifier = "design-review"
+title = "Design review: Apple-style principles for any visual change"
+
+[[item]]
+id = "ask-what-apple-would-do"
+text = "Name the platform pattern Apple uses for this job (sidebar and inspector, toolbar segmented control, inset grouped list, sheet, popover) and why it fits"
+done_when = "the evidence names the pattern, the Apple app that uses it, and why it fits this screen"
+proof = "attest"
+
+[[item]]
+id = "one-job-one-primary-action"
+text = "State the screen's one job and its single primary action"
+done_when = "the evidence names the job in one sentence and the one primary button; every other action is secondary or in a menu"
+proof = "attest"
+
+[[item]]
+id = "flow-walks-the-user"
+text = "Write the user's path step by step; every step makes the next one obvious, with no dead ends"
+done_when = "the evidence lists each step of the flow and what tells the user what to do next at that step"
+proof = "attest"
+
+[[item]]
+id = "hierarchy-by-type-and-space"
+text = "Build hierarchy with type size, weight and spacing, not boxes and borders"
+done_when = "no more than three text levels; headings, body and secondary text each map to a design-system type token"
+proof = "attest"
+
+[[item]]
+id = "color-carries-meaning"
+text = "Use color only to carry meaning (status, identity, selection), from semantic tokens"
+done_when = "every color used is a semantic token with a stated meaning; status uses tinted capsules; no hex or rgb literals in product files"
+proof = "attest"
+
+[[item]]
+id = "text-readable-on-every-surface"
+text = "Check every text and background pairing for contrast"
+done_when = "body text meets 4.5:1 and large text and icons 3:1 on every surface it sits on, in light and dark; secondary text uses the secondary token, never opacity"
+proof = "attest"
+
+[[item]]
+id = "surfaces-cards-and-lists"
+text = "Use page, card and inset layers from the tokens: cards for bounded objects, inset rows for lists"
+done_when = "lists are inset rows with title and subtitle, trailing status and chevron; no card inside a card; no redundant columns"
+proof = "attest"
+
+[[item]]
+id = "spacing-rhythm-and-alignment"
+text = "Keep one spacing scale and alignment grid, with a comfortable reading measure"
+done_when = "spacing uses the token scale, edges align, and long text stays within about 60 to 75 characters a line"
+proof = "attest"
+
+[[item]]
+id = "chrome-steps-back"
+text = "Remove chrome that does not earn its place; disclose the rest progressively"
+done_when = "the evidence lists what was removed or moved into menus, and nothing on screen repeats information shown elsewhere"
+proof = "attest"
+
+[[item]]
+id = "every-state-designed"
+text = "Design the empty, loading, error, success, disabled, long-text and many-items states"
+done_when = "each state has a mockup or a written treatment"
+proof = "attest"
+
+[[item]]
+id = "feedback-and-undo"
+text = "Give instant feedback for every action and prefer undo over confirm dialogs"
+done_when = "each action's feedback is named; destructive actions are undoable, and confirm dialogs remain only where undo is impossible"
+proof = "attest"
+
+[[item]]
+id = "light-and-dark"
+text = "Design and check both light and dark mode"
+done_when = "screenshots or mockups exist for both modes and both read correctly"
+proof = "attest"
+
+[[item]]
+id = "keyboard-and-accessibility"
+text = "Plan focus order, visible focus, shortcuts, labels and hit targets"
+done_when = "keyboard path written, every control labelled, targets at least 24px (44px touch), reduced motion respected"
+proof = "attest"
+
+[[item]]
+id = "copy-is-plain"
+text = "Write sentence case, verb-first buttons and plain words; errors say what to do next"
+done_when = "the evidence lists the button and heading copy and the error messages, checked against these rules"
+proof = "attest"
+
+[[item]]
+id = "consistent-with-design-system"
+text = "Reuse existing components and tokens from design-system.md before inventing new ones"
+done_when = "every new component or token is named with the reason an existing one would not do"
+proof = "attest"
+
+[[item]]
+id = "motion-with-purpose"
+text = "Animate only to show change or continuity, briefly"
+done_when = "each animation is named with what it explains; all respect reduced motion"
+proof = "attest"
+
+[[item]]
+id = "mockup-approved-by-owner"
+text = "Show the owner a visual mockup and get approval before building"
+done_when = "the owner's approval is quoted"
+proof = "quote"
+
+[[item]]
+id = "built-matches-mockup"
+text = "After building, compare light and dark screenshots of the real screen with the mockup"
+done_when = "differences are listed, and each is fixed or accepted by the owner"
+proof = "attest"
+
+[[item]]
+id = "walk-the-flow-live"
+text = "Click through the real flow in the running app and note anything confusing"
+done_when = "the evidence lists the path clicked and each confusing moment with its fix or ticket"
+proof = "attest"

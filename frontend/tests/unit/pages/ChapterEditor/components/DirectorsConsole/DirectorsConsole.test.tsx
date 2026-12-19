@@ -1,12 +1,23 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import type React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { DirectorsConsole } from '@/pages/ChapterEditor/components/DirectorsConsole';
 import { useDirtyGuard } from '@/pages/ChapterEditor/components/DirectorsConsole/DirtyGuardContext';
+import {
+  InspectorContent,
+  useModeExit,
+  useWorkspaceActions,
+  useWorkspaceStatus,
+  useWorkspaceView,
+} from '@/pages/ChapterEditor/components/DirectorsConsole/WorkspaceContext';
+import { useBookDataContext } from '@/pages/Book/BookDataContext';
+import { isRailCollapsed, setRailCollapsed } from '@/utils/railState';
+import type { Job } from '@/types';
 
-// ConfirmModal uses AnimatePresence — mock it with a synchronous stub so the
-// dirty-exit guard tests below aren't flaky waiting on an exit animation.
-// Same pattern as tests/unit/pages/Book/ChapterTable.test.tsx.
+// ConfirmModal animates its exit; a synchronous stub keeps the guard tests
+// deterministic.
 vi.mock('@/components/overlays/ConfirmModal', () => ({
   ConfirmModal: ({ isOpen, title, message, onConfirm, onCancel, confirmText, cancelText = 'Cancel' }: any) => {
     if (!isOpen) return null;
@@ -21,125 +32,304 @@ vi.mock('@/components/overlays/ConfirmModal', () => ({
   },
 }));
 
-// CastTool's body is now a real (zero-prop) port of StudioStage.tsx that
-// resolves chapter/book context via useSearchParams()/useBookDataContext()
-// (see design-docs/plans/active/directors_console_activation/tasks/003-cast-tool.md).
-// DirectorsConsole itself is not wrapped in a Router/BookDataProvider here —
-// this suite is only about the tool-rail switching behavior, not Cast's
-// internals (covered by CastTool/CastTool.test.tsx), so stub Cast's body
-// out with a lightweight marker to keep this test isolated to the console.
-//
-// The mock body also exposes a "Make dirty" button wired to the real (not
-// mocked) DirtyGuardContext so the dirty-exit guard tests below can drive
-// it exactly the way a real tool body (WriteTool/ReviseTool) would.
+// The real Cast body pulls the whole studio data chain; this stand-in uses
+// the real workspace channels the way Cast does, so the shell is what is
+// under test.
+const castExit = vi.fn();
+const castExport = vi.fn();
+const castSaveNext = vi.fn();
+const castComplete = vi.fn();
+const castRender = vi.fn();
+
 function CastToolMockBody() {
   const { setDirty } = useDirtyGuard();
+  const view = useWorkspaceView();
+  useModeExit(castExit);
+  useWorkspaceStatus({ lines: 9, byNarrator: 1, saveState: 'saved' });
+  useWorkspaceActions({
+    onExport: castExport,
+    onSaveAndNext: castSaveNext,
+    onComplete: castComplete,
+    onRender: castRender,
+    renderLabel: 'Render chapter',
+  });
   return (
-    <div data-testid="cast-tool-mock">
-      Cast tool body (real, tested separately)
-      <button type="button" onClick={() => setDirty(true, 'Unsaved cast change')}>
-        Make dirty
-      </button>
+    <div data-testid="cast-tool-mock" data-view={view.viewMode} data-safe={String(view.showSafeText)} data-numbers={String(view.showNumbers)}>
+      Cast body
+      <button type="button" onClick={() => setDirty(true, 'Unsaved cast change')}>Make dirty</button>
+      <InspectorContent>
+        <div data-testid="cast-inspector">Cast list</div>
+      </InspectorContent>
     </div>
   );
 }
 
 vi.mock('@/pages/ChapterEditor/components/DirectorsConsole/CastTool', () => ({
-  CastTool: {
-    id: 'cast',
-    label: 'Cast',
-    icon: (props: any) => <svg data-testid="cast-icon-mock" {...props} />,
-    component: CastToolMockBody,
-    shortcut: 'V',
-    demoPlaceholder: false,
-  },
+  CastTool: { id: 'cast', label: 'Cast', icon: () => null, component: CastToolMockBody },
 }));
 
-describe('DirectorsConsole', () => {
-  it('switches the active tool body when a different rail icon is clicked', async () => {
-    const user = userEvent.setup();
-    render(<DirectorsConsole />);
+vi.mock('@/pages/ChapterEditor/components/DirectorsConsole/BoothTool', () => ({
+  BoothTool: { id: 'booth', label: 'Booth', icon: () => null, component: () => <div data-testid="booth-tool-mock">Booth body</div> },
+}));
 
-    // Cast/Booth/Revise are all real ports now (Tasks 003/004/005 —
-    // *Tool.test.tsx cover their internals), so use a still-stub demo
-    // placeholder slot as the "coming soon" fixture here instead.
-    await user.click(screen.getByRole('tab', { name: 'Casting Call' }));
+vi.mock('@/pages/ChapterEditor/components/DirectorsConsole/ReviseTool', () => ({
+  ReviseTool: { id: 'revise', label: 'Revise', icon: () => null, component: () => <div data-testid="revise-tool-mock">Revise body</div> },
+}));
 
-    const panel = screen.getByRole('tabpanel');
-    expect(panel).toHaveTextContent('Casting Call');
-    expect(panel).toHaveTextContent('Coming soon');
-    expect(screen.getByRole('tab', { name: 'Casting Call' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'Cast' })).toHaveAttribute('aria-selected', 'false');
+// Write is real (its Focus toggle is under test); its editor and data are stubbed.
+vi.mock('@/pages/Book/BookDataContext', () => ({ useBookDataContext: vi.fn() }));
+vi.mock('@/pages/Book/components/ChapterTextPanel', () => ({
+  ChapterTextPanel: (props: any) => <section aria-label="Chapter text" data-variant={props.variant} />,
+}));
+
+function renderConsole(props: Partial<React.ComponentProps<typeof DirectorsConsole>> = {}) {
+  return render(
+    <MemoryRouter initialEntries={['/book/b1/chapter/c1?chapter=c1']}>
+      <DirectorsConsole
+        leading={<span>Chapter nav</span>}
+        lexicon={<div data-testid="lexicon-stub">Lexicon entries</div>}
+        wordCount={412}
+        onOpenFullReader={props.onOpenFullReader ?? vi.fn()}
+        {...props}
+      />
+    </MemoryRouter>,
+  );
+}
+
+const modeTab = (name: string) => within(screen.getByTestId('mode-switch')).getByRole('tab', { name });
+
+async function openMenu(user: ReturnType<typeof userEvent.setup>, label: string) {
+  await user.click(screen.getByRole('button', { name: label }));
+  return screen.getByRole('menu', { name: label });
+}
+
+describe('DirectorsConsole workspace', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    vi.mocked(useBookDataContext).mockReturnValue({ chapters: [{ id: 'c1', title: 'One' }], reload: vi.fn() } as any);
   });
 
-  // Booth/Revise/Write are real ports that need Router + BookDataProvider
-  // context DirectorsConsole isn't wrapped in here (this suite is scoped to
-  // the rail-switching mechanism, not those tools' internals — see the
-  // comment on the CastTool mock above). The "Casting Call"/"Script
-  // Supervisor" placeholder slots are context-free stubs, so they're used
-  // as the switch-target tabs below instead.
-  describe('dirty-exit guard', () => {
-    it('switches tabs immediately with no confirm prompt when the active tool is not dirty', async () => {
+  it('shows one toolbar with the four modes, View, Play, More and the inspector toggle, and no tool rail', () => {
+    renderConsole();
+    const toolbar = screen.getByTestId('workspace-toolbar');
+    expect(within(toolbar).getByText('Chapter nav')).toBeInTheDocument();
+    expect(within(screen.getByTestId('mode-switch')).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Cast', 'Listen', 'Revise', 'Write']);
+    expect(within(toolbar).getByRole('button', { name: 'View options' })).toBeInTheDocument();
+    expect(within(toolbar).getByRole('button', { name: 'Play chapter' })).toBeDisabled();
+    expect(within(toolbar).getByRole('button', { name: 'More' })).toBeInTheDocument();
+    expect(screen.getByTestId('inspector-toggle')).toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: "Director's Console tools" })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Casting Call' })).not.toBeInTheDocument();
+  });
+
+  it('puts the active mode inspector content in the right-hand inspector and hides it with the toggle', async () => {
+    const user = userEvent.setup();
+    renderConsole();
+    const inspector = screen.getByTestId('inspector');
+    expect(within(inspector).getByTestId('cast-inspector')).toBeInTheDocument();
+    expect(inspector).toBeVisible();
+    await user.click(screen.getByTestId('inspector-toggle'));
+    expect(inspector).not.toBeVisible();
+    await user.click(screen.getByTestId('inspector-toggle'));
+    expect(inspector).toBeVisible();
+  });
+
+  it('shows words, lines, Narrator lines, save state and one Render chapter button in the status bar', async () => {
+    const user = userEvent.setup();
+    renderConsole();
+    const bar = screen.getByTestId('status-bar');
+    expect(bar).toHaveTextContent('412 words · 9 lines · 1 by Narrator');
+    expect(bar).toHaveTextContent('Saved');
+    expect(within(bar).getAllByRole('button')).toHaveLength(1);
+    await user.click(screen.getByTestId('render-chapter'));
+    expect(castRender).toHaveBeenCalledTimes(1);
+  });
+
+  describe('every old header and rail function is reachable from the toolbar menus', () => {
+    it('View menu switches Book and Screenplay and toggles safe text and section numbers', async () => {
       const user = userEvent.setup();
-      render(<DirectorsConsole />);
+      renderConsole();
+      let menu = await openMenu(user, 'View options');
+      expect(within(menu).getByRole('menuitemradio', { name: 'Book' })).toHaveAttribute('aria-checked', 'true');
+      expect(within(menu).getByRole('menuitemradio', { name: 'Stage' })).toHaveAttribute('aria-disabled', 'true');
+      await user.click(within(menu).getByRole('menuitemradio', { name: 'Screenplay' }));
+      expect(screen.getByTestId('cast-tool-mock')).toHaveAttribute('data-view', 'script');
 
-      await user.click(screen.getByRole('tab', { name: 'Casting Call' }));
-
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Casting Call' })).toHaveAttribute('aria-selected', 'true');
+      menu = await openMenu(user, 'View options');
+      await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Safe text' }));
+      menu = await openMenu(user, 'View options');
+      await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Section numbers' }));
+      expect(screen.getByTestId('cast-tool-mock')).toHaveAttribute('data-safe', 'true');
+      expect(screen.getByTestId('cast-tool-mock')).toHaveAttribute('data-numbers', 'true');
     });
 
-    it('shows a confirm dialog when switching tabs while the active tool reports dirty state', async () => {
+    it('More menu offers export, save and next, complete, full reader, lexicon and the three tools', async () => {
+      const onOpenFullReader = vi.fn();
       const user = userEvent.setup();
-      render(<DirectorsConsole />);
+      renderConsole({ onOpenFullReader });
+      let menu = await openMenu(user, 'More');
+      for (const label of ['Export WAV', 'Export MP3', 'Save and next', 'Complete render', 'Open full reader', 'Casting Call', 'Script Supervisor', 'Plugin']) {
+        expect(within(menu).getByRole('menuitem', { name: label })).toBeInTheDocument();
+      }
+      expect(within(menu).getByRole('menuitemcheckbox', { name: 'Lexicon' })).toBeInTheDocument();
 
+      await user.click(within(menu).getByRole('menuitem', { name: 'Export MP3' }));
+      expect(castExport).toHaveBeenCalledWith('mp3');
+      menu = await openMenu(user, 'More');
+      await user.click(within(menu).getByRole('menuitem', { name: 'Save and next' }));
+      expect(castSaveNext).toHaveBeenCalledTimes(1);
+      menu = await openMenu(user, 'More');
+      await user.click(within(menu).getByRole('menuitem', { name: 'Complete render' }));
+      expect(castComplete).toHaveBeenCalledTimes(1);
+      menu = await openMenu(user, 'More');
+      await user.click(within(menu).getByRole('menuitem', { name: 'Open full reader' }));
+      expect(onOpenFullReader).toHaveBeenCalledTimes(1);
+
+      menu = await openMenu(user, 'More');
+      await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Lexicon' }));
+      expect(within(screen.getByTestId('inspector')).getByTestId('lexicon-stub')).toBeVisible();
+      await user.click(screen.getByRole('button', { name: 'Close Lexicon panel' }));
+      expect(screen.queryByTestId('lexicon-stub')).not.toBeInTheDocument();
+
+      menu = await openMenu(user, 'More');
+      await user.click(within(menu).getByRole('menuitem', { name: 'Casting Call' }));
+      expect(screen.getByRole('tabpanel')).toHaveTextContent('Coming soon');
+    });
+  });
+
+  describe('keyboard shortcuts and the unsaved-changes guard', () => {
+    it('V, R, E and W switch modes and Esc returns to Cast', () => {
+      renderConsole();
+      fireEvent.keyDown(window, { key: 'r' });
+      expect(modeTab('Listen')).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByTestId('booth-tool-mock')).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: 'E' });
+      expect(modeTab('Revise')).toHaveAttribute('aria-selected', 'true');
+      fireEvent.keyDown(window, { key: 'w' });
+      expect(modeTab('Write')).toHaveAttribute('aria-selected', 'true');
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(modeTab('Cast')).toHaveAttribute('aria-selected', 'true');
+      fireEvent.keyDown(window, { key: 'e' });
+      fireEvent.keyDown(window, { key: 'v' });
+      expect(modeTab('Cast')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('ignores shortcuts typed into a text field', () => {
+      renderConsole();
+      const input = document.createElement('textarea');
+      document.body.appendChild(input);
+      fireEvent.keyDown(input, { key: 'r' });
+      expect(modeTab('Cast')).toHaveAttribute('aria-selected', 'true');
+      input.remove();
+    });
+
+    it('asks before a shortcut or a click leaves a mode with unsaved changes', async () => {
+      const user = userEvent.setup();
+      renderConsole();
       await user.click(screen.getByRole('button', { name: 'Make dirty' }));
-      await user.click(screen.getByRole('tab', { name: 'Casting Call' }));
-
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: 'r' });
       expect(screen.getByRole('dialog')).toHaveTextContent(/unsaved changes in cast/i);
-      // The tool hasn't actually switched yet — Cast is still active.
-      expect(screen.getByRole('tab', { name: 'Cast' })).toHaveAttribute('aria-selected', 'true');
-    });
-
-    it('canceling the confirm dialog keeps the current tab active', async () => {
-      const user = userEvent.setup();
-      render(<DirectorsConsole />);
-
-      await user.click(screen.getByRole('button', { name: 'Make dirty' }));
-      await user.click(screen.getByRole('tab', { name: 'Casting Call' }));
+      expect(modeTab('Cast')).toHaveAttribute('aria-selected', 'true');
       await user.click(screen.getByRole('button', { name: 'Stay' }));
+      expect(modeTab('Cast')).toHaveAttribute('aria-selected', 'true');
 
+      await user.click(modeTab('Revise'));
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Switch anyway' }));
+      expect(modeTab('Revise')).toHaveAttribute('aria-selected', 'true');
+
+      // The flag resets after a confirmed switch.
+      await user.click(modeTab('Write'));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Cast' })).toHaveAttribute('aria-selected', 'true');
-      expect(screen.getByRole('tab', { name: 'Casting Call' })).toHaveAttribute('aria-selected', 'false');
+      expect(modeTab('Write')).toHaveAttribute('aria-selected', 'true');
+    });
+  });
+
+  describe('render on leaving Cast', () => {
+    it('runs the Cast exit hook once when leaving Cast, and not between other modes', async () => {
+      const user = userEvent.setup();
+      renderConsole();
+      await user.click(modeTab('Listen'));
+      expect(castExit).toHaveBeenCalledTimes(1);
+      await user.click(modeTab('Revise'));
+      await user.click(modeTab('Write'));
+      expect(castExit).toHaveBeenCalledTimes(1);
     });
 
-    it('confirming the dialog switches to the pending tab', async () => {
+    it('also runs it when the user confirms "switch anyway" over unsaved changes', async () => {
       const user = userEvent.setup();
-      render(<DirectorsConsole />);
-
+      renderConsole();
       await user.click(screen.getByRole('button', { name: 'Make dirty' }));
-      await user.click(screen.getByRole('tab', { name: 'Casting Call' }));
-      await user.click(screen.getByRole('button', { name: 'Switch tabs' }));
+      await user.click(modeTab('Listen'));
+      expect(castExit).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Switch anyway' }));
+      expect(castExit).toHaveBeenCalledTimes(1);
+    });
+  });
 
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Casting Call' })).toHaveAttribute('aria-selected', 'true');
-      expect(screen.getByRole('tab', { name: 'Cast' })).toHaveAttribute('aria-selected', 'false');
+  describe('On Air', () => {
+    const job = (status: Job['status'], progress?: number) => ({ id: 'j1', status, progress } as unknown as Job);
+
+    it('shows while this chapter renders and in every mode', async () => {
+      const user = userEvent.setup();
+      const { rerender } = renderConsole({ chapterJob: job('running', 0.47) });
+      expect(screen.getByTestId('on-air')).toHaveTextContent('On AirRendering 47%');
+      await user.click(modeTab('Listen'));
+      expect(screen.getByTestId('on-air')).toBeInTheDocument();
+      rerender(
+        <MemoryRouter>
+          <DirectorsConsole chapterJob={job('done', 1)} />
+        </MemoryRouter>,
+      );
+      expect(screen.queryByTestId('on-air')).not.toBeInTheDocument();
     });
 
-    it('resets the dirty flag after a confirmed switch, so the next switch is prompt-free', async () => {
+    it('reads Queued before the render starts and is absent with no job', () => {
+      const { unmount } = renderConsole({ chapterJob: job('queued') });
+      expect(screen.getByTestId('on-air')).toHaveTextContent('Queued');
+      unmount();
+      renderConsole();
+      expect(screen.queryByTestId('on-air')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Write', () => {
+    it('opens the editor in the gated variant so Cast and Rendered chapters start read-only', async () => {
       const user = userEvent.setup();
-      render(<DirectorsConsole />);
+      renderConsole();
+      await user.click(modeTab('Write'));
+      expect(screen.getByRole('region', { name: 'Chapter text' })).toHaveAttribute('data-variant', 'gated');
+    });
 
-      await user.click(screen.getByRole('button', { name: 'Make dirty' }));
-      await user.click(screen.getByRole('tab', { name: 'Casting Call' }));
-      await user.click(screen.getByRole('button', { name: 'Switch tabs' }));
+    it('Focus hides the inspector and collapses the app rail, and turning it off restores both', async () => {
+      const user = userEvent.setup();
+      setRailCollapsed(false);
+      renderConsole();
+      await user.click(modeTab('Write'));
+      const inspector = screen.getByTestId('inspector');
+      expect(inspector).toBeVisible();
 
-      await user.click(screen.getByRole('tab', { name: 'Script Supervisor' }));
+      await user.click(within(inspector).getByTestId('focus-toggle'));
+      expect(inspector).not.toBeVisible();
+      expect(isRailCollapsed()).toBe(true);
 
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Script Supervisor' })).toHaveAttribute('aria-selected', 'true');
+      await user.click(screen.getByTestId('focus-toggle'));
+      expect(inspector).toBeVisible();
+      expect(isRailCollapsed()).toBe(false);
+    });
+
+    it('leaving Write ends Focus and restores the rail', async () => {
+      const user = userEvent.setup();
+      setRailCollapsed(false);
+      renderConsole();
+      await user.click(modeTab('Write'));
+      await user.click(within(screen.getByTestId('inspector')).getByTestId('focus-toggle'));
+      expect(isRailCollapsed()).toBe(true);
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(modeTab('Cast')).toHaveAttribute('aria-selected', 'true');
+      expect(isRailCollapsed()).toBe(false);
+      expect(screen.getByTestId('inspector')).toBeVisible();
     });
   });
 });

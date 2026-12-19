@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useRef, useEffect } from 'react';
+import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import {
   BookOpen,
   AlignLeft,
@@ -22,7 +22,54 @@ import type {
 import { getVoiceProfileEngine, formatVoiceEngineLabel, buildVoiceOptions } from '@/utils/voiceProfiles';
 import { computeSpanRenderProgress, batchEngineStatus as computeBatchEngineStatus } from '@/pages/ChapterEditor/scriptViewProgress';
 import { VoiceProfileSelect } from '@/pages/ChapterEditor/components/VoiceProfileSelect';
+import { AnnotationGutter } from '@/pages/ChapterEditor/components/AnnotationGutter';
+import { castGlyphsForSpan } from '@/pages/ChapterEditor/components/AnnotationGutter/castGlyphs';
+import { isStageDirection, spanCue, wordBoundsAtOffset, type BrushSize, type PaintTarget } from '@/pages/ChapterEditor/castBrush';
+import { formatCueDisplay } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/cueFormat';
+import { useRovingTabindex } from '@/hooks/useRovingTabindex';
 import '@/pages/ChapterEditor/components/ScriptView.css';
+
+/** Where a popover anchored to a line should sit (viewport coordinates). */
+export interface LineAnchor {
+  top: number;
+  left: number;
+  bottom: number;
+}
+
+function anchorOf(el: Element | null): LineAnchor | null {
+  if (!el) return null;
+  const rect = el.getBoundingClientRect();
+  return { top: rect.top, left: rect.left, bottom: rect.bottom };
+}
+
+/**
+ * Character offset of a click inside a line's own text, or null when the
+ * browser cannot say (no caret API, or the click landed outside the text).
+ */
+function caretOffsetInText(textEl: Element, clientX: number, clientY: number): number | null {
+  const doc = textEl.ownerDocument as Document & {
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+    caretRangeFromPoint?: (x: number, y: number) => Range | null;
+  };
+  let node: Node | null = null;
+  let offset = 0;
+  const position = doc.caretPositionFromPoint?.(clientX, clientY);
+  if (position) {
+    node = position.offsetNode;
+    offset = position.offset;
+  } else {
+    const range = doc.caretRangeFromPoint?.(clientX, clientY);
+    if (range) {
+      node = range.startContainer;
+      offset = range.startOffset;
+    }
+  }
+  if (!node || !textEl.contains(node)) return null;
+  const before = doc.createRange();
+  before.setStart(textEl, 0);
+  before.setEnd(node, offset);
+  return before.toString().length;
+}
 
 /**
  * Snap a raw character offset to the nearest enclosing word boundary.
@@ -94,6 +141,29 @@ interface ScriptViewProps {
   onShowNumbersChange?: (next: boolean) => void;
   hideToolbarControls?: boolean;
   /**
+   * 'canvas' drops the panel chrome so the text sits directly on the
+   * workspace page; 'panel' (default) keeps the card for older hosts.
+   */
+  surface?: 'panel' | 'canvas';
+  /** How much text one click paints when clicks route through onPaintTarget. */
+  brushSize?: BrushSize;
+  /** A brush is loaded: clicks paint instead of selecting. */
+  paintArmed?: boolean;
+  /**
+   * Receives each paint click resolved to the brush size. When given, clicks
+   * route here instead of onAssign.
+   */
+  onPaintTarget?: (target: PaintTarget, anchor: LineAnchor | null) => void;
+  /** Match Voice: Alt-click (or any click while armed) samples a line's voice. */
+  onMatchVoice?: (span: ScriptSpan) => void;
+  matchVoiceArmed?: boolean;
+  /** Opens the Cue Editor for a line (gutter glyph or cue capsule). */
+  onOpenCue?: (spanId: string, anchor: LineAnchor | null) => void;
+  /** Show the annotation gutter and cue capsules. */
+  showAnnotations?: boolean;
+  /** One tab stop for all lines; arrow keys move, Enter paints. */
+  keyboardNav?: boolean;
+  /**
    * When provided (and non-empty): maps the *first* span_id of each render group → its
    * 1-based group number. Only spans present in this map receive a number label; all others
    * are suppressed. When absent or empty, falls back to per-span sentence numbering.
@@ -129,6 +199,14 @@ interface ScriptSpanItemProps {
   groupNumber: number | null | undefined;
   fallbackNumber: number;
   activeCharacterId: string | null | undefined;
+  paintable: boolean;
+  stageDirection: boolean;
+  cueText: string;
+  tabIndex?: 0 | -1;
+  navIndex?: number;
+  itemRef?: (el: HTMLElement | null) => void;
+  onSpanClick?: (spanId: string, event: React.MouseEvent<HTMLElement>) => boolean;
+  onOpenCue?: (spanId: string, anchor: LineAnchor | null) => void;
   assignableVoices: ReturnType<typeof buildVoiceOptions>;
   onAssign?: (spanIds: string[]) => void;
   onPlaySpan?: (spanId: string) => void;
@@ -158,6 +236,14 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
   groupNumber,
   fallbackNumber,
   activeCharacterId,
+  paintable,
+  stageDirection,
+  cueText,
+  tabIndex,
+  navIndex,
+  itemRef,
+  onSpanClick,
+  onOpenCue,
   assignableVoices,
   onAssign,
   onPlaySpan,
@@ -180,11 +266,18 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
       data-span-id={span.id}
       data-testid={`script-span-${span.id}`}
       data-render-status={isPreparing ? 'preparing' : isRendering ? 'rendering' : isQueued ? 'queued' : isPending ? 'pending' : isReady ? 'rendered' : 'idle'}
-      className={`script-span ${char ? 'is-assigned' : ''} ${isHighlighted ? 'is-highlighted' : ''} ${isPlaying ? 'is-playing' : ''} ${mode === 'book' && isPreparing ? 'is-book-preparing' : ''} ${mode === 'book' && isRendering && !isPreparing ? 'is-book-rendering' : ''} ${mode === 'book' && isQueued ? 'is-book-queued' : ''} ${mode === 'book' && isPending && !isRendering && !isQueued ? 'is-book-pending' : ''} ${mode === 'script' && isPreparing ? 'is-preparing' : ''} ${mode === 'script' && isRendering && !isPreparing ? 'is-rendering' : ''} ${mode === 'script' && isQueued ? 'is-queued' : ''} ${mode === 'script' && isPending && !isRendering && !isQueued ? 'is-pending' : ''} ${activeCharacterId ? 'is-paintable' : ''}`}
+      className={`script-span ${char ? 'is-assigned' : ''} ${isHighlighted ? 'is-highlighted' : ''} ${isPlaying ? 'is-playing' : ''} ${mode === 'book' && isPreparing ? 'is-book-preparing' : ''} ${mode === 'book' && isRendering && !isPreparing ? 'is-book-rendering' : ''} ${mode === 'book' && isQueued ? 'is-book-queued' : ''} ${mode === 'book' && isPending && !isRendering && !isQueued ? 'is-book-pending' : ''} ${mode === 'script' && isPreparing ? 'is-preparing' : ''} ${mode === 'script' && isRendering && !isPreparing ? 'is-rendering' : ''} ${mode === 'script' && isQueued ? 'is-queued' : ''} ${mode === 'script' && isPending && !isRendering && !isQueued ? 'is-pending' : ''} ${paintable ? 'is-paintable' : ''} ${stageDirection ? 'is-stage-direction' : ''} ${cueText ? 'has-cue' : ''}`}
       style={char ? ({ '--script-span-accent': char.color } as React.CSSProperties) : undefined}
+      tabIndex={tabIndex}
+      data-nav-index={navIndex}
+      ref={itemRef}
       onClick={(e) => {
         const selection = window.getSelection();
         if (selection && !selection.isCollapsed) return;
+        if (onSpanClick) {
+          if (onSpanClick(span.id, e)) e.stopPropagation();
+          return;
+        }
         if (activeCharacterId) {
           e.stopPropagation();
           onAssign?.([span.id]);
@@ -195,6 +288,22 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
         <span className="script-span-number" data-testid="span-number">
           {groupNumber ?? fallbackNumber}
         </span>
+      )}
+
+      {cueText && (
+        <button
+          type="button"
+          className="script-cue-capsule"
+          tabIndex={-1}
+          data-testid={`cue-capsule-${span.id}`}
+          title="Edit performance cue"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenCue?.(span.id, anchorOf(e.currentTarget));
+          }}
+        >
+          {cueText}
+        </button>
       )}
 
       <span className={textClassName}>
@@ -310,6 +419,15 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
   showNumbers: controlledShowNumbers,
   onShowNumbersChange,
   hideToolbarControls = false,
+  surface = 'panel',
+  brushSize = 'sentence',
+  paintArmed,
+  onPaintTarget,
+  onMatchVoice,
+  matchVoiceArmed = false,
+  onOpenCue,
+  showAnnotations = false,
+  keyboardNav = false,
   groupNumberForSpan,
 }) => {
   const anyEnginesEnabled = useMemo(() => engines.some(e => e.enabled && e.status === 'ready'), [engines]);
@@ -379,6 +497,112 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
 
   const batchEngineStatus = (spanIds: string[]) =>
     computeBatchEngineStatus(spanIds, spanMap, profileEngineMap, engines, anyEnginesEnabled);
+
+  const paragraphBySpanId = useMemo(() => {
+    const map = new Map<string, string[]>();
+    data.paragraphs?.forEach(para => para.span_ids.forEach(spanId => map.set(spanId, para.span_ids)));
+    return map;
+  }, [data.paragraphs]);
+
+  // Keyboard order follows what is on screen: paragraphs in Book, lines in Script.
+  const orderedSpanIds = useMemo(() => (
+    viewMode === 'book'
+      ? (data.paragraphs ?? []).flatMap(para => para.span_ids).filter(id => spanMap.has(id))
+      : (data.spans ?? []).map(span => span.id)
+  ), [viewMode, data.paragraphs, data.spans, spanMap]);
+  const navIndexBySpanId = useMemo(() => new Map(orderedSpanIds.map((id, index) => [id, index])), [orderedSpanIds]);
+
+  const routesPaint = Boolean(onPaintTarget);
+  const paintable = routesPaint ? Boolean(paintArmed) : Boolean(activeCharacterId);
+
+  // Click handlers read the latest props through a ref so the memoized line
+  // items keep one stable callback across progress frames.
+  const latestRef = useRef({ brushSize, paintArmed, onPaintTarget, onMatchVoice, matchVoiceArmed, spanMap, paragraphBySpanId, showSafeText });
+  latestRef.current = { brushSize, paintArmed, onPaintTarget, onMatchVoice, matchVoiceArmed, spanMap, paragraphBySpanId, showSafeText };
+
+  const resolvePaintTarget = (spanId: string, spanEl: HTMLElement | null, point: { x: number; y: number } | null): PaintTarget | null => {
+    const current = latestRef.current;
+    const span = current.spanMap.get(spanId);
+    if (!span) return null;
+    if (current.brushSize === 'paragraph') {
+      return { kind: 'spans', spanIds: current.paragraphBySpanId.get(spanId) ?? [spanId], anchorSpanId: spanId };
+    }
+    // Safe text shows different characters from the stored text, so a word's
+    // offsets cannot be trusted there; the whole line is painted instead.
+    const safeTextDiffers = current.showSafeText && (span.sanitized_text || span.text) !== span.text;
+    if (current.brushSize === 'word' && point && spanEl && !safeTextDiffers) {
+      const textEl = spanEl.querySelector('.script-span-text');
+      const offset = textEl ? caretOffsetInText(textEl, point.x, point.y) : null;
+      if (offset === null) return null;
+      const bounds = wordBoundsAtOffset(span.text, offset);
+      if (!bounds) return null;
+      if (bounds.start === 0 && bounds.end >= span.text.length) {
+        return { kind: 'spans', spanIds: [spanId], anchorSpanId: spanId };
+      }
+      return {
+        kind: 'range',
+        anchorSpanId: spanId,
+        range: { start_span_id: spanId, start_offset: bounds.start, end_span_id: spanId, end_offset: bounds.end },
+      };
+    }
+    return { kind: 'spans', spanIds: [spanId], anchorSpanId: spanId };
+  };
+
+  const handleSpanClick = useCallback((spanId: string, event: React.MouseEvent<HTMLElement>): boolean => {
+    const current = latestRef.current;
+    const span = current.spanMap.get(spanId);
+    if (!span) return false;
+    if (current.onMatchVoice && (event.altKey || current.matchVoiceArmed)) {
+      current.onMatchVoice(span);
+      return true;
+    }
+    if (!current.paintArmed || !current.onPaintTarget) return false;
+    const spanEl = event.currentTarget;
+    const target = resolvePaintTarget(spanId, spanEl, { x: event.clientX, y: event.clientY });
+    if (target) current.onPaintTarget(target, anchorOf(spanEl));
+    return true;
+  }, []);
+
+  const roving = useRovingTabindex({
+    itemCount: keyboardNav ? orderedSpanIds.length : 0,
+    orientation: 'both',
+    onActivate: (index) => {
+      const spanId = orderedSpanIds[index];
+      const current = latestRef.current;
+      if (!spanId || !current.paintArmed || !current.onPaintTarget) return;
+      const spanEl = containerRef.current?.querySelector<HTMLElement>(`[data-nav-index="${index}"]`) ?? null;
+      // No pointer, so a word brush paints the line.
+      const target = current.brushSize === 'paragraph'
+        ? resolvePaintTarget(spanId, spanEl, null)
+        : { kind: 'spans' as const, spanIds: [spanId], anchorSpanId: spanId };
+      if (target) current.onPaintTarget(target, anchorOf(spanEl));
+    },
+  });
+
+  // Keys and focus are handled once on the container, so line items keep
+  // primitive props and their memo holds.
+  const navTargetIndex = (event: React.SyntheticEvent): number | null => {
+    if (!keyboardNav) return null;
+    const target = event.target as HTMLElement;
+    const index = target.dataset?.navIndex;
+    return index === undefined ? null : Number(index);
+  };
+
+  // Alt held shows the Match Voice cursor; the click's altKey is the real test.
+  const [altHeld, setAltHeld] = useState(false);
+  useEffect(() => {
+    if (!onMatchVoice) return;
+    const update = (event: KeyboardEvent) => setAltHeld(event.altKey);
+    const reset = () => setAltHeld(false);
+    window.addEventListener('keydown', update);
+    window.addEventListener('keyup', update);
+    window.addEventListener('blur', reset);
+    return () => {
+      window.removeEventListener('keydown', update);
+      window.removeEventListener('keyup', update);
+      window.removeEventListener('blur', reset);
+    };
+  }, [onMatchVoice]);
 
   const isPlayingSpan = (spanId: string) => {
     if (playingSpanIds) return playingSpanIds.has(spanId);
@@ -529,6 +753,9 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
     const batchStatus = batch ? batchEngineStatus(batch.span_ids) : { canGenerate: false, unavailableEngine: null as string | null };
 
     // Determine group number for this span (null = use fallback ordinal, undefined = suppress).
+    const navIndex = keyboardNav ? navIndexBySpanId.get(span.id) : undefined;
+    const itemProps = navIndex !== undefined ? roving.getItemProps(navIndex) : undefined;
+    const cue = showAnnotations ? spanCue(span) : null;
     const useGroupMode = !!(groupNumberForSpan && groupNumberForSpan.size > 0);
     const groupNumber: number | null | undefined = useGroupMode
       ? (groupNumberForSpan!.has(span.id) ? groupNumberForSpan!.get(span.id) : undefined)
@@ -558,6 +785,14 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
         groupNumber={groupNumber}
         fallbackNumber={span.order_index + 1}
         activeCharacterId={activeCharacterId}
+        paintable={paintable}
+        stageDirection={isStageDirection(span)}
+        cueText={cue ? formatCueDisplay(cue) : ''}
+        tabIndex={itemProps?.tabIndex}
+        navIndex={navIndex}
+        itemRef={itemProps?.ref}
+        onSpanClick={routesPaint || onMatchVoice ? handleSpanClick : undefined}
+        onOpenCue={onOpenCue}
         assignableVoices={assignableVoices}
         onAssign={onAssign}
         onPlaySpan={onPlaySpan}
@@ -628,18 +863,34 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
       return (
         <div
           key={para.id}
-          className={`book-paragraph ${activeCharacterId ? 'is-paintable' : ''}`}
-          onClick={() => {
+          className={`book-paragraph ${paintable ? 'is-paintable' : ''}`}
+          onClick={(event) => {
              // If we have a selection, don't trigger whole-paragraph assignment
              const selection = window.getSelection();
              if (selection && !selection.isCollapsed) return;
 
+             if (routesPaint) {
+               // The margin around a paragraph paints it only with the paragraph brush.
+               if (paintArmed && brushSize === 'paragraph' && para.span_ids.length > 0) {
+                 onPaintTarget?.({ kind: 'spans', spanIds: para.span_ids, anchorSpanId: para.span_ids[0] }, anchorOf(event.currentTarget));
+               }
+               return;
+             }
              if (activeCharacterId) {
                onAssign?.(para.span_ids);
              }
           }}
         >
-          <div className="book-paragraph-gutter" />
+          <div className="book-paragraph-gutter">
+            {showAnnotations && (
+              <AnnotationGutter
+                glyphs={para.span_ids.flatMap(id => {
+                  const span = spanMap.get(id);
+                  return span ? castGlyphsForSpan(span, onOpenCue ? (spanId, event) => onOpenCue(spanId, anchorOf(event.currentTarget)) : undefined) : [];
+                })}
+              />
+            )}
+          </div>
           <div className="book-paragraph-text">
             {nodes}
           </div>
@@ -669,11 +920,16 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
       return (
         <div
           key={span.id}
-          className={`script-line ${!isFirstInRun ? 'connected-top' : ''} ${lineIsPreparing ? 'is-preparing' : ''} ${lineIsRendering && !lineIsPreparing ? 'is-rendering' : ''} ${lineIsQueued && !lineIsPreparing && !lineIsRendering ? 'is-queued' : ''} ${lineIsPending && !lineIsPreparing && !lineIsRendering && !lineIsQueued ? 'is-pending' : ''}`}
+          className={`script-line ${showAnnotations ? 'has-gutter' : ''} ${isStageDirection(span) ? 'is-stage-direction' : ''} ${!isFirstInRun ? 'connected-top' : ''} ${lineIsPreparing ? 'is-preparing' : ''} ${lineIsRendering && !lineIsPreparing ? 'is-rendering' : ''} ${lineIsQueued && !lineIsPreparing && !lineIsRendering ? 'is-queued' : ''} ${lineIsPending && !lineIsPreparing && !lineIsRendering && !lineIsQueued ? 'is-pending' : ''}`}
           style={char ? ({ '--script-line-accent': char.color } as React.CSSProperties) : undefined}
         >
+          {showAnnotations && (
+            <AnnotationGutter
+              glyphs={castGlyphsForSpan(span, onOpenCue ? (spanId, event) => onOpenCue(spanId, anchorOf(event.currentTarget)) : undefined)}
+            />
+          )}
           <div className="script-line-speaker" style={char ? { color: char.color } : undefined}>
-            {isFirstInRun ? (char?.name || 'Narrator') : ''}
+            {isStageDirection(span) ? 'Stage' : isFirstInRun ? (char?.name || 'Narrator') : ''}
           </div>
           <div className="script-line-content">
             {renderSpan(span)}
@@ -685,9 +941,22 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
 
   return (
     <div
-      className="script-view-container glass-panel"
+      className={[
+        'script-view-container',
+        surface === 'canvas' ? 'script-view-container--canvas' : 'glass-panel',
+        (matchVoiceArmed || (altHeld && onMatchVoice)) ? 'is-matching-voice' : '',
+      ].filter(Boolean).join(' ')}
       ref={containerRef}
       onMouseUp={handleSelection}
+      onKeyDown={(event) => {
+        const index = navTargetIndex(event);
+        if (index === null) return;
+        roving.getItemProps(index).onKeyDown(event as React.KeyboardEvent<HTMLElement>);
+      }}
+      onFocus={(event) => {
+        const index = navTargetIndex(event);
+        if (index !== null) roving.getItemProps(index).onFocus();
+      }}
     >
       {!hideToolbarControls && (
         <div className="script-view-toolbar">
@@ -732,7 +1001,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
         </div>
       )}
 
-      <div className="script-content-scroll">
+      <div className="script-content-scroll" role={keyboardNav ? 'group' : undefined} aria-label={keyboardNav ? 'Chapter lines. Arrow keys move between lines; Enter paints the loaded brush.' : undefined}>
         {viewMode === 'book' ? renderBook() : renderScript()}
       </div>
 

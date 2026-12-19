@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { clampPlaybackRate, getPlaybackRatePreference, setPlaybackRatePreference } from '@/utils/playbackRatePreference';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -24,6 +25,8 @@ export interface PlayerBusState {
    * ChapterTable.tsx — so it's never stale from a prior book session.
    */
   bookId: string | null;
+  /** Listening speed (1 is normal). A preference: loading a track keeps it. */
+  playbackRate: number;
 }
 
 export interface LoadAndPlayOptions {
@@ -79,9 +82,10 @@ const IDLE_STATE: PlayerBusState = {
   requestId: 0,
   seekRequestId: 0,
   bookId: null,
+  playbackRate: 1,
 };
 
-let state: PlayerBusState = { ...IDLE_STATE, queue: { ...IDLE_STATE.queue } };
+let state: PlayerBusState = { ...IDLE_STATE, queue: { ...IDLE_STATE.queue }, playbackRate: getPlaybackRatePreference() };
 let cachedSnapshot: PlayerBusState = state;
 let nextRequestId = 1;
 
@@ -146,8 +150,15 @@ export function pause(): void {
 
 export function stop(): void {
   callbacks = {};
-  state = { ...IDLE_STATE, queue: { ...IDLE_STATE.queue } };
+  state = { ...IDLE_STATE, queue: { ...IDLE_STATE.queue }, playbackRate: state.playbackRate };
   notifyListeners();
+}
+
+/** Sets the listening speed for this and every later track, and remembers it. */
+export function setPlaybackRate(rate: number): void {
+  const playbackRate = clampPlaybackRate(rate);
+  setPlaybackRatePreference(playbackRate);
+  setState({ playbackRate });
 }
 
 export function seek(seconds: number): void {
@@ -203,6 +214,6 @@ export function resetPlayerBusForTests(): void {
   listeners.clear();
   callbacks = {};
   nextRequestId = 1;
-  state = { ...IDLE_STATE, queue: { ...IDLE_STATE.queue } };
+  state = { ...IDLE_STATE, queue: { ...IDLE_STATE.queue }, playbackRate: getPlaybackRatePreference() };
   cachedSnapshot = state;
 }

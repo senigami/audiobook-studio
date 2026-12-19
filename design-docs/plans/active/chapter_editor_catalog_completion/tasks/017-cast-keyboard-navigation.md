@@ -1,6 +1,6 @@
 # Task 017 — Cast mode (ScriptView) keyboard navigation, brush-load shortcut, range selection
 
-Status: pending
+Status: built in run 188-chapter-editor-console (2026-12-19)
 
 Risk: multi-file (touches the shared `ScriptView.tsx` — also rendered by the legacy `ChapterEditor`/`EditorTabs` path pending task 019's retirement — plus `CastPalette.tsx` for the brush-load shortcut, plus wherever mode-switch focus-restoration is owned)
 

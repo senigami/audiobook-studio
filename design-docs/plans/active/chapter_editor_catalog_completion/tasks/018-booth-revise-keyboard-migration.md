@@ -1,6 +1,6 @@
 # Task 018 — Migrate Booth and Revise off per-item tabIndex to roving-tabindex
 
-Status: pending
+Status: built in run 188-chapter-editor-console (2026-12-19)
 
 Risk: multi-file, quality-sensitive (replaces existing, shipped, working keyboard behavior in two already-live modes — a real, testable regression risk per `01-map.md`'s **R-B**, not a pure addition; budget for full re-verification of both surfaces' keyboard interaction, not just wiring in the new hook)
 

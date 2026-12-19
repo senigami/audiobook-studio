@@ -1,6 +1,6 @@
 # Task 020 — Stage Direction / Performance Cue creation UI (S/P shortcuts + CastPalette entries)
 
-Status: pending
+Status: built in run 188-chapter-editor-console (2026-12-19)
 
 Risk: multi-file
 

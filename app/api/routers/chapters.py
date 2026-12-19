@@ -20,6 +20,8 @@ from ...db.state import update_job
 from ...core.constants import DEFAULT_VOICE_SENTINEL
 from ..ws import broadcast_chapter_updated, broadcast_queue_update
 from ...domain.chunk_groups import rows_as_groups, load_chunk_segments
+from ...domain.chapters.operations import split_segment, SegmentSplitOffsetError
+from ...domain.chapters.performance_schema import PerformanceDataValidationError, encode_performance_data
 
 # Sub-modules
 from .job_control import cancel_jobs_for_chapters
@@ -224,7 +226,21 @@ def api_get_segments(chapter_id: str):
 # set of fields real callers send today (mirrors `updateSegment`'s payload type in
 # frontend/src/api/index.ts) — reject anything outside it rather than silently
 # passing an arbitrary key through as a column name.
-SEGMENT_UPDATE_ALLOWED_FIELDS = {"character_id", "speaker_profile_name", "audio_status", "text_content"}
+SEGMENT_UPDATE_ALLOWED_FIELDS = {"character_id", "speaker_profile_name", "audio_status", "text_content", "performance_data"}
+
+
+def _validated_performance_updates(updates: dict) -> dict:
+    """Reject a malformed performance_data with 400 before any row is written.
+
+    The DB layer validates again on write; checking here turns a bad payload
+    into a client error instead of a 500.
+    """
+    if "performance_data" in updates:
+        try:
+            encode_performance_data(updates["performance_data"])
+        except PerformanceDataValidationError as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid performance_data: {exc}") from None
+    return updates
 
 
 @router.put("/segments/{segment_id}")
@@ -239,11 +255,31 @@ async def api_update_segment_route(segment_id: str, request: Request):
     for k in ["speaker_profile_name", "character_id"]:
         if k in updates and updates[k] == "":
             updates[k] = None
+    _validated_performance_updates(updates)
 
     success = await anyio.to_thread.run_sync(
         lambda: update_segment(segment_id, **updates)
     )
     return JSONResponse({"status": "ok" if success else "error"})
+
+
+@router.post("/segments/{segment_id}/split")
+async def api_split_segment(segment_id: str, request: Request):
+    body = await read_json_body(request)
+    offset = body.get("offset")
+    # bool is an int subclass; a JSON true must not read as offset 1.
+    if not isinstance(offset, int) or isinstance(offset, bool):
+        raise HTTPException(status_code=400, detail="offset must be an integer.")
+    try:
+        data = await anyio.to_thread.run_sync(lambda: split_segment(segment_id, offset))
+    except SegmentSplitOffsetError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    if data is None:
+        raise HTTPException(status_code=404, detail="Segment not found.")
+    # Same row shape as GET /chapters/{id}/segments, which omits segment_order.
+    return JSONResponse({
+        "segments": [{k: v for k, v in seg.items() if k != "segment_order"} for seg in data["segments"]],
+    })
 
 
 @router.post("/chapters/{chapter_id}/segments/bulk-status")
@@ -260,6 +296,7 @@ async def api_bulk_update_segments(req: BulkSegmentsUpdate):
     unknown_fields = set(req.updates) - SEGMENT_UPDATE_ALLOWED_FIELDS
     if unknown_fields:
         raise HTTPException(status_code=400, detail=f"Unsupported field(s): {', '.join(sorted(unknown_fields))}")
+    _validated_performance_updates(req.updates)
 
     await anyio.to_thread.run_sync(
         lambda: update_segments_bulk(req.segment_ids, **req.updates)

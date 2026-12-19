@@ -1,0 +1,162 @@
+import { api } from '@/api';
+import type { ScriptAssignment, ScriptRangeAssignment, ScriptViewResponse } from '@/types';
+
+/**
+ * Serializes Cast's assignment writes for one chapter.
+ *
+ * Every write carries the chapter's base_revision_id and the server answers
+ * with a new one, so two writes in flight at once always 409 the second.
+ * The collector keeps exactly one request in flight: paints made while a
+ * request is out wait in a queue, and the next request is sent with the
+ * revision the previous response returned. Plain assignments that queue up
+ * back to back go out as one batched request; a range assignment always goes
+ * alone, because it splits segments and later entries may depend on the
+ * split having happened in order.
+ *
+ * Optimistic UI is the caller's job (it paints before enqueueing). The
+ * collector only owns timing and revision handoff.
+ */
+
+export interface MutationCollectorCallbacks {
+  /** The latest known base_revision_id. */
+  getRevisionId: () => string | null;
+  /** Called after every successful request with the new revision. */
+  adoptRevision: (revisionId: string | null) => void;
+  /**
+   * Called after a successful request. `settled` is true when nothing else is
+   * queued, i.e. this response reflects every paint made so far; callers
+   * apply the server state only then, so queued optimistic paints are not
+   * briefly undone by an intermediate response.
+   */
+  onFlushSuccess: (result: ScriptViewResponse, settled: boolean) => void;
+  onConflict: () => void;
+  onError: (error: unknown) => void;
+}
+
+type QueueEntry =
+  | { kind: 'assign'; assignment: ScriptAssignment }
+  | { kind: 'range'; range: ScriptRangeAssignment };
+
+/** Held drags flush on this cadence; discrete clicks flush at once. */
+const DEFAULT_FLUSH_INTERVAL_MS = 120;
+
+export class MutationCollector {
+  private queue: QueueEntry[] = [];
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  private draining: Promise<void> | null = null;
+
+  private chapterId: string;
+  private callbacks: MutationCollectorCallbacks;
+  private readonly flushIntervalMs: number;
+
+  constructor(chapterId: string, callbacks: MutationCollectorCallbacks, flushIntervalMs: number = DEFAULT_FLUSH_INTERVAL_MS) {
+    this.chapterId = chapterId;
+    this.callbacks = callbacks;
+    this.flushIntervalMs = flushIntervalMs;
+  }
+
+  /** Refresh the chapter and callbacks without losing anything queued. */
+  configure(chapterId: string, callbacks: MutationCollectorCallbacks): void {
+    if (chapterId !== this.chapterId) {
+      // A queue built against another chapter's spans must never be sent here.
+      this.clear();
+    }
+    this.chapterId = chapterId;
+    this.callbacks = callbacks;
+  }
+
+  enqueueAssign(assignment: ScriptAssignment): void {
+    this.queue.push({ kind: 'assign', assignment });
+    this.scheduleFlush();
+  }
+
+  enqueueRangeAssign(range: ScriptRangeAssignment): void {
+    this.queue.push({ kind: 'range', range });
+    this.scheduleFlush();
+  }
+
+  get pending(): number {
+    return this.queue.length;
+  }
+
+  get busy(): boolean {
+    return this.draining !== null;
+  }
+
+  /**
+   * Send everything queued, one request at a time. Resolves once the queue is
+   * empty, including entries enqueued while this flush was running. Calling
+   * it again while a flush runs joins that flush instead of starting a second
+   * request.
+   */
+  flush(): Promise<void> {
+    if (this.flushTimer) {
+      clearTimeout(this.flushTimer);
+      this.flushTimer = null;
+    }
+    if (!this.draining) {
+      if (this.queue.length === 0) return Promise.resolve();
+      this.draining = this.drain().finally(() => {
+        this.draining = null;
+      });
+    }
+    return this.draining;
+  }
+
+  /** Drop anything queued (chapter switch or unmount). In-flight work finishes. */
+  clear(): void {
+    if (this.flushTimer) {
+      clearTimeout(this.flushTimer);
+      this.flushTimer = null;
+    }
+    this.queue = [];
+  }
+
+  private scheduleFlush(): void {
+    if (this.flushTimer || this.draining) return;
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = null;
+      void this.flush();
+    }, this.flushIntervalMs);
+  }
+
+  private takeBatch(): { assignments: ScriptAssignment[]; range_assignments: ScriptRangeAssignment[] } {
+    const first = this.queue[0];
+    if (first.kind === 'range') {
+      this.queue.shift();
+      return { assignments: [], range_assignments: [first.range] };
+    }
+    const assignments: ScriptAssignment[] = [];
+    while (this.queue.length > 0 && this.queue[0].kind === 'assign') {
+      const entry = this.queue.shift() as Extract<QueueEntry, { kind: 'assign' }>;
+      assignments.push(entry.assignment);
+    }
+    return { assignments, range_assignments: [] };
+  }
+
+  private async drain(): Promise<void> {
+    while (this.queue.length > 0) {
+      const chapterId = this.chapterId;
+      const batch = this.takeBatch();
+      try {
+        const result = await api.saveScriptAssignments(chapterId, {
+          base_revision_id: this.callbacks.getRevisionId(),
+          ...batch,
+        });
+        if (chapterId !== this.chapterId) return;
+        this.callbacks.adoptRevision(result.base_revision_id);
+        this.callbacks.onFlushSuccess(result, this.queue.length === 0);
+      } catch (error) {
+        // Whatever is still queued was painted on top of the state that just
+        // failed; sending it would only fail the same way.
+        this.queue = [];
+        if ((error as { status?: number } | null)?.status === 409) {
+          this.callbacks.onConflict();
+        } else {
+          this.callbacks.onError(error);
+        }
+        return;
+      }
+    }
+  }
+}

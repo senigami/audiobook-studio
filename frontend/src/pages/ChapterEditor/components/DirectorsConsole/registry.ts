@@ -6,18 +6,19 @@ import { WriteTool } from './WriteTool';
 import { CastingCallPlaceholder, ScriptSupervisorPlaceholder, PluginPlaceholder } from './placeholders';
 
 /**
- * The Director's Console tool registry. DirectorsConsole renders these, in
- * order, as the icon rail — adding a tool means adding an entry here, not
- * editing the Console itself. See design-docs/workflows/chapter-editor-modes.md §17.
+ * The chapter workspace's tool registry. Mode entries (group "mode") become
+ * the toolbar's segmented control in this order, with their shortcuts;
+ * utility entries (group "tool") are listed under Tools in the overflow menu.
+ * Adding a tool means adding an entry here, not editing the console.
+ *
+ * Labels and shortcuts are set here so the workspace's vocabulary lives in
+ * one place: the booth mode keeps its internal id and reads as Listen.
  */
 export const directorsConsoleTools: DirectorsTool[] = [
-  CastTool,
-  BoothTool,
-  // Richer rail tooltip added here (not in ReviseTool/index.tsx, which is
-  // out of scope for this pass) — Write/Revise read as near-synonyms
-  // without it. See design-docs/specs/voice-tone.md.
-  { ...ReviseTool, description: 'Revise — fix one segment (other audio untouched)' },
-  WriteTool,
+  { ...CastTool, shortcut: 'V', group: 'mode' },
+  { ...BoothTool, label: 'Listen', shortcut: 'R', group: 'mode' },
+  { ...ReviseTool, shortcut: 'E', group: 'mode', description: 'Revise: fix one line, other audio untouched' },
+  { ...WriteTool, shortcut: 'W', group: 'mode' },
   CastingCallPlaceholder,
   ScriptSupervisorPlaceholder,
   PluginPlaceholder

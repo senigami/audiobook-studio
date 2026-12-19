@@ -1,6 +1,6 @@
 # Task 001 — Mutation-batching collector queue
 
-Status: pending
+Status: built in run 188-chapter-editor-console (2026-12-19)
 
 Risk: quality-sensitive (fixes a known 409-conflict bug class, B2; foundational — 002 and 004 build on its interface)
 

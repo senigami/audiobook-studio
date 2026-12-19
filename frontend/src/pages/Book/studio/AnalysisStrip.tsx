@@ -21,6 +21,11 @@ interface AnalysisStripProps {
   analysis: StudioAnalysis | null | undefined;
   analyzing?: boolean;
   segmentsCount: number;
+  /**
+   * Drop the stats caption (the workspace status bar carries the counts);
+   * the strip then appears only when a long sentence needs attention.
+   */
+  hideCaption?: boolean;
 }
 
 function formatDuration(seconds?: number | null): string {
@@ -45,6 +50,7 @@ export function AnalysisStrip({
   analysis,
   analyzing = false,
   segmentsCount,
+  hideCaption = false,
 }: AnalysisStripProps) {
   const [showLongSentenceDetails, setShowLongSentenceDetails] = useState(false);
 
@@ -82,13 +88,17 @@ export function AnalysisStrip({
   }
   const captionText = captionParts.join(' · ');
 
+  if (hideCaption && !hasLongSentenceData) return null;
+
   return (
     <section className="studio-analysis-strip" aria-label="Chapter analysis">
       <div className="studio-analysis-strip__summary">
-        <span className="studio-analysis-strip__caption">
-          {analyzing ? <RefreshCw size={11} className="animate-spin" aria-hidden="true" /> : <Info size={11} aria-hidden="true" />}
-          {captionText}
-        </span>
+        {!hideCaption && (
+          <span className="studio-analysis-strip__caption">
+            {analyzing ? <RefreshCw size={11} className="animate-spin" aria-hidden="true" /> : <Info size={11} aria-hidden="true" />}
+            {captionText}
+          </span>
+        )}
 
         {hasLongSentenceData && (
           <div className="studio-analysis-strip__badges">

@@ -1,393 +1,220 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React, { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CastPalette } from '@/pages/Book/studio/CastPalette';
-import { resetPlayerBusForTests } from '@/store/playerBus';
-import type { ChapterSegment, Character, Speaker, SpeakerProfile, TtsEngine } from '@/types';
+import { resetPlayerBusForTests, getSnapshot } from '@/store/playerBus';
+import type { BrushSize, CastToolKind } from '@/pages/ChapterEditor/castBrush';
+import type { Character, ScriptSpan, Speaker, SpeakerProfile, TtsEngine } from '@/types';
 
 afterEach(() => {
   resetPlayerBusForTests();
 });
 
-vi.mock('@/components/forms/ColorSwatchPicker', () => ({
-  ColorSwatchPicker: ({ value }: { value: string }) => <div data-testid={`swatch-${value}`} />,
-}));
-
-const mockEngines: TtsEngine[] = [
-  { engine_id: 'xtts', display_name: 'XTTS', status: 'ready', verified: true, enabled: true, version: '1.0', local: true, cloud: false, network: false, languages: [], capabilities: [], resource: {}, author: 'OpenAI', homepage: '', settings_schema: {} } as TtsEngine,
+const engines: TtsEngine[] = [
+  { engine_id: 'xtts', display_name: 'XTTS', status: 'ready', verified: true, enabled: true } as TtsEngine,
 ];
 
-const mockSpeakers: Speaker[] = [
-  { id: 'speaker-1', name: 'Narrator' } as Speaker,
-  { id: 'speaker-2', name: 'Maren' } as Speaker,
+const speakers: Speaker[] = [
+  { id: 'sp-marcus', name: 'Marcus Reed', default_profile_name: 'Marcus Reed' } as Speaker,
+  { id: 'sp-elena', name: 'Elena Marsh', default_profile_name: 'Elena Marsh' } as Speaker,
 ];
 
-const mockProfiles: SpeakerProfile[] = [
-  { name: 'Narrator Default', speaker_id: 'speaker-1', variant_name: 'Default', engine: 'xtts', provider: 'test' } as SpeakerProfile,
-  { name: 'Maren A', speaker_id: 'speaker-2', variant_name: 'A', engine: 'xtts', provider: 'test' } as SpeakerProfile,
-  { name: 'Maren B', speaker_id: 'speaker-2', variant_name: 'B', engine: 'xtts', provider: 'test' } as SpeakerProfile,
+const profiles: SpeakerProfile[] = [
+  { name: 'Marcus Reed', speaker_id: 'sp-marcus', variant_name: null, engine: 'xtts', preview_url: '/preview/marcus.mp3' } as SpeakerProfile,
+  { name: 'Marcus Reed - Whisper', speaker_id: 'sp-marcus', variant_name: 'Whisper', engine: 'xtts', preview_url: null } as SpeakerProfile,
+  { name: 'Marcus Reed - Commanding', speaker_id: 'sp-marcus', variant_name: 'Commanding', engine: 'xtts', preview_url: null } as SpeakerProfile,
+  { name: 'Elena Marsh', speaker_id: 'sp-elena', variant_name: null, engine: 'xtts', preview_url: null } as SpeakerProfile,
 ];
 
-const mockCharacters: Character[] = [
-  { id: 'char-1', project_id: 'book-1', name: 'Narrator', speaker_profile_name: 'Narrator', default_emotion: null, color: '#22c55e' } as Character,
-  { id: 'char-2', project_id: 'book-1', name: 'Maren', speaker_profile_name: 'Maren', default_emotion: null, color: '#6366f1' } as Character,
+const CHAPTER = 'ch-1';
+const marcus = { id: 'marcus', project_id: 'b', name: 'Marcus', speaker_profile_name: 'Marcus Reed', default_emotion: null, color: '#7F77DD', chapter_id: null } as Character;
+const maren = { id: 'maren', project_id: 'b', name: 'Maren', speaker_profile_name: 'Elena Marsh', default_emotion: null, color: '#D85A30', chapter_id: CHAPTER } as Character;
+const dov = { id: 'dov', project_id: 'b', name: 'Dov', speaker_profile_name: null, default_emotion: null, color: '#1D9E75', chapter_id: null } as Character;
+const guard = { id: 'guard', project_id: 'b', name: 'Guard', speaker_profile_name: null, default_emotion: null, color: '#888888', chapter_id: 'ch-9' } as Character;
+
+function span(id: string, characterId: string | null, extra: Partial<ScriptSpan> = {}): ScriptSpan {
+  return { id, order_index: 0, text: id, sanitized_text: id, character_id: characterId, speaker_profile_name: null, status: 'draft', audio_file_path: null, audio_generated_at: null, char_count: 1, sanitized_char_count: 1, ...extra };
+}
+
+const spans = [
+  span('a', null),
+  span('b', null),
+  span('c', 'marcus'),
+  span('d', null, { performance_data: { kind: 'stage_direction', rendering: {} } }),
 ];
 
-const mockSegments: ChapterSegment[] = [
-  { id: 'seg-1', chapter_id: 'chapter-1', segment_order: 0, text_content: 'Hello', sanitized_text: 'Hello', character_id: 'char-1', speaker_profile_name: 'Narrator Default', audio_file_path: null, audio_status: 'done', audio_generated_at: null },
-  { id: 'seg-2', chapter_id: 'chapter-1', segment_order: 1, text_content: 'World', sanitized_text: 'World', character_id: 'char-1', speaker_profile_name: 'Narrator Default', audio_file_path: null, audio_status: 'done', audio_generated_at: null },
-  { id: 'seg-3', chapter_id: 'chapter-1', segment_order: 2, text_content: 'Maren', sanitized_text: 'Maren', character_id: 'char-2', speaker_profile_name: 'Maren A', audio_file_path: null, audio_status: 'done', audio_generated_at: null },
-];
+const shell: { selected: string | null; profile: string | null; tool: CastToolKind; brush: BrushSize } = { selected: null, profile: null, tool: 'select', brush: 'sentence' };
 
-function Harness() {
-  const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
-  const [selectedProfileName, setSelectedProfileName] = useState<string | null>(null);
-  const [expandedCharacterId, setExpandedCharacterId] = useState<string | null>(null);
-
+function Harness(props: Partial<React.ComponentProps<typeof CastPalette>>) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const [profile, setProfile] = useState<string | null>(null);
+  const [tool, setTool] = useState<CastToolKind>('select');
+  const [brush, setBrush] = useState<BrushSize>('sentence');
+  shell.selected = selected;
+  shell.profile = profile;
+  shell.tool = tool;
+  shell.brush = brush;
   return (
     <CastPalette
-      characters={mockCharacters}
-      segments={mockSegments}
-      speakers={mockSpeakers}
-      speakerProfiles={mockProfiles}
-      engines={mockEngines}
-      selectedCharacterId={selectedCharacterId}
-      setSelectedCharacterId={setSelectedCharacterId}
-      selectedProfileName={selectedProfileName}
-      setSelectedProfileName={setSelectedProfileName}
-      expandedCharacterId={expandedCharacterId}
-      setExpandedCharacterId={setExpandedCharacterId}
+      characters={[marcus, maren, dov, guard]}
+      segments={[]}
+      spans={spans}
+      speakers={speakers}
+      speakerProfiles={profiles}
+      engines={engines}
+      selectedCharacterId={selected}
+      setSelectedCharacterId={setSelected}
+      selectedProfileName={profile}
+      setSelectedProfileName={setProfile}
       onUpdateCharacterColor={vi.fn()}
+      currentChapterId={CHAPTER}
+      tool={tool}
+      onToolChange={setTool}
+      brushSize={brush}
+      onBrushSizeChange={setBrush}
+      onMatchVoiceChange={vi.fn()}
+      chapterDefaultVoiceName="Dark Fantasy"
+      {...props}
     />
   );
 }
 
-describe('CastPalette', () => {
-  it('arms and disarms a cast row while showing the segment count', () => {
+const rowButton = (testId: string) => within(screen.getByTestId(testId)).getAllByRole('button').find((b) => b.classList.contains('cast-row__main'))!;
+
+describe('Cast inspector list', () => {
+  it('lists Narrator first, then this chapter’s cast with voice subtitle and line count; quiet extras below', () => {
     render(<Harness />);
-
-    // The character row's accessible name includes the initial, name, profile and count
-    const narratorRow = screen.getByRole('button', { name: /N Narrator Default 2/i });
-    expect(narratorRow).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getAllByText('2').length).toBeGreaterThan(0);
-
-    fireEvent.click(narratorRow);
-    expect(narratorRow).toHaveAttribute('aria-pressed', 'true');
-
-    fireEvent.click(narratorRow);
-    expect(narratorRow).toHaveAttribute('aria-pressed', 'false');
+    const list = screen.getByRole('list', { name: 'Cast' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows[0]).toHaveAttribute('data-testid', 'cast-row-narrator');
+    // Narrator reads the two unassigned lines; the stage direction is not counted.
+    expect(within(rows[0]).getByLabelText('2 lines read by the narrator')).toHaveTextContent('2');
+    expect(within(rows[0]).getByText(/Book default · Dark Fantasy/)).toBeInTheDocument();
+    expect(rows[1]).toHaveAttribute('data-testid', 'cast-row-marcus');
+    expect(within(rows[1]).getByText('Marcus Reed')).toBeInTheDocument();
+    expect(within(rows[1]).getByLabelText('1 line assigned')).toBeInTheDocument();
+    // A chapter-only character carries a small tag.
+    expect(within(screen.getByTestId('cast-row-maren')).getByText('This chapter')).toBeInTheDocument();
+    // Book cast not heard here sits behind "Also in this book"; another chapter's temp never shows.
+    expect(screen.getByText('Also in this book (1)')).toBeInTheDocument();
+    expect(screen.queryByText('Guard')).toBeNull();
   });
 
-  it('arms CLEAR_ASSIGNMENT when Narrator (default) is clicked, and disarms on second click', () => {
+  it('clicking a row arms the brush (Voice tool) and clicking again disarms it', () => {
     render(<Harness />);
-
-    const clearBtn = screen.getByRole('button', { name: /narrator \(default\)/i });
-    expect(clearBtn).toHaveAttribute('aria-pressed', 'false');
-
-    fireEvent.click(clearBtn);
-    expect(clearBtn).toHaveAttribute('aria-pressed', 'true');
-
-    // Second click disarms
-    fireEvent.click(clearBtn);
-    expect(clearBtn).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(rowButton('cast-row-marcus'));
+    expect(shell.selected).toBe('marcus');
+    expect(shell.profile).toBe('Marcus Reed');
+    expect(shell.tool).toBe('voice');
+    expect(rowButton('cast-row-marcus')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(rowButton('cast-row-marcus'));
+    expect(shell.selected).toBeNull();
+    expect(shell.tool).toBe('select');
   });
 
-  it('expands variants for a character with multiple profiles', async () => {
+  it('the Narrator row arms the narrator brush', () => {
     render(<Harness />);
-
-    // Maren has 2 variants; accessible name includes initial, name, profile and count
-    const marenRow = screen.getByRole('button', { name: /M Maren/i });
-    fireEvent.click(marenRow);
-    expect(marenRow).toHaveAttribute('aria-pressed', 'true');
-
-    // Selecting a multi-profile character auto-expands its variant list
-    // (no separate "variants" toggle).
-    expect(await screen.findByRole('button', { name: /^a$/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^b$/i })).toBeInTheDocument();
+    fireEvent.click(rowButton('cast-row-narrator'));
+    expect(shell.selected).toBe('CLEAR_ASSIGNMENT');
+    expect(shell.tool).toBe('voice');
   });
 
-  // ---------------------------------------------------------------------------
-  // Inline audition — persona fast-follow (Casting Director): a play/pause
-  // button per candidate variant so voices can be compared without leaving
-  // the chapter. Uses the real playerBus store (not mocked) since it's a
-  // plain state container, not the audio boundary itself.
-  // ---------------------------------------------------------------------------
-
-  it('renders a disabled play button per variant when no preview_url is set', async () => {
+  it('the variation switch offers the voice’s own variants by name and sets the voice for the next paint', () => {
     render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: /M Maren/i }));
-
-    expect(await screen.findByRole('button', { name: /play a preview/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /play b preview/i })).toBeDisabled();
+    fireEvent.click(rowButton('cast-row-marcus'));
+    const variation = screen.getByTestId('variation-switch');
+    const names = within(variation).getAllByRole('radio').map((radio) => radio.textContent);
+    // The voice's real variants, default first; no stock Natural/Whisper/Urgent set.
+    expect(names).toEqual(['Default', 'Whisper', 'Commanding']);
+    expect(within(variation).getByRole('radio', { name: 'Default' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(within(variation).getByRole('radio', { name: 'Commanding' }));
+    expect(shell.selected).toBe('marcus');
+    expect(shell.profile).toBe('Marcus Reed - Commanding');
+    expect(within(screen.getByTestId('variation-switch')).getByRole('radio', { name: 'Commanding' })).toHaveAttribute('aria-checked', 'true');
   });
 
-  it('clicking a variant play button loads it via playerBus and toggles to Pause', async () => {
-    const profilesWithPreview: SpeakerProfile[] = mockProfiles.map((p) =>
-      p.name === 'Maren A' ? { ...p, preview_url: '/preview/maren-a.mp3' } : p
-    );
-
-    function HarnessWithPreview() {
-      const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
-      const [selectedProfileName, setSelectedProfileName] = useState<string | null>(null);
-      const [expandedCharacterId, setExpandedCharacterId] = useState<string | null>(null);
-      return (
-        <CastPalette
-          characters={mockCharacters}
-          segments={mockSegments}
-          speakers={mockSpeakers}
-          speakerProfiles={profilesWithPreview}
-          engines={mockEngines}
-          selectedCharacterId={selectedCharacterId}
-          setSelectedCharacterId={setSelectedCharacterId}
-          selectedProfileName={selectedProfileName}
-          setSelectedProfileName={setSelectedProfileName}
-          expandedCharacterId={expandedCharacterId}
-          setExpandedCharacterId={setExpandedCharacterId}
-          onUpdateCharacterColor={vi.fn()}
-        />
-      );
-    }
-
-    render(<HarnessWithPreview />);
-    fireEvent.click(screen.getByRole('button', { name: /M Maren/i }));
-
-    const playBtnA = screen.getByRole('button', { name: /play a preview/i });
-    expect(playBtnA).not.toBeDisabled();
-    fireEvent.click(playBtnA);
-
-    // playerBus is a real store here — loading candidate A flips this same
-    // button to its Pause state.
-    expect(await screen.findByRole('button', { name: /pause a preview/i })).toBeInTheDocument();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// 3-tier tests
-
-/** Build a character with optional chapter_id. */
-function makeChar(id: string, name: string, chapterId?: string | null): Character {
-  return { id, project_id: 'proj-1', name, speaker_profile_name: null, default_emotion: null, color: '#8b5cf6', chapter_id: chapterId ?? null };
-}
-
-/** Build a segment assigned to characterId for the given chapterId. */
-function makeSeg(id: string, chapterId: string, characterId: string | null): ChapterSegment {
-  return { id, chapter_id: chapterId, segment_order: 0, text_content: 'text', character_id: characterId, speaker_profile_name: null, audio_file_path: null, audio_status: 'unprocessed', audio_generated_at: null };
-}
-
-interface TieredHarnessProps {
-  characters: Character[];
-  segments: ChapterSegment[];
-  currentChapterId: string;
-  onCreateTempCharacter?: () => void;
-  onPromoteCharacter?: (id: string) => void;
-  onDeleteCharacter?: (id: string) => void;
-  availableVoices?: import('@/utils/voiceProfiles').VoiceOption[];
-}
-
-function TieredHarness({ characters, segments, currentChapterId, onCreateTempCharacter, onPromoteCharacter, onDeleteCharacter, availableVoices }: TieredHarnessProps) {
-  const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
-  const [selectedProfileName, setSelectedProfileName] = useState<string | null>(null);
-  const [expandedCharacterId, setExpandedCharacterId] = useState<string | null>(null);
-  return (
-    <CastPalette
-      characters={characters}
-      segments={segments}
-      speakers={[]}
-      speakerProfiles={[]}
-      engines={[]}
-      selectedCharacterId={selectedCharacterId}
-      setSelectedCharacterId={setSelectedCharacterId}
-      selectedProfileName={selectedProfileName}
-      setSelectedProfileName={setSelectedProfileName}
-      expandedCharacterId={expandedCharacterId}
-      setExpandedCharacterId={setExpandedCharacterId}
-      onUpdateCharacterColor={vi.fn()}
-      currentChapterId={currentChapterId}
-      onCreateTempCharacter={onCreateTempCharacter}
-      onPromoteCharacter={onPromoteCharacter}
-      onDeleteCharacter={onDeleteCharacter}
-      availableVoices={availableVoices}
-    />
-  );
-}
-
-describe('CastPalette — 3-tier grouping', () => {
-  const CHAPTER_A = 'chapter-a';
-  const CHAPTER_B = 'chapter-b';
-
-  // alice is a book char assigned in chapter-a (tier 1)
-  const alice = makeChar('alice', 'Alice');
-  // bob is a book char NOT assigned in chapter-a (tier 3)
-  const bob = makeChar('bob', 'Bob');
-  // tempChar is scoped to chapter-a (tier 2)
-  const tempChar = makeChar('temp-1', 'Temp One', CHAPTER_A);
-  // otherTemp is scoped to chapter-b (should NOT appear in chapter-a view)
-  const otherTemp = makeChar('temp-b', 'Bob Temp', CHAPTER_B);
-
-  const segments = [
-    makeSeg('seg-a1', CHAPTER_A, 'alice'),
-  ];
-
-  it('places book chars with ≥1 segment in tier 1 (In this chapter)', () => {
-    render(
-      <TieredHarness
-        characters={[alice, bob, tempChar]}
-        segments={segments}
-        currentChapterId={CHAPTER_A}
-      />
-    );
-    // "In this chapter" header should be present
-    expect(screen.getByText(/in this chapter/i)).toBeInTheDocument();
-    // Alice has a segment in chapter-a, so she's in tier 1
-    expect(screen.getByRole('button', { name: /A Alice/i })).toBeInTheDocument();
+  it('hides the variation switch when the voice has only one variant', () => {
+    render(<Harness />);
+    fireEvent.click(rowButton('cast-row-maren'));
+    expect(shell.selected).toBe('maren');
+    expect(screen.queryByTestId('variation-switch')).toBeNull();
   });
 
-  it('places book chars with no assignment in this chapter in tier 3 (Everyone else)', async () => {
-    render(
-      <TieredHarness
-        characters={[alice, bob, tempChar]}
-        segments={segments}
-        currentChapterId={CHAPTER_A}
-      />
-    );
-    expect(screen.getByText(/everyone else/i)).toBeInTheDocument();
-    // Bob has no segment in chapter-a; he's hidden until tier 3 is expanded
-    // (tier3 defaults to collapsed — button is not visible yet)
-    // Expand tier 3
-    fireEvent.click(screen.getByText(/everyone else/i));
-    expect(await screen.findByRole('button', { name: /B Bob/i })).toBeInTheDocument();
+  it('a voice with more than three variants offers them in a pop-up menu', () => {
+    const extra = [
+      { name: 'Marcus Reed - Urgent', speaker_id: 'sp-marcus', variant_name: 'Urgent', engine: 'xtts', preview_url: null } as SpeakerProfile,
+    ];
+    render(<Harness speakerProfiles={[...profiles, ...extra]} />);
+    fireEvent.click(rowButton('cast-row-marcus'));
+    const select = screen.getByTestId('variation-switch') as HTMLSelectElement;
+    expect(select.tagName).toBe('SELECT');
+    expect(Array.from(select.options).map((option) => option.textContent)).toEqual(['Default', 'Whisper', 'Commanding', 'Urgent']);
+    fireEvent.change(select, { target: { value: 'Marcus Reed - Urgent' } });
+    expect(shell.profile).toBe('Marcus Reed - Urgent');
   });
 
-  it('places characters whose chapter_id matches currentChapterId in tier 2 (Chapter cast)', () => {
-    render(
-      <TieredHarness
-        characters={[alice, bob, tempChar]}
-        segments={segments}
-        currentChapterId={CHAPTER_A}
-      />
-    );
-    expect(screen.getByText(/chapter cast/i)).toBeInTheDocument();
-    // Temp One has chapter_id === chapter-a
-    expect(screen.getByRole('button', { name: /T Temp One/i })).toBeInTheDocument();
+  it('the preview button plays the row’s voice through the player bus', () => {
+    render(<Harness />);
+    fireEvent.click(within(screen.getByTestId('cast-row-marcus')).getByRole('button', { name: 'Play Marcus preview' }));
+    expect(getSnapshot().audioUrl).toBe('/preview/marcus.mp3');
+    expect(getSnapshot().scope).toBe('preview');
   });
 
-  it('does NOT render characters scoped to a different chapter', () => {
-    render(
-      <TieredHarness
-        characters={[alice, otherTemp]}
-        segments={segments}
-        currentChapterId={CHAPTER_A}
-      />
-    );
-    // Bob Temp is scoped to chapter-b — should not appear in chapter-a view
-    expect(screen.queryByRole('button', { name: /B Bob Temp/i })).not.toBeInTheDocument();
+  it('tool switch, brush size and the pinned Stage Direction and Performance Cue entries drive the same tool state', () => {
+    render(<Harness />);
+    fireEvent.click(within(screen.getByTestId('brush-size')).getByRole('radio', { name: 'Word' }));
+    expect(shell.brush).toBe('word');
+    fireEvent.click(rowButton('cast-row-stage'));
+    expect(shell.tool).toBe('stage');
+    expect(within(screen.getByTestId('cast-tool-switch')).getByRole('radio', { name: 'Stage' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(rowButton('cast-row-cue'));
+    expect(shell.tool).toBe('cue');
+    fireEvent.click(within(screen.getByTestId('cast-tool-switch')).getByRole('radio', { name: 'Select' }));
+    expect(shell.tool).toBe('select');
   });
 
-  it('calls onCreateTempCharacter when "+ Temp character" button is clicked', () => {
-    const onCreate = vi.fn();
-    render(
-      <TieredHarness
-        characters={[alice]}
-        segments={segments}
-        currentChapterId={CHAPTER_A}
-        onCreateTempCharacter={onCreate}
-      />
-    );
-    const addBtn = screen.getByRole('button', { name: /temp character/i });
-    fireEvent.click(addBtn);
-    expect(onCreate).toHaveBeenCalledTimes(1);
+  it('arrow keys move through the cast with one tab stop, and Enter arms the focused row', () => {
+    render(<Harness onOpenAddVoice={vi.fn()} />);
+    const narrator = rowButton('cast-row-narrator');
+    const marcusBtn = rowButton('cast-row-marcus');
+    expect(narrator).toHaveAttribute('tabindex', '0');
+    expect(marcusBtn).toHaveAttribute('tabindex', '-1');
+    narrator.focus();
+    fireEvent.keyDown(narrator, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(marcusBtn);
+    expect(marcusBtn).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(marcusBtn, { key: 'Enter' });
+    expect(shell.selected).toBe('marcus');
+    // The performance brushes are their own group with their own tab stop.
+    expect(rowButton('cast-row-stage')).toHaveAttribute('tabindex', '0');
   });
 
-  it('calls onPromoteCharacter with the correct characterId from the kebab menu', () => {
-    const onPromote = vi.fn();
-    render(
-      <TieredHarness
-        characters={[alice, tempChar]}
-        segments={segments}
-        currentChapterId={CHAPTER_A}
-        onPromoteCharacter={onPromote}
-      />
-    );
-
-    // No hover needed — the kebab is always mounted (see keyboard-reachability test below).
-    fireEvent.click(screen.getByRole('button', { name: /more actions/i }));
-    fireEvent.click(screen.getByRole('button', { name: /promote to book cast/i }));
-    expect(onPromote).toHaveBeenCalledWith('temp-1');
+  it('the Add voice row opens the sheet; the armed Narrator offers its voice through the same sheet', () => {
+    const onOpenAddVoice = vi.fn();
+    const onOpenNarratorVoice = vi.fn();
+    render(<Harness onOpenAddVoice={onOpenAddVoice} onOpenNarratorVoice={onOpenNarratorVoice} />);
+    fireEvent.click(rowButton('cast-row-add-voice'));
+    expect(onOpenAddVoice).toHaveBeenCalledWith(expect.objectContaining({ top: expect.any(Number) }));
+    expect(screen.queryByRole('combobox')).toBeNull();
+    fireEvent.click(rowButton('cast-row-narrator'));
+    fireEvent.click(screen.getByTestId('narrator-voice'));
+    expect(onOpenNarratorVoice).toHaveBeenCalledTimes(1);
   });
 
-  it('calls onDeleteCharacter from the kebab menu', () => {
-    const onDelete = vi.fn();
-    render(
-      <TieredHarness
-        characters={[alice, tempChar]}
-        segments={segments}
-        currentChapterId={CHAPTER_A}
-        onDeleteCharacter={onDelete}
-      />
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /more actions/i }));
-    fireEvent.click(screen.getByRole('button', { name: /delete character/i }));
-    expect(onDelete).toHaveBeenCalledWith('temp-1');
+  it('a book character picked from the sheet is listed in this chapter before it has lines', () => {
+    render(<Harness extraInChapterIds={new Set(['dov', 'guard'])} />);
+    const list = screen.getByRole('list', { name: 'Cast' });
+    expect(within(list).getByTestId('cast-row-dov')).toBeInTheDocument();
+    expect(within(list).getByTestId('cast-row-guard')).toBeInTheDocument();
+    expect(screen.queryByText(/Also in this book/)).toBeNull();
   });
 
-  it('does not show a kebab on book (tier-1) characters, but does for tier-2 temps', () => {
-    render(
-      <TieredHarness
-        characters={[alice, tempChar]}
-        segments={segments}
-        currentChapterId={CHAPTER_A}
-        onPromoteCharacter={vi.fn()}
-        onDeleteCharacter={vi.fn()}
-      />
-    );
-
-    // alice is tier-1 — no onPromote/onDelete wired for her tier, so no kebab at all.
-    expect(screen.getAllByRole('button', { name: /more actions/i })).toHaveLength(1);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Design-critique fixes: nested buttons, keyboard access, empty-cast state, no emoji
-
-describe('CastPalette — design critique fixes', () => {
-  it('opens/closes a collapsible TierHeader tier via Enter and Space keys', () => {
-    render(
-      <TieredHarness
-        characters={[makeChar('alice', 'Alice'), makeChar('bob', 'Bob')]}
-        segments={[]}
-        currentChapterId="chapter-a"
-      />
-    );
-
-    const everyoneElse = screen.getByRole('button', { name: /everyone else/i });
-    expect(everyoneElse).toHaveAttribute('aria-expanded', 'false');
-    expect(everyoneElse).toHaveAttribute('tabIndex', '0');
-
-    fireEvent.keyDown(everyoneElse, { key: 'Enter' });
-    expect(everyoneElse).toHaveAttribute('aria-expanded', 'true');
-
-    fireEvent.keyDown(everyoneElse, { key: ' ' });
-    expect(everyoneElse).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('renders a single empty-cast card instead of the three tiers when there are zero characters', () => {
-    const onCreate = vi.fn();
-    render(
-      <TieredHarness
-        characters={[]}
-        segments={[]}
-        currentChapterId="chapter-a"
-        onCreateTempCharacter={onCreate}
-      />
-    );
-
-    expect(screen.getByText(/no cast yet/i)).toBeInTheDocument();
-    expect(screen.queryByText(/in this chapter/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/chapter cast/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/everyone else/i)).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /add character/i }));
-    expect(onCreate).toHaveBeenCalledTimes(1);
+  it('promote and delete stay on chapter-only rows only', () => {
+    const onPromoteCharacter = vi.fn();
+    render(<Harness onPromoteCharacter={onPromoteCharacter} onDeleteCharacter={vi.fn()} />);
+    expect(within(screen.getByTestId('cast-row-marcus')).queryByRole('button', { name: 'More actions' })).toBeNull();
+    fireEvent.click(within(screen.getByTestId('cast-row-maren')).getByRole('button', { name: 'More actions' }));
+    fireEvent.click(screen.getByText('Promote to book cast'));
+    expect(onPromoteCharacter).toHaveBeenCalledWith('maren');
   });
 });

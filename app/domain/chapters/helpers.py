@@ -113,6 +113,22 @@ def _stable_batch_id(*, chapter_id: str, block_ids: Sequence[str], order_index: 
     return f"batch_{digest[:12]}"
 
 
+def _revision_segment_entry(row: dict[str, Any]) -> dict[str, Any]:
+    entry = {
+        "id": row.get("id"),
+        "segment_order": row.get("segment_order"),
+        "text_content": row.get("text_content"),
+        "character_id": row.get("character_id"),
+        "speaker_profile_name": _resolved_speaker_profile_name(row),
+    }
+    # Stage directions and cues are assignment edits too; the key joins the
+    # digest only when set so revision ids of unannotated chapters stay
+    # identical across the upgrade (no spurious 409 for an open editor).
+    if row.get("performance_data"):
+        entry["performance_data"] = row["performance_data"]
+    return entry
+
+
 def _build_base_revision_id(chapter_row: dict[str, Any], segment_rows: Sequence[dict[str, Any]]) -> str:
     payload = {
         "chapter_id": chapter_row.get("id"),
@@ -124,16 +140,7 @@ def _build_base_revision_id(chapter_row: dict[str, Any], segment_rows: Sequence[
         # render completes (and as a side effect of assignment itself), which is not a
         # concurrent assignment edit. Including it produced false "modified by another
         # process" conflicts when reassigning a line whose audio had since rendered.
-        "segments": [
-            {
-                "id": row.get("id"),
-                "segment_order": row.get("segment_order"),
-                "text_content": row.get("text_content"),
-                "character_id": row.get("character_id"),
-                "speaker_profile_name": _resolved_speaker_profile_name(row),
-            }
-            for row in segment_rows
-        ],
+        "segments": [_revision_segment_entry(row) for row in segment_rows],
     }
     digest = sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")).hexdigest()
     return f"rev_{digest[:16]}"

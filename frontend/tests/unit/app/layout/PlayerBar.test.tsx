@@ -310,6 +310,18 @@ describe('PlayerBar', () => {
     expect(audioEl.currentTime).toBe(40);
   });
 
+  it('applies the bus playback speed to the audio element and keeps it across a new track', () => {
+    playerBus.loadAndPlay({ scope: 'chapter', title: 'Ch 1', audioUrl: 'https://example.com/a.mp3' });
+    const { container } = render(<PlayerBar />);
+    const audio = container.querySelector('audio') as HTMLAudioElement;
+    expect(audio.playbackRate).toBe(1);
+    act(() => playerBus.setPlaybackRate(1.5));
+    expect(audio.playbackRate).toBe(1.5);
+    act(() => playerBus.loadAndPlay({ scope: 'chapter', title: 'Ch 2', audioUrl: 'https://example.com/b.mp3' }));
+    expect(audio.playbackRate).toBe(1.5);
+    expect(audio.defaultPlaybackRate).toBe(1.5);
+  });
+
   it('bus seek() moves the audio element currentTime', async () => {
     playerBus.loadAndPlay({
       scope: 'segment',

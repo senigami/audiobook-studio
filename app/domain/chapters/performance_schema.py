@@ -21,6 +21,7 @@ columns are the single source of truth for those two fields.
 """
 from __future__ import annotations
 
+import json
 from enum import Enum
 from typing import Optional
 
@@ -153,3 +154,55 @@ def validate_performance_data(raw: dict) -> PerformanceData:
         return PerformanceData.model_validate(raw)
     except ValidationError as exc:
         raise PerformanceDataValidationError(str(exc)) from exc
+
+
+def encode_performance_data(raw: object) -> str | None:
+    """Validate a performance_data write and serialize it for the column.
+
+    The single write chokepoint: every path that persists performance_data
+    (segment update, bulk update, script assignments, range assignments)
+    calls this, so nothing unvalidated reaches the DB. Accepts a parsed
+    object or an already-encoded JSON string; None clears the annotation.
+    """
+    if raw is None:
+        return None
+    if isinstance(raw, PerformanceData):
+        model = raw
+    else:
+        if isinstance(raw, str):
+            try:
+                raw = json.loads(raw)
+            except ValueError as exc:
+                raise PerformanceDataValidationError(f"performance_data is not valid JSON: {exc}") from exc
+        if not isinstance(raw, dict):
+            raise PerformanceDataValidationError("performance_data must be an object or null")
+        model = validate_performance_data(raw)
+    return json.dumps(model.model_dump(mode="json", exclude_none=True, exclude_defaults=True), sort_keys=True)
+
+
+def decode_performance_data(raw: object) -> dict | None:
+    """Parse a stored performance_data value for API payloads; malformed reads as None."""
+    if raw in (None, ""):
+        return None
+    if isinstance(raw, dict):
+        return raw
+    try:
+        decoded = json.loads(str(raw))
+    except ValueError:
+        return None
+    return decoded if isinstance(decoded, dict) else None
+
+
+def parse_performance_data(raw: object) -> PerformanceData | None:
+    """Stored value to a validated model; None when absent or malformed.
+
+    Render code uses this so one bad row degrades to "no annotation"
+    instead of failing a whole chapter render.
+    """
+    decoded = decode_performance_data(raw)
+    if decoded is None:
+        return None
+    try:
+        return validate_performance_data(decoded)
+    except PerformanceDataValidationError:
+        return None

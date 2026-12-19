@@ -27,7 +27,6 @@ const mockSegments: ChapterSegment[] = [];
 function Harness() {
   const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
   const [selectedProfileName, setSelectedProfileName] = useState<string | null>(null);
-  const [expandedCharacterId, setExpandedCharacterId] = useState<string | null>(null);
 
   return (
     <CastPalette
@@ -40,8 +39,10 @@ function Harness() {
       setSelectedCharacterId={setSelectedCharacterId}
       selectedProfileName={selectedProfileName}
       setSelectedProfileName={setSelectedProfileName}
-      expandedCharacterId={expandedCharacterId}
-      setExpandedCharacterId={setExpandedCharacterId}
+      onToolChange={vi.fn()}
+      onBrushSizeChange={vi.fn()}
+      onMatchVoiceChange={vi.fn()}
+      onOpenAddVoice={vi.fn()}
       onUpdateCharacterColor={vi.fn()}
     />
   );

@@ -1,407 +1,184 @@
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { useState, useEffect } from 'react';
-import { MemoryRouter, useSearchParams } from 'react-router-dom';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { BoothTool } from '@/pages/ChapterEditor/components/DirectorsConsole/BoothTool';
-import * as playerBus from '@/store/playerBus';
+import { resetLineFlagsForTests } from '@/pages/ChapterEditor/components/DirectorsConsole/BoothTool/LineFlags';
+import { getSnapshot, reportTime, resetPlayerBusForTests } from '@/store/playerBus';
+import { saveAnnotation } from '@/store/annotations';
+import { PLAYBACK_RATE_STORAGE_KEY } from '@/utils/playbackRatePreference';
+import type { ScriptSpan, ScriptViewResponse } from '@/types';
 
 const BoothToolBody = BoothTool.component;
 
-let listeners: Array<() => void> = [];
-const mockPlayerBusState = {
-  scope: null as any,
-  title: '',
-  subtitle: undefined as string | undefined,
-  audioUrl: null as string | null,
-  playing: false,
-  position: 0,
-  duration: 0,
-  queue: { hasPrev: false, hasNext: false },
-  requestId: 0,
+// Boundaries only: the network (api) and the book context provider. The
+// player bus, pins store and annotations store run for real.
+let mockFetchScriptView = vi.fn();
+const mockGenerateSegments = vi.fn().mockResolvedValue({ status: 'ok' });
+vi.mock('@/api', () => ({
+  api: {
+    get fetchScriptView() {
+      return mockFetchScriptView;
+    },
+    get generateSegments() {
+      return mockGenerateSegments;
+    },
+  },
+}));
+
+let mockChapters: any[] = [];
+const mockCharacters = [
+  { id: 'marcus', project_id: 'proj-123', name: 'Marcus', speaker_profile_name: 'Marcus Reed', default_emotion: null, color: '#7f77dd', chapter_id: null },
+];
+vi.mock('@/pages/Book/BookDataContext', () => ({
+  useBookDataContext: () => ({
+    bookId: 'proj-123',
+    get chapters() {
+      return mockChapters;
+    },
+    characters: mockCharacters,
+  }),
+}));
+
+function span(id: string, text: string, extra: Partial<ScriptSpan> = {}): ScriptSpan {
+  return {
+    id, order_index: 0, text, sanitized_text: text, character_id: null, speaker_profile_name: null, status: 'done',
+    audio_file_path: null, audio_generated_at: null, char_count: text.length, sanitized_char_count: text.length, ...extra,
+  };
+}
+
+// s1 and s3 are 12 characters each; the stage direction between them has no
+// audio. Counting it would put 55% of the render on the stage direction.
+const SCRIPT: ScriptViewResponse = {
+  chapter_id: 'chap-1',
+  base_revision_id: 'r1',
+  paragraphs: [
+    { id: 'p1', span_ids: ['s1', 'stage'] },
+    { id: 'p2', span_ids: ['s3'] },
+  ],
+  spans: [
+    span('s1', 'Hello there.'),
+    span('stage', 'She turns.', { performance_data: { kind: 'stage_direction', rendering: {} } }),
+    span('s3', 'Goodbye now.', { character_id: 'marcus' }),
+  ],
+  render_batches: [],
+  audio_groups: [],
 };
 
-vi.mock('@/store/playerBus', () => {
-  return {
-    usePlayerBus: () => {
-      const [state, setState] = useState(mockPlayerBusState);
-      useEffect(() => {
-        const handler = () => setState({ ...mockPlayerBusState });
-        listeners.push(handler);
-        return () => {
-          listeners = listeners.filter((l) => l !== handler);
-        };
-      }, []);
-      return state;
-    },
-    loadAndPlay: vi.fn().mockImplementation((opts) => {
-      mockPlayerBusState.scope = opts.scope;
-      mockPlayerBusState.title = opts.title;
-      mockPlayerBusState.subtitle = opts.subtitle;
-      mockPlayerBusState.audioUrl = opts.audioUrl;
-      mockPlayerBusState.playing = true;
-      mockPlayerBusState.requestId++;
-      listeners.forEach((l) => l());
-    }),
-    play: vi.fn().mockImplementation(() => {
-      mockPlayerBusState.playing = true;
-      listeners.forEach((l) => l());
-    }),
-    pause: vi.fn().mockImplementation(() => {
-      mockPlayerBusState.playing = false;
-      listeners.forEach((l) => l());
-    }),
-    stop: vi.fn().mockImplementation(() => {
-      mockPlayerBusState.scope = null;
-      mockPlayerBusState.audioUrl = null;
-      mockPlayerBusState.playing = false;
-      mockPlayerBusState.position = 0;
-      mockPlayerBusState.duration = 0;
-      listeners.forEach((l) => l());
-    }),
-    seek: vi.fn().mockImplementation((pos) => {
-      mockPlayerBusState.position = pos;
-      listeners.forEach((l) => l());
-    }),
-    resetPlayerBusForTests: vi.fn(),
-  };
-});
+const AUDIO_URL = '/api/projects/proj-123/chapters/chap-1/assets/audio?filename=chap1.wav';
 
-let mockGenerateSegments = vi.fn().mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve({ success: true }), 20)));
-let mockFetchSegments = vi.fn().mockResolvedValue([
-  { id: 's1', text_content: 'Short segment' },
-  { id: 's2', text_content: 'Longer segment text here' },
-]);
-
-vi.mock('@/api', () => {
-  return {
-    api: {
-      get fetchSegments() {
-        return mockFetchSegments;
-      },
-      // Render-group count source for the "X / N" indicator (groups, not raw segments).
-      fetchChapterRenderGroups: vi.fn().mockResolvedValue({
-        count: 1,
-        groups: [{ index: 0, segment_ids: ['s1', 's2'], engine: '', char_count: 30 }],
-      }),
-      get generateSegments() {
-        return mockGenerateSegments;
-      },
-    },
-  };
-});
-
-let mockChapters: any[] = [
-  { id: 'chap-1', title: 'Chapter 1', audio_status: 'done', audio_file_path: 'chap1.mp3' },
-];
-let mockSegmentProgress: Record<string, { progress: number; job_id: string; segment_id: string }> = {};
-
-vi.mock('@/pages/Book/BookDataContext', () => {
-  return {
-    useBookDataContext: () => ({
-      bookId: 'proj-123',
-      get chapters() {
-        return mockChapters;
-      },
-      jobs: {},
-      speakerProfiles: [],
-      speakers: [],
-      engines: [],
-      get segmentProgress() {
-        return mockSegmentProgress;
-      },
-    }),
-  };
-});
-
-// Helper: render BoothTool's body inside a router that supplies the ?chapter= param
-// the same way ChapterWorkspace's route-sync effect does — BoothTool is zero-prop
-// (INV-1) and must resolve chapter context internally via useSearchParams().
-function renderBoothTool(chapterId = 'chap-1') {
+function renderListen() {
   return render(
-    <MemoryRouter initialEntries={[`/?chapter=${chapterId}`]}>
+    <MemoryRouter initialEntries={['/?chapter=chap-1']}>
       <BoothToolBody />
     </MemoryRouter>,
   );
 }
 
-describe('BoothTool', () => {
+const line = (id: string) => screen.getByTestId(`line-${id}`);
+
+describe('Listen', () => {
   beforeEach(() => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
-    vi.clearAllMocks();
-    mockPlayerBusState.scope = null;
-    mockPlayerBusState.audioUrl = null;
-    mockPlayerBusState.playing = false;
-    mockPlayerBusState.position = 0;
-    mockPlayerBusState.duration = 0;
-    listeners.forEach((l) => l());
-    mockChapters = [
-      { id: 'chap-1', title: 'Chapter 1', audio_status: 'done', audio_file_path: 'chap1.mp3' },
-    ];
-    mockSegmentProgress = {};
-    mockGenerateSegments = vi.fn().mockImplementation(
-      () => new Promise((resolve) => setTimeout(() => resolve({ success: true }), 20))
-    );
-    mockFetchSegments = vi.fn().mockResolvedValue([
-      { id: 's1', text_content: 'Short segment' },
-      { id: 's2', text_content: 'Longer segment text here' },
-    ]);
+    localStorage.clear();
+    resetPlayerBusForTests();
+    resetLineFlagsForTests();
+    mockChapters = [{ id: 'chap-1', title: 'Chapter 1', audio_status: 'done', audio_file_path: 'chap1.wav' }];
+    mockFetchScriptView = vi.fn().mockResolvedValue(SCRIPT);
   });
 
-  it('loads (but does NOT auto-play) the chapter render when Booth mode is entered for a chapter with audio', async () => {
-    renderBoothTool();
-
-    await screen.findByText('Short segment');
-
-    // Booth mode must load the render onto the player bus so it's
-    // ready-to-play, but must NEVER start playback itself (Apple HIG: no
-    // audio starts without an explicit user-initiated play action) — the
-    // user presses Play in the persistent PlayerBar themselves.
-    expect(playerBus.loadAndPlay).toHaveBeenCalledWith(
-      expect.objectContaining({
-        scope: 'chapter',
-        audioUrl: expect.stringContaining('chap1.mp3'),
-        title: 'Chapter 1',
-        autoplay: false,
-      }),
-    );
+  afterEach(() => {
+    resetPlayerBusForTests();
   });
 
-  it('does NOT start playback automatically for a chapter with no rendered audio', async () => {
-    mockChapters = [
-      { id: 'chap-1', title: 'Chapter 1', audio_status: 'unprocessed', audio_file_path: null },
-    ];
-
-    renderBoothTool();
-    await screen.findByText('Short segment');
-
-    expect(playerBus.loadAndPlay).not.toHaveBeenCalled();
+  it('loads the chapter render ready to play without starting it', async () => {
+    renderListen();
+    await screen.findByText('Hello there.');
+    const bus = getSnapshot();
+    expect(bus.audioUrl).toBe(AUDIO_URL);
+    expect(bus.playing).toBe(false);
   });
 
-  it('clicking a segment calls seekToSegment (seeks the player bus)', async () => {
-    renderBoothTool();
-
-    const segmentEl = await screen.findByText('Short segment');
-
-    act(() => {
-      mockPlayerBusState.scope = 'chapter';
-      mockPlayerBusState.audioUrl = '/api/projects/proj-123/chapters/chap-1/assets/audio?filename=chap1.mp3';
-      mockPlayerBusState.playing = true;
-      mockPlayerBusState.duration = 100;
-      listeners.forEach((l) => l());
-    });
-
-    fireEvent.click(segmentEl);
-
-    expect(playerBus.seek).toHaveBeenCalled();
+  it('highlights the playing line in the canvas and the playhead skips the stage direction', async () => {
+    renderListen();
+    await screen.findByText('Hello there.');
+    act(() => reportTime(0.55 * 10, 10));
+    expect(line('s3')).toHaveAttribute('aria-current', 'true');
+    expect(line('s3')).toHaveClass('chapter-lines__line--playing');
+    expect(line('stage')).not.toHaveAttribute('aria-current');
+    expect(screen.getByTestId('now-playing')).toHaveTextContent('Line 2 of 2 · Marcus');
   });
 
-  it('segments are keyboard-reachable: Enter/Space activate the same seek handler as click', async () => {
-    renderBoothTool();
-
-    const segmentEl = await screen.findByText('Short segment');
-    expect(segmentEl).toHaveAttribute('role', 'button');
-    expect(segmentEl).toHaveAttribute('tabIndex', '0');
-
-    act(() => {
-      mockPlayerBusState.scope = 'chapter';
-      mockPlayerBusState.audioUrl = '/api/projects/proj-123/chapters/chap-1/assets/audio?filename=chap1.mp3';
-      mockPlayerBusState.playing = true;
-      mockPlayerBusState.duration = 100;
-      listeners.forEach((l) => l());
-    });
-
-    fireEvent.keyDown(segmentEl, { key: 'Enter' });
-    expect(playerBus.seek).toHaveBeenCalledTimes(1);
-
-    fireEvent.keyDown(segmentEl, { key: ' ' });
-    expect(playerBus.seek).toHaveBeenCalledTimes(2);
-
-    // Non-activation keys must not trigger a seek.
-    fireEvent.keyDown(segmentEl, { key: 'a' });
-    expect(playerBus.seek).toHaveBeenCalledTimes(2);
+  it('clicking a line seeks the render to that line; a stage direction is not a seek target', async () => {
+    renderListen();
+    await screen.findByText('Hello there.');
+    act(() => reportTime(0, 10));
+    fireEvent.click(line('s3'));
+    // s3 starts halfway through the spoken text.
+    expect(getSnapshot().position).toBe(5);
+    expect(line('stage')).not.toHaveAttribute('role');
+    fireEvent.click(line('stage'));
+    expect(getSnapshot().position).toBe(5);
   });
 
-  it('marks the currently active segment with aria-current', async () => {
-    renderBoothTool();
-
-    const segmentEl = await screen.findByText('Short segment');
-
-    act(() => {
-      mockPlayerBusState.scope = 'chapter';
-      mockPlayerBusState.audioUrl = '/api/projects/proj-123/chapters/chap-1/assets/audio?filename=chap1.mp3';
-      mockPlayerBusState.playing = true;
-      mockPlayerBusState.position = 0;
-      mockPlayerBusState.duration = 100;
-      listeners.forEach((l) => l());
-    });
-
-    await waitFor(() => {
-      expect(segmentEl).toHaveAttribute('aria-current', 'true');
-    });
-
-    const otherSegmentEl = screen.getByText('Longer segment text here');
-    expect(otherSegmentEl).not.toHaveAttribute('aria-current');
+  it('the lines are one tab stop; arrow keys move past the stage direction and Enter seeks', async () => {
+    renderListen();
+    await screen.findByText('Hello there.');
+    act(() => reportTime(0, 10));
+    const group = screen.getByRole('group', { name: /Chapter text/ });
+    const stops = within(group).getAllByRole('button').filter((el) => el.tabIndex === 0);
+    expect(stops).toHaveLength(1);
+    line('s1').focus();
+    fireEvent.keyDown(line('s1'), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(line('s3'));
+    fireEvent.keyDown(line('s3'), { key: 'Enter' });
+    expect(getSnapshot().position).toBe(5);
   });
 
-  it('clicking the regenerate button calls the re-render handler (api.generateSegments)', async () => {
-    const { api } = await import('@/api');
-    renderBoothTool();
-
-    const segmentEl = await screen.findByText('Short segment');
-
-    act(() => {
-      mockPlayerBusState.scope = 'chapter';
-      mockPlayerBusState.audioUrl = '/api/projects/proj-123/chapters/chap-1/assets/audio?filename=chap1.mp3';
-      mockPlayerBusState.playing = true;
-      mockPlayerBusState.position = 5;
-      mockPlayerBusState.duration = 100;
-      listeners.forEach((l) => l());
-    });
-
-    fireEvent.click(segmentEl);
-
-    const regenBtn = await screen.findByRole('button', { name: /regenerate segment/i });
-    expect(regenBtn).toBeInTheDocument();
-
-    fireEvent.click(regenBtn);
-
-    expect(api.generateSegments).toHaveBeenCalledWith(['s1']);
-    expect(await screen.findByText('Regenerating...')).toBeInTheDocument();
-    expect(regenBtn).toBeDisabled();
+  it('the speed control sets the player speed and remembers it', async () => {
+    renderListen();
+    await screen.findByText('Hello there.');
+    fireEvent.click(within(screen.getByTestId('playback-speed')).getByRole('radio', { name: '1.5×' }));
+    expect(getSnapshot().playbackRate).toBe(1.5);
+    expect(localStorage.getItem(PLAYBACK_RATE_STORAGE_KEY)).toBe('1.5');
   });
 
-  it('toggles the Annotations panel open/closed', async () => {
-    renderBoothTool();
-    await screen.findByText('Short segment');
+  it('F pins the playing line in the margin and the pin list; F while typing does not', async () => {
+    const view = renderListen();
+    await screen.findByText('Hello there.');
+    act(() => reportTime(1, 10));
+    fireEvent.keyDown(window, { key: 'f' });
+    expect(screen.getByTestId('gutter-glyph-pin-s1')).toBeInTheDocument();
+    expect(within(screen.getByTestId('pin-list')).getByText('Line 1 · Narrator')).toBeInTheDocument();
 
-    // Annotations drawer starts open by default.
-    expect(screen.getByText(/Select a segment to add a note/i)).toBeInTheDocument();
+    const field = screen.getByPlaceholderText('Add a note for this line');
+    fireEvent.keyDown(field, { key: 'f' });
+    expect(screen.getByTestId('gutter-glyph-pin-s1')).toBeInTheDocument();
 
-    const toggleBtn = screen.getByRole('button', { name: /toggle annotations panel/i });
-    expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
-
-    fireEvent.click(toggleBtn);
-
-    expect(toggleBtn).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByText(/Select a segment to add a note/i)).not.toBeInTheDocument();
-
-    fireEvent.click(toggleBtn);
-
-    expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(await screen.findByText(/Select a segment to add a note/i)).toBeInTheDocument();
+    // Pins outlive leaving the mode (the body unmounts) within the session.
+    view.unmount();
+    renderListen();
+    await screen.findByTestId('line-s1');
+    expect(screen.getByTestId('gutter-glyph-pin-s1')).toBeInTheDocument();
   });
 
-  // Ported from frontend/tests/unit/pages/Book/stages/ReviewStage.test.tsx —
-  // S1/S2 regression coverage for the regenerate button's error/progress
-  // states, which is unchanged behavior carried over into BoothToolBody
-  // (see tasks/007-cleanup-and-green-gate.md).
-  it('S2: surfaces an inline error when re-render API call fails', async () => {
-    mockGenerateSegments = vi.fn().mockRejectedValue(new Error('TTS engine unavailable'));
-
-    renderBoothTool();
-
-    const segmentEl = await screen.findByText('Short segment');
-
-    act(() => {
-      mockPlayerBusState.scope = 'chapter';
-      mockPlayerBusState.audioUrl = '/api/projects/proj-123/chapters/chap-1/assets/audio?filename=chap1.mp3';
-      mockPlayerBusState.playing = true;
-      mockPlayerBusState.position = 5;
-      mockPlayerBusState.duration = 100;
-      listeners.forEach((l) => l());
-    });
-
-    fireEvent.click(segmentEl);
-
-    const regenBtn = await screen.findByRole('button', { name: /regenerate segment/i });
-    fireEvent.click(regenBtn);
-
-    await screen.findByText(/re-render failed/i);
+  it('shows annotation glyphs: stage directions and saved notes', async () => {
+    saveAnnotation('chap-1', 's3', 'Too fast here');
+    renderListen();
+    await screen.findByText('Hello there.');
+    expect(screen.getByTestId('gutter-glyph-stage-stage')).toBeInTheDocument();
+    expect(screen.getByTestId('gutter-glyph-note-s3')).toBeInTheDocument();
+    expect(screen.getByText('Too fast here')).toBeInTheDocument();
   });
 
-  it('S1: shows progress percentage on re-render button when segmentProgress is populated', async () => {
-    // Start with a never-resolving re-render so we can inspect the in-progress state
-    mockGenerateSegments = vi.fn().mockImplementation(() => new Promise(() => {}));
-
-    renderBoothTool();
-
-    const segmentEl = await screen.findByText('Short segment');
-
-    act(() => {
-      mockPlayerBusState.scope = 'chapter';
-      mockPlayerBusState.audioUrl = '/api/projects/proj-123/chapters/chap-1/assets/audio?filename=chap1.mp3';
-      mockPlayerBusState.playing = true;
-      mockPlayerBusState.position = 5;
-      mockPlayerBusState.duration = 100;
-      listeners.forEach((l) => l());
-    });
-
-    fireEvent.click(segmentEl);
-
-    const regenBtn = await screen.findByRole('button', { name: /regenerate segment/i });
-    fireEvent.click(regenBtn);
-
-    expect(await screen.findByText(/Regenerating/i)).toBeInTheDocument();
-
-    act(() => {
-      mockSegmentProgress = { s1: { job_id: 'job-1', segment_id: 's1', progress: 0.5 } };
-      listeners.forEach((l) => l());
-    });
-
-    await screen.findByText('Regenerating... 50%');
-  });
-
-  it('keeps the later chapter\'s segments when an earlier chapter\'s fetch resolves after it (stale-response guard)', async () => {
-    const resolvers: Record<string, (value: unknown) => void> = {};
-    mockFetchSegments = vi.fn((chapterId: string) => new Promise((resolve) => {
-      resolvers[chapterId] = resolve;
-    }));
-    mockChapters = [
-      { id: 'chap-1', title: 'Chapter 1', audio_status: 'unprocessed', audio_file_path: null },
-      { id: 'chap-2', title: 'Chapter 2', audio_status: 'unprocessed', audio_file_path: null },
-    ];
-
-    function Harness() {
-      const [, setSearchParams] = useSearchParams();
-      return (
-        <>
-          <button type="button" onClick={() => setSearchParams({ chapter: 'chap-2' })}>
-            go-to-chap-2
-          </button>
-          <BoothToolBody />
-        </>
-      );
-    }
-
-    render(
-      <MemoryRouter initialEntries={['/?chapter=chap-1']}>
-        <Harness />
-      </MemoryRouter>,
-    );
-
-    // Switch to chapter 2 before chapter 1's fetch (issued on mount) resolves.
-    fireEvent.click(screen.getByText('go-to-chap-2'));
-
-    await waitFor(() => {
-      expect(mockFetchSegments).toHaveBeenCalledWith('chap-2');
-    });
-
-    // Resolve the LATER request (chapter 2) first...
-    act(() => {
-      resolvers['chap-2']([{ id: 's2', text_content: 'Chapter two segment.' }]);
-    });
-
-    await screen.findByText('Chapter two segment.');
-
-    // ...then resolve the now-stale EARLIER request (chapter 1) out of order.
-    act(() => {
-      resolvers['chap-1']([{ id: 's1', text_content: 'Chapter one segment.' }]);
-    });
-
-    // The final state must reflect chapter 2 (current), not the stale chapter 1 response.
-    await waitFor(() => {
-      expect(screen.queryByText('Chapter one segment.')).not.toBeInTheDocument();
-    });
-    expect(screen.getByText('Chapter two segment.')).toBeInTheDocument();
+  it('without audio, a clicked line is still selected for notes and pins', async () => {
+    mockChapters = [{ id: 'chap-1', title: 'Chapter 1', audio_status: 'unprocessed', audio_file_path: null }];
+    renderListen();
+    await screen.findByText('Hello there.');
+    expect(getSnapshot().audioUrl).toBeNull();
+    fireEvent.click(line('s3'));
+    expect(line('s3')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('now-playing')).toHaveTextContent('Line 2 of 2 · Marcus');
+    fireEvent.click(screen.getByTestId('pin-line'));
+    expect(screen.getByTestId('gutter-glyph-pin-s3')).toBeInTheDocument();
   });
 });

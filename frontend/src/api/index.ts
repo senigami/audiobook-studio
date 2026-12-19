@@ -333,6 +333,15 @@ export const api = {
     });
     return parseApiResponse(res);
   },
+  /** Splits one line in two at a character offset; both halves keep its voice. */
+  splitSegment: async (segmentId: string, offset: number): Promise<{ segments: import('@/types').ChapterSegment[] }> => {
+    const res = await fetch(`/api/segments/${encodeURIComponent(segmentId)}/split`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ offset }),
+    });
+    return parseApiResponse(res);
+  },
   updateSegmentsBulk: async (segmentIds: string[], data: { character_id?: string | null; speaker_profile_name?: string | null; audio_status?: string }): Promise<any> => {
     const res = await fetch('/api/segments/bulk-update', {
       method: 'POST',

@@ -93,6 +93,16 @@ def update_segments_status_bulk(segment_ids: List[str], chapter_id: str, status:
         except Exception:
             logger.warning("Failed to clean up chapter audio after bulk segment reset", exc_info=True)
 
+def _encode_segment_updates(updates: Dict[str, Any]) -> Dict[str, Any]:
+    """Route performance_data through its validator before it becomes a bind value."""
+    if "performance_data" not in updates:
+        return updates
+    from ..domain.chapters.performance_schema import encode_performance_data  # noqa: PLC0415 -- db must not import domain at module load
+    encoded = dict(updates)
+    encoded["performance_data"] = encode_performance_data(encoded["performance_data"])
+    return encoded
+
+
 def get_chapter_segments(chapter_id: str) -> List[Dict[str, Any]]:
     request_started_at = time.perf_counter()
     with _db_lock:
@@ -107,6 +117,10 @@ def get_chapter_segments(chapter_id: str) -> List[Dict[str, Any]]:
                 ORDER BY s.segment_order ASC
             """, (chapter_id,))
             rows = [dict(row) for row in cursor.fetchall()]
+            from ..domain.chapters.performance_schema import decode_performance_data  # noqa: PLC0415 -- db must not import domain at module load
+            for row in rows:
+                if "performance_data" in row:
+                    row["performance_data"] = decode_performance_data(row["performance_data"])
             db_fetch_ms = round((time.perf_counter() - db_started_at) * 1000)
             if db_fetch_ms >= 100:
                 logger.info("segments.get_chapter_segments db_fetch chapter=%s ms=%s rows=%s", chapter_id, db_fetch_ms, len(rows))
@@ -250,6 +264,7 @@ def clear_duplicate_segment_audio_paths(chapter_id: str, keep_segment_ids: List[
 
 def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
     if not updates: return False
+    updates = _encode_segment_updates(updates)
     changed = False
     cleanup_chapter_id = None
     cleanup_project_id = None
@@ -258,7 +273,7 @@ def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()
-            if "text_content" in updates or ("audio_status" in updates and updates["audio_status"] == "unprocessed") or "character_id" in updates or "speaker_profile_name" in updates:
+            if "text_content" in updates or ("audio_status" in updates and updates["audio_status"] == "unprocessed") or "character_id" in updates or "speaker_profile_name" in updates or "performance_data" in updates:
                 cursor.execute("""
                     SELECT c.chapter_id, ch.project_id, c.audio_file_path
                     FROM chapter_segments c
@@ -301,7 +316,9 @@ def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
             # If character or voice changed, update chapter timestamp for stale detection
             if changed:
                 keys = updates.keys()
-                if "character_id" in keys or "speaker_profile_name" in keys or "text_content" in keys or ("audio_status" in keys and updates["audio_status"] == 'unprocessed'):
+                # A performance_data change can make a line unspoken or change
+                # its delivery, so it invalidates audio like a voice change.
+                if "character_id" in keys or "speaker_profile_name" in keys or "text_content" in keys or "performance_data" in keys or ("audio_status" in keys and updates["audio_status"] == 'unprocessed'):
                     cursor.execute("""
                         SELECT c.chapter_id, ch.project_id
                         FROM chapter_segments c
@@ -380,6 +397,7 @@ def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
 
 def update_segments_bulk(segment_ids: List[str], **updates) -> bool:
     if not updates or not segment_ids: return False
+    updates = _encode_segment_updates(updates)
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()

@@ -1,6 +1,6 @@
 # Task 008 — Cue Editor popover (Performance Cue SSML + description)
 
-Status: pending
+Status: built in run 188-chapter-editor-console (2026-12-19)
 
 Risk: none (UI-only, built entirely on top of tasks 005's contract and 007's gutter — no backend changes, no render-pipeline changes)
 

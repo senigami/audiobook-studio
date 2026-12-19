@@ -276,6 +276,97 @@
   display: none;
 }
 
+/* ── Canvas surface: the text sits on the page, no card ─────────────── */
+
+.script-view-container--canvas {
+  height: auto;
+  overflow: visible;
+  background: transparent;
+  font-family: var(--font-reading);
+}
+
+.script-view-container--canvas .script-content-scroll {
+  overflow: visible;
+  padding: var(--space-5) 0 var(--space-8);
+}
+
+.script-view-container--canvas .book-paragraph {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: calc(-16px - var(--space-2));
+  padding: var(--space-1) 0;
+  font-size: var(--type-reading);
+  line-height: var(--leading-reading);
+}
+
+.script-view-container--canvas .book-paragraph-gutter {
+  display: block;
+  flex-shrink: 0;
+  width: 16px;
+}
+
+.script-view-container--canvas .book-paragraph.is-paintable:hover {
+  background: transparent;
+}
+
+.script-view-container--canvas .book-paragraph.is-paintable:hover .book-paragraph-gutter {
+  display: block;
+}
+
+.script-line.has-gutter {
+  grid-template-columns: 16px 140px 1fr;
+  gap: var(--space-3);
+}
+
+/* Stage directions: small, secondary, italic, in the interface face. */
+.script-span.is-stage-direction .script-span-text {
+  font-family: var(--font-ui);
+  font-size: var(--type-caption);
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.book-paragraph .script-span.is-stage-direction.is-assigned .script-span-text {
+  text-decoration-line: none;
+}
+
+.script-line.is-stage-direction .script-line-speaker {
+  font-weight: 500;
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+/* A cue reads as a quiet capsule before the line it directs. */
+.script-cue-capsule {
+  display: inline;
+  margin-right: var(--space-1);
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-round);
+  background: var(--glass-hover);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--type-caption);
+  font-style: normal;
+  white-space: nowrap;
+  cursor: pointer;
+  vertical-align: 0.1em;
+}
+
+.script-cue-capsule:hover {
+  color: var(--action-primary);
+}
+
+/* Match Voice: an eyedropper-style cursor over lines. */
+.script-view-container.is-matching-voice .script-span {
+  cursor: crosshair;
+}
+
+.script-span:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 2px;
+}
+
 .book-paragraph.is-paintable {
   cursor: pointer;
   border-radius: 8px;

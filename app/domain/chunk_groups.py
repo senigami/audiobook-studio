@@ -7,11 +7,31 @@ from ..db.core import get_connection
 from ..db.segments import segment_text_hash
 from ..engines.voice_engines import resolve_profile_engine
 from ..engines.behavior import (
+    export_capabilities_for,
     get_text_chunk_limit,
     get_text_split_target,
     get_sanitize_categories,
     has_behavior,
 )
+from .chapters.performance_schema import (
+    PerformanceData,
+    RenderingMode,
+    RenderingValue,
+    SegmentKind,
+    parse_performance_data,
+)
+from .chapters.rendering import (
+    CanonicalSegment,
+    RenderingDecision,
+    RenderingDefaults,
+    resolve_rendering,
+)
+
+# The TTS render pipeline produces the plain audiobook. Spoken-ness comes
+# from resolve_rendering() for this mode (performance-script-format INV-2),
+# never from reading performance_data.kind directly.
+AUDIOBOOK_RENDER_MODE = RenderingMode.STANDARD_AUDIOBOOK
+_ENGINE_SPOKEN_VALUES = frozenset({RenderingValue.SPOKEN, RenderingValue.SPOKEN_BY_NARRATOR})
 
 
 def load_chunk_segments(chapter_id: str) -> list[dict]:
@@ -26,7 +46,10 @@ def load_chunk_segments(chapter_id: str) -> list[dict]:
                    s.speaker_profile_name,
                    c.speaker_profile_name AS character_speaker_profile_name,
                    s.audio_status,
-                   s.audio_file_path
+                   s.audio_file_path,
+                   s.performance_data,
+                   s.ai_suggested,
+                   s.locked
             FROM chapter_segments s
             LEFT JOIN characters c ON s.character_id = c.id
             WHERE s.chapter_id = ?
@@ -45,6 +68,69 @@ def resolve_segment_profile_name(segment: dict, default_profile: str | None) -> 
     )
 
 
+def audiobook_rendering(segment: dict) -> tuple[RenderingDecision, PerformanceData | None]:
+    """Resolve how a segment row renders in the audiobook, plus its parsed annotation.
+
+    A row with no (or unreadable) performance_data resolves as narration, so
+    unannotated chapters render exactly as before.
+    """
+    performance = parse_performance_data(segment.get("performance_data"))
+    canonical = CanonicalSegment(
+        kind=performance.kind if performance is not None else SegmentKind.NARRATION,
+        text=segment.get("text_content") or "",
+        performance_data=performance,
+        ai_suggested=bool(segment.get("ai_suggested")),
+        locked=bool(segment.get("locked")),
+    )
+    return resolve_rendering(canonical, AUDIOBOOK_RENDER_MODE, RenderingDefaults()), performance
+
+
+def resolves_spoken(segment: dict) -> bool:
+    """Whether the audiobook speaks this row at all, by its annotation alone.
+
+    Shared by the render pipeline and the chapter progress counts so a
+    chapter's "rendered of total" only ever counts lines that can render.
+    """
+    decision, _ = audiobook_rendering(segment)
+    return decision.value in _ENGINE_SPOKEN_VALUES
+
+
+def is_engine_spoken(segment: dict) -> bool:
+    """Whether a row's text goes to a TTS engine at all (stage directions never do)."""
+    if not (segment.get("text_content") or "").strip():
+        return False
+    return resolves_spoken(segment)
+
+
+def engine_performance(performance: PerformanceData | None, engine_id: str) -> dict[str, Any] | None:
+    """The slice of a line's performance cue this engine declares it can take.
+
+    Gated by the manifest's export capabilities, never by engine id:
+    delivery needs ``supports_prosody``; emotion and the acting note need
+    ``supports_emotion_style``. Returns None when nothing applies, which is
+    every bundled engine today. Turning this into engine markup is the
+    export layer's job; this only carries the resolved decision.
+    """
+    if performance is None or performance.performance is None:
+        return None
+    capabilities = export_capabilities_for(engine_id)
+    cue = performance.performance
+    carried: dict[str, Any] = {}
+    if capabilities["supports_prosody"] and cue.delivery is not None:
+        delivery = cue.delivery.model_dump(mode="json", exclude_none=True, exclude_defaults=True)
+        if delivery:
+            carried["delivery"] = delivery
+    if capabilities["supports_emotion_style"]:
+        if cue.emotion is not None:
+            carried["emotion"] = cue.emotion.model_dump(mode="json", exclude_none=True, exclude_defaults=True)
+        if cue.acting_note:
+            carried["acting_note"] = cue.acting_note
+    if not carried:
+        return None
+    carried["export_format"] = capabilities["export_format"]
+    return carried
+
+
 def build_chunk_groups(
     segments: list[dict],
     default_profile: str | None,
@@ -56,7 +142,7 @@ def build_chunk_groups(
 
     for segment in segments:
         text = (segment.get("text_content") or "").strip()
-        if not text:
+        if not text or not is_engine_spoken(segment):
             continue
 
         profile_name = resolve_segment_profile_name(segment, default_profile)
@@ -67,10 +153,16 @@ def build_chunk_groups(
             engine = resolve_profile_engine(profile_name, "unknown")
             engine_cache[cache_key] = engine
         text_length = len(text)
+        _, performance = audiobook_rendering(segment)
+        carried = engine_performance(performance, engine)
 
+        # A cue applies to its whole utterance, so a cued line never shares
+        # a chunk with neighbours that would inherit its delivery.
         last_group = groups[-1] if groups else None
         if (
             last_group
+            and carried is None
+            and last_group.get("performance") is None
             and last_group["character_id"] == segment.get("character_id")
             and last_group["profile_name"] == profile_name
             and last_group["engine"] == engine
@@ -81,16 +173,17 @@ def build_chunk_groups(
             last_group["text_parts"].append(text)
             continue
 
-        groups.append(
-            {
-                "character_id": segment.get("character_id"),
-                "profile_name": profile_name,
-                "engine": engine,
-                "segments": [segment],
-                "text_parts": [text],
-                "text_length": text_length,
-            }
-        )
+        group = {
+            "character_id": segment.get("character_id"),
+            "profile_name": profile_name,
+            "engine": engine,
+            "segments": [segment],
+            "text_parts": [text],
+            "text_length": text_length,
+        }
+        if carried is not None:
+            group["performance"] = carried
+        groups.append(group)
 
     return groups
 
@@ -120,7 +213,7 @@ def segment_row_as_group(
     else:
         engine = resolve_profile_engine(profile_name, "unknown")
         engine_cache[cache_key] = engine
-    return {
+    group = {
         "character_id": segment.get("character_id"),
         "profile_name": profile_name,
         "engine": engine,
@@ -128,10 +221,19 @@ def segment_row_as_group(
         "text_parts": [text],
         "text_length": len(text),
     }
+    _, performance = audiobook_rendering(segment)
+    carried = engine_performance(performance, engine)
+    if carried is not None:
+        group["performance"] = carried
+    return group
 
 
 def rows_as_groups(segments: list[dict], default_profile: str | None) -> list[dict]:
-    """Wrap each non-blank row of ``segments`` as its own one-row group.
+    """Wrap each engine-spoken row of ``segments`` as its own one-row group.
+
+    Rows the audiobook does not speak (stage directions and other non-spoken
+    kinds) are dropped here, which keeps them out of every render, stitch and
+    timing path that builds on this function.
 
     Drop-in replacement for ``build_chunk_groups(segments, default_profile)``
     at every call site that must NOT re-derive grouping at read/render time
@@ -144,7 +246,7 @@ def rows_as_groups(segments: list[dict], default_profile: str | None) -> list[di
     return [
         segment_row_as_group(segment, default_profile, engine_cache=engine_cache)
         for segment in segments
-        if (segment.get("text_content") or "").strip()
+        if is_engine_spoken(segment)
     ]
 
 
@@ -254,6 +356,10 @@ def build_script_entry_for_group(
     }
     if vdir:
         script_entry["voice_profile_dir"] = vdir
+    # Only present for engines whose manifest can take the cue (see
+    # engine_performance), so ordinary entries keep their exact shape.
+    if group.get("performance"):
+        script_entry["performance"] = group["performance"]
 
     return script_entry
 
@@ -280,7 +386,7 @@ def get_chunk_group_indexes_for_segment_ids(
     indexes: list[int] = []
     ordinal = 0
     for segment in load_chunk_segments(chapter_id):
-        if not (segment.get("text_content") or "").strip():
+        if not is_engine_spoken(segment):
             continue
         ordinal += 1
         if segment["id"] in target_ids:

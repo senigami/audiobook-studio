@@ -1,296 +1,321 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Headphones, MessageSquare, ChevronRight, ChevronLeft } from 'lucide-react';
+import { Headphones, Pause, Pin, PinOff, Play, RotateCcw } from 'lucide-react';
 import type { DirectorsTool } from '../types';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import { api } from '@/api';
-import type { ChapterSegment } from '@/types';
-import { useRenderGroups } from '@/hooks/useRenderGroups';
+import type { ScriptSpan } from '@/types';
+import { pause, play, setPlaybackRate, usePlayerBus } from '@/store/playerBus';
+import { PLAYBACK_RATES, formatPlaybackRate } from '@/utils/playbackRatePreference';
+import { withIdentityColors } from '@/utils/characterColors';
+import { useAnnotations } from '@/store/annotations';
+import { castGlyphsForSpan } from '@/pages/ChapterEditor/components/AnnotationGutter/castGlyphs';
+import type { GutterGlyph } from '@/pages/ChapterEditor/components/AnnotationGutter';
+import { isSpokenLine } from '@/pages/ChapterEditor/audiobookRendering';
+import { InspectorContent, useWorkspaceStatus } from '../WorkspaceContext';
+import { ChapterLines } from '../ChapterLines';
+import { useChapterScript } from '../useChapterScript';
+import { SegmentedControl } from '../CastTool/SegmentedControl';
 import { useBoothPlayback } from './useBoothPlayback';
-import { FollowAlongPanel } from './FollowAlongPanel';
 import { AnnotationsPanel } from './AnnotationsPanel';
+import { clearFlagsForChapter, toggleFlag, useFlaggedSegments } from './LineFlags';
+
+function excerpt(text: string, words = 8): string {
+  const parts = text.trim().split(/\s+/).filter(Boolean);
+  return parts.length > words ? `${parts.slice(0, words).join(' ')}…` : parts.join(' ');
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+const FOLLOW_PAUSE_MS = 4000;
 
 /**
- * Booth mode — the listening booth: karaoke highlight, click-to-seek,
- * segment regenerate, and an annotations drawer. Faithful port of
- * `frontend/src/pages/Book/stages/ReviewStage.tsx` (+ its `ReviewStage/`
- * sub-components), minus the redundant `review-chapter-rail` left sidebar —
- * `ChapterWorkspaceHeader` (rendered once, above the whole console) already
- * owns chapter switching. See
- * design-docs/plans/active/directors_console_activation/tasks/004-booth-tool.md.
+ * Listen mode: the chapter reads as text in the canvas and the line being
+ * heard lights up in place. Clicking a line (or Enter on it) jumps the
+ * render there. Only spoken lines take part: stage directions and other
+ * lines the audiobook never reads have no audio, so the playhead passes
+ * over them. The inspector holds what is playing, the speed, the session's
+ * pins (F pins the playing line) and the notes.
  *
- * Zero-prop (INV-1): resolves book/chapter context itself via
- * `useBookDataContext()` + `useSearchParams()`, the same pattern as
- * `WriteTool`/`StudioStage`.
+ * Zero-prop: the chapter comes from the route's ?chapter= param, like every
+ * workspace tool.
  */
 const BoothToolBody: React.FC = () => {
-  const { bookId, chapters, segmentProgress } = useBookDataContext();
+  const { bookId, chapters, characters: bookCharacters = [] } = useBookDataContext();
   const [searchParams] = useSearchParams();
-  const [segments, setSegments] = useState<ChapterSegment[]>([]);
-  const [loadingSegments, setLoadingSegments] = useState(false);
-  const [showAnnotations, setShowAnnotations] = useState(true);
-  const [isReRendering, setIsReRendering] = useState(false);
-  const [reRenderError, setReRenderError] = useState<string | null>(null);
-  const [renderGroupsRefreshKey, setRenderGroupsRefreshKey] = useState(0);
-  // Polite live-region text, updated only on segment-boundary changes (see
-  // the announcement effect below) — not on every playback tick.
-  const [announcement, setAnnouncement] = useState('');
-  // Manual-scroll smarts (chapter-editor-modes.md §6): suspends the
-  // auto-follow scroll while the user is actively scrolling the column
-  // themselves.
-  const [suspendAutoScroll, setSuspendAutoScroll] = useState(false);
-
   const resolvedChapterId = searchParams.get('chapter') || chapters[0]?.id || null;
-
   const selectedChapter = useMemo(
     () => chapters.find((chapter) => chapter.id === resolvedChapterId) || null,
     [chapters, resolvedChapterId],
   );
 
-  const activeSegmentRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const textViewRef = useRef<HTMLDivElement | null>(null);
-  // True only while WE are driving a scroll (via scrollIntoView) — lets the
-  // scroll listener tell "the user scrolled" apart from "our own auto-follow
-  // scroll fired a scroll event".
-  const isAutoScrollingRef = useRef(false);
-  const userScrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastAnnouncedOrdinalRef = useRef<number | null>(null);
+  const { script, loading } = useChapterScript(resolvedChapterId);
+  const characters = useMemo(() => withIdentityColors(bookCharacters), [bookCharacters]);
+  const charById = useMemo(() => new Map(characters.map((char) => [char.id, char])), [characters]);
 
-  // The "X / N" indicator MUST count render GROUPS (the rendered audio pieces),
-  // not raw text segments — showing the segment count misleads the user into
-  // thinking there are that many audio pieces. text-processing.md §6: any UI
-  // segment count derives from the canonical render-group grouping.
-  const { count: renderGroupCount, groupNumberBySegmentId } = useRenderGroups(
-    bookId || '',
-    resolvedChapterId || '',
-    renderGroupsRefreshKey,
-  );
+  const spokenLines = useMemo(() => (script?.spans ?? []).filter(isSpokenLine), [script]);
+  const timedLines = useMemo(() => spokenLines.map((span) => ({ id: span.id, text_content: span.text })), [spokenLines]);
+  const lineNumberById = useMemo(() => new Map(spokenLines.map((span, index) => [span.id, index + 1])), [spokenLines]);
 
-  // Stale-response guard: if the user switches chapters quickly, an earlier
-  // chapter's fetch can resolve AFTER a later chapter's, silently overwriting
-  // `segments` with the wrong chapter's data. Track which chapter id the
-  // in-flight fetch was issued for and ignore the response if it no longer
-  // matches the current chapter.
-  const requestedChapterIdRef = useRef<string | null>(null);
+  useWorkspaceStatus({ lines: script?.spans.length });
 
-  // Fetch segments when chapter changes
-  useEffect(() => {
-    if (!resolvedChapterId) return;
-    requestedChapterIdRef.current = resolvedChapterId;
-    setLoadingSegments(true);
-    api.fetchSegments(resolvedChapterId)
-      .then((data) => {
-        if (requestedChapterIdRef.current !== resolvedChapterId) return;
-        setSegments(data || []);
-      })
-      .catch((err) => {
-        console.error('Failed to fetch segments for booth tool:', err);
-      })
-      .finally(() => {
-        if (requestedChapterIdRef.current !== resolvedChapterId) return;
-        setLoadingSegments(false);
-      });
-  }, [resolvedChapterId]);
-
-  const { activeSegmentId, playChapter, seekToSegment, audioUrl: loadedAudioUrl } = useBoothPlayback({
+  const playerBus = usePlayerBus();
+  const { activeSegmentId, playChapter, seekToSegment, audioUrl: loadedAudioUrl, isCurrentChapterPlaying } = useBoothPlayback({
     chapterId: resolvedChapterId,
-    segments,
+    segments: timedLines,
   });
 
-  // S1: progress value (0-100) for the actively re-rendering segment, if available
-  const reRenderProgress = useMemo(() => {
-    if (!isReRendering || !activeSegmentId) return null;
-    const sp = segmentProgress[activeSegmentId];
-    return sp != null ? Math.round(sp.progress * 100) : null;
-  }, [isReRendering, activeSegmentId, segmentProgress]);
+  // The line the listener last picked. It stands in for the playing line
+  // while nothing plays, so a note or pin still has a target.
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const currentId = activeSegmentId ?? pickedId;
+  const currentSpan = currentId ? script?.spans.find((span) => span.id === currentId) ?? null : null;
 
-  const handleReRenderSegment = async () => {
-    if (!activeSegmentId) return;
+  const flagged = useFlaggedSegments(resolvedChapterId || '');
+  const annotations = useAnnotations(resolvedChapterId || '');
+  const notedIds = useMemo(() => new Set(annotations.map((anno) => anno.segmentId)), [annotations]);
+
+  const [isReRendering, setIsReRendering] = useState(false);
+  const [reRenderError, setReRenderError] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const lastAnnouncedRef = useRef<string | null>(null);
+
+  // Pins last for the session, but belong to one chapter: moving to another
+  // chapter clears the one being left.
+  const previousChapterRef = useRef<string | null>(resolvedChapterId);
+  useEffect(() => {
+    const previous = previousChapterRef.current;
+    if (previous && previous !== resolvedChapterId) clearFlagsForChapter(previous);
+    previousChapterRef.current = resolvedChapterId;
+    setPickedId(null);
+  }, [resolvedChapterId]);
+
+  // Entering Listen loads the chapter render ready to play, never playing:
+  // audio starts only when the listener asks for it.
+  useEffect(() => {
+    if (!selectedChapter || !bookId) return;
+    const audioFilePath = selectedChapter.audio_file_path;
+    if (!audioFilePath) return;
+    const audioUrl = `/api/projects/${bookId}/chapters/${selectedChapter.id}/assets/audio?filename=${encodeURIComponent(audioFilePath)}`;
+    if (loadedAudioUrl === audioUrl) return;
+    playChapter(audioUrl, selectedChapter.title, /* autoplay */ false);
+    // Re-run only when the chapter itself changes.
+  }, [selectedChapter?.id, bookId]);
+
+  // Follow the playing line, but leave the listener alone for a moment after
+  // they scroll by hand.
+  const lineEls = useRef<Record<string, HTMLElement | null>>({});
+  const registerLine = useCallback((id: string, el: HTMLElement | null) => {
+    lineEls.current[id] = el;
+  }, []);
+  const followPausedUntil = useRef(0);
+  useEffect(() => {
+    const pauseFollow = () => {
+      followPausedUntil.current = Date.now() + FOLLOW_PAUSE_MS;
+    };
+    window.addEventListener('wheel', pauseFollow, { passive: true });
+    window.addEventListener('touchmove', pauseFollow, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', pauseFollow);
+      window.removeEventListener('touchmove', pauseFollow);
+    };
+  }, []);
+  useEffect(() => {
+    if (!activeSegmentId || Date.now() < followPausedUntil.current) return;
+    lineEls.current[activeSegmentId]?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+  }, [activeSegmentId]);
+
+  // Announce line changes politely, once per line, never per playback tick.
+  useEffect(() => {
+    if (!activeSegmentId || lastAnnouncedRef.current === activeSegmentId) return;
+    lastAnnouncedRef.current = activeSegmentId;
+    const number = lineNumberById.get(activeSegmentId);
+    if (number) setAnnouncement(`Line ${number} of ${spokenLines.length}`);
+  }, [activeSegmentId, lineNumberById, spokenLines.length]);
+
+  const jumpTo = useCallback((spanId: string) => {
+    setPickedId(spanId);
+    seekToSegment(spanId);
+  }, [seekToSegment]);
+
+  const pinCurrent = useCallback(() => {
+    if (!resolvedChapterId || !currentId || !lineNumberById.has(currentId)) return;
+    toggleFlag(resolvedChapterId, currentId);
+  }, [resolvedChapterId, currentId, lineNumberById]);
+
+  // F pins the playing line (or the picked one while paused).
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key !== 'f' && event.key !== 'F') return;
+      if (isTypingTarget(event.target)) return;
+      event.preventDefault();
+      pinCurrent();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [pinCurrent]);
+
+  const handleReRender = async () => {
+    if (!currentId) return;
     setIsReRendering(true);
     setReRenderError(null);
     try {
-      await api.generateSegments([activeSegmentId]);
-    } catch (err) {
-      console.error('Failed to regenerate segment:', err);
-      setReRenderError('Re-render failed. Please try again.');
+      await api.generateSegments([currentId]);
+    } catch (error) {
+      console.error('Failed to re-render line', error);
+      setReRenderError('Re-render failed. Try again.');
     } finally {
       setIsReRendering(false);
-      setRenderGroupsRefreshKey((k) => k + 1);
     }
   };
 
-  // Manual-scroll smarts: a real scroll event on the reading column that
-  // ISN'T one we triggered ourselves means the user is reading around —
-  // suspend auto-follow for a grace period rather than yanking them back.
-  useEffect(() => {
-    const el = textViewRef.current;
-    if (!el) return;
-    const handleScroll = () => {
-      if (isAutoScrollingRef.current) return;
-      setSuspendAutoScroll(true);
-      if (userScrollTimeoutRef.current) clearTimeout(userScrollTimeoutRef.current);
-      userScrollTimeoutRef.current = setTimeout(() => setSuspendAutoScroll(false), 4000);
-    };
-    el.addEventListener('scroll', handleScroll);
-    return () => {
-      el.removeEventListener('scroll', handleScroll);
-      if (userScrollTimeoutRef.current) clearTimeout(userScrollTimeoutRef.current);
-    };
-  }, []);
+  const speakerOf = (span: ScriptSpan | null) => {
+    if (!span) return '';
+    return span.character_id ? charById.get(span.character_id)?.name ?? 'Character' : 'Narrator';
+  };
 
-  // Scroll active segment into view — suspended while the user is actively
-  // scrolling manually (see above).
-  useEffect(() => {
-    if (suspendAutoScroll) return;
-    if (activeSegmentId && activeSegmentRefs.current[activeSegmentId]) {
-      isAutoScrollingRef.current = true;
-      activeSegmentRefs.current[activeSegmentId]?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'nearest',
-      });
-      const clearGuard = window.setTimeout(() => {
-        isAutoScrollingRef.current = false;
-      }, 600);
-      return () => window.clearTimeout(clearGuard);
+  const glyphsFor = useCallback((span: ScriptSpan): GutterGlyph[] => {
+    const glyphs = castGlyphsForSpan(span);
+    const number = lineNumberById.get(span.id);
+    if (notedIds.has(span.id)) {
+      glyphs.push({ segmentId: span.id, kind: 'note', label: `Note on line ${number ?? ''}`.trim(), onClick: () => jumpTo(span.id) });
     }
-  }, [activeSegmentId, suspendAutoScroll]);
+    if (flagged.has(span.id)) {
+      glyphs.push({ segmentId: span.id, kind: 'pin', label: `Pinned line ${number ?? ''}`.trim(), onClick: () => jumpTo(span.id) });
+    }
+    return glyphs;
+  }, [flagged, jumpTo, lineNumberById, notedIds]);
 
-  // The active render-GROUP ordinal (0-based; FollowAlongPanel adds 1 for display),
-  // derived from the canonical grouping so the indicator reads "group N / <render groups>".
-  const activeSegmentIndex = useMemo(() => {
-    if (!activeSegmentId) return -1;
-    const groupNumber = groupNumberBySegmentId.get(activeSegmentId);
-    if (groupNumber) return groupNumber - 1;
-    // Fallback before render-group data loads: map raw segment index → nothing misleading.
-    return -1;
-  }, [activeSegmentId, groupNumberBySegmentId]);
-
-  // Polite live-region announcement — fires only when the derived render-group
-  // ordinal actually changes (segment-boundary changes), not on every
-  // playback-position tick, so it doesn't spam assistive tech.
-  useEffect(() => {
-    if (!activeSegmentId) return;
-    const ordinal = groupNumberBySegmentId.get(activeSegmentId);
-    if (ordinal == null || lastAnnouncedOrdinalRef.current === ordinal) return;
-    lastAnnouncedOrdinalRef.current = ordinal;
-    setAnnouncement(`Segment ${ordinal} of ${renderGroupCount ?? ordinal}`);
-  }, [activeSegmentId, groupNumberBySegmentId, renderGroupCount]);
-
-  /**
-   * Booth mode has no rendered chapter switcher of its own — `ChapterWorkspaceHeader`
-   * already syncs the route/`?chapter=` param this component reads. Entering Booth
-   * mode for a chapter that already has rendered audio LOADS that render onto the
-   * player bus so it's ready-to-play — it must NOT start playback itself (Apple
-   * HIG: no audio starts without an explicit user-initiated play action). The
-   * user presses Play in the persistent PlayerBar to actually start listening.
-   */
-  useEffect(() => {
-    if (!selectedChapter || !bookId) return;
-    // Only treat audio as available when audio_file_path is a truthy,
-    // non-null string — audio_status can read 'done' while the path is
-    // still missing (race/stale cache), and force-unwrapping it would
-    // silently request `filename=undefined`.
-    const audioFilePath = selectedChapter.audio_file_path;
-    if (!audioFilePath) return;
-
-    const audioUrl = `/api/projects/${bookId}/chapters/${selectedChapter.id}/assets/audio?filename=${encodeURIComponent(audioFilePath)}`;
-    // Don't reload/reset position if this exact audio is already the one
-    // loaded on the player bus (e.g. re-entering Booth mode after switching
-    // to another tool and back) — reloading would reset playback to 0:00.
-    if (loadedAudioUrl === audioUrl) return;
-    playChapter(audioUrl, selectedChapter.title, /* autoplay */ false);
-    // Re-trigger only when the resolved chapter actually changes.
-
-  }, [selectedChapter?.id, bookId]);
+  const hasAudio = Boolean(selectedChapter?.audio_file_path);
+  const isPlaying = isCurrentChapterPlaying && playerBus.playing;
+  const currentNumber = currentId ? lineNumberById.get(currentId) : undefined;
+  const pinnedLines = spokenLines.filter((span) => flagged.has(span.id));
+  const currentPinned = currentId ? flagged.has(currentId) : false;
 
   return (
-    <div className="review-main" data-testid="booth-tool">
-      {/* Top bar: follow-along controls + annotation toggle */}
-      <div className="review-main__topbar">
-        <FollowAlongPanel
-          activeSegmentId={activeSegmentId}
-          totalSegments={renderGroupCount ?? 0}
-          activeSegmentIndex={activeSegmentIndex}
-          onReRenderSegment={handleReRenderSegment}
-          isReRendering={isReRendering}
-          reRenderError={reRenderError}
-          reRenderProgress={reRenderProgress}
+    <div className="listen-tool" data-testid="booth-tool">
+      {loading && !script ? (
+        <p className="listen-tool__empty">Loading the chapter…</p>
+      ) : !script || script.spans.length === 0 ? (
+        <p className="listen-tool__empty">This chapter has no text yet.</p>
+      ) : (
+        <ChapterLines
+          script={script}
+          characters={characters}
+          label="Chapter text. Arrow keys move between lines; Enter jumps the audio there."
+          isNavigable={isSpokenLine}
+          onActivate={(span) => jumpTo(span.id)}
+          activeSpanId={currentId}
+          glyphsFor={glyphsFor}
+          lineLabel={(span) => `Line ${lineNumberById.get(span.id) ?? ''}, ${speakerOf(span)}: ${excerpt(span.text)}`}
+          registerLine={registerLine}
+          testId="review-text-view"
         />
-        <button
-          type="button"
-          onClick={() => setShowAnnotations(!showAnnotations)}
-          className="review-main__annotations-toggle"
-          aria-pressed={showAnnotations}
-          aria-label="Toggle annotations panel"
-        >
-          <MessageSquare size={14} aria-hidden="true" />
-          <span>Annotations</span>
-          {showAnnotations ? <ChevronRight size={14} aria-hidden="true" /> : <ChevronLeft size={14} aria-hidden="true" />}
-        </button>
-      </div>
+      )}
 
-      {/* Body: text view + optional annotations */}
-      <div className="review-main__body">
-        {/* Central scrolling book panel representing chapter text mapped to segments */}
-        <div className="review-text-view" data-testid="review-text-view" ref={textViewRef}>
-          {loadingSegments ? (
-            <div className="review-text-view__empty">Loading segments...</div>
-          ) : segments.length === 0 ? (
-            <div className="review-text-view__empty">No segments found for this chapter.</div>
-          ) : (
-            segments.map((seg) => {
-              const isActive = seg.id === activeSegmentId;
-              const classNames = [
-                'review-text-view__segment',
-                isActive ? 'review-text-view__segment--active' : '',
-              ].filter(Boolean).join(' ');
-              return (
-                <div
-                  key={seg.id}
-                  ref={(el) => {
-                    activeSegmentRefs.current[seg.id] = el;
-                  }}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => seekToSegment(seg.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      seekToSegment(seg.id);
-                    }
-                  }}
-                  aria-current={isActive ? 'true' : undefined}
-                  className={classNames}
-                >
-                  {seg.text_content}
-                </div>
-              );
-            })
+      <div className="sr-only" role="status" aria-live="polite">{announcement}</div>
+
+      <InspectorContent>
+        <div className="listen-inspector" data-testid="listen-inspector">
+          <h3 className="workspace-inspector__caption">Now playing</h3>
+          <div className="listen-now" data-testid="now-playing">
+            <button
+              type="button"
+              className="listen-now__play"
+              onClick={() => (isPlaying ? pause() : play())}
+              disabled={!hasAudio || !isCurrentChapterPlaying}
+              aria-label={isPlaying ? 'Pause' : 'Play'}
+              title={hasAudio ? undefined : 'No rendered audio yet'}
+            >
+              {isPlaying ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+            </button>
+            <div className="listen-now__text">
+              <span className="listen-now__title">
+                {currentNumber ? `Line ${currentNumber} of ${spokenLines.length} · ${speakerOf(currentSpan)}` : 'No line selected'}
+              </span>
+              {currentSpan && <span className="listen-now__subtitle">{excerpt(currentSpan.text)}</span>}
+            </div>
+          </div>
+          <p className="listen-inspector__hint">
+            {hasAudio
+              ? 'The current line lights up in the text. Click any line to jump there.'
+              : 'This chapter has no audio yet. Render it to listen; lines still take notes and pins.'}
+          </p>
+          {currentId && hasAudio && (
+            <button type="button" className="inspector-btn inspector-btn--plain" onClick={() => void handleReRender()} disabled={isReRendering}>
+              <RotateCcw size={13} aria-hidden="true" />
+              {isReRendering ? 'Re-rendering…' : 'Re-render this line'}
+            </button>
           )}
-        </div>
+          {reRenderError && <p className="listen-inspector__error" role="alert">{reRenderError}</p>}
 
-        {/* Side drawer / collapsible panel for Annotations */}
-        {showAnnotations && (
+          <h3 className="workspace-inspector__caption">Speed</h3>
+          <SegmentedControl<string>
+            label="Playback speed"
+            testId="playback-speed"
+            fill
+            value={String(playerBus.playbackRate ?? 1)}
+            onChange={(value) => setPlaybackRate(Number(value))}
+            options={PLAYBACK_RATES.map((rate) => ({ value: String(rate), label: formatPlaybackRate(rate) }))}
+          />
+
+          <h3 className="workspace-inspector__caption">Pins{pinnedLines.length > 0 ? ` · ${pinnedLines.length}` : ''}</h3>
+          {pinnedLines.length > 0 && (
+            <ul className="listen-list" data-testid="pin-list">
+              {pinnedLines.map((span) => (
+                <li key={span.id} className="listen-list__row">
+                  <button type="button" className="listen-list__main" onClick={() => jumpTo(span.id)}>
+                    <span className="listen-list__title">Line {lineNumberById.get(span.id)} · {speakerOf(span)}</span>
+                    <span className="listen-list__subtitle">{excerpt(span.text)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="listen-list__trailing-btn"
+                    onClick={() => resolvedChapterId && toggleFlag(resolvedChapterId, span.id)}
+                    aria-label={`Remove pin from line ${lineNumberById.get(span.id)}`}
+                    title="Remove pin"
+                  >
+                    <PinOff size={13} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <button
+            type="button"
+            className="inspector-btn inspector-btn--plain"
+            onClick={pinCurrent}
+            disabled={!currentNumber}
+            aria-keyshortcuts="F"
+            data-testid="pin-line"
+          >
+            <Pin size={13} aria-hidden="true" />
+            {currentPinned ? 'Unpin this line' : 'Pin this line'}
+            <kbd className="listen-inspector__key">F</kbd>
+          </button>
+          <p className="listen-inspector__hint">Pins last until you reload the page.</p>
+
           <AnnotationsPanel
             chapterId={resolvedChapterId}
-            activeSegmentId={activeSegmentId}
-            onSeekToSegment={seekToSegment}
-            groupNumberBySegmentId={groupNumberBySegmentId}
+            activeSegmentId={currentNumber ? currentId : null}
+            onSeekToSegment={jumpTo}
+            lineNumberById={lineNumberById}
           />
-        )}
-      </div>
-
-      {/* Assistive-tech-only status announcement — segment-boundary changes only */}
-      <div className="sr-only" role="status" aria-live="polite">
-        {announcement}
-      </div>
+        </div>
+      </InspectorContent>
     </div>
   );
 };
 
 export const BoothTool: DirectorsTool = {
   id: 'booth',
-  label: 'Booth',
+  label: 'Listen',
   icon: Headphones,
   component: BoothToolBody,
   demoPlaceholder: false,

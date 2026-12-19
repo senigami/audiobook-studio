@@ -51,99 +51,96 @@
 .chapter-workspace {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  flex: 1;
+  min-height: 0;
 }
 
-/* Header: back · title · switcher · prev/next */
+/* Chapter wayfinding, hosted in the workspace toolbar's leading edge:
+   back · title (chapter menu) · prev/next · next unrendered · bookmarks.
+   Chrome steps back: no borders until hover. */
 .chapter-workspace-header {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.45rem 0.75rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-sm);
-  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .chapter-workspace-header__back {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.3rem 0.6rem;
+  gap: var(--space-1);
+  min-height: 36px;
+  padding: 0 var(--space-2) 0 var(--space-1);
   border: none;
   background: transparent;
-  color: var(--text-secondary);
-  font-size: var(--type-caption);
-  font-weight: 600;
+  color: var(--action-primary);
+  font-family: inherit;
+  font-size: var(--type-callout);
+  font-weight: 500;
   cursor: pointer;
   border-radius: var(--radius-button);
-  transition: color var(--dur-fast) var(--ease-standard),
-              background var(--dur-fast) var(--ease-standard);
+  transition: background var(--dur-fast) var(--ease-standard);
 }
 
 .chapter-workspace-header__back:hover {
-  background: var(--accent-glow);
-  color: var(--action-primary);
-}
-
-.chapter-workspace-header__sep {
-  color: var(--text-muted);
-  font-size: var(--type-caption);
-  user-select: none;
+  background: var(--glass-hover);
 }
 
 .chapter-workspace-header__title {
-  font-size: var(--type-caption);
-  font-weight: 700;
+  font-size: var(--type-callout);
+  font-weight: 600;
   color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 280px;
+  max-width: 260px;
 }
 
-/* Contents ▾ chapter-switcher */
+.chapter-workspace-header__number {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: var(--type-callout);
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chapter-workspace-header__number::after {
+  content: ' ·';
+}
+
+/* Chapter menu: the title itself is the trigger, Finder-style. */
 .chapter-workspace-header__switcher {
   position: relative;
-  margin-left: auto;
+  min-width: 0;
 }
 
 .chapter-workspace-header__switcher-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.3rem 0.6rem;
-  min-height: 44px;
-  border: 1px solid var(--border);
-  /* Filled (not flat) so it reads as a pressable control next to the plain-text
-     title/back-button, not a section heading (persona fast-follow: Rosa/
-     nontechnical-author, contextual-left-nav sign-off round 4). */
-  background: var(--surface-alt);
+  gap: var(--space-1);
+  min-height: 36px;
+  max-width: 320px;
+  padding: 0 var(--space-2);
+  border: none;
+  background: transparent;
   border-radius: var(--radius-button);
-  box-shadow: var(--shadow-sm);
-  font-size: var(--type-caption);
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-family: inherit;
+  color: var(--text-muted);
   cursor: pointer;
-  transition: color var(--dur-fast) var(--ease-standard),
-              border-color var(--dur-fast) var(--ease-standard),
-              background var(--dur-fast) var(--ease-standard);
+  transition: background var(--dur-fast) var(--ease-standard);
 }
 
 .chapter-workspace-header__switcher-trigger:hover,
 .chapter-workspace-header__switcher-trigger--open {
-  color: var(--action-primary);
-  border-color: var(--action-primary);
-  background: var(--accent-glow);
+  background: var(--glass-hover);
 }
 
 /* Chapter dropdown panel */
 .workspace-chapter-dropdown {
   position: absolute;
   top: calc(100% + 4px);
-  right: 0;
+  left: 0;
   z-index: 300;
   min-width: 220px;
   max-height: 320px;
@@ -210,40 +207,36 @@
   white-space: nowrap;
 }
 
-/* Prev / Next chapter navigation buttons */
+/* Prev / next, next unrendered, bookmarks: quiet icon buttons */
 .chapter-workspace-header__nav {
   display: flex;
   align-items: center;
-  gap: 2px;
 }
 
 .chapter-workspace-header__nav-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* INV-NAV-6 / round-4 addition 4: 44x44px effective hit area — the visual
-     icon (14px) stays the same size, only the button's own box grows. */
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
   border-radius: var(--radius-button);
   color: var(--text-secondary);
   cursor: pointer;
   transition: color var(--dur-fast) var(--ease-standard),
-              border-color var(--dur-fast) var(--ease-standard);
+              background var(--dur-fast) var(--ease-standard);
 }
 
-/* Same collapse as .player-btn svg above: lucide icons carry width/height as
-   presentation attributes, and the inline-flex algorithm shrinks their main
-   axis to 0 inside a tiny button, leaving blank buttons. Pin intrinsic size. */
+/* lucide icons carry width/height as presentation attributes and the
+   inline-flex algorithm would shrink them to 0 inside a small button. */
 .chapter-workspace-header__nav-btn svg {
   flex-shrink: 0;
 }
 
 .chapter-workspace-header__nav-btn:hover:not(:disabled) {
-  color: var(--action-primary);
-  border-color: var(--action-primary);
+  background: var(--glass-hover);
+  color: var(--text-primary);
 }
 
 .chapter-workspace-header__nav-btn:disabled {
@@ -253,14 +246,8 @@
 
 .chapter-workspace-header__nav-btn--active {
   color: var(--action-primary);
-  border-color: var(--action-primary);
-  background: var(--accent-glow);
 }
 
-/* Small corner count badge on the bookmarks-list toggle — replaces an
-   inline "Bookmarks" text label that collided/wrapped against its icon at
-   1280px (design-critique HIG finding); the button is icon-only like its
-   row neighbors, with the count as a compact badge instead. */
 .chapter-workspace-header__nav-btn--badged {
   position: relative;
   overflow: visible;
@@ -268,8 +255,8 @@
 
 .chapter-workspace-header__nav-btn-badge {
   position: absolute;
-  top: -5px;
-  right: -5px;
+  top: -2px;
+  right: -2px;
   min-width: 14px;
   padding: 0 3px;
   border-radius: var(--radius-round);
@@ -281,48 +268,30 @@
   text-align: center;
 }
 
-/* Trailing dockable-panel toggle(s) (e.g. Lexicon), folded into the same
-   toolbar row as the rest of the header — see rightSlot prop. */
-.chapter-workspace-header__right-slot {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-left: auto;
+.chapter-workspace-header__bookmarks-wrapper {
+  position: relative;
 }
 
-.chapter-workspace-header__panel-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.3rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-button);
-  background: var(--surface);
-  color: var(--text-secondary);
-  font-size: var(--type-caption);
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
-  transition: color var(--dur-fast) var(--ease-standard),
-              border-color var(--dur-fast) var(--ease-standard),
-              background var(--dur-fast) var(--ease-standard);
+.chapter-workspace-header__bookmarks-wrapper > [role="menu"] {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 300;
+  min-width: 260px;
+  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-panel);
 }
 
-.chapter-workspace-header__panel-toggle:hover,
-.chapter-workspace-header__panel-toggle[data-active] {
-  color: var(--action-primary);
-  border-color: var(--action-primary);
-  background: var(--accent-glow);
-}
-
-/* Mobile: HIG touch-target minimum (44x44pt) for the workspace header's
-   icon-only controls. `.chapter-workspace-header__nav-btn` and the switcher
-   trigger are already 44x44px / min-height:44px at all sizes (see above) —
-   only `.chapter-workspace-header__back` (out of scope for this hardening
-   pass) still needs the mobile-only bump. */
+/* Touch: HIG 44pt minimum for every wayfinding control. */
 @media (max-width: 640px) {
-  .chapter-workspace-header__back {
+  .chapter-workspace-header__back,
+  .chapter-workspace-header__switcher-trigger {
     min-height: 44px;
+  }
+
+  .chapter-workspace-header__nav-btn {
+    width: 44px;
+    height: 44px;
   }
 }
 

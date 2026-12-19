@@ -1,6 +1,6 @@
 # Task 014 — Render-on-mode-exit state tracking
 
-Status: pending
+Status: built in run 188-chapter-editor-console (2026-12-19)
 
 Risk: quality-sensitive (greenfield console-shell architecture — R-C in `01-map.md`: "zero existing runtime hook to attach to... not a small wiring task")
 

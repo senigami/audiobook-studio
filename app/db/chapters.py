@@ -28,14 +28,48 @@ logger = logging.getLogger(__name__)
 # get_chapter(), and list_chapters() so all three stay in sync (same
 # `audio_status = 'done'` semantics, same column naming). `{alias}` is the
 # chapters-table alias (or `chapters` when there is none) to correlate against.
+#
+# Only lines the audiobook speaks count, or a chapter holding a stage
+# direction could never reach 100%. Unannotated rows are always spoken, so
+# SQL counts those; rows with performance_data are added by
+# _add_annotated_segment_counts, which asks resolve_rendering per row (the
+# spoken/unspoken decision is never re-derived from raw JSON in SQL).
+_UNANNOTATED = "(performance_data IS NULL OR performance_data = '')"
 _SEGMENT_COUNTS_SQL_TEMPLATE = """
-                (SELECT COUNT(*) FROM chapter_segments WHERE chapter_id = {alias}.id) as total_segments_count,
-                (SELECT COUNT(*) FROM chapter_segments WHERE chapter_id = {alias}.id AND audio_status = 'done') as done_segments_count
+                (SELECT COUNT(*) FROM chapter_segments WHERE chapter_id = {alias}.id AND """ + _UNANNOTATED + """) as total_segments_count,
+                (SELECT COUNT(*) FROM chapter_segments WHERE chapter_id = {alias}.id AND audio_status = 'done' AND """ + _UNANNOTATED + """) as done_segments_count
 """
 
 
 def _segment_counts_sql(alias: str = "c") -> str:
     return _SEGMENT_COUNTS_SQL_TEMPLATE.format(alias=alias)
+
+
+def _add_annotated_segment_counts(conn, chapters: List[Dict[str, Any]]) -> None:
+    """Add spoken annotated rows to each chapter dict's segment counts, in place."""
+    by_id = {chap["id"]: chap for chap in chapters}
+    if not by_id:
+        return
+    from ..domain.chunk_groups import resolves_spoken  # noqa: PLC0415 -- db must not import domain at module load
+
+    placeholders = ",".join("?" * len(by_id))
+    cursor = conn.cursor()
+    cursor.execute(
+        f"""
+        SELECT chapter_id, text_content, performance_data, ai_suggested, locked, audio_status
+        FROM chapter_segments
+        WHERE chapter_id IN ({placeholders}) AND NOT {_UNANNOTATED}
+        """,
+        list(by_id),
+    )
+    for row in cursor.fetchall():
+        segment = dict(row)
+        if not resolves_spoken(segment):
+            continue
+        chap = by_id[segment["chapter_id"]]
+        chap["total_segments_count"] = (chap.get("total_segments_count") or 0) + 1
+        if segment["audio_status"] == "done":
+            chap["done_segments_count"] = (chap.get("done_segments_count") or 0) + 1
 
 
 def create_chapter(project_id: str, title: str, text_content: Optional[str] = None, sort_order: int = 0, predicted_audio_length: float = 0.0, char_count: int = 0, word_count: int = 0) -> str:
@@ -74,7 +108,7 @@ def get_chapter_segments_counts(chapter_id: str) -> tuple[int, int]:
             cursor = conn.cursor()
             cursor.execute(
                 f"""
-                SELECT
+                SELECT chapters.id,
                 {_segment_counts_sql(alias="chapters")}
                 FROM chapters
                 WHERE chapters.id = ?
@@ -82,9 +116,11 @@ def get_chapter_segments_counts(chapter_id: str) -> tuple[int, int]:
                 (chapter_id,),
             )
             row = cursor.fetchone()
-            if row:
-                return row['done_segments_count'], row['total_segments_count']
-            return 0, 0
+            if not row:
+                return 0, 0
+            counts = dict(row)
+            _add_annotated_segment_counts(conn, [counts])
+            return counts['done_segments_count'], counts['total_segments_count']
 
 
 def get_chapter(chapter_id: str, project_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -113,6 +149,7 @@ def get_chapter(chapter_id: str, project_id: Optional[str] = None) -> Optional[D
             if not row:
                 return None
             chap = dict(row)
+            _add_annotated_segment_counts(conn, [chap])
 
     if project_id is not None and chap["project_id"] != project_id:
         return None
@@ -154,6 +191,7 @@ def list_chapters(project_id: str) -> List[Dict[str, Any]]:
                 (project_id,),
             )
             rows = [dict(row) for row in cursor.fetchall()]
+            _add_annotated_segment_counts(conn, rows)
 
     from ..storage.manager import get_storage_manager
     storage = get_storage_manager()

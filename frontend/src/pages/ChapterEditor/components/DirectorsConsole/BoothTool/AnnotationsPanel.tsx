@@ -2,27 +2,23 @@ import { useState, useEffect } from 'react';
 import { useAnnotations, saveAnnotation, deleteAnnotation } from '@/store/annotations';
 
 /**
- * Ported verbatim from `frontend/src/pages/Book/stages/ReviewStage/AnnotationsPanel.tsx`
- * (relocated only). `@/store/annotations` (localStorage-only, no backend
- * persistence) is reused as-is per INV-6 — this pass does not add persistence.
- * See design-docs/plans/active/directors_console_activation/tasks/004-booth-tool.md.
+ * Listen's notes, shown in the inspector: the saved notes as an inset list
+ * (click one to jump to its line) and a note field for the current line.
+ * Notes live in `@/store/annotations` (this browser's storage, no server).
  */
 export interface AnnotationsPanelProps {
   chapterId: string | null;
   activeSegmentId: string | null;
   onSeekToSegment: (segmentId: string) => void;
-  /** Render-group ordinal (1-based) by segment id — the same derivation
-   * `FollowAlongPanel` uses for its "Segment N / M" indicator. Used here so
-   * neither the active-segment label nor saved notes ever show a raw
-   * internal segment id. */
-  groupNumberBySegmentId: Map<string, number>;
+  /** Line number (1-based) by line id, so a note never shows a raw id. */
+  lineNumberById: Map<string, number>;
 }
 
 export function AnnotationsPanel({
   chapterId,
   activeSegmentId,
   onSeekToSegment,
-  groupNumberBySegmentId,
+  lineNumberById,
 }: AnnotationsPanelProps) {
   const annotations = useAnnotations(chapterId || '');
   const [noteText, setNoteText] = useState('');
@@ -35,7 +31,7 @@ export function AnnotationsPanel({
 
   const segmentOrdinal = (segmentId: string | null): number | null => {
     if (!segmentId) return null;
-    return groupNumberBySegmentId.get(segmentId) ?? null;
+    return lineNumberById.get(segmentId) ?? null;
   };
 
   // Find the note for the currently active (playback) segment — used only to
@@ -94,164 +90,61 @@ export function AnnotationsPanel({
   };
 
   return (
-    <div
-      className="review-annotations-drawer"
-      style={{
-        width: '280px',
-        background: 'var(--surface-alt)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-panel)',
-        padding: '16px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '16px',
-        height: '100%',
-        boxSizing: 'border-box',
-      }}
-    >
-      <h3 style={{ fontSize: '0.9rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-        Annotations
-      </h3>
-
-      {/* List section */}
-      <div
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px',
-        }}
-      >
-        {annotations.length === 0 ? (
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-            Notes you leave while listening appear here. Click a line to jump there, then jot a note.
-          </div>
-        ) : (
-          annotations.map((anno) => (
-            <div
-              key={anno.segmentId}
-              onClick={() => onSeekToSegment(anno.segmentId)}
-              style={{
-                padding: '8px',
-                background: 'var(--surface)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-button)',
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '4px',
-                position: 'relative',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--action-primary)' }}>
-                  Segment {segmentOrdinal(anno.segmentId) ?? '?'}
-                </span>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDelete(anno.segmentId);
-                  }}
-                  style={{
-                    fontSize: '0.7rem',
-                    color: 'var(--error)',
-                    background: 'transparent',
-                    border: 'none',
-                    cursor: 'pointer',
-                    padding: '2px 4px',
-                  }}
-                  aria-label="Delete"
-                >
-                  Delete
-                </button>
-              </div>
-              <p style={{ fontSize: '0.75rem', margin: 0, color: 'var(--text-secondary)', wordBreak: 'break-word' }}>
-                {anno.notes}
-              </p>
-            </div>
-          ))
-        )}
-      </div>
-
-      {/* Text area / Editor section */}
-      <div
-        style={{
-          borderTop: '1px solid var(--border)',
-          paddingTop: '12px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px',
-        }}
-      >
-        {activeSegmentId ? (
-          <>
-            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-              {notingSegmentId ? 'Note for segment' : 'Active Segment:'}{' '}
-              <span style={{ color: 'var(--action-primary)' }}>{segmentOrdinal(notingTargetId) ?? '?'}</span>
-            </div>
-            <textarea
-              value={noteText}
-              onFocus={handleFocus}
-              onChange={handleChange}
-              onBlur={handleBlur}
-              placeholder="Add a note for the active segment..."
-              style={{
-                width: '100%',
-                height: '70px',
-                fontSize: '0.75rem',
-                padding: '6px 8px',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-button)',
-                background: 'var(--surface)',
-                color: 'var(--text-primary)',
-                resize: 'none',
-                boxSizing: 'border-box',
-              }}
-            />
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button
-                onClick={handleSave}
-                disabled={!noteText.trim()}
-                style={{
-                  padding: '6px 12px',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  color: 'var(--text-on-accent)',
-                  background: 'var(--action-primary)',
-                  border: 'none',
-                  borderRadius: 'var(--radius-button)',
-                  cursor: 'pointer',
-                  opacity: noteText.trim() ? 1 : 0.6,
-                }}
-              >
-                Save Note
+    <section className="listen-notes" aria-label="Notes">
+      <h3 className="workspace-inspector__caption">Notes</h3>
+      {annotations.length === 0 ? (
+        <p className="listen-inspector__hint">Notes you leave while listening appear here.</p>
+      ) : (
+        <ul className="listen-list">
+          {annotations.map((anno) => (
+            <li key={anno.segmentId} className="listen-list__row">
+              <button type="button" className="listen-list__main" onClick={() => onSeekToSegment(anno.segmentId)}>
+                <span className="listen-list__title">Line {segmentOrdinal(anno.segmentId) ?? '?'}</span>
+                <span className="listen-list__subtitle listen-list__subtitle--wrap">{anno.notes}</span>
               </button>
-              {notingSegmentId && (
-                <button
-                  onClick={handleCancel}
-                  style={{
-                    padding: '6px 12px',
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    color: 'var(--text-secondary)',
-                    background: 'transparent',
-                    border: '1px solid var(--border)',
-                    borderRadius: 'var(--radius-button)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Cancel
-                </button>
-              )}
-            </div>
-          </>
-        ) : (
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-            Select a segment to add a note
+              <button
+                type="button"
+                className="listen-list__trailing-btn"
+                onClick={() => handleDelete(anno.segmentId)}
+                aria-label={`Delete note on line ${segmentOrdinal(anno.segmentId) ?? ''}`.trim()}
+                title="Delete note"
+              >
+                Delete
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {activeSegmentId ? (
+        <div className="listen-notes__editor">
+          <label className="listen-notes__label" htmlFor="listen-note-field">
+            {notingSegmentId ? 'Note for line' : 'Note on line'} {segmentOrdinal(notingTargetId) ?? '?'}
+          </label>
+          <textarea
+            id="listen-note-field"
+            className="listen-notes__field"
+            value={noteText}
+            onFocus={handleFocus}
+            onChange={handleChange}
+            onBlur={handleBlur}
+            placeholder="Add a note for this line"
+            rows={3}
+          />
+          <div className="listen-notes__actions">
+            <button type="button" className="inspector-btn" onClick={handleSave} disabled={!noteText.trim()}>
+              Save note
+            </button>
+            {notingSegmentId && (
+              <button type="button" className="inspector-btn inspector-btn--plain" onClick={handleCancel}>
+                Cancel
+              </button>
+            )}
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      ) : (
+        <p className="listen-inspector__hint">Click a line to add a note.</p>
+      )}
+    </section>
   );
 }

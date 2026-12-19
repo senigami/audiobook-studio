@@ -68,6 +68,7 @@ export const PlayerBar: React.FC = () => {
     playing,
     requestId,
     seekRequestId,
+    playbackRate,
     position,
     duration,
     queue,
@@ -214,6 +215,15 @@ export const PlayerBar: React.FC = () => {
       audioEl.volume = volume;
     }
   }, [audioEl, volume]);
+
+  // Speed is a listener preference: loading a new src resets an element's
+  // rate to its default, so both are set and re-applied on every load.
+  useEffect(() => {
+    if (!audioEl) return;
+    const rate = playbackRate || 1;
+    audioEl.defaultPlaybackRate = rate;
+    audioEl.playbackRate = rate;
+  }, [audioEl, playbackRate, audioUrl, requestId]);
 
   // Dedicated seek effect: fires whenever seek() increments seekRequestId,
   // moves currentTime without fighting the timeupdate reporter.

@@ -1,3 +1,5 @@
+import type { PerformanceData } from './performanceScript';
+
 export type Engine = string;
 export type VoiceEngine = string;
 export type JobClassification = 'job' | 'chapter' | 'segment';
@@ -130,6 +132,9 @@ export interface ScriptSpan {
   audio_generated_at: number | null;
   char_count: number;
   sanitized_char_count: number;
+  /** Canonical Performance Script annotation (performance-script-format.md);
+   * null or absent means plain spoken text. */
+  performance_data?: PerformanceData | null;
 }
 
 export interface ScriptParagraph {
@@ -167,6 +172,8 @@ export interface ScriptAssignment {
   span_ids: string[];
   character_id?: string | null;
   speaker_profile_name?: string | null;
+  /** Omitted keeps the line's annotation; null clears it. */
+  performance_data?: PerformanceData | null;
 }
 
 export interface ScriptRangeAssignment {
@@ -176,6 +183,8 @@ export interface ScriptRangeAssignment {
   end_offset: number;
   character_id?: string | null;
   speaker_profile_name?: string | null;
+  /** Omitted keeps the line's annotation; null clears it. */
+  performance_data?: PerformanceData | null;
 }
 
 export interface ScriptAssignmentsUpdate {

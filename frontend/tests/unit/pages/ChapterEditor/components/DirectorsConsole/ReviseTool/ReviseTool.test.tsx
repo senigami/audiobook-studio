@@ -1,376 +1,226 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { MemoryRouter, useSearchParams } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
 import { ReviseTool } from '@/pages/ChapterEditor/components/DirectorsConsole/ReviseTool';
+import type { ScriptSpan, ScriptViewResponse } from '@/types';
 
 const ReviseToolBody = ReviseTool.component;
 
-let mockUpdateSegment = vi.fn().mockResolvedValue({ status: 'ok' });
-let mockGenerateSegments = vi.fn().mockResolvedValue({ success: true });
-let mockFetchSegments = vi.fn();
+// Boundaries only: the network (api), the book context provider and the
+// workspace's dirty guard. SegmentSplitter runs for real.
+let mockFetchScriptView = vi.fn();
+let mockUpdateSegment = vi.fn();
+let mockGenerateSegments = vi.fn();
+let mockSplitSegment = vi.fn();
+vi.mock('@/api', () => ({
+  api: {
+    get fetchScriptView() { return mockFetchScriptView; },
+    get updateSegment() { return mockUpdateSegment; },
+    get generateSegments() { return mockGenerateSegments; },
+    get splitSegment() { return mockSplitSegment; },
+  },
+}));
 
-// R2 mock-boundary rule: mock the network calls (the API layer), not
-// SegmentSplitter's own logic — SegmentSplitter is exercised for real via
-// its own unit tests (SegmentSplitter.test.ts) and, indirectly, via the
-// real (unmocked) import in ReviseTool's commit handler.
-vi.mock('@/api', () => {
-  return {
-    api: {
-      get fetchSegments() {
-        return mockFetchSegments;
-      },
-      get updateSegment() {
-        return mockUpdateSegment;
-      },
-      get generateSegments() {
-        return mockGenerateSegments;
-      },
-    },
-  };
-});
-
-let mockChapters: any[] = [
-  { id: 'chap-1', title: 'Chapter 1' },
-];
-
-vi.mock('@/pages/Book/BookDataContext', () => {
-  return {
-    useBookDataContext: () => ({
-      bookId: 'proj-123',
-      get chapters() {
-        return mockChapters;
-      },
-    }),
-  };
-});
+vi.mock('@/pages/Book/BookDataContext', () => ({
+  useBookDataContext: () => ({
+    bookId: 'proj-123',
+    chapters: [{ id: 'chap-1', title: 'Chapter 1' }],
+    characters: [{ id: 'marcus', project_id: 'proj-123', name: 'Marcus', speaker_profile_name: 'Marcus Reed', default_emotion: null, color: '#7f77dd', chapter_id: null }],
+  }),
+}));
 
 const mockSetDirty = vi.fn();
-
 vi.mock('@/pages/ChapterEditor/components/DirectorsConsole/DirtyGuardContext', () => ({
   useDirtyGuard: () => ({ setDirty: mockSetDirty }),
 }));
 
-function renderReviseTool(chapterId = 'chap-1') {
+const CUE = { kind: 'dialogue' as const, rendering: {}, performance: { acting_note: 'quietly' } };
+
+function span(id: string, text: string, extra: Partial<ScriptSpan> = {}): ScriptSpan {
+  return {
+    id, order_index: 0, text, sanitized_text: text, character_id: null, speaker_profile_name: null, status: 'done',
+    audio_file_path: null, audio_generated_at: null, char_count: text.length, sanitized_char_count: text.length, ...extra,
+  };
+}
+
+function script(spans: ScriptSpan[]): ScriptViewResponse {
+  return {
+    chapter_id: 'chap-1',
+    base_revision_id: 'r1',
+    paragraphs: [{ id: 'p1', span_ids: spans.map((s) => s.id) }],
+    spans,
+    render_batches: [],
+    audio_groups: [],
+  };
+}
+
+const FIRST = 'The first line.';
+const SECOND = 'Marcus said hello.';
+const BASE = script([
+  span('s1', FIRST),
+  span('s2', SECOND, { character_id: 'marcus', speaker_profile_name: 'Marcus Reed', performance_data: CUE }),
+]);
+
+// Two sentences, each well over the 80 character floor, together past 500.
+const SENTENCE_A = `${'Alpha bravo charlie delta echo foxtrot golf hotel india juliet. '.repeat(4).trim()}`;
+const SENTENCE_B = `${'Kilo lima mike november oscar papa quebec romeo sierra tango. '.repeat(5).trim()}`;
+const LONG_WITH_BREAK = `${SENTENCE_A} ${SENTENCE_B}`;
+const LONG_NO_BREAK = 'word '.repeat(130).trim();
+
+function renderRevise() {
   return render(
-    <MemoryRouter initialEntries={[`/?chapter=${chapterId}`]}>
+    <MemoryRouter initialEntries={['/?chapter=chap-1']}>
       <ReviseToolBody />
     </MemoryRouter>,
   );
 }
 
-describe('ReviseTool', () => {
+const line = (id: string) => screen.getByTestId(`line-${id}`);
+
+describe('Revise', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockChapters = [{ id: 'chap-1', title: 'Chapter 1' }];
-    mockFetchSegments = vi.fn().mockResolvedValue([
-      { id: 's1', chapter_id: 'chap-1', segment_order: 0, text_content: 'The first segment.', character_id: null, speaker_profile_name: null, audio_file_path: null, audio_status: 'done', audio_generated_at: null },
-      { id: 's2', chapter_id: 'chap-1', segment_order: 1, text_content: 'The second segment.', character_id: null, speaker_profile_name: null, audio_file_path: null, audio_status: 'done', audio_generated_at: null },
-    ]);
+    mockFetchScriptView = vi.fn().mockResolvedValue(BASE);
     mockUpdateSegment = vi.fn().mockResolvedValue({ status: 'ok' });
-    mockGenerateSegments = vi.fn().mockResolvedValue({ success: true });
+    mockGenerateSegments = vi.fn().mockResolvedValue({ status: 'ok' });
+    mockSplitSegment = vi.fn();
   });
 
-  it('clicking a segment shows an inline textarea for only that segment', async () => {
-    renderReviseTool();
-
-    const segmentEl = await screen.findByText('The first segment.');
-    fireEvent.click(segmentEl.closest('[role="button"]')!);
-
-    const textarea = await screen.findByRole('textbox', { name: /edit segment text/i });
-    expect(textarea).toHaveValue('The first segment.');
-
-    // The other segment stays read-only text, not editable.
-    expect(screen.getByText('The second segment.')).toBeInTheDocument();
-    expect(screen.getAllByRole('textbox')).toHaveLength(1);
-
-    // The "editing" banner is shown while editing.
-    expect(screen.getByRole('status')).toHaveTextContent(/editing.*save to re-render this section/i);
+  it('clicking a line opens an inline editor with Done and Cancel; other lines are inert while it is open', async () => {
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    const editor = screen.getByTestId('line-editor-s1');
+    expect(within(editor).getByRole('textbox', { name: 'Edit line text' })).toHaveValue(FIRST);
+    expect(within(editor).getByRole('button', { name: 'Done' })).toBeInTheDocument();
+    expect(within(editor).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(line('s2')).not.toHaveAttribute('role');
+    fireEvent.click(line('s2'));
+    expect(screen.queryByTestId('line-editor-s2')).toBeNull();
   });
 
-  it('commit calls updateSegment then generateSegments for the edited segment only, and clears edit state', async () => {
-    renderReviseTool();
+  it('Done saves only that line’s text; voices and performance data stay on every line', async () => {
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: 'The fixed line.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
-    const segmentEl = await screen.findByText('The first segment.');
-    fireEvent.click(segmentEl.closest('[role="button"]')!);
-
-    const textarea = await screen.findByRole('textbox', { name: /edit segment text/i });
-    fireEvent.change(textarea, { target: { value: 'The first segment, revised.' } });
-
-    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
-
-    await waitFor(() => {
-      expect(mockUpdateSegment).toHaveBeenCalledWith('s1', {
-        text_content: 'The first segment, revised.',
-        audio_status: 'unprocessed',
-      });
-    });
+    await screen.findByText('The fixed line.');
+    expect(mockUpdateSegment).toHaveBeenCalledTimes(1);
+    // Text only: no character, voice or performance field is sent.
+    expect(mockUpdateSegment).toHaveBeenCalledWith('s1', { text_content: 'The fixed line.', audio_status: 'unprocessed' });
     expect(mockGenerateSegments).toHaveBeenCalledWith(['s1']);
-
-    // updateSegment must resolve before generateSegments fires (commit order).
-    const updateOrder = mockUpdateSegment.mock.invocationCallOrder[0];
-    const generateOrder = mockGenerateSegments.mock.invocationCallOrder[0];
-    expect(updateOrder).toBeLessThan(generateOrder);
-
-    // Edit state clears back to read-only display of the new text.
-    expect(await screen.findByText('The first segment, revised.')).toBeInTheDocument();
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(mockSplitSegment).not.toHaveBeenCalled();
+    // The untouched line still reads in Marcus's color with its cue.
+    expect(line('s2')).toHaveClass('chapter-lines__line--character');
+    expect(within(line('s2')).getByText(/quietly/)).toBeInTheDocument();
   });
 
-  it('cancel discards the draft without calling the API', async () => {
-    renderReviseTool();
+  it('Cancel and Esc close the editor without saving anything', async () => {
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: 'Changed.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('line-editor-s1')).toBeNull();
+    expect(line('s1')).toHaveTextContent(FIRST);
 
-    const segmentEl = await screen.findByText('The first segment.');
-    fireEvent.click(segmentEl.closest('[role="button"]')!);
-
-    const textarea = await screen.findByRole('textbox', { name: /edit segment text/i });
-    fireEvent.change(textarea, { target: { value: 'Some discarded draft.' } });
-
-    fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
-
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(await screen.findByText('The first segment.')).toBeInTheDocument();
+    fireEvent.click(line('s2'));
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Edit line text' }), { key: 'Escape' });
+    expect(screen.queryByTestId('line-editor-s2')).toBeNull();
     expect(mockUpdateSegment).not.toHaveBeenCalled();
     expect(mockGenerateSegments).not.toHaveBeenCalled();
   });
 
-  describe('keyboard activation and shortcuts', () => {
-    it('pressing Enter on a segment starts editing (role="button" divs do not synthesize clicks from key events)', async () => {
-      renderReviseTool();
+  it('a long edit with a sentence break is split in two through the split endpoint, keeping the voice', async () => {
+    const offset = SENTENCE_A.length + 1;
+    mockSplitSegment = vi.fn().mockResolvedValue({ segments: [{ id: 's2' }, { id: 's2b' }] });
+    renderRevise();
+    await screen.findByText(FIRST);
+    mockFetchScriptView.mockResolvedValue(script([
+      span('s1', FIRST),
+      span('s2', SENTENCE_A, { character_id: 'marcus' }),
+      span('s2b', SENTENCE_B, { character_id: 'marcus' }),
+    ]));
 
-      const segmentEl = (await screen.findByText('The first segment.')).closest('[role="button"]')!;
-      fireEvent.keyDown(segmentEl, { key: 'Enter' });
+    fireEvent.click(line('s2'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: LONG_WITH_BREAK } });
+    expect(screen.getByText(/Done splits it in two/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
-      const textarea = await screen.findByRole('textbox', { name: /edit segment text/i });
-      expect(textarea).toHaveValue('The first segment.');
-    });
-
-    it('pressing Space on a segment starts editing', async () => {
-      renderReviseTool();
-
-      const segmentEl = (await screen.findByText('The first segment.')).closest('[role="button"]')!;
-      fireEvent.keyDown(segmentEl, { key: ' ' });
-
-      const textarea = await screen.findByRole('textbox', { name: /edit segment text/i });
-      expect(textarea).toHaveValue('The first segment.');
-    });
-
-    it('exposes a descriptive aria-label on the segment (not a bare "button")', async () => {
-      renderReviseTool();
-
-      const segmentEl = (await screen.findByText('The first segment.')).closest('[role="button"]')!;
-      expect(segmentEl).toHaveAttribute('aria-label', expect.stringMatching(/^Edit: The first segment\./));
-    });
-
-    it('the textarea receives focus when editing starts', async () => {
-      renderReviseTool();
-
-      const segmentEl = (await screen.findByText('The first segment.')).closest('[role="button"]')!;
-      fireEvent.click(segmentEl);
-
-      const textarea = await screen.findByRole('textbox', { name: /edit segment text/i });
-      expect(textarea).toHaveFocus();
-    });
-
-    it('Escape cancels an in-progress edit without calling the API', async () => {
-      renderReviseTool();
-
-      const segmentEl = (await screen.findByText('The first segment.')).closest('[role="button"]')!;
-      fireEvent.click(segmentEl);
-
-      const textarea = await screen.findByRole('textbox', { name: /edit segment text/i });
-      fireEvent.change(textarea, { target: { value: 'Some discarded draft.' } });
-      fireEvent.keyDown(textarea, { key: 'Escape' });
-
-      expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-      expect(await screen.findByText('The first segment.')).toBeInTheDocument();
-      expect(mockUpdateSegment).not.toHaveBeenCalled();
-    });
-
-    it('Cmd+Enter (and Ctrl+Enter) commits the edit', async () => {
-      renderReviseTool();
-
-      const segmentEl = (await screen.findByText('The first segment.')).closest('[role="button"]')!;
-      fireEvent.click(segmentEl);
-
-      const textarea = await screen.findByRole('textbox', { name: /edit segment text/i });
-      fireEvent.change(textarea, { target: { value: 'The first segment, revised.' } });
-      fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true });
-
-      await waitFor(() => {
-        expect(mockUpdateSegment).toHaveBeenCalledWith('s1', {
-          text_content: 'The first segment, revised.',
-          audio_status: 'unprocessed',
-        });
-      });
-      expect(mockGenerateSegments).toHaveBeenCalledWith(['s1']);
-    });
+    await waitFor(() => expect(screen.getByTestId('line-s2b')).toBeInTheDocument());
+    expect(mockUpdateSegment).toHaveBeenCalledWith('s2', { text_content: LONG_WITH_BREAK, audio_status: 'unprocessed' });
+    expect(mockSplitSegment).toHaveBeenCalledWith('s2', offset);
+    expect(LONG_WITH_BREAK.slice(offset)).toBe(SENTENCE_B);
+    expect(mockGenerateSegments).toHaveBeenCalledWith(['s2', 's2b']);
+    expect(line('s2b')).toHaveClass('chapter-lines__line--character');
   });
 
-  it('an edit that exceeds the character buffer with a clean sentence-boundary split still commits as a single segment (no backend support for inserting a new segment today) and shows the overflow hint', async () => {
-    renderReviseTool();
+  it('a long edit with no clean break is saved whole and marked as running long', async () => {
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: LONG_NO_BREAK } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
-    const segmentEl = await screen.findByText('The first segment.');
-    fireEvent.click(segmentEl.closest('[role="button"]')!);
-
-    const textarea = await screen.findByRole('textbox', { name: /edit segment text/i });
-
-    const first = 'Repeat this clause to pad it out nicely so it clears the floor comfortably.';
-    const second = 'Then this second clause also needs enough characters to clear the floor too.';
-    const overLimitText = `${first} ${second} ${first} ${second} ${first} ${second} ${first} ${second}`;
-    expect(overLimitText.length).toBeGreaterThan(500);
-
-    fireEvent.change(textarea, { target: { value: overLimitText } });
-
-    // Passive, non-blocking indicator — not a validation error blocking save.
-    expect(await screen.findByText(/exceeds the engine's ~500 char buffer/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^save$/i })).not.toBeDisabled();
-
-    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
-
-    await waitFor(() => {
-      expect(mockUpdateSegment).toHaveBeenCalledTimes(1);
-    });
-    // A real two-segment split would require a backend segment-insert
-    // endpoint that does not exist (confirmed — see ReviseTool's commit
-    // handler comment); v1 persists the full, unsplit text as one segment
-    // rather than silently losing the second half or faking a second
-    // network call against a nonexistent segment id.
-    expect(mockUpdateSegment).toHaveBeenCalledWith('s1', {
-      text_content: overLimitText,
-      audio_status: 'unprocessed',
-    });
-    expect(mockGenerateSegments).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByTestId('line-editor-s1')).toBeNull());
+    expect(mockSplitSegment).not.toHaveBeenCalled();
     expect(mockGenerateSegments).toHaveBeenCalledWith(['s1']);
+    expect(within(line('s1')).getByLabelText('Runs long')).toBeInTheDocument();
   });
 
-  it('shows a save error and keeps the draft editable if the commit fails', async () => {
-    mockUpdateSegment = vi.fn().mockRejectedValue(new Error('network error'));
-    renderReviseTool();
-
-    const segmentEl = await screen.findByText('The first segment.');
-    fireEvent.click(segmentEl.closest('[role="button"]')!);
-
-    const textarea = await screen.findByRole('textbox', { name: /edit segment text/i });
-    fireEvent.change(textarea, { target: { value: 'Edited but will fail.' } });
-    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(/save failed/i);
-    expect(screen.getByRole('textbox')).toBeInTheDocument();
-    expect(mockGenerateSegments).not.toHaveBeenCalled();
+  it('a failed split shows an error and leaves the editor usable', async () => {
+    mockSplitSegment = vi.fn().mockRejectedValue(new Error('boom'));
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: LONG_WITH_BREAK } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Save failed');
+    expect(screen.getByRole('button', { name: 'Done' })).not.toBeDisabled();
   });
 
-  it('keeps the later chapter\'s segments when an earlier chapter\'s fetch resolves after it (stale-response guard)', async () => {
-    const resolvers: Record<string, (value: unknown) => void> = {};
-    mockFetchSegments = vi.fn((chapterId: string) => new Promise((resolve) => {
-      resolvers[chapterId] = resolve;
-    }));
-    mockChapters = [
-      { id: 'chap-1', title: 'Chapter 1' },
-      { id: 'chap-2', title: 'Chapter 2' },
-    ];
-
-    function Harness() {
-      const [, setSearchParams] = useSearchParams();
-      return (
-        <>
-          <button type="button" onClick={() => setSearchParams({ chapter: 'chap-2' })}>
-            go-to-chap-2
-          </button>
-          <ReviseToolBody />
-        </>
-      );
-    }
-
-    render(
-      <MemoryRouter initialEntries={['/?chapter=chap-1']}>
-        <Harness />
-      </MemoryRouter>,
-    );
-
-    // Switch to chapter 2 before chapter 1's fetch (issued on mount) resolves.
-    fireEvent.click(screen.getByText('go-to-chap-2'));
-
-    await waitFor(() => {
-      expect(mockFetchSegments).toHaveBeenCalledWith('chap-2');
-    });
-
-    // Resolve the LATER request (chapter 2) first...
-    act(() => {
-      resolvers['chap-2']([
-        { id: 's2', chapter_id: 'chap-2', segment_order: 0, text_content: 'Chapter two segment.', character_id: null, speaker_profile_name: null, audio_file_path: null, audio_status: 'done', audio_generated_at: null },
-      ]);
-    });
-
-    await screen.findByText('Chapter two segment.');
-
-    // ...then resolve the now-stale EARLIER request (chapter 1) out of order.
-    act(() => {
-      resolvers['chap-1']([
-        { id: 's1', chapter_id: 'chap-1', segment_order: 0, text_content: 'Chapter one segment.', character_id: null, speaker_profile_name: null, audio_file_path: null, audio_status: 'done', audio_generated_at: null },
-      ]);
-    });
-
-    // The final state must reflect chapter 2 (current), not the stale chapter 1 response.
-    await waitFor(() => {
-      expect(screen.queryByText('Chapter one segment.')).not.toBeInTheDocument();
-    });
-    expect(screen.getByText('Chapter two segment.')).toBeInTheDocument();
+  it('the inspector splits a long line picked with the keyboard', async () => {
+    mockFetchScriptView = vi.fn().mockResolvedValue(script([span('s1', FIRST), span('s2', LONG_WITH_BREAK, { character_id: 'marcus' })]));
+    mockSplitSegment = vi.fn().mockResolvedValue({ segments: [{ id: 's2' }, { id: 's2b' }] });
+    renderRevise();
+    await screen.findByText(FIRST);
+    act(() => line('s2').focus());
+    fireEvent.click(within(screen.getByTestId('revise-split')).getByRole('button', { name: 'Split in two' }));
+    await waitFor(() => expect(mockSplitSegment).toHaveBeenCalledWith('s2', SENTENCE_A.length + 1));
+    expect(mockUpdateSegment).not.toHaveBeenCalled();
   });
 
-  describe('dirty-exit guard', () => {
-    it('reports dirty via useDirtyGuard once the draft differs from the segment\'s saved text', async () => {
-      renderReviseTool();
+  it('the lines are one tab stop; arrow keys move and Enter opens the editor', async () => {
+    renderRevise();
+    await screen.findByText(FIRST);
+    const group = screen.getByRole('group', { name: /Chapter text/ });
+    expect(within(group).getAllByRole('button').filter((el) => el.tabIndex === 0)).toHaveLength(1);
+    line('s1').focus();
+    fireEvent.keyDown(line('s1'), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(line('s2'));
+    fireEvent.keyDown(line('s2'), { key: 'Enter' });
+    expect(screen.getByTestId('line-editor-s2')).toBeInTheDocument();
+  });
 
-      const segmentEl = await screen.findByText('The first segment.');
-      fireEvent.click(segmentEl.closest('[role="button"]')!);
-      // Starting an edit with the unmodified text is not yet dirty.
-      expect(mockSetDirty).toHaveBeenLastCalledWith(false, 'Uncommitted segment edit');
+  it('edits the words only and keeps the line’s trailing paragraph break on save', async () => {
+    mockFetchScriptView = vi.fn().mockResolvedValue(script([span('s1', 'Ends a paragraph.\r\n\r\n'), span('s2', SECOND)]));
+    renderRevise();
+    await screen.findByText(/Ends a paragraph\./);
+    fireEvent.click(line('s1'));
+    const field = screen.getByRole('textbox', { name: 'Edit line text' });
+    expect(field).toHaveValue('Ends a paragraph.');
+    fireEvent.change(field, { target: { value: 'Ends the paragraph.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(mockUpdateSegment).toHaveBeenCalledWith('s1', { text_content: 'Ends the paragraph.\r\n\r\n', audio_status: 'unprocessed' }));
+  });
 
-      const textarea = await screen.findByRole('textbox', { name: /edit segment text/i });
-      fireEvent.change(textarea, { target: { value: 'The first segment, revised.' } });
-
-      expect(mockSetDirty).toHaveBeenLastCalledWith(true, 'Uncommitted segment edit');
-    });
-
-    it('clears dirty on commit', async () => {
-      renderReviseTool();
-
-      const segmentEl = await screen.findByText('The first segment.');
-      fireEvent.click(segmentEl.closest('[role="button"]')!);
-
-      const textarea = await screen.findByRole('textbox', { name: /edit segment text/i });
-      fireEvent.change(textarea, { target: { value: 'The first segment, revised.' } });
-      expect(mockSetDirty).toHaveBeenLastCalledWith(true, 'Uncommitted segment edit');
-
-      fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
-
-      await waitFor(() => {
-        expect(mockSetDirty).toHaveBeenLastCalledWith(false);
-      });
-    });
-
-    it('clears dirty on cancel', async () => {
-      renderReviseTool();
-
-      const segmentEl = await screen.findByText('The first segment.');
-      fireEvent.click(segmentEl.closest('[role="button"]')!);
-
-      const textarea = await screen.findByRole('textbox', { name: /edit segment text/i });
-      fireEvent.change(textarea, { target: { value: 'Some discarded draft.' } });
-      expect(mockSetDirty).toHaveBeenLastCalledWith(true, 'Uncommitted segment edit');
-
-      fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
-
-      expect(mockSetDirty).toHaveBeenLastCalledWith(false);
-    });
-
-    it('has no active edit (and reports clean) on initial mount', async () => {
-      renderReviseTool();
-
-      await screen.findByText('The first segment.');
-      expect(mockSetDirty).toHaveBeenLastCalledWith(false);
-    });
+  it('reports an open, changed edit as unsaved work', async () => {
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: 'Different.' } });
+    expect(mockSetDirty).toHaveBeenLastCalledWith(true, 'Unsaved line edit');
   });
 });
