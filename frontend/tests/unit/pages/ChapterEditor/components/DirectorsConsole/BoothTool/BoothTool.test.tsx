@@ -3,9 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { BoothTool } from '@/pages/ChapterEditor/components/DirectorsConsole/BoothTool';
 import { resetLineFlagsForTests } from '@/pages/ChapterEditor/components/DirectorsConsole/BoothTool/LineFlags';
-import { getSnapshot, reportTime, resetPlayerBusForTests } from '@/store/playerBus';
+import { getSnapshot, reportTime, resetPlayerBusForTests, notifyEnded } from '@/store/playerBus';
 import { saveAnnotation } from '@/store/annotations';
-import { PLAYBACK_RATE_STORAGE_KEY } from '@/utils/playbackRatePreference';
 import type { ScriptSpan, ScriptViewResponse } from '@/types';
 
 const BoothToolBody = BoothTool.component;
@@ -98,6 +97,40 @@ describe('Listen', () => {
     expect(bus.playing).toBe(false);
   });
 
+  it('loads rendered lines paused and advances past stage directions', async () => {
+    mockChapters = [{ id: 'chap-1', title: 'Chapter 1', audio_file_path: null }];
+    mockFetchScriptView = vi.fn().mockResolvedValue({ ...SCRIPT, spans: SCRIPT.spans.map(s => s.id === 's1' || s.id === 's3' ? { ...s, audio_file_path: `${s.id}.wav`, status: 'rendered' } : s) });
+    renderListen();
+    await screen.findByText('Hello there.');
+    expect(getSnapshot().audioUrl).toContain('filename=s1.wav');
+    expect(getSnapshot().playing).toBe(false);
+    act(() => notifyEnded());
+    expect(getSnapshot().audioUrl).toContain('filename=s3.wav');
+    expect(line('s3')).toHaveAttribute('aria-current', 'true');
+    fireEvent.click(line('s1'));
+    expect(getSnapshot().audioUrl).toContain('filename=s1.wav');
+    expect(getSnapshot().playing).toBe(true);
+  });
+
+  it('seeks within a shared rendered audio group after loading it', async () => {
+    mockChapters = [{ id: 'chap-1', title: 'Chapter 1', audio_file_path: null }];
+    mockFetchScriptView = vi.fn().mockResolvedValue({ ...SCRIPT, audio_groups: [{ id: 'g', span_ids: ['s1', 's3'], audio_file_path: 'group.wav', asset_url: null, status: 'rendered', order_index: 0, estimated_work_weight: 1 }] });
+    renderListen();
+    await screen.findByText('Hello there.');
+    fireEvent.click(line('s3'));
+    act(() => reportTime(0, 10));
+    expect(getSnapshot().position).toBe(5);
+    expect(line('s3')).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('focuses the current note with N', async () => {
+    renderListen();
+    await screen.findByText('Hello there.');
+    fireEvent.click(line('s1'));
+    fireEvent.keyDown(window, { key: 'n' });
+    expect(screen.getByPlaceholderText('Add a note for this line')).toHaveFocus();
+  });
+
   it('highlights the playing line in the canvas and the playhead skips the stage direction', async () => {
     renderListen();
     await screen.findByText('Hello there.');
@@ -105,7 +138,7 @@ describe('Listen', () => {
     expect(line('s3')).toHaveAttribute('aria-current', 'true');
     expect(line('s3')).toHaveClass('chapter-lines__line--playing');
     expect(line('stage')).not.toHaveAttribute('aria-current');
-    expect(screen.getByTestId('now-playing')).toHaveTextContent('Line 2 of 2 · Marcus');
+    expect(screen.queryByTestId('now-playing')).not.toBeInTheDocument();
   });
 
   it('clicking a line seeks the render to that line; a stage direction is not a seek target', async () => {
@@ -132,14 +165,6 @@ describe('Listen', () => {
     expect(document.activeElement).toBe(line('s3'));
     fireEvent.keyDown(line('s3'), { key: 'Enter' });
     expect(getSnapshot().position).toBe(5);
-  });
-
-  it('the speed control sets the player speed and remembers it', async () => {
-    renderListen();
-    await screen.findByText('Hello there.');
-    fireEvent.click(within(screen.getByTestId('playback-speed')).getByRole('radio', { name: '1.5×' }));
-    expect(getSnapshot().playbackRate).toBe(1.5);
-    expect(localStorage.getItem(PLAYBACK_RATE_STORAGE_KEY)).toBe('1.5');
   });
 
   it('F pins the playing line in the margin and the pin list; F while typing does not', async () => {
@@ -177,7 +202,7 @@ describe('Listen', () => {
     expect(getSnapshot().audioUrl).toBeNull();
     fireEvent.click(line('s3'));
     expect(line('s3')).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByTestId('now-playing')).toHaveTextContent('Line 2 of 2 · Marcus');
+    expect(screen.getByText('Nothing to play yet. Render this chapter to listen.')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('pin-line'));
     expect(screen.getByTestId('gutter-glyph-pin-s3')).toBeInTheDocument();
   });

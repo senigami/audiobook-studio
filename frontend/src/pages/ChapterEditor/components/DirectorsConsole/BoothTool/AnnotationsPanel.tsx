@@ -7,6 +7,7 @@ import { useAnnotations, saveAnnotation, deleteAnnotation } from '@/store/annota
  * Notes live in `@/store/annotations` (this browser's storage, no server).
  */
 export interface AnnotationsPanelProps {
+  pinnedRows?: React.ReactNode;
   chapterId: string | null;
   activeSegmentId: string | null;
   onSeekToSegment: (segmentId: string) => void;
@@ -16,6 +17,7 @@ export interface AnnotationsPanelProps {
 
 export function AnnotationsPanel({
   chapterId,
+  pinnedRows,
   activeSegmentId,
   onSeekToSegment,
   lineNumberById,
@@ -91,30 +93,19 @@ export function AnnotationsPanel({
 
   return (
     <section className="listen-notes" aria-label="Notes">
-      <h3 className="workspace-inspector__caption">Notes</h3>
-      {annotations.length === 0 ? (
-        <p className="listen-inspector__hint">Notes you leave while listening appear here.</p>
-      ) : (
-        <ul className="listen-list">
-          {annotations.map((anno) => (
-            <li key={anno.segmentId} className="listen-list__row">
-              <button type="button" className="listen-list__main" onClick={() => onSeekToSegment(anno.segmentId)}>
-                <span className="listen-list__title">Line {segmentOrdinal(anno.segmentId) ?? '?'}</span>
-                <span className="listen-list__subtitle listen-list__subtitle--wrap">{anno.notes}</span>
-              </button>
-              <button
-                type="button"
-                className="listen-list__trailing-btn"
-                onClick={() => handleDelete(anno.segmentId)}
-                aria-label={`Delete note on line ${segmentOrdinal(anno.segmentId) ?? ''}`.trim()}
-                title="Delete note"
-              >
-                Delete
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="listen-list" data-testid="pin-list">
+        {pinnedRows}
+        {annotations.map((anno) => (
+          <li key={`note-${anno.segmentId}`} className="listen-list__row">
+            <button type="button" className="listen-list__main" onClick={() => onSeekToSegment(anno.segmentId)}>
+              <span className="listen-list__title">Line {segmentOrdinal(anno.segmentId) ?? '?'}</span>
+              <span className="listen-list__subtitle listen-list__subtitle--wrap">{anno.notes}</span>
+            </button>
+            <button type="button" className="listen-list__trailing-btn" onClick={() => handleDelete(anno.segmentId)}
+              aria-label={`Delete note on line ${segmentOrdinal(anno.segmentId) ?? ''}`.trim()} title="Delete note">Delete</button>
+          </li>
+        ))}
+      </ul>
 
       {activeSegmentId ? (
         <div className="listen-notes__editor">

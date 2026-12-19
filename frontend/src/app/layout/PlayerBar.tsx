@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Play, Pause, SkipForward, SkipBack, Square, Rewind, FastForward, AudioLines, Waves, GalleryHorizontalEnd, Volume2, Volume1, VolumeX } from 'lucide-react';
-import { usePlayerBus, seek, play, pause, stop, skip, reportTime, notifyEnded, notifyError, notifyPrev, notifyNext } from '@/store/playerBus';
+import { usePlayerBus, seek, play, pause, stop, skip, reportTime, notifyEnded, notifyError, notifyPrev, notifyNext, setPlaybackRate } from '@/store/playerBus';
 import { WaveformStrip } from './WaveformStrip';
 import { WaveformTape } from './WaveformTape';
 import type { TapeZoomPreset } from './waveformTapeZoomPresets';
 import { LAYERS } from './layering';
 import { fitsLegibly } from './playerRepresentation';
+import { PLAYBACK_RATES, formatPlaybackRate } from '@/utils/playbackRatePreference';
 import { fetchPeaksSidecar } from '@/api/fetchPeaksSidecar';
 
 /**
@@ -439,6 +440,11 @@ export const PlayerBar: React.FC = () => {
         <span className="player-time-display">
           {formatTime(position)} / {formatTime(duration)}
         </span>
+
+        <button type="button" className="player-btn" aria-label={`Playback speed ${formatPlaybackRate(playbackRate)}`}
+          onClick={() => setPlaybackRate(PLAYBACK_RATES[(PLAYBACK_RATES.indexOf(playbackRate as typeof PLAYBACK_RATES[number]) + 1) % PLAYBACK_RATES.length])}>
+          {formatPlaybackRate(playbackRate)}
+        </button>
 
         {/* Volume control (owner-requested, 2026-07-16): mute toggle + level
             slider, same as a normal media player — the global player used to

@@ -1,12 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Headphones, Pause, Pin, PinOff, Play, RotateCcw } from 'lucide-react';
+import { Headphones, Pin, PinOff } from 'lucide-react';
 import type { DirectorsTool } from '../types';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
-import { api } from '@/api';
 import type { ScriptSpan } from '@/types';
-import { pause, play, setPlaybackRate, usePlayerBus } from '@/store/playerBus';
-import { PLAYBACK_RATES, formatPlaybackRate } from '@/utils/playbackRatePreference';
+import { getSnapshot, loadAndPlay, play, seek, subscribe, usePlayerBus } from '@/store/playerBus';
 import { withIdentityColors } from '@/utils/characterColors';
 import { useAnnotations } from '@/store/annotations';
 import { castGlyphsForSpan } from '@/pages/ChapterEditor/components/AnnotationGutter/castGlyphs';
@@ -15,7 +13,6 @@ import { isSpokenLine } from '@/pages/ChapterEditor/audiobookRendering';
 import { InspectorContent, useWorkspaceStatus } from '../WorkspaceContext';
 import { ChapterLines } from '../ChapterLines';
 import { useChapterScript } from '../useChapterScript';
-import { SegmentedControl } from '../CastTool/SegmentedControl';
 import { useBoothPlayback } from './useBoothPlayback';
 import { AnnotationsPanel } from './AnnotationsPanel';
 import { clearFlagsForChapter, toggleFlag, useFlaggedSegments } from './LineFlags';
@@ -39,8 +36,8 @@ const FOLLOW_PAUSE_MS = 4000;
  * heard lights up in place. Clicking a line (or Enter on it) jumps the
  * render there. Only spoken lines take part: stage directions and other
  * lines the audiobook never reads have no audio, so the playhead passes
- * over them. The inspector holds what is playing, the speed, the session's
- * pins (F pins the playing line) and the notes.
+ * over them. The inspector holds session pins and notes. F pins the current
+ * line and N focuses its note.
  *
  * Zero-prop: the chapter comes from the route's ?chapter= param, like every
  * workspace tool.
@@ -65,7 +62,7 @@ const BoothToolBody: React.FC = () => {
   useWorkspaceStatus({ lines: script?.spans.length });
 
   const playerBus = usePlayerBus();
-  const { activeSegmentId, playChapter, seekToSegment, audioUrl: loadedAudioUrl, isCurrentChapterPlaying } = useBoothPlayback({
+  const { activeSegmentId: stitchedActiveId, playChapter, seekToSegment, } = useBoothPlayback({
     chapterId: resolvedChapterId,
     segments: timedLines,
   });
@@ -73,15 +70,44 @@ const BoothToolBody: React.FC = () => {
   // The line the listener last picked. It stands in for the playing line
   // while nothing plays, so a note or pin still has a target.
   const [pickedId, setPickedId] = useState<string | null>(null);
+  const queue = useMemo(() => {
+    if (!script || script.chapter_id !== resolvedChapterId || !bookId || !resolvedChapterId) return [];
+    const entries: { ids: string[]; url: string }[] = [];
+    for (const span of spokenLines) {
+      const group = script.audio_groups.find((item) => item.span_ids.includes(span.id));
+      const path = span.audio_file_path || group?.audio_file_path || group?.asset_url?.split('/').pop();
+      if (!path) continue;
+      const url = `/api/projects/${bookId}/chapters/${resolvedChapterId}/assets/segment?filename=${encodeURIComponent(path)}`;
+      const existing = entries.find((entry) => entry.url === url);
+      if (existing) existing.ids.push(span.id);
+      else entries.push({ ids: [span.id], url });
+    }
+    return entries;
+  }, [script, spokenLines, bookId, resolvedChapterId]);
+  const loadLine = useCallback((index: number, autoplay = true) => {
+    const entry = queue[index];
+    if (!entry) return;
+    loadAndPlay({ scope: 'segment', title: selectedChapter?.title || 'Chapter', audioUrl: entry.url, autoplay,
+      hasPrev: index > 0, hasNext: index < queue.length - 1,
+      onPrev: () => loadLine(index - 1), onNext: () => loadLine(index + 1),
+      onEnded: () => { if (index < queue.length - 1) loadLine(index + 1); },
+    });
+  }, [queue, selectedChapter?.title]);
+  const segmentEntry = queue.find((entry) => entry.url === playerBus.audioUrl);
+  const activeSegmentId = selectedChapter?.audio_file_path ? stitchedActiveId : (() => {
+    if (!segmentEntry) return null;
+    const lines = segmentEntry.ids.map((id) => spokenLines.find((span) => span.id === id)!);
+    const total = lines.reduce((sum, span) => sum + span.text.length, 0);
+    let offset = 0;
+    const position = playerBus.duration ? playerBus.position / playerBus.duration * total : 0;
+    return lines.find((span) => { offset += span.text.length; return position < offset; })?.id ?? lines[lines.length - 1]?.id ?? null;
+  })();
   const currentId = activeSegmentId ?? pickedId;
-  const currentSpan = currentId ? script?.spans.find((span) => span.id === currentId) ?? null : null;
 
   const flagged = useFlaggedSegments(resolvedChapterId || '');
   const annotations = useAnnotations(resolvedChapterId || '');
   const notedIds = useMemo(() => new Set(annotations.map((anno) => anno.segmentId)), [annotations]);
 
-  const [isReRendering, setIsReRendering] = useState(false);
-  const [reRenderError, setReRenderError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const lastAnnouncedRef = useRef<string | null>(null);
 
@@ -97,15 +123,18 @@ const BoothToolBody: React.FC = () => {
 
   // Entering Listen loads the chapter render ready to play, never playing:
   // audio starts only when the listener asks for it.
+  const loadedChapterRef = useRef<string | null>(null);
   useEffect(() => {
     if (!selectedChapter || !bookId) return;
     const audioFilePath = selectedChapter.audio_file_path;
-    if (!audioFilePath) return;
-    const audioUrl = `/api/projects/${bookId}/chapters/${selectedChapter.id}/assets/audio?filename=${encodeURIComponent(audioFilePath)}`;
-    if (loadedAudioUrl === audioUrl) return;
-    playChapter(audioUrl, selectedChapter.title, /* autoplay */ false);
-    // Re-run only when the chapter itself changes.
-  }, [selectedChapter?.id, bookId]);
+    if (audioFilePath) {
+      const audioUrl = `/api/projects/${bookId}/chapters/${selectedChapter.id}/assets/audio?filename=${encodeURIComponent(audioFilePath)}`;
+      if (loadedChapterRef.current !== audioUrl) { loadedChapterRef.current = audioUrl; playChapter(audioUrl, selectedChapter.title, false); }
+    } else if (queue.length && loadedChapterRef.current !== `${selectedChapter.id}:segments`) {
+      loadedChapterRef.current = `${selectedChapter.id}:segments`;
+      loadLine(0, false);
+    }
+  }, [selectedChapter?.id, selectedChapter?.audio_file_path, bookId, queue]);
 
   // Follow the playing line, but leave the listener alone for a moment after
   // they scroll by hand.
@@ -140,8 +169,32 @@ const BoothToolBody: React.FC = () => {
 
   const jumpTo = useCallback((spanId: string) => {
     setPickedId(spanId);
-    seekToSegment(spanId);
-  }, [seekToSegment]);
+    if (selectedChapter?.audio_file_path) {
+      seekToSegment(spanId);
+      play();
+    } else {
+      const index = queue.findIndex((entry) => entry.ids.includes(spanId));
+      if (index >= 0) {
+        const entry = queue[index];
+        const lines = entry.ids.map((id) => spokenLines.find((span) => span.id === id)!);
+        const total = lines.reduce((sum, span) => sum + span.text.length, 0);
+        const before = lines.slice(0, entry.ids.indexOf(spanId)).reduce((sum, span) => sum + span.text.length, 0);
+        const fraction = total ? before / total : 0;
+        if (entry.url !== playerBus.audioUrl) loadLine(index);
+        else play();
+        const snapshot = getSnapshot();
+        if (snapshot.duration) seek(fraction * snapshot.duration);
+        else if (fraction > 0) {
+          const request = snapshot.requestId;
+          const unsubscribe = subscribe(() => {
+            const current = getSnapshot();
+            if (current.requestId !== request) unsubscribe();
+            else if (current.duration) { unsubscribe(); seek(fraction * current.duration); }
+          });
+        }
+      }
+    }
+  }, [seekToSegment, selectedChapter?.audio_file_path, queue, loadLine, playerBus.audioUrl, playerBus.duration, spokenLines]);
 
   const pinCurrent = useCallback(() => {
     if (!resolvedChapterId || !currentId || !lineNumberById.has(currentId)) return;
@@ -152,28 +205,13 @@ const BoothToolBody: React.FC = () => {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key !== 'f' && event.key !== 'F') return;
       if (isTypingTarget(event.target)) return;
-      event.preventDefault();
-      pinCurrent();
+      if (event.key.toLowerCase() === 'f') { event.preventDefault(); pinCurrent(); }
+      if (event.key.toLowerCase() === 'n' && currentId) { event.preventDefault(); document.getElementById('listen-note-field')?.focus(); }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [pinCurrent]);
-
-  const handleReRender = async () => {
-    if (!currentId) return;
-    setIsReRendering(true);
-    setReRenderError(null);
-    try {
-      await api.generateSegments([currentId]);
-    } catch (error) {
-      console.error('Failed to re-render line', error);
-      setReRenderError('Re-render failed. Try again.');
-    } finally {
-      setIsReRendering(false);
-    }
-  };
+  }, [pinCurrent, currentId]);
 
   const speakerOf = (span: ScriptSpan | null) => {
     if (!span) return '';
@@ -192,8 +230,7 @@ const BoothToolBody: React.FC = () => {
     return glyphs;
   }, [flagged, jumpTo, lineNumberById, notedIds]);
 
-  const hasAudio = Boolean(selectedChapter?.audio_file_path);
-  const isPlaying = isCurrentChapterPlaying && playerBus.playing;
+  const hasAudio = Boolean(selectedChapter?.audio_file_path || queue.length);
   const currentNumber = currentId ? lineNumberById.get(currentId) : undefined;
   const pinnedLines = spokenLines.filter((span) => flagged.has(span.id));
   const currentPinned = currentId ? flagged.has(currentId) : false;
@@ -223,52 +260,28 @@ const BoothToolBody: React.FC = () => {
 
       <InspectorContent>
         <div className="listen-inspector" data-testid="listen-inspector">
-          <h3 className="workspace-inspector__caption">Now playing</h3>
-          <div className="listen-now" data-testid="now-playing">
-            <button
-              type="button"
-              className="listen-now__play"
-              onClick={() => (isPlaying ? pause() : play())}
-              disabled={!hasAudio || !isCurrentChapterPlaying}
-              aria-label={isPlaying ? 'Pause' : 'Play'}
-              title={hasAudio ? undefined : 'No rendered audio yet'}
-            >
-              {isPlaying ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-            </button>
-            <div className="listen-now__text">
-              <span className="listen-now__title">
-                {currentNumber ? `Line ${currentNumber} of ${spokenLines.length} · ${speakerOf(currentSpan)}` : 'No line selected'}
-              </span>
-              {currentSpan && <span className="listen-now__subtitle">{excerpt(currentSpan.text)}</span>}
-            </div>
-          </div>
-          <p className="listen-inspector__hint">
-            {hasAudio
-              ? 'The current line lights up in the text. Click any line to jump there.'
-              : 'This chapter has no audio yet. Render it to listen; lines still take notes and pins.'}
-          </p>
-          {currentId && hasAudio && (
-            <button type="button" className="inspector-btn inspector-btn--plain" onClick={() => void handleReRender()} disabled={isReRendering}>
-              <RotateCcw size={13} aria-hidden="true" />
-              {isReRendering ? 'Re-rendering…' : 'Re-render this line'}
-            </button>
-          )}
-          {reRenderError && <p className="listen-inspector__error" role="alert">{reRenderError}</p>}
+          {!hasAudio && <p className="listen-inspector__hint">Nothing to play yet. Render this chapter to listen.</p>}
+          <h3 className="workspace-inspector__caption">Pins and notes</h3>
+          <p className="listen-inspector__hint">Press F to pin the playing line, N to add a note.</p>
+          <button
+            type="button"
+            className="inspector-btn inspector-btn--plain"
+            onClick={pinCurrent}
+            disabled={!currentNumber}
+            aria-keyshortcuts="F"
+            data-testid="pin-line"
+          >
+            <Pin size={13} aria-hidden="true" />
+            {currentPinned ? 'Unpin this line' : 'Pin this line'}
+            <kbd className="listen-inspector__key">F</kbd>
+          </button>
 
-          <h3 className="workspace-inspector__caption">Speed</h3>
-          <SegmentedControl<string>
-            label="Playback speed"
-            testId="playback-speed"
-            fill
-            value={String(playerBus.playbackRate ?? 1)}
-            onChange={(value) => setPlaybackRate(Number(value))}
-            options={PLAYBACK_RATES.map((rate) => ({ value: String(rate), label: formatPlaybackRate(rate) }))}
-          />
-
-          <h3 className="workspace-inspector__caption">Pins{pinnedLines.length > 0 ? ` · ${pinnedLines.length}` : ''}</h3>
-          {pinnedLines.length > 0 && (
-            <ul className="listen-list" data-testid="pin-list">
-              {pinnedLines.map((span) => (
+          <AnnotationsPanel
+            chapterId={resolvedChapterId}
+            activeSegmentId={currentNumber ? currentId : null}
+            onSeekToSegment={jumpTo}
+            lineNumberById={lineNumberById}
+            pinnedRows={<>{pinnedLines.map((span) => (
                 <li key={span.id} className="listen-list__row">
                   <button type="button" className="listen-list__main" onClick={() => jumpTo(span.id)}>
                     <span className="listen-list__title">Line {lineNumberById.get(span.id)} · {speakerOf(span)}</span>
@@ -284,28 +297,7 @@ const BoothToolBody: React.FC = () => {
                     <PinOff size={13} aria-hidden="true" />
                   </button>
                 </li>
-              ))}
-            </ul>
-          )}
-          <button
-            type="button"
-            className="inspector-btn inspector-btn--plain"
-            onClick={pinCurrent}
-            disabled={!currentNumber}
-            aria-keyshortcuts="F"
-            data-testid="pin-line"
-          >
-            <Pin size={13} aria-hidden="true" />
-            {currentPinned ? 'Unpin this line' : 'Pin this line'}
-            <kbd className="listen-inspector__key">F</kbd>
-          </button>
-          <p className="listen-inspector__hint">Pins last until you reload the page.</p>
-
-          <AnnotationsPanel
-            chapterId={resolvedChapterId}
-            activeSegmentId={currentNumber ? currentId : null}
-            onSeekToSegment={jumpTo}
-            lineNumberById={lineNumberById}
+              ))}</>}
           />
         </div>
       </InspectorContent>

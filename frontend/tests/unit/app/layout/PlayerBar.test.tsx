@@ -80,6 +80,15 @@ describe('PlayerBar', () => {
     window.matchMedia = originalMatchMedia;
   });
 
+  it('cycles playback speed from the player bar', () => {
+    playerBus.setPlaybackRate(1);
+    playerBus.loadAndPlay({ scope: 'segment', title: 'Line', audioUrl: '/line.wav' });
+    render(<PlayerBar />);
+    fireEvent.click(screen.getByRole('button', { name: /playback speed/i }));
+    expect(playerBus.getSnapshot().playbackRate).toBe(1.25);
+    act(() => playerBus.setPlaybackRate(1));
+  });
+
   it('renders correctly when active audio is loaded', () => {
     playerBus.loadAndPlay({
       scope: 'segment',

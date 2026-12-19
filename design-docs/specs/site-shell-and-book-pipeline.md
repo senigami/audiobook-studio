@@ -1,10 +1,10 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.12.0
+spec_version: 1.12.1
 status: active
 created: 2026-06-13
-updated: 2026-12-17
+updated: 2026-12-19
 sources:
   - frontend/src/app/App.tsx
   - frontend/src/app/layout/AppShell.tsx
@@ -41,6 +41,7 @@ sources:
 | 1.10.3  | 2026-12-09 | Section 3.4: the visit is bound to each function when it is created for a render, so a load, save or other write kept from an earlier visit changes nothing; the delayed queue sync is cancelled on a chapter change. |
 | 1.10.4  | 2026-12-14 | Section 2.6: Settings > About also carries a static Credits card (publisher, Apache License link, engine-terms note with an Open Engines link, Studio Narrator credit with a Copy Credit button). It renders while the About data is loading or failed, calls no API, and is not on any main screen. About tab description now mentions credits and licenses. |
 | 1.11.0  | 2026-12-17 | Section 2.6: on app open the shell shows one non-blocking, session-dismissible engine-verification banner above the routed page when any enabled engine has status `unverified` (reused from `/api/home` engines; no new status). It names each engine with its `health_message` reason, offers **Verify now** (runs the existing verify action in place and shows each result inline, then refreshes engine data) and a link to the Engines page, and is hidden on `/engines`. Engine-problem copy elsewhere (disabled, needs setup, needs verification) sends the user to the Engines page, not Settings; the default engine and default voice stay in Settings. |
+| 1.12.1 | 2026-12-19 | Listen loads chapter or rendered line audio paused, skips stage directions, and keeps pins and notes together with F and N shortcuts. |
 | 1.12.0 | 2026-12-19 | Updated the chapter workspace and Director's Console to the built Cast, Listen, Revise and Write modes. |
 
 ---
@@ -195,7 +196,7 @@ Studio is the chapter editing and per-line voice assignment workspace.
 - The status bar shows words, lines, "N by Narrator", save state, On Air while the chapter renders, and one primary Render chapter button. An armed brush shows a floating painting indicator.
 - Cast offers Select, Voice, Stage and Cue tools, Word, Sentence and Paragraph brush sizes, Match Voice and a variant switch. The cast list starts with Narrator. Add voice opens a sheet with book characters, chapter-only characters from other chapters, library voices and engine stock voices. Picking another chapter's chapter-only character promotes it to the book, with an undo toast.
 - Stage directions and cues use `performance_data` as defined in [performance-script-format.md](performance-script-format.md). Stage directions are not spoken. The annotation gutter marks directions and cues beside their lines.
-- Listen highlights the playing line in the canvas and clicking a line seeks to it. The inspector offers speed, session-only pins and notes.
+- Listen highlights the playing line in the canvas and clicking a line seeks to it. The inspector offers session-only pins and notes in one list. F pins the current line and N focuses its note. Rendered lines play in order when there is no stitched chapter audio.
 - Revise opens an inline editor with Done and Cancel. Long segments can be split.
 - Write edits the chapter text. Cast and Rendered chapters start locked; Edit text warns that assignments may be lost before unlocking. Focus hides the inspector and collapses the app rail.
 

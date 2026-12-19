@@ -1,10 +1,10 @@
 # Global Audio Player
 
 ```
-spec_version: 1.6.9
+spec_version: 1.6.10
 status: active
 created: 2026-06-13
-updated: 2026-07-11
+updated: 2026-12-19
 sources:
   - design-docs/plans/reference/site_experience_north_star.md
   - design-docs/plans/proposals/audio_player_scrubbing_waveform_proposal.md
@@ -20,6 +20,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.6.10 | 2026-12-19 | The player bar offers a persistent cycling playback speed control. |
 | 1.6.9   | 2026-07-12 | **Whole-book playback now chapter-sequenced (§4.2), fixing a crash + a stale-spec drift.** "Continue Listening"/hover-play previously loaded the single assembled audiobook file as one clip — contradicting this doc's own long-standing "book playback (chapters sequenced via `onEnded`)" line (§4.1), and risking a tab crash on multi-hour books via the §3 unknown-duration bootstrap window (confirmed against a real 14h24m/426.6MB book). New `bookContinuousPlayback.ts` engine sequences the book's rendered chapters via normal chapter-scope `loadAndPlay` calls; resume position persists via a new `kind: 'auto'` bookmark (`bookmarks.ts`) filtered out of all user-facing bookmark UI. Added `PlayerBusState.bookId` (§2.1) and `LoadAndPlayOptions.initialDuration`/`.bookId` (§2.2) — the latter also independently fixes the same crash risk for any caller that already knows a large file's duration up front. Documented `'book'` in the `scope` enum (§2.1), which existed in code but was missing from this table pre-1.6.9. |
 | 1.0.0   | 2026-06-13 | Initial target contract for the global single-owner audio player (Phase R4) |
 | 1.1.0   | 2026-06-14 | R7 shipped: full VCR transport; `skip(deltaSeconds)`; Segment↔Chapter `altScope`/`switchScope` scope toggle; wavesurfer.js waveform strip; Review transport delegation; `status: target → active` |
@@ -221,3 +222,5 @@ Cross-reference: the Review stage contract lives in [site-shell-and-book-pipelin
 - Chapter audio status driving availability: [progress-presentation.md](progress-presentation.md)
 - Job/queue state behind rendered audio: [queue-jobs.md](queue-jobs.md)
 - Single-owner decision: [ADR-0010](../decisions/ADR-0010-single-owner-audio-player.md)
+
+The player bar cycles listening speed through 0.75, 1, 1.25, 1.5 and 2 times normal speed; the preference persists across tracks.

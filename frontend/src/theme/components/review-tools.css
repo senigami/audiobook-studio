@@ -268,26 +268,6 @@
   background: var(--accent-glow);
 }
 
-.listen-now__play {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-round);
-  background: transparent;
-  color: var(--action-primary);
-  cursor: pointer;
-}
-
-.listen-now__play:disabled {
-  color: var(--text-muted);
-  cursor: default;
-}
-
 .listen-now__icon {
   flex-shrink: 0;
   color: var(--action-primary);
