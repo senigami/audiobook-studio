@@ -143,8 +143,7 @@ async def import_engine_plugin(file: UploadFile = File(...)):
 async def preview_engine_plugin(file: UploadFile = File(...)):
     """Stage a plugin zip and return manifest metadata without installing.
 
-    Returns ``{ok, engine_id, display_name, version, requirements, staging_token, official}``;
-    ``official`` is true only when the URL is a registry entry installed at its pin.
+    Returns ``{ok, engine_id, display_name, version, requirements, staging_token}``.
     Call ``POST /plugins/confirm/{token}`` to complete the install or
     ``DELETE /plugins/staging/{token}`` to cancel.
     """
@@ -183,7 +182,7 @@ def preview_github_plugin(body: GithubPreviewRequest):
     """Stage a GitHub plugin repo and return manifest metadata without installing.
 
     Returns ``{ok, engine_id, display_name, version, requirements, staging_token, official}``;
-    ``official`` is true only when the URL is a registry entry installed at its pin.
+    ``official`` is true only when the TTS Server reports it staged the registry's pinned commit.
     """
     from ...engines.errors import EngineUnavailableError
     from ...engines.tts_client import TtsServerError, TtsServerResponseError
@@ -200,7 +199,10 @@ def preview_github_plugin(body: GithubPreviewRequest):
         else:
             result = bridge.preview_github_plugin(body.git_url, commit=commit)
         # The consent dialog tells the user whether this is a pinned official install.
-        return {**result, "official": commit is not None} if isinstance(result, dict) else result
+        # Trust the server's report of what it staged: an older TTS Server ignores the pin.
+        if isinstance(result, dict):
+            return {**result, "official": commit is not None and result.get("commit") == commit}
+        return result
     except EngineUnavailableError:
         logger.warning("TTS Server unavailable during GitHub plugin preview", exc_info=True)
         return JSONResponse({"status": "error", "message": "TTS Server is unavailable"}, status_code=503)

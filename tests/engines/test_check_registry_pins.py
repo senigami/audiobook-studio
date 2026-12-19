@@ -52,6 +52,10 @@ def _manifest(**overrides) -> dict:
     return manifest
 
 
+def _check(path, fetch, on_branch=lambda owner, repo, commit: True):
+    return pins.check_registry(path, fetch, on_branch)
+
+
 def _fetcher(manifest):
     calls = []
 
@@ -65,7 +69,7 @@ def _fetcher(manifest):
 
 def test_matching_pin_passes_and_reads_the_pinned_commit(tmp_path):
     fetch = _fetcher(_manifest())
-    assert pins.check_registry(_registry(tmp_path), fetch) == []
+    assert _check(_registry(tmp_path), fetch) == []
     assert fetch.calls == [("senigami", "studio-tts-demo", COMMIT)]
 
 
@@ -80,31 +84,31 @@ def test_matching_pin_passes_and_reads_the_pinned_commit(tmp_path):
     ],
 )
 def test_each_disagreement_fails_naming_the_field(tmp_path, manifest, field):
-    errors = pins.check_registry(_registry(tmp_path), _fetcher(manifest))
+    errors = _check(_registry(tmp_path), _fetcher(manifest))
     assert len(errors) >= 1
     assert any(error.startswith("tts_demo:") and field in error for error in errors)
 
 
 def test_missing_commit_or_manifest_fails(tmp_path):
-    errors = pins.check_registry(_registry(tmp_path), _fetcher(None))
+    errors = _check(_registry(tmp_path), _fetcher(None))
     assert errors == [f"tts_demo: no manifest.json at senigami/studio-tts-demo@{COMMIT} (missing commit or file)"]
 
 
 def test_git_url_compares_the_repository_not_the_spelling(tmp_path):
     manifest = _manifest(distribution={"git_url": "https://github.com/Senigami/studio-tts-demo", "official": True})
-    assert pins.check_registry(_registry(tmp_path), _fetcher(manifest)) == []
+    assert _check(_registry(tmp_path), _fetcher(manifest)) == []
 
 
 def test_main_exits_nonzero_on_a_mismatch(tmp_path, capsys):
-    assert pins.main(["--registry", str(_registry(tmp_path))], _fetcher(_manifest(version="9.9.9"))) == 1
+    assert pins.main(["--registry", str(_registry(tmp_path))], _fetcher(_manifest(version="9.9.9")), lambda o, r, c: True) == 1
     assert "FAIL tts_demo: version" in capsys.readouterr().out
 
 
 def _opener(*outcomes):
     calls = []
 
-    def open_url(url, timeout):
-        calls.append(url)
+    def open_url(request, timeout):
+        calls.append(request.full_url)
         outcome = outcomes[len(calls) - 1]
         if isinstance(outcome, Exception):
             raise outcome
@@ -135,3 +139,20 @@ def test_fetch_treats_404_as_missing_without_retrying():
     opener = _opener(_http_error(404))
     assert pins.fetch_manifest("o", "r", COMMIT, opener=opener, sleep=lambda s: None) is None
     assert len(opener.calls) == 1
+
+
+def test_pin_off_the_default_branch_fails(tmp_path):
+    errors = _check(_registry(tmp_path), _fetcher(_manifest()), lambda owner, repo, commit: False)
+    assert errors == [f"tts_demo: commit {COMMIT} is not on senigami/studio-tts-demo's default branch, so an install cannot fetch it"]
+
+
+@pytest.mark.parametrize(("status", "expected"), [("identical", True), ("behind", True), ("ahead", False), ("diverged", False)])
+def test_default_branch_check_reads_the_compare_status(status, expected):
+    opener = _opener({"default_branch": "main"}, {"status": status})
+    assert pins.pin_on_default_branch("o", "r", COMMIT, opener=opener, sleep=lambda s: None) is expected
+    assert opener.calls == ["https://api.github.com/repos/o/r", f"https://api.github.com/repos/o/r/compare/main...{COMMIT}"]
+
+
+def test_default_branch_check_fails_for_an_unknown_commit():
+    opener = _opener({"default_branch": "main"}, _http_error(404))
+    assert pins.pin_on_default_branch("o", "r", COMMIT, opener=opener, sleep=lambda s: None) is False

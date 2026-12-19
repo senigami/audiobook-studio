@@ -190,7 +190,7 @@ class TestRoutes:
 
     def test_install_of_an_official_repo_is_pinned_to_its_commit(self, client):
         bridge = MagicMock()
-        bridge.preview_github_plugin.return_value = {"ok": True, "staging_token": "t"}
+        bridge.preview_github_plugin.return_value = {"ok": True, "staging_token": "t", "commit": SHA}
         with patch.object(registry, "REGISTRY_PATH", FIXTURE), patch(
             "app.api.routers.engines_plugins.create_voice_bridge", return_value=bridge
         ):
@@ -203,6 +203,18 @@ class TestRoutes:
         bridge.preview_github_plugin.assert_called_once_with(
             "https://github.com/senigami/studio-tts-fixture.git", commit=SHA
         )
+
+    def test_official_needs_the_server_to_confirm_the_pinned_commit(self, client):
+        bridge = MagicMock()
+        bridge.preview_github_plugin.return_value = {"ok": True, "staging_token": "t"}
+        with patch.object(registry, "REGISTRY_PATH", FIXTURE), patch(
+            "app.api.routers.engines_plugins.create_voice_bridge", return_value=bridge
+        ):
+            response = client.post(
+                "/api/engines/preview_github",
+                json={"git_url": "https://github.com/senigami/studio-tts-fixture.git"},
+            )
+        assert response.json()["official"] is False
 
     def test_install_of_a_community_repo_is_not_pinned(self, client):
         bridge = MagicMock()

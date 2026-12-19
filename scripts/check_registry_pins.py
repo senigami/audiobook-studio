@@ -5,14 +5,14 @@ For every entry in ``app/engines/official_registry.json`` this reads
 ``manifest.json`` from the engine's GitHub repository at the pinned commit and
 fails when any of these disagree with the entry:
 
-  * the commit exists and carries a manifest
+  * the commit exists, carries a manifest, and is on the default branch
   * ``tts_<engine_id>`` equals the entry's ``id``
   * ``version`` equals the entry's ``version``
   * ``distribution.git_url`` names the entry's ``repo_url``
   * ``distribution.official`` is true
 
-Needs network access to raw.githubusercontent.com; the repositories are public,
-so no token is used. Runs in the bare requirements env without importing ``app``.
+Needs network access to raw.githubusercontent.com and api.github.com. The
+repositories are public; GITHUB_TOKEN, when set, only raises the API rate limit. Runs in the bare requirements env without importing ``app``.
 
 Exit codes: 0 when every pin agrees, 1 otherwise (one line per mismatch).
 """
@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -34,6 +35,7 @@ _REGISTRY_MODULE = _REPO_ROOT / "app" / "engines" / "official_registry.py"
 _DEFAULT_REGISTRY = _REPO_ROOT / "app" / "engines" / "official_registry.json"
 
 Fetcher = Callable[[str, str, str], "dict[str, Any] | None"]
+OnBranch = Callable[[str, str, str], bool]
 
 
 def _registry_module():
@@ -44,16 +46,16 @@ def _registry_module():
     return module
 
 
-def fetch_manifest(owner: str, repo: str, commit: str, *, attempts: int = 3, opener=urllib.request.urlopen, sleep=time.sleep) -> dict[str, Any] | None:
-    """Return manifest.json at owner/repo@commit, or None when GitHub has no such file.
+def _get_json(url: str, *, headers: dict[str, str] | None = None, attempts: int = 3, opener=urllib.request.urlopen, sleep=time.sleep) -> Any:
+    """GET ``url`` as JSON, or None on 404.
 
     Rate limits, server errors and dropped connections are retried, so a GitHub
     hiccup does not fail CI for an unrelated change.
     """
-    url = f"https://raw.githubusercontent.com/{owner}/{repo}/{commit}/manifest.json"
+    request = urllib.request.Request(url, headers=headers or {})
     for attempt in range(1, attempts + 1):
         try:
-            with opener(url, timeout=20) as response:  # noqa: S310 (fixed https host)
+            with opener(request, timeout=20) as response:  # noqa: S310 (fixed https hosts)
                 return json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
@@ -67,7 +69,29 @@ def fetch_manifest(owner: str, repo: str, commit: str, *, attempts: int = 3, ope
     return None
 
 
-def check_entry(entry: dict[str, Any], fetch: Fetcher, repo_identity: Callable[[str], Any]) -> list[str]:
+def fetch_manifest(owner: str, repo: str, commit: str, **kwargs: Any) -> dict[str, Any] | None:
+    """Return manifest.json at owner/repo@commit, or None when GitHub has no such file."""
+    return _get_json(f"https://raw.githubusercontent.com/{owner}/{repo}/{commit}/manifest.json", **kwargs)
+
+
+def pin_on_default_branch(owner: str, repo: str, commit: str, **kwargs: Any) -> bool:
+    """True when ``commit`` is on the repo's default branch.
+
+    raw.githubusercontent.com also serves commits that only live on a pull
+    request or a deleted branch, which the installer's clone never fetches.
+    """
+    token = os.environ.get("GITHUB_TOKEN")
+    headers = {"Accept": "application/vnd.github+json", **({"Authorization": f"Bearer {token}"} if token else {})}
+    info = _get_json(f"https://api.github.com/repos/{owner}/{repo}", headers=headers, **kwargs)
+    if not info or not info.get("default_branch"):
+        return False
+    compare = _get_json(
+        f"https://api.github.com/repos/{owner}/{repo}/compare/{info['default_branch']}...{commit}", headers=headers, **kwargs
+    )
+    return bool(compare) and compare.get("status") in {"identical", "behind"}
+
+
+def check_entry(entry: dict[str, Any], fetch: Fetcher, repo_identity: Callable[[str], Any], on_branch: OnBranch = pin_on_default_branch) -> list[str]:
     """Return one message per disagreement between a registry entry and its pinned manifest."""
     entry_id = entry["id"]
     identity = repo_identity(entry["repo_url"])
@@ -79,6 +103,8 @@ def check_entry(entry: dict[str, Any], fetch: Fetcher, repo_identity: Callable[[
         return [f"{entry_id}: no manifest.json at {owner}/{repo}@{entry['commit']} (missing commit or file)"]
 
     errors: list[str] = []
+    if not on_branch(owner, repo, entry["commit"]):
+        errors.append(f"{entry_id}: commit {entry['commit']} is not on {owner}/{repo}'s default branch, so an install cannot fetch it")
     engine_id = manifest.get("engine_id")
     if f"tts_{engine_id}" != entry_id:
         errors.append(f"{entry_id}: engine_id is {engine_id!r}, so it installs as tts_{engine_id}, not {entry_id}")
@@ -92,7 +118,7 @@ def check_entry(entry: dict[str, Any], fetch: Fetcher, repo_identity: Callable[[
     return errors
 
 
-def check_registry(registry_path: Path, fetch: Fetcher = fetch_manifest) -> list[str]:
+def check_registry(registry_path: Path, fetch: Fetcher = fetch_manifest, on_branch: OnBranch = pin_on_default_branch) -> list[str]:
     module = _registry_module()
     try:
         entries = module.load_registry(registry_path)
@@ -100,15 +126,15 @@ def check_registry(registry_path: Path, fetch: Fetcher = fetch_manifest) -> list
         return [f"registry: {exc}"]
     errors: list[str] = []
     for entry in entries:
-        errors.extend(check_entry(entry, fetch, module._repo_identity))
+        errors.extend(check_entry(entry, fetch, module._repo_identity, on_branch))
     return errors
 
 
-def main(argv: list[str] | None = None, fetch: Fetcher = fetch_manifest) -> int:
+def main(argv: list[str] | None = None, fetch: Fetcher = fetch_manifest, on_branch: OnBranch = pin_on_default_branch) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--registry", type=Path, default=_DEFAULT_REGISTRY)
     args = parser.parse_args(argv)
-    errors = check_registry(args.registry, fetch)
+    errors = check_registry(args.registry, fetch, on_branch)
     for line in errors:
         print(f"FAIL {line}")
     if not errors:

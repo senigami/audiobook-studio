@@ -29,6 +29,8 @@ jobs:
       # Each official registry pin must match the manifest its repo holds at that commit.
       - name: Check official registry pins against their repos
         run: python scripts/check_registry_pins.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
   # 0a. XTTS requirements resolve with the CPU torch index beside PyPI. Nothing
   # is installed; pip --dry-run may still download metadata or build sdists. The

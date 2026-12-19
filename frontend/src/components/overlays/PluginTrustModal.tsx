@@ -149,7 +149,7 @@ export const PluginTrustModal: React.FC<PluginTrustModalProps> = ({
                   fontSize: '0.85rem',
                   background: preview.official ? 'var(--accent-tint-bg)' : 'var(--warning-tint-bg)',
                   border: `1px solid ${preview.official ? 'var(--accent-tint-border)' : 'var(--warning-tint-border)'}`,
-                  color: preview.official ? 'var(--accent-text)' : 'var(--warning-text)',
+                  color: preview.official ? 'var(--action-primary)' : 'var(--warning-text)',
                 }}
               >
                 {preview.official ? <ShieldCheck size={16} aria-hidden="true" /> : <Users size={16} aria-hidden="true" />}
