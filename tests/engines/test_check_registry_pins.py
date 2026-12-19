@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import io
 import sys
+import urllib.error
 from pathlib import Path
 
 import pytest
@@ -96,3 +98,40 @@ def test_git_url_compares_the_repository_not_the_spelling(tmp_path):
 def test_main_exits_nonzero_on_a_mismatch(tmp_path, capsys):
     assert pins.main(["--registry", str(_registry(tmp_path))], _fetcher(_manifest(version="9.9.9"))) == 1
     assert "FAIL tts_demo: version" in capsys.readouterr().out
+
+
+def _opener(*outcomes):
+    calls = []
+
+    def open_url(url, timeout):
+        calls.append(url)
+        outcome = outcomes[len(calls) - 1]
+        if isinstance(outcome, Exception):
+            raise outcome
+        return io.BytesIO(json.dumps(outcome).encode())
+
+    open_url.calls = calls
+    return open_url
+
+
+def _http_error(code):
+    return urllib.error.HTTPError("u", code, "x", {}, None)
+
+
+def test_fetch_retries_rate_limits_and_dropped_connections():
+    opener = _opener(_http_error(429), urllib.error.URLError("reset"), {"engine_id": "demo"})
+    assert pins.fetch_manifest("o", "r", COMMIT, opener=opener, sleep=lambda s: None) == {"engine_id": "demo"}
+    assert len(opener.calls) == 3
+
+
+def test_fetch_gives_up_after_the_last_attempt():
+    opener = _opener(_http_error(503), _http_error(503), _http_error(503))
+    with pytest.raises(urllib.error.HTTPError):
+        pins.fetch_manifest("o", "r", COMMIT, opener=opener, sleep=lambda s: None)
+    assert len(opener.calls) == 3
+
+
+def test_fetch_treats_404_as_missing_without_retrying():
+    opener = _opener(_http_error(404))
+    assert pins.fetch_manifest("o", "r", COMMIT, opener=opener, sleep=lambda s: None) is None
+    assert len(opener.calls) == 1

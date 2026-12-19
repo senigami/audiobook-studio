@@ -23,6 +23,7 @@ import argparse
 import importlib.util
 import json
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -43,16 +44,27 @@ def _registry_module():
     return module
 
 
-def fetch_manifest(owner: str, repo: str, commit: str) -> dict[str, Any] | None:
-    """Return manifest.json at owner/repo@commit, or None when GitHub has no such file."""
+def fetch_manifest(owner: str, repo: str, commit: str, *, attempts: int = 3, opener=urllib.request.urlopen, sleep=time.sleep) -> dict[str, Any] | None:
+    """Return manifest.json at owner/repo@commit, or None when GitHub has no such file.
+
+    Rate limits, server errors and dropped connections are retried, so a GitHub
+    hiccup does not fail CI for an unrelated change.
+    """
     url = f"https://raw.githubusercontent.com/{owner}/{repo}/{commit}/manifest.json"
-    try:
-        with urllib.request.urlopen(url, timeout=20) as response:  # noqa: S310 (fixed https host)
-            return json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            return None
-        raise
+    for attempt in range(1, attempts + 1):
+        try:
+            with opener(url, timeout=20) as response:  # noqa: S310 (fixed https host)
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return None
+            if attempt == attempts or not (exc.code == 429 or exc.code >= 500):
+                raise
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == attempts:
+                raise
+        sleep(2 * attempt)
+    return None
 
 
 def check_entry(entry: dict[str, Any], fetch: Fetcher, repo_identity: Callable[[str], Any]) -> list[str]:
