@@ -54,7 +54,7 @@ must degrade gracefully):
 
 ### 3.2 `VoiceAttributes` (controlled vocabularies)
 
-**The controlled vocabulary is owned by `design-docs/plans/reference/v2_voice_tag_taxonomy.md`** — that spec is
+**The controlled vocabulary is owned by `design-docs/plans/reference/v2_voice_tag_taxonomy.md`**, that spec is
 the single source of truth for every section, value, and cardinality rule. `VoiceAttributes`
 is its structured form:
 
@@ -165,4 +165,4 @@ Still open (minor):
 - `design-docs/plans/reference/v2_voice_system_interface.md`
 - `design-docs/plans/implementation/domain_data_model.md`
 - `design-docs/workflows/chapter-editor-modes.md`
-- `design-docs/plans/active/v2_huggingface_voice_interface.md` (sibling proposal — voice sourcing)
+- `design-docs/plans/active/v2_huggingface_voice_interface.md` (sibling proposal, voice sourcing)

@@ -39,4 +39,4 @@ A user can: open any chapter under ~10 minutes and get a scrubbable "tape" wavef
 - **Workload C:** owner visual sign-off recorded (a real long chapter renders the tape from the sidecar, confirmed via network tab).
 - `design-docs/plans/TASKS.md`'s 004 entry reflects reality once this plan is deleted (doc 20).
 
-Note: `design-docs/specs/audio-player.md` cites this exact plan path (§1 implementation-status paragraph) — keep this folder's path stable until it is deleted, and update that citation in the same change that deletes this folder.
+Note: `design-docs/specs/audio-player.md` cites this exact plan path (§1 implementation-status paragraph), keep this folder's path stable until it is deleted, and update that citation in the same change that deletes this folder.

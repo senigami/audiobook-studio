@@ -1,7 +1,7 @@
 # Future Work / Post-2.0
 
 **The single place for everything that comes after v2.0.0 ships.** Nothing here gates the
-release — see [REMAINING_TASKS.md](REMAINING_TASKS.md) for that. Items that already have an issue
+release, see [REMAINING_TASKS.md](REMAINING_TASKS.md) for that. Items that already have an issue
 and a post-2.0 build checklist are listed in [BUILD_CHECKLISTS.md](BUILD_CHECKLISTS.md). Items are captured as they come
 up (a bug investigation, a feature request, an owner aside) even before they're scoped. When the
 owner picks one to actually schedule, it graduates into a real plan under `active/` and gets a
@@ -81,7 +81,7 @@ section — nothing was dropped, only combined into one list.)*
   per-plugin by hand (XTTS gets its own `~/xtts-env` + separate subprocess). Candidate shape: at
   preview time, diff the plugin's `requirements.txt` against the main venv's installed packages
   and offer a dedicated venv + subprocess bridge, mirroring the XTTS pattern. Not scoped or
-  estimated — needs a design pass on the conflict-detection heuristic first. Planned in
+  estimated, needs a design pass on the conflict-detection heuristic first. Planned in
   `active/ar2_isolated_plugin_venv/` (AR-2); owner ruling 2026-12-19: post-2.0, checklist
   `isolated-plugin-environments`.
 - **Generic plugin setup loop in `run.sh` and `run.ps1`:** deferred (owner ruling 2026-12-19).

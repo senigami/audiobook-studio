@@ -4,7 +4,7 @@
 > **Hugging Face Hub**. The concrete on-Hub shape is `design-docs/plans/reference/v2_huggingface_voice_repo_spec.md`;
 > the metadata/tags come from `design-docs/plans/reference/v2_voice_tag_taxonomy.md` and
 > `design-docs/plans/active/v2_voice_metadata_and_casting.md`. **Voices live on Hugging Face; engines live on
-> GitHub** (`design-docs/plans/reference/v2_engine_bundle_github_distribution.md`) — this document is voices only.
+> GitHub** (`design-docs/plans/reference/v2_engine_bundle_github_distribution.md`), this document is voices only.
 
 The goal is to let users **bring a voice in from Hugging Face** and **publish voices to
 it**, mapping each to a first-class Studio `VoiceProfile` with full metadata, without
@@ -145,5 +145,5 @@ Still open (minor):
 - `design-docs/plans/reference/v2_huggingface_voice_repo_spec.md` (the on-Hub bundle shape)
 - `design-docs/plans/reference/v2_voice_tag_taxonomy.md` (tags)
 - `design-docs/plans/active/v2_voice_metadata_and_casting.md` (metadata & casting)
-- `design-docs/plans/reference/v2_engine_bundle_github_distribution.md` (engines — separate host)
+- `design-docs/plans/reference/v2_engine_bundle_github_distribution.md` (engines, separate host)
 - `design-docs/plans/reference/v2_voice_system_interface.md`, `design-docs/plans/implementation/voice_engine_impl.md`
