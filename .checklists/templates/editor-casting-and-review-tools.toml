@@ -1,0 +1,30 @@
+classifier = "editor-casting-and-review-tools"
+title = "Pronunciation, auditions, AI casting and listening notes in the chapter editor (post-2.0)"
+
+[[item]]
+id = "pronunciation-from-text-and-scopes"
+text = "#428 A word fixed from the text changes every occurrence on the next render, with book, series and global scope precedence tested, and build_pronunciation_overrides no longer raises NotImplementedError"
+done_when = "#428 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 428 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "audition-line-across-voices"
+text = "#430 A user compares one line in two to four voices and assigns the winner in one flow, and audition renders never touch chapter audio"
+done_when = "#430 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 430 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "ai-casting-per-studio-agent-proposal"
+text = "#429 AI casting is built as the AI studio agent proposal (design-docs/plans/proposals/ai_studio_agent/) scopes it"
+done_when = "#429 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 429 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "listening-notes-queue-rerenders"
+text = "#450 Notes anchored to a section while listening can queue a re-render, stored in the Performance Script format only, once scoped"
+done_when = "#450 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 450 --json state -q .state | grep -qx CLOSED"

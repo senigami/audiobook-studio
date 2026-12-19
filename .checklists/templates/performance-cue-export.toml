@@ -1,0 +1,44 @@
+classifier = "performance-cue-export"
+title = "Send performance cues to ElevenLabs and SSML engines (post-2.0)"
+
+[[item]]
+id = "export-chosen-by-capability"
+text = "#432 Export capability is chosen by export_capabilities_for() from the plugin manifest and no translator branches on an engine id"
+done_when = "#432 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 432 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "capability-matrix-and-degradation"
+text = "#432 A capability matrix and degradation engine decide per cue field what an engine can take and what is dropped"
+done_when = "#432 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 432 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "one-translator-per-export-format"
+text = "#432 One translator per export_format (ssml_w3c first, then elevenlabs_text) sits on resolve_rendering() and never reads raw performance_data"
+done_when = "#432 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 432 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "elevenlabs-maps-cues-and-pin-moves"
+text = "#432 The ElevenLabs engine maps emotion and delivery to its audio tags and voice settings in its own repo, and the registry pin here moves with the CI pin check green"
+done_when = "#432 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 432 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "whisper-cue-renders-on-elevenlabs-only"
+text = "#432 A whisper cue renders whispered on ElevenLabs while the same chapter renders unchanged on XTTS"
+done_when = "#432 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 432 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "unsupported-engines-ignore-cues"
+text = "#432 An engine that cannot take a cue ignores it with no error"
+done_when = "#432 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 432 --json state -q .state | grep -qx CLOSED"

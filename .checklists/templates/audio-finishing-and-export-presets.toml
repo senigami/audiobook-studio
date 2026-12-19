@@ -1,0 +1,51 @@
+classifier = "audio-finishing-and-export-presets"
+title = "ACX loudness QA, silence trim and export presets (post-2.0)"
+
+[[item]]
+id = "acx-verdicts-table-driven"
+text = "#308 measure_loudness and evaluate_acx return per-check verdicts against RMS -23 to -18 dBFS, true peak -3 dBTP and noise floor -60 dB, with boundary tests"
+done_when = "#308 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 308 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "loudness-sidecar-best-effort"
+text = "#308 A chapter loudness sidecar is written best-effort after synthesis, goes stale when the WAV changes, and never changes the task result on failure"
+done_when = "#308 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 308 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "loudness-route-serves-and-recomputes"
+text = "#308 GET /api/chapters/{id}/assets/loudness serves, recomputes stale data, rejects hostile ids, and hydration reports unknown for missing data"
+done_when = "#308 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 308 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "contents-table-shows-acx-status"
+text = "#308 The Contents table shows pass, warn, fail and unknown with a measured-versus-threshold popover after design review, in light and dark"
+done_when = "#308 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 308 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "normalize-defaults-off-byte-identical"
+text = "#308 normalize_loudness defaults off and off is byte-identical to today; one marked real-ffmpeg test measures, normalizes and re-measures inside the ACX window"
+done_when = "#308 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 308 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "silence-trim-scoped-and-built"
+text = "#445 Silence and breath trim after render works with a per-project strength setting, off by default, once scoped"
+done_when = "#445 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 445 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "export-presets-scoped-and-built"
+text = "#447 Named export presets (ACX, podcast, M4B, custom) are picked at assembly, once scoped"
+done_when = "#447 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 447 --json state -q .state | grep -qx CLOSED"

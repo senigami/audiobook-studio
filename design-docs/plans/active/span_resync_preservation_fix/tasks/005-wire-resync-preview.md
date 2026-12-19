@@ -1,5 +1,4 @@
-Status: pending
-Depends on: Task 3 (can run parallel with Task 4 — both depend only on Task 3)
+Status: complete (2026-12-19 record: verified in #191 on 2026-08-24)
 
 # Task 5 — wire `align_segments` into `get_resync_preview`
 

@@ -1,6 +1,9 @@
 # Addendum to doc 05 (standalone plugin repos) — from PL-2 calibration finding
 
-**Status:** DRAFT — awaiting plan review. No code changes made producing this plan.
+**Status (2026-12-19):** superseded in part by OD-0047. XTTS is not extracted, so X1 to X6 and
+the Slice 0 licence choice (AGPL vs CPML) are dead; the org question is answered (repos live under
+`senigami/studio-tts-*`); Voxtral and ElevenLabs are extracted (PR #417) and the registry pin guard
+landed with #390 (PR #420). Slice 4's pin check is covered by that guard. Earlier status: DRAFT.
 **Feeds from:** a planning reference (PL-2). **This is an addendum, not a
 replacement** — `05_standalone_plugin_repos.md` remains the plan of record; this document captures
 what PL-2's fresh research found already-shipped (so it isn't re-planned) and the new/corrected

@@ -1,0 +1,30 @@
+classifier = "voice-sharing-and-trained-models"
+title = "Hugging Face voice sharing and trained voice models (post-2.0)"
+
+[[item]]
+id = "hf-consent-gate"
+text = "#115 Publishing to Hugging Face asks for consent first and says what leaves the machine"
+done_when = "#115 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 115 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "hf-provenance-record"
+text = "#115 Every imported or published voice carries a provenance record (source repo, revision, licence)"
+done_when = "#115 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 115 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "hf-token-disclosure"
+text = "#115 The app says where the Hugging Face token is stored and never logs or returns it"
+done_when = "#115 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 115 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "trained-voice-checkpoint-workflow"
+text = "#20 A trained voice checkpoint built from longer reference audio is stored with the voice and used directly, once scoped"
+done_when = "#20 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 20 --json state -q .state | grep -qx CLOSED"

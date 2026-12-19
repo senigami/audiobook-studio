@@ -2,6 +2,14 @@
 
 > **Status (2026-12-17): extraction done for Voxtral and ElevenLabs** (PR #417): repos `senigami/studio-tts-voxtral` and `senigami/studio-tts-elevenlabs`, official list in `app/engines/official_registry.json` (pinned commits, senigami repos only). Repos live under the owner's account, not an `audiobook-studio` org, so read this doc's org examples accordingly. XTTS and mixed stay bundled. Still open: #390 (clean-machine install, UI walkthrough, CI guard).
 >
+> **OD-0047 corrections (2026-12-19):** XTTS and mixed stay bundled, so XTTS extraction is dead:
+> steps X1 to X6, checklist items 2.1 to 2.6 and the XTTS licence choice are struck below. Repos
+> live under `senigami/studio-tts-*`, not `audiobook-studio/tts-*`. The SDK is the repo-root
+> `studio_plugin_sdk/` package and the template is `docs/plugin-sdk/plugin-template/`. The manifest
+> key is `built_in`, not `builtin`. The `BUILTIN_PLUGINS` allowlist (1.1, §4.4 M1) is struck by
+> owner ruling: the per-manifest `built_in` key with uninstall refusal is what ships. #390 closed
+> 2026-12-19 (PR #420). Still open: Group 6 docs (6.2, 6.3), tracked as its own issue.
+>
 > **Original status: READY FOR IMPLEMENTATION.**
 > Decision record + extraction steps for moving TTS engine plugins from the main repo into
 > standalone GitHub repositories and installing them through an owner-controlled registry
@@ -253,13 +261,13 @@ scattered throughout the codebase — with no user-visible value at release time
 
 ### 4.2 XTTS extraction
 
-- [ ] **X1. Create GitHub repo `audiobook-studio/tts-xtts`.**
+- [-] STRUCK (OD-0047 / owner ruling 2026-12-19): **X1. Create GitHub repo `audiobook-studio/tts-xtts`.**
   Initialize with an `AGPL-3.0` LICENSE (must match the manifest `license` field), a stub
   README, and default branch `main`. (Note: the in-tree XTTS manifest currently declares
   `CPML-1.0` from the upstream Coqui model; pick the license that matches the actual shipped
   code/weights terms and keep manifest + LICENSE in sync.)
 
-- [ ] **X2. Copy `plugins/tts_xtts/` contents into the new repo layout.**
+- [-] STRUCK (OD-0047 / owner ruling 2026-12-19): **X2. Copy `plugins/tts_xtts/` contents into the new repo layout.**
   Restructure into `plugin/server/engine.py` (the in-tree code is `interface.py` with class
   `XttsPlugin`; rename module to `plugin/server/engine.py` and class to `XTTSEngine`, or keep
   the existing names — either way `entry_class` must reference the dotted module path).
@@ -269,22 +277,22 @@ scattered throughout the codebase — with no user-visible value at release time
   `POST /plugins/refresh` loads the engine with no `PluginLoadError` (the authoritative
   manifest validator is `plugin_loader._validate_manifest`, not a standalone JSON schema)._
 
-- [ ] **X3. Verify no `app/` imports in engine code.**
+- [-] STRUCK (OD-0047 / owner ruling 2026-12-19): **X3. Verify no `app/` imports in engine code.**
   _Acceptance: `grep -rE "from app|import app" plugin/` returns nothing._
 
-- [ ] **X4. Tag the repo `v2.0.0` and add it to the official registry.**
+- [-] STRUCK (OD-0047 / owner ruling 2026-12-19): **X4. Tag the repo `v2.0.0` and add it to the official registry.**
   Adding topic `audiobook-studio-tts` is still useful for post-v2 open discovery, but the
   release acceptance is the owner-controlled registry entry.
   _Acceptance: the official registry contains the XTTS entry with repo URL, trust level,
   compatibility, summary, and icon/README metadata path._
 
-- [ ] **X5. Update the in-tree copy.**
+- [-] STRUCK (OD-0047 / owner ruling 2026-12-19): **X5. Update the in-tree copy.**
   Add the `distribution` block to the existing `plugins/tts_xtts/manifest.json` in the main
   repo so it carries its repo reference (same behavior as described in the GitHub spec §8:
   the bundled copy is a real repo install, just pre-seeded).
   _Acceptance: `plugins/tts_xtts/manifest.json` has a `distribution.git_url` pointing to the GitHub repo._
 
-- [ ] **X6. Smoke test.**
+- [-] STRUCK (OD-0047 / owner ruling 2026-12-19): **X6. Smoke test.**
   Fresh clone of `audiobook-studio/tts-xtts` into `plugins/tts_xtts/` of a clean Studio
   install → `POST /plugins/refresh` → engine appears in `GET /api/engines` with
   `status: verified` → run a short synthesis → audio file produced.
@@ -292,14 +300,14 @@ scattered throughout the codebase — with no user-visible value at release time
 
 ### 4.3 Voxtral extraction
 
-- [ ] **V1. Create GitHub repo `audiobook-studio/tts-voxtral`.**
+- [x] Done as `senigami/studio-tts-voxtral` (PR #417): **V1. Create GitHub repo `audiobook-studio/tts-voxtral`.**
   Same steps as X1–X4 above, substituting Voxtral's engine details.
   `requires_network: true`, `cloud: true`; topic `audiobook-studio-tts`.
 
-- [ ] **V2. Verify Mistral API key is read from Studio settings, not hard-coded in engine.**
+- [x] Done as `senigami/studio-tts-voxtral` (PR #417): **V2. Verify Mistral API key is read from Studio settings, not hard-coded in engine.**
   _Acceptance: `grep -rE "MISTRAL_API_KEY|mistral_key" plugin/server/` shows only a settings read, not a literal value._
 
-- [ ] **V3. Smoke test.**
+- [x] Done as `senigami/studio-tts-voxtral` (PR #417): **V3. Smoke test.**
   Same as X6; with a valid Mistral key in settings, synthesis returns audio. Without a key,
   engine is marked `needs_setup` with a human-readable explanation.
 
@@ -375,7 +383,7 @@ catalog) + registry route in `app/api/routers/engines.py` + `OfficialRegistryPan
 install-from-GitHub URL form + `preview_github_plugin` endpoint. Remaining: actual repo extraction
 X1-X6/V1-V3, trust-warning e2e §5.3, update-flow §5.2.)*
 
-- [ ] **1.1** Update `app/tts_server/plugin_loader.py`: add `BUILTIN_PLUGINS` allowlist (§4.4 / M1).
+- [-] STRUCK (OD-0047 / owner ruling 2026-12-19): **1.1** Update `app/tts_server/plugin_loader.py`: add `BUILTIN_PLUGINS` allowlist (§4.4 / M1).
 - [x] **1.2** Implement the official registry client used by the Studio engine browser.
   It should load the owner-controlled registry source, render registry cards/details, and hand
   selected `repo_url` values to the same installer path used by pasted GitHub URLs. Do not make
@@ -392,21 +400,21 @@ X1-X6/V1-V3, trust-warning e2e §5.3, update-flow §5.2.)*
 
 ### Group 2 — XTTS extraction
 
-- [ ] **2.1** Create `audiobook-studio/tts-xtts` repo on GitHub (step X1).
-- [ ] **2.2** Restructure and copy plugin code into new repo (step X2).
-- [ ] **2.3** Verify no `app/` imports (step X3).
-- [ ] **2.4** Tag `v2.0.0`, add the XTTS entry to the official registry, and optionally apply the GitHub topic for later open discovery (step X4).
+- [-] STRUCK (OD-0047 / owner ruling 2026-12-19): **2.1** Create `audiobook-studio/tts-xtts` repo on GitHub (step X1).
+- [-] STRUCK (OD-0047 / owner ruling 2026-12-19): **2.2** Restructure and copy plugin code into new repo (step X2).
+- [-] STRUCK (OD-0047 / owner ruling 2026-12-19): **2.3** Verify no `app/` imports (step X3).
+- [-] STRUCK (OD-0047 / owner ruling 2026-12-19): **2.4** Tag `v2.0.0`, add the XTTS entry to the official registry, and optionally apply the GitHub topic for later open discovery (step X4).
 - [x] **2.5** Add `distribution` block to in-tree `plugins/tts_xtts/manifest.json` (step X5).
-- [ ] **2.6** XTTS smoke test (step X6). ← gate: do not proceed to Group 3 until this passes.
+- [-] STRUCK (OD-0047 / owner ruling 2026-12-19): **2.6** XTTS smoke test (step X6). ← gate: do not proceed to Group 3 until this passes.
 
 ### Group 3 — Voxtral extraction
 
-- [ ] **3.1** Create `audiobook-studio/tts-voxtral` repo on GitHub (step V1).
-- [ ] **3.2** Restructure and copy Voxtral plugin code (V1 continued).
-- [ ] **3.3** Verify API key handling (step V2).
-- [ ] **3.4** Tag `v2.0.0`, add the Voxtral entry to the official registry, and optionally apply the GitHub topic for later open discovery.
+- [x] Done as `senigami/studio-tts-voxtral` (PR #417): **3.1** Create `audiobook-studio/tts-voxtral` repo on GitHub (step V1).
+- [x] Done as `senigami/studio-tts-voxtral` (PR #417): **3.2** Restructure and copy Voxtral plugin code (V1 continued).
+- [x] Done as `senigami/studio-tts-voxtral` (PR #417): **3.3** Verify API key handling (step V2).
+- [x] Done as `senigami/studio-tts-voxtral` (PR #417): **3.4** Tag `v2.0.0`, add the Voxtral entry to the official registry, and optionally apply the GitHub topic for later open discovery.
 - [x] **3.5** Add `distribution` block to in-tree `plugins/tts_voxtral/manifest.json`.
-- [ ] **3.6** Voxtral smoke test (step V3).
+- [x] Done as `senigami/studio-tts-voxtral` (PR #417): **3.6** Voxtral smoke test (step V3).
 
 ### Group 4 — `synthesis_mixed` registration
 

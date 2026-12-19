@@ -1,6 +1,6 @@
 # Task 007 — ETA under parallelism + off-by-default toggle + spec reconciliation
 
-**Workstream:** W-PAR  ·  **Depends on:** 003, 005, 006  ·  **Blocks:** none (last)  ·  **Status:** Not started
+**Workstream:** W-PAR  ·  **Depends on:** 003, 005, 006  ·  **Blocks:** none (last)  ·  **Status:** Done (shipped; README, status.json and #197)
 
 > Read [`../01-map.md`](../01-map.md) (Parts **H**, **I**; invariants **INV-1**, **INV-5**; risk **R-D**)
 > and [`../00-overview.md`](../00-overview.md) (Scope items 8, 9) before starting. This task is the

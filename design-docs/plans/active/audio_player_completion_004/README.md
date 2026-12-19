@@ -18,6 +18,7 @@ See `02-roadmap.md` for the dependency graph and the three owner sign-off checkl
 - End of Workload B: segment navigation + block-position label correct in the running app.
 - End of Workload C: a real long chapter (>10 min) renders the tape from the sidecar, confirmed via network tab (no full-WAV browser decode).
 
-## Archive convention
+## Retirement (doc 20, no archive)
 
-When every task is `complete` and all owner sign-offs are recorded, move this whole folder to `design-docs/plans/archive/audio_player_completion_004/` and update `design-docs/plans/TASKS.md`'s 004 entry, `design-docs/specs/audio-player.md`'s citation of this path (§1 implementation-status), and the `audio_player_waveform_scrubber/README.md` pointer to say "completed via `audio_player_completion_004/`, archived."
+When every task is `complete` and the owner sign-off is recorded (#195), delete this folder per `design-docs/plans/active/final_release/20_stale_docs_retirement.md` (the repo keeps no archive). In the same change, repoint `design-docs/specs/audio-player.md` (§1 implementation status) to `wiki/Changelog.md` and drop the `TASKS.md` 004 entry.
+

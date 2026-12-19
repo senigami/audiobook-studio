@@ -19,13 +19,9 @@ Every task file starts with `Status: pending | in-progress | complete — <date>
 a task updates its status line and ticks its `- [ ]` checkboxes in the same change as the work** —
 a checklist that doesn't match reality poisons every later session that reads it.
 
-## Archive convention
+## Retirement (doc 20, no archive)
 
-When every task below is complete and the final visual-check checkpoint (see `02-roadmap.md`) has
-been signed off by the owner, move this whole folder to
-`design-docs/plans/active/simplification/archive/styling_separation_execution/` and flip the
-parent `03_styling_separation.md` doc's ST-1–ST-4 checkboxes in `../../../TASKS.md` (Milestone 3 /
-task 005 / "Styling separation" line).
+When every box is checked and the owner re-skin sign-off is recorded (#195), delete this folder per `design-docs/plans/active/final_release/20_stale_docs_retirement.md` (the repo keeps no archive), repointing any citation first.
 
 ## Reading order
 

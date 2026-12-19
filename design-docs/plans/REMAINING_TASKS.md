@@ -13,18 +13,18 @@ the plan disagree, the plan wins.
 Each item links to its detail file where one exists. Check items off in place; when a whole
 section clears, delete it from here and add a line to `COMPLETED_WORK.md`.
 
+**Build checklists:** [BUILD_CHECKLISTS.md](BUILD_CHECKLISTS.md) maps every open issue to the one
+checklist that builds it (release runs, new 2.0 runs and post-2.0 runs), and records the owner
+rulings of 2026-12-19.
+
 ---
 
 ## Next up (checklist, 2026-12-17)
 
 Tick in place. Each line names who does it.
 
-- [x] **Owner:** restart the server, install ElevenLabs from the Engines page, verify, and render one
-  ElevenLabs voice. First real run of an Engines-page install since the engines moved out (PR #417).
-  Done 2026-12-18; voice creation fixed in PR #419.
 - [ ] **Owner, Stage 1 check (release-cd):** already confirmed: a 3-voice XTTS chapter and an
   ElevenLabs test render. Still to try:
-  - [x] a mixed chapter (XTTS plus ElevenLabs), 2026-12-18
   - [ ] more than one chapter in one render session
   - [ ] cancel mid-render, requeue, reload the page mid-render, restart the TTS Server, pause and
     resume, reorder chapters
@@ -32,12 +32,6 @@ Tick in place. Each line names who does it.
   - [ ] site-redesign checks 1 to 18 (below, under Visual checks)
 - [ ] **Agent:** after the owner's Stage 1 words, record the check, then the merged and plan-update
   steps of the release-cd checklist, then mark cluster cd on the release master checklist.
-- [x] **Agent:** #390 plugin extraction acceptance, now that both engines install from their own
-  repos: clean-machine install, UI walkthrough, a CI guard that each registry pin matches its repo's
-  manifest. Done in PR #420; #390 closed 2026-12-19.
-- [x] **Agent:** move #401 (Mistral help links) to the Voxtral repo, and close or re-scope #402 (lost
-  Mistral key) now that Voxtral is an install. Done 2026-12-19: #401 is senigami/studio-tts-voxtral#1;
-  #402 re-scoped (the v1 key sits in root `state.json` and is never migrated), in Backlog for the owner.
 
 ## In review (open PRs into studio-2.0)
 
@@ -60,21 +54,12 @@ release `demo.zip`.
 - Leftovers (cover-art provenance, voice-licence caveats, counsel glance at the legal files, the CI
   credit-check snippet) are tracked in **#378** and in the release ship checklist.
 
-## Queue-group follow-ups (Backlog or owner decision, found 2026-10-04)
+## Queue-group follow-ups
 
-- **#335, #336, #337, #338, #339** (found in the #258 review, all Backlog): cancel during the reconcile
-  window is invisible to `cancel()`; make the first terminal status final in `ProgressService`; split
-  a `kind` field from `engine` on queue rows; stop a cancelled task being revived instead of
-  repairing it afterwards; orchestrator cleanup (release and registry pop not in a `finally`).
-- **#341**: flaky `test_grouped_progress_size_weighted` (thread timing); failed CI once on #340 and
-  passed on rerun of the same commit.
-- **#259** (resume re-renders a done segment): not reproduced as a done-segment re-render. Owner
-  decision pending, see the ticket comment.
-- **#333**: a queued or parked chapter shows two status words, the orb spins while paused, and the Up
-  Next row has no "Waiting to start" label. Needs the owner's wording call.
-- **#327** orphan audio after a failed cleanup (tombstones proposal), **#329** resume does not
-  restart parked tasks, **#330** cancel-chapter route calls `.get()` on `Job`, **#332** recovery of
-  Voxtral and segment-scoped rows needs `output_path`. All Backlog; only the owner promotes to Ready.
+- **#336, #337** (found in the #258 review): make the first terminal status final in
+  `ProgressService`; split a `kind` field from `engine` on queue rows. Both sit in release-cd.
+- **#393, #396, #388**: timed-out render keeps running on the TTS server, recovered fan-out WAV name,
+  cancelled chapter keeps its finished segments. Checklist `queue-recovery-and-render-cancel`.
 
 ---
 
@@ -85,7 +70,7 @@ observation is missing.
 
 - **Release gating, Stage 1** — [release sequence](active/final_release/08_release_sequence.md)
   - Manual XTTS / ElevenLabs (an install since 2026-12-17; Voxtral is now optional) / mixed render verification session: cold-load preparing state → correct
-    ETA; Voxtral immediate synthesis; mixed groups show preparing only where expected; cancel
+    ETA; Voxtral (an optional install) immediate synthesis; mixed groups show preparing only where expected; cancel
     mid-render clears cleanly; concurrent renders respect fairness/priority mode
   - Site-redesign live-app validation items 1–18 + manually verify fixed-but-pending Phase-11
     behaviors
@@ -127,54 +112,39 @@ observation is missing.
   Pinokio PK8 fresh macOS install → launches, home loads, can create a
   project
 
-## Owner design decisions blocking further work
+## Owner design decisions
 
-- **W-PERF (per-span performance metadata / casting export)** — schedule the AI extraction
-  pipeline + 5-target export layer (tasks 005–012, [detail](active/performance_script_model_execution/README.md)), or hold indefinitely? Safe additive schema/format/manifest work (1–3) already shipped.
-- **HuggingFace voice interface / AI casting** — per-character multi-language handling in v1?
-  In-app casting at release or fast-follow? ([HF plan](active/v2_huggingface_voice_interface.md), [casting plan](active/v2_voice_metadata_and_casting.md))
-- **Backend namespace (006)** — `mixed.py` → `composite.py` rename decision; `JobHandlerRegistry` /
-  plugin-driven reconciliation (`engine.check_output`) decision
+Settled 2026-12-19; see "Owner rulings" in [BUILD_CHECKLISTS.md](BUILD_CHECKLISTS.md). W-PERF
+extraction stays on hold; AI casting (#429) is post-2.0 and scoped in
+[proposals/ai_studio_agent/](proposals/ai_studio_agent/); cue export (#432) is post-2.0; Hugging
+Face (#115) is a fast-follow; the `JobHandlerRegistry` question moves with BE-6 (post-2.0).
 
 ## Code still to write
 
-- **W-MIX** — `StatusOrb.tsx` distinct preparing appearance (optional, not in original acceptance
-  criteria)
-- **Generic plugin setup loop** in `run.sh`/`run.ps1` — implement or defer with rationale
-  (carried over from `road_to_v2.md`, retired 2026-07-18)
-- **Milestone 2 IA port (003)** — spans don't survive source-text resync, scoped in
-  [proposals/span_resync_preservation.md](proposals/span_resync_preservation.md)
 - **Milestone 3 simplification (005)**
   - LF-6 `progress/service.py` `enrich()` extraction — deliberately deferred to a follow-up
     session with closer supervision (dense, numbered historical bug fixes; mechanical cut-paste risk)
-  - BE-6 rename/move `app/jobs` package — deliberately deferred to its own dedicated session
-    (97 refs/~40 files, widest blast radius in this phase)
   - Four-way input-class consolidation (redesign-scale, still open); U10 z-index
-  - LF-1 `useStudioChapter.ts` split — blocked on DC-1a, no payoff since DC-1b closed will-not-delete
+  - LF-1, LF-2, LF-3 (`useStudioChapter.ts`, `EngineCard.tsx`, `PredictiveProgressBar.tsx`): the
+    600-line norm is waived for the release; split when next touched (post-2.0)
 - **Milestone 3 backend namespace (006)**
   - Namespace block remainder: rename voice namespace, reserve `plugins/` for app-behavior
     extensions, move engine-owned tests/fixtures into bundles
   - doc-06 cleanup: `transient/` consolidation, `app/infra/subprocess` implement-or-delete,
     `app/infra/{cache,events,db}` stub decision (C-3), API error handling normalization
-  - Post-release/opportunistic: react-refresh lint warnings (11, demo stages), demo transport nits
+  - Post-release/opportunistic: demo transport nits
 - **Milestone 4 backlog**
   - **007 taxonomy** — C6 copyable icon image-generation prompt (owner direction, separate scope)
-  - **008 UX/A11y/Perf** — U4 first-run/startup experience; U13 first-run onboarding (A5 keyboard
-    drag-reorder deferred, no Framer Motion public API; U7 dropped 2026-07-14, no confirmed bug)
-  - **010 standalone plugin repos** — extract XTTS into its own installable repo; extract Voxtral
-    into its own installable repo; E2E acceptance test for the install flow + trust-warning test
-    (5.3); `synthesis_mixed` registration items (doc 05 §4.1 Group 4); state/docs updates (6.1–6.3)
-    + update-flow test (5.2) *(post-v2)*
-- **Chapter editor art-program** — [plan](active/chapter_editor_catalog_completion/README.md), design decisions resolved 2026-06-26, scaffold + all four tool bodies shipped 2026-07-10:
-  - Cast mode: mutation-batching collector queue (prerequisite for the rest), brush size selector,
-    variation 3-way toggle, Match Voice eyedropper, Stage Direction/Performance Cue + Cue Editor
-  - Booth mode: annotation gutter glyphs, playback speed control, session-only margin pins
-  - Revise mode: real two-way segment split on buffer overflow (needs a new backend endpoint; the
-    balanced-split algorithm itself is built and unit-tested)
-  - Render-on-mode-exit (queue changed segments on Cast→any switch) + ambient On Air indicator
-  - Kill Script/Source-Text tab pair; kill per-span inline dropdowns; unify generate actions
-  - A11y keyboard model: roving-tabindex composite manuscript, `C+N` load-brush, `Shift+Arrow`
-    range select *(hard requirement)*
+  - **008 UX/A11y/Perf:** U4 first-run/startup experience; U13 first-run onboarding as a small
+    3-step empty-library checklist in 2.0 (a guided tour stays post-2.0)
+  - **010 standalone plugin repos:** XTTS and mixed stay bundled (OD-0047); Voxtral and
+    ElevenLabs install from their own repos. Left: E2E acceptance test for the install flow +
+    trust-warning test (5.3); `synthesis_mixed` registration items (doc 05 §4.1 Group 4);
+    state/docs updates (6.1–6.3) + update-flow test (5.2) *(post-v2)*
+- **Chapter editor art-program:** catalog tasks 001 to 018 and 020 are in build in run
+  `188-chapter-editor-console` ([plan](active/chapter_editor_catalog_completion/README.md)). Task 019
+  (retire the Script/Source-Text tab pair and the per-span dropdown) is checklist
+  `legacy-project-details-retirement`.
 
 ## Release-gating checklist (owner-run, last)
 
@@ -182,7 +152,8 @@ observation is missing.
 
 - [ ] Stage 1 (owner): manual render verification + site-redesign validation (see Visual checks above)
 - [ ] Stage 2: doc-06 cleanup checkpoint + Phase-11 closeout + doc-01 plan-file corrections
-- [ ] Stage 4: voice taxonomy Phase G C6 + standalone plugin repo extraction complete
+- [ ] Stage 4: voice taxonomy Phase G C6 + Voxtral and ElevenLabs install from their own repos
+      (XTTS and mixed stay bundled, OD-0047)
 - [ ] #343: new 2.0 demo bundle and Studio Narrator voice file (licence release gate above)
 - [ ] #379: open Dependabot alerts, handled in the release ship checklist
 - [ ] Stage 5: perf P1–P6 confirmed; final broad `pytest` gate; `npm audit` re-run (hygiene, was 0

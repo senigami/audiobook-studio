@@ -1,6 +1,8 @@
 # Plan — VRAM/CPU-aware dynamic concurrency auto-throttle
 
-**Status:** DRAFT — awaiting plan review. No code changes made producing this plan.
+**Status (2026-12-19):** post-2.0 (owner deferred AR-1 past 2.0 on 2026-12-15). The transport is
+decided: the owner picked Option A, the TTS `/health` heartbeat (2026-08-24, recorded in #193).
+Build checklist `orchestrator-throttle-and-boot-recovery`. Earlier status: DRAFT.
 **Feeds from:** a design reference (AR-1, 2026-07-18).
 **Scope note:** built as one consolidated plan doc (not the full plan-architect 5-file ceremony)
 given the reference already supplies map-equivalent detail (exact call sites, chokepoint analysis,

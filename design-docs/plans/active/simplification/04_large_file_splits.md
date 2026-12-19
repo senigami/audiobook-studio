@@ -6,6 +6,10 @@
 > Interleave with Phase 2: when a file is both an LF split *and* a styling hotspot, **split first**,
 > then convert the smaller pieces.
 
+**Owner ruling 2026-12-19:** LF-1, LF-2 and LF-3 are waived from the 600-line norm for the 2.0
+release and split when next touched (post-2.0, checklist `jobs-move-and-large-file-splits`). LF-6
+`enrich()` stays release work in #194.
+
 **Done:** LF-5 (`App.tsx`, `fc02e769`), LF-7 (`tts_server/server.py` → `plugin_staging.py`,
 `b00ed04e`), and the emit-gate half of LF-6 (`8d2ee030`). Still open: LF-1, LF-2, LF-3, LF-4, and
 the `enrich()` half of LF-6 (see below).

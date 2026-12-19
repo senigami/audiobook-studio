@@ -1,6 +1,6 @@
 # Proposal: Multilingual Interface Support
 
-> **Status: DRAFT for review.** This is a planning artifact, not implementation.  
+> **Status (2026-12-19):** post-2.0. Owner ruling: keep the unwired `frontend/src/i18n/` scaffold (not removed under the clean-break rule). Build checklist `localization-and-multilingual-voice`. Earlier status: DRAFT for review. This is a planning artifact, not implementation.  
 > **Scope:** interface chrome, page labels, helper copy, errors, empty states, button text, aria labels, and locale-aware formatting.  
 > **Non-scope:** manuscript translation, voice-content translation, engine behavior, or automatic translation of user-generated text.
 

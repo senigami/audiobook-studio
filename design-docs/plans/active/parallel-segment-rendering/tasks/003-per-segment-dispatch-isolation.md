@@ -1,6 +1,6 @@
 # Task 003 — Per-segment dispatch isolation (keystone)
 
-**Workstream:** W-PAR  ·  **Depends on:** 002  ·  **Blocks:** 005, 006  ·  **Status:** Not started
+**Workstream:** W-PAR  ·  **Depends on:** 002  ·  **Blocks:** 005, 006  ·  **Status:** Done (shipped; README, status.json and #197)
 
 > Read [`../01-map.md`](../01-map.md) (Part **D**, invariants **INV-4**, **INV-6**, risk **R-A**) and
 > [`../00-overview.md`](../00-overview.md) (§Scope item 4) before starting. This is the keystone

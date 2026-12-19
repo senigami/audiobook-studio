@@ -1,6 +1,8 @@
 # Plan 04 — Voice Metadata & Tagging
 
-> **Status: READY FOR IMPLEMENTATION.**
+> **Status (2026-12-19): shipped.** A 2026-08-24 verification found 0 of 21 items still open (#196);
+> the only live check left is C6 (copy-prompt button, dev-mode gated). AI casting is not part of
+> this doc and is post-2.0 (#429). Earlier status: READY FOR IMPLEMENTATION.
 > Supersedes the draft in `design-docs/plans/v2_voice_metadata_and_casting.md` (which remains as
 > background reading). Taxonomy source of truth: `design-docs/plans/v2_voice_tag_taxonomy.md` v1.0.
 > Schema source of truth: `design-docs/specs/voice.schema.json`. HF bundle shape:

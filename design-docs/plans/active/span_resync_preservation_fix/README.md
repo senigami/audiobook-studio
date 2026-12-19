@@ -15,11 +15,9 @@ steps/acceptance criteria as `- [ ]` checkboxes. Whoever executes a task updates
 ticks its checkboxes **in the same change** as the work — a stale checklist poisons every later
 session that reads it.
 
-## Archive convention
+## Retirement (doc 20, no archive)
 
-When every task is complete, move this whole folder to
-`design-docs/plans/active/../archive/span_resync_preservation_fix/` (or wherever this repo's plan
-archive lives — check `design-docs/plans/REMAINING_TASKS.md` conventions at archive time).
+When every task is complete, delete this folder per `design-docs/plans/active/final_release/20_stale_docs_retirement.md` (the repo keeps no archive), repointing any citation first.
 
 ## Files
 

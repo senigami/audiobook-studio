@@ -1,10 +1,10 @@
 # Proposal: Hugging Face Voice Interface (Studio 2.0)
 
-> **Status: FINAL DRAFT for review.** The browse/import/upload flow for voices on the
-> **Hugging Face Hub**. The concrete on-Hub shape is `design-docs/plans/v2_huggingface_voice_repo_spec.md`;
-> the metadata/tags come from `design-docs/plans/v2_voice_tag_taxonomy.md` and
-> `design-docs/plans/v2_voice_metadata_and_casting.md`. **Voices live on Hugging Face; engines live on
-> GitHub** (`design-docs/plans/v2_engine_bundle_github_distribution.md`) — this document is voices only.
+> **Status (2026-12-19): fast-follow after v2.0.0 (owner ruling), tracked in #115.** Search, inspect, import, export and upload routes exist; the remaining gaps are the consent gate, the provenance record and token disclosure. Earlier status: FINAL DRAFT for review. The browse/import/upload flow for voices on the
+> **Hugging Face Hub**. The concrete on-Hub shape is `design-docs/plans/reference/v2_huggingface_voice_repo_spec.md`;
+> the metadata/tags come from `design-docs/plans/reference/v2_voice_tag_taxonomy.md` and
+> `design-docs/plans/active/v2_voice_metadata_and_casting.md`. **Voices live on Hugging Face; engines live on
+> GitHub** (`design-docs/plans/reference/v2_engine_bundle_github_distribution.md`), this document is voices only.
 
 The goal is to let users **bring a voice in from Hugging Face** and **publish voices to
 it**, mapping each to a first-class Studio `VoiceProfile` with full metadata, without
@@ -21,7 +21,7 @@ Hugging Face is the **voice host**. This covers three flows, all voice-only:
    `.asvoice.zip` for manual upload.
 
 Engine plugins are **out of scope here** — they are hosted and installed from GitHub; see
-`design-docs/plans/v2_engine_bundle_github_distribution.md`.
+`design-docs/plans/reference/v2_engine_bundle_github_distribution.md`.
 
 ## 2. Objectives
 
@@ -30,7 +30,7 @@ Engine plugins are **out of scope here** — they are hosted and installed from 
   without explicit, disclosed consent.
 - Map an imported HF artifact onto the canonical voice model (`VoiceProfile` +
   `VoiceAsset`) and the rich metadata schema in
-  `design-docs/plans/v2_voice_metadata_and_casting.md`.
+  `design-docs/plans/active/v2_voice_metadata_and_casting.md`.
 - Surface and respect **licensing and consent** of source material.
 - Route any inference strictly through the existing **Voice Bridge / TTS Server**
   boundary — no engine code in the Studio process.
@@ -38,11 +38,11 @@ Engine plugins are **out of scope here** — they are hosted and installed from 
 ## 3. Relationship to existing plans
 
 - Import produces a `VoiceAsset` via the engine contract's `build_voice_asset(...)` /
-  `VoiceAssetBuildRequest` defined in `design-docs/plans/v2_voice_system_interface.md` §3.
-- Bundles that follow `design-docs/plans/v2_huggingface_voice_repo_spec.md` are read natively; imported
+  `VoiceAssetBuildRequest` defined in `design-docs/plans/reference/v2_voice_system_interface.md` §3.
+- Bundles that follow `design-docs/plans/reference/v2_huggingface_voice_repo_spec.md` are read natively; imported
   voices land in `tts_voices/`.
 - Imported voices get presentation + structured metadata from
-  `design-docs/plans/v2_voice_metadata_and_casting.md` + `design-docs/plans/v2_voice_tag_taxonomy.md`, including
+  `design-docs/plans/active/v2_voice_metadata_and_casting.md` + `design-docs/plans/reference/v2_voice_tag_taxonomy.md`, including
   `provenance` set to `imported`.
 - All network access respects the privacy disclosure rules in
   `v2_voice_system_interface.md` §8 (cloud/off-machine activity must be explicit).
@@ -56,7 +56,7 @@ Engine plugins are **out of scope here** — they are hosted and installed from 
 3. **Consent gate.** User confirms they have the right to use the voice (cloning consent).
    We record the acknowledgement in `provenance`.
 4. **Import.** Download the bundle. If it follows the **Audiobook Studio voice bundle
-   shape** (`design-docs/plans/v2_huggingface_voice_repo_spec.md`), Studio reads `voice.json` and
+   shape** (`design-docs/plans/reference/v2_huggingface_voice_repo_spec.md`), Studio reads `voice.json` and
    registers it natively with no setup. Otherwise, pull the reference audio into the
    voice's sample set (subject to the file-format/quality guidance in the handbook).
 5. **Build.** Run the existing clone path (`build_voice_asset`) on the chosen engine to
@@ -89,7 +89,7 @@ the metadata proposal):
 - **Upload to Hugging Face** (Voices tab) runs the same generator and pushes **loose files**
   to the user's HF repo via their token, setting the `audiobook-studio-voice` anchor and
   `as-*` tags automatically.
-- Both paths use the shape in `design-docs/plans/v2_huggingface_voice_repo_spec.md`.
+- Both paths use the shape in `design-docs/plans/reference/v2_huggingface_voice_repo_spec.md`.
 - Implementation-level detail (which `huggingface_hub` calls to use, whether `upload_folder`
   can point straight at the local voice directory, LFS/Xet handling for the audio files, and
   the paste-token vs OAuth device-code auth UX options) is researched separately in
@@ -101,7 +101,7 @@ the metadata proposal):
   `export_hf_voice_bundle`/`HFHubClient.upload_files` do today.
 
 > **Engines are not here.** TTS engine plugins are hosted on GitHub and installed/updated
-> through `design-docs/plans/v2_engine_bundle_github_distribution.md`.
+> through `design-docs/plans/reference/v2_engine_bundle_github_distribution.md`.
 
 ## 7. Security, licensing, privacy
 
@@ -142,8 +142,8 @@ Still open (minor):
 
 ## 10. References
 
-- `design-docs/plans/v2_huggingface_voice_repo_spec.md` (the on-Hub bundle shape)
-- `design-docs/plans/v2_voice_tag_taxonomy.md` (tags)
-- `design-docs/plans/v2_voice_metadata_and_casting.md` (metadata & casting)
-- `design-docs/plans/v2_engine_bundle_github_distribution.md` (engines — separate host)
-- `design-docs/plans/v2_voice_system_interface.md`, `design-docs/plans/implementation/voice_engine_impl.md`
+- `design-docs/plans/reference/v2_huggingface_voice_repo_spec.md` (the on-Hub bundle shape)
+- `design-docs/plans/reference/v2_voice_tag_taxonomy.md` (tags)
+- `design-docs/plans/active/v2_voice_metadata_and_casting.md` (metadata & casting)
+- `design-docs/plans/reference/v2_engine_bundle_github_distribution.md` (engines, separate host)
+- `design-docs/plans/reference/v2_voice_system_interface.md`, `design-docs/plans/implementation/voice_engine_impl.md`
