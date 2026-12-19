@@ -1,7 +1,8 @@
 # Future Work / Post-2.0
 
 **The single place for everything that comes after v2.0.0 ships.** Nothing here gates the
-release — see [REMAINING_TASKS.md](REMAINING_TASKS.md) for that. Items are captured as they come
+release — see [REMAINING_TASKS.md](REMAINING_TASKS.md) for that. Items that already have an issue
+and a post-2.0 build checklist are listed in [BUILD_CHECKLISTS.md](BUILD_CHECKLISTS.md). Items are captured as they come
 up (a bug investigation, a feature request, an owner aside) even before they're scoped. When the
 owner picks one to actually schedule, it graduates into a real plan under `active/` and gets a
 line in `REMAINING_TASKS.md`.
@@ -13,14 +14,16 @@ section — nothing was dropped, only combined into one list.)*
 
 ## Deferred from the v2.0 plan itself
 
-- **AI casting + voice-metadata UI** — marked future in the app; the AI-casting surface is currently
-  **placeholder UI**, not a shipped feature (COMPLETED_WORK wrongly listed it as shipped — corrected
-  2026-07-18). Plan: `active/v2_voice_metadata_and_casting.md`. The taxonomy-driven attribute scoring
-  exists; the AI-driven casting surface awaits an owner scope decision (release vs fast-follow). See
-  also "Dialogue detection & cast suggestions" below and the HF/casting item in `REMAINING_TASKS.md`.
+- **AI casting + voice-metadata UI:** the AI-casting surface is **placeholder UI**, not a shipped
+  feature. Owner ruling 2026-12-19: post-2.0 (#429), scoped as a high-level proposal in
+  [proposals/ai_studio_agent/](proposals/ai_studio_agent/). The taxonomy-driven attribute scoring
+  exists. Hugging Face voice sharing (#115) is a fast-follow.
 - **Localization** — `i18next`/`react-i18next` chosen, `frontend/src/i18n/` scaffolded dark (zero
-  side effects, not wired into app root), one sample catalog (`WelcomePage`). Repo-wide string
-  extraction, provider wiring, and additional locale catalogs still outstanding.
+  side effects, not wired into app root), one sample catalog (`WelcomePage`). Owner ruling
+  2026-12-19: keep the scaffold, post-2.0. Repo-wide string extraction, provider wiring, and
+  additional locale catalogs still outstanding. Multilingual voice is #375; interface text had no
+  ticket of its own beyond the #326 box, so it now has one in checklist
+  `localization-and-multilingual-voice`.
 - **Sub-sentence speaker assignment** — [proposal](proposals/sub_sentence_speaker_assignment.md),
   ~90% already built (`chapter_segments` is the span table, `_apply_range_assignment` does the
   surgical split-and-assign, Book-mode drag-select wired end-to-end; word-boundary snapping
@@ -50,14 +53,17 @@ section — nothing was dropped, only combined into one list.)*
   too high." Shape not decided: candidates include live VRAM/CPU sampling feeding into
   `resolve_effective_cap` (`app/orchestration/scheduler/cap_settings.py`) so the *effective* cap
   can drop below the configured max under memory pressure and recover as pressure eases, surfaced
-  in the UI so a throttle-down is visible rather than a silent stall.
+  in the UI so a throttle-down is visible rather than a silent stall. Owner picked the TTS
+  `/health` heartbeat as the sampling transport (2026-08-24, #193); checklist
+  `orchestrator-throttle-and-boot-recovery`.
 - **Per-chapter (not just global) concurrency cap** — captured 2026-07-14. Confirmed in code:
   `tts_parallel_cap`/`tts_engine_caps` is one process-wide semaphore keyed by `engine_id`
   (`get_engine_id_semaphore`/`get_engine_semaphore`,
   `app/orchestration/scheduler/resources.py:397-429`), not one per chapter/job — 2 chapters queued
   simultaneously compete for the same shared slots, not 2 slots each. A future option: a
   per-chapter-aware cap ("N concurrent segments per chapter, up to M chapters in parallel").
-  Interacts with the VRAM-auto-throttle item above (both touch `resolve_effective_cap`).
+  Interacts with the VRAM-auto-throttle item above (both touch `resolve_effective_cap`). Owner
+  ruling 2026-12-19: stays here, not built for 2.0.
 - **Settings UI silent-clamp warning** — captured 2026-07-14. When a requested concurrency setting
   is clamped by a manifest ceiling or the global backstop (`MAX_GLOBAL_CONCURRENT_SYNTHESIS`),
   nothing tells the user their input had no effect — `resolve_effective_cap` just silently returns
@@ -75,7 +81,13 @@ section — nothing was dropped, only combined into one list.)*
   per-plugin by hand (XTTS gets its own `~/xtts-env` + separate subprocess). Candidate shape: at
   preview time, diff the plugin's `requirements.txt` against the main venv's installed packages
   and offer a dedicated venv + subprocess bridge, mirroring the XTTS pattern. Not scoped or
-  estimated — needs a design pass on the conflict-detection heuristic first.
+  estimated — needs a design pass on the conflict-detection heuristic first. Planned in
+  `active/ar2_isolated_plugin_venv/` (AR-2); owner ruling 2026-12-19: post-2.0, checklist
+  `isolated-plugin-environments`.
+- **Generic plugin setup loop in `run.sh` and `run.ps1`:** deferred (owner ruling 2026-12-19).
+  Reason: only XTTS needs a setup step today, and it stays bundled with its own `~/xtts-env`
+  (OD-0047); engines installed from their own repos run their setup through the Engines-page
+  install, not the launch scripts. Revisit only if a second bundled engine needs a launch-time step.
 - Doc 05's `plugins/` → `tts_engines/` rename has shipped — see `COMPLETED_WORK.md`. The remaining
   namespace scope (voice namespace rename, engine-owned test/fixture moves) is tracked in
   `REMAINING_TASKS.md`.
@@ -112,7 +124,9 @@ section — nothing was dropped, only combined into one list.)*
 13. **Crash-recovery checkpoints (M)** — persist task state periodically; on boot offer
     resume/discard for interrupted jobs (extends existing startup reconciliation).
 14. **SSML-lite performance markup (M–L)** — `[pause:1s]`, `[whisper]` inline tags normalized to a
-    `SpeakAnnotation` model; engines declare support via manifest capabilities.
+    `SpeakAnnotation` model; engines declare support via manifest capabilities. Must stay an
+    export step only: cues are stored in the canonical Performance Script format
+    (`specs/performance-script-format.md`), never in a second stored format (see #432).
 
 ---
 

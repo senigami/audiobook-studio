@@ -1,4 +1,4 @@
-Status: pending
+Status: superseded (2026-12-19: replaced by `align_segments`, wired at `segments.py:524` and `operations.py:300`; verified in #191 on 2026-08-24)
 
 # Task 0 — fix whole-sentence index-cascade misalignment
 

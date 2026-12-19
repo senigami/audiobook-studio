@@ -49,8 +49,8 @@ This doc distills the current demo gaps into a smaller planning artifact. The fu
 
 These items should stay labeled future/post-v2 unless a release plan explicitly promotes them:
 
-- AI casting suggestions that only recommend and never auto-assign.
-- Hugging Face discover/publish browsing.
+- AI casting suggestions that only recommend and never auto-assign (post-2.0 by owner ruling 2026-12-19, #429).
+- Hugging Face discover/publish browsing (fast-follow by owner ruling 2026-12-19, #115).
 - Open-ended GitHub plugin browsing/search/update UX.
 - Plugin signing and checksum hardening.
 
@@ -76,8 +76,9 @@ against the running production app and reconciled so it honestly resembles the s
 for use in the user guide and promotional material. Aspirational North Star surfaces were
 **kept and badged "Concept"** (new `ConceptBadge` in `siteMockup/shared.tsx`) rather than
 removed. Two items previously listed as "explicitly future" were found to **ship in
-production** and are therefore parity, not future: **AI casting suggestions** and
-**Hugging Face Discover** — leave them in the demo as real surfaces.
+production**: **AI casting suggestions** and **Hugging Face Discover**. Correction 2026-12-19: in
+the app, AI casting is placeholder UI (post-2.0, #429) and Hugging Face is a fast-follow (#115), so
+the demo should badge both "Concept" rather than present them as shipped.
 
 Closed in this pass:
 

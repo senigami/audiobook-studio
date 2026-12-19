@@ -1,5 +1,5 @@
 # Task 005 — Inline-Style Extraction + Hardcoded Color Tokenization
-STATUS: done (sub-task A); sub-task B (--accent→--action-primary 94-file rename) DEFERRED — owner-gated, alias kept as permanent compatibility pointer
+STATUS: done. Sub-task A done; sub-task B (`--accent` → `--action-primary` rename) also shipped 2026-07-16 (design-system.md 1.17.0, 127 sites), with the `--accent` aliases kept permanently as compatibility pointers.
 
 ## Goal
 

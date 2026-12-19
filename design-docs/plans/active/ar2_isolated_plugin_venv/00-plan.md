@@ -1,6 +1,7 @@
 # Plan — auto-isolated venv for conflicting/heavy plugin dependencies
 
-**Status:** DRAFT — awaiting plan review. No code changes made producing this plan.
+**Status (2026-12-19):** post-2.0 by owner ruling (not release work; moved out of epic #189 and the
+release-4 run). Build checklist `isolated-plugin-environments`. Earlier status: DRAFT.
 **Feeds from:** a design reference (AR-2, 2026-07-19) — that reference is a complete design; this
 plan formalizes it into task slices.
 
@@ -39,7 +40,7 @@ with no rollback.
 
 ## Tasks
 
-1. **Contract bump**: add `dependency_check: "managed"` to the plugin-contract spec (v1.9.0),
+1. **Contract bump**: add `dependency_check: "managed"` to the plugin-contract spec (the next version after the current 1.16.0),
    plus the `env.json` installation-local stamp schema and the SDK context field
    (`ctx.env_python`). Same-commit spec/changelog updates per the mandate.
 2. **Resolver-backed conflict detection**: implement the `pip --dry-run --report` check plus the

@@ -29,5 +29,5 @@ commits are in `status.json`; the token-gap report (values found with no matchin
 
 - `tasks/019-followup-missed-utility-usage.md` — optional, non-gating (`.items-center`/`.flex-1`
   swaps). Pending.
-- Owner visual sign-off checklist in `02-roadmap.md` (light + dark), then archive the folder per
-  `README.md`.
+- Owner visual sign-off checklist in `02-roadmap.md` (light + dark), then delete the folder per
+  `README.md` (doc 20, no archive).

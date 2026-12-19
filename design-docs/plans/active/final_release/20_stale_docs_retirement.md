@@ -11,6 +11,11 @@ through 2026-07-17: read-along reader, word-boundary snapping, standalone plugin
 (wiki catch-up shipped in #152, plans consolidation in #153). Deleting a done plan therefore loses
 no history — the narrative lives in the wiki.
 
+**Correction (2026-12-19):** the precondition held only for work shipped through 2026-07-17. The
+changelog has not been caught up since (#201), so Section B deletes of plans shipped after that
+date wait for the #201 catch-up. Owner ruling 2026-12-19: no archive; done plans are deleted.
+The audio_player, span_resync and styling folders now say the same.
+
 ---
 
 ## A. Retired now (this pass — safe, self-contained)

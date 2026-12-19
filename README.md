@@ -181,7 +181,7 @@ If you want a fully local workflow, keep your voices on `XTTS (Local)`. If you w
 ## Quick Start
 
 ### Requirements
-
+- macOS, Linux, or Windows (XTTS needs Apple Silicon on a Mac; an Intel Mac can run Studio but not XTTS)
 - macOS, Linux, or Windows
 - Python `3.11+`
 - Node.js `18+`

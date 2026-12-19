@@ -1,5 +1,9 @@
 # Proposal: TTS Plugin SDK (Studio 2.0)
 
+> **Superseded** by `design-docs/plans/active/final_release/05_standalone_plugin_repos.md` and the
+> versioned SDK (`studio_plugin_sdk/`, `design-docs/specs/plugin-contract.md`). The `plugins/tts_xtts`
+> layout and any XTTS install from its own repo contradict OD-0047: XTTS and mixed stay bundled.
+
 This document specifies how TTS engine plugins are packaged, discovered, validated, and integrated with Audiobook Studio. The plugin system is designed so that contributors can wrap any TTS engine and drop it into Studio without modifying Studio's core code.
 
 ## 1. Objectives

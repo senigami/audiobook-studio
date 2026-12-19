@@ -1,6 +1,6 @@
 # Proposal: Rich Voice Metadata & AI-Assisted Casting (Studio 2.0)
 
-> **Status: DRAFT for review.** No spec for this existed in `design-docs/plans/` before now. This
+> **Status (2026-12-19): superseded by `design-docs/plans/active/final_release/04_voice_metadata_and_tagging.md`** for attributes, taxonomy and the casting card (all shipped). In-app AI casting is post-2.0 (#429) and is scoped in `design-docs/plans/proposals/ai_studio_agent/`. Earlier status: DRAFT for review. No spec for this existed in `design-docs/plans/` before now. This
 > document proposes the data model and behavior; it makes assumptions (flagged with
 > _Assumption_) that need Steven's sign-off before any implementation. Doc-only.
 
@@ -26,7 +26,7 @@ it automatically.**
   (today: `id, name, default_engine_id, capabilities, labels, …`).
 - Feeds the handbook's planned `user-guide/voice-tags-icons` page (1:1 icon, tags,
   search/filter) — currently a Phase-12 stub with no backing spec.
-- Consumes character assignment from `design-docs/plans/v2_chapter_editor_workflow.md`
+- Consumes character assignment from `design-docs/workflows/chapter-editor-modes.md`
   ("Character assignment", "character-level mappings", suggestion-first detection). AI
   casting is the natural extension of that suggestion flow.
 - Metadata must survive `Issue #38/#39` portable voice bundles — it is part of the
@@ -54,7 +54,7 @@ must degrade gracefully):
 
 ### 3.2 `VoiceAttributes` (controlled vocabularies)
 
-**The controlled vocabulary is owned by `design-docs/plans/v2_voice_tag_taxonomy.md`** — that spec is
+**The controlled vocabulary is owned by `design-docs/plans/reference/v2_voice_tag_taxonomy.md`** — that spec is
 the single source of truth for every section, value, and cardinality rule. `VoiceAttributes`
 is its structured form:
 
@@ -148,7 +148,7 @@ Decided:
 - **Casting is both handoff and in-app.** The casting-card + recommendation JSON is a
   documented, AI-handoff-ready contract (per the handbook style guide); Studio also offers
   an in-app "Suggest voices" convenience that uses it.
-- **Vocabulary** is owned and versioned by `design-docs/plans/v2_voice_tag_taxonomy.md` (locked v1.0,
+- **Vocabulary** is owned and versioned by `design-docs/plans/reference/v2_voice_tag_taxonomy.md` (locked v1.0,
   extensible via minor bumps).
 - **`tags`** (the taxonomy's Free tags) is the going-forward field; the legacy `labels`
   field is migrated into it.
@@ -160,9 +160,9 @@ Still open (minor):
 
 ## 7. References
 
-- `design-docs/plans/v2_voice_tag_taxonomy.md` (attribute/tag source of truth)
-- `design-docs/plans/v2_huggingface_voice_repo_spec.md` (bundle shape)
-- `design-docs/plans/v2_voice_system_interface.md`
+- `design-docs/plans/reference/v2_voice_tag_taxonomy.md` (attribute/tag source of truth)
+- `design-docs/plans/reference/v2_huggingface_voice_repo_spec.md` (bundle shape)
+- `design-docs/plans/reference/v2_voice_system_interface.md`
 - `design-docs/plans/implementation/domain_data_model.md`
-- `design-docs/plans/v2_chapter_editor_workflow.md`
-- `design-docs/plans/v2_huggingface_voice_interface.md` (sibling proposal — voice sourcing)
+- `design-docs/workflows/chapter-editor-modes.md`
+- `design-docs/plans/active/v2_huggingface_voice_interface.md` (sibling proposal — voice sourcing)

@@ -1,5 +1,4 @@
-Status: pending
-Depends on: Task 1 (and Task 2 if triggered)
+Status: complete (2026-12-19 record: verified in #191 on 2026-08-24)
 
 # Task 3 — finalize `align_segments` as the one shared export
 

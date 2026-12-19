@@ -1,5 +1,8 @@
 # Discrepancies and Corrections — Audiobook Studio 2.0 Final Release
 
+> **Status (2026-12-19):** many open boxes below are stale (#197 lists the known ones). Treat this as
+> history; open work is in the release run checklists and `design-docs/plans/BUILD_CHECKLISTS.md`.
+>
 > **Date:** 2026-06-10. This document catalogs every confirmed discrepancy between the wiki (`wiki/`), the plans (`design-docs/plans/`), and the actual codebase, along with the exact correction required for each item. It is the authoritative pre-release audit record and the entry point for the sibling docs in `design-docs/plans/final_release/`; a junior agent should be able to execute every correction solely from this file without additional research.
 
 ---

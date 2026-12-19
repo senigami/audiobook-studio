@@ -1,5 +1,4 @@
-Status: pending
-Depends on: Tasks 4, 5 (and 6 for the loss-count assertions)
+Status: partially complete (2026-12-19 record: DB-level RC-1 coverage exists; the API-route full-stack test is still missing, checklist `snap-parity-and-span-save-tests`)
 
 # Task 7 — full regression coverage (R1 revert-checked)
 

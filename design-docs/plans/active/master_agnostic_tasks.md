@@ -22,7 +22,9 @@ Milestone 3 backend namespace (006).
   In particular: Studio CastPalette at 420px (flex-row with fixed CastPalette width could be
   tight), Voice Lab SamplesSection stacking order at 390px. (MobileNavDrawer's focus-trap/Escape
   gap, previously tracked alongside this, already shipped — see COMPLETED_WORK.md.)
-- **R6-T10 dead-code retirement — SUPERVISED FOLLOW-UP.** Remove the legacy ProjectDetail/
+- **R6-T10 dead-code retirement — SUPERVISED FOLLOW-UP.** Built together with catalog task 019 in
+  checklist `legacy-project-details-retirement` (see `../BUILD_CHECKLISTS.md`), with the `uploads/`
+  removal and the R6-T7 sweep staying an owner check in #195. Remove the legacy ProjectDetail/
   ChapterEditor page chain now that all routes redirect into the book pipeline. Scope (verify
   each is import-dead in `src` first; do WITH the owner / a focused session that can run the full
   suite to confirm):
@@ -30,8 +32,9 @@ Milestone 3 backend namespace (006).
     `components/*`) — no live route mounts `ProjectDetailPage` (`App.tsx` only references it in a
     comment).
   - `frontend/src/pages/ChapterEditor/ChapterEditorPage.tsx` + `components/CharacterSidebar.tsx`
-    — imported only by `ProjectDetailPage`. KEEP `EditorTabs.tsx` (shared with the live
-    `useStudioChapter` hook) and `ScriptView.tsx` (used across Studio). KEEP `NarratorCard.tsx`
+    — imported only by `ProjectDetailPage`. `EditorTabs.tsx`: an earlier note said keep it because
+    `useStudioChapter` shares it, but a 2026-12-19 grep found it imported only by
+    `ChapterEditorPage.tsx`; catalog task 019's live reachability check decides. KEEP `ScriptView.tsx` (used across Studio). KEEP `NarratorCard.tsx`
     (consumed by `frontend/src/demo`).
   - Delete the 14 coupled test files (`ProjectView*`, `ChapterEditor*`, `EditorTabs
     CharacterSidebar` specs, `ProjectViewTestHelpers`, `ProjectViewRoute` test) per R-D since

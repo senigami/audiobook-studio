@@ -1,5 +1,9 @@
 # Phase 1 — Frontend dead-code removal
 
+> **Status (2026-12-19):** the "do not delete the dead trees" gate below is likely moot after #374
+> landed the legacy removal. Re-run the importer grep before acting; the remaining deletion is checklist
+> `legacy-project-details-retirement` (catalog task 019 with R6-T10).
+
 > Map: [00_overview.md](00_overview.md). The headline item is ~4,700 LOC of unreachable page code.
 > The **hard rule** here is *extract before delete*: live code imports symbols out of the dead tree,
 > so those move to real homes first (separate commit), then the dead tree goes.

@@ -1,5 +1,4 @@
-Status: pending (CONDITIONAL — do not execute unless Task 1 proves it necessary)
-Depends on: Task 1
+Status: moot (2026-12-19 record: its trigger never fired; Task 1 did not need it)
 
 # Task 2 — additive column fallback (conditional)
 

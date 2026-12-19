@@ -18,6 +18,8 @@ your question:
   **Start here if you're checking what's done.**
 - **[FUTURE_WORK.md](FUTURE_WORK.md)** — post-2.0 ideas, not yet scoped, not gating the release.
   Add new post-release ideas here as they come up.
+- **[BUILD_CHECKLISTS.md](BUILD_CHECKLISTS.md)**: every open issue mapped to the one clay build
+  checklist that builds it (2.0 and post-2.0), with the start command for each.
 - **[TASKS.md](TASKS.md)** — now a thin index pointing at the three above, kept only so existing
   links into it don't break.
 - **[master_fix_plan/](master_fix_plan/README.md)** — the umbrella **map**: how the workstreams
@@ -43,7 +45,9 @@ your question:
 `_archive/` was **retired 2026-07-18** — the repo keeps no archive going forward. A completed plan is deleted outright (its narrative lives in `wiki/Changelog.md`), never archived. Its last surviving fragment (the localization inventory) was relocated to `proposals/localization_interface_*` because it's the design source for a still-deferred feature, not a done plan.
 
 Everything below is accounted for in exactly one bucket. The master plan covers every item in
-`active/` and `proposals/`; `reference/` holds no open work the master needs to schedule.
+`active/` and `proposals/`. `reference/` holds no plan of its own to schedule, but two of its files
+still feed open work: the North Star feeds the editor gap issues (#422 to #431), and
+`site_redesign_rollout/` validation items 1 to 18 are owner checks in #195.
 
 ---
 
@@ -56,14 +60,14 @@ Routing only — for current status/remaining work, check [REMAINING_TASKS.md](R
 | [final_release/](active/final_release/00_overview.md) | The v2.0.0 release plan (docs 00–18). Phases 0–11 done; Stage-1 owner render gate, standalone repos (05), taxonomy v2 Phase G (04), Pinokio (16), and the cosmetic/audit backlogs (09–12, 17, 18) remain. |
 | [simplification/](active/simplification/00_overview.md) | Dead-code/dup removal, large-file splits, CSS separation. Most sub-parts done; LF-1/LF-6/BE-6/doc-06 remain (see REMAINING_TASKS.md). |
 | [parallel-segment-rendering/](active/parallel-segment-rendering/README.md) | W-PAR: per-engine concurrent segment rendering. Phases 1–3 shipped and the shipped default; a handful of owner live-render visual checks remain (see REMAINING_TASKS.md). |
-| [performance_script_model_execution/](active/performance_script_model_execution/README.md) | W-PERF execution plan. Workloads 1–3 (safe foundation) shipped; AI extraction pipeline + multi-target export layer (tasks 005–012) deferred pending an owner schedule decision. |
+| [performance_script_model_execution/](active/performance_script_model_execution/README.md) | W-PERF execution plan. Workloads 1–3 (safe foundation) shipped; AI extraction (tasks 005 to 009, 012) is post-2.0 under the AI studio agent proposal; the export layer (tasks 010, 011) is #432, post-2.0. |
 | [audio_player_completion_004/](active/audio_player_completion_004/README.md) | Remaining audio-player work (tape wiring, peaks sidecar, segment-nav fix). Owner visual sign-off pending. |
-| [chapter_editor_catalog_completion/](active/chapter_editor_catalog_completion/README.md) | Research-only plan (not yet dispatched) for the Director's Console catalog additions still open in REMAINING_TASKS.md's "Chapter editor art-program" section. |
+| [chapter_editor_catalog_completion/](active/chapter_editor_catalog_completion/README.md) | Director's Console catalog: tasks 001 to 018 and 020 in build (run `188-chapter-editor-console`); task 019 is checklist `legacy-project-details-retirement`. |
 | [frontend_testability_sweep/](active/frontend_testability_sweep/README.md) | Saved-for-later plan (not yet dispatched): stable-selector convention for agent/Playwright reliability. |
 | [master_agnostic_tasks.md](active/master_agnostic_tasks.md) | Namespace rename (`plugins/`→`tts_engines/`), MobileNav focus-trap, CONTRIBUTING. Master W6. |
 | [v2_phase_delivery_plan.md](active/v2_phase_delivery_plan.md) | Phase 12 active; Phase 13 (release docs) not started. |
-| [book_view_ia_proposal.md](active/book_view_ia_proposal.md) · [book_chapter_ia_proposal.md](active/book_chapter_ia_proposal.md) | Book + Chapter workspace IA. Live port substantially done (W4); design source kept active. |
-| [v2_huggingface_voice_interface.md](active/v2_huggingface_voice_interface.md) · [v2_voice_metadata_and_casting.md](active/v2_voice_metadata_and_casting.md) | HF browse/upload UI; AI casting suggestions; per-character casting UI. Two open design decisions remain (see REMAINING_TASKS.md). |
+| [book_view_ia_proposal.md](active/book_view_ia_proposal.md) | Book + Chapter workspace IA. Live port substantially done (W4); design source kept active. `book_chapter_ia_proposal.md` is superseded by it and by `workflows/chapter-editor-modes.md`. |
+| [v2_huggingface_voice_interface.md](active/v2_huggingface_voice_interface.md) · [v2_voice_metadata_and_casting.md](active/v2_voice_metadata_and_casting.md) | HF browse/upload UI (fast-follow, #115); the casting doc is superseded by `final_release/04` and AI casting is post-2.0 (#429). |
 | [library_project_usability/](active/library_project_usability/README.md) | Project-create series combo box, optional series position, and multi-file chapter import drag-and-drop. |
 
 ## `reference/` — done/superseded, cited as data sources (don't treat as to-do)
@@ -73,8 +77,8 @@ Routing only — for current status/remaining work, check [REMAINING_TASKS.md](R
 | [book_view_redesign/](reference/book_view_redesign/README.md) | Done (tasks 001–019); the executed IA port. Master W4 provenance. |
 | [site_redesign_rollout/](reference/site_redesign_rollout/) | Done (R1–R7); cited by `design-system.md`, `site-shell-and-book-pipeline.md`, ADR-0010. |
 | [quiet_studio_migration/](reference/quiet_studio_migration/README.md) | Done; cited by `design-system.md`, `voice-tone.md`. One owner-gated rename deferred. |
-| [site_experience_north_star.md](reference/site_experience_north_star.md) | Superseded; cited by 4 specs (`design-system`, `site-shell-and-book-pipeline`, `audio-player`, `voice-bundles`). |
-| [site_shell_phase_a_plan.md](reference/site_shell_phase_a_plan.md) · [master_agnostic_plan.md](reference/master_agnostic_plan.md) | Superseded with residuals tracked elsewhere; cited by active plans. |
+| [site_experience_north_star.md](reference/site_experience_north_star.md) | Current product reference (its owner rounds stay binding where `workflows/chapter-editor-modes.md` does not override them); cited by 4 specs (`design-system`, `site-shell-and-book-pipeline`, `audio-player`, `voice-bundles`). |
+| [master_agnostic_plan.md](reference/master_agnostic_plan.md) | Superseded with residuals tracked elsewhere; cited by active plans. |
 | [v2_plugin_sdk.md](reference/v2_plugin_sdk.md) · [v2_voice_system_interface.md](reference/v2_voice_system_interface.md) · [v2_voice_tag_taxonomy.md](reference/v2_voice_tag_taxonomy.md) · [v2_huggingface_voice_repo_spec.md](reference/v2_huggingface_voice_repo_spec.md) · [v2_engine_bundle_github_distribution.md](reference/v2_engine_bundle_github_distribution.md) | Superseded; cited as provenance by `design-docs/specs/` templates + schemas (`voice.schema.json`, `voice-taxonomy.json`, `engine-bundle-template/`). |
 
 ## `proposals/` — undecided design drafts
@@ -83,7 +87,8 @@ Routing only — for current status/remaining work, check [REMAINING_TASKS.md](R
 |------|-------|
 | [performance_script_model/](proposals/performance_script_model/README.md) | Design draft cited as provenance by `active/performance_script_model_execution/` (its schema-overlap-with-sub-sentence-assignment coupling claim was investigated and found false — see that plan's task 000). |
 | [sub_sentence_speaker_assignment.md](proposals/sub_sentence_speaker_assignment.md) | ~90% already shipped (see FUTURE_WORK.md); remaining gaps scoped in `span_resync_preservation.md`. |
-| [span_resync_preservation.md](proposals/span_resync_preservation.md) | Open proposal — spans surviving a source-text resync, undecided. |
+| [span_resync_preservation.md](proposals/span_resync_preservation.md) | Spans surviving a source-text resync; remaining work is #424 and checklist `snap-parity-and-span-save-tests`. |
+| [ai_studio_agent/](proposals/ai_studio_agent/) | High-level post-2.0 proposal for an in-app AI agent (AI casting, #429). |
 | [audio_player_scrubbing_waveform_proposal.md](proposals/audio_player_scrubbing_waveform_proposal.md) | Design source for the shipped waveform tape; cited by `audio-player.md`. |
 | [research_*.md](proposals/) | Prior-art / academic research backing the sub-sentence and casting proposals above — reference material, not a to-do list. |
 

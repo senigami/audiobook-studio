@@ -42,7 +42,7 @@ the v1→v2 migration path survives.
 
 - [ ] **D4.** Already tracked in doc 06: `api/client.ts`, `api/queries/index.ts`, `shared/*`
   stubs, `.burger` CSS — cross-check they're covered before closing this doc.
-- [ ] **R4.** Input styling defined four ways — `frontend/src/theme/components.css:216-249,384-399`
+- [ ] **R4.** Input styling defined four ways — `frontend/src/theme/components/` (was `components.css:216-249,384-399` before the CSS split made it a directory)
   + `GlassInput.tsx:53-66` inline overrides. Owner confirmed `.form-input` + `GlassInput` as
   canonical on 2026-06-14; delete `.input-field`, `.input-group input`. (Owned by doc 06; listed
   for traceability.)

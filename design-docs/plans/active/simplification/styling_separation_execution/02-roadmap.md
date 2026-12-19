@@ -93,4 +93,4 @@ this checklist to the owner once all of Workload C is done, in **both light and 
 - [ ] Welcome page, live output page, script editor — same look (ST-3)
 - [ ] Spot-check `/#/styleguide` for any regression from the dead-selector deletion
 
-Once every box is checked, archive this plan folder per `README.md`'s archive convention.
+Once every box is checked, delete this plan folder per `README.md` (doc 20, no archive).
