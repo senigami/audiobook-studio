@@ -178,6 +178,7 @@ def test_official_entry_installs_at_the_pin_loads_and_survives_a_restart(officia
     body = preview.json()
     assert body.get("engine_id") == "fixture", body
     assert body["version"] == "1.0.0", "staged the branch tip instead of the pinned commit"
+    assert body["official"] is True, body
     assert not (plugins / "tts_fixture").exists(), "code must not install before the confirm step"
 
     confirm = studio.post(f"/api/engines/confirm/{body['staging_token']}")

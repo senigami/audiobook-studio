@@ -1,6 +1,6 @@
 import React, { useId, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShieldAlert, X } from 'lucide-react';
+import { ShieldAlert, ShieldCheck, Users, X } from 'lucide-react';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 export interface PluginPreviewInfo {
@@ -8,6 +8,8 @@ export interface PluginPreviewInfo {
   display_name: string;
   version?: string | null;
   requirements: string[];
+  /** GitHub installs only: true for a registry engine at its pin, false for any other repo. */
+  official?: boolean;
 }
 
 interface PluginTrustModalProps {
@@ -134,6 +136,30 @@ export const PluginTrustModal: React.FC<PluginTrustModalProps> = ({
                 Installing a plugin runs third-party code with the <strong>same permissions as Studio</strong> — including access to your files and network. Only install plugins you trust.
               </p>
             </div>
+
+            {typeof preview?.official === 'boolean' && (
+              <div
+                data-testid="plugin-trust-source"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  padding: '0.6rem 0.85rem',
+                  borderRadius: '10px',
+                  fontSize: '0.85rem',
+                  background: preview.official ? 'var(--accent-tint-bg)' : 'var(--warning-tint-bg)',
+                  border: `1px solid ${preview.official ? 'var(--accent-tint-border)' : 'var(--warning-tint-border)'}`,
+                  color: preview.official ? 'var(--action-primary)' : 'var(--warning-text)',
+                }}
+              >
+                {preview.official ? <ShieldCheck size={16} aria-hidden="true" /> : <Users size={16} aria-hidden="true" />}
+                <span>
+                  {preview.official
+                    ? 'Official. Installs the reviewed version (pinned commit).'
+                    : 'Community. Not reviewed; installs the latest code from the repo.'}
+                </span>
+              </div>
+            )}
 
             {/* Plugin identity */}
             <div

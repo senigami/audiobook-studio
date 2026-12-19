@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-18
+
+### Installing engines
+
+- **The install dialog says where a plugin comes from:** an official engine installs the reviewed version; a pasted GitHub link is a community plugin that is not reviewed and installs the latest code.
+- **Installed engines say so:** the Plugin Registry shows Installed for an engine you already have, instead of an Install button.
+
 ## [Fixed] - 2026-12-18
 
 ### Creating an ElevenLabs voice

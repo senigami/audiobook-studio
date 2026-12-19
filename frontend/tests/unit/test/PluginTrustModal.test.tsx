@@ -74,3 +74,31 @@ describe('PluginTrustModal', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('PluginTrustModal source line', () => {
+  const renderWith = (official?: boolean) =>
+    render(
+      <PluginTrustModal
+        isOpen={true}
+        preview={{ ...basePreview, official }}
+        mode="import"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+
+  it('says an official install is the reviewed, pinned version', () => {
+    renderWith(true);
+    expect(screen.getByTestId('plugin-trust-source')).toHaveTextContent('Official. Installs the reviewed version (pinned commit).');
+  });
+
+  it('says a community install is not reviewed', () => {
+    renderWith(false);
+    expect(screen.getByTestId('plugin-trust-source')).toHaveTextContent('Community. Not reviewed; installs the latest code from the repo.');
+  });
+
+  it('shows no source line when the source is unknown (zip import)', () => {
+    renderWith(undefined);
+    expect(screen.queryByTestId('plugin-trust-source')).toBeNull();
+  });
+});

@@ -44,6 +44,20 @@ describe('OfficialRegistryPanel', () => {
     expect(onInstallGithubUrl).toHaveBeenCalledWith('https://github.com/test/plugin.git');
   });
 
+  it('shows Installed instead of the Install button for an installed engine', async () => {
+    vi.mocked(api.fetchOfficialPluginRegistry).mockResolvedValue([
+      { id: 'tts_have', name: 'Have It', summary: 's', trust_level: 'official', repo_url: 'https://github.com/test/have.git' },
+      { id: 'tts_want', name: 'Want It', summary: 's', trust_level: 'official', repo_url: 'https://github.com/test/want.git' },
+    ]);
+
+    render(<OfficialRegistryPanel onInstallGithubUrl={onInstallGithubUrl} importing={false} installedIds={['tts_have']} />);
+
+    expect(await screen.findByTestId('registry-installed-tts_have')).toHaveTextContent('Installed');
+    expect(screen.queryByRole('button', { name: 'Install Have It' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Install Want It' })).toBeInTheDocument();
+    expect(screen.queryByTestId('registry-installed-tts_want')).toBeNull();
+  });
+
   it('submits a pasted GitHub repository URL through the install callback', async () => {
     vi.mocked(api.fetchOfficialPluginRegistry).mockResolvedValue([]);
 

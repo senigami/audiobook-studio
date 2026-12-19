@@ -137,6 +137,7 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
           display_name: res.display_name,
           version: res.version ?? null,
           requirements: Array.isArray(res.requirements) ? res.requirements : [],
+          official: typeof res.official === 'boolean' ? res.official : undefined,
         },
         stagingToken: res.staging_token,
       });
@@ -355,7 +356,11 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
         </div>
       )}
 
-      <OfficialRegistryPanel onInstallGithubUrl={handleGithubInstall} importing={importing} />
+      <OfficialRegistryPanel
+        onInstallGithubUrl={handleGithubInstall}
+        importing={importing}
+        installedIds={engines.map((engine) => `tts_${engine.engine_id}`)}
+      />
 
       <ConfirmModal
         isOpen={installModal.open}

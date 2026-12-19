@@ -699,6 +699,8 @@ def _clone_and_stage(git_url: str, plugins_dir: Path, commit: str | None = None)
         "version": version,
         "requirements": requirements,
         "staging_token": token,
+        # Set only for a pinned stage; _checkout_pinned_commit verified HEAD is this commit.
+        "commit": commit,
     }
 
 
