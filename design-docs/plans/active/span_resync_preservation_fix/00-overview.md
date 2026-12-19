@@ -62,7 +62,7 @@ rows.
 ## Inputs this plan was built from
 
 - Reference RC-1 — original root-cause analysis
-- `design-docs/plans/active/span_resync_preservation_fix/00-plan.md` — superseded first draft
+- (the superseded first draft `00-plan.md` was deleted 2026-12-19)
 - The RC-1 plan-comparison review — 3-way review synthesis
 - Three verification scouts (2026-07-19): the whitespace/strip falsifier, the exact existing-test
   assertions, and the full schema/column-drop accounting — findings folded into `01-map.md`.
