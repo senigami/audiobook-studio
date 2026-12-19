@@ -1,0 +1,23 @@
+classifier = "security-follow-ups"
+title = "Device pairing, plugin signing and secrets at rest (post-2.0)"
+
+[[item]]
+id = "qr-device-pairing"
+text = "#384 A phone paired by QR can make changes with LAN Access off, an unpaired device cannot, and Settings lists paired devices with Remove"
+done_when = "#384 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 384 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "verified-plugin-checksums"
+text = "#307 Verified plugins are checked against a signed manifest or pinned hash before install"
+done_when = "#307 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 307 --json state -q .state | grep -qx CLOSED"
+
+[[item]]
+id = "plugin-secrets-encrypted-at-rest"
+text = "#307 Plugin secret settings are encrypted at rest with an OS keychain or key file"
+done_when = "#307 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 307 --json state -q .state | grep -qx CLOSED"
