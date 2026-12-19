@@ -19,11 +19,12 @@ section clears, delete it from here and add a line to `COMPLETED_WORK.md`.
 
 Tick in place. Each line names who does it.
 
-- [ ] **Owner:** restart the server, install ElevenLabs from the Engines page, verify, and render one
+- [x] **Owner:** restart the server, install ElevenLabs from the Engines page, verify, and render one
   ElevenLabs voice. First real run of an Engines-page install since the engines moved out (PR #417).
+  Done 2026-12-18; voice creation fixed in PR #419.
 - [ ] **Owner, Stage 1 check (release-cd):** already confirmed: a 3-voice XTTS chapter and an
   ElevenLabs test render. Still to try:
-  - [ ] a mixed chapter (XTTS plus ElevenLabs)
+  - [x] a mixed chapter (XTTS plus ElevenLabs), 2026-12-18
   - [ ] more than one chapter in one render session
   - [ ] cancel mid-render, requeue, reload the page mid-render, restart the TTS Server, pause and
     resume, reorder chapters
@@ -31,11 +32,12 @@ Tick in place. Each line names who does it.
   - [ ] site-redesign checks 1 to 18 (below, under Visual checks)
 - [ ] **Agent:** after the owner's Stage 1 words, record the check, then the merged and plan-update
   steps of the release-cd checklist, then mark cluster cd on the release master checklist.
-- [ ] **Agent:** #390 plugin extraction acceptance, now that both engines install from their own
+- [x] **Agent:** #390 plugin extraction acceptance, now that both engines install from their own
   repos: clean-machine install, UI walkthrough, a CI guard that each registry pin matches its repo's
-  manifest.
-- [ ] **Agent:** move #401 (Mistral help links) to the Voxtral repo, and close or re-scope #402 (lost
-  Mistral key) now that Voxtral is an install.
+  manifest. Done in PR #420; #390 closed 2026-12-19.
+- [x] **Agent:** move #401 (Mistral help links) to the Voxtral repo, and close or re-scope #402 (lost
+  Mistral key) now that Voxtral is an install. Done 2026-12-19: #401 is senigami/studio-tts-voxtral#1;
+  #402 re-scoped (the v1 key sits in root `state.json` and is never migrated), in Backlog for the owner.
 
 ## In review (open PRs into studio-2.0)
 
