@@ -1,6 +1,6 @@
 # Task 015 — Ambient On Air indicator
 
-Status: built in run 188-chapter-editor-console (2026-12-19)
+Status: partly built in run 188-chapter-editor-console (2026-12-19): status bar and On Air indicator built; progress-hook extraction and popover not built
 
 Risk: multi-file (needs render-progress state lifted out of Cast mode into the console-shell level — touches `useStudioChapter.ts`, a new `AmbientStatus/` component, and `DirectorsConsole/index.tsx` or `BookLayout.tsx`)
 
