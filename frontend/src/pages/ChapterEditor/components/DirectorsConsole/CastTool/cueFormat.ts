@@ -112,7 +112,7 @@ function parseMs(value: string): number | null {
  * empty (saving an empty cue removes it). Shape follows
  * performance-script-format.md; the server validates it again.
  */
-export function performanceFromCueForm(form: CueFormValues): PerformanceAnnotation | null {
+export function performanceFromCueForm(form: CueFormValues, original?: PerformanceAnnotation | null): PerformanceAnnotation | null {
   const emotion = form.emotion.trim();
   const pace = form.pace.trim();
   const pitch = form.pitch.trim();
@@ -125,16 +125,17 @@ export function performanceFromCueForm(form: CueFormValues): PerformanceAnnotati
   const performance: PerformanceAnnotation = {};
   if (emotion) {
     const intensity = Math.min(1, Math.max(0, Number.isFinite(form.intensity) ? form.intensity : 0.5));
-    performance.emotion = { primary: emotion, secondary: [], intensity };
+    performance.emotion = { ...original?.emotion, primary: emotion, secondary: original?.emotion?.secondary ?? [], intensity };
   }
   if (hasDelivery) {
     performance.delivery = {
+      ...original?.delivery,
       pace: pace || null,
       pitch: pitch || null,
       volume: volume || null,
       pause_before_ms: pauseBefore,
       pause_after_ms: pauseAfter,
-      emphasis: [],
+      emphasis: original?.delivery?.emphasis ?? [],
     };
   }
   if (note) performance.acting_note = note;

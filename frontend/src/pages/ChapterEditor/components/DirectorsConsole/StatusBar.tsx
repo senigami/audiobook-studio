@@ -33,7 +33,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   words,
   lines,
   byNarrator,
-  saveState,
+  saveState = 'saved',
   onAir,
   onRender,
   renderLabel = 'Render chapter',

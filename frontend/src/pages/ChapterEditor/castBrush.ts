@@ -70,7 +70,7 @@ export function cueData(span: Pick<ScriptSpan, 'performance_data' | 'character_i
   if (!performance) {
     if (!current || current.kind === STAGE_DIRECTION_KIND) return null;
     const rest: PerformanceData = { ...current, performance: null };
-    const keepsSomething = Object.keys(rest.rendering ?? {}).length > 0 || Boolean(rest.review);
+    const keepsSomething = Object.entries(rest).some(([key, value]) => key !== 'kind' && key !== 'performance' && value != null && (key !== 'rendering' || Object.keys(value).length > 0));
     return keepsSomething ? rest : null;
   }
   return {

@@ -24,6 +24,15 @@ describe('ensureProfileForVoice', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it.each([1, 2])('deletes the created profile when setup step %i fails', async (failedStep) => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ profile_name: 'Rachel' }) });
+    if (failedStep === 2) fetchMock.mockResolvedValueOnce({ ok: true });
+    fetchMock.mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(ensureProfileForVoice({ kind: 'stock', engineId: 'e', voiceId: 'v', name: 'Rachel', engineLabel: 'E', previewUrl: null })).rejects.toThrow();
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/speaker-profiles/Rachel', { method: 'DELETE' });
+  });
+
   it('a library voice needs no request and no reload', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

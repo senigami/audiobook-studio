@@ -116,8 +116,13 @@ def engine_performance(performance: PerformanceData | None, engine_id: str) -> d
     capabilities = export_capabilities_for(engine_id)
     cue = performance.performance
     carried: dict[str, Any] = {}
-    if capabilities["supports_prosody"] and cue.delivery is not None:
+    if (capabilities["supports_prosody"] or capabilities["supports_break"]) and cue.delivery is not None:
         delivery = cue.delivery.model_dump(mode="json", exclude_none=True, exclude_defaults=True)
+        if not capabilities["supports_prosody"]:
+            delivery = {k: v for k, v in delivery.items() if k in ("pause_before_ms", "pause_after_ms")}
+        if not capabilities["supports_break"]:
+            delivery.pop("pause_before_ms", None)
+            delivery.pop("pause_after_ms", None)
         if delivery:
             carried["delivery"] = delivery
     if capabilities["supports_emotion_style"]:

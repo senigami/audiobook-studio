@@ -104,7 +104,7 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel }: CueEd
   const noteId = useId();
 
   const set = <K extends keyof CueFormValues>(key: K, value: CueFormValues[K]) => setForm((prev) => ({ ...prev, [key]: value }));
-  const performance = useMemo(() => performanceFromCueForm(form), [form]);
+  const performance = useMemo(() => performanceFromCueForm(form, initial), [form, initial]);
   const preview = formatCueDisplay(performance);
 
   useEffect(() => {

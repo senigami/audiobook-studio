@@ -32,6 +32,17 @@ describe('cue form round trip', () => {
     expect(performanceFromCueForm(cueFormFromPerformance(performance))).toEqual(performance);
   });
 
+  it('preserves secondary emotion when editing a cue', () => {
+    const original = { emotion: { primary: 'sad', secondary: ['tense'], intensity: 0.5 }, acting_note: 'old' };
+    expect(performanceFromCueForm({ ...cueFormFromPerformance(original), actingNote: 'new' }, original)?.emotion?.secondary).toEqual(['tense']);
+  });
+
+  it('preserves spoken text when clearing a cue', () => {
+    const existing = { kind: 'dialogue' as const, spoken_text: 'replacement', rendering: {}, performance: { acting_note: 'x' } };
+    const span = { character_id: 'c', performance_data: existing };
+    expect(cueData(span, null)?.spoken_text).toBe('replacement');
+  });
+
   it('ignores a negative or non-numeric pause', () => {
     expect(performanceFromCueForm({ ...cueFormFromPerformance(null), pauseBeforeMs: '-5', actingNote: 'x' })).toEqual({ acting_note: 'x' });
   });

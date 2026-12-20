@@ -10,9 +10,10 @@ interface ColorSwatchPickerProps {
     shape?: 'square' | 'dot';
     /** Accessible name for the trigger. */
     label?: string;
+    tabIndex?: number;
 }
 
-export const ColorSwatchPicker: React.FC<ColorSwatchPickerProps> = ({ value, onChange, size = 'md', shape = 'square', label = 'Change color' }) => {
+export const ColorSwatchPicker: React.FC<ColorSwatchPickerProps> = ({ value, onChange, size = 'md', shape = 'square', label = 'Change color', tabIndex }) => {
     const [isOpen, setIsOpen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
 
@@ -46,6 +47,7 @@ export const ColorSwatchPicker: React.FC<ColorSwatchPickerProps> = ({ value, onC
             <button
                 type="button"
                 className="color-swatch-picker__dot"
+                tabIndex={tabIndex}
                 onClick={(e) => {
                     e.stopPropagation();
                     setIsOpen(!isOpen);

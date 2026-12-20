@@ -1,3 +1,4 @@
+import { api } from '@/api';
 import { Navigate, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useEffect, useMemo } from 'react';
 import { setBookIdentity } from '@/app/layout/bookIdentityStore';
@@ -111,7 +112,7 @@ function BookIdentityPublisher() {
 
 /** Chapter Workspace — renders when a chapter is opened from Contents. */
 function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: string }) {
-  const { actions, chapters, jobs } = useBookDataContext();
+  const { actions, chapters, jobs, reload } = useBookDataContext();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -163,6 +164,11 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
         }
         lexicon={<LexiconPanel projectId={bookId} />}
         chapterTitle={chapterTitle}
+        chapterId={chapterId}
+        onRenameChapter={async (title) => {
+          await api.updateChapter(chapterId, { title });
+          await reload();
+        }}
         wordCount={chapter?.word_count}
         chapterJob={chapterJob}
         chapterAudioUrl={chapterAudioUrl}

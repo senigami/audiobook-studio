@@ -58,6 +58,7 @@ const ReviseToolBody: React.FC = () => {
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [splittingId, setSplittingId] = useState<string | null>(null);
   const [splitError, setSplitError] = useState<string | null>(null);
+  const [pendingSplit, setPendingSplit] = useState<{ id: string; ids: string[] } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const spans = useMemo(() => script?.spans ?? [], [script]);
@@ -71,6 +72,7 @@ const ReviseToolBody: React.FC = () => {
     setEditingId(null);
     setDraftText('');
     setSaveError(null);
+    setPendingSplit(null);
     setFocusedId(null);
   }, [resolvedChapterId]);
 
@@ -99,6 +101,7 @@ const ReviseToolBody: React.FC = () => {
   }, [saving, editingId]);
 
   const cancelEdit = () => {
+    if (pendingSplit) { void reload(); setPendingSplit(null); }
     setEditingId(null);
     setDraftText('');
     setSaveError(null);
@@ -114,9 +117,14 @@ const ReviseToolBody: React.FC = () => {
   // Splits a saved line at `offset` and re-renders both halves. The new
   // lines come from the server, so the script is reloaded rather than guessed.
   const splitLine = async (id: string, offset: number) => {
-    const result = await api.splitSegment(id, offset);
-    const ids = (result.segments ?? []).map((segment) => segment.id);
+    let ids = pendingSplit?.id === id ? pendingSplit.ids : null;
+    if (!ids) {
+      const result = await api.splitSegment(id, offset);
+      ids = (result.segments ?? []).map((segment) => segment.id);
+      setPendingSplit({ id, ids });
+    }
     if (ids.length > 0) await api.generateSegments(ids);
+    setPendingSplit(null);
     await reload();
   };
 
@@ -134,7 +142,7 @@ const ReviseToolBody: React.FC = () => {
     setSaveError(null);
     try {
       // Text only: the line keeps its character, voice and performance data.
-      if (newText !== editingSpan.text) {
+      if (!pendingSplit && newText !== editingSpan.text) {
         await api.updateSegment(id, { text_content: newText, audio_status: 'unprocessed' });
         replaceSpan(id, { text: newText, status: 'unprocessed' });
       }
@@ -191,7 +199,7 @@ const ReviseToolBody: React.FC = () => {
           value={draftText}
           onChange={(event) => setDraftText(event.target.value)}
           onKeyDown={handleTextareaKeyDown}
-          disabled={saving}
+          disabled={saving || Boolean(pendingSplit)}
           aria-label="Edit line text"
           rows={Math.max(2, draftText.split('\n').reduce((rows, part) => rows + Math.max(1, Math.ceil(part.length / 64)), 0))}
         />

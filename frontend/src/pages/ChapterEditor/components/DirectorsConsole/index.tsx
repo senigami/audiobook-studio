@@ -31,6 +31,8 @@ interface DirectorsConsoleProps {
   /** Lexicon panel content; when given, the overflow menu offers Lexicon. */
   lexicon?: React.ReactNode;
   chapterTitle?: string;
+  chapterId?: string;
+  onRenameChapter?: (title: string) => Promise<void>;
   wordCount?: number;
   /** Relevant render job for this chapter; drives the On Air indicator. */
   chapterJob?: Job;
@@ -78,6 +80,8 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   leading,
   lexicon,
   chapterTitle = '',
+  chapterId,
+  onRenameChapter,
   wordCount,
   chapterJob,
   chapterAudioUrl,
@@ -272,6 +276,9 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
       <div className={`workspace${focusMode ? ' workspace--focus' : ''}`} data-testid="directors-console" data-mode={activeTool?.id}>
         <WorkspaceToolbar
           leading={leading}
+          chapterTitle={chapterTitle}
+          chapterId={chapterId}
+          onRenameChapter={onRenameChapter}
           modes={visibleModes}
           activeModeId={activeTool?.id ?? ''}
           onSelectMode={requestSwitch}

@@ -92,6 +92,42 @@ describe('ScriptView painting on the canvas', () => {
     }, expect.anything());
   });
 
+  it('maps a word in safe text to the corresponding source word', () => {
+    const safeData = { ...data, spans: data.spans.map((s) => s.id === 's1' ? { ...s, sanitized_text: 'The sentry laughed.' } : s) };
+    const { onPaintTarget } = renderView({ brushSize: 'word', showSafeText: true, data: safeData });
+    const text = screen.getByTestId('script-span-s1').querySelector('.script-span-text')!;
+    stubCaret(Array.from(text.childNodes).find((n) => n.nodeType === Node.TEXT_NODE)!, 13);
+    fireEvent.click(screen.getByTestId('script-span-s1'));
+    expect(onPaintTarget).toHaveBeenCalledWith({
+      kind: 'range', anchorSpanId: 's1',
+      range: { start_span_id: 's1', start_offset: 10, end_span_id: 's1', end_offset: 18 },
+    }, expect.anything());
+  });
+
+  it('uses the word index when the clicked safe word itself changed', () => {
+    const safeData = { ...data, spans: data.spans.map((s) => s.id === 's1' ? { ...s, sanitized_text: 'The sentry laughed.' } : s) };
+    const { onPaintTarget } = renderView({ brushSize: 'word', showSafeText: true, data: safeData });
+    const text = screen.getByTestId('script-span-s1').querySelector('.script-span-text')!;
+    stubCaret(Array.from(text.childNodes).find((n) => n.nodeType === Node.TEXT_NODE)!, 6);
+    fireEvent.click(screen.getByTestId('script-span-s1'));
+    expect(onPaintTarget).toHaveBeenCalledWith({
+      kind: 'range', anchorSpanId: 's1',
+      range: { start_span_id: 's1', start_offset: 4, end_span_id: 's1', end_offset: 9 },
+    }, expect.anything());
+  });
+
+  it('maps an unchanged word after a safe-text expansion back to its source offset', () => {
+    const safeData = { ...data, spans: data.spans.map((s) => s.id === 's1' ? { ...s, text: 'Use 3/4 cup now.', sanitized_text: 'Use 3 out of 4 cup now.' } : s) };
+    const { onPaintTarget } = renderView({ brushSize: 'word', showSafeText: true, data: safeData });
+    const text = screen.getByTestId('script-span-s1').querySelector('.script-span-text')!;
+    stubCaret(Array.from(text.childNodes).find((n) => n.nodeType === Node.TEXT_NODE)!, 16);
+    fireEvent.click(screen.getByTestId('script-span-s1'));
+    expect(onPaintTarget).toHaveBeenCalledWith({
+      kind: 'range', anchorSpanId: 's1',
+      range: { start_span_id: 's1', start_offset: 8, end_span_id: 's1', end_offset: 11 },
+    }, expect.anything());
+  });
+
   it('Alt-click samples the line’s voice instead of painting', () => {
     const { onPaintTarget, onMatchVoice } = renderView();
     fireEvent.click(screen.getByTestId('script-span-s3'), { altKey: true });

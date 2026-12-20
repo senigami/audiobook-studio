@@ -71,6 +71,26 @@ function caretOffsetInText(textEl: Element, clientX: number, clientY: number): n
   return before.toString().length;
 }
 
+/** Map a displayed word to source offsets, using unchanged edges first. */
+function sourceWordBounds(source: string, displayed: string, offset: number): { start: number; end: number } | null {
+  const word = wordBoundsAtOffset(displayed, offset);
+  if (!word) return null;
+  if (source === displayed) return word;
+  let prefix = 0;
+  while (prefix < source.length && prefix < displayed.length && source[prefix] === displayed[prefix]) prefix++;
+  let suffix = 0;
+  while (suffix < source.length - prefix && suffix < displayed.length - prefix &&
+    source[source.length - 1 - suffix] === displayed[displayed.length - 1 - suffix]) suffix++;
+  if (word.end <= prefix) return wordBoundsAtOffset(source, word.start);
+  if (word.start >= displayed.length - suffix) {
+    return wordBoundsAtOffset(source, word.start + source.length - displayed.length);
+  }
+  // Changed text has no reliable character mapping. Use its word position.
+  const wordIndex = (displayed.slice(0, word.start).match(/\S+/g) ?? []).length;
+  const sourceWord = Array.from(source.matchAll(/\S+/g))[wordIndex];
+  return sourceWord ? { start: sourceWord.index!, end: sourceWord.index! + sourceWord[0].length } : null;
+}
+
 /**
  * Snap a raw character offset to the nearest enclosing word boundary.
  *
@@ -527,14 +547,12 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
     if (current.brushSize === 'paragraph') {
       return { kind: 'spans', spanIds: current.paragraphBySpanId.get(spanId) ?? [spanId], anchorSpanId: spanId };
     }
-    // Safe text shows different characters from the stored text, so a word's
-    // offsets cannot be trusted there; the whole line is painted instead.
-    const safeTextDiffers = current.showSafeText && (span.sanitized_text || span.text) !== span.text;
-    if (current.brushSize === 'word' && point && spanEl && !safeTextDiffers) {
+    if (current.brushSize === 'word' && point && spanEl) {
       const textEl = spanEl.querySelector('.script-span-text');
       const offset = textEl ? caretOffsetInText(textEl, point.x, point.y) : null;
       if (offset === null) return null;
-      const bounds = wordBoundsAtOffset(span.text, offset);
+      const displayed = current.showSafeText ? (span.sanitized_text || span.text) : span.text;
+      const bounds = sourceWordBounds(span.text, displayed, offset);
       if (!bounds) return null;
       if (bounds.start === 0 && bounds.end >= span.text.length) {
         return { kind: 'spans', spanIds: [spanId], anchorSpanId: spanId };

@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useSearchParams } from 'react-router-dom';
 import { BoothTool } from '@/pages/ChapterEditor/components/DirectorsConsole/BoothTool';
 import { resetLineFlagsForTests } from '@/pages/ChapterEditor/components/DirectorsConsole/BoothTool/LineFlags';
 import { getSnapshot, reportTime, resetPlayerBusForTests, notifyEnded } from '@/store/playerBus';
@@ -89,6 +89,21 @@ describe('Listen', () => {
     resetPlayerBusForTests();
   });
 
+  it('keeps the later chapter when an earlier response arrives after a chapter switch', async () => {
+    const resolvers: Record<string, (value: ScriptViewResponse) => void> = {};
+    mockFetchScriptView = vi.fn((id: string) => new Promise<ScriptViewResponse>((resolve) => { resolvers[id] = resolve; }));
+    function Switcher() {
+      const [, setParams] = useSearchParams();
+      return <><button onClick={() => setParams({ chapter: 'chap-2' })}>Next chapter</button><BoothToolBody /></>;
+    }
+    render(<MemoryRouter initialEntries={['/?chapter=chap-1']}><Switcher /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Next chapter' }));
+    await act(async () => resolvers['chap-2']({ ...SCRIPT, chapter_id: 'chap-2', spans: [span('later', 'Later chapter.')], paragraphs: [{ id: 'p2', span_ids: ['later'] }] }));
+    expect(await screen.findByText('Later chapter.')).toBeInTheDocument();
+    await act(async () => resolvers['chap-1'](SCRIPT));
+    expect(screen.getByText('Later chapter.')).toBeInTheDocument();
+  });
+
   it('loads the chapter render ready to play without starting it', async () => {
     renderListen();
     await screen.findByText('Hello there.');
@@ -110,6 +125,17 @@ describe('Listen', () => {
     fireEvent.click(line('s1'));
     expect(getSnapshot().audioUrl).toContain('filename=s1.wav');
     expect(getSnapshot().playing).toBe(true);
+  });
+
+  it('plays cued dialogue while skipping non-spoken stage directions', async () => {
+    mockChapters = [{ id: 'chap-1', title: 'Chapter 1', audio_file_path: null }];
+    mockFetchScriptView = vi.fn().mockResolvedValue({ ...SCRIPT, spans: SCRIPT.spans.map((item) => item.id === 's3'
+      ? { ...item, audio_file_path: 'cue.wav', performance_data: { kind: 'dialogue', rendering: {}, performance: { acting_note: 'quietly' } } }
+      : item.id === 's1' ? { ...item, audio_file_path: 'first.wav' } : item) });
+    renderListen();
+    await screen.findByText('Hello there.');
+    act(() => notifyEnded());
+    expect(getSnapshot().audioUrl).toContain('filename=cue.wav');
   });
 
   it('seeks within a shared rendered audio group after loading it', async () => {

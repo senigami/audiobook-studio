@@ -19,9 +19,10 @@ interface ActionMenuProps {
     trigger?: React.ReactNode;
     disabled?: boolean;
     onOpenChange?: (open: boolean) => void;
+    tabIndex?: number;
 }
 
-export const ActionMenu: React.FC<ActionMenuProps> = ({ items, onDelete, trigger, disabled, onOpenChange }) => {
+export const ActionMenu: React.FC<ActionMenuProps> = ({ items, onDelete, trigger, disabled, onOpenChange, tabIndex }) => {
     const [isOpen, setIsOpen] = useState(false);
     const prevOpenRef = useRef(isOpen);
     
@@ -105,6 +106,7 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, onDelete, trigger
     return (
         <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <motion.button
+                tabIndex={tabIndex}
                 ref={triggerRef}
                 onClick={(e) => {
                     e.stopPropagation();

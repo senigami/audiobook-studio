@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Ellipsis, Pause, PanelRight, Play, SlidersHorizontal } from 'lucide-react';
 import { ToolbarMenu, type ToolbarMenuEntry } from './ToolbarMenu';
 import type { WorkspaceView } from './WorkspaceContext';
@@ -12,6 +12,9 @@ export interface ModeTab {
 interface WorkspaceToolbarProps {
   /** Chapter wayfinding: back, title with chapter menu, prev/next. */
   leading?: React.ReactNode;
+  chapterTitle: string;
+  chapterId?: string;
+  onRenameChapter?: (title: string) => Promise<void>;
   modes: ModeTab[];
   activeModeId: string;
   onSelectMode: (id: string) => void;
@@ -33,6 +36,9 @@ interface WorkspaceToolbarProps {
  */
 export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
   leading,
+  chapterTitle,
+  chapterId,
+  onRenameChapter,
   modes,
   activeModeId,
   onSelectMode,
@@ -46,6 +52,25 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
   onToggleInspector,
   showDesktopControls = true,
 }) => {
+  const [renaming, setRenaming] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(chapterTitle);
+  const [savingTitle, setSavingTitle] = useState(false);
+  const [renameError, setRenameError] = useState('');
+  useEffect(() => { setRenaming(false); setRenameError(''); }, [chapterId, chapterTitle]);
+  const saveTitle = async () => {
+    const title = titleDraft.trim();
+    if (!title || savingTitle || !onRenameChapter) return;
+    setSavingTitle(true);
+    setRenameError('');
+    try {
+      await onRenameChapter(title);
+      setRenaming(false);
+    } catch {
+      setRenameError('Could not rename chapter. Try again.');
+    } finally {
+      setSavingTitle(false);
+    }
+  };
   const viewEntries: ToolbarMenuEntry[] = [
     { kind: 'heading', id: 'view-heading', label: 'View' },
     { kind: 'check', id: 'view-book', role: 'menuitemradio', label: 'Book', checked: view.viewMode === 'book', onSelect: () => view.setViewMode('book') },
@@ -60,7 +85,26 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
 
   return (
     <div className="workspace-toolbar" role="toolbar" aria-label="Chapter workspace" data-testid="workspace-toolbar">
-      <div className="workspace-toolbar__leading">{leading}</div>
+      <div className="workspace-toolbar__leading">
+        {leading}
+        {onRenameChapter && (renaming ? (
+          <form className="workspace-toolbar__rename" onSubmit={(event) => { event.preventDefault(); void saveTitle(); }}>
+            <input autoFocus className="workspace-toolbar__rename-input" aria-label="Chapter title" value={titleDraft} disabled={savingTitle}
+              onChange={(event) => setTitleDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setRenaming(false); }
+              }} />
+            <button type="submit" disabled={savingTitle || !titleDraft.trim()}>Save</button>
+            <button type="button" disabled={savingTitle} onClick={() => setRenaming(false)}>Cancel</button>
+            {renameError && <span role="alert">{renameError}</span>}
+          </form>
+        ) : (
+          <ToolbarMenu label="Chapter actions" trigger={<Ellipsis size={16} aria-hidden="true" />} align="start"
+            entries={[{ kind: 'item', id: 'rename-chapter', label: 'Rename chapter', onSelect: () => {
+              setTitleDraft(chapterTitle); setRenameError(''); setRenaming(true);
+            } }]} />
+        ))}
+      </div>
 
       <div className="workspace-toolbar__center">
         {showModeSwitch && (

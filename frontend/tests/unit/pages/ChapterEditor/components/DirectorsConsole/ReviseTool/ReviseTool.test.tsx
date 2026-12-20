@@ -1,6 +1,6 @@
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useSearchParams } from 'react-router-dom';
 import { ReviseTool } from '@/pages/ChapterEditor/components/DirectorsConsole/ReviseTool';
 import type { ScriptSpan, ScriptViewResponse } from '@/types';
 
@@ -84,6 +84,21 @@ describe('Revise', () => {
     mockUpdateSegment = vi.fn().mockResolvedValue({ status: 'ok' });
     mockGenerateSegments = vi.fn().mockResolvedValue({ status: 'ok' });
     mockSplitSegment = vi.fn();
+  });
+
+  it('keeps the later chapter when an earlier response arrives after a chapter switch', async () => {
+    const resolvers: Record<string, (value: ScriptViewResponse) => void> = {};
+    mockFetchScriptView = vi.fn((id: string) => new Promise<ScriptViewResponse>((resolve) => { resolvers[id] = resolve; }));
+    function Switcher() {
+      const [, setParams] = useSearchParams();
+      return <><button onClick={() => setParams({ chapter: 'chap-2' })}>Next chapter</button><ReviseToolBody /></>;
+    }
+    render(<MemoryRouter initialEntries={['/?chapter=chap-1']}><Switcher /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Next chapter' }));
+    await act(async () => resolvers['chap-2']({ ...script([span('later', 'Later chapter.')]), chapter_id: 'chap-2' }));
+    expect(await screen.findByText('Later chapter.')).toBeInTheDocument();
+    await act(async () => resolvers['chap-1'](BASE));
+    expect(screen.getByText('Later chapter.')).toBeInTheDocument();
   });
 
   it('clicking a line opens an inline editor with Done and Cancel; other lines are inert while it is open', async () => {
@@ -170,6 +185,18 @@ describe('Revise', () => {
     expect(within(line('s1')).getByLabelText('Runs long')).toBeInTheDocument();
   });
 
+  it('keeps the editor open and shows an error when updating a segment fails', async () => {
+    mockUpdateSegment = vi.fn().mockRejectedValue(new Error('write failed'));
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: 'Changed words' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Save failed');
+    expect(screen.getByRole('textbox', { name: 'Edit line text' })).toHaveValue('Changed words');
+    expect(mockGenerateSegments).not.toHaveBeenCalled();
+  });
+
   it('a failed split shows an error and leaves the editor usable', async () => {
     mockSplitSegment = vi.fn().mockRejectedValue(new Error('boom'));
     renderRevise();
@@ -179,6 +206,21 @@ describe('Revise', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Save failed');
     expect(screen.getByRole('button', { name: 'Done' })).not.toBeDisabled();
+  });
+
+  it('does not split again when rendering fails after a successful split', async () => {
+    mockSplitSegment = vi.fn().mockResolvedValue({ segments: [{ id: 's1' }, { id: 's1b' }] });
+    mockGenerateSegments = vi.fn().mockRejectedValueOnce(new Error('queue failed')).mockResolvedValue({});
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: LONG_WITH_BREAK } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(mockGenerateSegments).toHaveBeenCalledTimes(2));
+    expect(mockSplitSegment).toHaveBeenCalledTimes(1);
+    expect(mockGenerateSegments).toHaveBeenLastCalledWith(['s1', 's1b']);
   });
 
   it('the inspector splits a long line picked with the keyboard', async () => {

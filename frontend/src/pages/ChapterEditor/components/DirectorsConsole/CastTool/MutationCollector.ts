@@ -43,7 +43,7 @@ const DEFAULT_FLUSH_INTERVAL_MS = 120;
 export class MutationCollector {
   private queue: QueueEntry[] = [];
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
-  private draining: Promise<void> | null = null;
+  private draining: Promise<ScriptViewResponse | undefined> | null = null;
 
   private chapterId: string;
   private callbacks: MutationCollectorCallbacks;
@@ -89,13 +89,13 @@ export class MutationCollector {
    * it again while a flush runs joins that flush instead of starting a second
    * request.
    */
-  flush(): Promise<void> {
+  flush(): Promise<ScriptViewResponse | undefined> {
     if (this.flushTimer) {
       clearTimeout(this.flushTimer);
       this.flushTimer = null;
     }
     if (!this.draining) {
-      if (this.queue.length === 0) return Promise.resolve();
+      if (this.queue.length === 0) return Promise.resolve(undefined);
       this.draining = this.drain().finally(() => {
         this.draining = null;
       });
@@ -134,7 +134,8 @@ export class MutationCollector {
     return { assignments, range_assignments: [] };
   }
 
-  private async drain(): Promise<void> {
+  private async drain(): Promise<ScriptViewResponse | undefined> {
+    let latest: ScriptViewResponse | undefined;
     while (this.queue.length > 0) {
       const chapterId = this.chapterId;
       const batch = this.takeBatch();
@@ -144,6 +145,7 @@ export class MutationCollector {
           ...batch,
         });
         if (chapterId !== this.chapterId) return;
+        latest = result;
         this.callbacks.adoptRevision(result.base_revision_id);
         this.callbacks.onFlushSuccess(result, this.queue.length === 0);
       } catch (error) {
@@ -158,5 +160,6 @@ export class MutationCollector {
         return;
       }
     }
+    return latest;
   }
 }

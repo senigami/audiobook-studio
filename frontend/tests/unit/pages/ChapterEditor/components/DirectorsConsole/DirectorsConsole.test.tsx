@@ -89,6 +89,8 @@ function renderConsole(props: Partial<React.ComponentProps<typeof DirectorsConso
         leading={<span>Chapter nav</span>}
         lexicon={<div data-testid="lexicon-stub">Lexicon entries</div>}
         wordCount={412}
+        chapterTitle={props.chapterTitle}
+        onRenameChapter={props.onRenameChapter}
         onOpenFullReader={props.onOpenFullReader ?? vi.fn()}
         {...props}
       />
@@ -144,6 +146,42 @@ describe('DirectorsConsole workspace', () => {
     expect(within(bar).getAllByRole('button')).toHaveLength(1);
     await user.click(screen.getByTestId('render-chapter'));
     expect(castRender).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the save state visible in Listen', async () => {
+    const user = userEvent.setup();
+    renderConsole();
+    await user.click(modeTab('Listen'));
+    expect(screen.getByTestId('status-bar')).toHaveTextContent('Saved');
+  });
+
+  it('renames a chapter with Enter and cancels with Escape', async () => {
+    const user = userEvent.setup();
+    const rename = vi.fn().mockResolvedValue(undefined);
+    renderConsole({ chapterTitle: 'Old chapter', onRenameChapter: rename });
+    await user.click(screen.getByRole('button', { name: 'Chapter actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Rename chapter' }));
+    const input = screen.getByRole('textbox', { name: 'Chapter title' });
+    expect(input).toHaveValue('Old chapter');
+    await user.clear(input);
+    await user.type(input, 'New chapter{Enter}');
+    expect(rename).toHaveBeenCalledWith('New chapter');
+    await user.click(screen.getByRole('button', { name: 'Chapter actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Rename chapter' }));
+    await user.type(screen.getByRole('textbox', { name: 'Chapter title' }), ' ignored{Escape}');
+    expect(rename).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('textbox', { name: 'Chapter title' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the rename field and shows an error when saving fails', async () => {
+    const user = userEvent.setup();
+    const rename = vi.fn().mockRejectedValue(new Error('network'));
+    renderConsole({ chapterTitle: 'Old chapter', onRenameChapter: rename });
+    await user.click(screen.getByRole('button', { name: 'Chapter actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Rename chapter' }));
+    await user.type(screen.getByRole('textbox', { name: 'Chapter title' }), ' revised{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not rename chapter');
+    expect(screen.getByRole('textbox', { name: 'Chapter title' })).toHaveValue('Old chapter revised');
   });
 
   describe('every old header and rail function is reachable from the toolbar menus', () => {

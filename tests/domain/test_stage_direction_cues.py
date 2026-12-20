@@ -206,7 +206,7 @@ def test_cue_reaches_render_request_only_for_capable_engine(tmp_path):
         groups = rows_as_groups(_rows(cid), "Voice A")
         entry = build_script_entry_for_group(groups[0], tmp_path, safe_mode=False)
         merged = build_chunk_groups(_rows(cid), "Voice A")
-    assert groups[0]["performance"]["delivery"] == {"pace": "slow", "pitch": "low", "pause_before_ms": 400}
+    assert groups[0]["performance"]["delivery"] == {"pace": "slow", "pitch": "low"}
     assert "emotion" not in groups[0]["performance"]
     assert entry["performance"]["export_format"] == "ssml_w3c"
     assert "performance" not in groups[1]
@@ -219,6 +219,20 @@ def test_cue_reaches_render_request_only_for_capable_engine(tmp_path):
         entry = build_script_entry_for_group(groups[0], tmp_path, safe_mode=False)
     assert "performance" not in groups[0]
     assert "performance" not in entry
+
+
+
+def test_pause_requires_break_capability():
+    _, cid, _ = _chapter(["Quietly now."], perf={0: json.dumps(CUE)})
+    with patch("app.domain.chunk_groups.resolve_profile_engine", return_value="fake_ssml"), \
+         patch.object(chunk_groups, "export_capabilities_for", side_effect=_caps(prosody=True, emotion=False)):
+        group = rows_as_groups(_rows(cid), "Voice A")[0]
+    assert "pause_before_ms" not in group["performance"]["delivery"]
+    caps = {**_caps(prosody=False, emotion=False)("fake_ssml"), "supports_break": True}
+    with patch("app.domain.chunk_groups.resolve_profile_engine", return_value="fake_ssml"), \
+         patch.object(chunk_groups, "export_capabilities_for", return_value=caps):
+        group = rows_as_groups(_rows(cid), "Voice A")[0]
+    assert group["performance"]["delivery"] == {"pause_before_ms": 400}
 
 
 # --- Split -------------------------------------------------------------------
@@ -284,3 +298,18 @@ def test_chapter_progress_counts_only_spoken_lines():
         conn.execute("UPDATE chapter_segments SET audio_status = 'unprocessed' WHERE id = ?", (ids[2],))
         conn.commit()
     assert get_chapter_segments_counts(cid) == (2, 3)
+
+
+def test_mixed_group_forwards_capability_filtered_performance_to_bridge(tmp_path):
+    from tts_engines.tts_mixed import handler
+
+    performance = {"export_format": "ssml_w3c", "delivery": {"pace": "slow"}}
+    group = {"segments": [{"id": "s1"}], "profile_name": "Voice A", "engine": "fake", "text_parts": ["Hello"], "performance": performance}
+    with patch.object(handler, "update_segment"), patch.object(handler, "get_speaker_settings", return_value={}), \
+         patch.object(handler, "extract_engine_settings", return_value={}), \
+         patch.object(handler, "get_voice_profile_dir", return_value=tmp_path), \
+         patch.object(handler, "generate_via_bridge", return_value=0) as bridge, \
+         patch.object(handler, "_is_valid_segment_artifact", return_value=True), \
+         patch.object(handler, "update_segments_bulk"):
+        handler.render_one_group(group, tmp_path, lambda _: None, lambda: False, "job", False)
+    assert bridge.call_args.kwargs["performance"] == performance

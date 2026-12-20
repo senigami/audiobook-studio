@@ -64,7 +64,7 @@ export function useBoothPlayback({
     }
     const currentPct = playerBus.position / playerBus.duration;
     const match = segmentTimeRanges.find(
-      (range) => currentPct >= range.startPct && currentPct <= range.endPct
+      (range) => currentPct >= range.startPct && (currentPct < range.endPct || (currentPct === 1 && range.endPct === 1))
     );
     return match ? match.id : segmentTimeRanges[0].id;
   }, [isCurrentChapterPlaying, playerBus.position, playerBus.duration, segmentTimeRanges]);

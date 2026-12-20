@@ -249,6 +249,7 @@ export function CastPalette({
       <button
         type="button"
         className="cast-row__icon-btn"
+        tabIndex={-1}
         disabled={!previewUrl}
         aria-label={playing ? `Pause ${who} preview` : `Play ${who} preview`}
         title={previewUrl ? 'Preview voice' : 'No preview recorded'}
@@ -314,12 +315,24 @@ export function CastPalette({
     const isTemp = tempIds.has(char.id);
 
     return (
-      <li key={char.id} className={`cast-row${armed ? ' cast-row--armed' : ''}`} data-testid={`cast-row-${char.id}`}>
+      <li key={char.id} onKeyDown={(event) => {
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+        const row = event.currentTarget.querySelector('.cast-row__line');
+        const main = row?.querySelector<HTMLButtonElement>('.cast-row__main');
+        const color = row?.querySelector<HTMLButtonElement>('.color-swatch-picker__dot');
+        const preview = row?.querySelector<HTMLButtonElement>('.cast-row__icon-btn:not(:disabled)');
+        const menu = row?.querySelector<HTMLButtonElement>('button[aria-label="More actions"]');
+        const actions = [main, color, preview, menu].filter((button): button is HTMLButtonElement => Boolean(button));
+        const index = actions.indexOf(document.activeElement as HTMLButtonElement);
+        const next = index + (event.key === 'ArrowRight' ? 1 : -1);
+        if (index >= 0 && actions[next]) { event.preventDefault(); actions[next].focus(); }
+      }} className={`cast-row${armed ? ' cast-row--armed' : ''}`} data-testid={`cast-row-${char.id}`}>
         <div className="cast-row__line">
           <ColorSwatchPicker
             value={char.color || 'var(--text-muted)'}
             onChange={(color) => onUpdateCharacterColor(char.id, color)}
             shape="dot"
+            tabIndex={-1}
             label={`Change ${char.name}'s color`}
           />
           <button
@@ -342,6 +355,7 @@ export function CastPalette({
           {renderPreview(char, activeProfile)}
           {isTemp && (onPromoteCharacter || onDeleteCharacter) && (
             <ActionMenu
+              tabIndex={-1}
               trigger={<MoreHorizontal size={14} aria-hidden="true" className="cast-row__menu-icon" />}
               items={[
                 ...(onPromoteCharacter ? [{ label: 'Promote to book cast', icon: ArrowUpCircle, onClick: () => onPromoteCharacter(char.id) }] : []),
@@ -400,7 +414,16 @@ export function CastPalette({
 
       <h3 className="cast-inspector__caption">In this chapter</h3>
       <ul className="cast-list" aria-label="Cast">
-        <li className={`cast-row${narratorArmed ? ' cast-row--armed' : ''}`} data-testid="cast-row-narrator">
+        <li onKeyDown={(event) => {
+          if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+          const main = event.currentTarget.querySelector<HTMLButtonElement>('.cast-row__main');
+          const preview = event.currentTarget.querySelector<HTMLButtonElement>('.cast-row__icon-btn:not(:disabled)');
+          const change = event.currentTarget.querySelector<HTMLButtonElement>('.cast-row__change-voice');
+          const actions = [main, preview, change].filter((button): button is HTMLButtonElement => Boolean(button));
+          const index = actions.indexOf(document.activeElement as HTMLButtonElement);
+          const next = index + (event.key === 'ArrowRight' ? 1 : -1);
+          if (index >= 0 && actions[next]) { event.preventDefault(); actions[next].focus(); }
+        }} className={`cast-row${narratorArmed ? ' cast-row--armed' : ''}`} data-testid="cast-row-narrator">
           <div className="cast-row__line">
             <span className="cast-row__dot cast-row__dot--narrator" aria-hidden="true" />
             <button
@@ -424,6 +447,7 @@ export function CastPalette({
               type="button"
               className="cast-row__detail cast-row__change-voice"
               data-testid="narrator-voice"
+              tabIndex={-1}
               onClick={(event) => onOpenNarratorVoice(anchorFrom(event.currentTarget))}
             >
               {localVoice ? 'Voice for this chapter' : 'Book default voice'}: <strong>{narratorVoice || 'not set'}</strong> · Change…

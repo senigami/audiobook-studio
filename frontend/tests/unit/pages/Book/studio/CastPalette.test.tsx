@@ -100,6 +100,26 @@ describe('Cast inspector list', () => {
     expect(screen.queryByText('Guard')).toBeNull();
   });
 
+  it('keeps one cast tab stop and reaches row actions with arrows', () => {
+    render(<Harness />);
+    const list = screen.getByRole('list', { name: 'Cast' });
+    expect(within(list).getAllByRole('button').filter((b) => b.tabIndex === 0 && !b.hasAttribute('disabled'))).toHaveLength(1);
+    const main = rowButton('cast-row-marcus');
+    main.focus();
+    fireEvent.keyDown(main, { key: 'ArrowRight' });
+    expect(screen.getByRole('button', { name: "Change Marcus's color" })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+    expect(screen.getByRole('button', { name: 'Play Marcus preview' })).toHaveFocus();
+  });
+
+  it('reaches the Narrator preview with an arrow from its row', () => {
+    render(<Harness chapterDefaultVoiceName="Marcus Reed" narratorPreviewUrl="/preview/marcus.mp3" />);
+    const main = rowButton('cast-row-narrator');
+    main.focus();
+    fireEvent.keyDown(main, { key: 'ArrowRight' });
+    expect(screen.getByRole('button', { name: 'Play Narrator preview' })).toHaveFocus();
+  });
+
   it('clicking a row arms the brush (Voice tool) and clicking again disarms it', () => {
     render(<Harness />);
     fireEvent.click(rowButton('cast-row-marcus'));

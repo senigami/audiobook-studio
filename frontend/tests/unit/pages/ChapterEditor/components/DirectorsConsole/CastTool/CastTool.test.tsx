@@ -476,6 +476,18 @@ describe('CastTool', () => {
       expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledWith(['b', 'c2']);
     });
 
+    it('renders a word paint that settles after leaving Cast', async () => {
+      mockBookDataContext();
+      let settle!: (value: unknown) => void;
+      const flushAssignments = vi.fn(() => new Promise((resolve) => { settle = resolve; }));
+      mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null)]), flushAssignments });
+      renderCast();
+      act(() => shell.exit?.());
+      expect(flushAssignments).toHaveBeenCalled();
+      await act(async () => settle(scriptData([span('a', null), span('a2', 'marcus')])));
+      expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledWith(['a2']);
+    });
+
     it('queues nothing when no voice changed', () => {
       mockBookDataContext();
       mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null), span('b', 'marcus')]) });

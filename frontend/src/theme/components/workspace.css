@@ -39,6 +39,22 @@
   min-width: 0;
 }
 
+.workspace-toolbar__rename {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.workspace-toolbar__rename-input {
+  min-width: 0;
+  width: 12rem;
+  padding: var(--space-1);
+  color: var(--text-primary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+}
+
 .workspace-toolbar__center {
   display: flex;
   flex: 1 0 auto;

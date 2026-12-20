@@ -16,17 +16,27 @@ export async function ensureProfileForVoice(voice: VoiceChoice): Promise<string>
   // The server may store the profile under another name (the name was taken).
   const profileName: string = data.profile_name || voice.name;
 
-  const engine = await fetch(`/api/speaker-profiles/${encodeURIComponent(profileName)}/engine`, {
-    method: 'POST',
-    body: new URLSearchParams({ engine: voice.engineId }),
-  });
-  if (!engine.ok) throw new Error(`Could not set the engine for ${voice.name}`);
+  try {
+    const engine = await fetch(`/api/speaker-profiles/${encodeURIComponent(profileName)}/engine`, {
+      method: 'POST',
+      body: new URLSearchParams({ engine: voice.engineId }),
+    });
+    if (!engine.ok) throw new Error(`Could not set the engine for ${voice.name}`);
 
-  const asset = await fetch(`/api/speaker-profiles/${encodeURIComponent(profileName)}/voice-asset-id`, {
-    method: 'POST',
-    body: new URLSearchParams({ voice_id: voice.voiceId }),
-  });
-  if (!asset.ok) throw new Error(`Could not save the chosen voice for ${voice.name}`);
+    const asset = await fetch(`/api/speaker-profiles/${encodeURIComponent(profileName)}/voice-asset-id`, {
+      method: 'POST',
+      body: new URLSearchParams({ voice_id: voice.voiceId }),
+    });
+    if (!asset.ok) throw new Error(`Could not save the chosen voice for ${voice.name}`);
+  } catch (error) {
+    try {
+      const cleanup = await fetch(`/api/speaker-profiles/${encodeURIComponent(profileName)}`, { method: 'DELETE' });
+      if (!cleanup.ok) throw new Error('Profile cleanup failed');
+    } catch {
+      throw new Error(`${error instanceof Error ? error.message : String(error)}; could not remove the incomplete profile ${profileName}`);
+    }
+    throw error;
+  }
   // The voice lists read the shell's shared data; reload it so the new voice shows.
   requestHomeDataRefresh();
   return profileName;

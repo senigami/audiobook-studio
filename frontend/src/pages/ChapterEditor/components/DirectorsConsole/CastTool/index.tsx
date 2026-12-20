@@ -250,10 +250,12 @@ const CastToolBody: React.FC = () => {
     const snapshot = assignmentSnapshotRef.current;
     assignmentSnapshotRef.current = null;
     if (!snapshot || !scriptViewData || snapshot.chapterId !== activeChapterId) return;
-    const changed = changedSpanIds(snapshot, scriptViewData.spans);
-    if (changed.length === 0) return;
-    // Paints still queued must land before the render reads them.
-    void (flushAssignments?.() ?? Promise.resolve()).then(() => handleGenerateWithFallback(changed));
+    // The server decides the new span IDs for a word paint. Wait for the
+    // collector before comparing, including when the visible script is unchanged.
+    void (flushAssignments?.() ?? Promise.resolve(undefined)).then((settled) => {
+      const changed = changedSpanIds(snapshot, settled?.spans ?? scriptViewData.spans);
+      if (changed.length > 0) void handleGenerateWithFallback(changed);
+    });
   });
 
   const spans = scriptViewData?.spans;
