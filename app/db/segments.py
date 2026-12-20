@@ -7,6 +7,8 @@ import time
 from typing import List, Dict, Any, Optional
 from .core import _db_lock, get_connection
 import sqlite3
+from .chapter_locks import chapter_lock
+from .segment_contiguity import assert_chapter_contiguity
 from .segment_tombstones import has_tombstone, write_tombstone
 from ..utils.render_trace import trace
 
@@ -262,6 +264,54 @@ def clear_duplicate_segment_audio_paths(chapter_id: str, keep_segment_ids: List[
             conn.commit()
             return duplicate_ids
 
+def _splice_segment_text_edit(conn, segment_id: str, new_text: str) -> None:
+    """Keep INV-1 true when one segment's text is edited in place.
+
+    The chapter's canonical text takes the edit, this row's end_offset and
+    text_hash follow it, and every later segment shifts by the length change,
+    so a later split derives its offsets from rows that still chain. A row
+    without offsets (bare pre-migration schema, or never synced) is left to
+    the plain text write.
+    """
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(chapter_segments)")}
+    if "text_hash" not in cols:
+        return
+    row = conn.execute(
+        "SELECT chapter_id, start_offset, end_offset FROM chapter_segments WHERE id = ?",
+        (segment_id,),
+    ).fetchone()
+    if row is None or row["start_offset"] is None or row["end_offset"] is None:
+        return
+    chapter_id, start, old_end = row["chapter_id"], row["start_offset"], row["end_offset"]
+    delta = len(new_text) - (old_end - start)
+
+    with chapter_lock(conn, chapter_id, held_by="update_segment_text"):
+        chapter = conn.execute("SELECT text_content FROM chapters WHERE id = ?", (chapter_id,)).fetchone()
+        canon = (chapter["text_content"] if chapter else None) or ""
+        conn.execute(
+            "UPDATE chapters SET text_content = ? WHERE id = ?",
+            (canon[:start] + new_text + canon[old_end:], chapter_id),
+        )
+        conn.execute(
+            "UPDATE chapter_segments SET text_content = ?, text_hash = ?, end_offset = ? WHERE id = ?",
+            (new_text, segment_text_hash(new_text), start + len(new_text), segment_id),
+        )
+        conn.execute(
+            """
+            UPDATE chapter_segments
+               SET start_offset = start_offset + ?, end_offset = end_offset + ?
+             WHERE chapter_id = ? AND id != ? AND start_offset >= ?
+            """,
+            (delta, delta, chapter_id, segment_id, old_end),
+        )
+        assert_chapter_contiguity(conn, chapter_id)
+        if "render_epoch" in {r[1] for r in conn.execute("PRAGMA table_info(chapters)")}:
+            conn.execute("UPDATE chapters SET render_epoch = render_epoch + 1 WHERE id = ?", (chapter_id,))
+        # chapter_lock needs its body to commit; a ContiguityViolation above
+        # rolls back the splice and the new text together.
+        conn.commit()
+
+
 def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
     if not updates: return False
     updates = _encode_segment_updates(updates)
@@ -285,6 +335,8 @@ def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
                     cleanup_chapter_id = current["chapter_id"]
                     cleanup_project_id = current["project_id"]
                     stale_audio_path = current["audio_file_path"]
+            if "text_content" in updates:
+                _splice_segment_text_edit(conn, segment_id, updates["text_content"] or "")
             fields = []
             values = []
             for k, v in updates.items():
@@ -433,9 +485,9 @@ def write_back_segment_audio_guarded(
 
     Applies ``audio_status='done'``/``audio_file_path``/``audio_generated_at``
     per segment id ONLY if the row's live ``(text_hash, character_id,
-    speaker_profile_name)`` still matches the fingerprint captured at job
+    speaker_profile_name, performance_data)`` still matches the fingerprint captured at job
     submission time. A mismatch means the segment's shape changed underneath
-    an in-flight render (a resync or reassignment) -- that id's result is
+    an in-flight render (a resync, reassignment or cue change) -- that id's result is
     discarded rather than applied to a row that now means something
     different. Handled per-row, not all-or-nothing: a multi-segment group
     sharing one audio file can have some members apply and others discard.
@@ -459,7 +511,15 @@ def write_back_segment_audio_guarded(
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()
+            from ..domain.chapters.performance_schema import decode_performance_data  # noqa: PLC0415 -- db must not import domain at module load
             for seg_id, fp in fingerprints.items():
+                # Compared decoded, not as raw text, so legacy rows whose JSON
+                # was not written by the encoder still match themselves.
+                cursor.execute("SELECT performance_data FROM chapter_segments WHERE id = ?", (seg_id,))
+                live = cursor.fetchone()
+                if live is None or decode_performance_data(live["performance_data"]) != decode_performance_data(fp.get("performance_data")):
+                    stale.append(seg_id)
+                    continue
                 cursor.execute(
                     """
                     UPDATE chapter_segments

@@ -17,7 +17,20 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-def _ensure_default_speaker_profile(speaker_id: str, speaker_name: str, default_profile_name: Optional[str]) -> str:
+def _ensure_default_speaker_profile(
+    speaker_id: str,
+    speaker_name: str,
+    default_profile_name: Optional[str],
+    adopt_unassigned: bool = False,
+) -> str:
+    """Create or link the speaker's default profile folder, returning its name.
+
+    A folder that already exists is never taken over by a new speaker unless
+    its profile.json already names this speaker, or the caller says it is
+    attaching that unassigned profile (``adopt_unassigned``). Otherwise the
+    next free ``{name}_{n}`` is used, so a client that later cleans up its own
+    new profile cannot delete a voice the user already had.
+    """
     profile_name = default_profile_name or speaker_name
     try:
         profile_name = voices_helpers._valid_profile_name(profile_name)
@@ -36,7 +49,8 @@ def _ensure_default_speaker_profile(speaker_id: str, speaker_name: str, default_
                 logger.warning("Failed to read existing speaker profile metadata for %s", meta_path, exc_info=True)
                 meta = {}
 
-        if meta.get("speaker_id") and meta["speaker_id"] != speaker_id:
+        owner = meta.get("speaker_id")
+        if owner != speaker_id and (owner or not adopt_unassigned):
             idx = 1
             while voices_helpers._existing_voice_profile_dir(f"{profile_name}_{idx}"):
                 idx += 1

@@ -15,6 +15,7 @@ export async function ensureProfileForVoice(voice: VoiceChoice): Promise<string>
   const data = await created.json();
   // The server may store the profile under another name (the name was taken).
   const profileName: string = data.profile_name || voice.name;
+  const speakerId: string | undefined = data.speaker_id || data.id;
 
   try {
     const engine = await fetch(`/api/speaker-profiles/${encodeURIComponent(profileName)}/engine`, {
@@ -32,8 +33,13 @@ export async function ensureProfileForVoice(voice: VoiceChoice): Promise<string>
     try {
       const cleanup = await fetch(`/api/speaker-profiles/${encodeURIComponent(profileName)}`, { method: 'DELETE' });
       if (!cleanup.ok) throw new Error('Profile cleanup failed');
+      // The speaker row would otherwise stay behind with no profile.
+      if (speakerId) {
+        const speakerCleanup = await fetch(`/api/speakers/${encodeURIComponent(speakerId)}`, { method: 'DELETE' });
+        if (!speakerCleanup.ok) throw new Error('Speaker cleanup failed');
+      }
     } catch {
-      throw new Error(`${error instanceof Error ? error.message : String(error)}; could not remove the incomplete profile ${profileName}`);
+      throw new Error(`${error instanceof Error ? error.message : String(error)}; could not remove the incomplete voice ${profileName}`);
     }
     throw error;
   }

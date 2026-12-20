@@ -111,3 +111,73 @@ def test_split_route_rejects_bad_offsets(client, body):
 
 def test_split_route_unknown_segment_is_404(client):
     assert client.post("/api/segments/nope/split", json={"offset": 2}).status_code == 404
+
+
+def _synced_chapter(text: str) -> tuple[str, list[dict]]:
+    from app.db.segments import sync_chapter_segments
+
+    cid = create_chapter(create_project("Edit Split Test"), "Chapter 1", text_content=text)
+    sync_chapter_segments(cid, text)
+    return cid, get_chapter_segments(cid)
+
+
+def _chapter_text(cid: str) -> str:
+    with get_connection() as conn:
+        return conn.execute("SELECT text_content FROM chapters WHERE id = ?", (cid,)).fetchone()["text_content"]
+
+
+def _assert_chain(cid: str) -> list[dict]:
+    segs = sorted(get_chapter_segments(cid), key=lambda s: s["start_offset"])
+    assert segs[0]["start_offset"] == 0
+    for a, b in zip(segs, segs[1:]):
+        assert a["end_offset"] == b["start_offset"]
+    assert segs[-1]["end_offset"] == len(_chapter_text(cid))
+    return segs
+
+
+@pytest.mark.parametrize("new_text", ["First line, now much longer than before. ", "Hi. "])
+def test_segment_text_edit_keeps_offsets_chained_and_split_works(client, new_text):
+    from app.db.segments import segment_text_hash
+
+    cid, segs = _synced_chapter("First line. Second line. Third line.")
+    assert len(segs) >= 2
+    first = segs[0]
+    rest = "".join(s["text_content"] for s in segs[1:])
+
+    resp = client.put(f"/api/segments/{first['id']}", json={"text_content": new_text})
+    assert resp.status_code == 200
+
+    chain = _assert_chain(cid)
+    edited = chain[0]
+    assert edited["id"] == first["id"]
+    assert edited["text_content"] == new_text
+    assert edited["end_offset"] == len(new_text)
+    assert edited["text_hash"] == segment_text_hash(new_text)
+    assert _chapter_text(cid) == new_text + rest
+
+    split = client.post(f"/api/segments/{first['id']}/split", json={"offset": 3})
+    assert split.status_code == 200
+    left, right = split.json()["segments"]
+    assert left["text_content"] + right["text_content"] == new_text
+    _assert_chain(cid)
+
+
+def test_split_route_maps_contiguity_violation_to_409(client):
+    cid, segs = _synced_chapter("First line. Second line.")
+    with get_connection() as conn:
+        conn.execute("UPDATE chapter_segments SET end_offset = end_offset + 5 WHERE id = ?", (segs[0]["id"],))
+        conn.commit()
+    resp = client.post(f"/api/segments/{segs[0]['id']}/split", json={"offset": 3})
+    assert resp.status_code == 409
+
+
+def test_text_edit_on_out_of_step_chapter_is_409_and_changes_nothing(client):
+    cid, segs = _synced_chapter("First line. Second line.")
+    with get_connection() as conn:
+        conn.execute("UPDATE chapter_segments SET start_offset = start_offset + 2 WHERE id = ?", (segs[-1]["id"],))
+        conn.commit()
+    before_text = _chapter_text(cid)
+    resp = client.put(f"/api/segments/{segs[0]['id']}", json={"text_content": "Changed. "})
+    assert resp.status_code == 409
+    assert _chapter_text(cid) == before_text
+    assert get_chapter_segments(cid)[0]["text_content"] == segs[0]["text_content"]

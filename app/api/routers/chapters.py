@@ -20,6 +20,7 @@ from ...db.state import update_job
 from ...core.constants import DEFAULT_VOICE_SENTINEL
 from ..ws import broadcast_chapter_updated, broadcast_queue_update
 from ...domain.chunk_groups import rows_as_groups, load_chunk_segments
+from ...db.segment_contiguity import ContiguityViolation
 from ...domain.chapters.operations import split_segment, SegmentSplitOffsetError
 from ...domain.chapters.performance_schema import PerformanceDataValidationError, encode_performance_data
 
@@ -257,9 +258,15 @@ async def api_update_segment_route(segment_id: str, request: Request):
             updates[k] = None
     _validated_performance_updates(updates)
 
-    success = await anyio.to_thread.run_sync(
-        lambda: update_segment(segment_id, **updates)
-    )
+    try:
+        success = await anyio.to_thread.run_sync(
+            lambda: update_segment(segment_id, **updates)
+        )
+    except ContiguityViolation:
+        raise HTTPException(
+            status_code=409,
+            detail="This chapter's lines are out of step with its text. Re-sync the chapter and try again.",
+        ) from None
     return JSONResponse({"status": "ok" if success else "error"})
 
 
@@ -274,6 +281,12 @@ async def api_split_segment(segment_id: str, request: Request):
         data = await anyio.to_thread.run_sync(lambda: split_segment(segment_id, offset))
     except SegmentSplitOffsetError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
+    except ContiguityViolation:
+        # The chapter's segment offsets no longer match its text; a re-sync repairs that.
+        raise HTTPException(
+            status_code=409,
+            detail="This chapter's lines are out of step with its text. Re-sync the chapter and try again.",
+        ) from None
     if data is None:
         raise HTTPException(status_code=404, detail="Segment not found.")
     # Same row shape as GET /chapters/{id}/segments, which omits segment_order.

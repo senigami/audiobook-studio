@@ -18,6 +18,7 @@ from .chapters.performance_schema import (
     RenderingMode,
     RenderingValue,
     SegmentKind,
+    decode_performance_data,
     parse_performance_data,
 )
 from .chapters.rendering import (
@@ -335,7 +336,7 @@ def build_script_entry_for_group(
 
     # Write-back fingerprint guard (#232 Task 003, INV-2): capture, per
     # member segment, the exact (text_hash, character_id,
-    # speaker_profile_name) the guard will re-check at write-back time.
+    # speaker_profile_name, performance_data) the guard will re-check at write-back time.
     # speaker_profile_name is the RAW column (not the resolved
     # engine/profile above) -- comparing raw-to-raw at both ends is what
     # makes the guard correct for a fallback-voiced segment whose column is
@@ -345,6 +346,9 @@ def build_script_entry_for_group(
             "text_hash": segment_text_hash(s.get("text_content") or ""),
             "character_id": s.get("character_id"),
             "speaker_profile_name": s.get("speaker_profile_name"),
+            # Decoded, so a row read raw or decoded fingerprints the same and
+            # a cue or stage-direction change mid-render is caught at write-back.
+            "performance_data": decode_performance_data(s.get("performance_data")),
         }
         for s in group["segments"]
     }
