@@ -292,17 +292,34 @@ def _splice_segment_text_edit(conn, segment_id: str, new_text: str) -> None:
             "UPDATE chapters SET text_content = ? WHERE id = ?",
             (canon[:start] + new_text + canon[old_end:], chapter_id),
         )
-        conn.execute(
-            "UPDATE chapter_segments SET text_content = ?, text_hash = ?, end_offset = ? WHERE id = ?",
-            (new_text, segment_text_hash(new_text), start + len(new_text), segment_id),
+        # ux_seg_start/ux_seg_end are checked row by row, so moving rows one at
+        # a time can land on an offset another row still holds. Park every
+        # moving row on a unique negative sentinel first, as
+        # sync_chapter_segments does, then write the final offsets.
+        moving = conn.execute(
+            """
+            SELECT id, start_offset, end_offset FROM chapter_segments
+             WHERE chapter_id = ? AND (id = ? OR start_offset >= ?)
+            """,
+            (chapter_id, segment_id, old_end),
+        ).fetchall()
+        conn.executemany(
+            "UPDATE chapter_segments SET start_offset = ?, end_offset = ? WHERE id = ?",
+            [(-(i + 1), -(i + 1), r["id"]) for i, r in enumerate(moving)],
+        )
+        final = []
+        for r in moving:
+            if r["id"] == segment_id:
+                final.append((start, start + len(new_text), r["id"]))
+            else:
+                final.append((r["start_offset"] + delta, r["end_offset"] + delta, r["id"]))
+        conn.executemany(
+            "UPDATE chapter_segments SET start_offset = ?, end_offset = ? WHERE id = ?",
+            final,
         )
         conn.execute(
-            """
-            UPDATE chapter_segments
-               SET start_offset = start_offset + ?, end_offset = end_offset + ?
-             WHERE chapter_id = ? AND id != ? AND start_offset >= ?
-            """,
-            (delta, delta, chapter_id, segment_id, old_end),
+            "UPDATE chapter_segments SET text_content = ?, text_hash = ? WHERE id = ?",
+            (new_text, segment_text_hash(new_text), segment_id),
         )
         assert_chapter_contiguity(conn, chapter_id)
         if "render_epoch" in {r[1] for r in conn.execute("PRAGMA table_info(chapters)")}:

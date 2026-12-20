@@ -261,6 +261,9 @@ async def api_update_segment_route(segment_id: str, request: Request):
         if k in updates and updates[k] == "":
             updates[k] = None
     _validated_performance_updates(updates)
+    # An empty line would share its start offset with the next line.
+    if "text_content" in updates and not (updates["text_content"] or ""):
+        raise HTTPException(status_code=400, detail="A line can't be empty.")
 
     try:
         success = await anyio.to_thread.run_sync(

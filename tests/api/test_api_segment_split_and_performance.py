@@ -206,3 +206,20 @@ def test_bulk_update_rejects_text_content(client):
     )
     assert resp.status_code == 400
     assert get_chapter_segments(cid)[0]["text_content"] == segs[0]["text_content"]
+
+
+def test_text_edit_growing_by_exactly_the_next_line_length_saves(client):
+    cid, segs = _synced_chapter("First line. Second line. Third line.")
+    first, second = segs[0], segs[1]
+    new_text = first["text_content"] + "x" * len(second["text_content"])
+    resp = client.put(f"/api/segments/{first['id']}", json={"text_content": new_text})
+    assert resp.status_code == 200
+    chain = _assert_chain(cid)
+    assert chain[0]["text_content"] == new_text
+
+
+def test_text_edit_to_empty_is_400(client):
+    cid, segs = _synced_chapter("First line. Second line.")
+    resp = client.put(f"/api/segments/{segs[0]['id']}", json={"text_content": ""})
+    assert resp.status_code == 400
+    assert get_chapter_segments(cid)[0]["text_content"] == segs[0]["text_content"]
