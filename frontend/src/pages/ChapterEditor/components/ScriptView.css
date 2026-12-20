@@ -702,9 +702,9 @@
 .script-line--stage .script-line-speaker {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--space-1);
-  text-align: right;
+  text-align: left;
   font-family: var(--font-ui);
   font-size: var(--type-caption);
   font-weight: var(--type-weight-caption);
