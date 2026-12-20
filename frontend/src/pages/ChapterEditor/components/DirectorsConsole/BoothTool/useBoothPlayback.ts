@@ -1,15 +1,21 @@
 import { useMemo } from 'react';
 import { usePlayerBus, loadAndPlay, play, pause, seek } from '@/store/playerBus';
-import type { ChapterSegment } from '@/types';
+
+/** A line that has audio in the chapter render, in reading order. */
+export interface TimedLine {
+  id: string;
+  text_content?: string | null;
+}
 
 /**
- * Ported from `frontend/src/pages/Book/stages/ReviewStage/useReviewPlayback.ts`
- * (renamed only — same percent-based active-segment mapping, no behavior
- * change). See design-docs/plans/active/directors_console_activation/tasks/004-booth-tool.md.
+ * Maps the chapter render's playhead onto its lines by each line's share of
+ * the spoken text. Callers pass only spoken lines: a stage direction has no
+ * audio, so counting it would push every later line out of step and let the
+ * playhead stop on text that is never heard.
  */
 export interface UseBoothPlaybackOptions {
   chapterId: string | null;
-  segments: ChapterSegment[];
+  segments: TimedLine[];
 }
 
 export function useBoothPlayback({
@@ -58,7 +64,7 @@ export function useBoothPlayback({
     }
     const currentPct = playerBus.position / playerBus.duration;
     const match = segmentTimeRanges.find(
-      (range) => currentPct >= range.startPct && currentPct <= range.endPct
+      (range) => currentPct >= range.startPct && (currentPct < range.endPct || (currentPct === 1 && range.endPct === 1))
     );
     return match ? match.id : segmentTimeRanges[0].id;
   }, [isCurrentChapterPlaying, playerBus.position, playerBus.duration, segmentTimeRanges]);

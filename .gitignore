@@ -229,3 +229,10 @@ audiobook_studio.db
 
 # Persisted rotating server log (#252)
 /logs/
+
+# Checklist state is local; root templates are shared.
+**/.checklists/
+!/.checklists/
+/.checklists/*
+!/.checklists/templates/
+!/.checklists/templates/**

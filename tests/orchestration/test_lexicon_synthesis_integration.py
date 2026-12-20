@@ -130,7 +130,7 @@ class TestMixedSynthesisLexiconIntegration:
 
         original_render = handler_mod._render_segment
 
-        def mock_render(engine_id, text, profile_name, out_wav, safe_mode, on_output, cancel_check, task_id=None):
+        def mock_render(engine_id, text, profile_name, out_wav, safe_mode, on_output, cancel_check, task_id=None, performance=None):
             rendered_texts.append(text)
             # Write a stub wav so the handler doesn't fail on file-not-found
             out_wav.parent.mkdir(parents=True, exist_ok=True)
@@ -181,7 +181,7 @@ class TestMixedSynthesisLexiconIntegration:
 
         import tts_engines.tts_mixed.handler as handler_mod
 
-        def mock_render(engine_id, text, profile_name, out_wav, safe_mode, on_output, cancel_check, task_id=None):
+        def mock_render(engine_id, text, profile_name, out_wav, safe_mode, on_output, cancel_check, task_id=None, performance=None):
             rendered_texts.append(text)
             out_wav.parent.mkdir(parents=True, exist_ok=True)
             out_wav.write_bytes(b"RIFF" + b"\x00" * 36)

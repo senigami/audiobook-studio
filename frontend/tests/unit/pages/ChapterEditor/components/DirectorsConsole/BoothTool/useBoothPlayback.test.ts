@@ -119,4 +119,12 @@ describe('useBoothPlayback hook', () => {
 
     expect(result.current.activeSegmentId).toBe('s2');
   });
+  it('highlights the later line at a shared boundary', () => {
+    const segments = [{ id: 'a', text_content: 'aaaa' }, { id: 'b', text_content: 'bbbb' }];
+    const { result } = renderHook(() => useBoothPlayback({ chapterId: 'chap-1', segments }));
+    act(() => result.current.playChapter('/chapters/chap-1/audio', 'Chapter'));
+    act(() => result.current.seekToSegment('b'));
+    expect(result.current.activeSegmentId).toBe('b');
+  });
+
 });

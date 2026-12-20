@@ -234,4 +234,36 @@ describe('ChapterTextPanel', () => {
 
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
+
+  describe('Write mode lock (gated variant)', () => {
+    const readyChapter: Chapter = { ...draftChapter, id: 'chapter-ready', char_count: 19, total_segments_count: 2 };
+    const castChapter: Chapter = { ...draftChapter, id: 'chapter-cast', audio_status: 'processing', done_segments_count: 1, total_segments_count: 2 };
+
+    it.each([
+      ['Draft', draftChapter],
+      ['Ready', readyChapter],
+    ])('%s chapters open editable with no lock', async (_label, chapter) => {
+      vi.mocked(api.fetchChapter).mockResolvedValue(chapter);
+      render(<ChapterTextPanel chapter={chapter} variant="gated" />);
+      expect(await screen.findByLabelText('Chapter manuscript text')).toBeInTheDocument();
+      expect(screen.queryByTestId('write-lock')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['Cast', castChapter],
+      ['Rendered', producedChapter],
+    ])('%s chapters open read-only; Edit Text warns that assignments may be lost before unlocking', async (_label, chapter) => {
+      vi.mocked(api.fetchChapter).mockResolvedValue(chapter);
+      render(<ChapterTextPanel chapter={chapter} variant="gated" />);
+      const lock = await screen.findByTestId('write-lock');
+      expect(screen.queryByLabelText('Chapter manuscript text')).not.toBeInTheDocument();
+
+      fireEvent.click(lock);
+      expect(screen.getByRole('alert')).toHaveTextContent('Voice assignments are matched best-effort');
+      expect(screen.queryByLabelText('Chapter manuscript text')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Edit Anyway' }));
+      expect(screen.getByLabelText('Chapter manuscript text')).toBeInTheDocument();
+    });
+  });
 });

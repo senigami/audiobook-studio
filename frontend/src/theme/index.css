@@ -10,5 +10,7 @@
 @import '@/theme/components/player.css';
 @import '@/theme/components/voice-lab.css';
 @import '@/theme/components/review-tools.css';
+@import '@/theme/components/workspace.css';
+@import '@/theme/components/cast-inspector.css';
 @import '@/theme/components/misc.css';
 @import '@/theme/utilities.css';

@@ -1,6 +1,6 @@
 # Task 013 — Wire Revise mode's computed split into the real split endpoint
 
-Status: pending
+Status: built in run 188-chapter-editor-console (2026-12-19)
 
 Risk: none (small, calls task 012's endpoint; self-contained to `ReviseTool`)
 

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { ReactNode } from 'react';
-import { ArrowLeft, Bookmark, BookMarked, ChevronDown, ChevronLeft, ChevronRight, Library, SkipForward } from 'lucide-react';
+import { ChevronLeft as BackIcon, Bookmark, BookMarked, ChevronDown, ChevronLeft, ChevronRight, Library, SkipForward } from 'lucide-react';
 import type { Chapter, Job } from '@/types';
 import { setLastChapter } from '@/pages/Book/lib/stages';
 import { StatusOrb } from '@/components/ui/StatusOrb';
@@ -15,14 +14,6 @@ interface ChapterWorkspaceHeaderProps {
   chapters: Chapter[];
   activeChapterId: string;
   jobs?: Record<string, Job>;
-  /**
-   * Extra trailing action(s) rendered in the same toolbar row (e.g.
-   * BookLayout's Lexicon panel toggle). Consolidating these into one row
-   * avoids an orphaned button floating alone in its own dead vertical band
-   * below the header (design-critique HIG finding) — reclaiming that space
-   * for the manuscript.
-   */
-  rightSlot?: ReactNode;
 }
 
 // ---------------------------------------------------------------------------
@@ -145,16 +136,16 @@ function ChapterDropdown({
 }
 
 /**
- * Header for the Chapter Workspace.
- * Shows: back-to-Contents button · chapter title · Contents ▾ dropdown switcher · prev/next navigation
- *        · jump-to-next-unrendered · bookmark controls.
+ * Chapter wayfinding for the workspace toolbar's leading edge: back to
+ * Contents, the chapter title as the chapter menu, prev/next, jump to the
+ * next unrendered chapter, and bookmarks. DirectorsConsole's toolbar hosts
+ * it, so it is a group inside that toolbar rather than a toolbar of its own.
  */
 export function ChapterWorkspaceHeader({
   bookId,
   chapters,
   activeChapterId,
   jobs = {},
-  rightSlot,
 }: ChapterWorkspaceHeaderProps) {
   const navigate = useNavigate();
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -343,7 +334,7 @@ export function ChapterWorkspaceHeader({
   );
 
   return (
-    <div className="chapter-workspace-header" role="toolbar" aria-label="Chapter workspace navigation">
+    <div className="chapter-workspace-header" role="group" aria-label="Chapter navigation">
       {/* Back to Contents */}
       <button
         type="button"
@@ -351,18 +342,18 @@ export function ChapterWorkspaceHeader({
         onClick={handleBack}
         aria-label="Back to Contents"
       >
-        <ArrowLeft size={14} strokeWidth={2.2} aria-hidden="true" />
+        <BackIcon size={16} strokeWidth={2.2} aria-hidden="true" />
         <span>Contents</span>
       </button>
 
-      <span className="chapter-workspace-header__sep" aria-hidden="true">·</span>
+      {/* With one chapter the title is plain text; with more it is the
+          chapter menu's trigger, so the chevron sits right beside it. */}
+      {chapters.length <= 1 && (
+        <span className="chapter-workspace-header__title" aria-current="page">
+          {activeChapter?.title ?? activeChapterId}
+        </span>
+      )}
 
-      {/* Chapter title */}
-      <span className="chapter-workspace-header__title" aria-current="page">
-        {activeChapter?.title ?? activeChapterId}
-      </span>
-
-      {/* Contents dropdown switcher */}
       {chapters.length > 1 && (
         <div
           ref={dropdownRef}
@@ -378,15 +369,13 @@ export function ChapterWorkspaceHeader({
             aria-expanded={dropdownOpen}
             aria-label="Switch chapter"
           >
-            {/* "Chapter N of M" instead of plain "Contents" — a first-time user
-                read a bare heading-like label as non-interactive (persona
-                fast-follow, Rosa/nontechnical-author finding from the
-                contextual-left-nav sign-off). The chevron + bordered/filled
-                trigger styling below is the other half of that fix. */}
-            <span>
-              {activeIndex >= 0 ? `Chapter ${activeIndex + 1} of ${chapters.length}` : 'Contents'}
+            {activeIndex >= 0 && (
+              <span className="chapter-workspace-header__number" aria-hidden="true">{activeIndex + 1}</span>
+            )}
+            <span className="chapter-workspace-header__title" aria-current="page">
+              {activeChapter?.title ?? activeChapterId}
             </span>
-            <ChevronDown size={12} strokeWidth={2.5} aria-hidden="true" />
+            <ChevronDown size={14} strokeWidth={2.2} aria-hidden="true" />
           </button>
 
           {dropdownOpen && (
@@ -517,9 +506,6 @@ export function ChapterWorkspaceHeader({
         )}
       </div>
 
-      {rightSlot && (
-        <div className="chapter-workspace-header__right-slot">{rightSlot}</div>
-      )}
     </div>
   );
 }

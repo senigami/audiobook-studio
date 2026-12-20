@@ -1,10 +1,12 @@
-import { useMemo, useState, type KeyboardEvent } from 'react';
-import { ChevronDown, ChevronUp, Plus, ArrowUpCircle, Trash2, MoreVertical, Ban, UserPlus, Play, Pause } from 'lucide-react';
+import { useMemo, useRef, type ReactNode } from 'react';
+import { ArrowUpCircle, Clapperboard, MoreHorizontal, MousePointer2, Pause, Pipette, Play, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { ColorSwatchPicker } from '@/components/forms/ColorSwatchPicker';
-import { VoiceProfileSelect } from '@/pages/ChapterEditor/components/VoiceProfileSelect';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { usePlayerBus, loadAndPlay, pause as pauseBus } from '@/store/playerBus';
-import type { Character, ChapterSegment, Speaker, SpeakerProfile, TtsEngine } from '@/types';
+import { useRovingTabindex } from '@/hooks/useRovingTabindex';
+import { SegmentedControl } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/SegmentedControl';
+import { isStageDirection, type BrushSize, type CastToolKind } from '@/pages/ChapterEditor/castBrush';
+import type { Character, ChapterSegment, ScriptSpan, Speaker, SpeakerProfile, TtsEngine } from '@/types';
 import type { VoiceOption } from '@/utils/voiceProfiles';
 import {
   formatVoiceEngineLabel,
@@ -12,11 +14,17 @@ import {
   getDefaultVoiceProfileName,
   getVariantDisplayName,
   getVoiceProfileEngine,
+  isDefaultVoiceProfile,
 } from '@/utils/voiceProfiles';
+import type { SheetAnchor } from './AddVoiceSheet';
+
+export const CLEAR_ASSIGNMENT = 'CLEAR_ASSIGNMENT';
 
 interface CastPaletteProps {
   characters: Character[];
   segments: ChapterSegment[];
+  /** Script lines; when given, counts skip stage directions. */
+  spans?: ScriptSpan[];
   speakers: Speaker[];
   speakerProfiles: SpeakerProfile[];
   engines?: TtsEngine[];
@@ -24,383 +32,91 @@ interface CastPaletteProps {
   setSelectedCharacterId: (id: string | null) => void;
   selectedProfileName: string | null;
   setSelectedProfileName: (name: string | null) => void;
-  expandedCharacterId: string | null;
-  setExpandedCharacterId: (id: string | null) => void;
   onUpdateCharacterColor: (id: string, color: string) => void;
   allowDisarm?: boolean;
-  /** The currently-active chapter's ID — drives 3-tier grouping. */
+  /** The active chapter: splits the cast into this chapter's and everyone else. */
   currentChapterId?: string | null;
-  /** Called when user clicks "+ Temp character"; implementation creates + reloads characters. */
-  onCreateTempCharacter?: () => void;
-  /** Called when user clicks Promote on a tier-2 character. */
   onPromoteCharacter?: (characterId: string) => void;
-  /** Delete a (temp) character (with confirm handled by the caller). */
   onDeleteCharacter?: (characterId: string) => void;
-  /** Chapter-level default voice override (localVoice from useStudioChapter). */
+  /** Chapter-level default voice override. */
   localVoice?: string;
-  /** Called when the chapter default voice is changed. Required to show the voice select. */
-  handleVoiceChange?: (voice: string) => void;
-  /** Available voice options for the chapter default voice select. */
   availableVoices?: VoiceOption[];
-  /** Label for the "use project default" option in the voice select. */
-  chapterDefaultVoiceLabel?: string;
-  /** Resolved name of the project-default voice (e.g. "David"), shown as the narrator's voice in small print. */
+  /** Opens the Add voice sheet anchored to the Add voice row. */
+  onOpenAddVoice?: (anchor: SheetAnchor) => void;
+  /** Opens the same sheet to choose the Narrator's voice. */
+  onOpenNarratorVoice?: (anchor: SheetAnchor) => void;
+  /** Book characters picked from the sheet: listed in this chapter before they have lines. */
+  extraInChapterIds?: ReadonlySet<string>;
+  narratorEngineLabel?: string;
+  narratorPreviewUrl?: string | null;
+  /** Resolved name of the voice the Narrator uses when nothing overrides it. */
   chapterDefaultVoiceName?: string;
+  /** Cast tool controls; omitted outside the chapter workspace. */
+  tool?: CastToolKind;
+  onToolChange?: (tool: CastToolKind) => void;
+  brushSize?: BrushSize;
+  onBrushSizeChange?: (size: BrushSize) => void;
+  matchVoiceArmed?: boolean;
+  onMatchVoiceChange?: (armed: boolean) => void;
 }
 
-function buildSegmentCounts(segments: ChapterSegment[]) {
-  return segments.reduce<Record<string, number>>((counts, segment) => {
-    if (!segment.character_id) return counts;
-    counts[segment.character_id] = (counts[segment.character_id] || 0) + 1;
-    return counts;
-  }, {});
+const TOOL_OPTIONS: { value: CastToolKind; label: string }[] = [
+  { value: 'select', label: 'Select' },
+  { value: 'voice', label: 'Voice' },
+  { value: 'stage', label: 'Stage' },
+  { value: 'cue', label: 'Cue' },
+];
+
+const BRUSH_OPTIONS: { value: BrushSize; label: string }[] = [
+  { value: 'word', label: 'Word' },
+  { value: 'sentence', label: 'Sentence' },
+  { value: 'paragraph', label: 'Paragraph' },
+];
+
+
+function plural(count: number): string {
+  return `${count} line${count === 1 ? '' : 's'}`;
 }
 
-// ---------------------------------------------------------------------------
-// TierHeader
-
-interface TierHeaderProps {
-  label: string;
-  count: number;
-  open: boolean;
-  onToggle?: () => void;
-  alwaysOpen?: boolean;
+interface VoiceInfo {
+  speaker: Speaker | undefined;
+  variants: SpeakerProfile[];
+  defaultProfileName: string | null;
 }
 
-function TierHeader({ label, count, open, onToggle, alwaysOpen }: TierHeaderProps) {
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (alwaysOpen || !onToggle) return;
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      onToggle();
-    }
-  };
-
-  return (
-    <div
-      onClick={alwaysOpen ? undefined : onToggle}
-      onKeyDown={handleKeyDown}
-      role={alwaysOpen ? undefined : 'button'}
-      tabIndex={alwaysOpen ? undefined : 0}
-      aria-expanded={alwaysOpen ? undefined : open}
-      className="cast-palette__tier-header"
-      style={{ cursor: alwaysOpen ? 'default' : 'pointer' }}
-    >
-      <span className="cast-palette__tier-header-label">
-        {label}
-      </span>
-      <span className="label-micro-muted" style={{ marginRight: alwaysOpen ? 0 : 2 }}>
-        {count}
-      </span>
-      {!alwaysOpen && (
-        open
-          ? <ChevronUp size={10} aria-hidden="true" className="cast-palette__tier-chevron" />
-          : <ChevronDown size={10} aria-hidden="true" className="cast-palette__tier-chevron" />
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// CharacterRow (single character entry, preserving all original variant logic)
-
-interface CharacterRowProps {
-  char: Character;
-  isSpeakerSelected: boolean;
-  isMuted: boolean;
-  segmentCount: number;
-  speakers: Speaker[];
-  speakerProfiles: SpeakerProfile[];
-  engines: TtsEngine[];
-  selectedCharacterId: string | null;
-  selectedProfileName: string | null;
-  allowDisarm: boolean;
-  onSelect: () => void;
-  onDisarm: () => void;
-  onColorChange: (color: string) => void;
-  onVariantSelect: (variantName: string) => void;
-  onVariantDisarm: () => void;
-  onPromote?: () => void;
-  onDelete?: () => void;
-}
-
-function CharacterRow({
-  char,
-  isSpeakerSelected,
-  isMuted,
-  segmentCount,
-  speakers,
-  speakerProfiles,
-  engines,
-  selectedCharacterId,
-  selectedProfileName,
-  allowDisarm,
-  onSelect,
-  onDisarm,
-  onColorChange,
-  onVariantSelect,
-  onVariantDisarm,
-  onPromote,
-  onDelete,
-}: CharacterRowProps) {
-  const [hovered, setHovered] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [labelFocused, setLabelFocused] = useState(false);
-  const playerBus = usePlayerBus();
-
+function voiceInfoFor(char: Character, speakers: Speaker[], speakerProfiles: SpeakerProfile[]): VoiceInfo {
   const charProfile = speakerProfiles.find((p) => p.name === char.speaker_profile_name);
   const baseName = (char.speaker_profile_name ?? '').split(' - ')[0];
-  const speakerMatch =
+  const speaker =
     (charProfile ? speakers.find((s) => s.id === charProfile.speaker_id) : undefined) ||
     speakers.find((s) => s.name === char.speaker_profile_name) ||
     speakers.find((s) => s.name === baseName);
-  const variants = speakerMatch ? speakerProfiles.filter((p) => p.speaker_id === speakerMatch.id) : [];
-
-  const resolveDefaultProfileName = () => {
-    const profile = speakerProfiles.find((p) => p.name === char.speaker_profile_name);
-    if (profile) return profile.name;
-    const vList = speakerMatch ? speakerProfiles.filter((p) => p.speaker_id === speakerMatch.id) : [];
-    return getDefaultVoiceProfileName(vList);
-  };
-
-  const isProfileSelectable = (profile?: SpeakerProfile | null) => {
-    if (!profile) return false;
-    const engineId = getVoiceProfileEngine(profile) || getDefaultEngineId(engines);
-    const engine = engines.find((e) => e.engine_id === engineId);
-    return Boolean(engine && engine.enabled && engine.status === 'ready');
-  };
-
-  const defaultProfile = resolveDefaultProfileName();
-  const titleAttr = (() => {
-    const profileObj = speakerProfiles.find((p) => p.name === defaultProfile);
-    if (profileObj && !isProfileSelectable(profileObj)) {
-      const engineId = getVoiceProfileEngine(profileObj) || getDefaultEngineId(engines) || (engines[0]?.engine_id || '');
-      const engine = engines.find((e) => e.engine_id === engineId);
-      const engineLabel = engine?.display_name || formatVoiceEngineLabel(engineId);
-      if (!engine) return `Engine ${engineId} not found`;
-      if (!engine.enabled) return `Engine ${engineLabel} is disabled`;
-      return `Engine ${engineLabel} is ${engine.status.replace('_', ' ')}`;
-    }
-    return undefined;
-  })();
-
-  const activateRow = () => {
-    if (allowDisarm && selectedCharacterId === char.id && selectedProfileName === defaultProfile) {
-      onDisarm();
-      return;
-    }
-    onSelect();
-  };
-
-  return (
-    <div
-      data-testid={`cast-row-${char.id}`}
-      className="cast-palette__row"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-    >
-      {/* Card row: color swatch (its own button) is a SIBLING of the
-          selectable label region below, never nested inside another
-          button — nesting interactive controls produces invalid HTML
-          and confuses assistive tech. */}
-      <div
-        className="cast-palette__card"
-        style={{
-          border: `1px solid ${isSpeakerSelected ? char.color : 'var(--border)'}`,
-          borderLeft: isSpeakerSelected ? `3px solid ${char.color}` : '3px solid transparent',
-          background: isSpeakerSelected ? `${char.color}14` : 'transparent',
-          opacity: isMuted ? 0.55 : 1,
-        }}
-      >
-        <ColorSwatchPicker
-          value={char.color || '#94a3b8'}
-          onChange={onColorChange}
-          size="sm"
-        />
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={activateRow}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              activateRow();
-            }
-          }}
-          aria-pressed={isSpeakerSelected}
-          title={titleAttr}
-          className="cast-palette__label"
-        >
-          <div
-            className="cast-palette__avatar"
-            style={{
-              background: `${char.color}22`,
-              border: `1px solid ${char.color}55`,
-              color: char.color,
-            }}
-          >
-            {char.name.slice(0, 1).toUpperCase()}
-          </div>
-          <div className="cast-palette__info">
-            <div className="cast-palette__name">
-              {char.name}
-            </div>
-            <div className="label-micro-muted cast-palette__truncate">
-              {isSpeakerSelected && selectedProfileName
-                ? getVariantDisplayName(speakerProfiles.find((p) => p.name === selectedProfileName) || { name: selectedProfileName, variant_name: null } as SpeakerProfile)
-                : getVariantDisplayName(speakerProfiles.find((p) => p.name === char.speaker_profile_name) || { name: char.speaker_profile_name, variant_name: null } as SpeakerProfile) || 'No voice'}
-            </div>
-          </div>
-          {segmentCount > 0 && (
-            <div
-              title={`${segmentCount} line${segmentCount === 1 ? '' : 's'} assigned`}
-              aria-label={`${segmentCount} line${segmentCount === 1 ? '' : 's'} assigned`}
-              className="cast-palette__count-badge"
-              style={{
-                color: isSpeakerSelected ? char.color : 'var(--text-muted)',
-                background: isSpeakerSelected ? `${char.color}14` : 'var(--surface-light)',
-              }}
-            >
-              {segmentCount}
-            </div>
-          )}
-          {variants.length > 1 && (
-            <span
-              title={`${variants.length} voices — click to choose`}
-              aria-label={`${variants.length} voices available`}
-              className="cast-palette__variant-indicator"
-            >
-              {isSpeakerSelected
-                ? <ChevronUp size={12} aria-hidden="true" />
-                : <ChevronDown size={12} aria-hidden="true" />}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Promote/Delete overflow for tier-2 temps: always rendered (never
-          conditionally unmounted) so it's reachable by keyboard Tab —
-          quiet at rest, fully visible on hover or keyboard focus. */}
-      {(onPromote || onDelete) && (
-        <div
-          className="cast-palette__row-menu"
-          style={{ opacity: hovered || menuOpen || labelFocused ? 1 : 0.4 }}
-          onFocus={() => setLabelFocused(true)}
-          onBlur={() => setLabelFocused(false)}
-        >
-          <ActionMenu
-            trigger={<MoreVertical size={14} aria-hidden="true" className="cast-palette__menu-icon" />}
-            onOpenChange={setMenuOpen}
-            items={[
-              ...(onPromote ? [{ label: 'Promote to book cast', icon: ArrowUpCircle, onClick: onPromote }] : []),
-              ...(onDelete ? [{ label: 'Delete character', icon: Trash2, isDestructive: true, onClick: onDelete }] : []),
-            ]}
-          />
-        </div>
-      )}
-
-      {/* Variant list */}
-      {variants.length > 1 && isSpeakerSelected && (
-        <div className="cast-palette__variant-list">
-          {variants.map((variant) => {
-            const isVariantSelected = selectedCharacterId === char.id && selectedProfileName === variant.name;
-            const selectable = isProfileSelectable(variant);
-            const engineId = getVoiceProfileEngine(variant) || getDefaultEngineId(engines) || (engines[0]?.engine_id || '');
-            const engineLabel = formatVoiceEngineLabel(engineId);
-            const engine = engines.find((e) => e.engine_id === engineId);
-            let disabledReason = '';
-            if (!selectable) {
-              const variantEngineLabel = engine?.display_name || engineLabel;
-              if (!engine) disabledReason = `Engine ${engineId} not found`;
-              else if (!engine.enabled) disabledReason = `Engine ${variantEngineLabel} is disabled`;
-              else disabledReason = `Engine ${variantEngineLabel} is ${engine.status.replace('_', ' ')}`;
-            }
-
-            // Inline audition (persona fast-follow: Casting Director) — a play/pause
-            // button per candidate variant so two voices can be compared without
-            // leaving the chapter. Reuses the same global player-bus idiom as
-            // VoiceCatalogCard's preview button (ADR-0010): a single "now playing"
-            // slot means clicking candidate B naturally interrupts candidate A —
-            // sequential audition for free, no new playback state to manage.
-            const previewUrl = variant.preview_url ?? null;
-            const isPlayingPreview =
-              playerBus.scope === 'preview' &&
-              playerBus.audioUrl === previewUrl &&
-              playerBus.playing;
-            const handlePreviewToggle = (event: React.MouseEvent) => {
-              event.stopPropagation();
-              if (!previewUrl) return;
-              if (isPlayingPreview) {
-                pauseBus();
-              } else {
-                loadAndPlay({
-                  scope: 'preview',
-                  title: `${char.name} — ${getVariantDisplayName(variant)}`,
-                  subtitle: 'Voice preview',
-                  audioUrl: previewUrl,
-                });
-              }
-            };
-
-            return (
-              <div key={variant.name} className="cast-palette__variant-row">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (allowDisarm && selectedCharacterId === char.id && selectedProfileName === variant.name) {
-                      onVariantDisarm();
-                      return;
-                    }
-                    onVariantSelect(variant.name);
-                  }}
-                  disabled={false}
-                  title={disabledReason || undefined}
-                  className="cast-palette__variant-btn"
-                  style={{
-                    border: `1px solid ${isVariantSelected ? char.color : 'transparent'}`,
-                    background: isVariantSelected ? `${char.color}10` : 'transparent',
-                    opacity: !selectable ? 0.4 : 0.8,
-                  }}
-                >
-                  <div
-                    className="cast-palette__variant-dot"
-                    style={{
-                      border: `1.5px solid ${char.color}`,
-                      background: isVariantSelected ? char.color : 'transparent',
-                    }}
-                  />
-                  <div className="cast-palette__variant-text" style={{ fontWeight: isVariantSelected ? 600 : 400 }}>
-                    <span className="cast-palette__variant-label">
-                      {getVariantDisplayName(variant)}
-                    </span>
-                    {!selectable && <Ban size={10} aria-hidden="true" className="cast-palette__variant-ban-icon" />}
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePreviewToggle}
-                  disabled={!previewUrl}
-                  aria-label={isPlayingPreview ? `Pause ${getVariantDisplayName(variant)} preview` : `Play ${getVariantDisplayName(variant)} preview`}
-                  title={previewUrl ? 'Play preview' : 'No preview available'}
-                  className="cast-palette__variant-play-btn"
-                >
-                  {isPlayingPreview ? <Pause size={11} aria-hidden="true" /> : <Play size={11} aria-hidden="true" />}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
+  const variants = speaker ? speakerProfiles.filter((p) => p.speaker_id === speaker.id) : [];
+  const defaultProfileName = charProfile?.name ?? getDefaultVoiceProfileName(variants);
+  return { speaker, variants, defaultProfileName };
 }
 
-// ---------------------------------------------------------------------------
-// CastPalette
+function engineProblem(profile: SpeakerProfile | undefined, engines: TtsEngine[]): string | undefined {
+  if (!profile) return undefined;
+  const engineId = getVoiceProfileEngine(profile) || getDefaultEngineId(engines) || (engines[0]?.engine_id || '');
+  const engine = engines.find((e) => e.engine_id === engineId);
+  if (engine && engine.enabled && engine.status === 'ready') return undefined;
+  const engineLabel = engine?.display_name || formatVoiceEngineLabel(engineId);
+  if (!engine) return `Engine ${engineId} not found`;
+  if (!engine.enabled) return `Engine ${engineLabel} is disabled`;
+  return `Engine ${engineLabel} is ${engine.status.replace('_', ' ')}`;
+}
 
+/**
+ * The Cast inspector: tool and brush size at the top, then the cast as one
+ * inset list (Narrator first, as the book default), the selected row being
+ * the loaded brush with its variation switch under it, then the two pinned
+ * annotation brushes, then adding to the cast.
+ */
 export function CastPalette({
   characters,
   segments,
+  spans,
   speakers,
   speakerProfiles,
   engines = [],
@@ -411,293 +127,422 @@ export function CastPalette({
   onUpdateCharacterColor,
   allowDisarm = true,
   currentChapterId,
-  onCreateTempCharacter,
   onPromoteCharacter,
   onDeleteCharacter,
   localVoice,
-  handleVoiceChange,
   availableVoices = [],
-  chapterDefaultVoiceLabel,
+  onOpenAddVoice,
+  onOpenNarratorVoice,
+  extraInChapterIds,
+  narratorEngineLabel,
+  narratorPreviewUrl = null,
   chapterDefaultVoiceName,
+  tool,
+  onToolChange,
+  brushSize,
+  onBrushSizeChange,
+  matchVoiceArmed = false,
+  onMatchVoiceChange,
 }: CastPaletteProps) {
-  const segmentCounts = useMemo(() => buildSegmentCounts(segments), [segments]);
-  // The narrator's effective voice: the chapter override if set, otherwise the project default.
-  const isClearMode = selectedCharacterId === 'CLEAR_ASSIGNMENT';
-  const effectiveNarratorVoice = localVoice
-    ? (availableVoices.find((option) => option.value === localVoice)?.name ?? localVoice)
-    : (chapterDefaultVoiceName ?? '');
+  const playerBus = usePlayerBus();
+  const voiceTool = !tool || tool === 'voice';
 
-  // IDs of book characters that appear in current chapter (≥1 segment assigned)
-  const usedInChapter = useMemo(() => {
-    if (!currentChapterId) return new Set<string>();
-    const ids = new Set<string>();
-    for (const seg of segments) {
-      if (seg.character_id) ids.add(seg.character_id);
+  const { narratorCount, countByCharacter } = useMemo(() => {
+    const counts: Record<string, number> = {};
+    let narrator = 0;
+    if (spans) {
+      for (const span of spans) {
+        if (isStageDirection(span)) continue;
+        if (span.character_id) counts[span.character_id] = (counts[span.character_id] || 0) + 1;
+        else narrator += 1;
+      }
+    } else {
+      for (const segment of segments) {
+        if (segment.character_id) counts[segment.character_id] = (counts[segment.character_id] || 0) + 1;
+        else narrator += 1;
+      }
     }
-    return ids;
-  }, [segments, currentChapterId]);
+    return { narratorCount: narrator, countByCharacter: counts };
+  }, [spans, segments]);
 
-  // 3-tier grouping
-  const { tier1, tier2, tier3 } = useMemo(() => {
-    if (!currentChapterId) {
-      // No chapter context: flat list, all in tier1
-      return { tier1: characters, tier2: [] as Character[], tier3: [] as Character[] };
-    }
+  const { inChapter, temps, everyoneElse } = useMemo(() => {
+    if (!currentChapterId) return { inChapter: characters, temps: [] as Character[], everyoneElse: [] as Character[] };
+    const used = new Set([...Object.keys(countByCharacter), ...(extraInChapterIds ?? [])]);
     const t1: Character[] = [];
     const t2: Character[] = [];
     const t3: Character[] = [];
     for (const char of characters) {
-      if (char.chapter_id === currentChapterId) {
-        t2.push(char);
-      } else if (!char.chapter_id && usedInChapter.has(char.id)) {
-        t1.push(char);
-      } else if (!char.chapter_id) {
-        t3.push(char);
-      }
-      // chars with a different chapter_id are scoped to another chapter — omit
+      if (extraInChapterIds?.has(char.id) && char.chapter_id !== currentChapterId) t1.push(char);
+      else if (char.chapter_id === currentChapterId) t2.push(char);
+      else if (!char.chapter_id && used.has(char.id)) t1.push(char);
+      else if (!char.chapter_id) t3.push(char);
+      // A character scoped to another chapter never shows here.
     }
-    return { tier1: t1, tier2: t2, tier3: t3 };
-  }, [characters, currentChapterId, usedInChapter]);
+    return { inChapter: t1, temps: t2, everyoneElse: t3 };
+  }, [characters, currentChapterId, countByCharacter, extraInChapterIds]);
 
-  const [tier2Open, setTier2Open] = useState(true);
-  const [tier3Open, setTier3Open] = useState(false);
+  const castRows = useMemo(() => [...inChapter, ...temps], [inChapter, temps]);
+  const tempIds = useMemo(() => new Set(temps.map((char) => char.id)), [temps]);
 
-  const makeRowHandlers = (char: Character) => {
-    const charProfile = speakerProfiles.find((p) => p.name === char.speaker_profile_name);
-    const baseName = (char.speaker_profile_name ?? '').split(' - ')[0];
-    const speakerMatch =
-      (charProfile ? speakers.find((s) => s.id === charProfile.speaker_id) : undefined) ||
-      speakers.find((s) => s.name === char.speaker_profile_name) ||
-      speakers.find((s) => s.name === baseName);
-    const vList = speakerMatch ? speakerProfiles.filter((p) => p.speaker_id === speakerMatch.id) : [];
+  const narratorArmed = voiceTool && selectedCharacterId === CLEAR_ASSIGNMENT;
+  const anchorFrom = (el: HTMLElement): SheetAnchor => {
+    const rect = el.getBoundingClientRect();
+    return { top: rect.top, left: rect.left, bottom: rect.bottom };
+  };
+  const narratorVoice = localVoice
+    ? (availableVoices.find((option) => option.value === localVoice)?.name ?? localVoice)
+    : (chapterDefaultVoiceName ?? '');
+  const narratorSubtitle = ['Book default', narratorVoice || null, narratorEngineLabel || null].filter(Boolean).join(' · ');
 
-    const getDefault = () => {
-      const profile = speakerProfiles.find((p) => p.name === char.speaker_profile_name);
-      if (profile) return profile.name;
-      return getDefaultVoiceProfileName(vList);
-    };
-
-    return {
-      onSelect: () => {
-        setSelectedCharacterId(char.id);
-        setSelectedProfileName(getDefault());
-      },
-      onDisarm: () => {
-        setSelectedCharacterId(null);
-        setSelectedProfileName(null);
-      },
-      onColorChange: (color: string) => onUpdateCharacterColor(char.id, color),
-      onVariantSelect: (variantName: string) => {
-        setSelectedCharacterId(char.id);
-        setSelectedProfileName(variantName);
-      },
-      onVariantDisarm: () => {
-        setSelectedCharacterId(null);
-        setSelectedProfileName(null);
-      },
-    };
+  const disarm = () => {
+    setSelectedCharacterId(null);
+    setSelectedProfileName(null);
+    onToolChange?.('select');
   };
 
-  const renderRow = (char: Character, tier: 'tier1' | 'tier2' | 'tier3') => {
-    const isSpeakerSelected = selectedCharacterId === char.id;
-    const isMuted = selectedCharacterId !== null && selectedCharacterId !== char.id;
-    const handlers = makeRowHandlers(char);
+  const armNarrator = () => {
+    if (narratorArmed && allowDisarm) {
+      disarm();
+      return;
+    }
+    setSelectedCharacterId(CLEAR_ASSIGNMENT);
+    setSelectedProfileName(null);
+    onToolChange?.('voice');
+  };
+
+  const armCharacter = (char: Character, profileName?: string | null) => {
+    const info = voiceInfoFor(char, speakers, speakerProfiles);
+    if (profileName === undefined && allowDisarm && voiceTool && selectedCharacterId === char.id) {
+      disarm();
+      return;
+    }
+    setSelectedCharacterId(char.id);
+    setSelectedProfileName(profileName ?? info.defaultProfileName);
+    onToolChange?.('voice');
+  };
+
+  const addVoiceIndex = castRows.length + 1;
+  const castRoving = useRovingTabindex({
+    itemCount: castRows.length + (onOpenAddVoice ? 2 : 1),
+    onActivate: (index) => {
+      if (index === 0) armNarrator();
+      else if (index === addVoiceIndex) addVoiceRef.current?.click();
+      else {
+        const char = castRows[index - 1];
+        if (char) armCharacter(char);
+      }
+    },
+  });
+
+  const addVoiceRef = useRef<HTMLButtonElement | null>(null);
+  const pinnedRoving = useRovingTabindex({
+    itemCount: 2,
+    onActivate: (index) => onToolChange?.(index === 0 ? 'stage' : 'cue'),
+  });
+
+  const renderPreview = (char: Character, profile: SpeakerProfile | undefined) =>
+    renderPreviewButton(char.name, profile?.preview_url ?? null, `${char.name} — ${getVariantDisplayName(profile)}`);
+
+  const renderPreviewButton = (who: string, previewUrl: string | null, title: string) => {
+    const playing = Boolean(previewUrl) && playerBus.scope === 'preview' && playerBus.audioUrl === previewUrl && playerBus.playing;
     return (
-      <CharacterRow
-        key={char.id}
-        char={char}
-        isSpeakerSelected={isSpeakerSelected}
-        isMuted={isMuted}
-        segmentCount={segmentCounts[char.id] || 0}
-        speakers={speakers}
-        speakerProfiles={speakerProfiles}
-        engines={engines}
-        selectedCharacterId={selectedCharacterId}
-        selectedProfileName={selectedProfileName}
-        allowDisarm={allowDisarm}
-        onSelect={handlers.onSelect}
-        onDisarm={handlers.onDisarm}
-        onColorChange={handlers.onColorChange}
-        onVariantSelect={handlers.onVariantSelect}
-        onVariantDisarm={handlers.onVariantDisarm}
-        onPromote={tier === 'tier2' && onPromoteCharacter ? () => onPromoteCharacter(char.id) : undefined}
-        onDelete={tier === 'tier2' && onDeleteCharacter ? () => onDeleteCharacter(char.id) : undefined}
+      <button
+        type="button"
+        className="cast-row__icon-btn"
+        tabIndex={-1}
+        disabled={!previewUrl}
+        aria-label={playing ? `Pause ${who} preview` : `Play ${who} preview`}
+        title={previewUrl ? 'Preview voice' : 'No preview recorded'}
+        onClick={(event) => {
+          event.stopPropagation();
+          if (!previewUrl) return;
+          if (playing) {
+            pauseBus();
+            return;
+          }
+          loadAndPlay({ scope: 'preview', title, subtitle: 'Voice preview', audioUrl: previewUrl });
+        }}
+      >
+        {playing ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
+      </button>
+    );
+  };
+
+  // The switch offers this voice's own variants by name (the Voices page's
+  // names), default first. Three fit as segments; more become a pop-up menu.
+  const renderVariantSwitch = (char: Character, info: VoiceInfo, activeProfileName: string | null) => {
+    const ordered = [...info.variants].sort((a, b) => Number(isDefaultVoiceProfile(b)) - Number(isDefaultVoiceProfile(a)));
+    const value = activeProfileName ?? info.defaultProfileName;
+    if (ordered.length > 3) {
+      return (
+        <select
+          className="cast-row__detail cast-row__variant-select"
+          aria-label={`${char.name} variation`}
+          data-testid="variation-switch"
+          value={value ?? ''}
+          onChange={(event) => armCharacter(char, event.target.value)}
+        >
+          {ordered.map((profile) => (
+            <option key={profile.name} value={profile.name}>{getVariantDisplayName(profile)}</option>
+          ))}
+        </select>
+      );
+    }
+    return (
+      <SegmentedControl<string>
+        label={`${char.name} variation`}
+        testId="variation-switch"
+        className="cast-row__detail"
+        fill
+        value={value}
+        onChange={(profileName) => armCharacter(char, profileName)}
+        options={ordered.map((profile) => ({ value: profile.name, label: getVariantDisplayName(profile) }))}
       />
     );
   };
 
-  // Decide which layout to render
-  const useTiered = !!currentChapterId;
-  // Per design-docs/workflows/chapter-editor-modes.md §13 decision #2: a book/
-  // chapter with zero characters (across all three tiers) shows a single
-  // empty-state card instead of three stacked "0 · none assigned" tiers.
-  const totalCastCount = tier1.length + tier2.length + tier3.length;
-  const hasNoCast = totalCastCount === 0;
+  const renderCharacterRow = (char: Character, rovingIndex?: number): ReactNode => {
+    const info = voiceInfoFor(char, speakers, speakerProfiles);
+    const armed = voiceTool && selectedCharacterId === char.id;
+    const activeProfileName = armed && selectedProfileName ? selectedProfileName : info.defaultProfileName;
+    const activeProfile = speakerProfiles.find((p) => p.name === activeProfileName);
+    const voiceName = info.speaker?.name ?? (char.speaker_profile_name || 'No voice');
+    const variantName = activeProfile ? getVariantDisplayName(activeProfile) : 'Default';
+    const subtitle = [voiceName, variantName !== 'Default' ? variantName : null].filter(Boolean).join(' · ');
+    const count = countByCharacter[char.id] || 0;
+    const roving = rovingIndex !== undefined ? castRoving.getItemProps(rovingIndex) : undefined;
+    const problem = engineProblem(activeProfile, engines);
+    const isTemp = tempIds.has(char.id);
 
-  return (
-    <aside className="cast-palette" aria-label="Cast palette">
-      <div className="cast-palette__header">
-        <div className="cast-palette__header-title">
-          Cast
-        </div>
-      </div>
-
-      <div className="cast-palette__body">
-        {/* Narrator (default) — the chapter's default voice + clear-assignment paint mode */}
-        <div className="cast-palette__narrator">
+    return (
+      <li key={char.id} onKeyDown={(event) => {
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+        const row = event.currentTarget.querySelector('.cast-row__line');
+        const main = row?.querySelector<HTMLButtonElement>('.cast-row__main');
+        const color = row?.querySelector<HTMLButtonElement>('.color-swatch-picker__dot');
+        const preview = row?.querySelector<HTMLButtonElement>('.cast-row__icon-btn:not(:disabled)');
+        const menu = row?.querySelector<HTMLButtonElement>('button[aria-label="More actions"]');
+        const actions = [main, color, preview, menu].filter((button): button is HTMLButtonElement => Boolean(button));
+        const index = actions.indexOf(document.activeElement as HTMLButtonElement);
+        const next = index + (event.key === 'ArrowRight' ? 1 : -1);
+        if (index >= 0 && actions[next]) { event.preventDefault(); actions[next].focus(); }
+      }} className={`cast-row${armed ? ' cast-row--armed' : ''}`} data-testid={`cast-row-${char.id}`}>
+        <div className="cast-row__line">
+          <ColorSwatchPicker
+            value={char.color || 'var(--text-muted)'}
+            onChange={(color) => onUpdateCharacterColor(char.id, color)}
+            shape="dot"
+            tabIndex={-1}
+            label={`Change ${char.name}'s color`}
+          />
           <button
             type="button"
-            aria-pressed={isClearMode}
-            title="Click sentences to revert them to the narrator's voice"
-            onClick={() => {
-              if (isClearMode) {
-                setSelectedCharacterId(null);
-              } else {
-                setSelectedCharacterId('CLEAR_ASSIGNMENT');
-                setSelectedProfileName(null);
-              }
-            }}
-            className="cast-palette__narrator-btn"
-            style={{
-              border: isClearMode ? '1px solid var(--action-primary)' : '1px solid var(--border)',
-              borderLeft: isClearMode ? '3px solid var(--action-primary)' : '3px solid transparent',
-              background: isClearMode ? 'var(--surface-light)' : 'transparent',
-              opacity: selectedCharacterId !== null && !isClearMode ? 0.55 : 1,
-            }}
+            className="cast-row__main"
+            aria-pressed={armed}
+            title={problem}
+            onClick={() => armCharacter(char)}
+            {...(roving ? { tabIndex: roving.tabIndex, onKeyDown: roving.onKeyDown, onFocus: roving.onFocus, ref: roving.ref } : {})}
           >
-            <div className="cast-palette__narrator-icon">
-              <div className="cast-palette__narrator-dot" />
-            </div>
-            <div className="cast-palette__info">
-              <div className="cast-palette__narrator-name">
-                Narrator (default)
-              </div>
-              <div
-                className="cast-palette__truncate"
-                style={{ fontSize: 'var(--type-micro)', color: isClearMode ? 'var(--action-primary)' : 'var(--text-muted)' }}
-              >
-                {isClearMode
-                  ? 'click sentences to clear'
-                  : (effectiveNarratorVoice || 'revert lines to narrator')}
-              </div>
-            </div>
+            <span className="cast-row__title">
+              {char.name}
+              {isTemp && <span className="cast-row__tag">This chapter</span>}
+            </span>
+            <span className="cast-row__subtitle">{subtitle}</span>
           </button>
-          {handleVoiceChange && (
-            <label className="label-micro-muted cast-palette__override-label">
-              <span className="cast-palette__override-caption">Override voice</span>
-              <VoiceProfileSelect
-                value={localVoice ?? ''}
-                onChange={handleVoiceChange}
-                options={availableVoices}
-                defaultLabel={chapterDefaultVoiceLabel ?? 'Use Project Default'}
-                /* VoiceProfileSelect's own inline `style` (with a trailing
-                   `...style` spread) always wins over a CSS class — an
-                   inline style attribute beats external stylesheet rules
-                   regardless of specificity — so this override must stay
-                   inline, not become a className, or it would silently stop
-                   applying. */
-                style={{ width: '100%', fontSize: '0.7rem', padding: '0.25rem 1.5rem 0.25rem 0.4rem', marginTop: '0.1rem' }}
-              />
-            </label>
+          {count > 0 && (
+            <span className="cast-row__count" aria-label={`${plural(count)} assigned`}>{count}</span>
+          )}
+          {renderPreview(char, activeProfile)}
+          {isTemp && (onPromoteCharacter || onDeleteCharacter) && (
+            <ActionMenu
+              tabIndex={-1}
+              trigger={<MoreHorizontal size={14} aria-hidden="true" className="cast-row__menu-icon" />}
+              items={[
+                ...(onPromoteCharacter ? [{ label: 'Promote to book cast', icon: ArrowUpCircle, onClick: () => onPromoteCharacter(char.id) }] : []),
+                ...(onDeleteCharacter ? [{ label: 'Delete character', icon: Trash2, isDestructive: true, onClick: () => onDeleteCharacter(char.id) }] : []),
+              ]}
+            />
           )}
         </div>
+        {armed && info.variants.length > 1 && renderVariantSwitch(char, info, activeProfileName)}
+      </li>
+    );
+  };
 
-        {/* ── Empty-cast state ──────────────────────────────── */}
-        {hasNoCast ? (
-          <div className="cast-palette__empty">
-            <p className="cast-palette__empty-text cast-palette__empty-text--lead">
-              No cast yet — this chapter reads in the narrator&apos;s voice.
-            </p>
-            {onCreateTempCharacter && (
-              <button
-                type="button"
-                onClick={onCreateTempCharacter}
-                className="cast-palette__empty-add-btn"
-              >
-                <UserPlus size={12} aria-hidden="true" />
-                Add character
-              </button>
+
+  return (
+    <div className="cast-inspector" aria-label="Cast">
+      {onToolChange && (
+        <div className="cast-inspector__tools">
+          <SegmentedControl<CastToolKind>
+            label="Tool"
+            testId="cast-tool-switch"
+            fill
+            value={tool ?? 'select'}
+            onChange={(next) => {
+              onMatchVoiceChange?.(false);
+              onToolChange(next);
+            }}
+            options={TOOL_OPTIONS}
+          />
+          {onMatchVoiceChange && (
+            <button
+              type="button"
+              className="workspace-toolbar__icon-btn"
+              aria-pressed={matchVoiceArmed}
+              aria-label="Match Voice: click a line to load its voice (or Alt-click any time)"
+              title="Match Voice (Alt-click a line)"
+              data-testid="match-voice"
+              onClick={() => onMatchVoiceChange(!matchVoiceArmed)}
+            >
+              <Pipette size={15} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
+      {onBrushSizeChange && (
+        <SegmentedControl<BrushSize>
+          label="Brush size"
+          testId="brush-size"
+          fill
+          className="cast-inspector__brush"
+          value={brushSize ?? 'sentence'}
+          onChange={onBrushSizeChange}
+          options={BRUSH_OPTIONS}
+        />
+      )}
+
+      <h3 className="cast-inspector__caption">In this chapter</h3>
+      <ul className="cast-list" aria-label="Cast">
+        <li onKeyDown={(event) => {
+          if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+          const main = event.currentTarget.querySelector<HTMLButtonElement>('.cast-row__main');
+          const preview = event.currentTarget.querySelector<HTMLButtonElement>('.cast-row__icon-btn:not(:disabled)');
+          const change = event.currentTarget.querySelector<HTMLButtonElement>('.cast-row__change-voice');
+          const actions = [main, preview, change].filter((button): button is HTMLButtonElement => Boolean(button));
+          const index = actions.indexOf(document.activeElement as HTMLButtonElement);
+          const next = index + (event.key === 'ArrowRight' ? 1 : -1);
+          if (index >= 0 && actions[next]) { event.preventDefault(); actions[next].focus(); }
+        }} className={`cast-row${narratorArmed ? ' cast-row--armed' : ''}`} data-testid="cast-row-narrator">
+          <div className="cast-row__line">
+            <span className="cast-row__dot cast-row__dot--narrator" aria-hidden="true" />
+            <button
+              type="button"
+              className="cast-row__main"
+              aria-pressed={narratorArmed}
+              title="Paint lines back to the narrator"
+              onClick={armNarrator}
+              {...castRoving.getItemProps(0)}
+            >
+              <span className="cast-row__title">Narrator</span>
+              <span className="cast-row__subtitle">{narratorSubtitle}</span>
+            </button>
+            {narratorCount > 0 && (
+              <span className="cast-row__count" aria-label={`${plural(narratorCount)} read by the narrator`}>{narratorCount}</span>
             )}
-            <p className="cast-palette__empty-text cast-palette__empty-text--tail">
-              Building a full cast? Try the Casting Call tool in the rail on the left.
-            </p>
+            {renderPreviewButton('Narrator', narratorPreviewUrl, narratorVoice || 'Narrator')}
           </div>
-        ) : useTiered ? (
-          <>
-            {/* Tier 1: In this chapter */}
-            <TierHeader
-              label="In this chapter"
-              count={tier1.length}
-              open={true}
-              alwaysOpen
-            />
-            {tier1.length === 0 ? (
-              <div className="cast-palette__tier-empty">
-                none assigned
+          {narratorArmed && onOpenNarratorVoice && (
+            <button
+              type="button"
+              className="cast-row__detail cast-row__change-voice"
+              data-testid="narrator-voice"
+              tabIndex={-1}
+              onClick={(event) => onOpenNarratorVoice(anchorFrom(event.currentTarget))}
+            >
+              {localVoice ? 'Voice for this chapter' : 'Book default voice'}: <strong>{narratorVoice || 'not set'}</strong> · Change…
+            </button>
+          )}
+        </li>
+        {castRows.map((char, index) => renderCharacterRow(char, index + 1))}
+        {onOpenAddVoice && (() => {
+          const addRoving = castRoving.getItemProps(addVoiceIndex);
+          return (
+            <li className="cast-row" data-testid="cast-row-add-voice">
+              <div className="cast-row__line">
+                <Plus size={14} className="cast-row__glyph cast-row__glyph--accent" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="cast-row__main cast-row__main--accent"
+                  aria-keyshortcuts="A"
+                  aria-haspopup="dialog"
+                  onClick={(event) => onOpenAddVoice(anchorFrom(event.currentTarget))}
+                  tabIndex={addRoving.tabIndex}
+                  onKeyDown={addRoving.onKeyDown}
+                  onFocus={addRoving.onFocus}
+                  ref={(el) => {
+                    addVoiceRef.current = el;
+                    addRoving.ref(el);
+                  }}
+                >
+                  <span className="cast-row__title">Add voice</span>
+                </button>
+                <kbd className="cast-row__key">A</kbd>
               </div>
-            ) : (
-              <div className="cast-palette__tier-list">
-                {tier1.map((char) => renderRow(char, 'tier1'))}
-              </div>
-            )}
+            </li>
+          );
+        })()}
+      </ul>
+      {castRows.length === 0 && (
+        <p className="cast-inspector__hint">No cast yet. Every line reads in the narrator&apos;s voice.</p>
+      )}
 
-            {/* Tier 2: Chapter cast (temp) */}
-            <TierHeader
-              label="Chapter cast"
-              count={tier2.length}
-              open={tier2Open}
-              onToggle={() => setTier2Open((v) => !v)}
-            />
-            {tier2Open && (
-              <div className="cast-palette__tier-list">
-                {tier2.map((char) => renderRow(char, 'tier2'))}
-                {onCreateTempCharacter && (
-                  <div className="cast-palette__temp-wrap">
-                    <button
-                      type="button"
-                      onClick={onCreateTempCharacter}
-                      className="cast-palette__temp-btn"
-                    >
-                      <Plus size={10} aria-hidden="true" />
-                      Temp character
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
+      {everyoneElse.length > 0 && (
+        <details className="cast-inspector__also">
+          <summary>Also in this book ({everyoneElse.length})</summary>
+          <ul className="cast-list">
+            {everyoneElse.map((char) => renderCharacterRow(char))}
+          </ul>
+        </details>
+      )}
 
-            {/* Tier 3: Everyone else */}
-            <TierHeader
-              label="Everyone else"
-              count={tier3.length}
-              open={tier3Open}
-              onToggle={() => setTier3Open((v) => !v)}
-            />
-            {tier3Open && (
-              <div className="cast-palette__tier-list">
-                {tier3.length === 0 ? (
-                  <div className="cast-palette__tier-empty">
-                    none
-                  </div>
-                ) : (
-                  tier3.map((char) => renderRow(char, 'tier3'))
-                )}
+      {onToolChange && (
+        <>
+          <h3 className="cast-inspector__caption">Performance</h3>
+          <ul className="cast-list" aria-label="Performance">
+            <li className={`cast-row${tool === 'stage' ? ' cast-row--armed' : ''}`} data-testid="cast-row-stage">
+              <div className="cast-row__line">
+                <Clapperboard size={14} className="cast-row__glyph" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="cast-row__main"
+                  aria-pressed={tool === 'stage'}
+                  aria-keyshortcuts="S"
+                  onClick={() => onToolChange(tool === 'stage' ? 'select' : 'stage')}
+                  {...pinnedRoving.getItemProps(0)}
+                >
+                  <span className="cast-row__title">Stage Direction</span>
+                  <span className="cast-row__subtitle">Shown in the text, never read aloud</span>
+                </button>
+                <kbd className="cast-row__key">S</kbd>
               </div>
-            )}
-          </>
-        ) : (
-          /* Flat layout when no chapter context */
-          characters.map((char) => renderRow(char, 'tier1'))
-        )}
-      </div>
+            </li>
+            <li className={`cast-row${tool === 'cue' ? ' cast-row--armed' : ''}`} data-testid="cast-row-cue">
+              <div className="cast-row__line">
+                <Sparkles size={14} className="cast-row__glyph" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="cast-row__main"
+                  aria-pressed={tool === 'cue'}
+                  aria-keyshortcuts="P"
+                  onClick={() => onToolChange(tool === 'cue' ? 'select' : 'cue')}
+                  {...pinnedRoving.getItemProps(1)}
+                >
+                  <span className="cast-row__title">Performance Cue</span>
+                  <span className="cast-row__subtitle">Emotion and delivery for a line</span>
+                </button>
+                <kbd className="cast-row__key">P</kbd>
+              </div>
+            </li>
+          </ul>
+        </>
+      )}
 
-      <div className="cast-palette__footer">
-        {selectedCharacterId === 'CLEAR_ASSIGNMENT'
-          ? 'click sentences to revert to narrator'
-          : selectedCharacterId
-            ? 'a character is selected — click sentences to assign it'
-            : 'select a character, then click sentences to assign'}
-      </div>
-    </aside>
+      {tool === 'select' && onToolChange && (
+        <p className="cast-inspector__hint">
+          <MousePointer2 size={12} aria-hidden="true" /> Pick a voice or a brush, then click lines in the text.
+        </p>
+      )}
+    </div>
   );
 }

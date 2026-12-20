@@ -39,11 +39,12 @@ describe('DirectorsConsole — mobile tool filtering (INV-MAP-4)', () => {
     matchMedia.mockReset();
   });
 
-  it('renders only Booth (the sole registered mobile-eligible tool) at mobile width, with Cast/Revise/Write absent from the DOM', () => {
+  it('renders only Listen (the sole registered mobile-eligible mode) at mobile width, with Cast/Revise/Write absent from the DOM', () => {
     matchMedia.mockReturnValue(true);
     render(<DirectorsConsole />);
 
-    expect(screen.getByRole('tab', { name: 'Booth' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Listen' })).toBeInTheDocument();
+    expect(screen.queryByTestId('mode-switch')).not.toBeInTheDocument();
 
     ['Cast', 'Revise', 'Write', 'Casting Call', 'Script Supervisor', 'Plugin'].forEach((label) => {
       expect(screen.queryByRole('tab', { name: label })).not.toBeInTheDocument();
@@ -51,16 +52,16 @@ describe('DirectorsConsole — mobile tool filtering (INV-MAP-4)', () => {
     });
   });
 
-  it('renders the full desktop rail unchanged at desktop width', () => {
+  it('renders the full mode switch at desktop width', () => {
     matchMedia.mockReturnValue(false);
     render(<DirectorsConsole />);
 
-    ['Cast', 'Booth', 'Revise', 'Casting Call', 'Script Supervisor', 'Plugin'].forEach((label) => {
+    ['Cast', 'Listen', 'Revise', 'Write'].forEach((label) => {
       expect(screen.getByRole('tab', { name: label })).toBeInTheDocument();
     });
   });
 
-  it('auto-redirects to Booth when the active mode is desktop-only and the viewport is mobile', async () => {
+  it('auto-redirects to Listen when the active mode is desktop-only and the viewport is mobile', async () => {
     matchMedia.mockReturnValue(true);
     render(<DirectorsConsole />);
 
@@ -70,21 +71,21 @@ describe('DirectorsConsole — mobile tool filtering (INV-MAP-4)', () => {
     const panel = screen.getByRole('tabpanel');
     expect(panel.querySelector('[data-testid="booth-tool-mock"]')).toBeInTheDocument();
     expect(panel.querySelector('[data-testid="cast-tool-mock"]')).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Booth' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Listen' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('keeps Booth active across a resize from desktop to mobile without losing state', async () => {
+  it('keeps Listen active across a resize from desktop to mobile without losing state', async () => {
     matchMedia.mockReturnValue(false);
     const { rerender } = render(<DirectorsConsole />);
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('tab', { name: 'Booth' }));
-    expect(screen.getByRole('tab', { name: 'Booth' })).toHaveAttribute('aria-selected', 'true');
+    await user.click(screen.getByRole('tab', { name: 'Listen' }));
+    expect(screen.getByRole('tab', { name: 'Listen' })).toHaveAttribute('aria-selected', 'true');
 
     matchMedia.mockReturnValue(true);
     rerender(<DirectorsConsole />);
 
-    expect(screen.getByRole('tab', { name: 'Booth' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Listen' })).toHaveAttribute('aria-selected', 'true');
     const panel = screen.getByRole('tabpanel');
     expect(panel.querySelector('[data-testid="booth-tool-mock"]')).toBeInTheDocument();
   });

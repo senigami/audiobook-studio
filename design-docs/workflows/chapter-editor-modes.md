@@ -26,7 +26,7 @@ The single most important idea in this whole exploration. Five of six panelists 
 
 | `Concept` | `Definition` | `Examples` | `How you change it` |
 |---|---|---|---|
-| **MODE** | Changes *what your gestures do* to the text. The tool in your hand. | Voices (paint) · Read (play) · Edit (type) | Left-rail palette; single key (`V`/`R`/`E`) |
+| **MODE** | Changes *what your gestures do* to the text. The tool in your hand. | Voices (paint) · Read (play) · Edit (type) | Toolbar mode switch; single key (`V`/`R`/`E`/`W`) |
 | **VIEW** | Changes *how the text looks* on the page. The lens you read through. **Orthogonal to mode** — you can paint or read in either view. | Book (prose) vs Script (play-format) | One persistent toggle in the header |
 | **PANEL** | Persistent *context* you consult. Never changes what a click does. | Cast (the palette of characters) · Lexicon (pronunciation) | Dockable; pin/unpin |
 
@@ -102,13 +102,7 @@ Edit the full chapter source · commit (→ Resync maps speaker assignments to n
 
 ## 4. The palette & global chrome
 
-**Palette = a vertical left rail.** Unanimous across the panel, same rationale each time: the top bar is global chrome, the right side is the Cast panel, the bottom is playback — **the left is unclaimed and matches the reading axis** (tool on the left, effect on the prose to its right; the convention of Photoshop / Figma / Procreate / VS Code).
-
-- ~48px icon rail, label on hover (expandable to ~120px).
-- Modes: **Cast** (microphone) · **Booth** (headphones) · **Write** (document) · **Revise** (pencil). A scaffolded slot for future tools (Script Supervisor, plugin slots).
-- **The current mode is impossible to miss:** filled rail highlight in the mode's color + a cursor-shape change + a two-word breadcrumb chip in the header ("VOICE MODE").
-- Switch: click, or single keys `V` / `R` / `W` / `E`. `Esc` returns to Cast (the "home" mode). **Always reopen the editor in Cast mode**, never in whatever mode you left (avoids "my clicks don't do anything" confusion).
-- **Quasimode (the standout idea):** hold **`Space`** in Voices mode to *temporarily* drop into Read/seek ("let me hear what I just painted"); release to snap back to painting. The most common micro-switch there is. *(Disabled in Edit mode, where Space is a character.)*
+**The workspace toolbar** holds the Cast, Listen, Revise and Write mode switch. The centered reading canvas is paired with a right inspector whose tools follow the selected mode. Switch with `V`, `R`, `E` or `W`; `Esc` returns to Cast.
 
 **Ambient render pill (top bar):** Idle → Queued → `Rendering 47% · ~3m` (arc) → Done (fades) → Error (sticks). Click for a non-modal segment-level popover. Visible from every mode — this is the answer to "how do I see render progress when I'm not in a render context."
 
@@ -116,11 +110,11 @@ Edit the full chapter source · commit (→ Resync maps speaker assignments to n
 
 ### Recording studio terminology (canonical — supersedes paint metaphor)
 
-The left rail and mode names use **authorship + recording studio** language, not paint program language. The paint metaphor was useful for describing the interaction pattern in design; users never see it.
+The mode switch and names use **authorship + recording studio** language, not paint program language. The paint metaphor was useful for describing the interaction pattern in design; users never see it.
 
 | Interaction concept | User-facing name | Icon |
 |---|---|---|
-| Left rail (mode switcher) | **Director's Console** | — |
+| Toolbar mode switcher | **Director's Console** | — |
 | Voices/paint mode | **Cast** | Microphone |
 | Read/preview mode | **Booth** | Headphones |
 | Full-chapter source editor | **Write** | Document |
@@ -132,7 +126,7 @@ The left rail and mode names use **authorship + recording studio** language, not
 | Eyedropper (copy voice) | **Match Voice** | — |
 | Eraser (unassign) | **Narrator** (revert to default) | — |
 
-**The left rail is a slotted list**, not hardcoded to three items. Future tools (Script Supervisor, plugin-contributed) register a slot; the rail renders them in order. This is internal-only in v1 — no external plugin API exposed yet. Each tool has a matching **demo placeholder** so the Director's Console can be fully mocked in the demo with "coming soon" states for unreleased tools.
+The toolbar exposes the four workspace modes. The right inspector hosts the active mode's controls, while other tools remain available from workspace menus.
 
 ---
 

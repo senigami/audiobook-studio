@@ -1,4 +1,5 @@
 import { useEffect, useCallback, useRef, useMemo, useState } from 'react';
+import { withIdentityColors } from '@/utils/characterColors';
 import { api } from '@/api';
 import { pickRelevantJob } from '@/utils/jobSelection';
 import { shouldEnableStudioDebugLogging, recordStudioDebugSnapshot } from '@/utils/runtimeDebug';
@@ -163,7 +164,8 @@ export const useChapterLoader = (
         });
       }
       setSegments(segs);
-      setCharacters(chars);
+      // Identity colors for characters saved without one (ADR-0015).
+      setCharacters(withIdentityColors(chars));
       if (scriptView) setScriptViewData(scriptView);
       else setScriptViewData(null);
 

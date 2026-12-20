@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
 from app.db.core import _db_lock, get_connection
-from app.db.segments import sync_chapter_segments, segment_text_hash
+from app.db.segments import get_chapter_segments, sync_chapter_segments, segment_text_hash
 from app.db.chapter_locks import chapter_lock
 from app.db.segment_tombstones import write_tombstone
 from app.db.segment_contiguity import assert_chapter_contiguity
@@ -14,6 +14,7 @@ from app.engines.voice_engines import resolve_profile_engine
 from app.utils.render_trace import trace
 from app.utils.text.textops import compute_chapter_metrics
 from . import helpers
+from .performance_schema import decode_performance_data, encode_performance_data
 
 
 class MergeChunkLimitExceeded(Exception):
@@ -83,6 +84,7 @@ def get_script_view_payload(chapter_id: str) -> dict[str, Any]:
             "audio_generated_at": row.get("audio_generated_at"),
             "char_count": len(text),
             "sanitized_char_count": len(sanitized),
+            "performance_data": decode_performance_data(row.get("performance_data")),
         }
         spans.append(span_payload)
         current_paragraph_span_ids.append(span_id)
@@ -205,6 +207,12 @@ def save_script_assignments(
 ) -> dict[str, Any]:
     """Apply speaker assignments to script spans and return the refreshed read model."""
 
+    # Validate every performance_data up front so a bad entry rejects the
+    # whole request before any range split has touched a row.
+    for entry in [*assignments, *(range_assignments or [])]:
+        if "performance_data" in entry:
+            encode_performance_data(entry["performance_data"])
+
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()
@@ -220,13 +228,18 @@ def save_script_assignments(
             for range_req in (range_assignments or []):
                 _apply_range_assignment(conn, chapter_id, range_req)
 
-            flat_assignments: list[tuple[str | None, str | None, str]] = []
+            # performance_data is written only when the entry carries the key:
+            # painting a voice must not wipe a cue already on the line, while
+            # an explicit null clears it. Validated before any row is touched.
+            flat_assignments: list[tuple[str | None, str | None, int, str | None, str]] = []
             for entry in assignments:
                 char_id = helpers._clean_optional_text(entry.get("character_id"))
                 prof_name = helpers._clean_optional_text(entry.get("speaker_profile_name"))
+                write_perf = 1 if "performance_data" in entry else 0
+                perf_json = encode_performance_data(entry.get("performance_data")) if write_perf else None
                 span_ids = entry.get("span_ids") or []
                 for sid in span_ids:
-                    flat_assignments.append((char_id, prof_name, str(sid)))
+                    flat_assignments.append((char_id, prof_name, write_perf, perf_json, str(sid)))
 
             # Collect the stale audio paths for segments whose voice is actually
             # changing (audio_status='done' AND different character/profile) so we
@@ -235,24 +248,25 @@ def save_script_assignments(
             stale_audio_files: list[str] = []
             if flat_assignments:
                 placeholders = ",".join("?" * len(flat_assignments))
-                span_id_list = [sid for _, _, sid in flat_assignments]
+                span_id_list = [sid for *_, sid in flat_assignments]
                 cursor.execute(
                     f"""
-                    SELECT id, character_id, speaker_profile_name, audio_file_path
+                    SELECT id, character_id, speaker_profile_name, performance_data, audio_file_path
                     FROM chapter_segments
                     WHERE id IN ({placeholders}) AND chapter_id = ? AND audio_status = 'done'
                     """,
                     span_id_list + [chapter_id],
                 )
                 current_map = {row["id"]: dict(row) for row in cursor.fetchall()}
-                for new_char_id, new_prof_name, sid in flat_assignments:
+                for new_char_id, new_prof_name, write_perf, perf_json, sid in flat_assignments:
                     cur = current_map.get(sid)
                     if cur is None:
                         continue
                     cur_char = cur["character_id"]
                     cur_prof = cur["speaker_profile_name"] or ""
                     new_prof = new_prof_name or ""
-                    if cur_char != new_char_id or cur_prof != new_prof:
+                    perf_changed = bool(write_perf) and cur["performance_data"] != perf_json
+                    if cur_char != new_char_id or cur_prof != new_prof or perf_changed:
                         stale_segment_ids.append(sid)
                         if cur["audio_file_path"]:
                             stale_audio_files.append(cur["audio_file_path"])
@@ -262,23 +276,30 @@ def save_script_assignments(
                     UPDATE chapter_segments
                     SET character_id = ?,
                         speaker_profile_name = ?,
+                        performance_data = CASE WHEN ? THEN ? ELSE performance_data END,
                         audio_status = CASE
-                            WHEN audio_status = 'done' AND (character_id IS NOT ? OR IFNULL(speaker_profile_name, '') IS NOT IFNULL(?, '')) THEN 'unprocessed'
+                            WHEN audio_status = 'done' AND (character_id IS NOT ? OR IFNULL(speaker_profile_name, '') IS NOT IFNULL(?, '') OR (? AND performance_data IS NOT ?)) THEN 'unprocessed'
                             ELSE audio_status
                         END,
                         audio_file_path = CASE
-                            WHEN audio_status = 'done' AND (character_id IS NOT ? OR IFNULL(speaker_profile_name, '') IS NOT IFNULL(?, '')) THEN NULL
+                            WHEN audio_status = 'done' AND (character_id IS NOT ? OR IFNULL(speaker_profile_name, '') IS NOT IFNULL(?, '') OR (? AND performance_data IS NOT ?)) THEN NULL
                             ELSE audio_file_path
                         END,
                         audio_generated_at = CASE
-                            WHEN audio_status = 'done' AND (character_id IS NOT ? OR IFNULL(speaker_profile_name, '') IS NOT IFNULL(?, '')) THEN NULL
+                            WHEN audio_status = 'done' AND (character_id IS NOT ? OR IFNULL(speaker_profile_name, '') IS NOT IFNULL(?, '') OR (? AND performance_data IS NOT ?)) THEN NULL
                             ELSE audio_generated_at
                         END
                     WHERE id = ? AND chapter_id = ?
                     """,
                     [
-                        (char_id, prof_name, char_id, prof_name, char_id, prof_name, char_id, prof_name, span_id, chapter_id)
-                        for char_id, prof_name, span_id in flat_assignments
+                        (
+                            char_id, prof_name, write_perf, perf_json,
+                            char_id, prof_name, write_perf, perf_json,
+                            char_id, prof_name, write_perf, perf_json,
+                            char_id, prof_name, write_perf, perf_json,
+                            span_id, chapter_id,
+                        )
+                        for char_id, prof_name, write_perf, perf_json, span_id in flat_assignments
                     ],
                 )
 
@@ -585,6 +606,8 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any])
     end_offset = range_req["end_offset"]
     character_id = helpers._clean_optional_text(range_req.get("character_id"))
     speaker_profile_name = helpers._clean_optional_text(range_req.get("speaker_profile_name"))
+    write_perf = 1 if "performance_data" in range_req else 0
+    perf_json = encode_performance_data(range_req.get("performance_data")) if write_perf else None
 
     cursor.execute("SELECT id FROM chapter_segments WHERE chapter_id = ? ORDER BY segment_order ASC", (chapter_id,))
     initial_ids = [row[0] for row in cursor.fetchall()]
@@ -649,12 +672,13 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any])
             UPDATE chapter_segments
             SET character_id = ?,
                 speaker_profile_name = ?,
+                performance_data = CASE WHEN ? THEN ? ELSE performance_data END,
                 audio_status = 'unprocessed',
                 audio_file_path = NULL,
                 audio_generated_at = NULL
             WHERE id = ? AND chapter_id = ?
             """,
-            [(character_id, speaker_profile_name, sid, chapter_id) for sid in assign_ids]
+            [(character_id, speaker_profile_name, write_perf, perf_json, sid, chapter_id) for sid in assign_ids]
         )
 
 
@@ -710,7 +734,7 @@ def _split_segment_at_offset(conn, chapter_id: str, segment_id: str, offset: int
     cursor.execute(
         """
         SELECT id, text_content, segment_order, character_id, speaker_profile_name,
-               audio_file_path, start_offset, end_offset
+               performance_data, audio_file_path, start_offset, end_offset
         FROM chapter_segments WHERE id = ? AND chapter_id = ?
         """,
         (segment_id, chapter_id),
@@ -766,12 +790,14 @@ def _split_segment_at_offset(conn, chapter_id: str, segment_id: str, offset: int
                 """
                 INSERT INTO chapter_segments (
                     id, chapter_id, segment_order, text_content, text_hash, start_offset, end_offset,
-                    character_id, speaker_profile_name, audio_status, audio_file_path, audio_generated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    character_id, speaker_profile_name, performance_data,
+                    audio_status, audio_file_path, audio_generated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     right_id, chapter_id, order + 1, right_text, right_hash, right_start, right_end,
-                    seg["character_id"], seg["speaker_profile_name"], "unprocessed", None, None,
+                    seg["character_id"], seg["speaker_profile_name"], seg["performance_data"],
+                    "unprocessed", None, None,
                 ),
             )
         else:
@@ -779,12 +805,12 @@ def _split_segment_at_offset(conn, chapter_id: str, segment_id: str, offset: int
                 """
                 INSERT INTO chapter_segments (
                     id, chapter_id, segment_order, text_content, character_id,
-                    speaker_profile_name, audio_status, audio_file_path, audio_generated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    speaker_profile_name, performance_data, audio_status, audio_file_path, audio_generated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     right_id, chapter_id, order + 1, right_text, seg["character_id"],
-                    seg["speaker_profile_name"], "unprocessed", None, None
+                    seg["speaker_profile_name"], seg["performance_data"], "unprocessed", None, None
                 )
             )
 
@@ -801,3 +827,40 @@ def _split_segment_at_offset(conn, chapter_id: str, segment_id: str, offset: int
         conn.commit()
 
     return segment_id, right_id
+
+
+class SegmentSplitOffsetError(ValueError):
+    """The requested split offset would leave one half empty."""
+
+
+def split_segment(segment_id: str, offset: int) -> dict[str, Any] | None:
+    """Split one segment in two at a character offset (Revise's long-line split).
+
+    Reuses ``_split_segment_at_offset`` -- the same primitive Cast's range
+    paint uses -- so both halves keep the original's voice and
+    performance_data and the original's audio is invalidated and
+    tombstoned. Returns ``{"segments": [left, right]}`` in the
+    ``get_chapter_segments`` row shape, or None when the segment does not
+    exist. Raises ``SegmentSplitOffsetError`` for an offset at either end or
+    outside the text; the offset is taken as given, never snapped.
+    """
+    with _db_lock:
+        with get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT chapter_id, text_content FROM chapter_segments WHERE id = ?",
+                (segment_id,),
+            )
+            row = cursor.fetchone()
+            if row is None:
+                return None
+            chapter_id = row["chapter_id"]
+            text = row["text_content"] or ""
+            if offset <= 0 or offset >= len(text):
+                raise SegmentSplitOffsetError(
+                    f"Split offset {offset} must fall inside the segment text (1 to {len(text) - 1})."
+                )
+            left_id, right_id = _split_segment_at_offset(conn, chapter_id, segment_id, offset)
+
+    by_id = {seg["id"]: seg for seg in get_chapter_segments(chapter_id)}
+    return {"segments": [by_id[left_id], by_id[right_id]]}

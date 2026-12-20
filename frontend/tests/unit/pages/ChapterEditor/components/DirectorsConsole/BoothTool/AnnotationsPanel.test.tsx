@@ -15,7 +15,7 @@ import { saveAnnotation } from '@/store/annotations';
 //   started noting, not whatever is active at save time)
 // - ordinal display (no raw internal segment id ever renders)
 
-const groupNumberBySegmentId = new Map<string, number>([
+const lineNumberById = new Map<string, number>([
   ['seg-1', 1],
   ['seg-2', 2],
   ['seg-3', 3],
@@ -32,11 +32,11 @@ describe('AnnotationsPanel', () => {
         chapterId="chapter-1"
         activeSegmentId="seg-1"
         onSeekToSegment={vi.fn()}
-        groupNumberBySegmentId={groupNumberBySegmentId}
+        lineNumberById={lineNumberById}
       />
     );
 
-    const textarea = screen.getByPlaceholderText(/Add a note for the active segment/i);
+    const textarea = screen.getByPlaceholderText(/Add a note for this line/i);
     fireEvent.change(textarea, { target: { value: 'This is my segment note' } });
 
     const saveButton = screen.getByRole('button', { name: /Save Note/i });
@@ -44,8 +44,8 @@ describe('AnnotationsPanel', () => {
 
     // The note should show up in the list, addressed by its human-readable
     // ordinal — never the raw engine segment id.
-    expect(await screen.findByText('This is my segment note', { selector: 'p' })).toBeInTheDocument();
-    expect(screen.getByText(/Segment 1/i)).toBeInTheDocument();
+    expect(await screen.findByText('This is my segment note', { selector: '.listen-list__subtitle' })).toBeInTheDocument();
+    expect(screen.getByText('Line 1', { selector: '.listen-list__title' })).toBeInTheDocument();
   });
 
   it('calls onSeekToSegment when clicking on an annotation in the list', () => {
@@ -57,7 +57,7 @@ describe('AnnotationsPanel', () => {
         chapterId="chapter-1"
         activeSegmentId="seg-1"
         onSeekToSegment={seekMock}
-        groupNumberBySegmentId={groupNumberBySegmentId}
+        lineNumberById={lineNumberById}
       />
     );
 
@@ -75,13 +75,13 @@ describe('AnnotationsPanel', () => {
         chapterId="chapter-1"
         activeSegmentId="seg-1"
         onSeekToSegment={vi.fn()}
-        groupNumberBySegmentId={groupNumberBySegmentId}
+        lineNumberById={lineNumberById}
       />
     );
 
     expect(screen.getByText('Delete this note')).toBeInTheDocument();
 
-    const deleteBtn = screen.getByRole('button', { name: /Delete/i });
+    const deleteBtn = screen.getByRole('button', { name: /Delete note/i });
     fireEvent.click(deleteBtn);
 
     expect(screen.queryByText('Delete this note')).not.toBeInTheDocument();
@@ -95,12 +95,12 @@ describe('AnnotationsPanel', () => {
         chapterId="chapter-1"
         activeSegmentId="seg-1"
         onSeekToSegment={vi.fn()}
-        groupNumberBySegmentId={groupNumberBySegmentId}
+        lineNumberById={lineNumberById}
       />
     );
 
-    expect(screen.getByText(/Segment 2/i)).toBeInTheDocument();
-    expect(screen.getByText(/Active Segment/i)).toBeInTheDocument();
+    expect(screen.getByText('Line 2', { selector: '.listen-list__title' })).toBeInTheDocument();
+    expect(screen.getByText(/Note on line/i)).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/seg-1/);
     expect(container.textContent).not.toMatch(/seg-2/);
   });
@@ -111,11 +111,11 @@ describe('AnnotationsPanel', () => {
         chapterId="chapter-1"
         activeSegmentId="seg-1"
         onSeekToSegment={vi.fn()}
-        groupNumberBySegmentId={groupNumberBySegmentId}
+        lineNumberById={lineNumberById}
       />
     );
 
-    const textarea = screen.getByPlaceholderText(/Add a note for the active segment/i);
+    const textarea = screen.getByPlaceholderText(/Add a note for this line/i);
 
     // User focuses and starts typing on segment 1 (pins notingSegmentId).
     fireEvent.focus(textarea);
@@ -127,30 +127,30 @@ describe('AnnotationsPanel', () => {
         chapterId="chapter-1"
         activeSegmentId="seg-2"
         onSeekToSegment={vi.fn()}
-        groupNumberBySegmentId={groupNumberBySegmentId}
+        lineNumberById={lineNumberById}
       />
     );
 
     // The textarea must still hold what the user typed — not cleared, not
     // replaced by segment 2's (empty) note.
     expect(
-      screen.getByPlaceholderText(/Add a note for the active segment/i)
+      screen.getByPlaceholderText(/Add a note for this line/i)
     ).toHaveValue('Half-typed note about the villain');
 
     // The panel must show which segment is being noted — the pinned one
     // (segment 1), not the now-active segment 2.
-    expect(screen.getByText(/Note for segment/i)).toBeInTheDocument();
-    expect(screen.getByText('1')).toBeInTheDocument();
+    expect(screen.getByText(/Note for line/i)).toBeInTheDocument();
+    expect(screen.getByText('Note for line 1')).toBeInTheDocument();
 
     // Continue typing, then save — must persist against segment 1 (the
     // pinned target), not segment 2 (active at save time).
-    fireEvent.change(screen.getByPlaceholderText(/Add a note for the active segment/i), {
+    fireEvent.change(screen.getByPlaceholderText(/Add a note for this line/i), {
       target: { value: 'Half-typed note about the villain, finished.' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Save Note/i }));
 
-    expect(await screen.findByText('Half-typed note about the villain, finished.', { selector: 'p' })).toBeInTheDocument();
-    expect(screen.getByText(/Segment 1/i)).toBeInTheDocument();
+    expect(await screen.findByText('Half-typed note about the villain, finished.', { selector: '.listen-list__subtitle' })).toBeInTheDocument();
+    expect(screen.getByText('Line 1', { selector: '.listen-list__title' })).toBeInTheDocument();
   });
 
   it('releases the pin on blur when the note is empty', async () => {
@@ -159,13 +159,13 @@ describe('AnnotationsPanel', () => {
         chapterId="chapter-1"
         activeSegmentId="seg-1"
         onSeekToSegment={vi.fn()}
-        groupNumberBySegmentId={groupNumberBySegmentId}
+        lineNumberById={lineNumberById}
       />
     );
 
-    const textarea = screen.getByPlaceholderText(/Add a note for the active segment/i);
+    const textarea = screen.getByPlaceholderText(/Add a note for this line/i);
     fireEvent.focus(textarea);
-    expect(await screen.findByText(/Note for segment/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Note for line/i)).toBeInTheDocument();
 
     // Blur with no text typed — pin releases.
     fireEvent.blur(textarea);
@@ -175,11 +175,11 @@ describe('AnnotationsPanel', () => {
         chapterId="chapter-1"
         activeSegmentId="seg-2"
         onSeekToSegment={vi.fn()}
-        groupNumberBySegmentId={groupNumberBySegmentId}
+        lineNumberById={lineNumberById}
       />
     );
 
     // No longer pinned — label should reflect the (now active) segment 2 again.
-    expect(screen.getByText(/Active Segment/i)).toBeInTheDocument();
+    expect(screen.getByText(/Note on line/i)).toBeInTheDocument();
   });
 });

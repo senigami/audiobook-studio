@@ -198,7 +198,7 @@ export function useVoicesTabActions({
                 if (targetVoiceEntry) {
                     const createResp = await fetch('/api/speakers', {
                         method: 'POST',
-                        body: new URLSearchParams({ name: targetVoiceEntry.name })
+                        body: new URLSearchParams({ name: targetVoiceEntry.name, adopt_unassigned: 'true' })
                     });
                     if (!createResp.ok) throw new Error('Failed to create speaker');
                     const newSpeaker = await createResp.json();

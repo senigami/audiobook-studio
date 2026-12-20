@@ -1,6 +1,6 @@
 # Task 007 — Shared annotation gutter component (Cast + Booth)
 
-Status: pending
+Status: built in run 188-chapter-editor-console (2026-12-19)
 
 Risk: multi-file (new shared component consumed by two different modes with two different data sources — the contract must be generic enough for both from day one, or Booth's task 009 will fork it into a second implementation)
 

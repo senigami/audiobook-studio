@@ -29,6 +29,7 @@ class ScriptSpan(BaseModel):
     audio_generated_at: Optional[float] = None
     char_count: int
     sanitized_char_count: int
+    performance_data: Optional[dict] = None
 
 
 class ScriptParagraph(BaseModel):
@@ -55,6 +56,9 @@ class ScriptAssignment(BaseModel):
     span_ids: List[str]
     character_id: Optional[str] = None
     speaker_profile_name: Optional[str] = None
+    # Canonical Performance Script blob (performance-script-format.md). Left
+    # out = keep the line's current annotation; explicit null = clear it.
+    performance_data: Optional[dict] = None
 
 
 class ScriptRangeAssignment(BaseModel):
@@ -64,6 +68,7 @@ class ScriptRangeAssignment(BaseModel):
     end_offset: int
     character_id: Optional[str] = None
     speaker_profile_name: Optional[str] = None
+    performance_data: Optional[dict] = None
 
 
 class CompactionRequest(BaseModel):

@@ -1,6 +1,7 @@
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useInitialData } from '@/hooks/useInitialData';
+import { requestHomeDataRefresh } from '@/utils/homeDataRefresh';
 
 describe('useInitialData', () => {
   beforeEach(() => {
@@ -206,5 +207,17 @@ describe('useInitialData', () => {
 
     // Only one additional fetch should have fired despite three calls
     expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('reloads when another screen asks for a refresh (a voice created in Add voice)', async () => {
+    (global.fetch as any).mockResolvedValue({ ok: true, json: () => Promise.resolve({ speakers: [] }) });
+    const { result } = renderHook(() => useInitialData());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+
+    (global.fetch as any).mockResolvedValue({ ok: true, json: () => Promise.resolve({ speakers: [{ id: 'new' }] }) });
+    act(() => requestHomeDataRefresh());
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.data).toEqual({ speakers: [{ id: 'new' }] }));
   });
 });

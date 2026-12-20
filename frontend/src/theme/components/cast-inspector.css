@@ -1,0 +1,588 @@
+/* ── Cast inspector: tool, brush, cast list, performance brushes ──────
+   One flat column on the inspector's own surface: no cards, no boxes
+   inside boxes. Rows are an inset list (title plus subtitle, trailing
+   count and preview); the armed row is tinted, never outlined. */
+
+.cast-tool__layout {
+  display: flex;
+  gap: var(--space-4);
+  align-items: stretch;
+  min-height: 0;
+}
+
+.cast-tool__canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.cast-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.cast-inspector__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.workspace-segmented--fill {
+  display: flex;
+  width: 100%;
+}
+
+.workspace-segmented--fill .workspace-segmented__item {
+  flex: 1;
+  min-width: 0;
+  padding-left: var(--space-1);
+  padding-right: var(--space-1);
+}
+
+.workspace-segmented__item:disabled {
+  color: var(--text-subtle);
+  cursor: not-allowed;
+}
+
+.workspace-segmented__item:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 1px;
+}
+
+.cast-inspector__caption {
+  margin: var(--space-3) var(--space-2) 0;
+  font-size: var(--type-caption);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.cast-inspector__hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 var(--space-2);
+  font-size: var(--type-caption);
+  color: var(--text-muted);
+}
+
+.cast-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cast-row {
+  border-radius: var(--radius-compact);
+}
+
+.cast-row--armed {
+  background: var(--accent-tint);
+}
+
+.cast-row__line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  min-height: 40px;
+}
+
+.cast-row:not(.cast-row--armed):hover {
+  background: var(--glass-hover);
+}
+
+.cast-row__dot,
+.color-swatch-picker__dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-round);
+  cursor: pointer;
+}
+
+.color-swatch-picker__dot:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 2px;
+}
+
+.cast-row__dot--narrator {
+  background: var(--text-muted);
+  cursor: default;
+}
+
+.cast-row__glyph {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.cast-row__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: var(--space-1) 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cast-row__main:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-compact);
+}
+
+.cast-row__title {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--type-callout);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cast-row--armed .cast-row__title {
+  font-weight: 600;
+}
+
+.cast-row__subtitle {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--type-caption);
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cast-row__count {
+  flex-shrink: 0;
+  font-size: var(--type-caption);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cast-row__key {
+  flex-shrink: 0;
+  font-family: var(--font-ui);
+  font-size: var(--type-micro);
+  color: var(--text-muted);
+}
+
+.cast-row__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-round);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.cast-row__icon-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--glass-hover);
+}
+
+.cast-row__icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Preview stays quiet until the row is armed, hovered or focused. */
+.cast-row:not(.cast-row--armed) .cast-row__icon-btn:not(:focus-visible) {
+  opacity: 0;
+}
+
+.cast-row:not(.cast-row--armed):hover .cast-row__icon-btn:not(:disabled) {
+  opacity: 1;
+}
+
+.cast-row__menu-icon {
+  color: var(--text-muted);
+}
+
+.cast-row__detail {
+  margin: 0 var(--space-2) var(--space-2) calc(var(--space-2) + 18px);
+  width: auto;
+}
+
+.cast-row__variant-select {
+  display: block;
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-compact);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--type-caption);
+}
+
+.cast-row__override {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.cast-row__select {
+  width: 100%;
+}
+
+/* Tags, Add voice and the narrator's voice line. */
+.cast-row__tag {
+  margin-left: var(--space-2);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-compact);
+  background: var(--glass-hover);
+  color: var(--text-muted);
+  font-size: var(--type-micro);
+  font-weight: 500;
+  vertical-align: middle;
+}
+
+.cast-row__glyph--accent,
+.cast-row__main--accent {
+  color: var(--action-primary);
+}
+
+.cast-row__change-voice {
+  display: block;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--type-caption);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cast-row__change-voice:hover,
+.cast-row__change-voice:focus-visible {
+  color: var(--action-primary);
+}
+
+.cast-inspector__also summary {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+/* ── Add voice sheet (native non-modal dialog) ──────────────────────── */
+
+.add-voice-sheet {
+  position: fixed;
+  inset: auto;
+  z-index: var(--z-drawer);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 340px;
+  max-height: 420px;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--type-callout);
+}
+
+.add-voice-sheet__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.add-voice-sheet__title {
+  margin: 0;
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+
+.add-voice-sheet__input {
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-compact);
+  background: var(--surface-alt);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--type-callout);
+}
+
+.add-voice-sheet__list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.add-voice-sheet__section {
+  margin: var(--space-2) var(--space-2) var(--space-1);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.add-voice-sheet__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border-radius: var(--radius-compact);
+}
+
+.add-voice-sheet__row--highlighted {
+  background: var(--accent-tint);
+}
+
+.add-voice-sheet__choice {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-1) 0;
+  cursor: pointer;
+}
+
+.add-voice-sheet__name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.add-voice-sheet__sub,
+.add-voice-sheet__empty,
+.add-voice-sheet__voice {
+  font-size: var(--type-caption);
+  color: var(--text-muted);
+}
+
+.add-voice-sheet__empty {
+  padding: var(--space-2);
+}
+
+.add-voice-sheet__tag {
+  flex-shrink: 0;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-compact);
+  background: var(--glass-hover);
+  color: var(--text-muted);
+  font-size: var(--type-micro);
+}
+
+.add-voice-sheet__copy {
+  flex-shrink: 0;
+  padding: 0 var(--space-1);
+  font-size: var(--type-micro);
+}
+
+.add-voice-sheet__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.add-voice-sheet__voice {
+  margin: 0;
+}
+
+.add-voice-sheet__label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--type-caption);
+  color: var(--text-secondary);
+}
+
+.add-voice-sheet__scope {
+  display: flex;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.add-voice-sheet__scope label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.add-voice-sheet__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* ── Cue Editor popover ─────────────────────────────────────────────── */
+
+.cue-editor {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: var(--z-drawer);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 320px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--type-callout);
+}
+
+.cue-editor__header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.cue-editor__titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.cue-editor__title {
+  margin: 0;
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+
+.cue-editor__subtitle {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--type-caption);
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cue-editor__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.cue-editor__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.cue-editor__label {
+  font-size: var(--type-caption);
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.cue-editor__value {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cue-editor__input {
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-compact);
+  background: var(--surface-alt);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--type-callout);
+}
+
+.cue-editor__pauses {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.cue-editor__preview {
+  margin: 0;
+  font-size: var(--type-caption);
+  color: var(--text-muted);
+}
+
+.cue-editor__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cue-editor__spacer {
+  flex: 1;
+}
+
+.cue-editor__remove {
+  color: var(--error-text);
+}
+
+/* ── Annotation gutter ──────────────────────────────────────────────── */
+
+.annotation-gutter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 16px;
+  padding-top: 0.35em;
+}
+
+.annotation-gutter__glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-compact);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+button.annotation-gutter__glyph {
+  cursor: pointer;
+}
+
+.annotation-gutter__glyph--pin {
+  color: var(--action-primary);
+}
+
+button.annotation-gutter__glyph:hover,
+button.annotation-gutter__glyph:focus-visible {
+  color: var(--action-primary);
+  background: var(--glass-hover);
+}

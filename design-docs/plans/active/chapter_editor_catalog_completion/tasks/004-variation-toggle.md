@@ -1,6 +1,6 @@
 # Task 004 — Variation 3-way toggle (Natural / Whisper / Urgent)
 
-Status: pending
+Status: built in run 188-chapter-editor-console (2026-12-19)
 
 Risk: multi-file (data model exists via `variant_name` but needs an explicit naming-convention decision; Booth propagation is a later task to coordinate with, not build here)
 

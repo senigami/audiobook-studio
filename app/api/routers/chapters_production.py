@@ -2,6 +2,7 @@ import logging
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 
+from ...domain.chapters.performance_schema import PerformanceDataValidationError
 from ...domain.chapters.facade import (
     get_script_view_payload,
     save_script_assignments,
@@ -20,6 +21,18 @@ from .chapters_models import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+def _assignment_dict(model) -> dict:
+    """Dump an assignment, keeping performance_data only when the client sent it.
+
+    An omitted key means "leave the line's annotation alone"; dumping the
+    model default (None) would instead clear every cue under a voice paint.
+    """
+    data = model.model_dump()
+    if "performance_data" not in model.model_fields_set:
+        data.pop("performance_data", None)
+    return data
 
 
 @router.get("/chapters/{chapter_id}/script-view")
@@ -49,8 +62,8 @@ def api_save_script_assignments(chapter_id: str, payload: ScriptAssignmentsUpdat
     try:
         data = save_script_assignments(
             chapter_id,
-            assignments=[a.model_dump() for a in payload.assignments],
-            range_assignments=[a.model_dump() for a in payload.range_assignments],
+            assignments=[_assignment_dict(a) for a in payload.assignments],
+            range_assignments=[_assignment_dict(a) for a in payload.range_assignments],
             base_revision_id=payload.base_revision_id
         )
         return JSONResponse(data)
@@ -64,6 +77,8 @@ def api_save_script_assignments(chapter_id: str, payload: ScriptAssignmentsUpdat
             },
             status_code=409,
         )
+    except PerformanceDataValidationError as exc:
+        return JSONResponse({"status": "error", "message": f"Invalid performance_data: {exc}"}, status_code=400)
     except KeyError:
         return JSONResponse({"status": "error", "message": "Chapter not found"}, status_code=404)
     except Exception as e:

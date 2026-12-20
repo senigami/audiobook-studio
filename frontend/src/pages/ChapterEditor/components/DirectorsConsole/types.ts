@@ -1,37 +1,33 @@
 import type { ComponentType } from 'react';
 
 /**
- * Registration contract for a Director's Console tool.
+ * Registration contract for a chapter workspace tool.
  *
- * Each tool module (CastTool/, BoothTool/, ReviseTool/, and future slots)
- * exports one of these from its `index.tsx`. The DirectorsConsole renders
- * whatever is in the registry, in order — adding a tool means adding an
- * entry, not touching the Console itself.
- *
- * This is the v1 scaffold shape (see design-docs/workflows/chapter-editor-modes.md §17).
- * Fields like `shortcut`, `onModeEnter`, and `onModeExit` are reserved for
- * future wiring and are intentionally unused by this pass.
+ * Each tool module exports one of these from its `index.tsx`; registry.ts
+ * lists them in order. Tool bodies take no props: anything stateful they
+ * need to tell the workspace (status numbers, overflow commands, inspector
+ * content, what to do on leaving the mode) goes through WorkspaceContext,
+ * never through fields on this static object.
  */
 export interface DirectorsTool {
   id: string;
   label: string;
   /**
-   * Optional richer rail-tooltip copy (the `title` attribute on the rail
-   * button). Falls back to `label` when omitted — see
-   * DirectorsConsole/index.tsx.
+   * Optional longer description of the tool. Falls back to `label`.
    */
   description?: string;
   icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean | 'true' | 'false' }>;
   component: ComponentType;
+  /** Single-letter mode shortcut shown in the toolbar (V, R, E, W). */
   shortcut?: string;
   demoPlaceholder?: boolean;
+  /** Stateless hooks only; a tool with state registers useModeExit instead. */
+  onModeEnter?: () => void;
+  onModeExit?: () => void;
   /**
-   * Which rail section this entry belongs to: `'mode'` (Cast/Booth/Revise/
-   * Write — switches the whole console body) vs `'tool'` (Casting Call/
-   * Script Supervisor/Plugin — utility slots). Defaults to `'mode'` when
-   * omitted. The rail renders a divider between the two groups so it reads
-   * as two distinct sections rather than one undifferentiated stack
-   * (design-critique HIG finding).
+   * `'mode'` entries appear in the toolbar's segmented control; `'tool'`
+   * entries (Casting Call, Script Supervisor, Plugin) are listed in the
+   * overflow menu. Defaults to `'mode'`.
    */
   group?: 'mode' | 'tool';
 }

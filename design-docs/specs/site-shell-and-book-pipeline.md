@@ -1,10 +1,10 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.11.0
+spec_version: 1.12.4
 status: active
 created: 2026-06-13
-updated: 2026-12-17
+updated: 2026-12-19
 sources:
   - frontend/src/app/App.tsx
   - frontend/src/app/layout/AppShell.tsx
@@ -41,6 +41,11 @@ sources:
 | 1.10.3  | 2026-12-09 | Section 3.4: the visit is bound to each function when it is created for a render, so a load, save or other write kept from an earlier visit changes nothing; the delayed queue sync is cancelled on a chapter change. |
 | 1.10.4  | 2026-12-14 | Section 2.6: Settings > About also carries a static Credits card (publisher, Apache License link, engine-terms note with an Open Engines link, Studio Narrator credit with a Copy Credit button). It renders while the About data is loading or failed, calls no API, and is not on any main screen. About tab description now mentions credits and licenses. |
 | 1.11.0  | 2026-12-17 | Section 2.6: on app open the shell shows one non-blocking, session-dismissible engine-verification banner above the routed page when any enabled engine has status `unverified` (reused from `/api/home` engines; no new status). It names each engine with its `health_message` reason, offers **Verify now** (runs the existing verify action in place and shows each result inline, then refreshes engine data) and a link to the Engines page, and is hidden on `/engines`. Engine-problem copy elsewhere (disabled, needs setup, needs verification) sends the user to the Engines page, not Settings; the default engine and default voice stay in Settings. |
+| 1.12.4 | 2026-12-19 | Enable the Stage view in the chapter editor view menu and ScriptView. |
+| 1.12.3 | 2026-12-19 | Restore chapter rename in workspace actions and map safe-text word painting to source words. |
+| 1.12.2 | 2026-12-19 | Document chapter editor shortcuts and stable derived character colors. |
+| 1.12.1 | 2026-12-19 | Listen loads chapter or rendered line audio paused, skips stage directions, and keeps pins and notes together with F and N shortcuts. |
+| 1.12.0 | 2026-12-19 | Updated the chapter workspace and Director's Console to the built Cast, Listen, Revise and Write modes. |
 
 ---
 
@@ -188,46 +193,30 @@ Casting owns character roster management and the project default voice:
 
 #### Studio
 
-Studio is the chapter editing / performance entry point and the per-line voice-assignment surface.
+Studio is the chapter editing and per-line voice assignment workspace.
 
-**Current (shipping):**
+- The chapter actions menu offers Rename chapter; Enter saves the title and Escape cancels. The word brush maps a displayed safe-text word to its source word.
+- One workspace toolbar contains chapter navigation, the Cast, Listen, Revise and Write mode switch, view and action menus, playback and the inspector toggle. V, R, E and W switch modes. The text sits in a centered serif canvas with the active mode's inspector on the right. The view menu offers Book, Screenplay and Stage. Stage renders each spoken line in BBC stage-play format with the uppercase speaker name and colon in the left column, any non-default variation label beneath it, reading serif text on the right, NARRATOR for narrator lines, UNASSIGNED for missing characters, and parenthesized italic stage directions indented to the text column.
+- The status bar shows words, lines, "N by Narrator", save state, On Air while the chapter renders, and one primary Render chapter button. An armed brush shows a floating painting indicator.
+- Cast offers Select, Voice, Stage and Cue tools, Word, Sentence and Paragraph brush sizes, Match Voice and a variant switch. The cast list starts with Narrator. Add voice opens a sheet with book characters, chapter-only characters from other chapters, library voices and engine stock voices. Picking another chapter's chapter-only character promotes it to the book, with an undo toast.
+- Stage directions and cues use `performance_data` as defined in [performance-script-format.md](performance-script-format.md). Stage directions are not spoken. The annotation gutter marks directions and cues beside their lines.
+- Listen highlights the playing line in the canvas and clicking a line seeks to it. The inspector offers session-only pins and notes in one list. F pins the current line and N focuses its note. Rendered lines play in order when there is no stitched chapter audio.
+- Revise opens an inline editor with Done and Cancel. Long segments can be split.
+- Write edits the chapter text. Cast and Rendered chapters start locked; Edit text warns that assignments may be lost before unlocking. Focus hides the inspector and collapses the app rail.
 
-- It MUST mount the chapter-editing surface against the selected chapter (today the existing `ChapterEditor`).
-- It MUST read and update the `chapter=` query parameter for chapter-to-chapter navigation.
-- It MUST fall back to the first chapter when the query parameter is absent.
+A character without a saved color receives a stable color derived from its identity.
 
-**Target (binding once built — tracking phase R3, `design-docs/plans/reference/site_redesign_rollout/05_phase_r3_studio.md`):**
-
-The R3 redesign re-homes the ChapterEditor's orchestration into Studio's own chrome. The hooks and render plumbing survive nearly verbatim; only the chrome changes. The following are the binding contract once R3 lands:
-
-- **Three-panel layout: navigation rail (left) · chapter text (center) · Director's Console (right).** The chapter reads in the center column, flanked by the app rail and a right-hand **Director's Console** — a single panel carrying the mode tools (the contextual editing modes) atop the contextual palette for the active mode (the Cast palette below is the Cast mode's panel). The console sits on the **right**, not the left, so the read→act loop runs in reading order: the eye tracks the speaker-colored bar at a line's leading edge, across the text, to the controls on the right; assignment/adjustment then lands under the mouse hand. The console MUST be a third column beside the text, never stacked between the rail and the text. (Rationale and rejected alternatives: [ADR-0014](../decisions/ADR-0014-directors-console-layout.md).)
-- **Studio offers three read/format views of the same chapter, toggled in one place** (amends north-star Q3): **Book** (flowing prose — the PRIMARY/default view, because that is how people read books; speaker-colored sentence underlines, in-place build-status highlighting as audio is produced, inline per-sentence play); **Screenplay** (US/Hollywood format — character names and parentheticals **centered** over the dialogue, dialogue left-aligned at an indent and running full width, action lines plain and non-italic); and **Stage** (BBC stage-play manuscript format — a `CHARACTER:` label with the performance-variation label beneath it, dialogue in an adjacent column, stage directions italic and full width). These are view/format toggles over **one** editor surface — never multiple editors. Book is editing-primary; Screenplay and Stage are read-through / performance-review formats.
-- **Speaker color, performance variation, and voice collisions follow the attribution-encoding rules in [design-system.md](design-system.md) §9.6:** character color encodes **identity only** — exactly one color per character, never the assigned voice, the variation, or a state; performance variation (Natural / Whisper / Urgent / custom labels) is a **text label** rendered beneath the speaker name, never a color; a voice shared by two characters surfaces as an `AlertTriangle` **⚠ flag** on the cast row (and a count on its tier header), never by re-coloring. (Rejected alternative — color-by-voice — and rationale: [ADR-0015](../decisions/ADR-0015-attribution-color-is-identity.md).)
-- **Safe-text and section-number (`#`) toggles are kept** as dev-leaning view options in both modes. Safe text is rendered **per-engine** and MAY differ per section depending on the voice's engine — it is not a single global rewrite.
-- **Voice assignment via the CAST PALETTE — the Cast mode panel of the right-hand Director's Console (voice painting is the primary gesture).** The palette lists each character (color dot + avatar + name). Click a character swatch to **arm a brush**, then click sentences in the prose to assign — the underline re-colors live. A second click on the armed swatch disarms it. The palette is placed in-page next to the text (not in the rail) because painting needs the chapter list and the palette visible at once, and the rail is wayfinding. The Casting stage remains the roster/table view (who is in the book, voice per character); Studio is where per-line assignment happens.
-- **The palette's first entry MUST be a `Narrator (default)` clear/unassign brush.** Arming it and clicking sentences reverts them to the default narrator (the existing `CLEAR_ASSIGNMENT` mechanism). Without this, an assigned sentence cannot be un-assigned — so it is a required capability, not optional.
-- **Studio's cast palette MUST NOT set the _project_ default voice** — that belongs to Casting (see the Casting section). It MAY, however, carry a **per-chapter default-voice override** merged into the `Narrator (default)` entry: the entry shows the effective narrator voice in small print (the per-chapter override if set, otherwise the project default it consumes from Casting), with an "Override voice" selector beneath it that writes `chapter.speaker_profile_name`. The override selector MUST sit **alongside** (not replace) the clear/unassign brush gesture on that entry — arming the brush and setting the override are independent affordances on the same `Narrator (default)` card.
-- **Sub-sentence span assignment** (the mixed `«"He excelled," Dove said…»` case — quoted span carries the character's underline, the remainder is narrator) extends the same painting gesture. This is a future increment; the layout MUST reserve room for it but it does not ship in the first R3 cut.
-- **Analysis strip** under the view-pills row: chars · words · sentences · segments · estimated runtime, plus long-sentence badges — a green "N/N auto-fixed" badge and an amber, expandable "ACTION REQUIRED" badge listing unresolvable segments with an Edit jump into Manuscript. The **segments** figure MUST be the canonical render-group count (`renderGroupCount`), NOT the raw sentence/packed-segment count — per [text-processing.md](text-processing.md) §6, any UI surface presenting a segment count derives it from `build_chunk_groups`.
-- **Commit / resync flow.** Editing a produced chapter's text re-analyzes the affected sections with best-effort assignment preservation, surfaced through the `ResyncPreviewModal`. This flow MUST be reachable from BOTH Manuscript and Studio off the same shared hook state — do not fork it.
-- **Chapter SWITCHING lives in the rail chapter list** (per §2.4 and the rail contextual block), driven by the `chapter=` param. Studio's in-page chapter rail is REMOVED so the prose column takes the full width.
-
-- **The Director's Console exposes four Cast mode sub-tools**, each with a single-key shortcut displayed as a small badge on the toolbar button. Pressing the shortcut also switches to Cast mode if not already active:
-  - **Select** (`S`) — click any block to open an inspector panel showing the block's speaker, performance cue, and (for stage directions) an editable textarea; the panel does not modify the text.
-  - **Voice** (`V`) — arm a character from the cast list to paint speaker assignments; click blocks to assign. A floating pill indicator (`position: fixed`) appears in the upper-right of the text area while a character is armed, showing the character name and current brush scope ("click Ns to assign"). The pill MUST be positioned above and outside the text-area overflow container so it is never clipped.
-  - **Stage** (`G`) — toggle a block between speech/unassigned and stage direction (`type: 'stage'`, `renderable: false`).
-  - **Cue** (`C`) — attach or update a performance cue on the selected block.
-
-  All four sub-tools share the same **brush-size selector**: Word / Sentence / Paragraph. Brush size controls the painting scope: Paragraph brush paints all blocks sharing the same `para` value in one click and outlines them all on hover — it MUST NOT limit painting to the single hovered block when in Paragraph mode.
-
-- **Voice tool stage-direction interaction.** The Voice tool MUST treat `type: 'stage'` blocks the same as unassigned speech blocks: clicking one with a character armed converts it to `type: 'speech'` assigned to that character. Only structural `type: 'perf-cue'` marker blocks are skipped by voice painting. The cursor MUST show `crosshair` over stage direction blocks when the Voice tool is armed and a character is selected. The **Select inspector for a stage direction block** MUST provide: (1) a `<textarea>` for editing the direction text; (2) an "Assign speaker" section with cast-member chips — clicking one converts the block to speech in that character's voice without switching tools.
-
-- **Performance Cue tool — three independent axes, never combined.** The Cue panel exposes Delivery, Speed, and Emotion as separate controls because a line can be Loud at a Slow pace, or Whisper at a Fast pace; conflating them loses expressive range:
-  - **Delivery** (volume/projection): Whisper · Normal · Loud — three-button toggle, maps to TTS `pitch`. Default = Normal (no label emitted).
-  - **Speed** (pacing): Slow · Normal · Fast — three-button toggle, maps to TTS `rate`. Default = Normal (no label emitted).
-  - **Emotion**: a dropdown of 24 options (angry, anxious, bitter, calm, cheerful, confused, content, dejected, excited, fearful, frustrated, grief, happy, hopeful, melancholic, nervous, nostalgic, playful, sad, sarcastic, surprised, tender, tense, weary) plus a free-text custom prompt field. Default = none.
-
-  Non-default values are combined into a **cue label** rendered as `[Delivery · Speed · Emotion]` (e.g. `[Whisper · Slow · Angry]`). Only non-Normal / non-empty parts appear. The label renders: as a parenthetical beneath the affected line in Screenplay and Stage views; as a `[cue]` chip in Book view. Delivery and Speed MUST be separate controls — they MUST NOT be merged into a single "delivery" axis.
+| Shortcut | Action |
+|---|---|
+| V, R, E, W | Switch to Cast, Listen, Revise, Write |
+| Esc | Return to Cast |
+| A | Add voice in Cast |
+| S | Select stage direction in Cast |
+| P | Select performance cue in Cast |
+| C then digit | Arm a character in Cast (0 is Narrator) |
+| F | Pin the current line in Listen |
+| N | Focus the current line's note in Listen |
+| Arrow keys | Navigate lines or cast entries |
 
 #### Review
 

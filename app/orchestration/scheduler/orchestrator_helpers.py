@@ -848,7 +848,7 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
         # guard is then a no-op (nothing to validate against).
         known_task_segment_ids: set[str] = set()
         # Write-back fingerprint guard (#232 Task 003): per-segment-id
-        # (text_hash, character_id, speaker_profile_name) captured at
+        # (text_hash, character_id, speaker_profile_name, performance_data) captured at
         # submission time, via build_script_entry_for_group's
         # "fingerprints" -- consumed at [SEGMENT_SAVED] time below to guard
         # the write-back against a shape change (resync/reassignment) that

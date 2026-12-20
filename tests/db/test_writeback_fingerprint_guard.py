@@ -215,3 +215,33 @@ def test_partial_batch_applies_per_row_not_all_or_nothing(db_path):
 
     assert set(result["applied"]) == {fresh_id}
     assert set(result["stale"]) == {stale_id}
+
+
+def test_mid_render_cue_change_is_caught_as_stale(db_path, tmp_path, monkeypatch):
+    """R1: a cue or stage-direction change while a render is in flight must
+    discard that render's write-back. The fingerprint comes from the real
+    script builder, so this also pins that it captures performance_data."""
+    from app.api.routers.generation_shared import _build_script_for_chapter
+    from app.db.chapters import create_chapter
+    from app.db.projects import create_project
+    from app.db.segments import get_chapter_segments, sync_chapter_segments, update_segment
+
+    monkeypatch.setattr("app.core.config.PROJECTS_DIR", tmp_path)
+    pid = create_project("P-cue", "/tmp")
+    cid = create_chapter(pid, "C-cue", "She waits.")
+    sync_chapter_segments(cid, "She waits.")
+    seg_id = get_chapter_segments(cid)[0]["id"]
+    update_segment(seg_id, performance_data={"kind": "narration"})
+
+    script = _build_script_for_chapter(cid, pid, default_profile=None, safe_mode=False)
+    fingerprints = script[0]["fingerprints"]
+
+    # The cue changes while the render for the old cue is still running.
+    update_segment(seg_id, performance_data={"kind": "stage_direction"})
+    update_segment(seg_id, audio_status="processing")
+
+    result = write_back_segment_audio_guarded(fingerprints, "/tmp/cue.wav", cid)
+
+    assert result == {"applied": [], "stale": [seg_id]}
+    with get_connection() as conn:
+        assert _fetch_segment(conn, seg_id)["audio_status"] != "done"

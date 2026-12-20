@@ -196,7 +196,7 @@ def _get_engine_bridge_error():
     return EngineBridgeError
 
 
-def _render_segment(engine_id: str, text: str, profile_name: str | None, out_wav: Path, safe_mode: bool, on_output, cancel_check, task_id: str | None = None) -> int:
+def _render_segment(engine_id: str, text: str, profile_name: str | None, out_wav: Path, safe_mode: bool, on_output, cancel_check, task_id: str | None = None, performance: dict | None = None) -> int:
     if not profile_name:
         on_output(f"[error] No profile is assigned for this segment ({engine_id}).\n")
         return 1
@@ -227,6 +227,7 @@ def _render_segment(engine_id: str, text: str, profile_name: str | None, out_wav
         cancel_check=cancel_check,
         task_id=task_id,
         voice_profile_dir=pdir,
+        **({"performance": performance} if performance else {}),
         **settings
     )
 
@@ -366,7 +367,7 @@ def render_one_group(
         on_output(f"[ENGINE_ACTIVITY_STARTED] {segment_id}\n")
         # Forward engine output (including [PROGRESS] lines) untouched; the
         # orchestrator parses them and computes weighted chapter progress.
-        rc = _render_segment(engine, chunk_text, profile_name, seg_out, safe_mode, on_output, cancel_check, task_id=task_id)
+        rc = _render_segment(engine, chunk_text, profile_name, seg_out, safe_mode, on_output, cancel_check, task_id=task_id, performance=group.get("performance"))
     except EngineBridgeError as exc:
         return RenderGroupResult(status="failed", message=str(exc))
 

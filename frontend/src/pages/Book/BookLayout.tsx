@@ -1,6 +1,6 @@
-import { Navigate, NavLink, useParams, useSearchParams } from 'react-router-dom';
-import { type ReactNode, useEffect, useState } from 'react';
-import { BookOpen, X } from 'lucide-react';
+import { api } from '@/api';
+import { Navigate, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo } from 'react';
 import { setBookIdentity } from '@/app/layout/bookIdentityStore';
 import type { Job, SegmentProgress, Settings, Speaker, SpeakerProfile, TtsEngine } from '@/types';
 import { BookDataProvider, useBookDataContext } from '@/pages/Book/BookDataContext';
@@ -11,9 +11,9 @@ import { LexiconStage } from '@/pages/Book/stages/LexiconStage';
 import { PublishStage } from '@/pages/Book/stages/PublishStage';
 import { BackupsStage } from '@/pages/Book/stages/BackupsStage';
 import { ChapterWorkspaceHeader } from '@/pages/Book/components/ChapterWorkspaceHeader';
-import { ChapterReaderCard } from '@/pages/Book/components/ChapterReaderCard';
 import { LexiconPanel } from '@/pages/Book/components/LexiconPanel';
 import { DirectorsConsole } from '@/pages/ChapterEditor/components/DirectorsConsole';
+import { pickRelevantJob } from '@/utils/jobSelection';
 import {
   BOOK_STAGE_LABELS,
   BOOK_STAGES,
@@ -110,95 +110,11 @@ function BookIdentityPublisher() {
   return null;
 }
 
-// ---------------------------------------------------------------------------
-// WorkspacePanel — reusable dockable side panel for the Chapter Workspace.
-//
-// This is the first of the "dockable workspace panels" pattern.  To add more
-// panels (e.g. Cast, Notes), follow the same shape: a toggle button in the
-// toolbar row, an open/close boolean in ChapterWorkspace state, and render
-// a <WorkspacePanel> beside the stage body.  The pattern intentionally stays
-// simple (CSS flex + boolean state) — no plugin registry needed yet.
-// ---------------------------------------------------------------------------
-
-interface WorkspacePanelProps {
-  title: string;
-  onClose: () => void;
-  children: ReactNode;
-}
-
-function WorkspacePanel({ title, onClose, children }: WorkspacePanelProps) {
-  return (
-    <aside
-      className="workspace-side-panel"
-      aria-label={title}
-      style={{
-        width: 320,
-        flexShrink: 0,
-        borderLeft: '1px solid var(--border)',
-        background: 'var(--surface)',
-        display: 'flex',
-        flexDirection: 'column',
-        minHeight: 0,
-        overflowY: 'auto',
-      }}
-    >
-      {/* Panel header */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 'var(--space-2)',
-          padding: 'var(--space-2) var(--space-3)',
-          borderBottom: '1px solid var(--border)',
-          background: 'var(--surface)',
-          flexShrink: 0,
-        }}
-      >
-        <span
-          style={{
-            flex: 1,
-            fontSize: 'var(--type-caption)',
-            fontWeight: 700,
-            color: 'var(--text-primary)',
-          }}
-        >
-          {title}
-        </span>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={`Close ${title} panel`}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 24,
-            height: 24,
-            border: '1px solid var(--border)',
-            background: 'transparent',
-            borderRadius: 'var(--radius-button)',
-            color: 'var(--text-muted)',
-            cursor: 'pointer',
-            padding: 0,
-          }}
-        >
-          <X size={12} aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* Panel body */}
-      <div style={{ flex: 1, padding: 'var(--space-3)', minHeight: 0 }}>
-        {children}
-      </div>
-    </aside>
-  );
-}
-
 /** Chapter Workspace — renders when a chapter is opened from Contents. */
 function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: string }) {
-  const { chapters, jobs } = useBookDataContext();
+  const { actions, chapters, jobs, reload } = useBookDataContext();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [lexiconOpen, setLexiconOpen] = useState(false);
+  const navigate = useNavigate();
 
   const chapter = chapters.find((c) => c.id === chapterId);
   const chapterTitle = chapter?.title ?? chapterId;
@@ -208,13 +124,11 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
     setLastChapter(bookId, chapterId);
   }, [bookId, chapterId]);
 
-  // Sync the route-level chapterId into ?chapter= so the DirectorsConsole tools
-  // (CastTool, BoothTool, etc., which read searchParams.get('chapter')) pick up
-  // the correct chapter without modification. Replace rather than push so the
-  // extra param doesn't pollute history.
-  // Depend only on chapterId: re-fire when the route param changes.
-  // searchParams is intentionally omitted — the conditional guard is idempotent,
-  // and including setSearchParams in deps would create a re-entrancy loop.
+  // Sync the route-level chapterId into ?chapter= so the workspace tools
+  // (which read searchParams.get('chapter')) pick up the correct chapter.
+  // Replace rather than push so the extra param doesn't pollute history.
+  // Depends only on chapterId: the guard is idempotent, and including
+  // setSearchParams would create a re-entrancy loop.
   useEffect(() => {
     if (searchParams.get('chapter') !== chapterId) {
       const next = new URLSearchParams(searchParams);
@@ -223,59 +137,44 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
     }
   }, [chapterId]); // intentional: see comment above
 
+  const chapterJob = useMemo(
+    () => pickRelevantJob(
+      Object.values(jobs).filter((job) =>
+        job.project_id === bookId &&
+        (job.chapter_id === chapterId || job.chapter_file?.includes(chapterId)),
+      ),
+    ),
+    [bookId, chapterId, jobs],
+  );
+
+  const chapterAudioUrl = chapter?.audio_file_path
+    ? `/api/projects/${bookId}/chapters/${chapterId}/assets/audio?filename=${encodeURIComponent(chapter.audio_file_path)}`
+    : null;
+
   return (
     <section className="chapter-workspace" aria-label={`Chapter workspace: ${chapterTitle}`}>
-      <ChapterWorkspaceHeader
-        bookId={bookId}
-        chapters={chapters}
-        activeChapterId={chapterId}
-        jobs={jobs}
-        // Dockable panel toggle(s), folded into the header's single toolbar
-        // row (design-critique HIG finding: this used to float alone in its
-        // own row below the header, an orphaned control in a dead vertical
-        // band — reclaiming ~150px for the manuscript).
-        rightSlot={
-          <button
-            type="button"
-            className="chapter-workspace-header__panel-toggle"
-            onClick={() => setLexiconOpen((v) => !v)}
-            aria-pressed={lexiconOpen}
-            data-active={lexiconOpen || undefined}
-          >
-            <BookOpen size={13} aria-hidden="true" />
-            Lexicon
-          </button>
+      <DirectorsConsole
+        leading={
+          <ChapterWorkspaceHeader
+            bookId={bookId}
+            chapters={chapters}
+            activeChapterId={chapterId}
+            jobs={jobs}
+          />
         }
-      />
-
-      {/* Embedded read-along reader (synced-reader plan, Task 9) — the
-          Chapter Workspace is where a per-chapter detail view most naturally
-          attaches; DirectorsConsole/Booth below owns the actual player
-          controls but is out of scope for this plan (chapter editor). */}
-      {chapter && <ChapterReaderCard bookId={bookId} chapter={chapter} />}
-
-      {/* Sub-view body + optional docked side panels */}
-      <div
-        style={{
-          display: 'flex',
-          flex: 1,
-          minHeight: 0,
-          gap: 0,
-          border: lexiconOpen ? '1px solid var(--border)' : undefined,
-          borderRadius: lexiconOpen ? 'var(--radius-panel)' : undefined,
-          overflow: lexiconOpen ? 'hidden' : undefined,
+        lexicon={<LexiconPanel projectId={bookId} />}
+        chapterTitle={chapterTitle}
+        chapterId={chapterId}
+        onRenameChapter={async (title) => {
+          await api.updateChapter(chapterId, { title });
+          await reload();
         }}
-      >
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <DirectorsConsole />
-        </div>
-
-        {lexiconOpen && (
-          <WorkspacePanel title="Lexicon" onClose={() => setLexiconOpen(false)}>
-            <LexiconPanel projectId={bookId} />
-          </WorkspacePanel>
-        )}
-      </div>
+        wordCount={chapter?.word_count}
+        chapterJob={chapterJob}
+        chapterAudioUrl={chapterAudioUrl}
+        onRenderChapter={() => void actions.handleQueueChapter(chapterId)}
+        onOpenFullReader={() => navigate(`/book/${bookId}/chapter/${chapterId}/reader`)}
+      />
     </section>
   );
 }

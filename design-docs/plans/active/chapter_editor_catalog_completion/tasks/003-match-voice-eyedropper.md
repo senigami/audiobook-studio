@@ -1,6 +1,6 @@
 # Task 003 — Match Voice eyedropper
 
-Status: pending
+Status: built in run 188-chapter-editor-console (2026-12-19)
 
 Risk: none (self-contained — reads existing state, no new data model, no write path)
 

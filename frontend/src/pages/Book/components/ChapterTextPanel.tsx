@@ -160,7 +160,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
           {showTitle && <h2>{chapterText.chapter?.title || chapter.title}</h2>}
         </div>
         {!canEditDirectly && (
-          <button type="button" className="btn-ghost" onClick={() => setShowUnlockWarning(true)}>
+          <button type="button" className="btn-ghost" onClick={() => setShowUnlockWarning(true)} data-testid="write-lock">
             Edit Text
           </button>
         )}

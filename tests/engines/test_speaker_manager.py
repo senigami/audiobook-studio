@@ -47,7 +47,7 @@ def test_create_speaker_auto_links_existing_unassigned_profile(mock_voices):
     # 2. Create a speaker with the same name via API
     response = client.post(
         "/api/speakers",
-        data={"name": profile_name}
+        data={"name": profile_name, "adopt_unassigned": "true"}
     )
     assert response.status_code == 200
     speaker_id = response.json()["id"]
@@ -58,6 +58,25 @@ def test_create_speaker_auto_links_existing_unassigned_profile(mock_voices):
     assert updated_meta["speaker_id"] == speaker_id
     assert updated_meta["speed"] == 1.2 # Preserved
     assert updated_meta["test_text"] == "Existing text" # Preserved
+
+def test_create_speaker_never_adopts_unassigned_profile_without_the_flag(mock_voices):
+    # A plain create must not take over a voice the user already has: a client
+    # that cleans up its own new profile would otherwise delete it.
+    voice_root = mock_voices / "Rachel"
+    profile_dir = voice_root / "Default"
+    profile_dir.mkdir(parents=True, exist_ok=True)
+    (voice_root / "voice.json").write_text(json.dumps({"version": 2, "name": "Rachel"}))
+    original = json.dumps({"variant_name": "Default", "speed": 1.2})
+    (profile_dir / "profile.json").write_text(original)
+
+    response = client.post("/api/speakers", data={"name": "Rachel"})
+    assert response.status_code == 200
+    speaker_id = response.json()["id"]
+
+    assert response.json()["profile_name"] == "Rachel_1"
+    new_meta = json.loads((mock_voices / "Rachel_1" / "Default" / "profile.json").read_text())
+    assert new_meta["speaker_id"] == speaker_id
+    assert (profile_dir / "profile.json").read_text() == original
 
 def test_create_speaker_creates_default_profile(mock_voices):
     speaker_name = "NewVoice"

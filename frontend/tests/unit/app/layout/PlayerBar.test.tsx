@@ -80,6 +80,15 @@ describe('PlayerBar', () => {
     window.matchMedia = originalMatchMedia;
   });
 
+  it('cycles playback speed from the player bar', () => {
+    playerBus.setPlaybackRate(1);
+    playerBus.loadAndPlay({ scope: 'segment', title: 'Line', audioUrl: '/line.wav' });
+    render(<PlayerBar />);
+    fireEvent.click(screen.getByRole('button', { name: /playback speed/i }));
+    expect(playerBus.getSnapshot().playbackRate).toBe(1.25);
+    act(() => playerBus.setPlaybackRate(1));
+  });
+
   it('renders correctly when active audio is loaded', () => {
     playerBus.loadAndPlay({
       scope: 'segment',
@@ -308,6 +317,18 @@ describe('PlayerBar', () => {
 
     expect(playerBus.getSnapshot().position).toBe(40);
     expect(audioEl.currentTime).toBe(40);
+  });
+
+  it('applies the bus playback speed to the audio element and keeps it across a new track', () => {
+    playerBus.loadAndPlay({ scope: 'chapter', title: 'Ch 1', audioUrl: 'https://example.com/a.mp3' });
+    const { container } = render(<PlayerBar />);
+    const audio = container.querySelector('audio') as HTMLAudioElement;
+    expect(audio.playbackRate).toBe(1);
+    act(() => playerBus.setPlaybackRate(1.5));
+    expect(audio.playbackRate).toBe(1.5);
+    act(() => playerBus.loadAndPlay({ scope: 'chapter', title: 'Ch 2', audioUrl: 'https://example.com/b.mp3' }));
+    expect(audio.playbackRate).toBe(1.5);
+    expect(audio.defaultPlaybackRate).toBe(1.5);
   });
 
   it('bus seek() moves the audio element currentTime', async () => {

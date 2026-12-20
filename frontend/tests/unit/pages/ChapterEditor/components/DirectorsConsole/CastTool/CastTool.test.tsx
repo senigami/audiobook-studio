@@ -1,6 +1,16 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import type React from 'react';
+import { useMemo, useState } from 'react';
+import { render, screen, waitFor, fireEvent, act, within, cleanup } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  WorkspaceProvider,
+  type ModeExitHandler,
+  type ScriptViewMode,
+  type WorkspaceActions,
+  type WorkspaceBridge,
+  type WorkspaceStatusReport,
+} from '@/pages/ChapterEditor/components/DirectorsConsole/WorkspaceContext';
 import { CastTool } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import { useStudioChapter } from '@/pages/Book/studio/useStudioChapter';
@@ -32,43 +42,39 @@ vi.mock('@/pages/Book/studio/AnalysisStrip', () => ({
 }));
 
 vi.mock('@/pages/Book/studio/CastPalette', () => ({
-  CastPalette: ({ selectedCharacterId, setSelectedCharacterId, setSelectedProfileName }: any) => (
-    <button
-      type="button"
-      data-testid="cast-palette"
-      onClick={() => {
-        setSelectedCharacterId('char-1');
-        setSelectedProfileName('Profile 1');
-      }}
-    >
-      {selectedCharacterId || 'none'}
-    </button>
+  CLEAR_ASSIGNMENT: 'CLEAR_ASSIGNMENT',
+  CastPalette: ({ selectedCharacterId, setSelectedCharacterId, setSelectedProfileName, tool, onToolChange, onBrushSizeChange, onOpenAddVoice }: any) => (
+    <div data-testid="cast-palette" data-tool={tool}>
+      <button
+        type="button"
+        data-testid="arm-char-1"
+        onClick={() => {
+          setSelectedCharacterId('char-1');
+          setSelectedProfileName('Profile 1');
+          onToolChange?.('voice');
+        }}
+      >
+        {selectedCharacterId || 'none'}
+      </button>
+      <button type="button" data-testid="tool-stage" onClick={() => onToolChange?.('stage')}>stage</button>
+      <button type="button" data-testid="brush-paragraph" onClick={() => onBrushSizeChange?.('paragraph')}>paragraph</button>
+      <button type="button" data-testid="open-add-voice" onClick={() => onOpenAddVoice?.({ top: 0, left: 0, bottom: 0 })}>add</button>
+    </div>
   ),
 }));
 
-vi.mock('@/pages/Book/studio/StudioHeaderActions', () => ({
-  StudioHeaderActions: ({
-    hasUnsavedChanges,
-    onCommitChanges,
-    onPrev,
-    onNext,
-    onExportAudio,
-    exportingFormat,
-    onCopyDebugState,
-  }: any) => (
-    <div
-      data-testid="studio-header-actions"
-      data-unsaved={String(Boolean(hasUnsavedChanges))}
-      data-exporting-format={exportingFormat || ''}
-    >
-      <button type="button" onClick={() => onPrev?.()}>Prev</button>
-      <button type="button" onClick={() => onNext?.()}>Next</button>
-      <button type="button" onClick={() => onCommitChanges?.()}>Commit</button>
-      <button type="button" onClick={() => onExportAudio?.('wav')}>Export WAV</button>
-      <button type="button" onClick={() => onExportAudio?.('mp3')}>Export MP3</button>
-      <button type="button" onClick={() => onCopyDebugState?.()}>Debug</button>
-    </div>
-  ),
+const toasts: Array<{ message: string; action?: { label: string; onClick: () => void } }> = [];
+vi.mock('@/utils/toast', () => ({
+  TOAST_VISIBLE_MS: 4000,
+  emitToast: (message: string, action?: { label: string; onClick: () => void }) => { toasts.push({ message, action }); },
+}));
+
+vi.mock('@/api', () => ({
+  api: {
+    createCharacter: vi.fn().mockResolvedValue({ status: 'ok', character_id: 'new-char' }),
+    promoteCharacter: vi.fn().mockResolvedValue({ status: 'ok' }),
+    fetchEngineVoices: vi.fn().mockResolvedValue({ voices: [] }),
+  },
 }));
 
 vi.mock('@/pages/Book/studio/RenderControlsStrip', () => ({
@@ -111,17 +117,26 @@ vi.mock('@/pages/ChapterEditor/components/QueueNotice', () => ({
 }));
 
 vi.mock('@/pages/ChapterEditor/components/ScriptView', () => ({
-  ScriptView: ({ viewMode, showSafeText, showNumbers, activeCharacterId, onAssign }: any) => (
+  ScriptView: ({ viewMode, showSafeText, showNumbers, activeCharacterId, onAssign, onPaintTarget, paintArmed, brushSize, onMatchVoice, onOpenCue, data }: any) => (
     <div
       data-testid="script-view"
       data-view-mode={viewMode}
       data-safe-text={String(showSafeText)}
       data-show-numbers={String(showNumbers)}
       data-active-character-id={activeCharacterId || ''}
+      data-paint-armed={String(Boolean(paintArmed))}
+      data-brush-size={brushSize}
     >
       <button type="button" data-testid="script-view-assign" onClick={() => onAssign?.(['span-1'])}>
         assign
       </button>
+      {(data?.spans ?? []).map((span: any) => (
+        <span key={span.id}>
+          <button type="button" data-testid={`paint-${span.id}`} onClick={() => onPaintTarget?.({ kind: 'spans', spanIds: [span.id], anchorSpanId: span.id }, null)}>paint</button>
+          <button type="button" data-testid={`match-${span.id}`} onClick={() => onMatchVoice?.(span)}>match</button>
+          <button type="button" data-testid={`glyph-${span.id}`} onClick={() => onOpenCue?.(span.id, null)}>cue</button>
+        </span>
+      ))}
     </div>
   ),
 }));
@@ -131,6 +146,38 @@ const mockUseStudioChapter = vi.mocked(useStudioChapter);
 let latestStudioChapterState: any = null;
 
 const CastToolBody = CastTool.component;
+
+// A minimal workspace shell around Cast: real WorkspaceContext, with the
+// shell side recorded so the tests can drive the View menu and read what
+// Cast published.
+const shell: {
+  actions: WorkspaceActions | null;
+  status: WorkspaceStatusReport | null;
+  exit: ModeExitHandler | null;
+  setView?: (mode: ScriptViewMode) => void;
+  setSafe?: (value: boolean) => void;
+  setNumbers?: (value: boolean) => void;
+} = { actions: null, status: null, exit: null };
+
+function WorkspaceHarness({ children }: { children: React.ReactNode }) {
+  const [viewMode, setViewMode] = useState<ScriptViewMode>('book');
+  const [showSafeText, setShowSafeText] = useState(false);
+  const [showNumbers, setShowNumbers] = useState(false);
+  shell.setView = setViewMode;
+  shell.setSafe = setShowSafeText;
+  shell.setNumbers = setShowNumbers;
+  const bridge = useMemo<WorkspaceBridge>(() => ({
+    view: { viewMode, setViewMode, showSafeText, setShowSafeText, showNumbers, setShowNumbers },
+    reportStatus: (status) => { shell.status = status; },
+    reportActions: (actions) => { shell.actions = actions; },
+    registerModeExit: (handler) => { shell.exit = handler; },
+    inspectorTarget: null,
+    canvasHudTarget: null,
+    focusMode: false,
+    setFocusMode: () => undefined,
+  }), [viewMode, showSafeText, showNumbers]);
+  return <WorkspaceProvider value={bridge}>{children}</WorkspaceProvider>;
+}
 
 function LocationProbe() {
   const location = useLocation();
@@ -172,6 +219,8 @@ function mockStudioChapter(chapterId: string, overrides: Record<string, unknown>
     handleGenerateWithFallback: vi.fn(),
     handleScriptAssign: vi.fn(),
     handleScriptAssignRange: vi.fn(),
+    handleScriptAssignEntries: vi.fn(),
+    flushAssignments: vi.fn().mockResolvedValue(undefined),
     effectiveSelectedVoice: 'voice-1',
     effectivePendingSegmentIds: new Set(),
     chapterRenderRenderingSegmentIds: new Set(),
@@ -275,7 +324,7 @@ function mockBookDataContext(overrides: Record<string, unknown> = {}) {
 }
 
 describe('CastTool', () => {
-  it('mounts the selected chapter, defaults to book view, and flips the view pills', async () => {
+  it('mounts the selected chapter, follows the View menu, and publishes its commands to the toolbar', async () => {
     mockBookDataContext({
       jobs: {
         active: {
@@ -299,13 +348,20 @@ describe('CastTool', () => {
       selectedProfileName: 'Profile 1',
       analysis: { char_count: 101 },
       analyzing: true,
+      queueButtonLabel: 'Complete',
+      handleQueue: vi.fn(),
+      handleStopAll: vi.fn(),
+      saving: false,
+      submitting: false,
     });
 
     render(
       <MemoryRouter initialEntries={['/book/book-1/studio?chapter=c2']}>
-        <Routes>
-          <Route path="/book/:bookId/studio" element={<CastToolBody />} />
-        </Routes>
+        <WorkspaceHarness>
+          <Routes>
+            <Route path="/book/:bookId/studio" element={<CastToolBody />} />
+          </Routes>
+        </WorkspaceHarness>
         <LocationProbe />
       </MemoryRouter>,
     );
@@ -315,58 +371,129 @@ describe('CastTool', () => {
     });
 
     expect(screen.getByTestId('stage-studio')).toBeInTheDocument();
-    expect(screen.getByTestId('studio-header-actions')).toHaveAttribute('data-unsaved', 'true');
-    expect(screen.getByTestId('studio-header-actions')).toHaveAttribute('data-exporting-format', '');
     expect(screen.getByTestId('script-view')).toHaveAttribute('data-view-mode', 'book');
     expect(screen.getByTestId('script-view')).toHaveAttribute('data-safe-text', 'false');
     expect(screen.getByTestId('script-view')).toHaveAttribute('data-show-numbers', 'false');
-    expect(screen.getByTestId('script-view')).toHaveAttribute('data-active-character-id', 'char-1');
-    expect(screen.getByTestId('analysis-strip')).toHaveAttribute('data-book-id', 'book-1');
+    // Cast opens on the Select tool: nothing paints until a brush is picked.
+    expect(screen.getByTestId('script-view')).toHaveAttribute('data-active-character-id', '');
+    expect(screen.getByTestId('script-view')).toHaveAttribute('data-paint-armed', 'false');
     expect(screen.getByTestId('analysis-strip')).toHaveAttribute('data-chapter-id', 'c2');
     expect(screen.getByTestId('analysis-strip')).toHaveAttribute('data-has-analysis', 'true');
-    expect(screen.getByTestId('analysis-strip')).toHaveAttribute('data-analyzing', 'true');
-    expect(screen.getByTestId('render-controls-strip')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /script view/i }));
-    expect(await screen.findByTestId('script-view')).toHaveAttribute('data-view-mode', 'script');
+    act(() => shell.setView?.('script'));
+    expect(screen.getByTestId('script-view')).toHaveAttribute('data-view-mode', 'script');
+    act(() => shell.setSafe?.(true));
+    expect(screen.getByTestId('script-view')).toHaveAttribute('data-safe-text', 'true');
+    act(() => shell.setNumbers?.(true));
+    expect(screen.getByTestId('script-view')).toHaveAttribute('data-show-numbers', 'true');
 
-    fireEvent.click(screen.getByRole('button', { name: /safe text/i }));
-    expect(await screen.findByTestId('script-view')).toHaveAttribute('data-safe-text', 'true');
+    expect(shell.status).toEqual({ lines: 1, byNarrator: 1, saveState: 'unsaved' });
+    expect(shell.actions?.renderLabel).toBe('Complete render');
 
-    fireEvent.click(screen.getByRole('button', { name: /^#$/i }));
-    expect(await screen.findByTestId('script-view')).toHaveAttribute('data-show-numbers', 'true');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Commit' }));
+    shell.actions?.onCommitText?.();
     expect(latestStudioChapterState.handleRequestResyncPreview).toHaveBeenCalledTimes(1);
-    expect(await screen.findByTestId('confirm-modal')).toHaveAttribute('data-open', 'true');
-    expect(screen.getByTestId('resync-preview-modal')).toHaveAttribute('data-open', 'true');
-    expect(screen.getByTestId('queue-notice')).toHaveTextContent('Queued');
+    shell.actions?.onExport?.('mp3');
+    expect(latestStudioChapterState.handleExportAudio).toHaveBeenCalledWith('mp3');
+    shell.actions?.onComplete?.();
+    shell.actions?.onRender?.();
+    expect(latestStudioChapterState.handleQueue).toHaveBeenCalledTimes(2);
+    shell.actions?.onStopRender?.();
+    expect(latestStudioChapterState.handleStopAll).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Prev' }));
+    act(() => shell.actions?.onSaveAndPrev?.());
     expect(latestStudioChapterState.handleSave).toHaveBeenCalledWith('c2', 'text');
     await waitFor(() => {
       expect(screen.getByTestId('location')).toHaveTextContent('/book/book-1/studio?chapter=c1');
     });
-    expect(mockUseStudioChapter).toHaveBeenLastCalledWith(expect.objectContaining({ chapterId: 'c1' }));
   });
 
-  it('navigates the chapter route on Next so the route stays the single source for the active chapter', async () => {
+  it('navigates the chapter route on Save and next so the route stays the single source for the active chapter', async () => {
     mockBookDataContext({ chapters: [buildChapter('c1'), buildChapter('c2'), buildChapter('c3')] });
     mockStudioChapter('c1');
 
     render(
       <MemoryRouter initialEntries={['/book/book-1/chapter/c1?chapter=c1']}>
-        <Routes>
-          <Route path="/book/:bookId/chapter/:chapterId" element={<CastToolBody />} />
-        </Routes>
+        <WorkspaceHarness>
+          <Routes>
+            <Route path="/book/:bookId/chapter/:chapterId" element={<CastToolBody />} />
+          </Routes>
+        </WorkspaceHarness>
         <LocationProbe />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(shell.actions?.onSaveAndNext).toBeDefined());
+    act(() => shell.actions?.onSaveAndNext?.());
 
     await waitFor(() => {
       expect(screen.getByTestId('location').textContent).toBe('/book/book-1/chapter/c2?chapter=c2');
+    });
+  });
+
+  describe('render on leaving Cast', () => {
+    const span = (id: string, character_id: string | null, speaker_profile_name: string | null = null) => ({
+      id, order_index: 0, text: id, sanitized_text: id, character_id, speaker_profile_name,
+      status: 'rendered', audio_file_path: null, audio_generated_at: null, char_count: 1, sanitized_char_count: 1,
+    });
+    const scriptData = (spans: unknown[]) => ({
+      chapter_id: 'c1', base_revision_id: 'rev', paragraphs: [], spans, render_batches: [], audio_groups: [],
+    });
+
+    function renderCast() {
+      return render(
+        <MemoryRouter initialEntries={['/book/book-1/studio?chapter=c1']}>
+          <WorkspaceHarness>
+            <Routes>
+              <Route path="/book/:bookId/studio" element={<CastToolBody />} />
+            </Routes>
+          </WorkspaceHarness>
+        </MemoryRouter>,
+      );
+    }
+
+    it('queues exactly the lines whose voice changed or that were split since Cast opened, after queued paints land', async () => {
+      mockBookDataContext();
+      mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null), span('b', 'marcus', 'Natural'), span('c', 'maren')]) });
+      const { rerender } = renderCast();
+
+      // b repainted, c split into c and c2, a untouched.
+      mockStudioChapter('c1', {
+        scriptViewData: scriptData([span('a', null), span('b', 'dov', 'Natural'), span('c', 'maren'), span('c2', 'maren')]),
+      });
+      rerender(
+        <MemoryRouter initialEntries={['/book/book-1/studio?chapter=c1']}>
+          <WorkspaceHarness>
+            <Routes>
+              <Route path="/book/:bookId/studio" element={<CastToolBody />} />
+            </Routes>
+          </WorkspaceHarness>
+        </MemoryRouter>,
+      );
+
+      act(() => shell.exit?.());
+      expect(latestStudioChapterState.flushAssignments).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledTimes(1));
+      expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledWith(['b', 'c2']);
+    });
+
+    it('renders a word paint that settles after leaving Cast', async () => {
+      mockBookDataContext();
+      let settle!: (value: unknown) => void;
+      const flushAssignments = vi.fn(() => new Promise((resolve) => { settle = resolve; }));
+      mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null)]), flushAssignments });
+      renderCast();
+      act(() => shell.exit?.());
+      expect(flushAssignments).toHaveBeenCalled();
+      await act(async () => settle(scriptData([span('a', null), span('a2', 'marcus')])));
+      expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledWith(['a2']);
+    });
+
+    it('queues nothing when no voice changed', () => {
+      mockBookDataContext();
+      mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null), span('b', 'marcus')]) });
+      renderCast();
+      act(() => shell.exit?.());
+      expect(latestStudioChapterState.handleGenerateWithFallback).not.toHaveBeenCalled();
     });
   });
 
@@ -419,5 +546,176 @@ describe('CastTool', () => {
       'Profile 1',
       expect.any(Function),
     );
+  });
+});
+
+describe('CastTool painting', () => {
+  const line = (id: string, character_id: string | null, extra: Record<string, unknown> = {}) => ({
+    id, order_index: 0, text: `${id} text`, sanitized_text: `${id} text`, character_id, speaker_profile_name: character_id ? 'Natural' : null,
+    status: 'draft', audio_file_path: null, audio_generated_at: null, char_count: 1, sanitized_char_count: 1, ...extra,
+  });
+  const STAGE = { kind: 'stage_direction', rendering: {} };
+
+  // A stateful stand-in for useStudioChapter's brush state so the tool's own
+  // state and the hook's selection move together, as in the app.
+  function StatefulCast() {
+    const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
+    const [selectedProfileName, setSelectedProfileName] = useState<string | null>(null);
+    // Handlers stay the same mock functions, so assertions on latestStudioChapterState still see the calls.
+    mockUseStudioChapter.mockReturnValue({ ...latestStudioChapterState, selectedCharacterId, setSelectedCharacterId, selectedProfileName, setSelectedProfileName } as never);
+    return <CastToolBody />;
+  }
+
+  function renderPainting(spans: unknown[], characters: unknown[] = [{ id: 'char-1', name: 'Marcus', color: '#7F77DD' }]) {
+    mockBookDataContext();
+    mockStudioChapter('c1', {
+      characters,
+      scriptViewData: { chapter_id: 'c1', base_revision_id: 'rev', paragraphs: [{ id: 'p', span_ids: spans.map((s: any) => s.id) }], spans, render_batches: [], audio_groups: [] },
+    });
+    return render(
+      <MemoryRouter initialEntries={['/book/book-1/studio?chapter=c1']}>
+        <Routes>
+          <Route path="/book/:bookId/studio" element={<StatefulCast />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+
+  it('a voice paint sends the armed character and its variation', () => {
+    renderPainting([line('s1', null)]);
+    fireEvent.click(screen.getByTestId('arm-char-1'));
+    expect(screen.getByTestId('script-view')).toHaveAttribute('data-paint-armed', 'true');
+    fireEvent.click(screen.getByTestId('paint-s1'));
+    expect(latestStudioChapterState.handleScriptAssign).toHaveBeenCalledWith(['s1'], 'char-1', 'Profile 1', expect.any(Function));
+  });
+
+  it('painting a voice over a stage direction turns it back into speech (performance_data null)', () => {
+    renderPainting([line('s1', null, { performance_data: STAGE })]);
+    fireEvent.click(screen.getByTestId('arm-char-1'));
+    fireEvent.click(screen.getByTestId('paint-s1'));
+    expect(latestStudioChapterState.handleScriptAssignEntries).toHaveBeenCalledWith(
+      [{ span_ids: ['s1'], character_id: 'char-1', speaker_profile_name: 'Profile 1', performance_data: null }],
+      expect.any(Function),
+    );
+  });
+
+  it('S loads the Stage Direction brush and a paint stores kind stage_direction', () => {
+    renderPainting([line('s1', 'char-1')]);
+    fireEvent.keyDown(window, { key: 's' });
+    expect(screen.getByTestId('cast-palette')).toHaveAttribute('data-tool', 'stage');
+    expect(screen.getByTestId('painting-hud')).toHaveTextContent('Stage direction · click a sentence');
+    fireEvent.click(screen.getByTestId('paint-s1'));
+    expect(latestStudioChapterState.handleScriptAssign).toHaveBeenCalledWith(['s1'], 'CLEAR_ASSIGNMENT', null, expect.any(Function), { performanceData: STAGE });
+  });
+
+  it('P loads the Performance Cue brush; a paint opens the Cue Editor and saving writes the cue on the line, voice kept', () => {
+    renderPainting([line('s1', 'char-1')]);
+    fireEvent.keyDown(window, { key: 'p' });
+    expect(screen.getByTestId('cast-palette')).toHaveAttribute('data-tool', 'cue');
+    fireEvent.click(screen.getByTestId('paint-s1'));
+    const editor = screen.getByTestId('cue-editor');
+    fireEvent.click(within(editor).getAllByRole('radio', { name: 'Slow' })[0]);
+    fireEvent.change(within(editor).getByLabelText('Acting note'), { target: { value: 'voice catches' } });
+    expect(screen.getByTestId('cue-editor-preview')).toHaveTextContent('[slowly | voice catches]');
+    fireEvent.click(screen.getByTestId('cue-editor-save'));
+    expect(screen.queryByTestId('cue-editor')).toBeNull();
+    expect(latestStudioChapterState.handleScriptAssignEntries).toHaveBeenCalledWith([{
+      span_ids: ['s1'],
+      character_id: 'char-1',
+      speaker_profile_name: 'Natural',
+      performance_data: {
+        kind: 'dialogue',
+        rendering: {},
+        performance: { delivery: { pace: 'slow', pitch: null, volume: null, pause_before_ms: null, pause_after_ms: null, emphasis: [] }, acting_note: 'voice catches' },
+      },
+    }], expect.any(Function));
+  });
+
+  it('clicking a cue glyph reopens the Cue Editor with that line’s cue', () => {
+    const cue = { kind: 'narration', rendering: {}, performance: { acting_note: 'whispered', emotion: { primary: 'sad', secondary: [], intensity: 0.7 } } };
+    renderPainting([line('s1', null, { performance_data: cue })]);
+    fireEvent.click(screen.getByTestId('glyph-s1'));
+    const editor = screen.getByTestId('cue-editor');
+    expect(within(editor).getByLabelText('Acting note')).toHaveValue('whispered');
+    expect(screen.getByTestId('cue-editor-preview')).toHaveTextContent('[sad, whispered]');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('cue-editor')).toBeNull();
+  });
+
+  it('Match Voice picks up a clicked line’s voice and arms that brush', () => {
+    renderPainting([line('s1', 'char-1')]);
+    fireEvent.click(screen.getByTestId('match-s1'));
+    expect(screen.getByTestId('arm-char-1')).toHaveTextContent('char-1');
+    expect(screen.getByTestId('cast-palette')).toHaveAttribute('data-tool', 'voice');
+    expect(screen.getByTestId('painting-hud')).toHaveTextContent('Painting Marcus');
+  });
+
+  it('the brush size reaches the canvas', () => {
+    renderPainting([line('s1', null)]);
+    fireEvent.click(screen.getByTestId('brush-paragraph'));
+    expect(screen.getByTestId('script-view')).toHaveAttribute('data-brush-size', 'paragraph');
+  });
+
+  describe('adding voices', () => {
+    const guard = { id: 'guard', name: 'Guard', color: '#888888', chapter_id: 'c9', speaker_profile_name: 'Elena' };
+
+    function renderWithSheet() {
+      toasts.length = 0;
+      mockBookDataContext({
+        speakers: [{ id: 'sp-elena', name: 'Elena', default_profile_name: 'Elena' }],
+        speakerProfiles: [{ name: 'Elena', speaker_id: 'sp-elena', variant_name: null, engine: 'xtts' }],
+      });
+      mockStudioChapter('c1', {
+        characters: [guard],
+        scriptViewData: { chapter_id: 'c1', base_revision_id: 'rev', paragraphs: [], spans: [line('s1', null)], render_batches: [], audio_groups: [] },
+      });
+      render(
+        <MemoryRouter initialEntries={['/book/book-1/studio?chapter=c1']}>
+          <Routes>
+            <Route path="/book/:bookId/studio" element={<StatefulCast />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      fireEvent.click(screen.getByTestId('open-add-voice'));
+      return screen.getByTestId('add-voice-sheet');
+    }
+
+    it('a library voice for this chapter only creates a chapter character, reloads, and arms it', async () => {
+      const { api } = await import('@/api');
+      const sheet = renderWithSheet();
+      fireEvent.click(within(sheet).getAllByRole('option').find((option) => option.textContent?.startsWith('Elena'))!);
+      fireEvent.change(within(sheet).getByLabelText('Name'), { target: { value: 'Innkeeper' } });
+      fireEvent.click(within(sheet).getByLabelText('This chapter only'));
+      fireEvent.click(within(sheet).getByTestId('add-to-cast'));
+      await waitFor(() => expect(api.createCharacter).toHaveBeenCalledWith('book-1', 'Innkeeper', 'Elena', undefined, expect.stringMatching(/^#[0-9a-f]{6}$/i), 'c1'));
+      await waitFor(() => expect(latestStudioChapterState.loadChapter).toHaveBeenCalled());
+      await waitFor(() => expect(screen.getByTestId('cast-palette')).toHaveAttribute('data-tool', 'voice'));
+      expect(screen.queryByTestId('add-voice-sheet')).toBeNull();
+    });
+
+    it('picking another chapter’s character arms it now and promotes only after the undo toast ends; Undo cancels', async () => {
+      vi.useFakeTimers();
+      try {
+        const { api } = await import('@/api');
+        vi.mocked(api.promoteCharacter).mockClear();
+        let sheet = renderWithSheet();
+        fireEvent.click(within(sheet).getByText('Guard'));
+        expect(toasts.at(-1)?.message).toBe('Guard is now in the whole book');
+        expect(api.promoteCharacter).not.toHaveBeenCalled();
+        await act(async () => { vi.advanceTimersByTime(4000); });
+        expect(api.promoteCharacter).toHaveBeenCalledWith('guard');
+
+        cleanup();
+        vi.mocked(api.promoteCharacter).mockClear();
+        sheet = renderWithSheet();
+        fireEvent.click(within(sheet).getByText('Guard'));
+        act(() => toasts.at(-1)?.action?.onClick());
+        await act(async () => { vi.advanceTimersByTime(5000); });
+        expect(api.promoteCharacter).not.toHaveBeenCalled();
+        expect(screen.getByTestId('cast-palette')).toHaveAttribute('data-tool', 'select');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

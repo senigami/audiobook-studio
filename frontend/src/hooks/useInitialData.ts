@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { GlobalState } from '@/types';
+import { onHomeDataRefreshRequest } from '@/utils/homeDataRefresh';
 
 const STARTUP_RETRY_MS = 1000;
 // Debounce window for external refetch calls (reconnect, job completion bursts).
@@ -80,6 +81,10 @@ export const useInitialData = () => {
       }
     };
   }, [fetchHome, clearRetryTimer]);
+
+  // A voice created elsewhere (Add voice in the chapter editor) asks for a
+  // reload so the voice lists read the new library.
+  useEffect(() => onHomeDataRefreshRequest(refetch), [refetch]);
 
   return { data, loading, error, refetch };
 };

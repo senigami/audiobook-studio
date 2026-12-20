@@ -320,6 +320,7 @@ def test_build_script_for_chapter_propagates_group_engine(clean_db, monkeypatch)
                 "text_hash": segment_text_hash(""),
                 "character_id": None,
                 "speaker_profile_name": None,
+                "performance_data": None,
             },
         },
         "voice_profile_dir": str(Path("/tmp/voice")),

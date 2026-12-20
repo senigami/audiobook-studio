@@ -234,6 +234,7 @@
   --leading-snug:    1.3;
   --leading-normal:  1.5;
   --leading-reading: 1.7;   /* manuscript/script reading column */
+  --measure-reading: 62ch;  /* chapter workspace canvas: reading column line length */
   --tracking-display: -0.03em;  /* tighten large type */
   --tracking-tight:   -0.01em;
   --tracking-wide:     0.08em;  /* uppercase eyebrow labels */

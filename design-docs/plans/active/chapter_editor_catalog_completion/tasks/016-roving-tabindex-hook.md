@@ -1,6 +1,6 @@
 # Task 016 — Shared roving-tabindex composite-widget hook
 
-Status: pending
+Status: built in run 188-chapter-editor-console (2026-12-19)
 
 Risk: quality-sensitive (a bug here affects three rendering surfaces at once — Cast's `ScriptView.tsx`, Booth's segment list, Revise's segment list — since 017 and 018 both build on top of this hook rather than reimplementing it)
 

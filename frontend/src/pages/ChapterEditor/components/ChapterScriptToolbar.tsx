@@ -48,10 +48,15 @@ export const ChapterScriptToolbar: React.FC<{
    *  the header bar AND the script text highlight.  When absent the toolbar creates
    *  its own internal instance (used by existing tests). */
   handoffState?: ReturnType<typeof useSegmentHandoffQueue>;
+  /**
+   * Show only the live render progress. The chapter workspace already has
+   * Play, Render (its one primary button), Stop and save state elsewhere.
+   */
+  progressOnly?: boolean;
 }> = ({
   chapter, saving, hasUnsavedChanges, submitting, queueLabel = 'Queue', queueTitle = 'Queue Chapter',
   onQueue, onStopAll, onCopyDebugState, onCommitSourceText, canCommitSourceText, onSegmentDisplayProgress,
-  onProgressBarDebugSnapshot, status, handoffState
+  onProgressBarDebugSnapshot, status, handoffState, progressOnly = false
 }) => {
   const devMode = useDevMode();
   const playerBus = usePlayerBus();
@@ -84,7 +89,7 @@ export const ChapterScriptToolbar: React.FC<{
 
   return (
     <>
-        {status.hasChapterAudio && (() => {
+        {!progressOnly && status.hasChapterAudio && (() => {
             const audioPath = chapter.audio_file_path || 'chapter.wav';
             const audioUrl = `/api/projects/${chapter.project_id}/chapters/${chapter.id}/assets/audio?filename=${encodeURIComponent(audioPath)}`;
             const isCurrentChapterAudio = playerBus.scope === 'chapter' && playerBus.audioUrl === audioUrl;
@@ -130,6 +135,7 @@ export const ChapterScriptToolbar: React.FC<{
             );
         })()}
 
+        {!progressOnly && (
         <button
             onClick={onQueue}
             disabled={status.effectiveQueueLocked}
@@ -144,8 +150,9 @@ export const ChapterScriptToolbar: React.FC<{
             {submitting ? <RefreshCw size={14} className="animate-spin" /> : <Zap size={14} />}
             {queueLabel}
         </button>
+        )}
 
-        {canCommitSourceText && onCommitSourceText && (
+        {!progressOnly && canCommitSourceText && onCommitSourceText && (
             <button
                 onClick={onCommitSourceText}
                 className="btn-primary"
@@ -289,7 +296,7 @@ export const ChapterScriptToolbar: React.FC<{
             displayedSegmentId={handoff.displayedSegmentId}
         />
 
-        {(status.generatingSegmentIdsCount > 0 || chapter?.audio_status === 'processing') && (
+        {!progressOnly && (status.generatingSegmentIdsCount > 0 || chapter?.audio_status === 'processing') && (
             <button
                 onClick={onStopAll}
                 className="btn-ghost"
@@ -303,12 +310,12 @@ export const ChapterScriptToolbar: React.FC<{
             </button>
         )}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', background: 'var(--surface-light)', padding: '0.4rem 0.8rem', borderRadius: '8px', border: '1px solid var(--border)' }}>
+        {!progressOnly && <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', background: 'var(--surface-light)', padding: '0.4rem 0.8rem', borderRadius: '8px', border: '1px solid var(--border)' }}>
             <span style={{ fontSize: '0.8rem', color: saving ? 'var(--warning)' : (hasUnsavedChanges ? 'var(--action-primary)' : 'var(--success-text)'), display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 {saving ? <RefreshCw size={14} className="animate-spin" /> : (hasUnsavedChanges ? <Pencil size={14} /> : <CheckCircle size={14} color="var(--success)" />)}
                 {saving ? 'Saving...' : (hasUnsavedChanges ? 'Unsaved' : 'Saved')}
             </span>
-        </div>
+        </div>}
     </>
   );
 };

@@ -52,7 +52,8 @@ vi.mock('@/components/CharactersTab', () => ({
 }));
 
 // Mock lucide-react
-vi.mock('lucide-react', () => ({
+vi.mock('lucide-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   Plus: () => <div data-testid="plus-icon" />,
   Zap: () => <div data-testid="zap-icon" />,
   ArrowUpDown: () => <div data-testid="arrow-up-down-icon" />,

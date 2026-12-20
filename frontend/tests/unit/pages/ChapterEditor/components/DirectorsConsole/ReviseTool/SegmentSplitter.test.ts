@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { splitSegmentText } from '@/pages/ChapterEditor/components/DirectorsConsole/ReviseTool/SegmentSplitter';
+import { findSplitOffset, splitSegmentText } from '@/pages/ChapterEditor/components/DirectorsConsole/ReviseTool/SegmentSplitter';
 
 describe('splitSegmentText', () => {
   it('does not split text at or under the character limit', () => {
@@ -56,5 +56,21 @@ describe('splitSegmentText', () => {
     const result = splitSegmentText(text, 100);
 
     expect(result.segments).toEqual([text]);
+  });
+});
+
+describe('findSplitOffset', () => {
+  it('returns where the second sentence starts, past the space', () => {
+    const first = 'a'.repeat(99) + '.';
+    const second = 'b'.repeat(99) + '.';
+    const text = `${first} ${second}`;
+    const offset = findSplitOffset(text, 150);
+    expect(offset).toBe(first.length + 1);
+    expect(text.slice(offset!)).toBe(second);
+  });
+
+  it('is null when the text fits or has no clean break', () => {
+    expect(findSplitOffset('Short.', 500)).toBeNull();
+    expect(findSplitOffset('word '.repeat(150), 500)).toBeNull();
   });
 });

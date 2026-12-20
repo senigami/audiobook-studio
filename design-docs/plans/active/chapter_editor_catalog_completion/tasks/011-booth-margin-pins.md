@@ -1,6 +1,6 @@
 # Task 011 — Session-only margin pins (line flags)
 
-Status: pending
+Status: built in run 188-chapter-editor-console (2026-12-19)
 
 Risk: none
 

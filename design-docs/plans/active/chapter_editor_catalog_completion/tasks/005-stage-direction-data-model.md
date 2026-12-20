@@ -1,6 +1,8 @@
+Superseded format: stage directions and cues use performance_data (design-docs/specs/performance-script-format.md), not the render/engine_directives columns below.
+
 # Task 005 — Stage Direction / Performance Cue data model (schema + contracts)
 
-Status: pending
+Status: built in run 188-chapter-editor-console (2026-12-19)
 
 Risk: quality-sensitive, multi-file (touches every read and write path for segments and the chapter API contracts; must not break any segment that never carries a cue)
 

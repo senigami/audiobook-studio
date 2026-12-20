@@ -1,14 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
-import { TempCharacterModal } from '@/pages/Book/studio/TempCharacterModal';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { api } from '@/api';
+import { AddVoiceSheet, type NewCharacterRequest, type SheetAnchor, type VoiceChoice } from '@/pages/Book/studio/AddVoiceSheet';
+import { ensureProfileForVoice } from '@/pages/Book/studio/addVoiceActions';
+import { emitToast, TOAST_VISIBLE_MS } from '@/utils/toast';
+import { nextCharacterColor } from '@/utils/characterColors';
+import { formatVoiceEngineLabel, getVoiceProfileEngine } from '@/utils/voiceProfiles';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { AlignLeft, AlertTriangle, BookOpen, Brush, Eye, Hash, Mic2 } from 'lucide-react';
+import { AlertTriangle, Mic2 } from 'lucide-react';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
-import { InlineEdit } from '@/components/forms/InlineEdit';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import { selectChapterEditorJobs } from '@/pages/Book/lib/chapterJobs';
 import { AnalysisStrip } from '@/pages/Book/studio/AnalysisStrip';
-import { CastPalette } from '@/pages/Book/studio/CastPalette';
-import { StudioHeaderActions } from '@/pages/Book/studio/StudioHeaderActions';
+import { CastPalette, CLEAR_ASSIGNMENT } from '@/pages/Book/studio/CastPalette';
 import { RenderControlsStrip } from '@/pages/Book/studio/RenderControlsStrip';
 import { useStudioChapter } from '@/pages/Book/studio/useStudioChapter';
 import { QueueNotice } from '@/pages/ChapterEditor/components/QueueNotice';
@@ -17,6 +20,42 @@ import { ScriptView } from '@/pages/ChapterEditor/components/ScriptView';
 import { ScriptViewFallback } from '@/pages/ChapterEditor/components/ScriptViewFallback';
 import { useDirtyGuard } from '../DirtyGuardContext';
 import type { DirectorsTool } from '../types';
+import {
+  InspectorContent,
+  useModeExit,
+  useWorkspaceActions,
+  useWorkspaceStatus,
+  useWorkspaceView,
+} from '../WorkspaceContext';
+import { PaintingHud } from '../PaintingHud';
+import { ACTIVE_STATUSES } from '@/utils/jobStatus';
+import { changedSpanIds, snapshotAssignments, type AssignmentSnapshot } from './modeExitRender';
+import { CueEditor } from './CueEditor';
+import type { LineAnchor } from '@/pages/ChapterEditor/components/ScriptView';
+import {
+  cueData,
+  isStageDirection,
+  spanCue,
+  stageDirectionData,
+  type BrushSize,
+  type CastToolKind,
+  type PaintTarget,
+} from '@/pages/ChapterEditor/castBrush';
+import type { ScriptAssignment, ScriptSpan } from '@/types';
+import type { PerformanceAnnotation } from '@/types/performanceScript';
+
+interface CueTarget {
+  target: PaintTarget;
+  anchor: LineAnchor | null;
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  return Boolean(target.closest('[role="dialog"], [role="menu"], [role="listbox"]'));
+}
 
 /**
  * Cast mode — voice/speaker paint assignment. Ported from
@@ -26,9 +65,10 @@ import type { DirectorsTool } from '../types';
  * This resolves chapter/book context internally (INV-1, no props from
  * DirectorsConsole) exactly like StudioStage did.
  *
- * Deliberately deferred (see 00-overview.md): brush-size selection,
- * variation toggle, Match Voice, Stage Direction, Performance Cue,
- * mutation-batching.
+ * The inspector holds the tool (Select, Voice, Stage, Cue), the brush size
+ * and the cast; a click on the canvas is resolved to the brush size by
+ * ScriptView and painted here. Writes go through the chapter's mutation
+ * collector, one request at a time.
  */
 const CastToolBody: React.FC = () => {
   const {
@@ -47,10 +87,15 @@ const CastToolBody: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { chapterId: routeChapterId } = useParams<{ chapterId?: string }>();
-  const [viewMode, setViewMode] = useState<'book' | 'script'>('book');
-  const [showSafeText, setShowSafeText] = useState(false);
-  const [showNumbers, setShowNumbers] = useState(false);
-  const [tempModalOpen, setTempModalOpen] = useState(false);
+  // View, safe text and section numbers live in the workspace toolbar's View menu.
+  const { viewMode, setViewMode, showSafeText, setShowSafeText, showNumbers, setShowNumbers } = useWorkspaceView();
+  const [voiceSheet, setVoiceSheet] = useState<{ mode: 'cast' | 'narrator'; anchor: SheetAnchor | null } | null>(null);
+  const [extraInChapterIds, setExtraInChapterIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [tool, setTool] = useState<CastToolKind>('select');
+  const [brushSize, setBrushSize] = useState<BrushSize>('sentence');
+  const [matchVoiceArmed, setMatchVoiceArmed] = useState(false);
+  const [cueTarget, setCueTarget] = useState<CueTarget | null>(null);
+  const [announcement, setAnnouncement] = useState('');
 
   const resolvedChapterId = searchParams.get('chapter') || chapters[0]?.id || null;
   const selectedChapter = useMemo(
@@ -94,7 +139,6 @@ const CastToolBody: React.FC = () => {
   const {
     chapter,
     title,
-    setTitle,
     text,
     analysis,
     analyzing,
@@ -106,6 +150,8 @@ const CastToolBody: React.FC = () => {
     firstSpanGroupNumber,
     handleScriptAssign,
     handleScriptAssignRange,
+    handleScriptAssignEntries,
+    flushAssignments,
     chapterRenderPendingSegmentIds,
     chapterRenderDoneSegmentIds,
     chapterRenderRenderingSegmentIds,
@@ -145,15 +191,11 @@ const CastToolBody: React.FC = () => {
     setSelectedCharacterId,
     selectedProfileName,
     setSelectedProfileName,
-    expandedCharacterId,
-    setExpandedCharacterId,
     handleUpdateCharacterColor,
-    handleCreateTempCharacter,
     handlePromoteCharacter,
     handleDeleteCharacter,
     renderGroupCount,
     handleVoiceChange,
-    chapterDefaultVoiceLabel,
     chapterDefaultVoiceName,
     availableVoices,
   } = studio;
@@ -195,6 +237,341 @@ const CastToolBody: React.FC = () => {
     setSearchParams(nextSearchParams, { replace: true });
   };
 
+  // Leaving Cast queues a render of exactly the lines whose voice changed
+  // since Cast opened on this chapter. The switch does not wait for it.
+  const assignmentSnapshotRef = useRef<AssignmentSnapshot | null>(null);
+  useEffect(() => {
+    if (!scriptViewData || !activeChapterId) return;
+    if (assignmentSnapshotRef.current?.chapterId === activeChapterId) return;
+    assignmentSnapshotRef.current = snapshotAssignments(activeChapterId, scriptViewData.spans);
+  }, [scriptViewData, activeChapterId]);
+
+  useModeExit(() => {
+    const snapshot = assignmentSnapshotRef.current;
+    assignmentSnapshotRef.current = null;
+    if (!snapshot || !scriptViewData || snapshot.chapterId !== activeChapterId) return;
+    // The server decides the new span IDs for a word paint. Wait for the
+    // collector before comparing, including when the visible script is unchanged.
+    void (flushAssignments?.() ?? Promise.resolve(undefined)).then((settled) => {
+      const changed = changedSpanIds(snapshot, settled?.spans ?? scriptViewData.spans);
+      if (changed.length > 0) void handleGenerateWithFallback(changed);
+    });
+  });
+
+  const spans = scriptViewData?.spans;
+  const lineCount = spans?.length;
+  // A line with no character is read by the Narrator (the book default), so
+  // it is counted as such rather than as "unassigned". Stage directions are
+  // never read.
+  const narratorCount = spans?.filter((span) => !span.character_id && !isStageDirection(span)).length;
+  useWorkspaceStatus({
+    lines: lineCount,
+    byNarrator: narratorCount,
+    saveState: saving ? 'saving' : hasUnsavedChanges ? 'unsaved' : 'saved',
+  });
+
+  const jobActive = Boolean(job && ACTIVE_STATUSES.has(job.status));
+  const renderLabel = queueButtonLabel === 'Rebuild'
+    ? 'Re-render chapter'
+    : queueButtonLabel === 'Complete'
+      ? 'Complete render'
+      : queueButtonLabel === 'Queue'
+        ? 'Render chapter'
+        : queueButtonLabel;
+  useWorkspaceActions({
+    onExport: (format) => void handleExportAudio(format),
+    exportingFormat,
+    onSaveAndPrev: previousChapterId ? () => void navigateToChapter(previousChapterId) : undefined,
+    onSaveAndNext: nextChapterId ? () => void navigateToChapter(nextChapterId) : undefined,
+    onCommitText: hasUnsavedChanges ? handleRequestResyncPreview : undefined,
+    onRender: handleQueue,
+    onComplete: queueButtonLabel === 'Complete' ? handleQueue : undefined,
+    renderLabel,
+    renderDisabled: submitting || saving || queueButtonLabel === 'Disabled' || queueButtonLabel === 'Unavailable',
+    onStopRender: jobActive ? handleStopAll : undefined,
+  });
+
+  const armedCharacter = selectedCharacterId && selectedCharacterId !== CLEAR_ASSIGNMENT
+    ? characters.find((char) => char.id === selectedCharacterId)
+    : undefined;
+
+  const showConflict = useCallback(() => setConfirmConfig({
+    title: 'Assignment Conflict',
+    message: 'This chapter was modified by another process. Please reload to see the latest changes.',
+    onConfirm: () => { setConfirmConfig(null); loadChapter('conflict-reload'); },
+    confirmText: 'Reload Now',
+  }), [setConfirmConfig, loadChapter]);
+
+  const spanById = useMemo(() => new Map((spans ?? []).map((span) => [span.id, span])), [spans]);
+  const paintArmed = (tool === 'voice' && Boolean(selectedCharacterId)) || tool === 'stage' || tool === 'cue';
+  const brushWord = brushSize === 'word' ? 'a word' : brushSize === 'paragraph' ? 'a paragraph' : 'a sentence';
+
+  const paintVoice = (target: PaintTarget) => {
+    if (!selectedCharacterId) return;
+    if (target.kind === 'range') {
+      // A voice over a stage direction makes it speech again.
+      const overStage = isStageDirection(spanById.get(target.range.start_span_id) ?? {});
+      void handleScriptAssignRange(target.range, selectedCharacterId, selectedProfileName, showConflict, overStage ? { performanceData: null } : undefined);
+      return;
+    }
+    const stageIds = target.spanIds.filter((id) => isStageDirection(spanById.get(id) ?? {}));
+    if (stageIds.length === 0) {
+      void handleScriptAssign(target.spanIds, selectedCharacterId, selectedProfileName, showConflict);
+      return;
+    }
+    const isClearing = selectedCharacterId === CLEAR_ASSIGNMENT;
+    const characterId = isClearing ? null : selectedCharacterId;
+    const profileName = isClearing ? null : selectedProfileName;
+    const spoken = target.spanIds.filter((id) => !stageIds.includes(id));
+    const entries: ScriptAssignment[] = [];
+    if (spoken.length > 0) entries.push({ span_ids: spoken, character_id: characterId, speaker_profile_name: profileName });
+    entries.push({ span_ids: stageIds, character_id: characterId, speaker_profile_name: profileName, performance_data: null });
+    void handleScriptAssignEntries(entries, showConflict);
+  };
+
+  const paintStage = (target: PaintTarget) => {
+    const extras = { performanceData: stageDirectionData() };
+    if (target.kind === 'range') {
+      void handleScriptAssignRange(target.range, CLEAR_ASSIGNMENT, null, showConflict, extras);
+      return;
+    }
+    void handleScriptAssign(target.spanIds, CLEAR_ASSIGNMENT, null, showConflict, extras);
+  };
+
+  const handlePaintTarget = (target: PaintTarget, anchor: LineAnchor | null) => {
+    if (tool === 'voice') paintVoice(target);
+    else if (tool === 'stage') paintStage(target);
+    else if (tool === 'cue') setCueTarget({ target, anchor });
+  };
+
+  const openCueFor = (spanId: string, anchor: LineAnchor | null) => {
+    setCueTarget({ target: { kind: 'spans', spanIds: [spanId], anchorSpanId: spanId }, anchor });
+  };
+
+  const saveCue = (performance: PerformanceAnnotation | null) => {
+    const current = cueTarget;
+    setCueTarget(null);
+    if (!current) return;
+    const { target } = current;
+    if (target.kind === 'range') {
+      const span = spanById.get(target.range.start_span_id);
+      if (!span) return;
+      void handleScriptAssignRange(
+        target.range,
+        span.character_id ?? CLEAR_ASSIGNMENT,
+        span.speaker_profile_name,
+        showConflict,
+        { performanceData: cueData(span, performance) },
+      );
+      return;
+    }
+    // A cue directs a line; the voice on it stays as it is.
+    const entries: ScriptAssignment[] = target.spanIds
+      .map((id) => spanById.get(id))
+      .filter((span): span is ScriptSpan => Boolean(span))
+      .map((span) => ({
+        span_ids: [span.id],
+        character_id: span.character_id,
+        speaker_profile_name: span.speaker_profile_name,
+        performance_data: cueData(span, performance),
+      }));
+    void handleScriptAssignEntries(entries, showConflict);
+  };
+
+  const matchVoice = (span: ScriptSpan) => {
+    setMatchVoiceArmed(false);
+    if (span.character_id) {
+      setSelectedCharacterId(span.character_id);
+      setSelectedProfileName(span.speaker_profile_name);
+      const name = characters.find((char) => char.id === span.character_id)?.name ?? 'character';
+      setAnnouncement(`Brush set to ${name}`);
+    } else {
+      setSelectedCharacterId(CLEAR_ASSIGNMENT);
+      setSelectedProfileName(null);
+      setAnnouncement('Brush set to Narrator');
+    }
+    setTool('voice');
+  };
+
+  // Cast-only keys: S and P load the Stage Direction and Performance Cue
+  // brushes; C then a digit loads that cast member (C 0 is the Narrator).
+  const pendingCastKeyRef = useRef(false);
+  const castShortcutRef = useRef<(event: KeyboardEvent) => void>(() => undefined);
+  const handleCastShortcut = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (isEditableTarget(event.target) || cueTarget || voiceSheet) return;
+    const key = event.key.toUpperCase();
+    if (pendingCastKeyRef.current && /^[0-9]$/.test(key)) {
+      pendingCastKeyRef.current = false;
+      event.preventDefault();
+      const index = Number(key);
+      if (index === 0) {
+        setSelectedCharacterId(CLEAR_ASSIGNMENT);
+        setSelectedProfileName(null);
+        setTool('voice');
+        setAnnouncement('Brush set to Narrator');
+        return;
+      }
+      const used = new Set((spans ?? []).map((span) => span.character_id).filter(Boolean));
+      const castInOrder = characters.filter((char) => char.chapter_id === activeChapterId || (!char.chapter_id && used.has(char.id)));
+      const char = castInOrder[index - 1];
+      if (!char) return;
+      setSelectedCharacterId(char.id);
+      setSelectedProfileName(null);
+      setTool('voice');
+      setAnnouncement(`Brush set to ${char.name}`);
+      return;
+    }
+    pendingCastKeyRef.current = key === 'C';
+    if (key === 'S') {
+      event.preventDefault();
+      setTool('stage');
+      setAnnouncement('Stage Direction brush loaded');
+    } else if (key === 'P') {
+      event.preventDefault();
+      setTool('cue');
+      setAnnouncement('Performance Cue brush loaded');
+    } else if (key === 'A' && !voiceSheet) {
+      event.preventDefault();
+      const row = document.querySelector('[data-testid="cast-row-add-voice"] button');
+      const rect = row?.getBoundingClientRect();
+      openVoiceSheet('cast', rect ? { top: rect.top, left: rect.left, bottom: rect.bottom } : null);
+    }
+  };
+  useLayoutEffect(() => {
+    castShortcutRef.current = handleCastShortcut;
+  });
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => castShortcutRef.current(event);
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
+
+  const inChapterIds = useMemo(() => {
+    const ids = new Set<string>(extraInChapterIds);
+    (scriptViewData?.spans ?? []).forEach((span) => { if (span.character_id) ids.add(span.character_id); });
+    characters.forEach((char) => { if (char.chapter_id === activeChapterId) ids.add(char.id); });
+    return ids;
+  }, [extraInChapterIds, scriptViewData, characters, activeChapterId]);
+  const chapterNumberById = useMemo(() => new Map(chapters.map((chapter, index) => [chapter.id, index + 1])), [chapters]);
+  const narratorVoiceValue = studio.localVoice || studio.effectiveSelectedVoice || '';
+  const narratorProfile = speakerProfiles.find((profile) => profile.name === narratorVoiceValue);
+
+  const armCharacterById = (characterId: string, profileName: string | null, name: string) => {
+    setSelectedCharacterId(characterId);
+    setSelectedProfileName(profileName);
+    setTool('voice');
+    setAnnouncement(`Brush set to ${name}`);
+  };
+
+  // The sheet opens beside the inspector, not over the row that opened it.
+  const openVoiceSheet = (mode: 'cast' | 'narrator', anchor: SheetAnchor | null) => {
+    const inspectorLeft = document.querySelector('.cast-inspector')?.getBoundingClientRect().left;
+    setVoiceSheet({ mode, anchor: anchor && inspectorLeft ? { ...anchor, left: Math.min(anchor.left, inspectorLeft) } : anchor });
+  };
+
+  const addToChapterList = (characterId: string) => {
+    setExtraInChapterIds((prev) => new Set(prev).add(characterId));
+  };
+
+  const pickBookCharacter = (char: { id: string; name: string; speaker_profile_name: string | null }) => {
+    setVoiceSheet(null);
+    addToChapterList(char.id);
+    armCharacterById(char.id, null, char.name);
+  };
+
+  // Promotion waits out the toast so Undo can cancel it: there is no way to
+  // move a character back to one chapter once it belongs to the book.
+  const pendingPromotionsRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const commitPromotion = useCallback(async (characterId: string) => {
+    pendingPromotionsRef.current.delete(characterId);
+    try {
+      await api.promoteCharacter(characterId);
+      await loadChapter('promote-character');
+    } catch (error) {
+      console.error('Failed to promote character', error);
+      emitToast('Could not add the character to the whole book');
+    }
+  }, [loadChapter]);
+  const commitPromotionRef = useRef(commitPromotion);
+  useLayoutEffect(() => {
+    commitPromotionRef.current = commitPromotion;
+  });
+  useEffect(() => {
+    const pending = pendingPromotionsRef.current;
+    return () => {
+      // Leaving before the toast ends keeps the promotion the user made.
+      pending.forEach((timer, characterId) => {
+        clearTimeout(timer);
+        void commitPromotionRef.current(characterId);
+      });
+      pending.clear();
+    };
+  }, []);
+
+  const promoteWithUndo = (char: { id: string; name: string; speaker_profile_name: string | null }) => {
+    setVoiceSheet(null);
+    addToChapterList(char.id);
+    armCharacterById(char.id, null, char.name);
+    const timer = setTimeout(() => void commitPromotion(char.id), TOAST_VISIBLE_MS);
+    pendingPromotionsRef.current.set(char.id, timer);
+    emitToast(`${char.name} is now in the whole book`, {
+      label: 'Undo',
+      onClick: () => {
+        clearTimeout(timer);
+        pendingPromotionsRef.current.delete(char.id);
+        setExtraInChapterIds((prev) => {
+          const next = new Set(prev);
+          next.delete(char.id);
+          return next;
+        });
+        setSelectedCharacterId(null);
+        setSelectedProfileName(null);
+        setTool('select');
+      },
+    });
+  };
+
+  const createCharacter = async ({ name, voice, scope }: NewCharacterRequest) => {
+    setVoiceSheet(null);
+    try {
+      const profileName = await ensureProfileForVoice(voice);
+      const created = await api.createCharacter(bookId, name, profileName, undefined, nextCharacterColor(characters), scope === 'chapter' ? activeChapterId : null);
+      await loadChapter('create-character');
+      if (created.character_id) {
+        addToChapterList(created.character_id);
+        armCharacterById(created.character_id, profileName, name);
+      }
+    } catch (error) {
+      console.error('Failed to add character', error);
+      emitToast(error instanceof Error ? error.message : 'Could not add the character');
+    }
+  };
+
+  const pickNarratorVoice = async (voice: VoiceChoice | null) => {
+    setVoiceSheet(null);
+    try {
+      const profileName = voice ? await ensureProfileForVoice(voice) : '';
+      handleVoiceChange(profileName);
+    } catch (error) {
+      console.error('Failed to set the narrator voice', error);
+      emitToast(error instanceof Error ? error.message : 'Could not change the narrator voice');
+    }
+  };
+
+  const hudMessage = matchVoiceArmed
+    ? 'Match Voice · click a line to load its voice'
+    : tool === 'stage'
+      ? `Stage direction · click ${brushWord}`
+      : tool === 'cue'
+        ? 'Performance cue · click a line to direct it'
+        : tool === 'voice' && selectedCharacterId === CLEAR_ASSIGNMENT
+          ? `Painting Narrator · click ${brushWord}`
+          : tool === 'voice' && selectedCharacterId
+            ? `Painting ${armedCharacter?.name || 'Character'} · click ${brushWord}`
+            : null;
+  const cueSpan = cueTarget ? spanById.get(cueTarget.target.anchorSpanId) : undefined;
+
   if (!activeChapterId) {
     return (
       <section className="book-stage-placeholder" data-testid="stage-studio" aria-labelledby="book-stage-studio">
@@ -216,68 +593,8 @@ const CastToolBody: React.FC = () => {
         </div>
       )}
 
-      <div className="studio-stage__toolbar" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
-        <div className="studio-stage__title">
-          <InlineEdit
-            value={title}
-            onSave={(newTitle) => setTitle(newTitle)}
-          />
-        </div>
-
-        <div className="script-view-toggle-group">
-          <button
-            type="button"
-            className={`script-view-toggle-btn ${viewMode === 'book' ? 'active' : ''}`}
-            onClick={() => setViewMode('book')}
-          >
-            <BookOpen size={16} style={{ display: 'inline', marginRight: '6px' }} />
-            Book view
-          </button>
-          <button
-            type="button"
-            className={`script-view-toggle-btn ${viewMode === 'script' ? 'active' : ''}`}
-            onClick={() => setViewMode('script')}
-          >
-            <AlignLeft size={16} style={{ display: 'inline', marginRight: '6px' }} />
-            Script view
-          </button>
-        </div>
-
-        <div className="script-view-toggle-actions">
-          <button
-            type="button"
-            className={`script-view-pill-toggle ${showSafeText ? 'is-active' : ''}`}
-            onClick={() => setShowSafeText((value) => !value)}
-            aria-pressed={showSafeText}
-            title="Toggle safe text"
-          >
-            <Eye size={16} />
-            <span>Safe text</span>
-          </button>
-          <button
-            type="button"
-            className={`script-view-pill-toggle ${showNumbers ? 'is-active' : ''}`}
-            onClick={() => setShowNumbers((value) => !value)}
-            aria-pressed={showNumbers}
-            title="Toggle segment numbers"
-          >
-            <Hash size={16} />
-            <span>#</span>
-          </button>
-        </div>
-
-        <StudioHeaderActions
-          hasUnsavedChanges={hasUnsavedChanges}
-          onCommitChanges={handleRequestResyncPreview}
-          onPrev={previousChapterId ? () => void navigateToChapter(previousChapterId) : undefined}
-          onNext={nextChapterId ? () => void navigateToChapter(nextChapterId) : undefined}
-          onExportAudio={(format) => void handleExportAudio(format)}
-          exportingFormat={exportingFormat}
-          onCopyDebugState={handleCopyDebugState}
-        />
-      </div>
-
       <AnalysisStrip
+        hideCaption
         bookId={bookId}
         chapterId={activeChapterId}
         chapter={chapter}
@@ -286,52 +603,15 @@ const CastToolBody: React.FC = () => {
         segmentsCount={renderGroupCount ?? segments.length}
       />
 
-      <div style={{ display: 'flex', gap: '1rem', alignItems: 'stretch', minHeight: 0 }}>
-        <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-          {selectedCharacterId && selectedCharacterId !== 'CLEAR_ASSIGNMENT' && (
-            <div style={{
-              position: 'absolute',
-              top: -12,
-              right: 16,
-              zIndex: 5,
-              padding: '0.45rem 0.75rem',
-              borderRadius: 999,
-              border: '1px solid color-mix(in srgb, var(--action-primary) 35%, transparent)',
-              background: 'var(--surface)',
-              boxShadow: 'var(--shadow-lg)',
-              fontSize: '0.7rem',
-              fontWeight: 700,
-              color: 'var(--text-primary)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-            }}>
-              <Brush size={13} aria-hidden="true" />
-              Selected: {characters.find((char) => char.id === selectedCharacterId)?.name || 'Character'} — click sentences to assign
-            </div>
+      <div className="cast-tool__layout">
+        <div className="cast-tool__canvas">
+          {hudMessage && (
+            <PaintingHud
+              message={hudMessage}
+              color={tool === 'voice' && !matchVoiceArmed ? (armedCharacter?.color || (selectedCharacterId === CLEAR_ASSIGNMENT ? 'var(--text-muted)' : undefined)) : undefined}
+            />
           )}
-          {selectedCharacterId === 'CLEAR_ASSIGNMENT' && (
-            <div style={{
-              position: 'absolute',
-              top: -12,
-              right: 16,
-              zIndex: 5,
-              padding: '0.45rem 0.75rem',
-              borderRadius: 999,
-              border: '1px solid color-mix(in srgb, var(--action-primary) 35%, transparent)',
-              background: 'var(--surface)',
-              boxShadow: 'var(--shadow-lg)',
-              fontSize: '0.7rem',
-              fontWeight: 700,
-              color: 'var(--text-primary)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-            }}>
-              <Brush size={13} aria-hidden="true" />
-              Clearing — click sentences to revert to narrator
-            </div>
-          )}
+          <div className="sr-only" aria-live="polite">{announcement}</div>
 
           {scriptViewData ? (
             <ScriptView
@@ -351,25 +631,22 @@ const CastToolBody: React.FC = () => {
               playingSpanId={playingSegmentId}
               playingSpanIds={playingSegmentIds}
               onPlaySpan={(spanId) => playSegment(spanId, playbackQueue)}
-              onAssign={(spanIds) => handleScriptAssign(spanIds, selectedCharacterId, selectedProfileName, () => setConfirmConfig({
-                title: 'Assignment Conflict',
-                message: 'This chapter was modified by another process. Please reload to see the latest changes.',
-                onConfirm: () => { setConfirmConfig(null); loadChapter('conflict-reload'); },
-                confirmText: 'Reload Now',
-              }))}
-              onAssignRange={(range) => handleScriptAssignRange(range, selectedCharacterId, selectedProfileName, () => setConfirmConfig({
-                title: 'Assignment Conflict',
-                message: 'This chapter was modified by another process. Please reload to see the latest changes.',
-                onConfirm: () => { setConfirmConfig(null); loadChapter('conflict-reload'); },
-                confirmText: 'Reload Now',
-              }))}
-              onAssignToCharacter={(spanIds, characterId, profileName) => handleScriptAssign(spanIds, characterId, profileName, () => setConfirmConfig({
-                title: 'Assignment Conflict',
-                message: 'This chapter was modified by another process. Please reload to see the latest changes.',
-                onConfirm: () => { setConfirmConfig(null); loadChapter('conflict-reload'); },
-                confirmText: 'Reload Now',
-              }))}
-              activeCharacterId={selectedCharacterId}
+              onAssign={(spanIds) => handleScriptAssign(spanIds, selectedCharacterId, selectedProfileName, showConflict)}
+              onAssignRange={(range) => {
+                if (tool === 'stage') paintStage({ kind: 'range', range, anchorSpanId: range.start_span_id });
+                else paintVoice({ kind: 'range', range, anchorSpanId: range.start_span_id });
+              }}
+              onAssignToCharacter={(spanIds, characterId, profileName) => handleScriptAssign(spanIds, characterId, profileName, showConflict)}
+              onPaintTarget={handlePaintTarget}
+              paintArmed={paintArmed && !matchVoiceArmed}
+              brushSize={brushSize}
+              onMatchVoice={matchVoice}
+              matchVoiceArmed={matchVoiceArmed}
+              onOpenCue={openCueFor}
+              showAnnotations
+              keyboardNav
+              surface="canvas"
+              activeCharacterId={tool === 'voice' ? selectedCharacterId : null}
               viewMode={viewMode}
               onViewModeChange={setViewMode}
               showSafeText={showSafeText}
@@ -383,6 +660,7 @@ const CastToolBody: React.FC = () => {
           )}
         </div>
 
+        <InspectorContent>
         <CastPalette
           characters={characters}
           segments={segments}
@@ -393,23 +671,33 @@ const CastToolBody: React.FC = () => {
           setSelectedCharacterId={setSelectedCharacterId}
           selectedProfileName={selectedProfileName}
           setSelectedProfileName={setSelectedProfileName}
-          expandedCharacterId={expandedCharacterId}
-          setExpandedCharacterId={setExpandedCharacterId}
+          spans={spans}
+          tool={tool}
+          onToolChange={(next) => {
+            setTool(next);
+            setMatchVoiceArmed(false);
+          }}
+          brushSize={brushSize}
+          onBrushSizeChange={setBrushSize}
+          matchVoiceArmed={matchVoiceArmed}
+          onMatchVoiceChange={setMatchVoiceArmed}
           onUpdateCharacterColor={handleUpdateCharacterColor}
           currentChapterId={activeChapterId}
-          onCreateTempCharacter={() => setTempModalOpen(true)}
+          onOpenAddVoice={(anchor) => openVoiceSheet('cast', anchor)}
+          onOpenNarratorVoice={(anchor) => openVoiceSheet('narrator', anchor)}
+          extraInChapterIds={extraInChapterIds}
+          narratorEngineLabel={narratorProfile ? formatVoiceEngineLabel(getVoiceProfileEngine(narratorProfile) ?? '') : undefined}
+          narratorPreviewUrl={narratorProfile?.preview_url ?? null}
           onPromoteCharacter={(characterId) => setConfirmConfig({ title: 'Promote to book cast', message: 'Promote this temp character to the book-wide cast? It will be available in every chapter. This cannot be undone (there is no demote).', confirmText: 'Promote', onConfirm: () => { setConfirmConfig(null); void handlePromoteCharacter(characterId); } })}
           onDeleteCharacter={(characterId) => setConfirmConfig({ title: 'Delete character', message: 'Delete this temp character? Any lines assigned to it will revert to the narrator. This cannot be undone.', confirmText: 'Delete', isDestructive: true, onConfirm: () => { setConfirmConfig(null); void handleDeleteCharacter(characterId); } })}
           localVoice={studio.localVoice}
-          handleVoiceChange={handleVoiceChange}
           availableVoices={availableVoices}
-          chapterDefaultVoiceLabel={chapterDefaultVoiceLabel}
           chapterDefaultVoiceName={chapterDefaultVoiceName}
         />
-      </div>
-
-      <div style={{ marginTop: '0.75rem' }}>
+        {/* Live render progress only; Render and Complete live in the status bar. */}
+        <div className="cast-tool__render-controls">
         <RenderControlsStrip
+          progressOnly
           chapter={chapter as any}
           saving={saving}
           hasUnsavedChanges={hasUnsavedChanges}
@@ -426,14 +714,28 @@ const CastToolBody: React.FC = () => {
           status={status}
           handoffState={pageHandoff}
         />
+        </div>
+        </InspectorContent>
       </div>
 
-      <TempCharacterModal
-        isOpen={tempModalOpen}
-        onClose={() => setTempModalOpen(false)}
-        availableVoices={availableVoices}
-        onCreate={(name, voice) => { setTempModalOpen(false); void handleCreateTempCharacter(name, voice); }}
-      />
+      {voiceSheet && (
+        <AddVoiceSheet
+          mode={voiceSheet.mode}
+          anchor={voiceSheet.anchor}
+          characters={characters}
+          inChapterIds={inChapterIds}
+          currentChapterId={activeChapterId}
+          chapterNumberById={chapterNumberById}
+          speakers={speakers}
+          speakerProfiles={speakerProfiles}
+          engines={engines}
+          onPickCharacter={pickBookCharacter}
+          onPromote={promoteWithUndo}
+          onCreate={(request) => void createCharacter(request)}
+          onPickNarratorVoice={(voice) => void pickNarratorVoice(voice)}
+          onClose={() => setVoiceSheet(null)}
+        />
+      )}
 
       <ConfirmModal
         isOpen={Boolean(confirmConfig)}
@@ -455,6 +757,17 @@ const CastToolBody: React.FC = () => {
         onConfirm={handleConfirmResync}
         onCancel={() => setIsPreviewingResync(false)}
       />
+
+      {cueTarget && (
+        <CueEditor
+          key={cueTarget.target.anchorSpanId}
+          lineText={cueSpan?.text ?? ''}
+          initial={cueSpan ? spanCue(cueSpan) : null}
+          anchor={cueTarget.anchor}
+          onSave={saveCue}
+          onCancel={() => setCueTarget(null)}
+        />
+      )}
 
       {queueNotice && <QueueNotice message={queueNotice} />}
     </section>

@@ -71,3 +71,18 @@ export function splitSegmentText(
   const second = text.slice(bestSplitIndex).trim();
   return { segments: [first, second] };
 }
+
+/**
+ * Where to cut `text` for a balanced two-way split (the same rule as
+ * splitSegmentText): the offset where the second half begins, past the
+ * whitespace after the sentence boundary. Null when the text fits or no
+ * boundary keeps both halves above the floor.
+ */
+export function findSplitOffset(text: string, maxChars: number, minFloor: number = DEFAULT_MIN_FLOOR): number | null {
+  const result = splitSegmentText(text, maxChars, minFloor);
+  if (result.segments.length < 2) return null;
+  const firstEnd = text.indexOf(result.segments[0]) + result.segments[0].length;
+  let offset = firstEnd;
+  while (offset < text.length && /\s/.test(text[offset])) offset++;
+  return offset > 0 && offset < text.length ? offset : null;
+}

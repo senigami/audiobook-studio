@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-19
+
+### Chapter editor
+
+- **A clearer workspace:** switch between Cast, Listen, Revise and Write from one toolbar, with your chapter in the center and tools on the right.
+- **Cast voices on the page:** choose a voice and paint words, sentences or paragraphs. Add voices, stage directions and performance cues as you work.
+- **Listen and revise in place:** follow playback in the text, add notes and session pins, adjust speed, and edit or split lines. Write mode offers a focused view and warns before unlocking a cast or rendered chapter.
+- **Stage view:** read and cast chapters in BBC stage-play format with uppercase speaker names, non-default variation labels and parenthesized stage directions.
+
 ## [Changed] - 2026-12-18
 
 ### Installing engines

@@ -14,6 +14,7 @@ vi.mock('@/pages/Book/components/ChapterTextPanel', () => ({
   ChapterTextPanel: (props: any) => (
     <section aria-label="Chapter text panel">
       <span data-testid="resolved-chapter-id">{props.chapter?.id ?? 'none'}</span>
+      <span data-testid="variant">{props.variant}</span>
       <button type="button" onClick={() => props.onSaved?.()}>Save</button>
       <button type="button" onClick={() => props.onDirtyChange?.(true)}>Simulate dirty</button>
       <button type="button" onClick={() => props.onDirtyChange?.(false)}>Simulate clean</button>
@@ -97,5 +98,20 @@ describe('WriteTool', () => {
 
     screen.getByRole('button', { name: 'Simulate clean' }).click();
     expect(mockSetDirty).toHaveBeenLastCalledWith(false, undefined);
+  });
+
+  it('uses the gated variant so Cast and Rendered chapters open read-only', () => {
+    renderInRouter('/book/book-1/editor?chapter=ch-1');
+    expect(screen.getByTestId('variant')).toHaveTextContent('gated');
+  });
+
+  it('offers a Focus toggle that flips to Exit Focus', () => {
+    renderInRouter('/book/book-1/editor?chapter=ch-1');
+    const toggle = screen.getByTestId('focus-toggle');
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    toggle.click();
+    return Promise.resolve().then(() => {
+      expect(screen.getByTestId('focus-toggle')).toHaveAttribute('aria-pressed', 'true');
+    });
   });
 });

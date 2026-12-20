@@ -1,6 +1,6 @@
 # Task 002 — Brush size selector (Word / Sentence / Paragraph)
 
-Status: pending
+Status: built in run 188-chapter-editor-console (2026-12-19)
 
 Risk: multi-file (touches `CastTool/index.tsx` + `ScriptView.tsx` selection/hover logic, plus `CastPalette.tsx`)
 

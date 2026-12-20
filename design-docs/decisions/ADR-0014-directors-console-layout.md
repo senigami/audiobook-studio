@@ -50,3 +50,8 @@ The third view (Stage / BBC stage-play) is not decoration: it maps to how a dial
 - [ADR-0015](ADR-0015-attribution-color-is-identity.md) (the attribution-encoding rules the views render)
 - [ADR-0009](ADR-0009-app-shell-and-book-pipeline.md) (the shell + routed book pipeline this sits inside)
 - `frontend/src/demo/stages/siteMockup/panes/directorsConsole.tsx`, `frontend/src/demo/stages/siteMockup/rail.tsx`
+
+
+## Amendment 2026-12-19
+
+The mode switch moved from the top of the console into the workspace toolbar. The owner approved this change with the [mockup](../../proofs/188-chapter-editor-console/mockup.html). The console keeps its place on the right as the inspector.

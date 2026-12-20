@@ -276,3 +276,19 @@ export function getVoiceOptionLabel(
 
     return targetValue;
 }
+
+/** The three registers the Cast variation switch offers. */
+export type VariantBucket = 'natural' | 'whisper' | 'urgent';
+
+/**
+ * Which variation slot a recorded voice variant fills. The base voice (no
+ * variant name, or "Default") is Natural. A variant with any other name maps
+ * to no slot and is not reachable from the switch.
+ */
+export function normalizeVariantBucket(profile: Pick<SpeakerProfile, 'name' | 'variant_name'>): VariantBucket | null {
+    const raw = (profile.variant_name ?? (profile.name?.includes(' - ') ? profile.name.split(' - ').slice(1).join(' - ') : '')).trim().toLowerCase();
+    if (raw === '' || raw === 'default' || raw === 'natural') return 'natural';
+    if (raw === 'whisper') return 'whisper';
+    if (raw === 'urgent') return 'urgent';
+    return null;
+}

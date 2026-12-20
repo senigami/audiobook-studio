@@ -14,7 +14,9 @@ import {
   subscribe,
   getSnapshot,
   resetPlayerBusForTests,
+  setPlaybackRate,
 } from '@/store/playerBus';
+import { PLAYBACK_RATE_STORAGE_KEY } from '@/utils/playbackRatePreference';
 
 describe('playerBus', () => {
   beforeEach(() => {
@@ -245,5 +247,44 @@ describe('playerBus', () => {
       audioUrl: 'http://example.com/seg.mp3',
     });
     expect(getSnapshot().bookId).toBeNull();
+  });
+
+  describe('playbackRate', () => {
+    beforeEach(() => {
+      localStorage.clear();
+      resetPlayerBusForTests();
+    });
+
+    it('defaults to 1x', () => {
+      expect(getSnapshot().playbackRate).toBe(1);
+    });
+
+    it('setPlaybackRate updates state, notifies subscribers and persists the choice', () => {
+      const listener = vi.fn();
+      subscribe(listener);
+      setPlaybackRate(1.5);
+      expect(getSnapshot().playbackRate).toBe(1.5);
+      expect(listener).toHaveBeenCalled();
+      expect(localStorage.getItem(PLAYBACK_RATE_STORAGE_KEY)).toBe('1.5');
+    });
+
+    it('snaps an unsupported speed to the nearest offered one', () => {
+      setPlaybackRate(1.4);
+      expect(getSnapshot().playbackRate).toBe(1.5);
+    });
+
+    it('loading a new track and stopping keep the chosen speed', () => {
+      setPlaybackRate(2);
+      loadAndPlay({ scope: 'chapter', title: 'Ch 1', audioUrl: '/a.wav' });
+      expect(getSnapshot().playbackRate).toBe(2);
+      stop();
+      expect(getSnapshot().playbackRate).toBe(2);
+    });
+
+    it('a reload restores the remembered speed', () => {
+      localStorage.setItem(PLAYBACK_RATE_STORAGE_KEY, '1.25');
+      resetPlayerBusForTests();
+      expect(getSnapshot().playbackRate).toBe(1.25);
+    });
   });
 });
