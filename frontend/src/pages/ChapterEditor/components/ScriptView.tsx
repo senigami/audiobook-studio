@@ -19,7 +19,7 @@ import type {
   TtsEngine,
   Speaker,
 } from '@/types';
-import { getVoiceProfileEngine, formatVoiceEngineLabel, buildVoiceOptions } from '@/utils/voiceProfiles';
+import { getVariantDisplayName, getVoiceProfileEngine, formatVoiceEngineLabel, buildVoiceOptions } from '@/utils/voiceProfiles';
 import { computeSpanRenderProgress, batchEngineStatus as computeBatchEngineStatus } from '@/pages/ChapterEditor/scriptViewProgress';
 import { VoiceProfileSelect } from '@/pages/ChapterEditor/components/VoiceProfileSelect';
 import { AnnotationGutter } from '@/pages/ChapterEditor/components/AnnotationGutter';
@@ -153,8 +153,8 @@ interface ScriptViewProps {
   engines?: TtsEngine[];
   speakerProfiles?: SpeakerProfile[];
   speakers?: Speaker[];
-  viewMode?: 'book' | 'script';
-  onViewModeChange?: (mode: 'book' | 'script') => void;
+  viewMode?: 'book' | 'script' | 'stage';
+  onViewModeChange?: (mode: 'book' | 'script' | 'stage') => void;
   showSafeText?: boolean;
   onShowSafeTextChange?: (next: boolean) => void;
   showNumbers?: boolean;
@@ -198,7 +198,7 @@ interface ScriptViewProps {
 // ---------------------------------------------------------------------------
 interface ScriptSpanItemProps {
   span: ScriptSpan;
-  mode: 'book' | 'script';
+  mode: 'book' | 'script' | 'stage';
   char: Character | null | undefined;
   isPending: boolean;
   isRendering: boolean;
@@ -271,10 +271,12 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
   onGenerateBatch,
 }) => {
   const isHighlighted = !!(char && activeCharacterId === char.id);
+  // Stage shares Screenplay's span styling, which uses the book render classes.
+  const isLineMode = mode === 'script';
 
   const textClassName = [
     'script-span-text',
-    mode === 'script'
+    isLineMode
       ? (isPreparing ? 'script-span-text-preparing' : isRendering ? 'script-span-text-rendering' : isQueued ? 'script-span-text-queued' : isPending ? 'script-span-text-pending' : '')
       : (isPreparing ? 'script-span-text-book-preparing' : isRendering ? 'script-span-text-book-rendering' : isQueued ? 'script-span-text-book-queued' : isPending ? 'script-span-text-book-pending' : ''),
     isPlaying ? 'script-span-text-playing' : '',
@@ -286,7 +288,7 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
       data-span-id={span.id}
       data-testid={`script-span-${span.id}`}
       data-render-status={isPreparing ? 'preparing' : isRendering ? 'rendering' : isQueued ? 'queued' : isPending ? 'pending' : isReady ? 'rendered' : 'idle'}
-      className={`script-span ${char ? 'is-assigned' : ''} ${isHighlighted ? 'is-highlighted' : ''} ${isPlaying ? 'is-playing' : ''} ${mode === 'book' && isPreparing ? 'is-book-preparing' : ''} ${mode === 'book' && isRendering && !isPreparing ? 'is-book-rendering' : ''} ${mode === 'book' && isQueued ? 'is-book-queued' : ''} ${mode === 'book' && isPending && !isRendering && !isQueued ? 'is-book-pending' : ''} ${mode === 'script' && isPreparing ? 'is-preparing' : ''} ${mode === 'script' && isRendering && !isPreparing ? 'is-rendering' : ''} ${mode === 'script' && isQueued ? 'is-queued' : ''} ${mode === 'script' && isPending && !isRendering && !isQueued ? 'is-pending' : ''} ${paintable ? 'is-paintable' : ''} ${stageDirection ? 'is-stage-direction' : ''} ${cueText ? 'has-cue' : ''}`}
+      className={`script-span ${char ? 'is-assigned' : ''} ${isHighlighted ? 'is-highlighted' : ''} ${isPlaying ? 'is-playing' : ''} ${mode !== 'script' && isPreparing ? 'is-book-preparing' : ''} ${mode !== 'script' && isRendering && !isPreparing ? 'is-book-rendering' : ''} ${mode !== 'script' && isQueued ? 'is-book-queued' : ''} ${mode !== 'script' && isPending && !isRendering && !isQueued ? 'is-book-pending' : ''} ${isLineMode && isPreparing ? 'is-preparing' : ''} ${isLineMode && isRendering && !isPreparing ? 'is-rendering' : ''} ${isLineMode && isQueued ? 'is-queued' : ''} ${isLineMode && isPending && !isRendering && !isQueued ? 'is-pending' : ''} ${paintable ? 'is-paintable' : ''} ${stageDirection ? 'is-stage-direction' : ''} ${cueText ? 'has-cue' : ''}`}
       style={char ? ({ '--script-span-accent': char.color } as React.CSSProperties) : undefined}
       tabIndex={tabIndex}
       data-nav-index={navIndex}
@@ -327,9 +329,11 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
       )}
 
       <span className={textClassName}>
+        {mode === 'stage' && stageDirection ? '(' : null}
         {isRendering && !isPreparing
           ? <SegmentProgressText text={displayText} litCount={litCount} showCursor={showCursor} />
           : displayText}
+        {mode === 'stage' && stageDirection ? ')' : null}
       </span>
 
       <div className="span-controls">
@@ -451,7 +455,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
   groupNumberForSpan,
 }) => {
   const anyEnginesEnabled = useMemo(() => engines.some(e => e.enabled && e.status === 'ready'), [engines]);
-  const [internalViewMode, setInternalViewMode] = useState<'book' | 'script'>('book');
+  const [internalViewMode, setInternalViewMode] = useState<'book' | 'script' | 'stage'>('book');
   const [internalShowSafeText, setInternalShowSafeText] = useState(false);
   const [internalShowNumbers, setInternalShowNumbers] = useState(false);
   const [pendingSelection, setPendingSelection] = useState<ScriptRangeAssignment | null>(null);
@@ -461,7 +465,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
   const showSafeText = controlledShowSafeText ?? internalShowSafeText;
   const showNumbers = controlledShowNumbers ?? internalShowNumbers;
 
-  const handleViewModeChange = (next: 'book' | 'script') => {
+  const handleViewModeChange = (next: 'book' | 'script' | 'stage') => {
     if (onViewModeChange) onViewModeChange(next);
     else setInternalViewMode(next);
   };
@@ -748,7 +752,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
     ].filter(Boolean).join(' ');
   };
 
-  const renderSpan = (span: ScriptSpan, mode: 'book' | 'script' = 'book') => {
+  const renderSpan = (span: ScriptSpan, mode: 'book' | 'script' | 'stage' = 'book') => {
     const char = span.character_id ? charMap.get(span.character_id) : null;
     const batch = batchMap.get(span.id);
     const audioGroup = audioGroupMap.get(span.id);
@@ -917,10 +921,24 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
     });
   };
 
-  const renderScript = () => {
+  const profileByName = useMemo(
+    () => new Map(speakerProfiles.filter(p => !!p?.name).map(p => [p.name, p])),
+    [speakerProfiles],
+  );
+
+  const resolveStageVariationLabel = (span: ScriptSpan): string | null => {
+    if (!span.speaker_profile_name) return null;
+    const profile = profileByName.get(span.speaker_profile_name) ?? null;
+    const variant = getVariantDisplayName(profile ?? { name: span.speaker_profile_name, variant_name: null });
+    if (profile?.is_default || !variant || variant.toLowerCase() === 'default') return null;
+    return variant;
+  };
+
+  const renderLineRows = (layout: 'script' | 'stage') => {
     // Same defensive guard as renderBook (F14) — data.spans is typed as required.
     if (!data?.spans) return null;
     let lastCharId: string | null | undefined = undefined;
+    const isStageLayout = layout === 'stage';
 
     return data.spans.map(span => {
       const char = span.character_id ? charMap.get(span.character_id) : null;
@@ -932,13 +950,26 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
       // block/pulse even though preparingSpanIds was correct. Precedence mirrors
       // batchRenderClassName: preparing > rendering > queued > pending.
       const lineIsPreparing = preparingSpanIds.has(span.id);
-      const isFirstInRun = span.character_id !== lastCharId;
+      const stageDir = isStageDirection(span);
+      const isFirstInRun = isStageLayout ? true : span.character_id !== lastCharId;
       lastCharId = span.character_id;
+
+      const isNarrator = isStageLayout && !stageDir && !span.character_id;
+      const isUnassigned = isStageLayout && !stageDir && Boolean(span.character_id) && !char;
+      const variationLabel = isStageLayout && !stageDir ? resolveStageVariationLabel(span) : null;
+
+      const stageSpeakerName = isNarrator
+        ? 'NARRATOR:'
+        : isUnassigned
+          ? 'UNASSIGNED:'
+          : char
+            ? `${char.name.toUpperCase()}:`
+            : '';
 
       return (
         <div
           key={span.id}
-          className={`script-line ${showAnnotations ? 'has-gutter' : ''} ${isStageDirection(span) ? 'is-stage-direction' : ''} ${!isFirstInRun ? 'connected-top' : ''} ${lineIsPreparing ? 'is-preparing' : ''} ${lineIsRendering && !lineIsPreparing ? 'is-rendering' : ''} ${lineIsQueued && !lineIsPreparing && !lineIsRendering ? 'is-queued' : ''} ${lineIsPending && !lineIsPreparing && !lineIsRendering && !lineIsQueued ? 'is-pending' : ''}`}
+          className={`script-line ${isStageLayout ? 'script-line--stage' : ''} ${showAnnotations ? 'has-gutter' : ''} ${stageDir ? 'is-stage-direction' : ''} ${isNarrator ? 'is-narrator' : ''} ${isUnassigned ? 'is-unassigned' : ''} ${!isFirstInRun ? 'connected-top' : ''} ${lineIsPreparing ? 'is-preparing' : ''} ${lineIsRendering && !lineIsPreparing ? 'is-rendering' : ''} ${lineIsQueued && !lineIsPreparing && !lineIsRendering ? 'is-queued' : ''} ${lineIsPending && !lineIsPreparing && !lineIsRendering && !lineIsQueued ? 'is-pending' : ''}`}
           style={char ? ({ '--script-line-accent': char.color } as React.CSSProperties) : undefined}
         >
           {showAnnotations && (
@@ -946,11 +977,24 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
               glyphs={castGlyphsForSpan(span, onOpenCue ? (spanId, event) => onOpenCue(spanId, anchorOf(event.currentTarget)) : undefined)}
             />
           )}
-          <div className="script-line-speaker" style={char ? { color: char.color } : undefined}>
-            {isStageDirection(span) ? 'Stage' : isFirstInRun ? (char?.name || 'Narrator') : ''}
-          </div>
+          {isStageLayout ? (
+            !stageDir && (
+              <div className="script-line-speaker">
+                <span className="script-line-speaker-name" style={char ? { color: char.color } : undefined}>
+                  {stageSpeakerName}
+                </span>
+                {variationLabel && (
+                  <span className="script-line-variation">{variationLabel}</span>
+                )}
+              </div>
+            )
+          ) : (
+            <div className="script-line-speaker" style={char ? { color: char.color } : undefined}>
+              {stageDir ? 'Stage' : isFirstInRun ? (char?.name || 'Narrator') : ''}
+            </div>
+          )}
           <div className="script-line-content">
-            {renderSpan(span)}
+            {renderSpan(span, isStageLayout ? 'stage' : 'book')}
           </div>
         </div>
       );
@@ -993,6 +1037,13 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
               <AlignLeft size={16} style={{ display: 'inline', marginRight: '6px' }} />
               Script
             </button>
+            <button
+              className={`script-view-toggle-btn ${viewMode === 'stage' ? 'active' : ''}`}
+              onClick={() => handleViewModeChange('stage')}
+            >
+              <AlignLeft size={16} style={{ display: 'inline', marginRight: '6px' }} />
+              Stage
+            </button>
           </div>
 
 
@@ -1020,7 +1071,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
       )}
 
       <div className="script-content-scroll" role={keyboardNav ? 'group' : undefined} aria-label={keyboardNav ? 'Chapter lines. Arrow keys move between lines; Enter paints the loaded brush.' : undefined}>
-        {viewMode === 'book' ? renderBook() : renderScript()}
+        {viewMode === 'book' ? renderBook() : renderLineRows(viewMode)}
       </div>
 
       {popoverPos && pendingSelection && (

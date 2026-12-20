@@ -12,7 +12,7 @@ import { createPortal } from 'react-dom';
  * fallback so a tool still renders on its own in a unit test.
  */
 
-export type ScriptViewMode = 'book' | 'script';
+export type ScriptViewMode = 'book' | 'script' | 'stage';
 export type WorkspaceSaveState = 'saved' | 'saving' | 'unsaved' | 'error';
 
 export interface WorkspaceView {

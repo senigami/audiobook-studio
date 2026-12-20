@@ -75,9 +75,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
     { kind: 'heading', id: 'view-heading', label: 'View' },
     { kind: 'check', id: 'view-book', role: 'menuitemradio', label: 'Book', checked: view.viewMode === 'book', onSelect: () => view.setViewMode('book') },
     { kind: 'check', id: 'view-script', role: 'menuitemradio', label: 'Screenplay', checked: view.viewMode === 'script', onSelect: () => view.setViewMode('script') },
-    // No stage layout exists in the product yet; listed so the menu matches
-    // the approved design, and disabled rather than faked.
-    { kind: 'check', id: 'view-stage', role: 'menuitemradio', label: 'Stage', checked: false, disabled: true, onSelect: () => undefined },
+    { kind: 'check', id: 'view-stage', role: 'menuitemradio', label: 'Stage', checked: view.viewMode === 'stage', onSelect: () => view.setViewMode('stage') },
     { kind: 'separator', id: 'view-sep' },
     { kind: 'check', id: 'view-safe', label: 'Safe text', checked: view.showSafeText, onSelect: () => view.setShowSafeText(!view.showSafeText) },
     { kind: 'check', id: 'view-numbers', label: 'Section numbers', checked: view.showNumbers, onSelect: () => view.setShowNumbers(!view.showNumbers) },

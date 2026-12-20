@@ -687,6 +687,101 @@
   visibility: hidden;
 }
 
+/* Stage Mode (BBC stage-play manuscript format) */
+.script-line--stage {
+  grid-template-columns: 120px 1fr;
+  gap: var(--space-4);
+  align-items: baseline;
+}
+
+.script-line--stage.has-gutter {
+  grid-template-columns: 16px 120px 1fr;
+  gap: var(--space-3);
+}
+
+.script-line--stage .script-line-speaker {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  text-align: right;
+  font-family: var(--font-ui);
+  font-size: var(--type-caption);
+  font-weight: var(--type-weight-caption);
+  padding-top: 0;
+  white-space: normal;
+}
+
+.script-line--stage .script-line-speaker-name {
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.script-line--stage.is-narrator .script-line-speaker-name {
+  color: var(--text-secondary);
+}
+
+.script-line--stage.is-unassigned .script-line-speaker-name {
+  color: var(--warning-text);
+}
+
+.script-line--stage .script-line-variation {
+  font-size: var(--type-micro);
+  font-weight: var(--type-weight-body);
+  color: var(--text-secondary);
+}
+
+.script-line--stage .script-line-content {
+  font-family: var(--font-reading);
+  font-size: var(--type-reading);
+  line-height: var(--leading-reading);
+  color: var(--text-primary);
+}
+
+.script-line--stage.is-stage-direction .script-line-content {
+  grid-column: 2;
+  font-style: italic;
+  color: var(--text-secondary);
+}
+
+.script-line--stage.is-stage-direction.has-gutter .script-line-content {
+  grid-column: 3;
+}
+
+.script-line--stage.is-stage-direction .script-span-text {
+  font-family: var(--font-reading);
+  font-size: var(--type-reading);
+  font-style: italic;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 640px) {
+  .script-line--stage,
+  .script-line--stage.has-gutter {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+
+  .script-line--stage.has-gutter {
+    grid-template-columns: 16px 1fr;
+  }
+
+  .script-line--stage .script-line-speaker {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .script-line--stage.has-gutter .script-line-speaker,
+  .script-line--stage.has-gutter .script-line-content,
+  .script-line--stage.is-stage-direction.has-gutter .script-line-content {
+    grid-column: 2;
+  }
+
+  .script-line--stage.is-stage-direction .script-line-content {
+    grid-column: 1;
+  }
+}
+
 /* Controls */
 .span-controls {
   position: absolute;

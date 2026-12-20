@@ -185,16 +185,21 @@ describe('DirectorsConsole workspace', () => {
   });
 
   describe('every old header and rail function is reachable from the toolbar menus', () => {
-    it('View menu switches Book and Screenplay and toggles safe text and section numbers', async () => {
+    it('View menu switches Book, Screenplay and Stage and toggles safe text and section numbers', async () => {
       const user = userEvent.setup();
       renderConsole();
       let menu = await openMenu(user, 'View options');
       expect(within(menu).getByRole('menuitemradio', { name: 'Book' })).toHaveAttribute('aria-checked', 'true');
-      expect(within(menu).getByRole('menuitemradio', { name: 'Stage' })).toHaveAttribute('aria-disabled', 'true');
+      const stageItem = within(menu).getByRole('menuitemradio', { name: 'Stage' });
+      expect(stageItem).not.toHaveAttribute('aria-disabled', 'true');
       await user.click(within(menu).getByRole('menuitemradio', { name: 'Screenplay' }));
       expect(screen.getByTestId('cast-tool-mock')).toHaveAttribute('data-view', 'script');
 
       menu = await openMenu(user, 'View options');
+      await user.click(within(menu).getByRole('menuitemradio', { name: 'Stage' }));
+      expect(screen.getByTestId('cast-tool-mock')).toHaveAttribute('data-view', 'stage');
+      menu = await openMenu(user, 'View options');
+      expect(within(menu).getByRole('menuitemradio', { name: 'Stage' })).toHaveAttribute('aria-checked', 'true');
       await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Safe text' }));
       menu = await openMenu(user, 'View options');
       await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Section numbers' }));

@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.12.3
+spec_version: 1.12.4
 status: active
 created: 2026-06-13
 updated: 2026-12-19
@@ -41,6 +41,7 @@ sources:
 | 1.10.3  | 2026-12-09 | Section 3.4: the visit is bound to each function when it is created for a render, so a load, save or other write kept from an earlier visit changes nothing; the delayed queue sync is cancelled on a chapter change. |
 | 1.10.4  | 2026-12-14 | Section 2.6: Settings > About also carries a static Credits card (publisher, Apache License link, engine-terms note with an Open Engines link, Studio Narrator credit with a Copy Credit button). It renders while the About data is loading or failed, calls no API, and is not on any main screen. About tab description now mentions credits and licenses. |
 | 1.11.0  | 2026-12-17 | Section 2.6: on app open the shell shows one non-blocking, session-dismissible engine-verification banner above the routed page when any enabled engine has status `unverified` (reused from `/api/home` engines; no new status). It names each engine with its `health_message` reason, offers **Verify now** (runs the existing verify action in place and shows each result inline, then refreshes engine data) and a link to the Engines page, and is hidden on `/engines`. Engine-problem copy elsewhere (disabled, needs setup, needs verification) sends the user to the Engines page, not Settings; the default engine and default voice stay in Settings. |
+| 1.12.4 | 2026-12-19 | Enable the Stage view in the chapter editor view menu and ScriptView. |
 | 1.12.3 | 2026-12-19 | Restore chapter rename in workspace actions and map safe-text word painting to source words. |
 | 1.12.2 | 2026-12-19 | Document chapter editor shortcuts and stable derived character colors. |
 | 1.12.1 | 2026-12-19 | Listen loads chapter or rendered line audio paused, skips stage directions, and keeps pins and notes together with F and N shortcuts. |
@@ -195,7 +196,7 @@ Casting owns character roster management and the project default voice:
 Studio is the chapter editing and per-line voice assignment workspace.
 
 - The chapter actions menu offers Rename chapter; Enter saves the title and Escape cancels. The word brush maps a displayed safe-text word to its source word.
-- One workspace toolbar contains chapter navigation, the Cast, Listen, Revise and Write mode switch, view and action menus, playback and the inspector toggle. V, R, E and W switch modes. The text sits in a centered serif canvas with the active mode's inspector on the right. The view menu offers Book and Screenplay; Stage is disabled.
+- One workspace toolbar contains chapter navigation, the Cast, Listen, Revise and Write mode switch, view and action menus, playback and the inspector toggle. V, R, E and W switch modes. The text sits in a centered serif canvas with the active mode's inspector on the right. The view menu offers Book, Screenplay and Stage. Stage renders each spoken line in BBC stage-play format with the uppercase speaker name and colon in the left column, any non-default variation label beneath it, reading serif text on the right, NARRATOR for narrator lines, UNASSIGNED for missing characters, and parenthesized italic stage directions indented to the text column.
 - The status bar shows words, lines, "N by Narrator", save state, On Air while the chapter renders, and one primary Render chapter button. An armed brush shows a floating painting indicator.
 - Cast offers Select, Voice, Stage and Cue tools, Word, Sentence and Paragraph brush sizes, Match Voice and a variant switch. The cast list starts with Narrator. Add voice opens a sheet with book characters, chapter-only characters from other chapters, library voices and engine stock voices. Picking another chapter's chapter-only character promotes it to the book, with an undo toast.
 - Stage directions and cues use `performance_data` as defined in [performance-script-format.md](performance-script-format.md). Stage directions are not spoken. The annotation gutter marks directions and cues beside their lines.
