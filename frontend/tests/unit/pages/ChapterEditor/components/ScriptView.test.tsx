@@ -844,3 +844,166 @@ describe('ScriptView', () => {
     expect(litLetters3.length).toBe(Math.floor('Different paragraph.'.length * 0.6));
   });
 });
+
+describe('ScriptView Stage mode', () => {
+  const stageData: ScriptViewResponse = {
+    chapter_id: 'chap-1',
+    base_revision_id: 'rev-1',
+    paragraphs: [{ id: 'p1', span_ids: ['s1', 's2', 's3', 's4', 's5'] }],
+    spans: [
+      {
+        id: 's1',
+        order_index: 0,
+        text: 'Quietly now.',
+        sanitized_text: 'Quietly now.',
+        character_id: 'char-1',
+        speaker_profile_name: 'Albus - Whisper',
+        status: 'rendered',
+        audio_file_path: 's1.wav',
+        audio_generated_at: 1000,
+        char_count: 12,
+        sanitized_char_count: 12,
+      },
+      {
+        id: 's2',
+        order_index: 1,
+        text: 'Back to normal.',
+        sanitized_text: 'Back to normal.',
+        character_id: 'char-1',
+        speaker_profile_name: 'Albus - Default',
+        status: 'rendered',
+        audio_file_path: 's2.wav',
+        audio_generated_at: 1000,
+        char_count: 15,
+        sanitized_char_count: 15,
+      },
+      {
+        id: 's3',
+        order_index: 2,
+        text: 'He lowers his wand.',
+        sanitized_text: 'He lowers his wand.',
+        character_id: null,
+        speaker_profile_name: null,
+        status: 'draft',
+        audio_file_path: null,
+        audio_generated_at: null,
+        char_count: 19,
+        sanitized_char_count: 19,
+        performance_data: { kind: 'stage_direction' },
+      },
+      {
+        id: 's4',
+        order_index: 3,
+        text: 'The hall fell silent.',
+        sanitized_text: 'The hall fell silent.',
+        character_id: null,
+        speaker_profile_name: null,
+        status: 'draft',
+        audio_file_path: null,
+        audio_generated_at: null,
+        char_count: 21,
+        sanitized_char_count: 21,
+      },
+      {
+        id: 's5',
+        order_index: 4,
+        text: 'Who is there?',
+        sanitized_text: 'Who is there?',
+        character_id: 'missing-char',
+        speaker_profile_name: null,
+        status: 'draft',
+        audio_file_path: null,
+        audio_generated_at: null,
+        char_count: 13,
+        sanitized_char_count: 13,
+      },
+    ],
+    render_batches: [],
+    audio_groups: [],
+  };
+
+  const characters = [
+    { id: 'char-1', name: 'Albus', color: '#1e4fd8', project_id: 'p1', speaker_profile_name: 'Albus - Default' } as any,
+  ];
+
+  const profiles = [
+    { name: 'Albus - Default', wav_count: 1, speed: 1, is_default: true, speaker_id: 'sp1', variant_name: 'Default', preview_url: null },
+    { name: 'Albus - Whisper', wav_count: 1, speed: 1, is_default: false, speaker_id: 'sp1', variant_name: 'Whisper', preview_url: null },
+  ];
+
+  it('renders speaker names in capitals with a colon, non-default variation labels only, parenthesized stage directions with no name, and NARRATOR', () => {
+    render(
+      <ScriptView
+        data={stageData}
+        characters={characters}
+        speakerProfiles={profiles}
+        pendingSpanIds={new Set()}
+        onGenerateBatch={vi.fn()}
+        viewMode="stage"
+      />
+    );
+
+    const row1 = screen.getByTestId('script-span-s1').closest('.script-line') as HTMLElement;
+    expect(row1).toHaveClass('script-line--stage');
+    expect(row1).toHaveTextContent('ALBUS:');
+    expect(row1).toHaveTextContent('Whisper');
+
+    const row2 = screen.getByTestId('script-span-s2').closest('.script-line') as HTMLElement;
+    expect(row2).toHaveTextContent('ALBUS:');
+    expect(row2.querySelector('.script-line-speaker')).not.toHaveTextContent('Default');
+    expect(row2.querySelector('.script-line-variation')).toBeNull();
+
+    const row3 = screen.getByTestId('script-span-s3').closest('.script-line') as HTMLElement;
+    expect(row3).toHaveClass('is-stage-direction');
+    expect(row3.querySelector('.script-line-speaker')).toBeNull();
+    expect(row3).toHaveTextContent('(He lowers his wand.)');
+
+    const row4 = screen.getByTestId('script-span-s4').closest('.script-line') as HTMLElement;
+    expect(row4).toHaveTextContent('NARRATOR:');
+
+    const row5 = screen.getByTestId('script-span-s5').closest('.script-line') as HTMLElement;
+    expect(row5).toHaveTextContent('UNASSIGNED:');
+  });
+
+  it('calls the same paint and seek handlers on line click in Stage as in Screenplay', () => {
+    const onPaintTarget = vi.fn();
+    const onPlaySpan = vi.fn();
+
+    const { rerender } = render(
+      <ScriptView
+        data={stageData}
+        characters={characters}
+        speakerProfiles={profiles}
+        pendingSpanIds={new Set()}
+        onGenerateBatch={vi.fn()}
+        viewMode="stage"
+        paintArmed
+        brushSize="sentence"
+        onPaintTarget={onPaintTarget}
+        onPlaySpan={onPlaySpan}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('script-span-s1'));
+    expect(onPaintTarget).toHaveBeenCalledWith(
+      { kind: 'spans', spanIds: ['s1'], anchorSpanId: 's1' },
+      expect.anything(),
+    );
+
+    rerender(
+      <ScriptView
+        data={stageData}
+        characters={characters}
+        speakerProfiles={profiles}
+        pendingSpanIds={new Set()}
+        onGenerateBatch={vi.fn()}
+        viewMode="stage"
+        paintArmed={false}
+        onPlaySpan={onPlaySpan}
+      />
+    );
+
+    fireEvent.click(screen.getAllByTitle('Play Audio')[1]);
+    expect(onPlaySpan).toHaveBeenCalledWith('s2');
+  });
+});
