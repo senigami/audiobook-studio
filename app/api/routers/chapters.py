@@ -20,6 +20,7 @@ from ...db.state import update_job
 from ...core.constants import DEFAULT_VOICE_SENTINEL
 from ..ws import broadcast_chapter_updated, broadcast_queue_update
 from ...domain.chunk_groups import rows_as_groups, load_chunk_segments
+from ...db.chapter_locks import ChapterLockHeldError
 from ...db.segment_contiguity import ContiguityViolation
 from ...domain.chapters.operations import split_segment, SegmentSplitOffsetError
 from ...domain.chapters.performance_schema import PerformanceDataValidationError, encode_performance_data
@@ -228,6 +229,9 @@ def api_get_segments(chapter_id: str):
 # frontend/src/api/index.ts) — reject anything outside it rather than silently
 # passing an arbitrary key through as a column name.
 SEGMENT_UPDATE_ALLOWED_FIELDS = {"character_id", "speaker_profile_name", "audio_status", "text_content", "performance_data"}
+# Bulk writes skip the text splice that keeps line positions in step, so text
+# edits go through PUT /segments/{id} only.
+BULK_SEGMENT_UPDATE_ALLOWED_FIELDS = SEGMENT_UPDATE_ALLOWED_FIELDS - {"text_content"}
 
 
 def _validated_performance_updates(updates: dict) -> dict:
@@ -262,6 +266,11 @@ async def api_update_segment_route(segment_id: str, request: Request):
         success = await anyio.to_thread.run_sync(
             lambda: update_segment(segment_id, **updates)
         )
+    except ChapterLockHeldError:
+        raise HTTPException(
+            status_code=409,
+            detail="This chapter is busy with another change. Try again in a moment.",
+        ) from None
     except ContiguityViolation:
         raise HTTPException(
             status_code=409,
@@ -281,6 +290,11 @@ async def api_split_segment(segment_id: str, request: Request):
         data = await anyio.to_thread.run_sync(lambda: split_segment(segment_id, offset))
     except SegmentSplitOffsetError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
+    except ChapterLockHeldError:
+        raise HTTPException(
+            status_code=409,
+            detail="This chapter is busy with another change. Try again in a moment.",
+        ) from None
     except ContiguityViolation:
         # The chapter's segment offsets no longer match its text; a re-sync repairs that.
         raise HTTPException(
@@ -305,8 +319,8 @@ def api_bulk_update_segment_status(chapter_id: str, req: BulkStatusUpdate):
 async def api_bulk_update_segments(req: BulkSegmentsUpdate):
     # Same unvalidated-dict-as-SQL-columns hazard as PUT /segments/{segment_id}
     # above (`update_segments_bulk` builds `f"{k} = ?"` from these keys) — reuse
-    # the same whitelist rather than duplicating it.
-    unknown_fields = set(req.updates) - SEGMENT_UPDATE_ALLOWED_FIELDS
+    # the same whitelist, minus text (see BULK_SEGMENT_UPDATE_ALLOWED_FIELDS).
+    unknown_fields = set(req.updates) - BULK_SEGMENT_UPDATE_ALLOWED_FIELDS
     if unknown_fields:
         raise HTTPException(status_code=400, detail=f"Unsupported field(s): {', '.join(sorted(unknown_fields))}")
     _validated_performance_updates(req.updates)

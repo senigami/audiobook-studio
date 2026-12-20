@@ -181,3 +181,28 @@ def test_text_edit_on_out_of_step_chapter_is_409_and_changes_nothing(client):
     assert resp.status_code == 409
     assert _chapter_text(cid) == before_text
     assert get_chapter_segments(cid)[0]["text_content"] == segs[0]["text_content"]
+
+
+def test_text_edit_while_chapter_lock_is_held_is_409(client):
+    import time
+
+    cid, segs = _synced_chapter("First line. Second line.")
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO chapter_locks (chapter_id, held_by, acquired_at) VALUES (?, ?, ?)",
+            (cid, "test", time.time()),
+        )
+        conn.commit()
+    resp = client.put(f"/api/segments/{segs[0]['id']}", json={"text_content": "Changed. "})
+    assert resp.status_code == 409
+    assert get_chapter_segments(cid)[0]["text_content"] == segs[0]["text_content"]
+
+
+def test_bulk_update_rejects_text_content(client):
+    cid, segs = _synced_chapter("First line. Second line.")
+    resp = client.post(
+        "/api/segments/bulk-update",
+        json={"segment_ids": [segs[0]["id"]], "updates": {"text_content": "Changed. "}},
+    )
+    assert resp.status_code == 400
+    assert get_chapter_segments(cid)[0]["text_content"] == segs[0]["text_content"]
