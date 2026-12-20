@@ -93,6 +93,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
   max-width: 260px;
 }
 
@@ -112,15 +113,22 @@
 /* Chapter menu: the title itself is the trigger, Finder-style. */
 .chapter-workspace-header__switcher {
   position: relative;
-  min-width: 0;
+  flex: 0 1 auto;
+  /* Keep the chapter title readable; narrow toolbars give up the Contents label
+     first (workspace.css). */
+  min-width: 96px;
 }
+
 
 .chapter-workspace-header__switcher-trigger {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   min-height: 36px;
-  max-width: 320px;
+  min-width: 0;
+  /* Shrink with the toolbar so a long title ellipsizes instead of running
+     under the previous and next arrows. */
+  max-width: min(320px, 100%);
   padding: 0 var(--space-2);
   border: none;
   background: transparent;
@@ -210,6 +218,7 @@
 /* Prev / next, next unrendered, bookmarks: quiet icon buttons */
 .chapter-workspace-header__nav {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
 }
 

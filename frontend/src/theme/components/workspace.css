@@ -411,6 +411,23 @@
   padding-top: var(--space-8);
 }
 
+/* A 1024px window with the rail open: give up the Contents label and some
+   padding before anything overlaps. */
+@media (max-width: 1200px) {
+  .workspace-toolbar {
+    gap: var(--space-2);
+  }
+
+  .workspace-toolbar .chapter-workspace-header__back span {
+    display: none;
+  }
+
+  .workspace-segmented__item {
+    min-width: 52px;
+    padding-inline: var(--space-2);
+  }
+}
+
 @media (max-width: 640px) {
   .workspace-canvas {
     padding: var(--space-4);
