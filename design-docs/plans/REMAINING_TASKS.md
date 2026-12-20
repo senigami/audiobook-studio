@@ -141,8 +141,9 @@ Face (#115) is a fast-follow; the `JobHandlerRegistry` question moves with BE-6 
     ElevenLabs install from their own repos. Left: E2E acceptance test for the install flow +
     trust-warning test (5.3); `synthesis_mixed` registration items (doc 05 §4.1 Group 4);
     state/docs updates (6.1–6.3) + update-flow test (5.2) *(post-v2)*
-- **Chapter editor art-program:** catalog tasks 001 to 018 and 020 are in build in run
-  `188-chapter-editor-console` ([plan](active/chapter_editor_catalog_completion/README.md)). Task 019
+- **Chapter editor art-program:** catalog tasks 001 to 018 and 020 shipped in PR #455
+  (2026-12-20, run `188-chapter-editor-console`, [plan](active/chapter_editor_catalog_completion/README.md));
+  task 015 is partly built. Open from #188: #422, #424, #425, #427, #431, plus #453, #454. Task 019
   (retire the Script/Source-Text tab pair and the per-span dropdown) is checklist
   `legacy-project-details-retirement`.
 
