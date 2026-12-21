@@ -439,22 +439,6 @@ class XttsProcessingHooks(VoiceProcessingHooks):
             metadata={"engine": "xtts"}
         )
 
-    def preprocess_request(self, request: dict[str, Any]) -> None:
-        """Apply XTTS-specific defaults to the raw request."""
-        if "safe_mode" not in request:
-            request["safe_mode"] = True
-        if "speed" not in request:
-            # Attempt to resolve speed from profile if available
-            profile_id = request.get("voice_profile_id")
-            if profile_id:
-                try:
-                    spk = _get_ctx().get_voice_settings(str(profile_id))
-                    request["speed"] = spk.get("speed", 1.0)
-                except Exception:
-                    request["speed"] = 1.0
-            else:
-                request["speed"] = 1.0
-
     def select_voice(self, profile_id: str, settings: dict[str, Any]) -> str | None:
         """Resolve an XTTS speaker profile into a reference WAV path."""
         try:
