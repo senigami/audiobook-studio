@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-21
+
+### Plugins and the TTS Server
+
+- **Refresh no longer interrupts a render:** Refresh plugins now loads only newly added plugins and removes deleted ones. Engines that stay installed are left running.
+- **Plugins that need a newer Studio are refused with a clear message:** the engine card names the version it needs and the version you have. Zip uploads are checked the same way before anything is unpacked, so a bad engine id or manifest is rejected up front.
+- **Engine settings are safer:** settings save all-or-nothing, a damaged settings file is backed up before it is replaced, and files holding API keys are readable only by you.
+- **Steadier TTS Server stop and start:** stopping Studio no longer risks leaving a stray voice server running.
+- **For plugin authors:** plugins install as folders only (pip entry points are gone), and the SDK ships a fake context so handlers can be tested without Studio.
+
 ## [Changed] - 2026-12-19
 
 ### Chapter editor

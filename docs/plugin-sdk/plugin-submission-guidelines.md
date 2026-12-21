@@ -8,11 +8,10 @@ This document outlines the submission process, review criteria, and security exp
 
 1.  **Preparation**: Ensure your plugin follows the [Plugin Guide](plugin-guide.md) and passes the [Submission Checklist](plugin-guide.md#submission-checklist).
 2.  **Packaging**:
-    *   **Folder-Dropin**: Recommended for early development or narrow use cases.
-    *   **Pip-Installed**: Recommended for stable, shared plugins. Your plugin must expose the `studio.tts` entry point in its `pyproject.toml` or `setup.py`.
+    *   **Folder plugin**: a `tts_<engine_id>` folder with a `manifest.json`, installed by zip or GitHub import. Pip entry-point plugins are not supported.
 3.  **Fork and PR**:
     *   Fork the repository.
-    *   Add your plugin to the `tts_engines/` directory (if folder-dropin) or update the documentation/links (if pip-installed).
+    *   Add your plugin to the `tts_engines/` directory, or update the documentation/links if it lives in its own repo.
     *   Submit a Pull Request (PR) with a clear description of the engine's capabilities and dependencies.
 
 ---
