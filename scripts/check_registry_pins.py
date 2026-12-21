@@ -38,7 +38,31 @@ Fetcher = Callable[[str, str, str], "dict[str, Any] | None"]
 OnBranch = Callable[[str, str, str], bool]
 
 
+def _load_engine_ids_standalone() -> None:
+    """Make ``app.engines.engine_ids`` importable without importing the app.
+
+    ``app.engines`` pulls in the whole engine stack; this CI guard runs with
+    only the standard library, and engine_ids is stdlib-only by design.
+    """
+    import types
+
+    if "app.engines.engine_ids" in sys.modules:
+        return
+    for name in ("app", "app.engines"):
+        if name not in sys.modules:
+            pkg = types.ModuleType(name)
+            pkg.__path__ = []  # marks it as a package so the submodule import resolves
+            sys.modules[name] = pkg
+    spec = importlib.util.spec_from_file_location(
+        "app.engines.engine_ids", _REPO_ROOT / "app" / "engines" / "engine_ids.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+
+
 def _registry_module():
+    _load_engine_ids_standalone()
     spec = importlib.util.spec_from_file_location("_official_registry_pins", _REGISTRY_MODULE)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module

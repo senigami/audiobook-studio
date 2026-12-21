@@ -96,35 +96,35 @@ def test_list_engines_no_longer_falls_back_during_tts_server_startup(clean_db, c
 
 def test_update_engine_settings_and_refresh_delegate_to_bridge(clean_db, client):
     bridge = MagicMock()
-    bridge.update_engine_settings.return_value = {"status": "ok", "engine_id": "xtts-local"}
-    bridge.clear_engine_setting.return_value = {"status": "ok", "engine_id": "xtts-local", "setting": "computer_speed_multiplier", "cleared": True}
+    bridge.update_engine_settings.return_value = {"status": "ok", "engine_id": "xttslocal"}
+    bridge.clear_engine_setting.return_value = {"status": "ok", "engine_id": "xttslocal", "setting": "computer_speed_multiplier", "cleared": True}
     bridge.refresh_plugins.return_value = {"status": "ok", "loaded_count": 2}
 
     with patch("app.api.routers.engines_registry.create_voice_bridge", return_value=bridge), \
          patch("app.api.routers.engines_plugins.create_voice_bridge", return_value=bridge):
         update_response = client.put(
-            "/api/engines/xtts-local/settings",
+            "/api/engines/xttslocal/settings",
             json={"temperature": 0.8, "speaker_name": "Narrator"},
         )
-        clear_response = client.delete("/api/engines/xtts-local/settings/computer_speed_multiplier")
+        clear_response = client.delete("/api/engines/xttslocal/settings/computer_speed_multiplier")
         refresh_response = client.post("/api/engines/refresh")
 
     assert update_response.status_code == 200
-    assert update_response.json() == {"status": "ok", "engine_id": "xtts-local"}
+    assert update_response.json() == {"status": "ok", "engine_id": "xttslocal"}
     assert clear_response.status_code == 200
     assert clear_response.json() == {
         "status": "ok",
-        "engine_id": "xtts-local",
+        "engine_id": "xttslocal",
         "setting": "computer_speed_multiplier",
         "cleared": True,
     }
     assert refresh_response.status_code == 200
     assert refresh_response.json() == {"status": "ok", "loaded_count": 2}
     bridge.update_engine_settings.assert_called_once_with(
-        "xtts-local",
+        "xttslocal",
         {"temperature": 0.8, "speaker_name": "Narrator"},
     )
-    bridge.clear_engine_setting.assert_called_once_with("xtts-local", "computer_speed_multiplier")
+    bridge.clear_engine_setting.assert_called_once_with("xttslocal", "computer_speed_multiplier")
     bridge.refresh_plugins.assert_called_once()
 
 
@@ -137,7 +137,7 @@ def test_install_engine_dependencies_returns_tts_server_error(clean_db, client):
     )
 
     with patch("app.api.routers.engines_plugins.create_voice_bridge", return_value=bridge):
-        response = client.post("/api/engines/mock-engine/install")
+        response = client.post("/api/engines/mockengine/install")
 
     assert response.status_code == 500
     assert response.json() == {
@@ -164,17 +164,17 @@ def test_engine_test_endpoint_delegates_run_test(clean_db, client, tmp_path):
     output_path.write_bytes(b"wav content")
 
     with patch("app.api.routers.engines_test.create_voice_bridge", return_value=bridge), \
-         patch("app.engines.registry.load_engine_registry", return_value={"mock-engine": registration}), \
+         patch("app.engines.registry.load_engine_registry", return_value={"mockengine": registration}), \
          patch("app.core.config.PLUGINS_DIR", tmp_path / "tts_engines"):
 
-        response = client.post("/api/engines/mock-engine/test")
+        response = client.post("/api/engines/mockengine/test")
 
     assert response.status_code == 200
     data = response.json()
     assert data["ok"] is True
-    assert data["audio_url"] == "/api/engines/mock-engine/test/audio"
+    assert data["audio_url"] == "/api/engines/mockengine/test/audio"
     assert isinstance(data["generated_at"], (int, float))
-    bridge.run_test.assert_called_once_with("mock-engine")
+    bridge.run_test.assert_called_once_with("mockengine")
 
 
 def test_engine_test_endpoint_handles_tts_server_registry_shape(clean_db, client, tmp_path):
@@ -219,9 +219,9 @@ def test_get_test_audio_returns_file_from_plugin_assets(clean_db, client, tmp_pa
     audio_path = assets_dir / "test_output.wav"
     audio_path.write_bytes(b"plugin wav content")
 
-    with patch("app.engines.registry.load_engine_registry", return_value={"mock-engine": registration}), \
+    with patch("app.engines.registry.load_engine_registry", return_value={"mockengine": registration}), \
          patch("app.core.config.PLUGINS_DIR", tmp_path / "tts_engines"):
-        response = client.get("/api/engines/mock-engine/test/audio")
+        response = client.get("/api/engines/mockengine/test/audio")
 
     assert response.status_code == 200
     assert response.content == b"plugin wav content"
@@ -311,7 +311,7 @@ def test_exception_in_handler_returns_generic_message(client, monkeypatch):
     bridge.run_test.side_effect = RuntimeError("internal detail that must not leak")
 
     with patch("app.api.routers.engines_test.create_voice_bridge", return_value=bridge):
-        response = client.post("/api/engines/mock-engine/test")
+        response = client.post("/api/engines/mockengine/test")
 
     assert response.status_code == 500
     body = response.json()
@@ -356,9 +356,9 @@ def test_get_concurrency_returns_manifest_and_effective_caps(clean_db, client):
     from app.db.state import update_settings
 
     update_settings({"tts_parallel_cap": 2, "tts_engine_caps": {}})
-    fake_claim = ResourceClaim(engine_class="gpu", cap=4, engine_id="tts_xtts", manifest_max=4)
+    fake_claim = ResourceClaim(engine_class="gpu", cap=4, engine_id="xtts", manifest_max=4)
 
-    with patch("app.engines.registry.load_engine_registry", return_value=_fake_registry(["tts_xtts"])), \
+    with patch("app.engines.registry.load_engine_registry", return_value=_fake_registry(["xtts"])), \
          patch("app.orchestration.scheduler.cap_limits.local_engine_ids", return_value=[]), \
          patch("app.orchestration.tasks.synthesis._manifest_resource_claim", return_value=fake_claim):
         response = client.get("/api/engines/concurrency")
@@ -369,7 +369,7 @@ def test_get_concurrency_returns_manifest_and_effective_caps(clean_db, client):
     assert body["global_cap_is_auto"] is False
     assert len(body["engines"]) == 1
     entry = body["engines"][0]
-    assert entry["engine_id"] == "tts_xtts"
+    assert entry["engine_id"] == "xtts"
     assert entry["engine_class"] == "gpu"
     assert entry["manifest_max"] == 4
     assert entry["requested_cap"] == 2
@@ -384,10 +384,10 @@ def test_put_concurrency_sets_override_within_ceiling(clean_db, client):
     from app.db.state import update_settings
 
     update_settings({"tts_parallel_cap": 2, "tts_engine_caps": {}})
-    fake_claim = ResourceClaim(engine_class="gpu", cap=4, engine_id="tts_xtts", manifest_max=4)
+    fake_claim = ResourceClaim(engine_class="gpu", cap=4, engine_id="xtts", manifest_max=4)
 
     with patch("app.orchestration.tasks.synthesis._manifest_resource_claim", return_value=fake_claim):
-        response = client.put("/api/engines/tts_xtts/concurrency", json={"cap": 3})
+        response = client.put("/api/engines/xtts/concurrency", json={"cap": 3})
 
     assert response.status_code == 200
     body = response.json()
@@ -399,10 +399,10 @@ def test_put_concurrency_sets_override_within_ceiling(clean_db, client):
 def test_put_concurrency_rejects_out_of_range_with_422(clean_db, client):
     from app.orchestration.scheduler.resources import ResourceClaim
 
-    fake_claim = ResourceClaim(engine_class="gpu", cap=4, engine_id="tts_xtts", manifest_max=4)
+    fake_claim = ResourceClaim(engine_class="gpu", cap=4, engine_id="xtts", manifest_max=4)
 
     with patch("app.orchestration.tasks.synthesis._manifest_resource_claim", return_value=fake_claim):
-        response = client.put("/api/engines/tts_xtts/concurrency", json={"cap": 7})
+        response = client.put("/api/engines/xtts/concurrency", json={"cap": 7})
 
     assert response.status_code == 422
     body = response.json()
@@ -415,17 +415,17 @@ def test_put_concurrency_null_cap_clears_override(clean_db, client):
     from app.db.state import get_settings, update_settings
 
     update_settings({"tts_parallel_cap": 2, "tts_engine_caps": {}})
-    fake_claim = ResourceClaim(engine_class="gpu", cap=4, engine_id="tts_xtts", manifest_max=4)
+    fake_claim = ResourceClaim(engine_class="gpu", cap=4, engine_id="xtts", manifest_max=4)
 
     with patch("app.orchestration.tasks.synthesis._manifest_resource_claim", return_value=fake_claim):
-        set_response = client.put("/api/engines/tts_xtts/concurrency", json={"cap": 3})
+        set_response = client.put("/api/engines/xtts/concurrency", json={"cap": 3})
         assert set_response.status_code == 200
-        assert get_settings()["tts_engine_caps"].get("tts_xtts") == 3
+        assert get_settings()["tts_engine_caps"].get("xtts") == 3
 
-        clear_response = client.put("/api/engines/tts_xtts/concurrency", json={"cap": None})
+        clear_response = client.put("/api/engines/xtts/concurrency", json={"cap": None})
         assert clear_response.status_code == 200
 
-    assert "tts_xtts" not in get_settings()["tts_engine_caps"]
+    assert "xtts" not in get_settings()["tts_engine_caps"]
 
 
 def test_put_concurrency_rejects_invalid_engine_id_format(clean_db, client):

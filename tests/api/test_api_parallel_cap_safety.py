@@ -558,7 +558,7 @@ def test_put_concurrency_on_an_unset_install_reports_the_automatic_cap_like_get(
     monkeypatch.setattr("app.api.routers.cap_guard.sample_resources", lambda: dict(MAC))
     monkeypatch.setattr(cap_default, "_default_sampler", lambda: dict(MAC))
 
-    response = client.put("/api/engines/tts_xtts/concurrency", json={"cap": None})
+    response = client.put("/api/engines/xtts/concurrency", json={"cap": None})
 
     assert response.status_code == 200
     body = response.json()
