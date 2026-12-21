@@ -9,6 +9,7 @@ Callers from Studio should go through the VoiceBridge HTTP client
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 import logging
 import os
 import threading
@@ -35,7 +36,7 @@ from app.tts_server.health import (
     engine_status,
 )
 from app.engines.enablement import can_enable_engine
-from app.engines.engine_ids import is_built_in
+from app.engines.engine_ids import PLUGIN_FOLDER_RE, is_built_in
 from app.tts_server.plugin_loader import LoadedPlugin, discover_plugins
 from app.tts_server.settings_store import (
     load_settings,
@@ -116,7 +117,15 @@ def _validation_failure(engine_id: str, req: Any, message: str) -> HTTPException
 # Application state
 # ---------------------------------------------------------------------------
 
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    """Announce readiness once the ASGI app has fully started."""
+    _announce_ready()
+    yield
+
+
 app = FastAPI(
+    lifespan=_lifespan,
     title="Studio TTS Server",
     description="Local speech synthesis API for Audiobook Studio.",
     version="2.0.0",
@@ -225,7 +234,6 @@ def load_plugins(plugins_dir: Path) -> None:
     logger.info("Discovered %d plugin(s) from %s. Verification is manual.", len(discovered), plugins_dir)
 
 
-@app.on_event("startup")
 def _announce_ready() -> None:
     """Announce readiness only after the ASGI app has fully started."""
     plugin_staging.sweep_orphaned_staging_dirs(_plugins_dir)
@@ -989,6 +997,7 @@ def plan_synthesis(engine_id: str, body: SynthesizeRequest) -> dict[str, Any]:
 
 @app.post("/plugins/refresh")
 def refresh_plugins() -> dict[str, Any]:
+    global _plugins  # noqa: PLW0603
     """Re-scan the plugins directory without restarting the TTS Server.
 
     Newly added plugins are loaded with persisted verification state only.
@@ -1007,19 +1016,36 @@ def refresh_plugins() -> dict[str, Any]:
             detail="A render is in progress. Try again when it has finished.",
         )
 
-    # Shutdown previously loaded plugins before reload.
-    with _state_lock:
-        old_plugins = list(_plugins)
+    on_disk = {
+        entry.name
+        for entry in current_dir.iterdir()
+        if entry.is_dir() and PLUGIN_FOLDER_RE.match(entry.name)
+    } if current_dir.is_dir() else set()
 
-    for plugin in old_plugins:
+    # A plugin that stays loaded is never shut down or re-instantiated: its
+    # warm workers may be mid-render. Plugins that failed to load (no engine)
+    # are retried so fixing a manifest in place takes effect on refresh.
+    with _state_lock:
+        staying = [p for p in _plugins if p.folder_name in on_disk and p.engine is not None]
+        removed = [p for p in _plugins if p.folder_name not in on_disk]
+    staying_folders = {p.folder_name for p in staying}
+
+    for plugin in removed:
+        if plugin.engine is None:
+            continue
         try:
             plugin.engine.shutdown()
         except Exception:
             logger.debug("shutdown() raised for %s", plugin.folder_name)
 
-    load_plugins(current_dir)
+    added = discover_plugins(
+        current_dir,
+        only_folders=(on_disk - staying_folders),
+        known_engine_ids={p.engine_id: p.folder_name for p in staying},
+    ) if current_dir.is_dir() else []
 
     with _state_lock:
+        _plugins = staying + added
         new_count = len(_plugins)
 
     return {

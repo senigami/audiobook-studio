@@ -116,11 +116,20 @@ from app.tts_server.plugin_manifest import (  # noqa: E402
 )
 
 
-def discover_plugins(plugins_dir: Path) -> list[LoadedPlugin]:
+def discover_plugins(
+    plugins_dir: Path,
+    *,
+    only_folders: set[str] | None = None,
+    known_engine_ids: dict[str, str] | None = None,
+) -> list[LoadedPlugin]:
     """Scan ``tts_engines/`` and load all valid plugin engines.
 
     Args:
         plugins_dir: Absolute path to the ``tts_engines/`` directory.
+        only_folders: When given, load only these plugin folder names (used by
+            refresh so plugins that stay loaded are never re-instantiated).
+        known_engine_ids: engine_id -> folder for plugins already loaded, so a
+            new folder cannot duplicate a live engine id.
 
     Returns:
         list[LoadedPlugin]: Successfully loaded plugins plus parseable manifest
@@ -133,13 +142,15 @@ def discover_plugins(plugins_dir: Path) -> list[LoadedPlugin]:
         return []
 
     loaded: list[LoadedPlugin] = []
-    seen_engine_ids: dict[str, str] = {}
+    seen_engine_ids: dict[str, str] = dict(known_engine_ids or {})
 
     for entry in sorted(plugins_dir.iterdir()):
         if not entry.is_dir():
             continue
 
         folder_name = entry.name
+        if only_folders is not None and folder_name not in only_folders:
+            continue
         # Reject folder names that don't match the naming convention.
         if not _PLUGIN_FOLDER_RE.match(folder_name):
             logger.debug("Skipping non-plugin folder: %s", folder_name)

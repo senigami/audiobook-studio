@@ -159,3 +159,26 @@ def test_restart_during_a_stuck_retry_leaves_the_circuit_closed(process_boundary
         assert wd._process.poll() is None
     finally:
         wd.stop()
+
+
+def test_stop_racing_a_spawn_leaves_no_running_child(process_boundary, tmp_path, monkeypatch):
+    """stop() landing between Popen and the process assignment must not orphan the child."""
+    wd = _new_watchdog(tmp_path)
+    children: list[FakeProc] = []
+
+    def popen_then_stop(*_args, **_kwargs):
+        proc = FakeProc()
+        children.append(proc)
+        # Deterministic interleaving: the whole of stop() runs while this
+        # spawn is between Popen returning and the process being recorded.
+        wd.stop()
+        return proc
+
+    monkeypatch.setattr(wd_mod.subprocess, "Popen", popen_then_stop)
+
+    with pytest.raises(WatchdogError):
+        wd._spawn()
+
+    assert len(children) == 1
+    assert children[0].poll() is not None, "the child spawned during stop() must be terminated"
+    assert wd._process is None

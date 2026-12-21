@@ -20,6 +20,7 @@ from pathlib import Path
 import uvicorn
 
 from app.core.config import PLUGINS_DIR
+from app.core.constants import TTS_SERVER_GRACEFUL_SHUTDOWN_SECONDS
 
 logging.basicConfig(
     level=logging.INFO,
@@ -155,6 +156,9 @@ def main() -> None:
         port=port,
         log_level="warning",  # uvicorn's own logs go to stderr
         access_log=False,
+        # Must stay below the watchdog's terminate grace so uvicorn gives up on
+        # an in-flight request and runs engine shutdown before the SIGKILL.
+        timeout_graceful_shutdown=TTS_SERVER_GRACEFUL_SHUTDOWN_SECONDS,
     )
 
 

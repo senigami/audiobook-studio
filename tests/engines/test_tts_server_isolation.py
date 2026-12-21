@@ -182,10 +182,10 @@ class TestTTSServerIsolation:
             response = refresh_plugins()
 
             assert response["ok"] is True
-            # Good plugin remains (it's reloaded), broken one is skipped
+            # Good plugin stays loaded and untouched, broken one is skipped
             assert len(_plugins) == 1
-            assert _plugins[0].engine_id == "good"
-            old_plugin.engine.shutdown.assert_called_once()
+            assert _plugins[0] is old_plugin
+            old_plugin.engine.shutdown.assert_not_called()
 
     def test_clear_read_only_engine_setting(self, tmp_path):
         from app.tts_server.server import app
