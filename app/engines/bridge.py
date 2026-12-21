@@ -11,6 +11,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from app.engines.engine_ids import is_built_in
 from app.engines.registry import load_engine_registry
 from app.engines.bridge_remote import RemoteBridgeHandler
 
@@ -46,7 +47,7 @@ class VoiceBridge:
         from app.db.state import get_settings
         settings = get_settings()
         enabled_plugins = settings.get("enabled_plugins") or {}
-        default_enabled = registration.manifest.built_in or registration.manifest.verified
+        default_enabled = is_built_in(engine_id) or registration.manifest.verified
         return bool(enabled_plugins.get(engine_id, default_enabled))
 
     def get_synthesis_plan(self, request: dict[str, Any]) -> Any:

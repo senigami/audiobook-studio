@@ -35,6 +35,7 @@ from app.tts_server.health import (
     engine_status,
 )
 from app.engines.enablement import can_enable_engine
+from app.engines.engine_ids import is_built_in
 from app.tts_server.plugin_loader import LoadedPlugin, discover_plugins
 from app.tts_server.settings_store import (
     load_settings,
@@ -410,7 +411,7 @@ def update_engine_settings(
         can_enable, reason = can_enable_engine(
             plugin.engine_id,
             current_settings=merged,
-            built_in=bool(getattr(plugin.manifest, "built_in", False)),
+            built_in=is_built_in(plugin.engine_id),
             verified=bool(getattr(plugin, "verified", False)),
             status=engine_status(plugin, current_settings=merged),
             behavior=plugin.manifest.get("behavior"),
@@ -610,7 +611,7 @@ def delete_engine(engine_id: str) -> dict[str, Any]:
     plugin = _plugin_by_id(engine_id)
 
     # Protect built-in plugins from deletion.
-    if plugin.manifest.get("built_in"):
+    if is_built_in(plugin.engine_id):
         raise HTTPException(
             status_code=403,
             detail="Built-in plugins cannot be uninstalled.",

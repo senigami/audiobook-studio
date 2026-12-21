@@ -57,8 +57,6 @@ def _engine_id_from_plugin_dir(plugin_dir: Path) -> str:
     folder_name = plugin_dir.name
     if folder_name.startswith("tts_") and len(folder_name) > 4:
         return folder_name[4:]
-    if folder_name.startswith("pip:") and len(folder_name) > 4:
-        return folder_name[4:]
     return folder_name
 
 

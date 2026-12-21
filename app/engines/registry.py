@@ -9,6 +9,7 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
+from app.engines.engine_ids import is_built_in
 from app.engines.models import (
     EngineHealthModel,
     EngineManifestModel,
@@ -197,7 +198,7 @@ def _manifest_from_tts_server_payload(data: dict) -> EngineManifestModel:
         phase="11",
         module_path=f"tts_server.plugin.{engine_id}",
         capabilities=capabilities,
-        built_in=False,
+        built_in=is_built_in(engine_id),
         verified=bool(data.get("verified", False)),
         version=str(data.get("version", "0.0.0")),
         local=bool(data.get("local", True)),
