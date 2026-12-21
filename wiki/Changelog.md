@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 - **Plugins that need a newer Studio are refused with a clear message:** the engine card names the version it needs and the version you have. Zip uploads are checked the same way before anything is unpacked, so a bad engine id or manifest is rejected up front.
 - **Engine settings are safer:** settings save all-or-nothing, a damaged settings file is backed up before it is replaced, and files holding API keys are readable only by you.
 - **Steadier TTS Server stop and start:** stopping Studio no longer risks leaving a stray voice server running.
+- **Upgrade note:** engines installed with pip are no longer discovered. Reinstall them from the Engines page or as a folder plugin.
 - **For plugin authors:** plugins install as folders only (pip entry points are gone), and the SDK ships a fake context so handlers can be tested without Studio.
 
 ## [Changed] - 2026-12-19

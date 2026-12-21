@@ -386,7 +386,7 @@ If your plugin needs extra Python packages:
 Suggested test order:
 
 1. Start Studio
-2. Refresh plugins
+2. Refresh plugins (this loads new folders only; it does not reload a plugin whose files changed in place, so restart the TTS Server or reinstall through the Engines page to pick up edits)
 3. Confirm your engine appears in Settings > TTS Engines
 4. Verify the engine status badge and settings schema render correctly
 5. Run a preview/test synthesis

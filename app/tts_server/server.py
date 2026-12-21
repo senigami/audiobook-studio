@@ -997,7 +997,6 @@ def plan_synthesis(engine_id: str, body: SynthesizeRequest) -> dict[str, Any]:
 
 @app.post("/plugins/refresh")
 def refresh_plugins() -> dict[str, Any]:
-    global _plugins  # noqa: PLW0603
     """Re-scan the plugins directory without restarting the TTS Server.
 
     Newly added plugins are loaded with persisted verification state only.
@@ -1007,6 +1006,7 @@ def refresh_plugins() -> dict[str, Any]:
     Refused with 409 while any synthesis is running: shutting an engine down
     mid-render would kill it, so the old plugins stay loaded until it finishes.
     """
+    global _plugins  # noqa: PLW0603
     with _state_lock:
         current_dir = _plugins_dir
         busy = _active_syntheses > 0

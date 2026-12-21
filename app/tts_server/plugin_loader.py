@@ -192,6 +192,7 @@ def discover_plugins(
             engine_id,
         )
 
+    _warn_about_pip_entry_points()
     return loaded
 
 
@@ -242,6 +243,22 @@ def _invalid_manifest_plugin(
         )
 
     return None
+
+
+def _warn_about_pip_entry_points() -> None:
+    """Name any installed ``studio.tts`` entry points; they are never imported."""
+    from importlib.metadata import entry_points  # noqa: PLC0415
+
+    try:
+        eps = entry_points(group="studio.tts")
+    except Exception:
+        return
+    for ep in eps:
+        logger.warning(
+            "Ignoring pip-installed engine %r: pip entry-point plugins are not supported in "
+            "Studio 2.0. Reinstall it from the Engines page or as a folder plugin.",
+            getattr(ep, "name", ep),
+        )
 
 
 def _load_plugin(*, plugin_dir: Path, folder_name: str) -> LoadedPlugin:

@@ -431,15 +431,18 @@ class TestManifestValidation:
 # ---------------------------------------------------------------------------
 
 class TestPipDiscoveryRemoved:
-    def test_entry_point_plugins_are_not_discovered(self, tmp_path):
+    def test_entry_point_plugins_are_warned_about_and_not_loaded(self, tmp_path, caplog):
 
         plugins_dir = tmp_path / "tts_engines"
         plugins_dir.mkdir()
         ep = MagicMock()
         ep.name = "pipengine"
-        with patch("importlib.metadata.entry_points", return_value=[ep]) as eps:
+        with patch("importlib.metadata.entry_points", return_value=[ep]), \
+             caplog.at_level("WARNING"):
             assert discover_plugins(plugins_dir) == []
-        eps.assert_not_called()
+        ep.load.assert_not_called()
+        warnings = [r.message for r in caplog.records if "pipengine" in r.message]
+        assert len(warnings) == 1 and "not supported" in warnings[0]
 
 
 # ---------------------------------------------------------------------------
