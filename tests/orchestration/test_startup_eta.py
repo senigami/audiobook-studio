@@ -97,7 +97,7 @@ def test_expected_duration_filters_history_by_plugin_model(tmp_path, monkeypatch
     from app.tts_server.settings_store import save_settings
 
     plugins_dir = tmp_path / "tts_engines"
-    plugin_dir = plugins_dir / "tts_engine-a"
+    plugin_dir = plugins_dir / "tts_enginea"
     plugin_dir.mkdir(parents=True)
     save_settings(plugin_dir, {"model": "fast-model"})
 
@@ -108,13 +108,13 @@ def test_expected_duration_filters_history_by_plugin_model(tmp_path, monkeypatch
             "engine_cps": {},
             "render_history": [
                 {
-                    "engine": "engine-a",
+                    "engine": "enginea",
                     "tts_model": "slow-model",
                     "cps": 1.0,
                     "seconds_per_segment": 1.0,
                 },
                 {
-                    "engine": "engine-a",
+                    "engine": "enginea",
                     "tts_model": "fast-model",
                     "cps": 100.0,
                     "seconds_per_segment": 1.0,
@@ -123,7 +123,7 @@ def test_expected_duration_filters_history_by_plugin_model(tmp_path, monkeypatch
         },
     )
 
-    duration = StudioTask().get_expected_duration("x" * 1670, "engine-a")
+    duration = StudioTask().get_expected_duration("x" * 1670, "enginea")
 
     assert duration == 17.0
 
@@ -133,7 +133,7 @@ def test_expected_duration_uses_calibrated_overhead_and_cps(tmp_path, monkeypatc
     from app.tts_server.settings_store import save_settings
 
     plugins_dir = tmp_path / "tts_engines"
-    plugin_dir = plugins_dir / "tts_engine-d"
+    plugin_dir = plugins_dir / "tts_engined"
     plugin_dir.mkdir(parents=True)
     save_settings(plugin_dir, {"model": "custom-model"})
 
@@ -143,7 +143,7 @@ def test_expected_duration_uses_calibrated_overhead_and_cps(tmp_path, monkeypatc
         lambda: {
             "render_history": [
                 {
-                    "engine": "engine-d",
+                    "engine": "engined",
                     "tts_model": "custom-model",
                     "cps": 50.0,
                     "inter_group_overhead_seconds": 10.0,
@@ -155,7 +155,7 @@ def test_expected_duration_uses_calibrated_overhead_and_cps(tmp_path, monkeypatc
     # Chars = 1000, CPS = 50.0 -> Synthesis = 20.0s
     # group_count = 1 -> overhead is (1 - 1) * 10 = 0.0s
     # Expected duration = 20.0s
-    duration = StudioTask().get_expected_duration("x" * 1000, "engine-d")
+    duration = StudioTask().get_expected_duration("x" * 1000, "engined")
     assert duration == 20.0
 
 
@@ -199,7 +199,7 @@ def test_uncalibrated_model_suppresses_eta(tmp_path, monkeypatch):
     from app.tts_server.settings_store import save_settings
 
     plugins_dir = tmp_path / "tts_engines"
-    plugin_dir = plugins_dir / "tts_engine-c"
+    plugin_dir = plugins_dir / "tts_enginec"
     plugin_dir.mkdir(parents=True)
     save_settings(plugin_dir, {"model": "uncalibrated-model"})
 
@@ -210,7 +210,7 @@ def test_uncalibrated_model_suppresses_eta(tmp_path, monkeypatch):
         lambda: {"engine_cps": {}, "render_history": []},
     )
 
-    duration = StudioTask().get_expected_duration("x" * 1000, "engine-c")
+    duration = StudioTask().get_expected_duration("x" * 1000, "enginec")
     # New honest contract: no calibration → None, not a fabricated baseline estimate.
     assert duration is None
 
@@ -220,7 +220,7 @@ def test_eta_behavior_unchanged_by_speed_multiplier_setting(tmp_path, monkeypatc
     from app.tts_server.settings_store import save_settings
 
     plugins_dir = tmp_path / "tts_engines"
-    plugin_dir = plugins_dir / "tts_engine-speed-test"
+    plugin_dir = plugins_dir / "tts_enginespeedtest"
     plugin_dir.mkdir(parents=True)
 
     # Save settings including computer_speed_multiplier = 5.0
@@ -236,7 +236,7 @@ def test_eta_behavior_unchanged_by_speed_multiplier_setting(tmp_path, monkeypatc
     mock_history = [
         {
             "id": 1,
-            "engine": "engine-speed-test",
+            "engine": "enginespeedtest",
             "tts_model": "model-x",
             "chars": 1000,
             "segment_count": 1,
@@ -256,7 +256,7 @@ def test_eta_behavior_unchanged_by_speed_multiplier_setting(tmp_path, monkeypatc
     # Expected synthesis time = 1000 / 50.0 = 20.0s.
     # If computer_speed_multiplier was coupled, the estimate might be divided by 5.0 (resulting in 4.0s).
     # We assert it remains 20.0s, unaffected by the setting.
-    duration = StudioTask().get_expected_duration("x" * 1000, "engine-speed-test")
+    duration = StudioTask().get_expected_duration("x" * 1000, "enginespeedtest")
     assert duration == 20.0
 
 
@@ -265,7 +265,7 @@ def test_get_expected_duration_uses_real_group_count(tmp_path, monkeypatch):
     from app.tts_server.settings_store import save_settings
 
     plugins_dir = tmp_path / "tts_engines"
-    plugin_dir = plugins_dir / "tts_engine-multi-group"
+    plugin_dir = plugins_dir / "tts_enginemulti"
     plugin_dir.mkdir(parents=True)
     save_settings(plugin_dir, {"model": "model-y"})
 
@@ -275,7 +275,7 @@ def test_get_expected_duration_uses_real_group_count(tmp_path, monkeypatch):
     mock_history = [
         {
             "id": 1,
-            "engine": "engine-multi-group",
+            "engine": "enginemulti",
             "tts_model": "model-y",
             "chars": 1000,
             "segment_count": 3,
@@ -300,7 +300,7 @@ def test_get_expected_duration_uses_real_group_count(tmp_path, monkeypatch):
 
     # Using patch to mock domain chunk functions
     with patch("app.domain.chunk_groups.load_chunk_segments", return_value=mock_segments), \
-         patch("app.domain.chunk_groups.resolve_profile_engine", return_value="engine-multi-group"):
+         patch("app.domain.chunk_groups.resolve_profile_engine", return_value="enginemulti"):
 
         # Scenario A: Full chapter (no segment_ids) -> 3 groups
         # Chars = 1500, CPS = 50.0 -> Synthesis = 30.0s
@@ -308,13 +308,13 @@ def test_get_expected_duration_uses_real_group_count(tmp_path, monkeypatch):
         # Total expected = 40.0s
         task = SynthesisTask(
             task_id="task-1",
-            engine_id="engine-multi-group",
+            engine_id="enginemulti",
             script_text="x" * 1500,
             output_path="/tmp/out.wav",
             chapter_id="chap-1",
             voice_profile_id="Default"
         )
-        duration = task.get_expected_duration("x" * 1500, "engine-multi-group")
+        duration = task.get_expected_duration("x" * 1500, "enginemulti")
         assert duration == 40.0
 
         # Scenario B: Specific segment batch -> segment_ids = ["seg1", "seg3"] -> 2 groups
@@ -323,14 +323,14 @@ def test_get_expected_duration_uses_real_group_count(tmp_path, monkeypatch):
         # Total expected = 25.0s
         task_scoped = SynthesisTask(
             task_id="task-2",
-            engine_id="engine-multi-group",
+            engine_id="enginemulti",
             script_text="x" * 1000,
             output_path="/tmp/out.wav",
             chapter_id="chap-1",
             voice_profile_id="Default",
             segment_ids=["seg1", "seg3"]
         )
-        duration_scoped = task_scoped.get_expected_duration("x" * 1000, "engine-multi-group")
+        duration_scoped = task_scoped.get_expected_duration("x" * 1000, "enginemulti")
         assert duration_scoped == 25.0
 
 
@@ -339,7 +339,7 @@ def test_get_expected_duration_prefers_self_script(tmp_path, monkeypatch):
     from app.tts_server.settings_store import save_settings
 
     plugins_dir = tmp_path / "tts_engines"
-    plugin_dir = plugins_dir / "tts_engine-multi-group"
+    plugin_dir = plugins_dir / "tts_enginemulti"
     plugin_dir.mkdir(parents=True)
     save_settings(plugin_dir, {"model": "model-y"})
 
@@ -349,7 +349,7 @@ def test_get_expected_duration_prefers_self_script(tmp_path, monkeypatch):
     mock_history = [
         {
             "id": 1,
-            "engine": "engine-multi-group",
+            "engine": "enginemulti",
             "tts_model": "model-y",
             "chars": 1000,
             "segment_count": 3,
@@ -371,7 +371,7 @@ def test_get_expected_duration_prefers_self_script(tmp_path, monkeypatch):
     # Total expected = 25.0s
     task = SynthesisTask(
         task_id="task-3",
-        engine_id="engine-multi-group",
+        engine_id="enginemulti",
         script_text="x" * 1000,
         output_path="/tmp/out.wav",
         chapter_id="chap-1",
@@ -381,7 +381,7 @@ def test_get_expected_duration_prefers_self_script(tmp_path, monkeypatch):
             {"id": "g2", "text": "world"}
         ]
     )
-    duration = task.get_expected_duration("x" * 1000, "engine-multi-group")
+    duration = task.get_expected_duration("x" * 1000, "enginemulti")
     assert duration == 25.0
 
 
@@ -2602,7 +2602,7 @@ def test_structured_timing_fallback_when_absent(clean_db, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# SEGMENT_PENDING contract: announce vs engine-confirmation publish frames
+# SEGMENT_PENDING contract: announce vs engineconfirmation publish frames
 # ---------------------------------------------------------------------------
 
 def test_start_segment_announce_publishes_segment_pending(clean_db, tmp_path, monkeypatch):
