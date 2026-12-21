@@ -21,11 +21,12 @@ from pathlib import Path
 from typing import Any
 
 from studio_plugin_sdk._import_utils import ensure_plugin_package_hierarchy as _ensure_plugin_package_hierarchy
+from app.engines.engine_ids import PLUGIN_FOLDER_RE
 
 logger = logging.getLogger(__name__)
 
 # Matches tts_<name> where <name> is 2–15 lowercase alphanumeric characters.
-_PLUGIN_FOLDER_RE = re.compile(r"^tts_[a-z][a-z0-9]{1,14}$")
+_PLUGIN_FOLDER_RE = PLUGIN_FOLDER_RE
 
 # Maximum seconds allowed for a plugin's __init__ / module load.
 _IMPORT_TIMEOUT_SECONDS = 120

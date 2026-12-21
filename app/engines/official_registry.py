@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from app.engines.engine_ids import PLUGIN_FOLDER_RE
+
 logger = logging.getLogger(__name__)
 
 REGISTRY_PATH = Path(__file__).with_name("official_registry.json")
@@ -26,7 +28,7 @@ REGISTRY_VERSION = "1.0"
 # GitHub accounts whose repositories may carry the "official" label.
 OWNED_GITHUB_OWNERS = frozenset({"senigami"})
 
-_ID_RE = re.compile(r"^tts_[a-z][a-z0-9]{1,14}$")
+_ID_RE = PLUGIN_FOLDER_RE
 _COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 _VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 _REPO_PATH_RE = re.compile(r"^/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$")

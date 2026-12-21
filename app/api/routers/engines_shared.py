@@ -11,6 +11,7 @@ from typing import Optional
 from pydantic import BaseModel
 from fastapi.responses import JSONResponse
 from ...utils.pathing import contained_path
+from ...engines.engine_ids import ENGINE_ID_RE, PLUGIN_FOLDER_RE
 
 logger = logging.getLogger(__name__)
 
@@ -29,11 +30,11 @@ class ConcurrencyUpdateRequest(BaseModel):
 
 # Matches plugin folder suffixes like "tts_<name>" where <name> is 2–15
 # lowercase alphanumeric chars (same rule as _PLUGIN_FOLDER_RE in plugin_loader).
-_PLUGIN_FOLDER_RE = re.compile(r"^tts_[a-z][a-z0-9]{1,14}$")
+_PLUGIN_FOLDER_RE = PLUGIN_FOLDER_RE
 
 # Broader engine-id regex for routes that accept engine ids that may come from
 # the TTS Server registry (allows hyphens/underscores, up to 64 chars).
-_ENGINE_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
+_ENGINE_ID_RE = ENGINE_ID_RE
 
 
 def _check_engine_id(engine_id: str) -> Optional[JSONResponse]:

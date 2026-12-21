@@ -21,6 +21,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from app.engines.engine_ids import ENGINE_ID_RE, is_valid_engine_id
+
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -135,6 +137,40 @@ def _validate_sdk_version(*, manifest: dict[str, Any], folder_name: str) -> None
         )
 
 
+def _parse_studio_version(value: str) -> tuple[int, ...]:
+    """Parse ``MAJOR.MINOR[.PATCH]`` into a comparable tuple (missing parts are 0)."""
+    parts = [int(p) for p in value.strip().split(".")]
+    if not 1 <= len(parts) <= 3:
+        raise ValueError(value)
+    return tuple(parts + [0] * (3 - len(parts)))
+
+
+def _validate_min_studio(*, manifest: dict[str, Any], folder_name: str) -> None:
+    """Refuse a plugin that needs a newer Studio than the one running.
+
+    The field is optional; when present it must be a version string.
+    """
+    value = manifest.get("min_studio")
+    if value is None:
+        return
+    from app.version import STUDIO_VERSION  # noqa: PLC0415
+
+    declared = str(value).strip()
+    try:
+        needed = _parse_studio_version(declared)
+        running = _parse_studio_version(STUDIO_VERSION)
+    except ValueError as exc:
+        raise PluginLoadError(
+            f"Plugin '{folder_name}' declares min_studio={declared!r}, which is not a "
+            f"MAJOR.MINOR.PATCH version. This Studio is {STUDIO_VERSION}."
+        ) from exc
+    if needed > running:
+        raise PluginLoadError(
+            f"Plugin '{folder_name}' declares min_studio={declared!r} but this Studio is "
+            f"{STUDIO_VERSION}. Update Studio to use this plugin."
+        )
+
+
 def _validate_manifest(*, manifest: dict[str, Any], folder_name: str) -> None:
     """Validate required manifest fields.
 
@@ -161,10 +197,10 @@ def _validate_manifest(*, manifest: dict[str, Any], folder_name: str) -> None:
         )
 
     engine_id = str(manifest["engine_id"]).strip()
-    if not re.match(r"^[a-z][a-z0-9]{1,14}$", engine_id):
+    if not is_valid_engine_id(engine_id):
         raise PluginLoadError(
             f"engine_id {engine_id!r} does not match required pattern "
-            f"^[a-z][a-z0-9]{{1,14}}$ in {folder_name}"
+            f"{ENGINE_ID_RE.pattern} in {folder_name}"
         )
 
     entry_class = str(manifest["entry_class"]).strip()
@@ -213,6 +249,7 @@ def _validate_manifest(*, manifest: dict[str, Any], folder_name: str) -> None:
     # rather than silently degraded.  Strict mode (enforced since S8).
     # ---------------------------------------------------------------------------
     _validate_sdk_version(manifest=manifest, folder_name=folder_name)
+    _validate_min_studio(manifest=manifest, folder_name=folder_name)
 
     for vfield, supported in _SUPPORTED_VERSION_FIELDS.items():
         value = manifest.get(vfield)

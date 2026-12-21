@@ -20,9 +20,11 @@ import time
 from pathlib import Path
 from typing import Any
 
+from app.engines.engine_ids import ENGINE_ID_RE
+
 logger = logging.getLogger(__name__)
 
-_ENGINE_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
+_ENGINE_ID_RE = ENGINE_ID_RE
 
 
 def _contained_path(base: "Path | str", *parts: str) -> Path:
@@ -41,13 +43,13 @@ def _contained_path(base: "Path | str", *parts: str) -> Path:
 def validate_engine_id(engine_id: str) -> None:
     """Raise ValueError if *engine_id* is not a safe, well-formed identifier.
 
-    Valid engine ids match ``^[a-z][a-z0-9_-]{0,63}$``.  This blocks path
+    Valid engine ids follow ``app.engines.engine_ids.ENGINE_ID_RE``.  This blocks path
     traversal strings such as ``../x``, ``a/b``, or ``..`` before they reach
     the filesystem.
     """
     if not _ENGINE_ID_RE.match(engine_id):
         raise ValueError(
-            f"Invalid engine_id {engine_id!r}: must match ^[a-z][a-z0-9_-]{{0,63}}$"
+            f"Invalid engine_id {engine_id!r}: must match {ENGINE_ID_RE.pattern}"
         )
 
 
