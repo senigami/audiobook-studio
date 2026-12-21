@@ -16,6 +16,9 @@ import json
 import logging
 import os
 import re
+import shutil
+import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -73,6 +76,56 @@ def _runtime_file(plugin_dir: Path, filename: str) -> Path:
     return _contained_path(PLUGIN_DATA_DIR, engine_id, filename)
 
 
+_write_lock = threading.Lock()
+
+
+def _atomic_write_json(path: Path, data: dict[str, Any], *, private: bool = False) -> None:
+    """Write JSON so a reader or a crash never sees a half-written file.
+
+    The temp file sits beside the target so ``os.replace`` stays on one
+    filesystem. ``private`` restricts the file to its owner (0600) for files
+    that can hold API keys.
+    """
+    payload = json.dumps(data, indent=2, ensure_ascii=False)
+    with _write_lock:
+        fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(payload)
+                handle.flush()
+                os.fsync(handle.fileno())
+            if private:
+                os.chmod(tmp_name, 0o600)
+            os.replace(tmp_name, path)
+        except BaseException:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
+
+
+def _read_json_keeping_backup(path: Path, label: str) -> dict[str, Any]:
+    """Read a JSON object; on corruption keep a ``.bak`` copy and say so loudly."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        backup = path.with_name(path.name + ".bak")
+        try:
+            shutil.copy2(path, backup)
+        except OSError:
+            logger.exception("Could not back up corrupt %s at %s", label, path)
+        logger.error(
+            "Corrupt %s at %s (%s); a copy was kept at %s and defaults are used until it is saved again.",
+            label, path, exc, backup,
+        )
+        return {}
+    except OSError as exc:
+        logger.warning("Could not read %s at %s: %s", label, path, exc)
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def load_settings(plugin_dir: Path) -> dict[str, Any]:
     """Load persisted settings for a plugin.
 
@@ -87,13 +140,7 @@ def load_settings(plugin_dir: Path) -> dict[str, Any]:
     if not settings_path.is_file():
         return {}
 
-    try:
-        return json.loads(settings_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError) as exc:
-        logger.warning(
-            "Could not read settings.json for %s: %s", plugin_dir.name, exc
-        )
-        return {}
+    return _read_json_keeping_backup(settings_path, f"settings.json for {plugin_dir.name}")
 
 
 def save_settings(plugin_dir: Path, settings: dict[str, Any]) -> None:
@@ -108,10 +155,7 @@ def save_settings(plugin_dir: Path, settings: dict[str, Any]) -> None:
     """
     settings_path = _runtime_file(plugin_dir, "settings.json")
     settings_path.parent.mkdir(parents=True, exist_ok=True)
-    settings_path.write_text(
-        json.dumps(settings, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
+    _atomic_write_json(settings_path, settings, private=True)
     logger.debug("Saved settings to %s", settings_path)
 
 
@@ -128,10 +172,7 @@ def load_state(plugin_dir: Path) -> dict[str, Any]:
     if not state_path.is_file():
         return {}
 
-    try:
-        return json.loads(state_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return {}
+    return _read_json_keeping_backup(state_path, f"state.json for {plugin_dir.name}")
 
 
 def save_state(plugin_dir: Path, state: dict[str, Any]) -> None:
@@ -143,10 +184,7 @@ def save_state(plugin_dir: Path, state: dict[str, Any]) -> None:
     """
     state_path = _runtime_file(plugin_dir, "state.json")
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    state_path.write_text(
-        json.dumps(state, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
+    _atomic_write_json(state_path, state)
 
 
 def calculate_verification_metadata(plugin_dir: Path, manifest: dict[str, Any]) -> dict[str, str]:
