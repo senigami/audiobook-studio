@@ -27,6 +27,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from app.utils.pathing import safe_join
+from app.engines.engine_ids import is_valid_engine_id
 
 logger = logging.getLogger(__name__)
 
@@ -295,6 +296,17 @@ def sweep_orphaned_staging_dirs(plugins_dir: Path) -> None:
         logger.warning("Failed to enumerate plugins dir for staging sweep: %s", exc)
 
 
+def _validate_zip_manifest(manifest_data: Any, engine_id: str) -> None:
+    """Run the loader's manifest checks before anything is extracted."""
+    from app.tts_server.plugin_loader import PluginLoadError, _validate_manifest  # noqa: PLC0415
+
+    try:
+        _validate_manifest(manifest=manifest_data, folder_name=f"tts_{engine_id}")
+    except PluginLoadError as exc:
+        logger.warning("Plugin zip manifest validation failed: %s", exc)
+        raise HTTPException(status_code=400, detail=f"Plugin manifest failed validation: {exc}") from exc
+
+
 def import_plugin_zip(*, content: bytes, filename: str | None, plugins_dir: Path) -> dict[str, Any]:
     """Extract and install a plugin .zip directly (no staging/confirm step)."""
     import io
@@ -353,8 +365,10 @@ def import_plugin_zip(*, content: bytes, filename: str | None, plugins_dir: Path
         if not engine_id:
             raise HTTPException(status_code=400, detail="manifest.json missing engine_id")
 
-        if not re.fullmatch(r"[a-z][a-z0-9_]{1,14}", engine_id):
+        if not is_valid_engine_id(engine_id):
             raise HTTPException(status_code=400, detail="Invalid engine_id in uploaded plugin manifest.")
+
+        _validate_zip_manifest(manifest_data, engine_id)
 
         # 4. Check for conflicts
         target_folder = f"tts_{engine_id}"
@@ -462,8 +476,10 @@ def preview_plugin_zip(*, content: bytes, filename: str | None, plugins_dir: Pat
         if not engine_id:
             raise HTTPException(status_code=400, detail="manifest.json missing engine_id")
 
-        if not re.fullmatch(r"[a-z][a-z0-9_]{1,14}", engine_id):
+        if not is_valid_engine_id(engine_id):
             raise HTTPException(status_code=400, detail="Invalid engine_id in uploaded plugin manifest.")
+
+        _validate_zip_manifest(manifest_data, engine_id)
 
         target_folder = f"tts_{engine_id}"
         target_dir = plugins_dir / target_folder

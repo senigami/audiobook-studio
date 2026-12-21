@@ -60,7 +60,7 @@ def clean_state(tmp_path):
 def test_record_render_sample_storage(clean_db):
     jid = str(uuid.uuid4())
     record_render_sample(
-        engine="engine-a",
+        engine="enginea",
         tts_model="model-a",
         chars=1000,
         segment_count=10,
@@ -78,7 +78,7 @@ def test_record_render_sample_storage(clean_db):
     assert len(history) == 1
     sample = history[0]
     assert sample["job_id"] == jid
-    assert sample["engine"] == "engine-a"
+    assert sample["engine"] == "enginea"
     assert sample["speaker_profile"] == "feeling-lucky"
     assert sample["project_id"] == "p1"
     assert sample["chapter_id"] == "c1"
@@ -99,7 +99,7 @@ def test_performance_retention_policy(clean_db):
     # 1. Test 180 day hard purge
     old_time = time.time() - (181 * 86400)
     record_render_sample(
-        engine="engine-a", chars=100, segment_count=1, duration_seconds=10, cps=10, seconds_per_segment=10,
+        engine="enginea", chars=100, segment_count=1, duration_seconds=10, cps=10, seconds_per_segment=10,
         completed_at=old_time, synthesis_duration_seconds=10.0
     )
     apply_performance_retention_policy()
@@ -113,7 +113,7 @@ def test_performance_retention_policy(clean_db):
         # We must insert them with distinct but old timestamps
         # and ensure they are processed by the retention policy
         record_render_sample(
-            engine="engine-a", chars=100, segment_count=1, duration_seconds=10, cps=10, seconds_per_segment=10,
+            engine="enginea", chars=100, segment_count=1, duration_seconds=10, cps=10, seconds_per_segment=10,
             completed_at=now - (31 * 86400) - i, synthesis_duration_seconds=10.0
         )
 
@@ -126,7 +126,7 @@ def test_performance_retention_policy(clean_db):
     # 3. Keep all within 30 days even if > 100
     for i in range(50):
         record_render_sample(
-            engine="engine-a", chars=100, segment_count=1, duration_seconds=10, cps=10, seconds_per_segment=10,
+            engine="enginea", chars=100, segment_count=1, duration_seconds=10, cps=10, seconds_per_segment=10,
             completed_at=now - (1 * 86400), synthesis_duration_seconds=10.0
         )
 
@@ -171,14 +171,14 @@ def test_clear_engine_speed_baseline_wipes_samples_and_cached_cps(clean_db, clea
     from app.tts_server.settings_store import load_settings, save_settings
 
     plugins_dir = tmp_path / "tts_engines"
-    plugin_dir = plugins_dir / "tts_engine-a"
+    plugin_dir = plugins_dir / "tts_enginea"
     plugin_dir.mkdir(parents=True)
     save_settings(plugin_dir, {"enabled": True, "computer_speed_multiplier": 1.75})
     monkeypatch.setattr("app.core.config.PLUGINS_DIR", plugins_dir)
 
     now = time.time()
     record_render_sample(
-        engine="engine-a",
+        engine="enginea",
         tts_model="model-a",
         chars=1000,
         segment_count=10,
@@ -189,7 +189,7 @@ def test_clear_engine_speed_baseline_wipes_samples_and_cached_cps(clean_db, clea
         synthesis_duration_seconds=50.0,
     )
     record_render_sample(
-        engine="engine-b",
+        engine="engineb",
         tts_model="model-b",
         chars=500,
         segment_count=5,
@@ -199,27 +199,27 @@ def test_clear_engine_speed_baseline_wipes_samples_and_cached_cps(clean_db, clea
         completed_at=now - 10,
         synthesis_duration_seconds=25.0,
     )
-    update_performance_metrics(engine_cps={"engine-a": 19.5, "engine-b": 21.0})
+    update_performance_metrics(engine_cps={"enginea": 19.5, "engineb": 21.0})
 
-    clear_engine_computer_speed_baseline("engine-a")
+    clear_engine_computer_speed_baseline("enginea")
 
     settings = load_settings(plugin_dir)
     assert "computer_speed_multiplier" not in settings
     assert settings["enabled"] is True
 
     history = get_render_history(limit=200)
-    assert all(sample["engine"] != "engine-a" for sample in history)
-    assert any(sample["engine"] == "engine-b" for sample in history)
+    assert all(sample["engine"] != "enginea" for sample in history)
+    assert any(sample["engine"] == "engineb" for sample in history)
 
     metrics = get_performance_metrics()
-    assert "engine-a" not in metrics["engine_cps"]
-    assert metrics["engine_cps"]["engine-b"] == 21.0
+    assert "enginea" not in metrics["engine_cps"]
+    assert metrics["engine_cps"]["engineb"] == 21.0
 
 
 def test_mandatory_synthesis_duration_contract(clean_db):
     # Valid call should pass
     record_render_sample(
-        engine="engine-a",
+        engine="enginea",
         tts_model="model-a",
         chars=100,
         segment_count=1,
@@ -230,7 +230,7 @@ def test_mandatory_synthesis_duration_contract(clean_db):
     # Missing synthesis_duration_seconds should raise ValueError
     with pytest.raises(ValueError, match="synthesis_duration_seconds is mandatory"):
         record_render_sample(
-            engine="engine-a",
+            engine="enginea",
             tts_model="model-a",
             chars=100,
             segment_count=1,
@@ -240,7 +240,7 @@ def test_mandatory_synthesis_duration_contract(clean_db):
     # Zero synthesis_duration_seconds should raise ValueError
     with pytest.raises(ValueError, match="synthesis_duration_seconds is mandatory"):
         record_render_sample(
-            engine="engine-a",
+            engine="enginea",
             tts_model="model-a",
             chars=100,
             segment_count=1,
@@ -250,7 +250,7 @@ def test_mandatory_synthesis_duration_contract(clean_db):
     # Negative synthesis_duration_seconds should raise ValueError
     with pytest.raises(ValueError, match="synthesis_duration_seconds is mandatory"):
         record_render_sample(
-            engine="engine-a",
+            engine="enginea",
             tts_model="model-a",
             chars=100,
             segment_count=1,
@@ -482,7 +482,7 @@ def test_verify_plugin_records_performance_sample(clean_db, monkeypatch):
 def test_record_render_sample_stores_load_and_pure_render_seconds(clean_db):
     jid = str(uuid.uuid4())
     record_render_sample(
-        engine="engine-b",
+        engine="engineb",
         tts_model="model-b",
         chars=1000,
         segment_count=5,

@@ -20,6 +20,10 @@ from fastapi.testclient import TestClient
 def _make_valid_zip(extra_files: dict[str, bytes] | None = None) -> bytes:
     manifest = {
         "studio_tts_manifest": "1.0",
+        "contract_version": "1.0",
+        "sdk_version": "1.0",
+        "settings_schema_version": "1.0",
+        "event_envelope_version": "1.0",
         "engine_id": "testplugin",
         "display_name": "Test Plugin",
         "entry_class": "engine:TestEngine",
@@ -239,6 +243,10 @@ class TestForgedDeclaredSizeIsRejectedCleanly:
 
         manifest = {
             "studio_tts_manifest": "1.0",
+            "contract_version": "1.0",
+            "sdk_version": "1.0",
+            "settings_schema_version": "1.0",
+            "event_envelope_version": "1.0",
             "engine_id": "testplugin",
             "display_name": "Test Plugin",
             "entry_class": "engine:TestEngine",

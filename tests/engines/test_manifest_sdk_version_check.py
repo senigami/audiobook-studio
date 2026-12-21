@@ -84,3 +84,61 @@ def test_shipped_manifests_declare_a_loadable_sdk_version():
     for path in manifests:
         declared = json.loads(path.read_text(encoding="utf-8")).get("sdk_version")
         _validate(str(declared))
+
+
+# --- min_studio, the other version fields, and the one engine-id rule -------
+
+def _validate_with(**overrides) -> None:
+    from app.tts_server.plugin_loader import _validate_manifest
+    _validate_manifest(manifest={**_BASE_MANIFEST, **overrides}, folder_name="tts_mock")
+
+
+def test_min_studio_above_running_studio_is_refused_naming_both_versions():
+    from app.tts_server.plugin_loader import PluginLoadError
+    from app.version import STUDIO_VERSION
+
+    with pytest.raises(PluginLoadError) as exc:
+        _validate_with(min_studio="99.0.0")
+    assert "min_studio" in str(exc.value)
+    assert "99.0.0" in str(exc.value)
+    assert STUDIO_VERSION in str(exc.value)
+
+
+def test_min_studio_at_or_below_running_studio_and_absent_are_accepted():
+    from app.version import STUDIO_VERSION
+
+    _validate_with(min_studio=STUDIO_VERSION)
+    _validate_with(min_studio="1.0")
+    _validate_with()
+
+
+def test_min_studio_malformed_is_refused():
+    from app.tts_server.plugin_loader import PluginLoadError
+
+    with pytest.raises(PluginLoadError, match="min_studio"):
+        _validate_with(min_studio="soon")
+
+
+def test_studio_version_constant_matches_pyproject():
+    import tomllib
+    from pathlib import Path
+
+    from app.version import STUDIO_VERSION
+
+    data = tomllib.loads((Path(__file__).resolve().parents[2] / "pyproject.toml").read_text())
+    assert data["project"]["version"] == STUDIO_VERSION
+
+
+@pytest.mark.parametrize("field", ["settings_schema_version", "event_envelope_version", "contract_version"])
+def test_wrong_version_field_is_refused_naming_the_field(field):
+    from app.tts_server.plugin_loader import PluginLoadError
+
+    with pytest.raises(PluginLoadError, match=field):
+        _validate_with(**{field: "9.9"})
+
+
+def test_engine_id_with_underscore_is_refused():
+    from app.tts_server.plugin_loader import PluginLoadError
+
+    with pytest.raises(PluginLoadError, match="engine_id"):
+        _validate_with(engine_id="my_tts")

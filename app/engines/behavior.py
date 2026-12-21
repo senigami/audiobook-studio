@@ -13,8 +13,10 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Mapping
 
+from app.engines.engine_ids import ENGINE_ID_RE
 
-_ENGINE_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{1,63}$")
+
+_ENGINE_ID_RE = ENGINE_ID_RE
 
 # Generic text utility defaults (historically in config.py)
 DEFAULT_SENT_CHAR_LIMIT = 500

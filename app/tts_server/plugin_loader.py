@@ -21,11 +21,12 @@ from pathlib import Path
 from typing import Any
 
 from studio_plugin_sdk._import_utils import ensure_plugin_package_hierarchy as _ensure_plugin_package_hierarchy
+from app.engines.engine_ids import PLUGIN_FOLDER_RE, is_built_in
 
 logger = logging.getLogger(__name__)
 
 # Matches tts_<name> where <name> is 2–15 lowercase alphanumeric characters.
-_PLUGIN_FOLDER_RE = re.compile(r"^tts_[a-z][a-z0-9]{1,14}$")
+_PLUGIN_FOLDER_RE = PLUGIN_FOLDER_RE
 
 # Maximum seconds allowed for a plugin's __init__ / module load.
 _IMPORT_TIMEOUT_SECONDS = 120
@@ -82,7 +83,6 @@ class LoadedPlugin:
         self.load_error = load_error
         self.verified: bool = False
         self.verification_error: str | None = None
-        self.is_pip: bool = False
         self.dependencies_satisfied: bool = True
         self.missing_dependencies: list[str] = []
         self.setup_message: str | None = None
@@ -116,11 +116,20 @@ from app.tts_server.plugin_manifest import (  # noqa: E402
 )
 
 
-def discover_plugins(plugins_dir: Path) -> list[LoadedPlugin]:
+def discover_plugins(
+    plugins_dir: Path,
+    *,
+    only_folders: set[str] | None = None,
+    known_engine_ids: dict[str, str] | None = None,
+) -> list[LoadedPlugin]:
     """Scan ``tts_engines/`` and load all valid plugin engines.
 
     Args:
         plugins_dir: Absolute path to the ``tts_engines/`` directory.
+        only_folders: When given, load only these plugin folder names (used by
+            refresh so plugins that stay loaded are never re-instantiated).
+        known_engine_ids: engine_id -> folder for plugins already loaded, so a
+            new folder cannot duplicate a live engine id.
 
     Returns:
         list[LoadedPlugin]: Successfully loaded plugins plus parseable manifest
@@ -133,13 +142,15 @@ def discover_plugins(plugins_dir: Path) -> list[LoadedPlugin]:
         return []
 
     loaded: list[LoadedPlugin] = []
-    seen_engine_ids: dict[str, str] = {}
+    seen_engine_ids: dict[str, str] = dict(known_engine_ids or {})
 
     for entry in sorted(plugins_dir.iterdir()):
         if not entry.is_dir():
             continue
 
         folder_name = entry.name
+        if only_folders is not None and folder_name not in only_folders:
+            continue
         # Reject folder names that don't match the naming convention.
         if not _PLUGIN_FOLDER_RE.match(folder_name):
             logger.debug("Skipping non-plugin folder: %s", folder_name)
@@ -181,34 +192,7 @@ def discover_plugins(plugins_dir: Path) -> list[LoadedPlugin]:
             engine_id,
         )
 
-    # 2. Discover plugins from pip entry points (group "studio.tts").
-    from importlib.metadata import entry_points
-    try:
-        eps = entry_points(group="studio.tts")
-    except TypeError:
-        # Python 3.9 compatibility
-        all_eps = entry_points()
-        eps = all_eps.get("studio.tts", [])
-
-    for ep in eps:
-        engine_id = ep.name
-        # Precedence: folder-dropin wins over pip package.
-        if engine_id in seen_engine_ids:
-            logger.debug(
-                "Skipping pip plugin %r - folder plugin %s takes precedence",
-                engine_id,
-                seen_engine_ids[engine_id],
-            )
-            continue
-
-        try:
-            plugin = _load_pip_plugin(ep, plugins_dir)
-            loaded.append(plugin)
-            seen_engine_ids[engine_id] = f"pip:{ep.name}"
-            logger.info("Loaded pip plugin %r (engine_id=%r)", ep.name, engine_id)
-        except Exception as exc:
-            logger.warning("Pip plugin %s failed to load: %s", ep.name, exc)
-
+    _warn_about_pip_entry_points()
     return loaded
 
 
@@ -261,6 +245,22 @@ def _invalid_manifest_plugin(
     return None
 
 
+def _warn_about_pip_entry_points() -> None:
+    """Name any installed ``studio.tts`` entry points; they are never imported."""
+    from importlib.metadata import entry_points  # noqa: PLC0415
+
+    try:
+        eps = entry_points(group="studio.tts")
+    except Exception:
+        return
+    for ep in eps:
+        logger.warning(
+            "Ignoring pip-installed engine %r: pip entry-point plugins are not supported in "
+            "Studio 2.0. Reinstall it from the Engines page or as a folder plugin.",
+            getattr(ep, "name", ep),
+        )
+
+
 def _load_plugin(*, plugin_dir: Path, folder_name: str) -> LoadedPlugin:
     """Load and validate a single plugin folder.
 
@@ -279,6 +279,16 @@ def _load_plugin(*, plugin_dir: Path, folder_name: str) -> LoadedPlugin:
 
     # 2. Validate manifest fields.
     _validate_manifest(manifest=manifest, folder_name=folder_name)
+
+    # Built-in status belongs to Studio (engine_ids.BUILT_IN_ENGINE_IDS); a
+    # manifest cannot claim it for itself.
+    if manifest.get("built_in") and not is_built_in(str(manifest.get("engine_id"))):
+        logger.warning(
+            "Plugin %s declares built_in but %r is not a bundled engine id; treating it as not built-in.",
+            folder_name,
+            manifest.get("engine_id"),
+        )
+    manifest["built_in"] = is_built_in(str(manifest.get("engine_id")))
 
     # 2b. AST import gate (S8 — module-level only mode).
     # Enforces no module-level app.* imports in plugin/studio/ handler files.
@@ -391,138 +401,6 @@ def _lost_verification_reason(changed_keys: list[str]) -> str:
     if "requirements_hash" in changed_keys:
         return "Engine requirements changed since it was last verified. Please re-verify."
     return "Engine settings changed since it was last verified. Please re-verify."
-
-
-def _load_pip_plugin(ep: Any, plugins_dir: Path) -> LoadedPlugin:
-    """Load a plugin discovered via pip entry point.
-
-    Args:
-        ep: The entry point object from importlib.metadata.
-        plugins_dir: The global plugins directory (used for settings storage).
-
-    Returns:
-        LoadedPlugin: Successfully loaded plugin.
-    """
-    # 1. Load engine class.
-    try:
-        engine_cls = ep.load()
-    except Exception as exc:
-        raise PluginLoadError(f"Failed to load entry point {ep.name}: {exc}") from exc
-
-    # 2. Instantiate engine.
-    try:
-        engine = engine_cls()
-    except Exception as exc:
-        raise PluginLoadError(
-            f"Failed to instantiate {engine_cls.__name__} from {ep.name}: {exc}"
-        ) from exc
-
-    # 3. Get metadata.
-    # We prioritize manifest.json from the package distribution if available.
-    manifest = {}
-    if hasattr(ep, "dist") and ep.dist:
-        try:
-            manifest_str = ep.dist.read_text("manifest.json")
-            if manifest_str:
-                manifest = json.loads(manifest_str)
-        except Exception:
-            logger.debug("No manifest.json found in distribution for %s", ep.name)
-
-    # Fallback/Required fields synthesis if manifest is missing or partial.
-    if not manifest.get("studio_tts_manifest"):
-        manifest["studio_tts_manifest"] = "1.0"
-    if not manifest.get("engine_id"):
-        manifest["engine_id"] = ep.name
-    if not manifest.get("display_name"):
-        manifest["display_name"] = ep.name.title()
-    if not manifest.get("entry_class"):
-        if hasattr(ep, "module"):
-            manifest["entry_class"] = f"{ep.module}:{ep.attr}"
-        else:
-            manifest["entry_class"] = ep.value
-    if not manifest.get("capabilities"):
-        manifest["capabilities"] = ["synthesis"]
-    # Auto-inject version fields for pip plugins that predate S8.
-    for _vf, _vval in (
-        ("contract_version", "1.0"),
-        ("sdk_version", "1.0"),
-        ("settings_schema_version", "1.0"),
-        ("event_envelope_version", "1.0"),
-    ):
-        if not manifest.get(_vf):
-            manifest[_vf] = _vval
-
-    # Validate the result (same rules as folder plugins).
-    _validate_manifest(manifest=manifest, folder_name=f"pip:{ep.name}")
-
-    # For pip plugins, we use a folder in plugins_dir for settings persistence.
-    plugin_dir = plugins_dir / f"tts_{ep.name}"
-    plugin_dir.mkdir(parents=True, exist_ok=True)
-
-    # 4. Environment check — settings-aware, same as folder plugins.
-    from app.tts_server.health import call_check_env  # noqa: PLC0415
-    try:
-        ok, msg = call_check_env(engine, plugin_dir)
-    except Exception as exc:
-        raise PluginLoadError(f"check_env() raised {type(exc).__name__} (see server logs)") from exc
-
-    if not ok:
-        logger.warning("Pip plugin %s check_env() failed: %s", ep.name, msg)
-
-    # 5. Optional settings schema from distribution.
-    settings_schema = {}
-    if hasattr(ep, "dist") and ep.dist:
-        try:
-            schema_str = ep.dist.read_text("settings_schema.json")
-            if schema_str:
-                settings_schema = json.loads(schema_str)
-        except Exception:
-            pass
-
-    # 6. Dependency check (from distribution if available)
-    deps_ok = True
-    missing = []
-    if hasattr(ep, "dist") and ep.dist:
-        try:
-            content = ep.dist.read_text("requirements.txt")
-            if content:
-                # We can't use _check_dependencies directly as it takes a Path
-                import importlib.metadata  # noqa: PLC0415
-                for line in content.splitlines():
-                    line = line.strip()
-                    if not line or line.startswith(("#", "-", "http://", "https://")):
-                        continue
-                    pkg_name = re.split(r"[<>=!~;\[]", line)[0].strip()
-                    if not pkg_name:
-                        continue
-                    try:
-                        importlib.metadata.distribution(pkg_name)
-                    except importlib.metadata.PackageNotFoundError:
-                        missing.append(pkg_name)
-                deps_ok = len(missing) == 0
-        except Exception:
-            pass
-
-    setup_message = None
-    if not ok:
-        setup_message = str(msg or "Resolve engine setup before enabling this plugin.")
-    if not deps_ok:
-        dep_text = ", ".join(missing)
-        dep_message = f"Missing dependencies: {dep_text}."
-        setup_message = f"{setup_message} {dep_message}".strip() if setup_message else dep_message
-
-    plugin = LoadedPlugin(
-        folder_name=f"pip:{ep.name}",
-        plugin_dir=plugin_dir,
-        manifest=manifest,
-        engine=engine,
-        settings_schema=settings_schema,
-    )
-    plugin.is_pip = True
-    plugin.dependencies_satisfied = deps_ok
-    plugin.missing_dependencies = missing
-    plugin.setup_message = setup_message
-    return plugin
 
 
 def _import_engine_class(

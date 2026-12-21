@@ -266,8 +266,9 @@ def test_non_numeric_cap_is_refused_with_invalid_cap_and_saves_nothing(client, m
     assert set(detail) == {"code", "message", "correlation_id"}
     assert detail["code"] == "invalid_cap"
     assert detail["message"] == INVALID_CAP_MESSAGE
-    assert "abc" not in resp.text
     assert re.fullmatch(r"[0-9a-f]{12}", detail["correlation_id"])
+    # The random hex correlation id can itself contain "abc"; check the rest of the body.
+    assert "abc" not in resp.text.replace(detail["correlation_id"], "")
     assert sum(detail["correlation_id"] in r.getMessage() for r in caplog.records) == 1
     stored = get_settings()
     assert stored["tts_parallel_cap"] == 2
@@ -558,7 +559,7 @@ def test_put_concurrency_on_an_unset_install_reports_the_automatic_cap_like_get(
     monkeypatch.setattr("app.api.routers.cap_guard.sample_resources", lambda: dict(MAC))
     monkeypatch.setattr(cap_default, "_default_sampler", lambda: dict(MAC))
 
-    response = client.put("/api/engines/tts_xtts/concurrency", json={"cap": None})
+    response = client.put("/api/engines/xtts/concurrency", json={"cap": None})
 
     assert response.status_code == 200
     body = response.json()

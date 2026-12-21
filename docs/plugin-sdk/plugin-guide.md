@@ -386,7 +386,7 @@ If your plugin needs extra Python packages:
 Suggested test order:
 
 1. Start Studio
-2. Refresh plugins
+2. Refresh plugins (this loads new folders only; it does not reload a plugin whose files changed in place, so restart the TTS Server or reinstall through the Engines page to pick up edits)
 3. Confirm your engine appears in Settings > TTS Engines
 4. Verify the engine status badge and settings schema render correctly
 5. Run a preview/test synthesis
@@ -394,6 +394,25 @@ Suggested test order:
 7. Check that `check_env()` and `check_request()` report useful failures
 
 If your plugin ships a template or example, include a tiny regression test that imports the engine class and exercises `check_env()` and `settings_schema()`.
+
+### Test without Studio
+
+`studio_plugin_sdk.testing.FakeStudioPluginContext` is a stand-in for the context Studio injects into your handlers. It implements every public `StudioPluginContext` method over in-memory data and imports nothing from `app.*`, so your plugin's repo can test handlers with only the SDK installed.
+
+```python
+from studio_plugin_sdk.testing import FakeStudioPluginContext
+
+fake = FakeStudioPluginContext("myeng")
+fake.voice_settings["narrator"] = {"speed": 1.25}
+fake.speaker_wavs["narrator"] = ["/voices/narrator/a.wav"]
+
+my_handler(fake, job)
+
+assert fake.job_progress["job1"]["progress"] == 1.0
+assert fake.calls[0][0] == "generate_via_bridge"
+```
+
+Seed the dictionaries you need (`voice_settings`, `speaker_wavs`, `chapter_segments`, `settings`, `behaviors`, `cancelled_jobs`), run your code, then read back `calls`, `events`, `logs`, `job_progress` and `segments`. Calls that would render or convert audio (`generate_via_bridge`, `stitch_segments`, `wav_to_mp3`) record the call and report success.
 
 ## Security Boundary and Trust Model
 

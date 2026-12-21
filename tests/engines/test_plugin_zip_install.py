@@ -14,6 +14,10 @@ def _make_valid_zip(extra_files: dict[str, bytes] | None = None) -> bytes:
     """Build a minimal valid plugin zip in memory."""
     manifest = {
         "studio_tts_manifest": "1.0",
+        "contract_version": "1.0",
+        "sdk_version": "1.0",
+        "settings_schema_version": "1.0",
+        "event_envelope_version": "1.0",
         "engine_id": "testplugin",
         "display_name": "Test Plugin",
         "entry_class": "engine:TestEngine",
@@ -32,6 +36,10 @@ def _make_zip_with_entry(entry_name: str, data: bytes = b"evil") -> bytes:
     """Build a zip containing a single entry with a given (possibly unsafe) name."""
     manifest = {
         "studio_tts_manifest": "1.0",
+        "contract_version": "1.0",
+        "sdk_version": "1.0",
+        "settings_schema_version": "1.0",
+        "event_envelope_version": "1.0",
         "engine_id": "testplugin",
         "display_name": "Test Plugin",
         "entry_class": "engine:TestEngine",
@@ -172,3 +180,42 @@ def test_sweep_orphaned_direct_imports(tmp_path):
     assert set(tmp_path.iterdir()) == {installed, unrelated, artifact, link}
     assert (installed / "manifest.json").read_text() == "manifest"
     assert artifact.read_text() == "original"
+
+
+def _zip_with_manifest(**overrides) -> bytes:
+    manifest = {
+        "studio_tts_manifest": "1.0",
+        "contract_version": "1.0",
+        "sdk_version": "1.0",
+        "settings_schema_version": "1.0",
+        "event_envelope_version": "1.0",
+        "engine_id": "my_tts",
+        "display_name": "My",
+        "entry_class": "engine:MyEngine",
+        "capabilities": ["synthesis"],
+    }
+    manifest.update(overrides)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("manifest.json", json.dumps(manifest))
+        zf.writestr("engine.py", "x = 1\n")
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize("endpoint", ["/plugins/import", "/plugins/preview"])
+def test_zip_with_underscore_engine_id_is_refused_before_extraction(tts_client, endpoint):
+    client, plugins_dir = tts_client
+    resp = client.post(endpoint, files={"file": ("p.zip", _zip_with_manifest(), "application/zip")})
+    assert resp.status_code == 400
+    assert not (plugins_dir / "tts_my_tts").exists()
+    assert not [p for p in plugins_dir.iterdir() if p.name.startswith((".import_", ".preview_"))]
+
+
+@pytest.mark.parametrize("endpoint", ["/plugins/import", "/plugins/preview"])
+def test_zip_needing_newer_studio_is_refused_before_extraction(tts_client, endpoint):
+    client, plugins_dir = tts_client
+    data = _zip_with_manifest(engine_id="goodid", min_studio="99.0.0")
+    resp = client.post(endpoint, files={"file": ("p.zip", data, "application/zip")})
+    assert resp.status_code == 400
+    assert "min_studio" in resp.json()["detail"]
+    assert not (plugins_dir / "tts_goodid").exists()

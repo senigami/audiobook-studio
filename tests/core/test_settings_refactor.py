@@ -135,11 +135,10 @@ class TestValidateEngineId:
         from app.tts_server.settings_store import validate_engine_id
         # Should not raise
         validate_engine_id("xtts2")
-        validate_engine_id("my-engine")
-        validate_engine_id("tts_v2")
-        validate_engine_id("a")
+        validate_engine_id("mixed")
+        validate_engine_id("ab")
 
-    @pytest.mark.parametrize("bad_id", ["../x", "a/b", "..", "A", "", "/etc/passwd", "foo bar"])
+    @pytest.mark.parametrize("bad_id", ["../x", "a/b", "..", "A", "", "/etc/passwd", "foo bar", "my-engine", "tts_v2", "a"])
     def test_traversal_ids_rejected(self, bad_id):
         from app.tts_server.settings_store import validate_engine_id
         with pytest.raises(ValueError, match="Invalid engine_id"):

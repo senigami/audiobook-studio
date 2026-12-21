@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
 from app.engines.enablement import can_enable_engine
+from app.engines.engine_ids import is_built_in
 from app.tts_server.settings_store import load_settings, redact_secret_settings, _load_settings_schema
 
 logger = logging.getLogger(__name__)
@@ -189,7 +190,7 @@ def build_engine_detail(
     can_enable, enablement_message = can_enable_engine(
         plugin.engine_id,
         current_settings=current_settings,
-        built_in=bool(manifest.get("built_in", False)),
+        built_in=is_built_in(plugin.engine_id),
         verified=bool(plugin.verified),
         status=status,
         behavior=manifest.get("behavior"),
@@ -259,7 +260,7 @@ def build_engine_detail(
         "missing_dependencies": plugin.missing_dependencies,
         "dev": manifest.get("dev"),
         "logo_url": _resolve_logo_url(plugin),
-        "built_in": manifest.get("built_in", False),
+        "built_in": is_built_in(plugin.engine_id),
     }
 
 

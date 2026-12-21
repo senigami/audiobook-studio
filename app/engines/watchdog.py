@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from app.core.config import PLUGINS_DIR, BASE_DIR
+from app.core.constants import TTS_SERVER_TERMINATE_GRACE_SECONDS
 from app.engines.proc_utils import (
     clear_tts_server_runtime_marker,
     write_tts_server_runtime_marker,
@@ -348,10 +349,26 @@ class TtsServerWatchdog:
             raise WatchdogError(f"Could not spawn TTS Server: {exc}") from exc
 
         with self._lock:
-            self._process = proc
-            # Reset readiness state for the new process
-            self._ready_event.clear()
-            self._ready_port = None
+            # stop() sets the event before it reads self._process, and this
+            # check and the assignment share one lock hold. So either stop()
+            # sees this process and terminates it, or we see the event here and
+            # never leave a child running.
+            if self._stop_event.is_set():
+                stopped_early = True
+            else:
+                stopped_early = False
+                self._process = proc
+                # Reset readiness state for the new process
+                self._ready_event.clear()
+                self._ready_port = None
+
+        if stopped_early:
+            try:
+                proc.kill()
+                proc.wait()
+            except OSError:
+                pass
+            raise WatchdogError("Watchdog stopped while the TTS Server was starting.")
 
         # Drain stdout and stderr immediately to prevent deadlocks if pipes fill up during discovery
         threading.Thread(
@@ -446,7 +463,7 @@ class TtsServerWatchdog:
                 logger.debug("Sending SIGTERM to TTS Server (pid=%d)", proc.pid)
                 proc.terminate()
                 try:
-                    proc.wait(timeout=2.0)
+                    proc.wait(timeout=TTS_SERVER_TERMINATE_GRACE_SECONDS)
                 except subprocess.TimeoutExpired:
                     logger.warning("TTS Server did not exit; sending SIGKILL")
                     proc.kill()
