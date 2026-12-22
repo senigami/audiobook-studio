@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Plugins and the TTS Server
 
+- **The Engines page explains when this computer is a poor fit for XTTS:** an Intel Mac or a PC with no NVIDIA graphics card now shows a short note at the top, and says cloud engines like ElevenLabs still work.
+- **The plugin install prompt names the repo:** installing from GitHub now shows where the code comes from next to the Community or Official label.
 - **Refresh no longer interrupts a render:** Refresh plugins now loads only newly added plugins and removes deleted ones. Engines that stay installed are left running.
 - **Plugins that need a newer Studio are refused with a clear message:** the engine card names the version it needs and the version you have. Zip uploads are checked the same way before anything is unpacked, so a bad engine id or manifest is rejected up front.
 - **Engine settings are safer:** settings save all-or-nothing, a damaged settings file is backed up before it is replaced, and files holding API keys are readable only by you.

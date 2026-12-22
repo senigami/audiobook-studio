@@ -600,7 +600,9 @@ class StudioPluginContext:
     def get_plugin_data_dir(self, engine_id: str | None = None) -> str:
         """Absolute path to plugin_data/<engine_id>/ (writable runtime dir)."""
         from app.core.config import PLUGIN_DATA_DIR  # noqa: PLC0415
+        from app.tts_server.settings_store import validate_engine_id  # noqa: PLC0415
         eid = engine_id or self._engine_id
+        validate_engine_id(eid)
         path = PLUGIN_DATA_DIR / eid
         path.mkdir(parents=True, exist_ok=True)
         return str(path)

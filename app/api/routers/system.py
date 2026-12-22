@@ -19,6 +19,7 @@ from ...db import list_speakers
 from ...db.performance import get_render_stats, reset_render_stats
 from ...db.models import Job
 from ...engines.system_resources import sample_resources
+from ...engines.system_hardware import detect_hardware
 from ...utils.pathing import safe_basename, safe_join_flat
 from ..utils import read_preview
 from . import cap_guard
@@ -108,6 +109,12 @@ def get_system_resources() -> dict:
     VRAM fields are null when no NVIDIA GPU / nvidia-smi is available.
     """
     return sample_resources()
+
+
+@router.get("/system/hardware")
+def get_system_hardware() -> dict:
+    """Host hardware class plus an optional Engines-page notice code."""
+    return dict(detect_hardware())
 
 
 def _build_runtime_services(request: Request) -> list[dict[str, Any]]:

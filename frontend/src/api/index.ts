@@ -2,6 +2,14 @@ import type { Project, Chapter, ScriptViewResponse, ScriptAssignmentsUpdate } fr
 import { DEFAULT_VOICE_SENTINEL } from '@/constants/api';
 import { ParallelCapRefusedError, readCapRefusal } from '@/api/capRefusal';
 
+export interface SystemHardwareResponse {
+  system: string;
+  machine: string;
+  has_nvidia_gpu: boolean;
+  /** Backend-chosen notice code; null when the host needs no message. */
+  notice: 'intel_mac' | 'no_gpu' | null;
+}
+
 export interface SystemResourcesResponse {
   cpu_pct: number;
   ram_used_gb: number;
@@ -69,6 +77,10 @@ export const api = {
   },
   fetchSystemResources: async (): Promise<SystemResourcesResponse> => {
     const res = await fetch('/api/system/resources');
+    return parseApiResponse(res);
+  },
+  fetchSystemHardware: async (): Promise<SystemHardwareResponse> => {
+    const res = await fetch('/api/system/hardware');
     return parseApiResponse(res);
   },
   // --- Projects ---

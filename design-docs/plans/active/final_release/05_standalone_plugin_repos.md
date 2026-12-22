@@ -365,9 +365,9 @@ inter-dependencies and may run in parallel.
 > the button), and §5.3's backend surface pinned by offline E2E tests
 > (`tests/tts_server/test_install_flow_e2e.py`: staging flow, URL validation, registry
 > trust). Item 1.1 (`BUILTIN_PLUGINS` allowlist) is obsolete — superseded by the §4.4
-> rename decision. Still open: actual GitHub repo creation/extraction (Groups 2/3 X1–X6,
-> V1–V3), the §5.3 *UI* acceptance (Community badge + consent dialog walkthrough), 5.1 on
-> a clean machine, and post-v2 §5.2. Note: the on-disk folder is now `tts_engines/`
+> rename decision. Since then: X1–X6 are struck (OD-0047), V1–V3 shipped (PR #417), and the §5.3 UI
+> acceptance is covered by `frontend/tests/unit/pages/Engines/PluginTrustConsent.test.tsx`.
+> Still open: 5.1 on a clean machine and post-v2 §5.2. Note: the on-disk folder is now `tts_engines/`
 > (post-§3 rename shipped 2026-07-16), so read this doc's `plugins/` paths accordingly.
 
 ### Group 0 — Pre-requisites

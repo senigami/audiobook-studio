@@ -243,11 +243,11 @@ Each is a decision the owner can veto — flag any objections before implementat
 
 ### Phase A — Schema & validation
 
-- [ ] **A1. Confirm `design-docs/specs/voice.schema.json` is current.**
+- [x] **A1. Confirm `design-docs/specs/voice.schema.json` is current.**
   The file already reflects the full spec. Verify `"required": ["spec","spec_version","id","name","image","samples","languages","attributes"]` and the `attributes` block matches taxonomy v1.0 exactly.
   _Acceptance: `python -m jsonschema --instance design-docs/specs/voice-bundle-template/voice.json --schema design-docs/specs/voice.schema.json` exits 0._
 
-- [ ] **A2. Add schema validation to the backend voice loader.**
+- [x] **A2. Add schema validation to the backend voice loader.**
   On load of any `voice.json`, validate against `design-docs/specs/voice.schema.json`. **The loader
   must NOT hard-fail on schema errors** — the canonical schema is strict
   (`additionalProperties: false`, enum-constrained, `attributes`/`class`/`gender`/`age`
@@ -259,13 +259,13 @@ Each is a decision the owner can veto — flag any objections before implementat
   _Acceptance: loading a `voice.json` with `"class": "alien"` (invalid) logs a warning, the
   voice still loads, and `"alien"` appears as a free tag rather than a `class` value._
 
-- [ ] **A3. Add `taxonomy_version` reader.**
+- [x] **A3. Add `taxonomy_version` reader.**
   Backend stores `taxonomy_version` alongside the voice record. Unknown taxonomy versions (> 1.x) are accepted with a warning banner in Voice Lab settings.
   _Acceptance: voice with `taxonomy_version: "2.0"` loads, all attributes present in v1.0 are recognized, any new ones are surfaced as free tags._
 
 ### Phase B — Migration of existing voices
 
-- [ ] **B1. Write migration script `scripts/migrate_voices_to_v1_schema.py`.**
+- [x] **B1. Write migration script `scripts/migrate_voices_to_v1_schema.py`.**
   For each `voices/<Name>/voice.json`:
   - Add `"spec": "audiobook-studio-voice"`, `"spec_version": "1.0"`, `"taxonomy_version": "1.0"`.
   - The current files carry an integer `"version": 2` (the v1→v2 data-format marker). This is
@@ -294,24 +294,24 @@ Each is a decision the owner can veto — flag any objections before implementat
   `python -m jsonschema` is expected to FAIL on migrated files until a human tags them — that
   is by design, not a regression.)_
 
-- [ ] **B2. Add "untagged" badge to Voice Lab cards.**
+- [x] **B2. Add "untagged" badge to Voice Lab cards.**
   Voices where `attributes` is absent show a subtle "Not tagged" chip. The chip links to the tag editor.
   _Acceptance: migrated voice shows chip; fully tagged voice does not._
 
 ### Phase C — Backend endpoints
 
-- [ ] **C1. `GET /api/voices` — return full metadata including `attributes` and `tags`.**
+- [x] **C1. `GET /api/voices` — return full metadata including `attributes` and `tags`.**
   _Acceptance: response includes `attributes`, `tags`, `description`, `languages`, `image` fields for each voice._
 
-- [ ] **C2. `PATCH /api/voices/{id}/metadata` — update `description`, `image` path, `attributes`, `tags`.**
+- [x] **C2. `PATCH /api/voices/{id}/metadata` — update `description`, `image` path, `attributes`, `tags`.**
   Validate `attributes` values against the controlled vocabulary. Unknown values rejected with 422 + field-level error.
   _Acceptance: PATCH with `{"attributes": {"class": "alien"}}` returns 422; PATCH with `{"attributes": {"class": "creature"}}` returns 200 and persists._
 
-- [ ] **C3. `GET /api/voices/search?q=…&class=…&gender=…&age=…&accent=…&tone=…&timbre=…&use_case=…&tag=…` — filter by any combination of attributes and free tags.**
+- [x] **C3. `GET /api/voices/search?q=…&class=…&gender=…&age=…&accent=…&tone=…&timbre=…&use_case=…&tag=…` — filter by any combination of attributes and free tags.**
   `q` is a free-text search over `name`, `description`, and `tags[]`. Other params are exact-match filters. Multiple values for array fields are OR-within-field, AND-across-fields.
   _Acceptance: `?class=creature&tone=menacing` returns only voices that have `class=creature` AND `tone` array includes `menacing`._
 
-- [ ] **C4. `POST /api/voices/cast` — casting recommendation endpoint.**
+- [x] **C4. `POST /api/voices/cast` — casting recommendation endpoint.**
   Input: casting brief (§2.2), which declares `contract_version`. Output: ranked
   recommendation list (§2.2) echoing `contract_version`. Validate `contract_version` on
   receipt: reject an unknown major version with 422 rather than mis-parsing. Cards in
@@ -319,43 +319,43 @@ Each is a decision the owner can veto — flag any objections before implementat
   operates only on `voice.json` metadata.
   _Acceptance: brief for "elderly southern male lawman" returns Gravel Road as rank 1 when the test catalog contains the demo voice and at least one mismatched voice._
 
-- [ ] **C5. `POST /api/voices/{id}/icon` — icon upload.**
+- [x] **C5. `POST /api/voices/{id}/icon` — icon upload.**
   Accepts multipart image, enforces 1:1 aspect ratio (crop or reject), saves as `voices/<Name>/icon.png`, updates `image` field in `voice.json`.
   _Acceptance: upload a 512×512 PNG → file saved, `voice.json` updated, `GET /api/voices/{id}` returns `image: "icon.png"`._
 
-- [ ] **C6 (owner direction, 2026-06-12). Copyable icon image prompt.** Beside the icon upload, generate a copy-to-clipboard image-generation prompt from the voice's attributes + description (e.g. "Portrait icon, 1:1, soft studio lighting: an elderly female character voice — warm, measured narrator with a slight rasp…"), with a fixed style preamble so user-generated icons stay relatively uniform across the catalog. Pure frontend string templating — no API call, no image generation in Studio. Mocked conceptually in styleguide U8.
+- [x] **C6 (owner direction, 2026-06-12). Copyable icon image prompt.** Beside the icon upload, generate a copy-to-clipboard image-generation prompt from the voice's attributes + description (e.g. "Portrait icon, 1:1, soft studio lighting: an elderly female character voice — warm, measured narrator with a slight rasp…"), with a fixed style preamble so user-generated icons stay relatively uniform across the catalog. Pure frontend string templating — no API call, no image generation in Studio. Mocked conceptually in styleguide U8.
 
 ### Phase D — Frontend (AI Voice Lab)
 
 These items are the open Phase 12 items for voice tags/icons. Implement after Phase C.
 
-- [ ] **D1. Tag editor panel in Voice Lab voice detail view.**
+- [x] **D1. Tag editor panel in Voice Lab voice detail view.**
   Attribute selectors (dropdowns for one-required fields, multi-chip selects for many-optional fields). Free-tag input with autocomplete from existing tags in the catalog.
   _Acceptance: user can set `class`, `gender`, `age`, and at least one `tone` tag on a voice and save; changes persist in `voice.json` and are immediately reflected in search._
 
-- [ ] **D2. Icon upload in Voice Lab.**
+- [x] **D2. Icon upload in Voice Lab.**
   1:1 image upload with crop UI (or error if non-square). Shows placeholder avatar when absent.
   _Acceptance: upload a landscape image → user sees crop UI; accept crop → `icon.png` saved and displayed on the voice card._
 
-- [ ] **D3. Searchable tag chips in Voice Lab voice list.**
+- [x] **D3. Searchable tag chips in Voice Lab voice list.**
   Search bar filters by `name`, `description`, and `tags[]`. Attribute filter pills (class, gender, age, use_case) above or beside the voice list.
   _Acceptance: typing "cowboy" into the search bar shows only voices with that free tag or the word in description/name._
 
-- [ ] **D4. "Suggest voices for this character" action in chapter editor.**
+- [x] **D4. "Suggest voices for this character" action in chapter editor.**
   In the character assignment panel, a "Suggest voices" button calls `POST /api/voices/cast` with the character's inferred attributes and shows ranked cards with reasons. User clicks a card to confirm. No auto-assignment.
   _Acceptance: clicking "Suggest voices" for a character shows at least one ranked result with a one-line reason; confirming a selection assigns the voice to the character._
 
 ### Phase E — HF bundle alignment
 
-- [ ] **E1. Ensure `Export voice bundle` produces a `voice.json` that passes schema validation.**
+- [x] **E1. Ensure `Export voice bundle` produces a `voice.json` that passes schema validation.**
   The export generator already targets the bundle spec. Confirm it writes `spec`, `spec_version`, `taxonomy_version`, and all attribute fields correctly.
   _Acceptance: export a tagged voice → unzip → `python -m jsonschema` on the `voice.json` exits 0._
 
-- [ ] **E2. HF README generator writes `as-*` tags.**
+- [x] **E2. HF README generator writes `as-*` tags.**
   The HF card generator reads `attributes` and emits the namespaced HF tags (`as-class-human`, `as-gender-masculine`, etc.) per taxonomy §HF tag mapping.
   _Acceptance: exported README.md YAML frontmatter includes `tags: [audiobook-studio-voice, as-class-human, as-gender-masculine, …]` for a tagged voice._
 
-- [ ] **E3. Import from HF (`voice.json` import) validates and stores attributes.**
+- [x] **E3. Import from HF (`voice.json` import) validates and stores attributes.**
   Importing a bundle from HF or from a `.asvoice.zip` runs the same schema validation as local load. Attributes stored as-is.
   _Acceptance: import the demo `gravel-road` bundle → voice appears in Voice Lab with all attributes pre-populated._
 
@@ -374,16 +374,16 @@ These items are the open Phase 12 items for voice tags/icons. Implement after Ph
 
 *The owner's original ask included these categories; they were missed in the v1.0 taxonomy. This re-opens the voice schema for 2.0 and RE-BLOCKS Pinokio PK7 (demo bundle) until it lands. Additive only: v1.0 voices stay valid; new fields optional in the lenient path, with the same strict-on-edit rule as D7.*
 
-- [ ] **G1. Taxonomy v2 vocabularies** in `design-docs/specs/voice-taxonomy.json` (version bump + changelog):
+- [x] **G1. Taxonomy v2 vocabularies** in `design-docs/specs/voice-taxonomy.json` (version bump + changelog):
   - `language` — multi-value (bilingual voices), BCP-47-ish friendly names (start: english, spanish, french, german, …; extensible).
   - `accent` — single-value (british, american, australian, irish, scottish, southern-us, …).
   - `style` — **multi-value**: conversational, narration, characters, social media, educational, advertisement, entertainment.
-- [ ] **G2. Schema + validation**: `voice.schema.json` gains the three optional attribute fields (multi = arrays); `validate_and_degrade_attributes` handles them (invalid values → tags, per D7); migration untouched (fields optional).
-- [ ] **G3. API + casting**: metadata PATCH accepts them with strict 422s + valid-values payload; search/cast filtering extends to the new fields (multi-value = any-match); casting card serializes them.
-- [ ] **G4. UI**: Edit Metadata modal gains the three fields (style/language as multi-select chips); catalog cards render category-tinted pills in fixed order (class · gender · age · extended · tags) with the +N tap-to-expand overflow — visual spec mocked + approved in styleguide U8 (2026-06-12). Pill tints: class/gender/age distinct hues; extended shares one hue; free tags neutral ghost.
+- [x] **G2. Schema + validation**: `voice.schema.json` gains the three optional attribute fields (multi = arrays); `validate_and_degrade_attributes` handles them (invalid values → tags, per D7); migration untouched (fields optional).
+- [x] **G3. API + casting**: metadata PATCH accepts them with strict 422s + valid-values payload; search/cast filtering extends to the new fields (multi-value = any-match); casting card serializes them.
+- [x] **G4. UI**: Edit Metadata modal gains the three fields (style/language as multi-select chips); catalog cards render category-tinted pills in fixed order (class · gender · age · extended · tags) with the +N tap-to-expand overflow — visual spec mocked + approved in styleguide U8 (2026-06-12). Pill tints: class/gender/age distinct hues; extended shares one hue; free tags neutral ghost.
   - Pill color decision (owner, 2026-06-12): Apple-style muted tinted fills + same-hue text/low-alpha border — NOT colored outlines on neutral fill; no leading icons.
-- [ ] **G5. HF bundles**: README generator emits `as-language-*`, `as-accent-*`, `as-style-*` tags; export gate accepts v2 fields.
-- [ ] **G6. Docs**: taxonomy table in `docs/user-guide/voice-tags-icons.md` + wiki updated; spec changelog rows.
+- [x] **G5. HF bundles**: README generator emits `as-language-*`, `as-accent-*`, `as-style-*` tags; export gate accepts v2 fields.
+- [x] **G6. Docs**: taxonomy table in `docs/user-guide/voice-tags-icons.md` + wiki updated; spec changelog rows.
 
 ---
 

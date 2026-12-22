@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { EnginesPanel } from '@/pages/Engines/components/EnginesPanel';
+import { HardwareNotice } from '@/pages/Engines/components/HardwareNotice';
 import { ServerDiagnostics } from '@/pages/Engines/components/ServerDiagnostics';
 import { VoiceModulesPanel } from '@/pages/Engines/components/VoiceModulesPanel';
 import { api } from '@/api';
@@ -91,6 +92,7 @@ export const EnginesPage: React.FC<EnginesPageProps> = ({ startupReady = true, o
 
       {activeTab === 'engines' && (
         <>
+          <HardwareNotice />
           <ServerDiagnostics onRefresh={handleRefreshAll} />
           <EnginesPanel
             startupReady={startupReady}

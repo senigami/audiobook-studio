@@ -236,3 +236,35 @@ def test_export_voice_bundle_fails_when_no_engine(clean_db, voices_root):
         with pytest.raises(VoiceBundleError) as exc_info:
             export_voice_bundle(voices_root, "NoEngineVoice")
         assert "no tts engine configured" in str(exc_info.value).lower()
+
+
+def test_tag_export_import_round_trip_preserves_attributes(clean_db, voices_root, client):
+    """Tag a voice through the API, export the bundle, import it, compare the tags."""
+    voices_root.mkdir()
+    _write_voice_root(voices_root)
+    attributes = {
+        "class": "human",
+        "gender": "feminine",
+        "age": "adult",
+        "tone": ["warm"],
+        "accent": "us-general",
+    }
+    tagged = client.patch("/api/voices/dracula/metadata", json={"attributes": attributes, "tags": ["gothic"]})
+    assert tagged.status_code == 200, tagged.text
+
+    export_response = client.get("/api/voices/Dracula/bundle/download")
+    assert export_response.status_code == 200
+    imported = client.post(
+        "/api/voices/bundle/import",
+        files={"file": ("dracula.voice.zip", io.BytesIO(export_response.content), "application/zip")},
+    )
+    assert imported.status_code == 200, imported.text
+    copy_name = imported.json()["voice_name"]
+    assert copy_name != "Dracula"
+
+    original = json.loads((voices_root / "Dracula" / "voice.json").read_text())
+    copy = json.loads((voices_root / copy_name / "voice.json").read_text())
+    assert copy["attributes"] == original["attributes"]
+    for key, value in attributes.items():
+        assert copy["attributes"][key] == value
+    assert copy["tags"] == original["tags"] == ["gothic"]

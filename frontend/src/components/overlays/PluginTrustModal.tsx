@@ -10,6 +10,8 @@ export interface PluginPreviewInfo {
   requirements: string[];
   /** GitHub installs only: true for a registry engine at its pin, false for any other repo. */
   official?: boolean;
+  /** GitHub installs only: the repo URL the code comes from, shown in the consent dialog. */
+  source_url?: string | null;
 }
 
 interface PluginTrustModalProps {
@@ -177,6 +179,12 @@ export const PluginTrustModal: React.FC<PluginTrustModalProps> = ({
                 <span style={{ fontSize: '0.75rem', fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Engine</span>
                 <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)' }}>{preview.display_name}</span>
               </div>
+              {preview.source_url && (
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline' }} data-testid="plugin-trust-repo">
+                  <span style={{ fontSize: '0.75rem', fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Source</span>
+                  <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: '0.82rem', color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{preview.source_url}</span>
+                </div>
+              )}
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline' }}>
                 <span style={{ fontSize: '0.75rem', fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>ID</span>
                 <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{preview.engine_id}</span>
