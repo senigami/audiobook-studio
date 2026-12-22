@@ -289,6 +289,20 @@ def test_peaks_route_concurrent_requests_compute_at_most_once(clean_db, client, 
     monkeypatch.setattr(audio_ops_module, "compute_peaks_sidecar", fake_compute)
 
     lock = chapters_assets_module._get_peaks_lock(str(wav_resolved))
+    reached_lock = threading.Event()
+
+    class _SignalingLock:
+        """Delegates to the real per-path lock and signals the moment a request contends on it."""
+
+        def __enter__(self):
+            reached_lock.set()
+            return lock.__enter__()
+
+        def __exit__(self, *exc):
+            return lock.__exit__(*exc)
+
+    monkeypatch.setattr(chapters_assets_module, "_get_peaks_lock", lambda key: _SignalingLock())
+
     lock.acquire()
     result_holder = {}
     try:
@@ -300,10 +314,9 @@ def test_peaks_route_concurrent_requests_compute_at_most_once(clean_db, client, 
 
         t = threading.Thread(target=worker)
         t.start()
-        t.join(timeout=0.2)
+        # The request has reached the lock; it cannot finish while the lock is held.
+        assert reached_lock.wait(timeout=5)
 
-        # Still genuinely blocked on the held lock — proves serialization,
-        # not just a slow request.
         assert t.is_alive()
         assert call_count["n"] == 0
     finally:

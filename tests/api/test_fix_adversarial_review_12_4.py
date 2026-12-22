@@ -208,6 +208,7 @@ class TestFix2RingMeanInsideLock:
         # --- Synchronization scaffolding -----------------------------------
         read_started = threading.Event()
         racer_done = threading.Event()
+        racer_resolved = threading.Event()
         triggered = {"done": False}
         observed_sample_count: list[int] = []
         original_weighted_mean = EtaSampleRing.weighted_mean
@@ -219,17 +220,34 @@ class TestFix2RingMeanInsideLock:
             if not triggered["done"]:
                 triggered["done"] = True
                 read_started.set()
-                # Bounded wait — R4: synchronization primitive, not a sleep.
-                # If the lock genuinely blocks the racer out (fixed code),
-                # this times out and the racer's push never lands in time.
-                racer_done.wait(timeout=1.0)
+                # Wait until the racer's fate is known without any sleep: it is
+                # either queued behind the service lock held by this read
+                # (fixed code) or ran to completion in the gap (reverted code).
+                racer_resolved.wait(timeout=30)  # hang guard only
             observed_sample_count.append(len(self_ring._samples))
             return original_weighted_mean(self_ring)
 
         monkeypatch.setattr(EtaSampleRing, "weighted_mean", patched_weighted_mean)
 
+        real_lock = svc._lock
+
+        class _ObservedLock:
+            """Reports when a thread has to queue behind the held service lock."""
+
+            def __enter__(self):
+                if not real_lock.acquire(blocking=False):
+                    if read_started.is_set():
+                        racer_resolved.set()
+                    real_lock.acquire()
+                return self
+
+            def __exit__(self, *exc):
+                real_lock.release()
+
+        monkeypatch.setattr(svc, "_lock", _ObservedLock())
+
         def racer():
-            read_started.wait(timeout=1.0)
+            read_started.wait(timeout=30)  # hang guard only
             # A concurrent producer for the SAME job — e.g. a second
             # broadcast_job_updated call racing the first. Deliberately an
             # extreme velocity so contamination would be unmistakable.
@@ -242,6 +260,7 @@ class TestFix2RingMeanInsideLock:
                 "updated_at": 1001.5,
             }, sample=True)
             racer_done.set()
+            racer_resolved.set()
 
         thread = threading.Thread(target=racer)
         thread.start()

@@ -192,20 +192,40 @@ def test_a_plugin_on_disk_but_missing_from_the_server_registry_is_still_checked(
 def test_concurrent_safe_saves_cannot_combine_into_an_unsafe_cap(client, machine, monkeypatch):
     import threading
 
+    from app.api.routers import cap_guard
     from app.orchestration.scheduler.cap_settings import get_engine_caps, resolve_effective_cap
 
     sample = {**MAC, "ram_available_gb": 16000 / 1024}  # XTTS safe maximum is 2, hard maximum is 4
     update_settings({"tts_parallel_cap": 2, "tts_engine_caps": {"xtts": 1}})
-    barrier = threading.Barrier(2)
+    # The first writer pauses inside its safety check until the second writer is provably
+    # contending: either it queued on the cap lock (serialized) or it reached its own check
+    # (nothing serialized them). No wall-clock wait in the passing case.
+    both_in_flight = threading.Event()
+    real_lock = cap_guard.cap_write_lock
+    state = {"entered": 0, "checkers": set()}
+    first_check_done = []
+
+    class _CountingLock:
+        def __enter__(self):
+            state["entered"] += 1
+            if state["entered"] >= 2:
+                both_in_flight.set()
+            return real_lock.__enter__()
+
+        def __exit__(self, *exc):
+            return real_lock.__exit__(*exc)
 
     def sampler():
-        try:
-            barrier.wait(timeout=1.5)  # both checks in flight before either writes, if nothing serializes them
-        except threading.BrokenBarrierError:
-            pass
+        state["checkers"].add(threading.get_ident())
+        if len(state["checkers"]) >= 2:
+            both_in_flight.set()
+        if not first_check_done:
+            first_check_done.append(True)
+            both_in_flight.wait(timeout=30)  # hang guard only
         return dict(sample)
 
-    monkeypatch.setattr("app.api.routers.cap_guard.sample_resources", sampler)
+    monkeypatch.setattr(cap_guard, "cap_write_lock", _CountingLock())
+    monkeypatch.setattr(cap_guard, "sample_resources", sampler)
     results = {}
     threads = [
         threading.Thread(target=lambda: results.update(a=client.post("/api/settings", json={"tts_parallel_cap": 8}))),
