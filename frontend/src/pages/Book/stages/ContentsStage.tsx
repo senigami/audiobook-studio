@@ -223,6 +223,7 @@ export function ContentsStage() {
         onClose={() => setShowAddChapterModal(false)}
         onSubmit={(title, text, file) => void handleCreateChapter(title, text, file)}
         onStartBlank={(title) => void handleStartBlank(title)}
+        onImportFiles={async (files) => { await handleImportFiles(files); setShowAddChapterModal(false); }}
         submitting={actions.submitting}
       />
     </section>

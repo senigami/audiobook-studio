@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-22
+
+### Chapters
+
+- **Drop files onto Add Chapter:** the Add Chapter sheet on a book's Contents page now has a drop zone. Drop several .txt files at once (or use "or browse"), see each one listed with a Ready, Reading or Not supported label, and add them all as chapters with one button. Files of the wrong type are skipped, not blocking.
+
 ## [Changed] - 2026-12-21
 
 ### Accessibility
