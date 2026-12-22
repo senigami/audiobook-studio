@@ -189,7 +189,7 @@ function LibraryRow({ entry, onSelect }: { entry: RankedArchetype; onSelect: (a:
                             <span
                                 style={{
                                     flexShrink: 0,
-                                    fontSize: '0.65rem',
+                                    fontSize: '0.6875rem',
                                     fontWeight: 600,
                                     padding: '2px 8px',
                                     borderRadius: '999px',

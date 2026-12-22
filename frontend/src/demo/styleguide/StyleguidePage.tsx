@@ -364,7 +364,7 @@ const BrandSection: React.FC = () => (
             alt="Audiobook Studio logo"
             style={{ width: 48, height: 48, objectFit: 'contain' }}
           />
-          <code style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>logo.png</code>
+          <code style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>logo.png</code>
         </div>
         <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', lineHeight: 1.55, maxWidth: 480 }}>
           Served from <code>frontend/public/logo.png</code> via <code>{'${import.meta.env.BASE_URL}logo.png'}</code>.
@@ -439,7 +439,7 @@ const BrandSection: React.FC = () => (
                 Audiobook Studio
               </span>
             </div>
-            <code style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{sz}px</code>
+            <code style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>{sz}px</code>
           </div>
         ))}
       </div>
@@ -761,11 +761,11 @@ const SpacingSection: React.FC<SpacingSectionProps> = () => {
                     }}
                   />
                 </div>
-                <code style={{ fontSize: '0.6rem', color: 'var(--action-primary)', fontFamily: 'monospace', textAlign: 'center', marginBottom: 3 }}>
+                <code style={{ fontSize: '0.6875rem', color: 'var(--action-primary)', fontFamily: 'monospace', textAlign: 'center', marginBottom: 3 }}>
                   {token.replace('--space-', '')}
                 </code>
                 <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 2 }}>{px}</span>
-                <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.35 }}>{label}</span>
+                <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.35 }}>{label}</span>
               </div>
             );
           })}
@@ -1653,7 +1653,7 @@ const IconographySection: React.FC = () => (
             }}
           >
             <Icon size={22} aria-hidden="true" />
-            <code style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textAlign: 'center' }}>{name}</code>
+            <code style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', textAlign: 'center' }}>{name}</code>
           </div>
         ))}
       </div>

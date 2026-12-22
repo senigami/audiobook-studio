@@ -62,6 +62,12 @@ describe('VoicesTabHeader', () => {
     // Tab pills — R5-T4
     // ---------------------------------------------------------------------------
 
+    it('puts the tab pills inside a labelled tablist', () => {
+        render(<VoicesTabHeader {...baseProps} />);
+        const tablist = screen.getByRole('tablist', { name: 'Voice library' });
+        expect(within(tablist).getAllByRole('tab')).toHaveLength(2);
+    });
+
     it('clicking Discover tab calls onTabChange with "discover"', () => {
         const onTabChange = vi.fn();
         render(<VoicesTabHeader {...baseProps} onTabChange={onTabChange} />);

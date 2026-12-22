@@ -264,7 +264,7 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
               {char.chapter_id && (
                 <>
                   <span title="Chapter-scoped temporary character" style={{
-                    fontSize: '0.65rem',
+                    fontSize: '0.6875rem',
                     fontWeight: 600,
                     padding: '1px 6px',
                     borderRadius: 999,

@@ -79,7 +79,7 @@ export const OfficialRegistryPanel: React.FC<OfficialRegistryPanelProps> = ({ on
         </h2>
         <span
           style={{
-            fontSize: '0.6rem',
+            fontSize: '0.6875rem',
             fontWeight: 700,
             padding: '2px var(--space-2)',
             borderRadius: 'var(--radius-round)',
@@ -121,7 +121,7 @@ export const OfficialRegistryPanel: React.FC<OfficialRegistryPanelProps> = ({ on
                   <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', marginBottom: 'var(--space-1)' }}>
                     <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800 }}>{plugin.name}</h3>
                     {plugin.trust_level === 'official' && (
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', fontSize: '0.65rem', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: 'var(--accent-tint-bg)', color: 'var(--accent-text)', border: '1px solid var(--accent-tint-border)', textTransform: 'uppercase' }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', fontSize: '0.6875rem', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: 'var(--accent-tint-bg)', color: 'var(--accent-text)', border: '1px solid var(--accent-tint-border)', textTransform: 'uppercase' }}>
                         <Shield size={10} /> Official
                       </span>
                     )}

@@ -1,10 +1,8 @@
 /**
  * Stage-5 gate coverage for the backlog-batch-mobile-mode-and-cleanup plan
  * (task 016) — Playwright snapshot + axe scans for 3 pages this plan actually
- * touched, at light+dark theme. Mirrors the setup/teardown and `test.fixme`
- * non-blocking convention already established in `tests/e2e/a11y/axe.spec.ts`
- * (see that file's header for the resolved 2026-07-09 CI-now, non-blocking
- * rollout decision this task reuses rather than re-deciding).
+ * touched, at light+dark theme. Mirrors the setup/teardown of
+ * `tests/e2e/a11y/axe.spec.ts`; both are blocking in CI since #321.
  *
  * Pages chosen (most representative of this plan's actual edits):
  *   - ChapterEditor mobile Booth mode (tasks 006-008: MobileModeSwitcher,
@@ -23,26 +21,8 @@
  * Both a Playwright snapshot (`toHaveScreenshot`, 2% diff tolerance per doc
  * 07 §4.1's own snapshot precedent) and an axe scan (serious/critical +
  * color-contrast, per doc 07 §4.2 / the a11y-axe CI job) run per page/theme.
- * As with axe.spec.ts, any known pre-existing violation is logged and the
- * test marked `.fixme` so CI stays green while findings are documented —
- * finding it IS the deliverable, fixing it is a follow-up (do not fix
- * unrelated pre-existing violations here per this task's explicit scope).
  *
- * Known violations (recorded 2026-07-14, run locally with `.fixme` removed):
- *   voices page (empty state), LIGHT and DARK — same pre-existing findings
- *   already documented in axe.spec.ts's header:
- *     - aria-required-parent (critical) — `.voices-tab-pill[role="tab"]`
- *       missing a `tablist` parent role
- *     - color-contrast (serious) — header "Studio" wordmark (#2b6eff on
- *       #f0f3f9, ratio 3.95 vs required 4.5:1)
- *   queue drawer, LIGHT and DARK — shares axe.spec.ts's already-documented
- *   home-page finding (the drawer overlays the home shell):
- *     - color-contrast (serious) — `.top-bar` "Studio" wordmark, same
- *       #2b6eff-on-surface contrast issue as the home page target
- *   chapter workspace mobile Booth mode — no serious/critical violations on
- *   first local run. If a future re-run surfaces a new violation, add a
- *   `test.fixme` for that specific case and record it here rather than
- *   fixing it silently.
+ * Known violations: none (emptied 2026-12-21, #321); every scan is a plain `test`.
  *
  * Re-run command (from repo root, requires a built frontend):
  *   npm -C frontend run build && npx playwright test tests/e2e/a11y/mobile_mode_gate.spec.ts --project=chromium
@@ -256,23 +236,8 @@ for (const theme of THEMES) {
     });
 
     for (const target of SCAN_TARGETS) {
-      // Axe scan — a known pre-existing violation gets `.fixme` per the
-      // established axe.spec.ts convention (finding it IS the deliverable;
-      // fixing unrelated pre-existing violations is explicitly out of scope
-      // for this task). "voices page (empty state)" shares axe.spec.ts's
-      // already-documented `aria-required-parent` (critical, tab-pill
-      // missing a tablist parent) + `color-contrast` (serious, header
-      // "Studio" wordmark) findings — same page, same pre-existing issues,
-      // not introduced by this plan.
-      // "queue drawer" renders as an overlay atop the home shell, which
-      // shares axe.spec.ts's already-documented home-page `color-contrast`
-      // (serious) finding on the `.top-bar` "Studio" wordmark — same
-      // pre-existing issue, not introduced by this plan.
-      const hasKnownViolation =
-        target.name === 'voices page (empty state)' || target.name === 'queue drawer';
-      const axeTest = hasKnownViolation ? test.fixme : test;
-
-      axeTest(`${target.name} axe scan [${theme}]`, async ({ page }) => {
+      // Axe scan: blocking, no known violations.
+      test(`${target.name} axe scan [${theme}]`, async ({ page }) => {
         if (target.viewport) {
           await page.setViewportSize(target.viewport);
         }

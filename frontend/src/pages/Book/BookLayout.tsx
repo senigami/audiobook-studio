@@ -253,9 +253,15 @@ export function BookLayout({
         )}
 
         {isChapterWorkspace ? (
-          <ChapterWorkspace bookId={bookId} chapterId={chapterId!} />
+          <>
+            <h1 className="sr-only">Chapter editor</h1>
+            <ChapterWorkspace bookId={bookId} chapterId={chapterId!} />
+          </>
         ) : (
-          <StageContent stage={stage as BookStage} />
+          <>
+            <h1 className="sr-only">{BOOK_STAGE_LABELS[stage as BookStage]}</h1>
+            <StageContent stage={stage as BookStage} />
+          </>
         )}
       </section>
     </BookDataProvider>

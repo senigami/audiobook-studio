@@ -3,12 +3,9 @@
  *
  * Owner decision 2026-06-11 (doc 07 §4.2): run axe now; visual snapshots later.
  * Owner decision 2026-07-09 (design-docs/plans/active/final_release/08_release_sequence.md
- * Stage 5): the "when does axe run" rollout question is resolved as CI-now,
- * non-blocking — this file already runs in `.github/workflows/ci.yml`'s `a11y-axe`
- * job on every PR/main push (`|| true` keeps it from failing the build; findings are
- * documented via `test.fixme`, not enforced yet). Manual/release-validation runs
- * remain useful for reviewing the fuller report locally, but CI is the source of
- * "did this regress" signal going forward.
+ * Stage 5) set CI to non-blocking while violations were triaged. Release J (#321) fixed
+ * them: the known-violations list is empty, no `test.fixme` remains, and the `a11y-axe`
+ * job in `.github/workflows/ci.yml` is blocking. A new violation fails the build.
  *
  * Scope: color-contrast + all "serious" and "critical" severity violations.
  * Themes tested: light and dark (set via localStorage key `studio-theme` before navigation
@@ -23,23 +20,7 @@
  * Book Contents / Director's-console-specific chrome is exercised via the same
  * Chapter Workspace route (BookLayout) that page also lands on.
  *
- * If axe finds violations the tests are marked `.fixme` so CI stays green while the
- * violations are documented — finding them IS the deliverable; fixing is a follow-up.
- *
- * Known violations (recorded 2026-07-09, run locally with `.fixme` temporarily removed —
- * update this list when re-run):
- *
- *   LIGHT and DARK themes (identical violation ids in both — only node counts vary slightly)
- *   -------------------------------------------------------------------------------------
- *   home page:
- *     - color-contrast (serious) — 1-2 node(s)
- *   voices page (empty state):
- *     - aria-required-parent (critical) — 2 node(s)
- *     - color-contrast (serious) — 1 node
- *   chapter workspace:
- *     - color-contrast (serious) — 1-4 node(s)
- *     - select-name (critical) — 3 node(s) — `.span-control-select` in ScriptView has no
- *       accessible name (frontend/src/pages/ChapterEditor/components/ScriptView.tsx)
+ * Known violations: none (emptied 2026-12-21, #321).
  *
  * Re-run command (from repo root, requires a built frontend + a browser — see "Local/CI run"
  * below for exact steps):
@@ -203,7 +184,7 @@ const SCAN_TARGETS: ScanTarget[] = [
     goto: async (page) => {
       const { chapterId } = await setupChapterWorkspacePage(page);
       await page.goto(`/chapter/${chapterId}`);
-      await page.locator('[data-testid="script-span-s1"]').waitFor({ state: 'visible', timeout: 15000 });
+      await page.locator('[data-testid="directors-console"]').waitFor({ state: 'visible', timeout: 15000 });
     },
   },
 ];
@@ -219,9 +200,7 @@ for (const theme of THEMES) {
     });
 
     for (const target of SCAN_TARGETS) {
-      // Mark fixme so CI stays green while violations are being triaged.
-      // Remove the fixme once all serious/critical violations below are resolved.
-      test.fixme(
+      test(
         `${target.name} has no serious/critical axe violations [${theme}]`,
         async ({ page }) => {
           await target.goto(page);

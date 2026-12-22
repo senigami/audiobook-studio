@@ -38,7 +38,7 @@ const TONE_TOKENS: Record<EngineBadgeTone, { bg: string; color: string; border: 
 };
 
 const SM_SIZE_STYLE: React.CSSProperties = {
-    fontSize: '0.6rem',
+    fontSize: '0.6875rem',
     padding: '1px 6px',
     borderRadius: 'var(--radius-round)',
     fontWeight: 700,

@@ -319,14 +319,14 @@ const TierHeader: React.FC<{
       cursor: collapsible ? 'pointer' : 'default', userSelect: 'none', flexShrink: 0,
     }}
   >
-    <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.07em', textTransform: 'uppercase', color: 'var(--text-muted)', flex: 1 }}>{label}</span>
+    <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.07em', textTransform: 'uppercase', color: 'var(--text-muted)', flex: 1 }}>{label}</span>
     {warn != null && warn > 0 && (
       <span title={`${warn} voice collision${warn > 1 ? 's' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 2, color: 'var(--action-danger, #c0392b)' }}>
         <AlertTriangle size={10} strokeWidth={2} aria-hidden="true" />
-        <span style={{ fontSize: 10, fontWeight: 700 }}>{warn}</span>
+        <span style={{ fontSize: 11, fontWeight: 700 }}>{warn}</span>
       </span>
     )}
-    <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{count}</span>
+    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{count}</span>
     {collapsible && (open
       ? <ChevronUp size={10} aria-hidden="true" style={{ color: 'var(--text-muted)' }} />
       : <ChevronDown size={10} aria-hidden="true" style={{ color: 'var(--text-muted)' }} />)}
@@ -374,7 +374,7 @@ const NarratorRow: React.FC<{
         }} />
         <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
           <span style={{ fontSize: 12, fontWeight: selected ? 700 : 500, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Narrator</span>
-          <span style={{ fontSize: 10, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayName}</span>
+          <span style={{ fontSize: 11, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayName}</span>
         </span>
         {selected
           ? <ChevronUp size={12} aria-hidden="true" style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
@@ -444,7 +444,7 @@ const CastRow: React.FC<{
       <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
         <span style={{ fontSize: 12, fontWeight: selected ? 700 : 500, color: selected ? member.text : 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{member.name}</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
-          <span style={{ fontSize: 10, color: conflictWith ? 'var(--action-danger, #c0392b)' : 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{member.voiceName}</span>
+          <span style={{ fontSize: 11, color: conflictWith ? 'var(--action-danger, #c0392b)' : 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{member.voiceName}</span>
           {conflictWith && (
             <AlertTriangle
               size={11}
@@ -457,7 +457,7 @@ const CastRow: React.FC<{
       </span>
       {segCount != null && segCount > 0 && (
         <span title={`${segCount} line(s) assigned`} style={{
-          fontSize: 10, fontWeight: 600, flexShrink: 0,
+          fontSize: 11, fontWeight: 600, flexShrink: 0,
           color: selected ? member.text : 'var(--text-muted)',
           background: selected ? 'transparent' : 'var(--surface-alt)',
           borderRadius: 10, padding: '1px 6px',
@@ -538,7 +538,7 @@ const RENDERABLE_IDS = INITIAL_BLOCKS.filter(b => b.renderable).map(b => b.id);
 
 const KbdKey: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <span style={{
-    marginLeft: 'auto', fontSize: 10, fontFamily: 'monospace',
+    marginLeft: 'auto', fontSize: 11, fontFamily: 'monospace',
     background: 'var(--bg)', border: '1px solid var(--border)',
     borderRadius: 3, padding: '1px 4px', fontWeight: 700, lineHeight: 1.4,
     color: 'var(--text-muted)', flexShrink: 0,
@@ -591,7 +591,7 @@ const CueEditor: React.FC<CueEditorProps> = ({ rate, pitch, prompt, desc, onRate
 
       {/* Rate */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-        <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em', width: 38, flexShrink: 0 }}>Rate</span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em', width: 38, flexShrink: 0 }}>Rate</span>
         <div style={{ display: 'flex', gap: 2, flex: 1 }}>
           {RATE_OPTIONS.map(r => <button key={r} onClick={() => onRate(r)} style={sbStyle(rate === r)}>{r}</button>)}
         </div>
@@ -599,7 +599,7 @@ const CueEditor: React.FC<CueEditorProps> = ({ rate, pitch, prompt, desc, onRate
 
       {/* Pitch */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-        <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em', width: 38, flexShrink: 0 }}>Pitch</span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em', width: 38, flexShrink: 0 }}>Pitch</span>
         <div style={{ display: 'flex', gap: 2, flex: 1 }}>
           {PITCH_OPTIONS.map(p => <button key={p} onClick={() => onPitch(p)} style={sbStyle(pitch === p)}>{p}</button>)}
         </div>
@@ -610,7 +610,7 @@ const CueEditor: React.FC<CueEditorProps> = ({ rate, pitch, prompt, desc, onRate
 
       {/* Style prompt */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <label style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Style prompt</label>
+        <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Style prompt</label>
         <input
           value={prompt}
           onChange={e => onPrompt(e.target.value)}
@@ -625,7 +625,7 @@ const CueEditor: React.FC<CueEditorProps> = ({ rate, pitch, prompt, desc, onRate
 
       {/* Description */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <label style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Note</label>
+        <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Note</label>
         <input
           value={desc}
           onChange={e => onDesc(e.target.value)}
@@ -640,7 +640,7 @@ const CueEditor: React.FC<CueEditorProps> = ({ rate, pitch, prompt, desc, onRate
 
       {/* Live preview */}
       <div>
-        <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 3 }}>Preview</div>
+        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 3 }}>Preview</div>
         <div style={{
           fontFamily: 'var(--font-mono, monospace)', fontSize: 12,
           color: 'var(--action-primary)', background: 'var(--accent-tint-bg)',
@@ -1446,7 +1446,7 @@ export const DirectorsConsolePane: React.FC = () => {
             ) : null}
             {/* Performance cue */}
             <div style={{ borderTop: '1px solid var(--hairline)', paddingTop: 8 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5 }}>Performance Cue</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5 }}>Performance Cue</div>
               {cueLabelDisplay ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span style={{ flex: 1, fontFamily: 'var(--font-mono, monospace)', fontSize: 11, color: 'var(--action-primary)', background: 'var(--accent-tint-bg)', border: '1px solid var(--accent-tint-border)', borderRadius: 4, padding: '3px 7px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cueLabelDisplay}</span>
@@ -1477,7 +1477,7 @@ export const DirectorsConsolePane: React.FC = () => {
     // ── Voice tool panel ───────────────────────────────────────────────────────
     const voicePanel = (
       <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.07em', textTransform: 'uppercase', color: 'var(--text-muted)', padding: '6px 8px 4px' }}>Cast</div>
+        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.07em', textTransform: 'uppercase', color: 'var(--text-muted)', padding: '6px 8px 4px' }}>Cast</div>
         <NarratorRow selected={selectedCastId === 'narrator'} voiceValue={narratorVoice} onSelect={() => selectCast(NARRATOR_MEMBER)} onVoiceChange={setNarratorVoice} />
         {(() => { const m = CAST_ROSTER.find(r => r.id === 'maren')!; return <CastRow key={m.id} segCount={0} {...castRowProps(m)} />; })()}
         <TierHeader label="In this chapter" count={chapterCast.length} />
@@ -1493,7 +1493,7 @@ export const DirectorsConsolePane: React.FC = () => {
         )}
         <TierHeader label="Everyone else" count={elseCast.length} open={elseOpen} onToggle={() => setElseOpen(o => !o)} collapsible warn={elseCast.filter(m => conflictsFor(m)).length} />
         {elseOpen && elseCast.map(m => <CastRow key={m.id} {...castRowProps(m)} />)}
-        <div style={{ marginTop: 'auto', padding: '8px 10px', borderTop: '1px solid var(--hairline)', fontSize: 10, color: 'var(--text-muted)', fontStyle: 'italic', lineHeight: 1.5 }}>
+        <div style={{ marginTop: 'auto', padding: '8px 10px', borderTop: '1px solid var(--hairline)', fontSize: 11, color: 'var(--text-muted)', fontStyle: 'italic', lineHeight: 1.5 }}>
           {armedMember
             ? <span style={{ color: armedMember.text, fontStyle: 'normal', fontWeight: 600 }}>painting: {armedMember.name} · {variation}</span>
             : 'choose a cast member to start painting'}
@@ -1514,7 +1514,7 @@ export const DirectorsConsolePane: React.FC = () => {
         <p style={{ margin: 0, fontSize: 11, color: 'var(--text-muted)', fontStyle: 'italic', lineHeight: 1.5 }}>
           Click any segment to assign or remove. To add new stage direction text, use Write or Revise mode.
         </p>
-        <div style={{ marginTop: 'auto', paddingTop: 6, borderTop: '1px solid var(--hairline)', fontSize: 10, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ marginTop: 'auto', paddingTop: 6, borderTop: '1px solid var(--hairline)', fontSize: 11, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
           <KbdKey>G</KbdKey> keyboard shortcut
         </div>
       </div>
@@ -1545,7 +1545,7 @@ export const DirectorsConsolePane: React.FC = () => {
           </div>
           {/* Delivery (volume/projection) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Delivery</span>
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Delivery</span>
             <div style={{ display: 'flex', gap: 3 }}>
               {DELIVERY_PRESETS.map(p => (
                 <button key={p.key} onClick={() => applyDelivery(p.key)} style={{ ...presetBtn(cueDelivery === p.key), fontStyle: p.key === 'whisper' ? 'italic' : 'normal', fontWeight: p.key === 'loud' ? 'bold' : 'normal' }}>{p.label}</button>
@@ -1554,7 +1554,7 @@ export const DirectorsConsolePane: React.FC = () => {
           </div>
           {/* Speed (pacing) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Speed</span>
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Speed</span>
             <div style={{ display: 'flex', gap: 3 }}>
               {SPEED_PRESETS.map(p => (
                 <button key={p.key} onClick={() => applySpeed(p.key)} style={{ ...presetBtn(cueSpeed === p.key), letterSpacing: p.key === 'slow' ? '.25em' : p.key === 'fast' ? '-.08em' : '0' }}>{p.label}</button>
@@ -1563,7 +1563,7 @@ export const DirectorsConsolePane: React.FC = () => {
           </div>
           {/* Emotion */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Emotion</span>
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Emotion</span>
             <select
               value={cueEmotion}
               onChange={e => applyEmotion(e.target.value as CueEmotion)}
@@ -1582,7 +1582,7 @@ export const DirectorsConsolePane: React.FC = () => {
           <div style={{ height: 1, background: 'var(--hairline)' }} />
           {/* Fine-tune: custom style prompt */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <label style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Custom prompt</label>
+            <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Custom prompt</label>
             <input
               value={cuePrompt}
               onChange={e => { setCuePrompt(e.target.value); setCueEmotion(''); }}
@@ -1595,7 +1595,7 @@ export const DirectorsConsolePane: React.FC = () => {
             />
           </div>
         </div>
-        <div style={{ marginTop: 'auto', padding: '8px 10px', borderTop: '1px solid var(--hairline)', fontSize: 10, color: 'var(--text-muted)', fontStyle: 'italic', lineHeight: 1.5 }}>
+        <div style={{ marginTop: 'auto', padding: '8px 10px', borderTop: '1px solid var(--hairline)', fontSize: 11, color: 'var(--text-muted)', fontStyle: 'italic', lineHeight: 1.5 }}>
           click speech segments to paint
         </div>
       </div>
@@ -1608,10 +1608,10 @@ export const DirectorsConsolePane: React.FC = () => {
           {CAST_TOOL_DEFS.map(({ id, Icon, label, title, shortcut }) => {
             const isActive = castTool === id;
             return (
-              <button key={id} onClick={() => setCastTool(id)} title={title} aria-pressed={isActive} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '5px 2px', border: 'none', borderRadius: 6, background: isActive ? 'var(--surface-alt)' : 'transparent', color: isActive ? 'var(--text-primary)' : 'var(--text-muted)', cursor: 'pointer', fontSize: 9, fontWeight: isActive ? 600 : 400, fontFamily: 'inherit', transition: 'all .12s', position: 'relative' }}>
+              <button key={id} onClick={() => setCastTool(id)} title={title} aria-pressed={isActive} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '5px 2px', border: 'none', borderRadius: 6, background: isActive ? 'var(--surface-alt)' : 'transparent', color: isActive ? 'var(--text-primary)' : 'var(--text-muted)', cursor: 'pointer', fontSize: 11, fontWeight: isActive ? 600 : 400, fontFamily: 'inherit', transition: 'all .12s', position: 'relative' }}>
                 <Icon size={14} aria-hidden="true" />
                 {label}
-                <span style={{ fontSize: 8, lineHeight: 1, opacity: isActive ? 0.7 : 0.45, fontFamily: 'var(--font-mono, monospace)', letterSpacing: 0 }}>{shortcut}</span>
+                <span style={{ fontSize: 11, lineHeight: 1, opacity: isActive ? 0.7 : 0.45, fontFamily: 'var(--font-mono, monospace)', letterSpacing: 0 }}>{shortcut}</span>
               </button>
             );
           })}
@@ -1656,8 +1656,8 @@ export const DirectorsConsolePane: React.FC = () => {
       <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5, padding: '4px 2px' }}>
         Stage Dir (⊘) and Perf Cue (⚡) blocks are skipped by the playhead.
         <br />
-        <span style={{ fontSize: 10, marginTop: 4, display: 'block' }}>
-          <kbd style={{ fontSize: 10, background: 'var(--surface-alt)', border: '1px solid var(--border)', padding: '1px 4px', borderRadius: 3, fontFamily: 'monospace' }}>Space</kbd> to toggle · click a block to seek
+        <span style={{ fontSize: 11, marginTop: 4, display: 'block' }}>
+          <kbd style={{ fontSize: 11, background: 'var(--surface-alt)', border: '1px solid var(--border)', padding: '1px 4px', borderRadius: 3, fontFamily: 'monospace' }}>Space</kbd> to toggle · click a block to seek
         </span>
       </div>
     </div>
@@ -1736,7 +1736,7 @@ export const DirectorsConsolePane: React.FC = () => {
 
               {/* ── View ── */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>View</span>
+                <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>View</span>
                 <div style={{ display: 'flex', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 8, padding: 3, gap: 2 }}>
                   {([['book', 'Book'], ['script', 'Screenplay'], ['play', 'Stage']] as [View, string][]).map(([v, label]) => (
                     <button key={v} onClick={() => setView(v)} style={{
@@ -1752,7 +1752,7 @@ export const DirectorsConsolePane: React.FC = () => {
 
               {/* ── Font ── */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Font</span>
+                <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Font</span>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
                   {(Object.entries(READER_FONTS) as [ReaderFont, typeof READER_FONTS[ReaderFont]][]).map(([key, f]) => {
                     const active = readerFont === key;
@@ -1766,8 +1766,8 @@ export const DirectorsConsolePane: React.FC = () => {
                         transition: 'all .12s',
                       }}>
                         <span style={{ fontFamily: f.family, fontSize: 22, lineHeight: 1, color: active ? 'var(--action-primary)' : 'var(--text-primary)', fontWeight: 400 }}>Aa</span>
-                        <span style={{ fontSize: 10, fontWeight: 600, color: active ? 'var(--action-primary)' : 'var(--text-secondary)', fontFamily: 'var(--font-sans, system-ui)' }}>{f.label}</span>
-                        {f.tag && <span style={{ fontSize: 9, color: active ? 'var(--action-primary)' : 'var(--text-muted)', fontFamily: 'var(--font-sans, system-ui)', letterSpacing: '.04em' }}>{f.tag}</span>}
+                        <span style={{ fontSize: 11, fontWeight: 600, color: active ? 'var(--action-primary)' : 'var(--text-secondary)', fontFamily: 'var(--font-sans, system-ui)' }}>{f.label}</span>
+                        {f.tag && <span style={{ fontSize: 11, color: active ? 'var(--action-primary)' : 'var(--text-muted)', fontFamily: 'var(--font-sans, system-ui)', letterSpacing: '.04em' }}>{f.tag}</span>}
                       </button>
                     );
                   })}
@@ -1777,7 +1777,7 @@ export const DirectorsConsolePane: React.FC = () => {
               {/* ── Size ── */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                  <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Size</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Size</span>
                   <span style={{ fontSize: 11, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans, system-ui)' }}>{SIZE_STOPS[readerSizeIdx]}px</span>
                 </div>
                 {/* Finder-style size slider — reused from the library cover-size control */}
@@ -1811,7 +1811,7 @@ export const DirectorsConsolePane: React.FC = () => {
 
               {/* ── Background ── */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Background</span>
+                <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Background</span>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
                   {(Object.entries(READER_BGS) as [ReaderBg, typeof READER_BGS[ReaderBg]][]).map(([key, b]) => {
                     const active = readerBg === key;
@@ -1948,7 +1948,7 @@ export const DirectorsConsolePane: React.FC = () => {
                   <Icon size={18} strokeWidth={1.7} aria-hidden="true" style={{ width: 18, height: 18, flexShrink: 0, display: 'block' }} />
                   <span style={{
                     position: 'absolute', bottom: 1, right: 3,
-                    fontSize: 8, fontWeight: 700, lineHeight: 1, fontFamily: 'var(--font-mono, monospace)',
+                    fontSize: 11, fontWeight: 700, lineHeight: 1, fontFamily: 'var(--font-mono, monospace)',
                     color: isActive ? s.color : 'var(--text-muted)', opacity: 0.7,
                   }}>{s.key}</span>
                 </button>

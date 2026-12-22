@@ -113,7 +113,7 @@ export const VoicesTabHeader: React.FC<VoicesTabHeaderProps> = ({
             {/* Row 1: Tab pills + toolbar buttons */}
             <div className="voices-tab-header__toolbar-row">
                 {/* Tab pills: My Voices / Discover */}
-                <div className="voices-tab-header__tab-pills">
+                <div className="voices-tab-header__tab-pills" role="tablist" aria-label="Voice library">
                     {(['local', 'discover'] as const).map(tab => {
                         const isActive = activeTab === tab;
                         return (
