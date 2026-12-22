@@ -13,7 +13,8 @@ import { useSegmentHandoffQueue, getHandoffTransitions, recordExternalHandoffEve
 import { useAnimatedSegmentProgress } from '@/hooks/useAnimatedSegmentProgress';
 import type { Job, SegmentProgress, SpeakerProfile, TtsEngine } from '@/types';
 import type { ResyncPreviewData } from '@/pages/ChapterEditor/components/ResyncPreviewModal';
-import type { ChapterEditorTab } from '@/pages/ChapterEditor/components/EditorTabs';
+
+export type ChapterEditorTab = 'script' | 'edit';
 
 export interface StudioConfirmConfig {
   title: string;
