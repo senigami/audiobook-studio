@@ -106,6 +106,7 @@ async def api_update_chapter_details(
         updates["speaker_profile_name"] = normalized_profile_name
 
     lost_assignments_count = 0
+    result = None
     if updates:
         try:
             result = update_chapter(chapter_id, base_revision=base_revision, **updates)
@@ -122,9 +123,15 @@ async def api_update_chapter_details(
     # Task 6 (RC-1 fix): surface how many manual assignments an ordinary text save
     # actually lost, so the UI can warn -- previously only the explicit resync route's
     # preview showed this.
+    chapter = get_chapter(chapter_id)
+    if chapter is not None and isinstance(result, dict) and result.get("text_revision"):
+        # Report the revision of the text this save wrote, not of whatever the
+        # read above found: if another writer landed in between, the editor's
+        # next save must be refused, not based on text it never saw.
+        chapter["text_revision"] = result["text_revision"]
     return JSONResponse({
         "status": "ok",
-        "chapter": get_chapter(chapter_id),
+        "chapter": chapter,
         "lost_assignments_count": lost_assignments_count,
     })
 

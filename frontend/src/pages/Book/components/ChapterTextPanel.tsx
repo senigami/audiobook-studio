@@ -36,7 +36,7 @@ interface ChapterTextPanelProps {
    * text (i.e. the chapter has already been Cast/Rendered/gone
    * Stale/Error and the user has unlocked + changed the text but not yet
    * committed via the resync flow). Non-produced chapters autosave, so
-   * they never report dirty here. Used by DirectorsConsole's WriteTool
+   * they report dirty only while a save is refused as a conflict. Used by DirectorsConsole's WriteTool
    * wrapper to gate rail-tab switches (see DirtyGuardContext.tsx).
    */
   onDirtyChange?: (dirty: boolean) => void;
@@ -105,9 +105,11 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
   const [unlocked, setUnlocked] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
 
+  // A draft the server refused (conflict) is unsaved too: autosave is paused,
+  // so leaving would drop it.
   useEffect(() => {
-    onDirtyChange?.(chapterText.isProduced && chapterText.hasTextChanges);
-  }, [chapterText.isProduced, chapterText.hasTextChanges, onDirtyChange]);
+    onDirtyChange?.((chapterText.isProduced || chapterText.conflict) && chapterText.hasTextChanges);
+  }, [chapterText.isProduced, chapterText.conflict, chapterText.hasTextChanges, onDirtyChange]);
 
   if (!chapter) {
     return (

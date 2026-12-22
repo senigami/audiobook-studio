@@ -7,7 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Chapter editor
 
 - **Autosave no longer overwrites newer text:** if a chapter changed in another tab or window, the editor keeps what you typed, says the chapter changed somewhere else, and offers Load server copy instead of silently replacing the newer text.
-- **Closing the tab keeps your last edits:** a pause under 1.5 seconds before closing no longer loses typing.
+- **Closing the tab keeps your last edits:** a pause under 1.5 seconds before closing no longer loses typing. Very long chapters (roughly 64 KB of text) can still miss that last save, because browsers cap what a closing page may send.
 - **Deleted chapters forget their remembered mode.**
 
 ## [Changed] - 2026-12-21

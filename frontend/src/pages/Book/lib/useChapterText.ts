@@ -8,12 +8,16 @@ import type { Chapter } from '@/types';
 type SaveState = 'idle' | 'editing' | 'saving' | 'saved' | 'error' | 'conflict';
 
 // A text save names the revision it started from so the server can refuse it
-// when the stored text has moved on.
+// when the stored text has moved on. With no revision (the full chapter never
+// loaded) there is nothing to check against, so the editor does not save at
+// all: an unconditional write could overwrite text it never saw.
 function textSave(chapter: Chapter, text: string) {
   return chapter.text_revision
     ? { text_content: text, base_revision: chapter.text_revision }
-    : { text_content: text };
+    : null;
 }
+
+const isConflict = (error: unknown) => (error as { status?: number } | null)?.status === 409;
 
 export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<void> | void) {
   const [loadedChapter, setLoadedChapter] = useState<Chapter | null>(chapter);
@@ -114,6 +118,9 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     );
   };
 
+  const reportConflictRef = useRef(reportConflict);
+  reportConflictRef.current = reportConflict;
+
   const onSavedRef = useRef(onSaved);
   useEffect(() => {
     onSavedRef.current = onSaved;
@@ -126,6 +133,11 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       pendingSaveRef.current = false;
       return;
     }
+    if (!loadedChapter.text_revision) {
+      pendingSaveRef.current = false;
+      setSaveState('error');
+      return;
+    }
     setSaveState('editing');
     pendingSaveRef.current = true;
     const timer = setTimeout(async () => {
@@ -134,13 +146,13 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       pendingSaveRef.current = false;
       setSaveState('saving');
       try {
-        const result = await api.updateChapter(loadedChapter.id, textSave(loadedChapter, text));
+        const result = await api.updateChapter(loadedChapter.id, textSave(loadedChapter, text)!);
         if (currentChapterIdRef.current !== loadedChapter.id) return;
         setLoadedChapter(result.chapter);
         setSaveState('saved');
         await onSavedRef.current?.();
       } catch (error) {
-        if ((error as { status?: number }).status === 409) {
+        if (isConflict(error)) {
           if (currentChapterIdRef.current === loadedChapter.id) reportConflict(loadedChapter.id, loadedChapter.project_id);
           return;
         }
@@ -159,10 +171,11 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       if (!pendingSaveRef.current) return;
       pendingSaveRef.current = false;
       const pendingChapter = latestChapterRef.current;
-      if (pendingChapter) {
-        void api.updateChapter(pendingChapter.id, textSave(pendingChapter, latestTextRef.current))
+      const save = pendingChapter ? textSave(pendingChapter, latestTextRef.current) : null;
+      if (pendingChapter && save) {
+        void api.updateChapter(pendingChapter.id, save)
           .catch((error) => {
-            if ((error as { status?: number }).status === 409) {
+            if (isConflict(error)) {
               emitToast(`Your last edits to ${pendingChapter.title || 'a chapter'} were not saved`, undefined, {
                 tone: 'error',
                 detail: 'It changed somewhere else after you opened it.',
@@ -177,14 +190,33 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
 
   // Closing the tab skips the unmount cleanup, so flush a waiting edit on
   // pagehide. keepalive lets the request finish after the page is gone.
+  // Browsers refuse a keepalive body over about 64 KB, so a very long chapter
+  // does not flush on close; the failure puts the edit back as waiting, so a
+  // page restored from the back/forward cache still saves it.
   useEffect(() => {
     const flushOnPageHide = () => {
       if (!pendingSaveRef.current) return;
       const pendingChapter = latestChapterRef.current;
-      if (!pendingChapter) return;
+      const save = pendingChapter ? textSave(pendingChapter, latestTextRef.current) : null;
+      if (!pendingChapter || !save) return;
       pendingSaveRef.current = false;
-      void api.updateChapter(pendingChapter.id, textSave(pendingChapter, latestTextRef.current), { keepalive: true })
-        .catch((error) => console.error('Failed to save chapter text on pagehide', error));
+      void api.updateChapter(pendingChapter.id, save, { keepalive: true })
+        .then((result) => {
+          // Restored from the back/forward cache: adopt the new revision so the
+          // next save does not trip over this one.
+          if (currentChapterIdRef.current !== pendingChapter.id) return;
+          setLoadedChapter(result.chapter);
+          setSaveState('saved');
+        })
+        .catch((error) => {
+          if (currentChapterIdRef.current !== pendingChapter.id) return;
+          if (isConflict(error)) {
+            reportConflictRef.current(pendingChapter.id, pendingChapter.project_id);
+            return;
+          }
+          console.error('Failed to save chapter text on pagehide', error);
+          pendingSaveRef.current = true;
+        });
     };
     window.addEventListener('pagehide', flushOnPageHide);
     return () => window.removeEventListener('pagehide', flushOnPageHide);
@@ -208,9 +240,14 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
 
   const confirmResync = async (render: boolean = true) => {
     if (!loadedChapter) return false;
+    const save = textSave(loadedChapter, text);
+    if (!save) {
+      emitToast("Couldn't save: the chapter text did not finish loading", undefined, { tone: 'error' });
+      return false;
+    }
     setResyncing(true);
     try {
-      const result = await api.updateChapter(loadedChapter.id, textSave(loadedChapter, text));
+      const result = await api.updateChapter(loadedChapter.id, save);
       setLoadedChapter(result.chapter);
       setPreviewData(null);
       setSaveState('saved');
@@ -234,6 +271,10 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       await onSaved?.();
       return true;
     } catch (error) {
+      if (isConflict(error)) {
+        if (currentChapterIdRef.current === loadedChapter.id) reportConflict(loadedChapter.id, loadedChapter.project_id);
+        return false;
+      }
       console.error('Resync save failed', error);
       return false;
     } finally {
@@ -249,6 +290,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     lifecycle,
     isProduced,
     saveState,
+    conflict,
     hasTextChanges,
     previewData,
     previewLoading,

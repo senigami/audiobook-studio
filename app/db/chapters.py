@@ -309,7 +309,15 @@ def update_chapter(chapter_id: str, *, base_revision: Optional[str] = None, **up
             # callers (api_update_chapter_details, the backup-restore path) discard the
             # return value today, and `bool(result)` on the returned dict is still True.
             if is_text_update:
-                return {"success": updated, "lost_assignments_count": lost_assignments_count}
+                # The revision of the text this call wrote, taken inside the lock.
+                # The caller's later get_chapter() read can already see another
+                # writer's text, and handing that revision to the editor would let
+                # its next save overwrite the other write unchecked.
+                return {
+                    "success": updated,
+                    "lost_assignments_count": lost_assignments_count,
+                    "text_revision": compute_text_revision(updates["text_content"]),
+                }
             return updated
 
 

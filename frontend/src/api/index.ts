@@ -204,7 +204,8 @@ export const api = {
   },
   fetchChapter: async (chapterId: string, projectId?: string): Promise<Chapter> => {
     const query = projectId ? `?project_id=${encodeURIComponent(projectId)}` : '';
-    const res = await fetch(`/api/chapters/${chapterId}${query}`);
+    // no-store: the editor takes its save base (text_revision) from this read.
+    const res = await fetch(`/api/chapters/${chapterId}${query}`, { cache: 'no-store' });
     return parseApiResponse(res);
   },
   createChapter: async (projectId: string, data: { title: string; text_content?: string; sort_order?: number; file?: File }): Promise<{status: string, chapter: Chapter}> => {
