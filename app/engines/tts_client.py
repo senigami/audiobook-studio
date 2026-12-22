@@ -10,6 +10,7 @@ The client uses ``httpx`` (already in requirements.txt) for transport.
 from __future__ import annotations
 
 import logging
+import uuid
 from typing import Any, Optional
 
 import httpx
@@ -169,6 +170,7 @@ class TtsClient:
         language: str = "en",
         script: list[dict[str, Any]] | None = None,
         task_id: Optional[str] = None,
+        attempt_id: Optional[str] = None,
     ) -> dict[str, Any]:
         """POST /synthesize — run TTS synthesis.
 
@@ -181,10 +183,43 @@ class TtsClient:
             language: BCP-47 language code.
             script: Optional list of segments for script-based synthesis.
             task_id: Optional unique identifier for this task (for log correlation).
+            attempt_id: Optional per-attempt id; generated when ``task_id`` is
+                set. Cancel markers are keyed by task id plus attempt id, so a
+                retry of the same task id is not cancelled by a stale marker.
 
         Returns:
             dict[str, Any]: Synthesis result payload.
         """
+        if task_id and not attempt_id:
+            attempt_id = uuid.uuid4().hex
+        try:
+            return self._post_synthesize(
+                engine_id=engine_id, text=text, output_path=output_path,
+                voice_ref=voice_ref, settings=settings, language=language,
+                script=script, task_id=task_id, attempt_id=attempt_id,
+            )
+        except TtsServerConnectionError as exc:
+            if task_id and isinstance(exc.__cause__, httpx.TimeoutException):
+                # The server may still be rendering this attempt: cancel that
+                # attempt (and only it) so a retry starts clean. Short timeout:
+                # a server that just timed out must not hold the caller for
+                # another full read timeout before the error surfaces.
+                self.cancel(task_id, attempt_id=attempt_id, timeout=_CONNECT_TIMEOUT)
+            raise
+
+    def _post_synthesize(
+        self,
+        *,
+        engine_id: str,
+        text: str,
+        output_path: str,
+        voice_ref: str | None,
+        settings: dict[str, Any] | None,
+        language: str,
+        script: list[dict[str, Any]] | None,
+        task_id: Optional[str],
+        attempt_id: Optional[str],
+    ) -> dict[str, Any]:
         return self._post(
             "/synthesize",
             payload={
@@ -196,14 +231,25 @@ class TtsClient:
                 "language": language,
                 "script": script,
                 "task_id": task_id,
+                "attempt_id": attempt_id,
             },
             timeout=_READ_TIMEOUT,
         )
 
-    def cancel(self, task_id: str) -> bool:
-        """POST /tasks/{task_id}/cancel — request task termination."""
+    def cancel(
+        self,
+        task_id: str,
+        attempt_id: Optional[str] = None,
+        *,
+        timeout: float = _READ_TIMEOUT,
+    ) -> bool:
+        """POST /tasks/{task_id}/cancel — request task (or one attempt) termination."""
         try:
-            self._post(f"/tasks/{_safe_id(task_id)}/cancel", payload={})
+            self._post(
+                f"/tasks/{_safe_id(task_id)}/cancel",
+                payload={"attempt_id": attempt_id} if attempt_id else {},
+                timeout=timeout,
+            )
             return True
         except Exception as exc:
             logger.warning("TtsClient.cancel(%s) failed: %s", task_id, exc)

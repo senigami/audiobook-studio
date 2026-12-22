@@ -113,10 +113,8 @@ def api_add_to_queue(
             chapter_dir = get_chapter_dir(project_id, chapter_id)
             chapter_dir.mkdir(parents=True, exist_ok=True)
 
-            if split_part == 0:
-                temp_filename = "chapter.txt"
-            else:
-                temp_filename = f"chapter_{split_part}.txt"
+            from ...utils.chapter_files import chapter_text_filename
+            temp_filename = chapter_text_filename(split_part)
 
             from ...utils.pathing import secure_join_flat as _secure_join_flat
             temp_path = _secure_join_flat(chapter_dir, temp_filename)
