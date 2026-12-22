@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { VoiceProfileSelect } from '@/pages/ChapterEditor/components/VoiceProfileSelect';
+import { api } from '@/api';
+import { VoiceProfileSelect, resetVoiceMetadataCacheForTests } from '@/pages/ChapterEditor/components/VoiceProfileSelect';
 import { VoicePreviewButton } from '@/components/VoicePreviewButton';
 import { getSnapshot, resetPlayerBusForTests } from '@/store/playerBus';
+vi.mock('@/api', () => ({ api: { listVoicesWithMetadata: vi.fn() } }));
 import type { VoiceOption } from '@/utils/voiceProfiles';
 
 const options: VoiceOption[] = [
@@ -13,7 +15,14 @@ const options: VoiceOption[] = [
 ];
 
 describe('shared voice picker', () => {
-  beforeEach(() => resetPlayerBusForTests());
+  beforeEach(() => {
+    resetPlayerBusForTests();
+    resetVoiceMetadataCacheForTests();
+    vi.mocked(api.listVoicesWithMetadata).mockResolvedValue([
+      { id: 'aria', name: 'Aria', is_untagged: false, attributes: { gender: 'female', age: 'young', style: ['narration'], accent: 'british' } },
+      { id: 'bart', name: 'Bart', is_untagged: false, attributes: { gender: 'male', age: 'senior', style: ['narration', 'characters'] } },
+    ] as never);
+  });
 
   it('lists this book\'s cast first and hides the separator row', () => {
     render(<VoiceProfileSelect value="" onChange={vi.fn()} options={options} defaultLabel="Book default" />);
@@ -71,5 +80,33 @@ describe('shared voice picker', () => {
   it('keeps a saved value that is not in the list as the trigger label', () => {
     render(<VoiceProfileSelect value="Gone" onChange={vi.fn()} options={options} />);
     expect(within(screen.getByRole('combobox')).getByText('Gone')).toBeInTheDocument();
+  });
+
+  it('filters by category chips together with search, and a second press clears the chip', async () => {
+    render(<VoiceProfileSelect value="" onChange={vi.fn()} options={options} />);
+    fireEvent.click(screen.getByRole('combobox'));
+
+    const male = await screen.findByRole('button', { name: 'male' });
+    fireEvent.click(male);
+    expect(male).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByRole('option').map((n) => n.textContent)).toEqual(['Bartholomew']);
+
+    // Search narrows inside the chip filter.
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search voices' }), { target: { value: 'capt' } });
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search voices' }), { target: { value: '' } });
+
+    fireEvent.click(male);
+    expect(male).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getAllByRole('option').length).toBe(4);
+  });
+
+  it('combines chips across categories and matches multi-value style', async () => {
+    render(<VoiceProfileSelect value="" onChange={vi.fn()} options={options} />);
+    fireEvent.click(screen.getByRole('combobox'));
+    fireEvent.click(await screen.findByRole('button', { name: 'narration' }));
+    expect(screen.getAllByRole('option').map((n) => n.textContent)).toEqual(['Captain Reyes', 'Bartholomew']);
+    fireEvent.click(screen.getByRole('button', { name: 'young' }));
+    expect(screen.getAllByRole('option').map((n) => n.textContent)).toEqual(['Captain Reyes']);
   });
 });

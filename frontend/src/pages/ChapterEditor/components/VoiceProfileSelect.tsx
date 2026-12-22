@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
+import { api } from '@/api';
+import type { VoiceMetadata } from '@/types';
 import type { VoiceOption } from '@/utils/voiceProfiles';
 import { VoicePreviewButton } from '@/components/VoicePreviewButton';
 
@@ -12,6 +14,41 @@ interface VoiceProfileSelectProps {
   style?: React.CSSProperties;
   title?: string;
   disabled?: boolean;
+}
+
+const FILTER_FIELDS = [
+  { key: 'gender', label: 'Gender' },
+  { key: 'age', label: 'Age' },
+  { key: 'style', label: 'Style' },
+  { key: 'accent', label: 'Accent' },
+] as const;
+type FilterKey = (typeof FILTER_FIELDS)[number]['key'];
+
+function attributeValues(meta: VoiceMetadata | undefined, key: FilterKey): string[] {
+  const raw = meta?.attributes?.[key];
+  if (!raw) return [];
+  return Array.isArray(raw) ? raw : [raw];
+}
+
+// Voice metadata is the same for every picker on the page: load it once.
+let metadataCache: Promise<VoiceMetadata[]> | null = null;
+function loadVoiceMetadata(): Promise<VoiceMetadata[]> {
+  if (!metadataCache) {
+    try {
+      metadataCache = Promise.resolve(api.listVoicesWithMetadata()).then((list) => (Array.isArray(list) ? list : []));
+    } catch {
+      metadataCache = Promise.resolve([]);
+    }
+    metadataCache = metadataCache.catch(() => {
+      metadataCache = null;
+      return [];
+    });
+  }
+  return metadataCache;
+}
+/** Test hook: forget the loaded metadata. */
+export function resetVoiceMetadataCacheForTests() {
+  metadataCache = null;
 }
 
 type Row =
@@ -36,6 +73,8 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [highlight, setHighlight] = useState(0);
+  const [metadata, setMetadata] = useState<VoiceMetadata[]>([]);
+  const [filters, setFilters] = useState<Partial<Record<FilterKey, string>>>({});
   const rootRef = useRef<HTMLDivElement>(null);
   const listId = useId();
 
@@ -45,10 +84,15 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
 
   const rows = useMemo<Row[]>(() => {
     const needle = query.trim().toLowerCase();
-    const matches = (opt: VoiceOption) =>
-      !needle || `${opt.name} ${opt.value} ${opt.character_name ?? ''}`.toLowerCase().includes(needle);
+    const active = Object.entries(filters) as [FilterKey, string][];
+    const matches = (opt: VoiceOption) => {
+      if (needle && !`${opt.name} ${opt.value} ${opt.character_name ?? ''}`.toLowerCase().includes(needle)) return false;
+      if (active.length === 0) return true;
+      const meta = metaFor(opt);
+      return active.every(([key, value]) => attributeValues(meta, key).includes(value));
+    };
     const out: Row[] = [];
-    if (!needle || defaultLabel.toLowerCase().includes(needle)) {
+    if (active.length === 0 && (!needle || defaultLabel.toLowerCase().includes(needle))) {
       out.push({ kind: 'option', key: 'default', option: null, label: defaultLabel, value: '' });
     }
     const cast = choices.filter((opt) => opt.character_name && matches(opt));
@@ -61,10 +105,33 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
     add("This book's cast", cast);
     add(cast.length > 0 ? 'Other voices' : 'Voices', rest);
     return out;
-  }, [choices, defaultLabel, query]);
+  }, [choices, defaultLabel, query, filters, metadata]);
 
   const optionRows = rows.filter((row): row is Extract<Row, { kind: 'option' }> => row.kind === 'option');
   const isChoosable = (row: Extract<Row, { kind: 'option' }>) => !row.option?.disabled;
+
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    void loadVoiceMetadata().then((list) => { if (live) setMetadata(list); });
+    return () => { live = false; };
+  }, [open]);
+
+  // A profile belongs to the voice whose name it starts with ("Aria - Warm" is Aria).
+  function metaFor(opt: VoiceOption): VoiceMetadata | undefined {
+    const base = opt.value.split(' - ')[0].trim().toLowerCase();
+    return metadata.find((m) => m.name.toLowerCase() === base || m.id.toLowerCase() === base);
+  }
+
+  const chipValues = useMemo(() => {
+    const out: Record<FilterKey, string[]> = { gender: [], age: [], style: [], accent: [] };
+    for (const m of metadata) {
+      for (const { key } of FILTER_FIELDS) {
+        for (const v of attributeValues(m, key)) if (!out[key].includes(v)) out[key].push(v);
+      }
+    }
+    return out;
+  }, [metadata]);
 
   useEffect(() => {
     if (!open) return;
@@ -78,6 +145,17 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
   const close = () => {
     setOpen(false);
     setQuery('');
+    setFilters({});
+    setHighlight(0);
+  };
+
+  const toggleFilter = (key: FilterKey, value: string) => {
+    setFilters((current) => {
+      const next = { ...current };
+      if (next[key] === value) delete next[key];
+      else next[key] = value;
+      return next;
+    });
     setHighlight(0);
   };
 
@@ -177,6 +255,37 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
               style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--text-primary)', fontSize: '0.85rem' }}
             />
           </label>
+          {FILTER_FIELDS.some(({ key }) => chipValues[key].length > 0) && (
+            <div role="group" aria-label="Filter voices" style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '0.4rem 0.75rem', borderBottom: '1px solid var(--border)' }}>
+              {FILTER_FIELDS.filter(({ key }) => chipValues[key].length > 0).map(({ key, label }) => (
+                <div key={key} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4 }}>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', width: 48 }}>{label}</span>
+                  {chipValues[key].map((value) => {
+                    const on = filters[key] === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => toggleFilter(key, value)}
+                        style={{
+                          fontSize: '0.72rem',
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          border: '1px solid var(--border)',
+                          background: on ? 'var(--accent-tint-bg)' : 'transparent',
+                          color: on ? 'var(--action-primary)' : 'var(--text-primary)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {value}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
           <ul id={listId} role="listbox" aria-label="Voices" style={{ listStyle: 'none', margin: 0, padding: '0.25rem 0', overflowY: 'auto' }}>
             {rows.map((row) => {
               if (row.kind === 'heading') {
