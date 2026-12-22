@@ -52,7 +52,9 @@ def test_punctuation_rows_become_silence_never_reach_the_engine_and_stitch_in_or
         path = tmp_path / "segments" / f"{sid}.wav"
         path.parent.mkdir(exist_ok=True)
         with wave.open(str(path), "wb") as wav:
-            wav.setnchannels(1); wav.setsampwidth(2); wav.setframerate(24000)
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(24000)
             wav.writeframes(b"\x01\x00" * 2400)
         return type("R", (), {"task_result": TaskResult(status="completed", output_path=str(path))})()
 
