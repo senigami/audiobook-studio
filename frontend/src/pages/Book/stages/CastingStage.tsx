@@ -8,11 +8,11 @@ export function CastingStage() {
   const {
     actions,
     bookId,
-    effectiveProjectVoice,
     engines,
     mergedVoices,
     projectDefaultVoiceLabel,
     projectVoiceStatus,
+    selectedVoice,
     speakerProfiles,
     speakers,
   } = useBookDataContext();
@@ -50,7 +50,7 @@ export function CastingStage() {
             </div>
             <div style={{ flex: 2 }} className="select-wrapper">
               <VoiceProfileSelect
-                value={effectiveProjectVoice}
+                value={selectedVoice}
                 onChange={(voice) => void actions.handleProjectVoiceChange(voice)}
                 options={mergedVoices}
                 defaultLabel={projectDefaultVoiceLabel}

@@ -6,7 +6,7 @@ import { useRenderGroups } from '@/hooks/useRenderGroups';
 import { useDeferredWhileHeld } from '@/hooks/useDeferredWhileHeld';
 import { useChapterStatus } from '@/pages/ChapterEditor/components/ChapterHeader';
 import { buildChunkGroups } from '@/utils/chunkGroups';
-import { buildVoiceOptions, getDefaultVoiceProfileName, getVoiceOptionLabel } from '@/utils/voiceProfiles';
+import { buildVoiceOptions, getDefaultVoiceProfileName, getVoiceOptionLabel, resolveBookDefaultVoice } from '@/utils/voiceProfiles';
 import { getRawActiveRenderProgress } from '@/utils/chapterRenderProgress';
 import { resolveVoiceEngineStatus, downloadBlob, formatExportFilename } from '@/utils/chapterEditorHelpers';
 import { useSegmentHandoffQueue, getHandoffTransitions, recordExternalHandoffEvent } from '@/hooks/useSegmentHandoffQueue';
@@ -34,6 +34,8 @@ export interface UseStudioChapterProps {
   chapterJobs?: Job[];
   segmentProgress?: Record<string, SegmentProgress>;
   selectedVoice?: string;
+  /** The app-wide default speaker profile (settings), used when the book has no voice of its own. */
+  defaultSpeakerProfile?: string | null;
   segmentUpdate?: { chapterId: string; tick: number };
   chapterUpdate?: { chapterId: string; tick: number };
 }
@@ -48,6 +50,7 @@ export function useStudioChapter({
   chapterJobs = [],
   segmentProgress,
   selectedVoice: externalVoice,
+  defaultSpeakerProfile,
   segmentUpdate,
   chapterUpdate,
 }: UseStudioChapterProps) {
@@ -124,9 +127,9 @@ export function useStudioChapter({
 
   const effectiveSelectedVoice = localVoice || externalVoice || '';
   const chapterDefaultVoiceName = useMemo(() => {
-    const fallbackVoiceValue = externalVoice || getDefaultVoiceProfileName(speakerProfiles || [], engines) || '';
+    const fallbackVoiceValue = resolveBookDefaultVoice(externalVoice, defaultSpeakerProfile);
     return getVoiceOptionLabel(fallbackVoiceValue, speakerProfiles || [], speakers || [], engines, characters) ?? '';
-  }, [externalVoice, speakerProfiles, speakers, engines, characters]);
+  }, [externalVoice, defaultSpeakerProfile, speakerProfiles, speakers, engines, characters]);
   const chapterDefaultVoiceLabel = chapterDefaultVoiceName
     ? `Use Project Default (${chapterDefaultVoiceName})`
     : 'Use Project Default';
@@ -660,7 +663,9 @@ export function useStudioChapter({
   }, [engines]);
 
   const queueVoiceStatus = resolveVoiceEngineStatus(
-    effectiveSelectedVoice || getDefaultVoiceProfileName(speakerProfiles || [], engines),
+    effectiveSelectedVoice
+      || resolveBookDefaultVoice(externalVoice, defaultSpeakerProfile)
+      || getDefaultVoiceProfileName(speakerProfiles || [], engines),
     engines,
     speakerProfiles,
   );

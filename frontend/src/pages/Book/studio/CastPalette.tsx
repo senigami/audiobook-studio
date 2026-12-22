@@ -192,7 +192,7 @@ export function CastPalette({
   const narratorVoice = localVoice
     ? (availableVoices.find((option) => option.value === localVoice)?.name ?? localVoice)
     : (chapterDefaultVoiceName ?? '');
-  const narratorSubtitle = ['Book default', narratorVoice || null, narratorEngineLabel || null].filter(Boolean).join(' · ');
+  const narratorSubtitle = [localVoice ? 'Chapter voice' : 'Book default', narratorVoice || null, narratorEngineLabel || null].filter(Boolean).join(' · ');
 
   const disarm = () => {
     setSelectedCharacterId(null);

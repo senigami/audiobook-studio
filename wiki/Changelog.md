@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-22
+
+### Rendering and voices
+
+- **Chapters no longer stall on lines with only punctuation:** a line that is just "…" or a bullet is no longer sent to the voice engine (which made the render fail). It becomes a short silent pause (about 0.65 seconds) in the chapter audio, and the chapter finishes and stitches as normal.
+- **Failed lines stay listed:** when a line fails for good, it is remembered. After a reload the chapter editor still says how many lines failed and "Show failed lines" lists them.
+- **The book's default voice shows correctly:** the chapter editor and the Cast page now agree on the book default (the book's own voice, then your app-wide default speaker). The Cast page selects "Default Speaker" when the book has no voice of its own, and the narrator row says "Chapter voice" when the chapter has its own.
+- **Voice engine errors reach the log:** errors and warnings from the voice server are now written to the app log at their real level, with the error's details, so a failed render can be traced.
+
 ## [Changed] - 2026-12-22
 
 ### Chapters

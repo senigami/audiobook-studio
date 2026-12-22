@@ -22,6 +22,7 @@ All methods are thread-safe.
 from __future__ import annotations
 
 import logging
+import re
 import subprocess
 import sys
 import threading
@@ -32,6 +33,7 @@ from typing import Any, Callable, Optional
 
 from app.core.config import PLUGINS_DIR, BASE_DIR
 from app.core.constants import TTS_SERVER_TERMINATE_GRACE_SECONDS
+from app.core.log_file import redact
 from app.engines.proc_utils import (
     clear_tts_server_runtime_marker,
     write_tts_server_runtime_marker,
@@ -138,6 +140,45 @@ _STOP_JOIN_TIMEOUT    = 10.0  # seconds stop() waits for the loop thread to exit
 
 class WatchdogError(RuntimeError):
     """Raised when the watchdog encounters a fatal, unrecoverable error."""
+
+
+_SERVER_LEVEL_RE = re.compile(
+    r"(?:\[(?P<br>DEBUG|INFO|WARNING|WARN|ERROR|CRITICAL|FATAL)\]"
+    r"|^(?:\S+ \S+ )?(?P<bare>DEBUG|INFO|WARNING|WARN|ERROR|CRITICAL|FATAL)(?::| \[| ))"
+)
+# What may follow an error and still be its traceback: an indented frame or
+# code line, the "Traceback"/"During handling" headers, or the final
+# "SomeError: message" line. Anything else (a tqdm bar, plain chatter) ends it,
+# so one error cannot promote the rest of the stream.
+_TRACEBACK_LINE_RE = re.compile(
+    r"^(?:\s+\S|Traceback \(most recent call last\):|During handling of the above exception"
+    r"|The above exception was the direct cause|[A-Za-z_][\w.]*(?:Error|Exception|Exit|Interrupt)\b)"
+)
+_SERVER_LEVELS = {
+    "ERROR": logging.ERROR,
+    "CRITICAL": logging.ERROR,
+    "FATAL": logging.ERROR,
+    "WARNING": logging.WARNING,
+    "WARN": logging.WARNING,
+}
+
+
+def _server_line_level(line: str, in_traceback: bool) -> tuple[int, bool]:
+    """The log level to re-emit one TTS Server line at, and whether a traceback is open.
+
+    A line naming its own level keeps it (errors and warnings surface, the
+    rest stay DEBUG). A line with no level that follows an error is that
+    error's traceback and takes the error's level, until the next line that
+    names a level or carries a marker token.
+    """
+    match = _SERVER_LEVEL_RE.search(line)
+    if match:
+        word = (match.group("br") or match.group("bare")).upper()
+        level = _SERVER_LEVELS.get(word, logging.DEBUG)
+        return level, level >= logging.ERROR
+    if in_traceback and _TRACEBACK_LINE_RE.match(line):
+        return logging.ERROR, True
+    return logging.DEBUG, False
 
 
 class TtsServerWatchdog:
@@ -592,6 +633,7 @@ class TtsServerWatchdog:
         """Read and log all lines from a subprocess stream (stdout or stderr)."""
         if stream is None:
             return
+        in_traceback = False
         try:
             # Avoid internal block-buffering of TextIOWrapper iteration by using readline()
             # if available, otherwise falling back to standard stream iteration.
@@ -692,7 +734,10 @@ class TtsServerWatchdog:
                     except Exception:
                         logger.exception("Watchdog log listener failed for line: %r", line)
 
-                logger.debug("[tts-server-%s] %s", name, line)
+                level, in_traceback = _server_line_level(line, in_traceback)
+                # The persistent log file redacts; the console does not, and
+                # server errors now reach it, so redact here too.
+                logger.log(level, "[tts-server-%s] %s", name, redact(line) if level >= logging.WARNING else line)
         except Exception:
             if not self._stopping:
                 logger.debug("Stream drainer %s exited unexpectedly", name)

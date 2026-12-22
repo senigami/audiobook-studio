@@ -346,6 +346,13 @@ def render_one_group(
 
     seg_out = _chunk_output_path(chapter_dir, group)
 
+    from app.domain.chunk_groups import group_has_speakable_text, render_silent_group  # noqa: PLC0415
+    if not group_has_speakable_text(group):
+        # Nothing to say (e.g. "…"): a silent pause, never an engine call.
+        silent = render_silent_group(group, chapter_dir)
+        on_output(f"[SEGMENT_SAVED] {silent.absolute()}\n")
+        return RenderGroupResult(status="completed", output_path=silent)
+
     # The orchestrator's marker pipeline owns chapter-level progress:
     # [START_SEGMENT] sets the active segment, [PROGRESS] lines drive weighted
     # progress, and [SEGMENT_SAVED] accumulates the completed group weight.

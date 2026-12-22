@@ -48,6 +48,16 @@ describe('useSegmentInventory', () => {
     vi.clearAllMocks();
   });
 
+  it('lists a saved-failed line as failed after the live map has cleared', async () => {
+    (api.fetchScriptView as any).mockResolvedValue({
+      ...mockScriptView,
+      spans: [{ ...mockScriptView.spans[1], status: 'failed' }],
+    });
+    const { result } = renderHook(() => useSegmentInventory(makeJob({ status: 'failed', active_segments_map: {} })));
+    await waitFor(() => expect(result.current.segments).toHaveLength(1));
+    expect(result.current.segments[0].phase).toBe('failed');
+  });
+
   it('returns empty segments when there is no job', () => {
     const { result } = renderHook(() => useSegmentInventory(null));
     expect(result.current.segments).toEqual([]);
