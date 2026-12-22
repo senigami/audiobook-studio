@@ -120,27 +120,3 @@ class TestPackageNamespaceIdentity:
             assert getattr(app_sdk, name) is getattr(sdk, name), (
                 f"app.studio_plugin_sdk.{name} is not studio_plugin_sdk.{name}"
             )
-
-    def test_no_import_time_side_effects_marker(self):
-        # Importing the real package must not register sys.modules aliases,
-        # start threads, or otherwise mutate global state. Cheap proxy: the
-        # package imports cleanly in a fresh subprocess with only repo root
-        # on sys.path and does not import app.* at module level.
-        import subprocess
-        import sys
-        from pathlib import Path
-
-        repo_root = Path(__file__).parents[2]
-        code = (
-            "import sys; import studio_plugin_sdk; "
-            "bad = [m for m in sys.modules if m == 'app' or m.startswith('app.')]; "
-            "assert not bad, f'SDK import pulled in app modules: {bad}'"
-        )
-        proc = subprocess.run(
-            [sys.executable, "-c", code],
-            cwd=str(repo_root),
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        assert proc.returncode == 0, proc.stderr

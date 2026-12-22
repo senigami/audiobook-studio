@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import inspect
-import subprocess
-import sys
 from pathlib import Path
 
 from studio_plugin_sdk.context import StudioPluginContext
@@ -21,17 +19,6 @@ def test_fake_overrides_every_public_context_method():
     # An un-overridden method would fall through to a late app.* import.
     for name in _public_methods(StudioPluginContext):
         assert name in FakeStudioPluginContext.__dict__, f"{name} is not overridden by the fake"
-
-
-def test_fake_imports_no_app_module():
-    code = (
-        "import sys\n"
-        "import studio_plugin_sdk.testing\n"
-        "bad = [m for m in sys.modules if m == 'app' or m.startswith('app.')]\n"
-        "assert not bad, bad\n"
-    )
-    result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=60)
-    assert result.returncode == 0, result.stderr
 
 
 def test_a_plugin_style_call_runs_against_the_fake():

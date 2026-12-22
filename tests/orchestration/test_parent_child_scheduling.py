@@ -162,6 +162,8 @@ class TestCap2ChildrenRunConcurrently:
             # Wait until at least 2 children are concurrently active (the
             # 2-party barrier releasing proves it), then release them.
             assert both_arrived.wait(timeout=5), "expected 2 children to become concurrently active"
+            # The third child would otherwise sit out the barrier timeout alone.
+            first_two_arrived.abort()
             release.set()
             t.join(timeout=10)
 

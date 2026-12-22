@@ -1,10 +1,10 @@
 # Testing Standards
 
 ```
-spec_version: 1.0.3
+spec_version: 1.0.4
 status: active
 created: 2026-06-10
-updated: 2026-12-21
+updated: 2026-12-22
 sources:
   - design-docs/engineering-rules/verification.md
   - pytest.ini
@@ -17,6 +17,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.0.4   | 2026-12-22 | On-demand sweeps: pytest marker `ondemand` is deselected by default (`addopts -m "not ondemand"`); run with `pytest -m ondemand` |
 | 1.0.3   | 2026-12-21 | R4: local lint rule `local/no-sync-query-after-fire-event` (frontend/eslint-rules/) warns on a `fireEvent` statement followed directly by a synchronous `getBy*`; existing sites are not yet fixed. Backend tests build DB paths from `tmp_path`, never a fixed `/tmp` file |
 | 1.0.2   | 2026-12-08 | R4: note that a first-paint query (`getByRole`) does not wait for async state; assert inside `waitFor`/`findBy*` |
 | 1.0.1   | 2026-06-16 | Frontmatter normalized to fenced code block; corrected audit filename `test_audit_queue_jobs.md` → `test_audit_backend_queue_jobs.md` |
@@ -203,6 +204,14 @@ The local lint rule `local/no-sync-query-after-fire-event` (`frontend/eslint-rul
 
 
 ---
+
+## On-demand sweeps
+
+Build-time verification sweeps (scan the source tree, check installed engines or manifests) are not regression tests. They carry `@pytest.mark.ondemand` and are deselected by default.
+
+| Marker | Deselected by | How to run |
+|--------|---------------|------------|
+| `ondemand` | `addopts = -m "not ondemand"` in `pytest.ini` | `pytest -m ondemand` |
 
 ## Classification Rubric
 

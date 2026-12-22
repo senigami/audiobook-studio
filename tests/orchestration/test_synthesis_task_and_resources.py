@@ -134,7 +134,8 @@ class TestSynthesisTask:
 
         # We need to mock resource reservation so it doesn't wait
         with patch("app.orchestration.scheduler.orchestrator.reserve_task_resources", return_value={"admitted": True}), \
-             patch("app.jobs.registry.JobHandlerRegistry.get_handler", return_value=None):
+             patch("app.jobs.registry.JobHandlerRegistry.get_handler", return_value=None), \
+             patch("app.orchestration.scheduler.orchestrator.time.sleep"):
             orch.submit_and_wait(task)
 
         published_reasons = [c.kwargs.get("reason_code") for c in progress.publish.call_args_list]

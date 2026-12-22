@@ -7,8 +7,6 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -21,19 +19,14 @@ def _ignored(*paths: str) -> set[str]:
     return set(done.stdout.split())
 
 
-@pytest.mark.parametrize("engine", ["tts_voxtral", "tts_elevenlabs", "tts_somethingnew"])
-def test_an_installed_engine_is_ignored(engine: str):
-    files = [f"tts_engines/{engine}/manifest.json", f"tts_engines/{engine}/plugin/server/engine.py"]
-    assert _ignored(*files) == set(files)
-
-
-def test_a_staged_install_directory_is_ignored():
-    assert _ignored("tts_engines/.preview_0123/manifest.json")
-
-
-@pytest.mark.parametrize("path", ["tts_engines/__init__.py", "tts_engines/tts_xtts/manifest.json", "tts_engines/tts_mixed/engine.py"])
-def test_the_bundled_engines_stay_tracked(path: str):
-    assert _ignored(path) == set()
+def test_installed_engines_and_staged_dirs_are_ignored():
+    installed = [
+        f"tts_engines/{engine}/{rel}"
+        for engine in ("tts_voxtral", "tts_elevenlabs", "tts_somethingnew")
+        for rel in ("manifest.json", "plugin/server/engine.py")
+    ]
+    staged = "tts_engines/.preview_0123/manifest.json"
+    assert _ignored(*installed, staged) == {*installed, staged}
 
 
 def test_every_tracked_engine_file_is_still_unignored():

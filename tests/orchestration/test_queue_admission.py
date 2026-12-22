@@ -6,6 +6,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from unittest.mock import patch
 
+import pytest
+
 from app.db import add_to_queue, create_chapter, create_project, reorder_queue
 from app.orchestration.scheduler import resources
 from app.orchestration.scheduler.resources import (
@@ -24,6 +26,18 @@ def _statuses(progress_service, task_id):
         for c in progress_service.publish.call_args_list
         if c.kwargs.get("job_id") == task_id
     ]
+
+
+class _ShortPollEvent(threading.Event):
+    """Real Event whose 1 s admission poll is shortened; set/clear/wake semantics are untouched."""
+
+    def wait(self, timeout=None):
+        return super().wait(None if timeout is None else min(timeout, 0.02))
+
+
+@pytest.fixture(autouse=True)
+def _short_admission_poll(orchestrator):
+    orchestrator._admission_wake = _ShortPollEvent()
 
 
 def test_resume_readmits_a_task_parked_by_pause(orchestrator, progress_service, make_task, monkeypatch):
@@ -112,7 +126,7 @@ def test_reorder_changes_which_waiting_chapter_is_admitted_first(orchestrator, p
             rank = resources._admission_rank
             if rank.get(second_in_line, 99) < rank.get(first_in_line, 99):
                 break
-            time.sleep(0.01)
+            orchestrator._admission_wake.wait(0.01)
         assert resources._admission_rank.get(second_in_line, 99) < resources._admission_rank.get(first_in_line, 99)
 
         sem.release("slot-holder")
@@ -153,13 +167,11 @@ def test_a_waiter_that_raises_in_admission_does_not_strand_the_next(orchestrator
 
 
 def test_submit_and_wait_timeout_cancels_the_task(orchestrator, make_task):
-    import pytest
-
     task = make_task(task_id="slow-1", task_type="synthesis")
     denied = {"admitted": False, "waiting_reason": "All slots are occupied."}
     with patch(RESERVE, return_value=denied):
         with pytest.raises(TimeoutError):
-            orchestrator.submit_and_wait(task, timeout=0.2)
+            orchestrator.submit_and_wait(task, timeout=0.01)
         assert orchestrator.wait_for_task("slow-1", timeout=10)
 
     task.on_cancel.assert_called_once()
