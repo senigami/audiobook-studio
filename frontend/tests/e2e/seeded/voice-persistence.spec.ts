@@ -1,10 +1,18 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
 // Real backend, seeded by seeded_backend.py. No API mocking.
 // Story 1: a voice saves. Story 2: a saved voice survives a reload.
 // Queue-flow, chapter-override and cross-page stories are tracked in #78.
 
 let detailsUrl = '';
+let projectApi = '';
+
+// What the server has stored, read straight from the API rather than the page.
+async function storedVoice(request: APIRequestContext) {
+  const res = await request.get(projectApi);
+  expect(res.ok()).toBe(true);
+  return (await res.json()).speaker_profile_name ?? null;
+}
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(120_000);
@@ -23,6 +31,7 @@ test.beforeAll(async ({ request }) => {
   const book = projects.find((p: { name: string }) => p.name === 'E2E Voice Book');
   expect(book, 'seeded project exists').toBeTruthy();
   detailsUrl = `/project/${book.id}/details`;
+  projectApi = `/api/projects/${book.id}`;
 });
 
 const picker = (page: Page) => page.getByRole('combobox').first();
@@ -34,7 +43,8 @@ async function choose(page: Page, label: string | RegExp) {
 
 test.describe.configure({ mode: 'serial' });
 
-test('a project voice saves to the backend', async ({ page }) => {
+test('a project voice saves to the backend', async ({ page, request }) => {
+  expect(await storedVoice(request)).toBeNull();
   await page.goto(detailsUrl);
   await expect(picker(page)).toBeVisible();
 
@@ -44,9 +54,10 @@ test('a project voice saves to the backend', async ({ page }) => {
   await choose(page, 'E2E Bram');
   expect((await saved).ok()).toBe(true);
   await expect(picker(page)).toContainText('E2E Bram');
+  expect(await storedVoice(request)).toBe('E2E Bram');
 });
 
-test('a saved project voice survives a reload, and so does going back to default', async ({ page }) => {
+test('a saved project voice survives a reload, and so does going back to default', async ({ page, request }) => {
   await page.goto(detailsUrl);
   await expect(picker(page)).toContainText('E2E Bram');
 
@@ -59,6 +70,9 @@ test('a saved project voice survives a reload, and so does going back to default
   await choose(page, /^Default Speaker/);
   expect((await cleared).ok()).toBe(true);
 
+  expect(await storedVoice(request)).toBeNull();
+
   await page.reload();
+  await expect(picker(page)).toContainText(/^Default Speaker/);
   await expect(picker(page)).not.toContainText('E2E Bram');
 });

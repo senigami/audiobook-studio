@@ -27,6 +27,8 @@ export default defineConfig({
       url: `http://127.0.0.1:${BACKEND_PORT}/api/projects`,
       reuseExistingServer: false,
       timeout: 90_000,
+      // Without this Playwright SIGKILLs the server and the temp data dir leaks.
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 15_000 },
     },
     {
       command: `npm run dev -- --host 127.0.0.1 --port ${FRONTEND_PORT} --strictPort`,

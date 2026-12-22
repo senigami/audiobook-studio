@@ -1,6 +1,6 @@
 """Boot the real backend against a throwaway data dir with a known seed.
 
-Used by Playwright's webServer (frontend/playwright.config.ts). Never points at
+Used by Playwright's webServer (frontend/playwright.seeded.config.ts). Never points at
 the owner's data: every path lives under a fresh temp directory, wiped on exit.
 
 Seed: voices "E2E Aria" and "E2E Bram" (v2 layout, Default variant), plus the
@@ -10,15 +10,30 @@ import atexit
 import json
 import os
 import shutil
+import signal
 import sys
 import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[4]
 PORT = int(os.environ.get("E2E_BACKEND_PORT", "8124"))
+if PORT == 8123:
+    sys.exit("seeded_backend: port 8123 is the real Studio server; pick another port")
 
 data = Path(tempfile.mkdtemp(prefix="abf-e2e-"))
 atexit.register(shutil.rmtree, data, ignore_errors=True)
+
+
+def _exit_on_signal(signum, _frame):
+    # Playwright stops this process with SIGTERM (gracefulShutdown in the config).
+    # uvicorn shuts down, then re-raises the signal; turning it into SystemExit
+    # here lets atexit remove the temp dir instead of the default handler
+    # killing the process with the dir still on disk.
+    raise SystemExit(128 + signum)
+
+
+signal.signal(signal.SIGTERM, _exit_on_signal)
+signal.signal(signal.SIGINT, _exit_on_signal)
 
 # BASE_DIR stays the repo (the TTS Server script and plugins live there); every
 # path that holds data is redirected into the temp dir.
