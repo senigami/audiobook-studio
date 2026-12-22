@@ -1,6 +1,8 @@
 from unittest.mock import patch
 
 import pytest
+import subprocess
+
 from fastapi.testclient import TestClient
 
 from app.engines import system_hardware as hw
@@ -31,6 +33,15 @@ def test_notice_by_host(system, machine, nvidia, notice):
 def test_missing_nvidia_smi_means_no_gpu():
     with patch.object(hw.subprocess, "run", side_effect=FileNotFoundError):
         assert hw._has_nvidia_gpu() is False
+
+
+def test_nvidia_smi_is_bounded_and_never_uses_a_shell():
+    with patch.object(hw.subprocess, "run", side_effect=subprocess.TimeoutExpired("nvidia-smi", 5)) as run:
+        assert hw._has_nvidia_gpu() is False
+    args, kwargs = run.call_args
+    assert args[0] == ["nvidia-smi"]
+    assert kwargs.get("timeout") is not None and kwargs["timeout"] <= 10
+    assert not kwargs.get("shell", False)
 
 
 def test_endpoint_returns_detection():

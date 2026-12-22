@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { HardwareNotice } from '@/pages/Engines/components/HardwareNotice';
@@ -26,14 +26,26 @@ describe('HardwareNotice', () => {
     )).toBeInTheDocument();
   });
 
-  it('shows nothing on a supported host or when the report fails', async () => {
+  // Settle the component's fetch (resolved or rejected) and its state update, with no timers.
+  async function settleFetch() {
+    await act(async () => {
+      await vi.mocked(api.fetchSystemHardware).mock.results[0]?.value?.catch(() => undefined);
+    });
+  }
+
+  it('shows nothing on a supported host', async () => {
     vi.mocked(api.fetchSystemHardware).mockResolvedValue(hw(null) as any);
-    const { container, rerender } = render(<HardwareNotice />);
-    await Promise.resolve();
+    const { container } = render(<HardwareNotice />);
+    await settleFetch();
+    expect(api.fetchSystemHardware).toHaveBeenCalledTimes(1);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows nothing when the hardware report fails', async () => {
     vi.mocked(api.fetchSystemHardware).mockRejectedValue(new Error('down'));
-    rerender(<HardwareNotice key="2" />);
-    await Promise.resolve();
-    expect(screen.queryByTestId('hardware-notice')).toBeNull();
+    const { container } = render(<HardwareNotice />);
+    await settleFetch();
+    expect(api.fetchSystemHardware).toHaveBeenCalledTimes(1);
+    expect(container).toBeEmptyDOMElement();
   });
 });
