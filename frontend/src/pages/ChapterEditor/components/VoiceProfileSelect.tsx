@@ -91,11 +91,13 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
 
   // A sample started from this list stops when the list closes or the picker
   // goes away; a preview started anywhere else is left alone.
-  const previewUrlsRef = useRef<Set<string>>(new Set());
-  previewUrlsRef.current = new Set(choices.map((opt) => opt.preview_url).filter((url): url is string => Boolean(url)));
+  const previewUrls = useMemo(
+    () => new Set(choices.map((opt) => opt.preview_url).filter((url): url is string => Boolean(url))),
+    [choices],
+  );
   const stopOwnPreview = () => {
     const bus = getSnapshot();
-    if (bus.scope === 'preview' && bus.playing && bus.audioUrl && previewUrlsRef.current.has(bus.audioUrl)) pause();
+    if (bus.scope === 'preview' && bus.playing && bus.audioUrl && previewUrls.has(bus.audioUrl)) pause();
   };
   const selected = choices.find((opt) => opt.value === value) ?? null;
   const triggerLabel = value ? (selected?.name ?? value) : defaultLabel;
@@ -153,15 +155,18 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
     stopOwnPreview();
     if (restoreFocus) triggerRef.current?.focus();
   };
-  const closeRef = useRef(close);
-  closeRef.current = close;
+  // Latest values for the document listener and the unmount cleanup.
+  const latestRef = useRef({ open, close, stopOwnPreview });
+  useEffect(() => {
+    latestRef.current = { open, close, stopOwnPreview };
+  });
 
   // Capture phase: this picker (and its play buttons) stop pointerdown from
   // bubbling, so a bubbling listener would miss a press inside a second picker.
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) closeRef.current();
+      if (!rootRef.current?.contains(event.target as Node)) latestRef.current.close();
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     return () => {
@@ -170,12 +175,9 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
   }, [open]);
 
   // Unmounting while open (leaving the page, a row removed) also stops the sample.
-  const openRef = useRef(open);
-  openRef.current = open;
-  const stopOwnPreviewRef = useRef(stopOwnPreview);
-  stopOwnPreviewRef.current = stopOwnPreview;
   useEffect(() => () => {
-    if (openRef.current) stopOwnPreviewRef.current();
+    const latest = latestRef.current;
+    if (latest.open) latest.stopOwnPreview();
   }, []);
 
   const toggleFilter = (key: FilterKey, value: string) => {
