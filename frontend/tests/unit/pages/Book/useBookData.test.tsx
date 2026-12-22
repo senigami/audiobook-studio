@@ -12,6 +12,7 @@ vi.mock('@/api', () => ({
     fetchProjectAudiobooks: vi.fn(),
     createChapter: vi.fn(),
     updateProject: vi.fn(),
+    deleteChapter: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
