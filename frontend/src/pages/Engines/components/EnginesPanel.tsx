@@ -138,6 +138,7 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
           version: res.version ?? null,
           requirements: Array.isArray(res.requirements) ? res.requirements : [],
           official: typeof res.official === 'boolean' ? res.official : undefined,
+          source_url: url,
         },
         stagingToken: res.staging_token,
       });

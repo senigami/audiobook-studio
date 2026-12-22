@@ -153,8 +153,8 @@ Face (#115) is a fast-follow; the `JobHandlerRegistry` question moves with BE-6 
 
 - [ ] Stage 1 (owner): manual render verification + site-redesign validation (see Visual checks above)
 - [ ] Stage 2: doc-06 cleanup checkpoint + Phase-11 closeout + doc-01 plan-file corrections
-- [ ] Stage 4: voice taxonomy Phase G C6 + Voxtral and ElevenLabs install from their own repos
-      (XTTS and mixed stay bundled, OD-0047)
+- [ ] Stage 4: Voxtral and ElevenLabs install from their own repos (XTTS and mixed stay bundled,
+      OD-0047). Voice taxonomy Phase G incl. C6 is shipped (`VoiceDetailHeader.tsx`).
 - [ ] #343: new 2.0 demo bundle and Studio Narrator voice file (licence release gate above)
 - [ ] #379: open Dependabot alerts, handled in the release ship checklist
 - [ ] Stage 5: perf P1–P6 confirmed; final broad `pytest` gate; `npm audit` re-run (hygiene, was 0
