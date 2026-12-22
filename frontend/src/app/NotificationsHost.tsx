@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { useToast } from '@/hooks/useToast';
-import { APP_TOAST_EVENT, type ToastAction } from '@/utils/toast';
+import { APP_TOAST_EVENT, type ToastAction, type ToastOptions } from '@/utils/toast';
 import type { ToastState } from '@/hooks/useToast';
 
 export interface ConfirmConfig {
@@ -24,9 +24,9 @@ export function useNotifications() {
 
   useEffect(() => {
     const handler = (event: Event) => {
-      const detail = (event as CustomEvent<{ message?: string; action?: ToastAction }>).detail;
+      const detail = (event as CustomEvent<{ message?: string; action?: ToastAction } & ToastOptions>).detail;
       if (detail?.message) {
-        showToast(detail.message, detail.action);
+        showToast(detail.message, detail.action, { tone: detail.tone, detail: detail.detail });
       }
     };
     window.addEventListener(APP_TOAST_EVENT, handler);
@@ -81,7 +81,7 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toast, onDi
               left: '50%',
               transform: 'translateX(-50%)',
               zIndex: 9999,
-              background: 'var(--as-ink)',
+              background: toast.tone === 'error' ? 'var(--action-danger)' : 'var(--as-ink)',
               color: 'var(--text-on-accent)',
               padding: '12px 20px',
               borderRadius: '12px',
@@ -97,7 +97,12 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toast, onDi
               border: '1px solid var(--glass-border)'
             }}
           >
-            <span style={{ minWidth: 0, overflowWrap: 'break-word' }}>{toast.message}</span>
+            <span style={{ minWidth: 0, overflowWrap: 'break-word' }}>
+              {toast.message}
+              {toast.detail && (
+                <span style={{ display: 'block', fontWeight: 400, fontSize: '0.8rem', opacity: 0.9 }}>{toast.detail}</span>
+              )}
+            </span>
             {toast.action && (
               <button
                 onClick={() => {
@@ -105,7 +110,7 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toast, onDi
                   onDismissToast();
                 }}
                 style={{
-                  background: 'var(--action-primary)',
+                  background: toast.tone === 'error' ? 'rgba(255,255,255,0.2)' : 'var(--action-primary)',
                   color: 'var(--text-on-accent)',
                   padding: '4px 10px',
                   borderRadius: '6px',

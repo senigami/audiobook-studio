@@ -913,6 +913,32 @@ describe('useQueueSync', () => {
 
   // ── P7 — Fallback-poll interval hygiene ──────────────────────────────────
 
+  it('keeps retrying a failed first load even while the socket is connected', async () => {
+    vi.useFakeTimers();
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      (api.getProcessingQueue as any)
+        .mockRejectedValueOnce(new Error('server starting'))
+        .mockResolvedValue([{ id: 'late', status: 'queued' }]);
+
+      const { result } = renderHook(() => useQueueSync());
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+      expect(result.current.queue).toHaveLength(0);
+
+      await act(async () => {
+        vi.advanceTimersByTime(60000);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(api.getProcessingQueue).toHaveBeenCalledTimes(2);
+      expect(result.current.queue.map((q: any) => q.id)).toEqual(['late']);
+    } finally {
+      errorSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('[P7] fallback-poll interval is cleared on unmount (no leak)', async () => {
     vi.useFakeTimers();
 

@@ -182,7 +182,9 @@ export function useChapterPlayback(
 
   const stopPlayback = () => {
     stopSkim();
-    if (playerBusState.scope === 'segment') {
+    // Read the bus through the ref: this runs from an unmount cleanup that
+    // captured the first render, whose `playerBusState` is long stale.
+    if (skimStateRef.current.scope === 'segment') {
       stop();
     }
     setPlayingSegmentId(null);

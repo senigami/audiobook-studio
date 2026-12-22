@@ -1,0 +1,90 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { emitToast, TOAST_VISIBLE_MS } from '@/utils/toast';
+
+export interface PendingDeleteOptions {
+    /** Toast text shown with Undo, e.g. `Deleted Chapter 7`. */
+    message: string;
+    /** The real delete (and refresh). Throw or reject to signal failure. */
+    run: () => Promise<unknown>;
+    /** Red toast title when the server refuses, e.g. `Couldn't delete Chapter 7`. */
+    failureMessage: string;
+}
+
+interface Entry extends PendingDeleteOptions {
+    timer: ReturnType<typeof setTimeout>;
+}
+
+/**
+ * One shared approach for undoable deletes: the row hides at once, the real
+ * request waits for the undo window, Undo restores the row, a failure restores
+ * it too with a red "Try again" toast, and leaving the page commits what is
+ * still pending instead of dropping it.
+ */
+export function usePendingDeletes() {
+    const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(new Set());
+    const pendingRef = useRef<Record<string, Entry>>({});
+    const mountedRef = useRef(true);
+
+    const setHidden = useCallback((id: string, hidden: boolean) => {
+        if (!mountedRef.current) return;
+        setHiddenIds(prev => {
+            if (prev.has(id) === hidden) return prev;
+            const next = new Set(prev);
+            if (hidden) next.add(id); else next.delete(id);
+            return next;
+        });
+    }, []);
+
+    const commit = useCallback(async (id: string, schedule: (id: string, o: PendingDeleteOptions) => void) => {
+        const entry = pendingRef.current[id];
+        if (!entry) return;
+        delete pendingRef.current[id];
+        try {
+            await entry.run();
+            setHidden(id, false);
+        } catch (e) {
+            console.error(entry.failureMessage, e);
+            setHidden(id, false);
+            emitToast(entry.failureMessage, {
+                label: 'Try again',
+                onClick: () => schedule(id, entry),
+            }, { tone: 'error', detail: 'It is back in the list.' });
+        }
+    }, [setHidden]);
+
+    const schedule = useCallback((id: string, options: PendingDeleteOptions) => {
+        const existing = pendingRef.current[id];
+        if (existing) clearTimeout(existing.timer);
+        setHidden(id, true);
+        pendingRef.current[id] = {
+            ...options,
+            timer: setTimeout(() => { void commit(id, schedule); }, TOAST_VISIBLE_MS),
+        };
+        emitToast(options.message, {
+            label: 'Undo',
+            onClick: () => {
+                const pending = pendingRef.current[id];
+                if (pending) {
+                    clearTimeout(pending.timer);
+                    delete pendingRef.current[id];
+                }
+                setHidden(id, false);
+            },
+        });
+    }, [commit, setHidden]);
+
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+            // Leaving the page must not drop a delete the user already made.
+            Object.values(pendingRef.current).forEach(entry => {
+                clearTimeout(entry.timer);
+                void entry.run().catch(e => console.error(entry.failureMessage, e));
+            });
+            pendingRef.current = {};
+        };
+    }, []);
+
+    return { hiddenIds, schedule };
+}

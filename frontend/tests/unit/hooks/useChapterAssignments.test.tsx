@@ -39,6 +39,8 @@ const INITIAL_REV = 'rev-0';
 const AFTER_FIRST_REV = 'rev-1';
 const AFTER_SECOND_REV = 'rev-2';
 
+const CURRENT_VISIT = { visit: 1, isCurrent: () => true };
+
 describe('useChapterAssignments — consecutive assignment revision tracking (B2)', () => {
   // Shared mock state simulating what the parent component provides
   let scriptViewData: ReturnType<typeof makeScriptView> | null;
@@ -83,7 +85,8 @@ describe('useChapterAssignments — consecutive assignment revision tracking (B2
         [],
         [],
         [],
-        vi.fn()
+        vi.fn(),
+        CURRENT_VISIT
       )
     );
 
@@ -131,7 +134,8 @@ describe('useChapterAssignments — consecutive assignment revision tracking (B2
         [],
         [],
         [],
-        vi.fn()
+        vi.fn(),
+        CURRENT_VISIT
       )
     );
 
@@ -166,7 +170,8 @@ describe('useChapterAssignments — consecutive assignment revision tracking (B2
         [],
         [],
         [],
-        vi.fn()
+        vi.fn(),
+        CURRENT_VISIT
       )
     );
 

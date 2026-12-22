@@ -106,8 +106,9 @@ export function useBookData({
           setAvailableAudiobooks([]);
         }
       } catch (error) {
+        // A failed reload keeps what is on screen; blanking the book here
+        // would turn a transient network error into an empty page.
         console.error(error);
-        setProject(null);
       } finally {
         setLoading(false);
       }
@@ -218,6 +219,10 @@ export function useBookData({
   );
 
   const actions = useProjectActions(bookId, () => reload(false), navigate, onOpenQueue);
+  const visibleChapters = React.useMemo(
+    () => chapters.filter((chapter) => !actions.hiddenChapterIds.has(chapter.id)),
+    [chapters, actions.hiddenChapterIds],
+  );
   const handleProjectVoiceChange = React.useCallback(
     async (voice: string) => {
       const previousVoice = selectedVoice;
@@ -246,7 +251,8 @@ export function useBookData({
     jobs,
     segmentProgress,
     project,
-    chapters,
+    // Chapters waiting out their delete-undo window are hidden at once.
+    chapters: visibleChapters,
     characters,
     availableAudiobooks,
     loading,

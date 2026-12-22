@@ -12,6 +12,7 @@ const mockUseProjectActions = vi.hoisted(() =>
     handleCreateChapter: vi.fn(),
     handleUpdateProject: vi.fn(),
     handleDeleteChapter: vi.fn(),
+    hiddenChapterIds: new Set<string>(),
     handleReorderChapters: vi.fn(),
     handleQueueChapter: vi.fn(),
     handleResetChapterAudio: vi.fn(),

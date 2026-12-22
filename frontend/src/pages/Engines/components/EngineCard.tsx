@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { displayUrl } from '@/utils/safeUrl';
 import { ChevronRight, Cloud, Play, ShieldCheck, Download, Trash2, ShieldAlert, Loader2, Blend } from 'lucide-react';
 import type { TtsEngine, Settings } from '@/types';
 import { api } from '@/api';
@@ -38,7 +39,9 @@ export const EngineCard: React.FC<{
   effectiveCap?: number;
   memoryMeasurable?: boolean;
   onLimitsRefresh?: () => void;
-}> = ({ engine, onUpdate, onShowNotification, settings, safeMax, hardMax, effectiveCap, memoryMeasurable = true, onLimitsRefresh }) => {
+  /** Official plugin website from the registry; only shown in this expanded detail. */
+  websiteUrl?: string | null;
+}> = ({ engine, onUpdate, onShowNotification, settings, safeMax, hardMax, effectiveCap, memoryMeasurable = true, onLimitsRefresh, websiteUrl }) => {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -340,6 +343,21 @@ export const EngineCard: React.FC<{
             </a>
           )}
         </p>
+
+        {websiteUrl && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', margin: '0 0 1.25rem 0', fontSize: '0.85rem' }}>
+            <span style={{ color: 'var(--text-muted)' }}>Website</span>
+            <a
+              href={websiteUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Website, ${displayUrl(websiteUrl)} (opens in a new tab)`}
+              style={{ color: 'var(--action-primary)', textDecoration: 'none', overflowWrap: 'anywhere' }}
+            >
+              {displayUrl(websiteUrl)} {'\u2197'}
+            </a>
+          </div>
+        )}
 
         {displayEngine.cloud && (
           <div

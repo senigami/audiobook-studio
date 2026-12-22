@@ -18,6 +18,20 @@ describe('LiveJobsStore', () => {
     expect(state.eventsById['job1'].status).toBe('running');
   });
 
+  it('does not turn a cancel or progress message into an error', () => {
+    const store = createLiveJobsStore();
+    store.applyEvent({ type: 'studio_job_event', job_id: 'job1', status: 'running', message: 'Rendering segment 12 of 40', updated_at: 1000, scope: 'job' } as any);
+    store.applyEvent({ type: 'studio_job_event', job_id: 'job1', status: 'cancelled', message: 'Cancelled by user', updated_at: 1001, scope: 'job' } as any);
+    expect(store.getState().eventsById['job1'].error).toBeUndefined();
+    expect(store.getState().eventsById['job1'].message).toBe('Cancelled by user');
+  });
+
+  it('still records the message as the error for a failed job', () => {
+    const store = createLiveJobsStore();
+    store.applyEvent({ type: 'studio_job_event', job_id: 'job2', status: 'failed', message: 'Voice sample missing', updated_at: 1000, scope: 'job' } as any);
+    expect(store.getState().eventsById['job2'].error).toBe('Voice sample missing');
+  });
+
   it('keeps render-group context from studio_job_event updates', () => {
     const store = createLiveJobsStore();
     store.applyEvent({

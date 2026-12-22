@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { Plus, Zap, ArrowUpDown, Book } from 'lucide-react';
 import { api } from '@/api';
@@ -62,7 +62,7 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
   const location = useLocation();
 
   const [project, setProject] = useState<Project | null>(null);
-  const [chapters, setChapters] = useState<Chapter[]>([]);
+  const [allChapters, setChapters] = useState<Chapter[]>([]);
   const [characters, setCharacters] = useState<Character[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentTab, setCurrentTab] = useState<'chapters' | 'characters' | 'assemblies' | 'backups'>('chapters');
@@ -141,6 +141,7 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
     handleCreateChapter,
     handleUpdateProject,
     handleDeleteChapter,
+    hiddenChapterIds,
     handleReorderChapters,
     handleQueueChapter,
     handleResetChapterAudio,
@@ -152,6 +153,8 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
     handleUpdateBackupMetadata,
     handleUpdateAudiobookMetadata
   } = useProjectActions(effectiveProjectId, loadData, navigate, onOpenQueue);
+  // Chapters waiting out their delete-undo window are hidden at once.
+  const chapters = useMemo(() => allChapters.filter(c => !hiddenChapterIds.has(c.id)), [allChapters, hiddenChapterIds]);
 
   useEffect(() => {
     const isTransition = project?.id !== effectiveProjectId;
@@ -446,7 +449,7 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
                     else { handleQueueChapter(chap.id, effectiveProjectVoice); }
                   }}
                   onResetAudio={id => setConfirmConfig({ title: 'Reset Audio', message: 'Delete all audio for this chapter?', isDestructive: true, onConfirm: () => handleResetChapterAudio(id) })}
-                  onDeleteChapter={id => setConfirmConfig({ title: 'Delete Chapter', message: 'Permanently delete this chapter?', isDestructive: true, onConfirm: () => handleDeleteChapter(id) })}
+                  onDeleteChapter={id => setConfirmConfig({ title: 'Delete Chapter', message: 'Permanently delete this chapter?', isDestructive: true, onConfirm: () => handleDeleteChapter(id, chapters.find(c => c.id === id)?.title) })}
                   onExportSample={async chap => { setIsExporting(chap.id); try { const blob = await api.exportChapterVideo(chap.id, { projectId: effectiveProjectId }); downloadBlob(blob, `${chap.title || 'chapter'}-sample.mp4`); } catch (e) { emitToast(e instanceof Error ? e.message : 'Could not create the video.'); } finally { setIsExporting(null); } }}
                   isExporting={isExporting} formatLength={formatLength}
                 />

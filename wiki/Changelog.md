@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Changed] - 2026-12-21
 
+### Front-end fixes
+
+- **Removing a job from the queue hides it at once:** Undo brings it back, the removal still happens if you leave the page, and a refusal shows a red message and restores the row. Deleting a book, chapter or voice works the same way.
+- **Failed saves say so:** the Hugging Face token, voice sample uploads, tags and variant renames now show a red message and keep what was really saved.
+- **Clear All** closes and tells you when nothing was removed. A cancelled job shows where it stopped, not a red error.
+- **The queue recovers** if it fails to load the first time, instead of staying empty.
+- **Exporting several voices** downloads them one after another.
+- **Engines page:** an expanded official plugin shows a Website link.
+- **Smaller fixes:** leaving a chapter stops playback, the microphone is released if you leave mid-prompt, a failed reload no longer blanks the book, and the app tour links point at real repositories.
+
 ### Plugins and the TTS Server
 
 - **The Engines page explains when this computer is a poor fit for XTTS:** an Intel Mac or a PC with no NVIDIA graphics card now shows a short note at the top, and says cloud engines like ElevenLabs still work.

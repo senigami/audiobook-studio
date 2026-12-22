@@ -74,8 +74,11 @@ export function useMicRecorder(): UseMicRecorderResult {
 
     // Full teardown on unmount so a component unmounting mid-recording doesn't
     // leak the mic stream / audio context / intervals.
+    const mountedRef = useRef(true);
     useEffect(() => {
+        mountedRef.current = true;
         return () => {
+            mountedRef.current = false;
             cleanupTimers();
             cleanupAudioGraph();
         };
@@ -91,8 +94,16 @@ export function useMicRecorder(): UseMicRecorderResult {
             return;
         }
 
+        // Unmounted while the permission prompt was open: release the mic now,
+        // the unmount cleanup already ran and will not see this stream.
+        if (!mountedRef.current) {
+            stream.getTracks().forEach(track => track.stop());
+            return;
+        }
+
         streamRef.current = stream;
 
+        try {
         // Level metering: AudioContext + AnalyserNode reading time-domain
         // samples, converted to an RMS-based dBFS reading.
         const AudioContextCtor = window.AudioContext || (window as any).webkitAudioContext;
@@ -140,7 +151,16 @@ export function useMicRecorder(): UseMicRecorderResult {
         }, TIMER_INTERVAL_MS);
 
         setState('recording');
-    }, []);
+        } catch (error) {
+            // Anything after the stream opened (AudioContext, MediaRecorder) can
+            // throw; never leave the mic live behind an idle UI.
+            console.error('Failed to start recording', error);
+            cleanupTimers();
+            cleanupAudioGraph();
+            recorderRef.current = null;
+            setState('idle');
+        }
+    }, [cleanupTimers, cleanupAudioGraph]);
 
     const stop = useCallback(() => {
         cleanupTimers();

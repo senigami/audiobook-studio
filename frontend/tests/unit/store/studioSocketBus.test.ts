@@ -11,6 +11,17 @@ describe('studioSocketBus', () => {
     resetStudioSocketBusForTests();
   });
 
+  it('keeps delivering to the other listeners when one throws', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const after = vi.fn();
+    subscribeStudioSocketMessages(() => { throw new Error('boom'); });
+    subscribeStudioSocketMessages(after);
+
+    expect(() => publishStudioSocketMessage({ type: 'x' })).not.toThrow();
+    expect(after).toHaveBeenCalledTimes(1);
+    errorSpy.mockRestore();
+  });
+
   it('increments frameId and sends a structured envelope on publish', () => {
     const listener = vi.fn();
     subscribeStudioSocketMessages(listener);

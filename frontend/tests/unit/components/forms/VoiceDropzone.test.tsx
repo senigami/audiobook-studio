@@ -8,6 +8,7 @@ describe('VoiceDropzone', () => {
     
     // Mock URL.createObjectURL
     global.URL.createObjectURL = vi.fn(() => 'mock-url');
+    global.URL.revokeObjectURL = vi.fn();
     
     // Mock Audio
     global.Audio = vi.fn().mockImplementation(function(this: any) {
@@ -20,6 +21,13 @@ describe('VoiceDropzone', () => {
 
     // Mock alert
     global.alert = vi.fn();
+  });
+
+  it('releases the object URL once the duration is read', async () => {
+    const { container } = render(<VoiceDropzone onFilesChange={vi.fn()} />);
+    const file = new File(['audio'], 'leak.wav', { type: 'audio/wav' });
+    fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
+    await waitFor(() => expect(global.URL.revokeObjectURL).toHaveBeenCalledWith('mock-url'));
   });
 
   it('handles file selection via input', async () => {
