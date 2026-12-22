@@ -152,6 +152,7 @@
   --surface-dim: rgba(0, 0, 0, 0.03);             /* barely-there dark tint */
   --success-tint-bg: rgba(16, 185, 129, 0.1);     /* success surface tint */
   --success-color: #10b981;                        /* success status color (= --success alias) */
+  --success-on-tint: #166534;                     /* success text on --success-tint-bg (6.2:1) */
   --accent-focus-ring: rgba(30, 79, 216, 0.08);  /* focus ring glow around inputs */
   --cloud-tint-bg: rgba(14, 165, 233, 0.12);      /* cloud-engine accent tint */
   --cloud-tint-border: rgba(14, 165, 233, 0.2);   /* cloud-engine surface border */
@@ -327,6 +328,7 @@
   --success-text:         #34d399;
   --success-color:        #10b981;
   --success-tint-bg:      rgba(16, 185, 129, 0.12);
+  --success-on-tint:      #4ade80;
   --on-success:           #052e16;              /* NEW */
   --status-cached-text:   #fbbf24;              /* NEW; pending P3 (StatusOrb cached state) */
   --status-cached-ring:   #fbbf24;              /* NEW; pending P3 (StatusOrb cached state) */

@@ -27,7 +27,7 @@ describe('ResyncPreviewModal', () => {
     expect(screen.getByText('12')).toBeInTheDocument();
     expect(screen.getByText('8')).toBeInTheDocument();
     
-    fireEvent.click(screen.getByText('Commit Changes'));
+    fireEvent.click(screen.getByText('Apply'));
     expect(onConfirm).toHaveBeenCalled();
   });
 
@@ -43,7 +43,7 @@ describe('ResyncPreviewModal', () => {
       />
     );
 
-    fireEvent.click(screen.getByText('Back to Editor'));
+    fireEvent.click(screen.getByText('Cancel'));
     expect(onCancel).toHaveBeenCalled();
   });
 });
