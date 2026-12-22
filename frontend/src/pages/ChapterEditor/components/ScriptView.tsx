@@ -24,6 +24,7 @@ import { AnnotationGutter } from '@/pages/ChapterEditor/components/AnnotationGut
 import { castGlyphsForSpan } from '@/pages/ChapterEditor/components/AnnotationGutter/castGlyphs';
 import { isStageDirection, spanCue, wordBoundsAtOffset, type BrushSize, type PaintTarget } from '@/pages/ChapterEditor/castBrush';
 import { formatCueDisplay } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/cueFormat';
+import { VoicePreviewButton } from '@/components/VoicePreviewButton';
 import { useRovingTabindex } from '@/hooks/useRovingTabindex';
 import '@/pages/ChapterEditor/components/ScriptView.css';
 
@@ -948,6 +949,10 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
                 {variationLabel && (
                   <span className="script-line-variation">{variationLabel}</span>
                 )}
+                <VoicePreviewButton
+                  url={profileByName.get(span.speaker_profile_name ?? char?.speaker_profile_name ?? '')?.preview_url}
+                  name={char?.name ?? 'Narrator'}
+                />
               </div>
             )
           ) : (

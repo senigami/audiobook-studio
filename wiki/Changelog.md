@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Changed] - 2026-12-21
 
+### Chapter editor and casting
+
+- **Autosave waits for you to stop typing:** the chapter text saved on every key press after the first; it now saves once, 1.5 seconds after you pause, and when you leave the chapter.
+- **New chapters can start blank:** Add Chapter has a Start blank button that opens the empty chapter in Write.
+- **Chapters reopen on the mode you left them in:** Write is the default, and each chapter remembers its own last mode.
+- **One voice picker everywhere:** the plain voice dropdowns on the Cast screen, the Narrator row and the temp character box are now a searchable list with this book's cast first and a play button on each voice.
+- **Cast shows line and word counts:** every character, and the Narrator, shows how many lines and words it speaks across the book, and where its voice comes from.
+- **Hear a voice in the Stage view:** each speaker in the Stage view has a play button for that voice's sample.
+
 ### Plugins and the TTS Server
 
 - **The Engines page explains when this computer is a poor fit for XTTS:** an Intel Mac or a PC with no NVIDIA graphics card now shows a short note at the top, and says cloud engines like ElevenLabs still work.

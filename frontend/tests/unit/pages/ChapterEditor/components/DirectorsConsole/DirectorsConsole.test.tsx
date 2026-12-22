@@ -125,6 +125,17 @@ describe('DirectorsConsole workspace', () => {
     expect(screen.queryByRole('tab', { name: 'Casting Call' })).not.toBeInTheDocument();
   });
 
+  it('opens on the requested mode and reports each mode the user switches to', () => {
+    const onToolChange = vi.fn();
+    renderConsole({ initialToolId: 'booth', onToolChange });
+    expect(modeTab('Listen')).toHaveAttribute('aria-selected', 'true');
+    expect(onToolChange).not.toHaveBeenCalled();
+
+    fireEvent.click(modeTab('Write'));
+    expect(onToolChange).toHaveBeenCalledWith('write');
+    expect(modeTab('Write')).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('puts the active mode inspector content in the right-hand inspector and hides it with the toggle', async () => {
     const user = userEvent.setup();
     renderConsole();

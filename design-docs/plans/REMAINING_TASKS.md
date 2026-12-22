@@ -143,7 +143,7 @@ Face (#115) is a fast-follow; the `JobHandlerRegistry` question moves with BE-6 
     state/docs updates (6.1–6.3) + update-flow test (5.2) *(post-v2)*
 - **Chapter editor art-program:** catalog tasks 001 to 018 and 020 shipped in PR #455
   (2026-12-20, run `188-chapter-editor-console`, [plan](active/chapter_editor_catalog_completion/README.md));
-  task 015 is partly built. Open from #188: #422, #424, #425, #427, #431, plus #453, #454. Task 019
+  task 015 is partly built. Open from #188: #424, plus #453, #454 (#422, #425, #427 and #431 ship in the editor north-star gaps PR). Task 019
   (retire the Script/Source-Text tab pair and the per-span dropdown) is checklist
   `legacy-project-details-retirement`.
 

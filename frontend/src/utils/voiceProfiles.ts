@@ -11,6 +11,8 @@ export interface VoiceOption {
     character_color?: string;
     character_id?: string;
     profile_name?: string;
+    /** The voice's saved sample, when it has one. */
+    preview_url?: string | null;
 }
 
 export function getDefaultEngineId(engines?: TtsEngine[]): VoiceEngine {
@@ -150,6 +152,7 @@ export function buildVoiceOptions(
                 is_speaker: true,
                 disabled: !selectable,
                 disabled_reason: disabledReason,
+                preview_url: profile.preview_url ?? null,
             });
         }
     }
@@ -185,6 +188,7 @@ export function buildVoiceOptions(
                 is_speaker: false,
                 disabled: !selectable,
                 disabled_reason: disabledReason,
+                preview_url: profile.preview_url ?? null,
             };
         });
 

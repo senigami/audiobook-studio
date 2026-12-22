@@ -76,3 +76,59 @@ def promote_character(character_id: str) -> bool:
             cursor.execute("UPDATE characters SET chapter_id = NULL WHERE id = ?", (character_id,))
             conn.commit()
             return cursor.rowcount > 0
+
+
+def get_character_rollup(project_id: str) -> Dict[str, Any]:
+    """Per-book line and word counts for every character, plus the narrator.
+
+    Counts run over every chapter segment in the project. Segments with no
+    character are the narrator's. ``voice_source`` says where a character's
+    voice comes from: its own assignment, the book voice, or the engine
+    default. ``overridden_line_count`` is how many of its lines carry their
+    own voice and so ignore that cascade.
+    """
+    with _db_lock:
+        with get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT speaker_profile_name FROM projects WHERE id = ?", (project_id,))
+            project_row = cursor.fetchone()
+            book_voice = ((project_row["speaker_profile_name"] if project_row else None) or "").strip()
+            cursor.execute("SELECT * FROM characters WHERE project_id = ?", (project_id,))
+            characters = [dict(row) for row in cursor.fetchall()]
+            cursor.execute(
+                """
+                SELECT s.character_id, s.text_content, s.speaker_profile_name
+                FROM chapter_segments s
+                JOIN chapters c ON s.chapter_id = c.id
+                WHERE c.project_id = ?
+                """,
+                (project_id,),
+            )
+            segments = cursor.fetchall()
+
+    totals: Dict[Optional[str], Dict[str, int]] = {}
+    for row in segments:
+        bucket = totals.setdefault(row["character_id"], {"lines": 0, "words": 0, "overridden": 0})
+        bucket["lines"] += 1
+        bucket["words"] += len((row["text_content"] or "").split())
+        if (row["speaker_profile_name"] or "").strip():
+            bucket["overridden"] += 1
+
+    def counts(key: Optional[str]) -> Dict[str, int]:
+        bucket = totals.get(key, {"lines": 0, "words": 0, "overridden": 0})
+        return {
+            "line_count": bucket["lines"],
+            "word_count": bucket["words"],
+            "overridden_line_count": bucket["overridden"],
+        }
+
+    rollup = []
+    for character in characters:
+        if (character.get("speaker_profile_name") or "").strip():
+            source = "character"
+        elif book_voice:
+            source = "book"
+        else:
+            source = "default"
+        rollup.append({"character_id": character["id"], "voice_source": source, **counts(character["id"])})
+    return {"characters": rollup, "narrator": counts(None)}

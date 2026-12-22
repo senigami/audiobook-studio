@@ -8,6 +8,7 @@ import { ChapterTable } from '@/pages/Book/components/ChapterTable';
 import { BookmarkList } from '@/components/BookmarkList';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import { setLastChapter } from '@/pages/Book/lib/stages';
+import { setLastChapterTab } from '@/pages/Book/lib/chapterTab';
 import { emitToast } from '@/utils/toast';
 import { downloadBlob } from '@/utils/chapterEditorHelpers';
 import { getChapterImportError, getChapterImportFileTitle, isSupportedChapterImportFile } from '@/pages/Book/lib/chapterImport';
@@ -114,6 +115,21 @@ export function ContentsStage() {
     }
   };
 
+  /** A blank chapter opens straight into Write. */
+  const handleStartBlank = async (title: string) => {
+    let createdId: string | null = null;
+    const created = await actions.handleCreateChapter(title, '', null, chapters.length, (chapter) => {
+      createdId = chapter.id;
+    });
+    if (!created) return;
+    setShowAddChapterModal(false);
+    if (createdId && bookId) {
+      setLastChapterTab(createdId, 'write');
+      setLastChapter(bookId, createdId);
+      navigate(`/book/${bookId}/chapter/${createdId}`);
+    }
+  };
+
   const handleImportFiles = async (files: FileList | File[] | null | undefined) => {
     const fileList = files ? Array.from(files) : [];
     if (fileList.length === 0) return;
@@ -206,6 +222,7 @@ export function ContentsStage() {
         isOpen={showAddChapterModal}
         onClose={() => setShowAddChapterModal(false)}
         onSubmit={(title, text, file) => void handleCreateChapter(title, text, file)}
+        onStartBlank={(title) => void handleStartBlank(title)}
         submitting={actions.submitting}
       />
     </section>

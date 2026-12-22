@@ -32,9 +32,14 @@ vi.mock('@/pages/Book/components/ChapterTable', () => ({
 vi.mock('@/pages/Book/components/AddChapterModal', () => ({
   AddChapterModal: (props: any) =>
     props.isOpen ? (
-      <button type="button" onClick={() => props.onSubmit('Title', 'Text', null)}>
-        Submit chapter
-      </button>
+      <>
+        <button type="button" onClick={() => props.onSubmit('Title', 'Text', null)}>
+          Submit chapter
+        </button>
+        <button type="button" onClick={() => props.onStartBlank('Prologue')}>
+          Start blank
+        </button>
+      </>
     ) : null,
 }));
 
@@ -169,6 +174,33 @@ describe('ContentsStage publish-readiness control', () => {
 
     expect(dropzone).toHaveAttribute('aria-label', 'Import manuscript, browse or drop files');
     expect(await screen.findByText('Import manuscript')).toBeInTheDocument();
+  });
+
+  it('Start blank creates an empty chapter and opens it in Write', async () => {
+    const handleCreateChapter = vi.fn(async (_t, _x, _f, _o, onCreated) => {
+      onCreated?.({ id: 'new-ch' });
+      return true;
+    });
+    vi.mocked(useBookDataContext).mockReturnValue({
+      ...vi.mocked(useBookDataContext)(),
+      actions: { ...vi.mocked(useBookDataContext)().actions, handleCreateChapter },
+    } as any);
+
+    render(
+      <MemoryRouter initialEntries={['/book/book-1/contents']}>
+        <Routes>
+          <Route path="/book/:bookId/contents" element={<ContentsStage />} />
+          <Route path="/book/:bookId/chapter/:chapterId" element={<div>Workspace opened</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /new chapter/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start blank' }));
+
+    expect(await screen.findByText('Workspace opened')).toBeInTheDocument();
+    expect(handleCreateChapter).toHaveBeenCalledWith('Prologue', '', null, 0, expect.any(Function));
+    expect(localStorage.getItem('studio.chapter.new-ch.lastTab')).toBe('write');
   });
 
   it('shows a toast when importing a file fails', async () => {

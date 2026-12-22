@@ -9,10 +9,12 @@ interface AddChapterModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (title: string, text: string, file: File | null) => void;
+  /** Create an empty chapter and open it in Write. */
+  onStartBlank?: (title: string) => void;
   submitting: boolean;
 }
 
-export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClose, onSubmit, submitting }) => {
+export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClose, onSubmit, onStartBlank, submitting }) => {
   const [title, setTitle] = React.useState('');
   const [text, setText] = React.useState('');
   const [file, setFile] = React.useState<File | null>(null);
@@ -63,6 +65,9 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
                 )}
                 <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
                     <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>
+                    {onStartBlank && (
+                      <button type="button" disabled={submitting || !trimmedTitle} onClick={() => onStartBlank(trimmedTitle)} className="btn-ghost" title="Create an empty chapter and start writing">Start blank</button>
+                    )}
                     <button type="submit" disabled={submitting || !trimmedTitle} className="btn-primary" style={{ minWidth: '100px' }}>{submitting ? 'Saving...' : 'Add Chapter'}</button>
                 </div>
             </form>

@@ -9,9 +9,9 @@ vi.mock('@/pages/Book/BookDataContext', () => ({
 }));
 
 vi.mock('@/components/CharactersTab', () => ({
-  CharactersTab: ({ pinnedRow }: { pinnedRow?: React.ReactNode }) => (
+  CharactersTab: ({ pinnedRow }: { pinnedRow?: React.ReactNode | ((rollup: unknown) => React.ReactNode) }) => (
     <section aria-label="Character roster">
-      {pinnedRow}
+      {typeof pinnedRow === 'function' ? pinnedRow({ characters: [], narrator: { line_count: 3, word_count: 12, overridden_line_count: 0 } }) : pinnedRow}
       <div>Characters &amp; Voices</div>
     </section>
   ),
@@ -85,12 +85,14 @@ describe('CastingStage', () => {
     const narratorRow = screen.getByLabelText('Narrator default voice');
     expect(within(narratorRow).getByText('Narrator (default)')).toBeInTheDocument();
     expect(within(narratorRow).getByText('fallback for any unassigned line')).toBeInTheDocument();
+    expect(within(narratorRow).getByText('3 lines · 12 words')).toBeInTheDocument();
 
     // The narrator is now the pinned first entry of the roster (not a separate block above it).
     const roster = screen.getByRole('region', { name: 'Character roster' });
     expect(roster).toContainElement(narratorRow);
 
-    fireEvent.change(within(narratorRow).getByRole('combobox'), { target: { value: 'Alternate' } });
+    fireEvent.click(within(narratorRow).getByRole('combobox'));
+    fireEvent.click(screen.getByRole('option', { name: /Alternate/ }));
     expect(handleProjectVoiceChange).toHaveBeenCalledWith('Alternate');
   });
 });

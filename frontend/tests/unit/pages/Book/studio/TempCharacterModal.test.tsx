@@ -22,7 +22,8 @@ describe('TempCharacterModal', () => {
     const nameInput = screen.getByPlaceholderText('e.g. Innkeeper');
     fireEvent.change(nameInput, { target: { value: 'Innkeeper' } });
 
-    fireEvent.change(screen.getByLabelText('Voice'), { target: { value: 'Voice One' } });
+    fireEvent.click(screen.getByRole('combobox'));
+    fireEvent.click(screen.getByRole('option', { name: 'Voice One' }));
 
     fireEvent.click(screen.getByRole('button', { name: /create/i }));
     expect(onCreate).toHaveBeenCalledWith('Innkeeper', 'Voice One');

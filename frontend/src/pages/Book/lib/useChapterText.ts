@@ -71,8 +71,18 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     latestChapterRef.current = loadedChapter;
   });
 
+  const onSavedRef = useRef(onSaved);
   useEffect(() => {
-    if (!loadedChapter || isProduced || !hasTextChanges) return;
+    onSavedRef.current = onSaved;
+  });
+
+  // Debounced autosave. The cleanup only cancels the timer: a keystroke re-runs
+  // this effect, and that must restart the wait, never fire a save.
+  useEffect(() => {
+    if (!loadedChapter || isProduced || !hasTextChanges) {
+      pendingSaveRef.current = false;
+      return;
+    }
     setSaveState('editing');
     pendingSaveRef.current = true;
     const timer = setTimeout(async () => {
@@ -82,28 +92,28 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
         const result = await api.updateChapter(loadedChapter.id, { text_content: text });
         setLoadedChapter(result.chapter);
         setSaveState('saved');
-        await onSaved?.();
+        await onSavedRef.current?.();
       } catch (error) {
         console.error('Failed to autosave chapter text', error);
         setSaveState('error');
       }
     }, 1500);
 
+    return () => clearTimeout(timer);
+  }, [hasTextChanges, isProduced, loadedChapter, text]);
+
+  // Flush on unmount or chapter change, and only when an edit is still waiting
+  // on the debounce, so the last keystrokes are not lost.
+  useEffect(() => {
     return () => {
-      clearTimeout(timer);
-      // Flush: if the debounce was cancelled while a save was still pending
-      // (e.g. the component unmounts within 1500ms of the last keystroke),
-      // fire the save immediately so the edit is not lost.
-      if (pendingSaveRef.current) {
-        pendingSaveRef.current = false;
-        const chapter = latestChapterRef.current;
-        const textToSave = latestTextRef.current;
-        if (chapter) {
-          void api.updateChapter(chapter.id, { text_content: textToSave });
-        }
+      if (!pendingSaveRef.current) return;
+      pendingSaveRef.current = false;
+      const pendingChapter = latestChapterRef.current;
+      if (pendingChapter) {
+        void api.updateChapter(pendingChapter.id, { text_content: latestTextRef.current });
       }
     };
-  }, [hasTextChanges, isProduced, loadedChapter, onSaved, text]);
+  }, [chapter?.id]);
 
   const requestResyncPreview = async () => {
     if (!loadedChapter || !hasTextChanges) return false;

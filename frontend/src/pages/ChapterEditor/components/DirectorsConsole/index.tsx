@@ -26,6 +26,8 @@ import { requestRailAutoCollapse } from '@/utils/railState';
 interface DirectorsConsoleProps {
   /** Tool id to activate initially. Defaults to the first registered tool. */
   initialToolId?: string;
+  /** Called when the user switches mode, so the host can remember it. */
+  onToolChange?: (toolId: string) => void;
   /** Chapter wayfinding rendered at the toolbar's leading edge. */
   leading?: React.ReactNode;
   /** Lexicon panel content; when given, the overflow menu offers Lexicon. */
@@ -77,6 +79,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
  */
 export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   initialToolId,
+  onToolChange,
   leading,
   lexicon,
   chapterTitle = '',
@@ -135,7 +138,8 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
     }
     setFocusMode(false);
     setActiveToolId(toolId);
-  }, [activeToolId, modeExitBox, tools]);
+    onToolChange?.(toolId);
+  }, [activeToolId, modeExitBox, onToolChange, tools]);
 
   const requestSwitch = useCallback((toolId: string) => {
     if (toolId === activeToolId) return;

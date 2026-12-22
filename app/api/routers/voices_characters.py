@@ -12,6 +12,11 @@ router = APIRouter()
 def api_list_characters(project_id: str, chapter_id: Optional[str] = Query(None)):
     return JSONResponse({"status": "ok", "characters": db.get_characters(project_id, chapter_id=chapter_id)})
 
+@router.get("/projects/{project_id}/characters/rollup")
+def api_character_rollup(project_id: str):
+    """Per-book line and word counts and voice source for every character."""
+    return JSONResponse({"status": "ok", **db.get_character_rollup(project_id)})
+
 @router.post("/projects/{project_id}/characters")
 def api_create_character_route(
     project_id: str,

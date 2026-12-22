@@ -23,6 +23,7 @@ import {
   setLastStage,
   type BookStage,
 } from '@/pages/Book/lib/stages';
+import { getLastChapterTab, setLastChapterTab } from '@/pages/Book/lib/chapterTab';
 
 interface BookLayoutProps {
   jobs?: Record<string, Job>;
@@ -154,6 +155,9 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
   return (
     <section className="chapter-workspace" aria-label={`Chapter workspace: ${chapterTitle}`}>
       <DirectorsConsole
+        key={chapterId}
+        initialToolId={getLastChapterTab(chapterId)}
+        onToolChange={(toolId) => setLastChapterTab(chapterId, toolId)}
         leading={
           <ChapterWorkspaceHeader
             bookId={bookId}

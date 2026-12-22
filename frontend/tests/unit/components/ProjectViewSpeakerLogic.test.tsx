@@ -104,6 +104,14 @@ vi.mock('framer-motion', () => ({
   useDragControls: () => ({ start: () => {} }),
 }));
 
+/** Opens the voice picker and chooses the option whose label starts with `label`. */
+function pickVoice(label: string) {
+  fireEvent.click(screen.getByRole('combobox'));
+  const option = screen.getAllByRole('option').find((node) => node.textContent?.startsWith(label));
+  if (!option) throw new Error(`No voice option starting with ${label}`);
+  fireEvent.click(option);
+}
+
 describe('ProjectView - Speaker Logic', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -143,9 +151,8 @@ describe('ProjectView - Speaker Logic', () => {
       expect(screen.getAllByRole('combobox').length).toBeGreaterThan(0);
     });
 
-    const select = screen.getByRole('combobox');
-    fireEvent.change(select, { target: { value: '' } });
-    expect(await screen.findByDisplayValue('Default Speaker (Voice 1)')).toBeInTheDocument();
+    pickVoice('Default Speaker (Voice 1)');
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('Default Speaker (Voice 1)'));
 
     fireEvent.click(screen.getByText('Queue Remaining'));
     await waitFor(() => {
@@ -167,7 +174,7 @@ describe('ProjectView - Speaker Logic', () => {
       expect(screen.queryByText('Loading project...')).not.toBeInTheDocument();
     });
 
-    expect(screen.getByDisplayValue('Default Speaker (Voice 1)')).toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toHaveTextContent('Default Speaker (Voice 1)');
   });
 
   it('stores a real default profile name when a speaker label differs from its default profile', async () => {
@@ -225,8 +232,8 @@ describe('ProjectView - Speaker Logic', () => {
       expect(screen.getAllByRole('combobox').length).toBeGreaterThan(0);
     });
 
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Dark Fantasy - Default' } });
-    expect(await screen.findByDisplayValue('Dark Fantasy')).toBeInTheDocument();
+    pickVoice('Dark Fantasy');
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('Dark Fantasy'));
 
     fireEvent.click(screen.getByText('Queue Remaining'));
     await waitFor(() => {
@@ -245,8 +252,7 @@ describe('ProjectView - Speaker Logic', () => {
     });
 
     const select = await screen.findByRole('combobox');
-    expect(select).toHaveValue('');
-    expect(screen.getByDisplayValue('Default Speaker (Voice 1)')).toBeInTheDocument();
+    expect(select).toHaveTextContent('Default Speaker (Voice 1)');
   });
 
   it('persists the project voice selection immediately', async () => {
@@ -257,7 +263,7 @@ describe('ProjectView - Speaker Logic', () => {
       expect(screen.getAllByRole('combobox').length).toBeGreaterThan(0);
     });
 
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: '' } });
+    pickVoice('Default Speaker');
 
     await waitFor(() => {
       expect(api.updateProject).toHaveBeenCalledWith('proj-123', { speaker_profile_name: null });
@@ -276,7 +282,7 @@ describe('ProjectView - Speaker Logic', () => {
 
     await waitFor(() => {
       expect(screen.queryByText('Loading project...')).not.toBeInTheDocument();
-      expect(screen.getByRole('combobox')).toHaveValue('Voice 1');
+      expect(screen.getByRole('combobox')).toHaveTextContent('Voice 1');
     });
   });
 });
