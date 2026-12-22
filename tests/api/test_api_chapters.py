@@ -307,3 +307,39 @@ def test_character_rollup_counts_lines_and_words_per_book(clean_db, client):
     assert by_id[extra]["voice_source"] == "book"
     assert body["narrator"]["line_count"] == 1
     assert body["narrator"]["word_count"] == 1
+
+
+def test_character_rollup_voice_source_follows_the_render_cascade(clean_db, client):
+    """A character with no voice falls to its chapter's voice, then the book's,
+    then the default, exactly as rendering resolves a line."""
+    from app.db.projects import create_project, update_project
+    from app.db.chapters import create_chapter, update_chapter
+    from app.db.segments import sync_chapter_segments, get_chapter_segments
+    from app.db.characters import create_character
+    from app.db import update_segment
+
+    pid = create_project("Cascade")
+    ch_voiced = create_chapter(pid, "Voiced", "One line. Another line.")
+    ch_plain = create_chapter(pid, "Plain", "Two line.")
+    for cid, text in ((ch_voiced, "One line. Another line."), (ch_plain, "Two line.")):
+        sync_chapter_segments(cid, text)
+    update_chapter(ch_voiced, speaker_profile_name="ChapterVoice")
+
+    only_chapter = create_character(pid, "OnlyChapter")
+    both = create_character(pid, "Both")
+    unused = create_character(pid, "Unused")
+    update_segment(get_chapter_segments(ch_voiced)[0]["id"], character_id=only_chapter)
+    update_segment(get_chapter_segments(ch_voiced)[1]["id"], character_id=both)
+    update_segment(get_chapter_segments(ch_plain)[0]["id"], character_id=only_chapter)
+
+    def sources():
+        rows = client.get(f"/api/projects/{pid}/characters/rollup").json()["characters"]
+        return {r["character_id"]: r["voice_source"] for r in rows}
+
+    assert sources()[only_chapter] == "mixed"  # chapter voice in one chapter, default in the other
+    assert sources()[both] == "chapter"
+    assert sources()[unused] == "default"
+
+    update_project(pid, speaker_profile_name="BookVoice")
+    assert sources()[only_chapter] == "mixed"
+    assert sources()[unused] == "book"

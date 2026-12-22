@@ -150,6 +150,8 @@ interface ScriptViewProps {
   activeCharacterId?: string | null;
   engines?: TtsEngine[];
   speakerProfiles?: SpeakerProfile[];
+  /** Voice a line falls to when neither it nor its character has one: the chapter's, else the book's. */
+  fallbackVoiceName?: string | null;
   viewMode?: 'book' | 'script' | 'stage';
   onViewModeChange?: (mode: 'book' | 'script' | 'stage') => void;
   showSafeText?: boolean;
@@ -417,6 +419,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
   activeCharacterId,
   engines = [],
   speakerProfiles = [],
+  fallbackVoiceName = null,
   viewMode: controlledViewMode,
   onViewModeChange,
   showSafeText: controlledShowSafeText,
@@ -950,7 +953,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
                   <span className="script-line-variation">{variationLabel}</span>
                 )}
                 <VoicePreviewButton
-                  url={profileByName.get(span.speaker_profile_name ?? char?.speaker_profile_name ?? '')?.preview_url}
+                  url={profileByName.get(span.speaker_profile_name || char?.speaker_profile_name || fallbackVoiceName || '')?.preview_url}
                   name={char?.name ?? 'Narrator'}
                 />
               </div>

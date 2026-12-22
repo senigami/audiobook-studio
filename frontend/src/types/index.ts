@@ -592,7 +592,7 @@ export interface CharacterRollupCounts {
 export interface CharacterRollupRow extends CharacterRollupCounts {
   character_id: string;
   /** Where this character's voice comes from. */
-  voice_source: 'character' | 'book' | 'default';
+  voice_source: 'character' | 'chapter' | 'book' | 'default' | 'mixed';
 }
 
 export interface CharacterRollup {

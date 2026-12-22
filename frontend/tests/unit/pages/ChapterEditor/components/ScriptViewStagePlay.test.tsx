@@ -34,4 +34,25 @@ describe('ScriptView Stage layout voice samples', () => {
     expect(getSnapshot().audioUrl).toBe('/dorian.mp3');
     expect(screen.queryByRole('button', { name: 'Play Narrator sample' })).not.toBeInTheDocument();
   });
+
+  it('lets narrator lines fall back to the chapter or book voice, as rendering does', () => {
+    render(
+      <ScriptView
+        {...({ data, characters: [hero], pendingSpanIds: new Set(), speakerProfiles: [...profiles, { name: 'Book Voice', is_default: true, variant_name: 'Default', preview_url: '/book.mp3', wav_count: 1, speed: 1, speaker_id: null }], fallbackVoiceName: 'Book Voice', viewMode: 'stage', hideToolbarControls: true } as any)}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Play Narrator sample' }));
+    expect(getSnapshot().audioUrl).toBe('/book.mp3');
+  });
+
+  it('an empty-string line voice does not block the character voice', () => {
+    const blankLine = { ...data, spans: [{ ...data.spans[0], speaker_profile_name: '' }] };
+    render(
+      <ScriptView
+        {...({ data: blankLine, characters: [hero], pendingSpanIds: new Set(), speakerProfiles: profiles, viewMode: 'stage', hideToolbarControls: true } as any)}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Play Dorian sample' }));
+    expect(getSnapshot().audioUrl).toBe('/dorian.mp3');
+  });
 });

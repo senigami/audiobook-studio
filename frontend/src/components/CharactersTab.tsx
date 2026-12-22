@@ -165,6 +165,7 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
           try {
             await api.deleteCharacter(id);
             setCharacters(prev => prev.filter(c => c.id !== id));
+            api.fetchCharacterRollup(projectId).then(setRollup).catch(() => setRollup(null));
           } catch (e) {
             console.error("Failed to delete character", e);
             emitToast('Failed to delete character.');

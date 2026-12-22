@@ -347,4 +347,26 @@ describe('CharactersTab — per-book counts', () => {
     expect(await screen.findByText('12 lines · 340 words · Uses the book voice · 2 with their own voice')).toBeInTheDocument();
     expect(mockApi.fetchCharacterRollup).toHaveBeenCalledWith('proj-1');
   });
+
+  it('refreshes the counts after a character is deleted', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockApi.fetchCharacters.mockResolvedValue([character]);
+    mockApi.fetchCharacterRollup.mockResolvedValueOnce({
+      characters: [{ character_id: 'char-1', line_count: 3, word_count: 9, overridden_line_count: 0, voice_source: 'chapter' }],
+      narrator: { line_count: 5, word_count: 60, overridden_line_count: 0, voice_source: 'book' },
+    });
+    const { CharactersTab } = await import('@/components/CharactersTab');
+    render(<CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} />);
+    expect(await screen.findByText('3 lines · 9 words · Uses the chapter voice')).toBeInTheDocument();
+    const callsBefore = mockApi.fetchCharacterRollup.mock.calls.length;
+
+    fireEvent.click(screen.getByTitle('Delete Character'));
+    await waitFor(() => screen.getByRole('dialog'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await vi.advanceTimersByTimeAsync(5000);
+
+    await waitFor(() => expect(mockApi.deleteCharacter).toHaveBeenCalledWith('char-1'));
+    await waitFor(() => expect(mockApi.fetchCharacterRollup.mock.calls.length).toBeGreaterThan(callsBefore));
+    vi.useRealTimers();
+  });
 });

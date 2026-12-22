@@ -82,10 +82,15 @@ def get_character_rollup(project_id: str) -> Dict[str, Any]:
     """Per-book line and word counts for every character, plus the narrator.
 
     Counts run over every chapter segment in the project. Segments with no
-    character are the narrator's. ``voice_source`` says where a character's
-    voice comes from: its own assignment, the book voice, or the engine
-    default. ``overridden_line_count`` is how many of its lines carry their
-    own voice and so ignore that cascade.
+    character are the narrator's. ``voice_source`` says where the voice for a
+    character's lines comes from, following the render cascade (a line's own
+    voice, then the character's, then its chapter's, then the book's, then the
+    engine default; see ``resolve_segment_profile_name`` and the effective
+    default in ``generation_chapters``): ``character`` when the character has
+    its own voice, otherwise ``chapter``, ``book`` or ``default``, or ``mixed``
+    when its lines fall to different levels in different chapters.
+    ``overridden_line_count`` is how many lines carry their own voice and so
+    ignore the cascade.
     """
     with _db_lock:
         with get_connection() as conn:
@@ -97,7 +102,8 @@ def get_character_rollup(project_id: str) -> Dict[str, Any]:
             characters = [dict(row) for row in cursor.fetchall()]
             cursor.execute(
                 """
-                SELECT s.character_id, s.text_content, s.speaker_profile_name
+                SELECT s.character_id, s.text_content, s.speaker_profile_name,
+                       c.speaker_profile_name AS chapter_voice
                 FROM chapter_segments s
                 JOIN chapters c ON s.chapter_id = c.id
                 WHERE c.project_id = ?
@@ -106,13 +112,16 @@ def get_character_rollup(project_id: str) -> Dict[str, Any]:
             )
             segments = cursor.fetchall()
 
-    totals: Dict[Optional[str], Dict[str, int]] = {}
+    fallback_level = "book" if book_voice else "default"
+    totals: Dict[Optional[str], Dict[str, Any]] = {}
     for row in segments:
-        bucket = totals.setdefault(row["character_id"], {"lines": 0, "words": 0, "overridden": 0})
+        bucket = totals.setdefault(row["character_id"], {"lines": 0, "words": 0, "overridden": 0, "levels": set()})
         bucket["lines"] += 1
         bucket["words"] += len((row["text_content"] or "").split())
         if (row["speaker_profile_name"] or "").strip():
             bucket["overridden"] += 1
+        else:
+            bucket["levels"].add("chapter" if (row["chapter_voice"] or "").strip() else fallback_level)
 
     def counts(key: Optional[str]) -> Dict[str, int]:
         bucket = totals.get(key, {"lines": 0, "words": 0, "overridden": 0})
@@ -122,13 +131,17 @@ def get_character_rollup(project_id: str) -> Dict[str, Any]:
             "overridden_line_count": bucket["overridden"],
         }
 
+    def fallback_source(key: Optional[str]) -> str:
+        levels = totals.get(key, {}).get("levels") or set()
+        if not levels:
+            return fallback_level
+        return next(iter(levels)) if len(levels) == 1 else "mixed"
+
     rollup = []
     for character in characters:
         if (character.get("speaker_profile_name") or "").strip():
             source = "character"
-        elif book_voice:
-            source = "book"
         else:
-            source = "default"
+            source = fallback_source(character["id"])
         rollup.append({"character_id": character["id"], "voice_source": source, **counts(character["id"])})
-    return {"characters": rollup, "narrator": counts(None)}
+    return {"characters": rollup, "narrator": {"voice_source": fallback_source(None), **counts(None)}}

@@ -83,6 +83,7 @@ const CastToolBody: React.FC = () => {
     segmentUpdate,
     chapterUpdate,
     projectVoiceStatus,
+    effectiveProjectVoice,
   } = useBookDataContext();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -619,6 +620,7 @@ const CastToolBody: React.FC = () => {
               characters={characters}
               engines={engines}
               speakerProfiles={speakerProfiles}
+              fallbackVoiceName={chapter?.speaker_profile_name || effectiveProjectVoice || null}
               onGenerateBatch={(spanIds) => void handleGenerateWithFallback(spanIds)}
               groupNumberForSpan={firstSpanGroupNumber}
               pendingSpanIds={chapterRenderPendingSegmentIds}

@@ -3,7 +3,9 @@ import type { CharacterRollupCounts, CharacterRollupRow } from '@/types';
 
 const CASCADE_LABELS: Record<CharacterRollupRow['voice_source'], string> = {
   character: 'Own voice',
+  chapter: 'Uses the chapter voice',
   book: 'Uses the book voice',
+  mixed: 'Uses the chapter or book voice',
   default: 'Uses the default voice',
 };
 
