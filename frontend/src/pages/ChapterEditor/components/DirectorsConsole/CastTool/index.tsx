@@ -755,7 +755,8 @@ const CastToolBody: React.FC = () => {
         isOpen={isPreviewingResync}
         data={resyncPreviewData}
         loading={isResyncing || (isPreviewingResync && !resyncPreviewData)}
-        onConfirm={handleConfirmResync}
+        onConfirm={() => void handleConfirmResync(true)}
+        onApply={() => void handleConfirmResync(false)}
         onCancel={() => setIsPreviewingResync(false)}
       />
 

@@ -223,13 +223,11 @@ def _build_chapter_synthesis_task(
     stays serial/byte-identical until a manifest actually raises it). Every
     other engine keeps today's sequential ``SynthesisTask`` path unchanged.
 
-    ``is_bake`` mirrors ``handle_mixed_job``'s own semantics: when set, only
-    groups that fail ``_group_needs_render`` are fanned out (INV-8), and the
-    already-valid groups still reach the stitch barrier via
+    Groups that fail ``_group_needs_render`` are the only ones fanned out
+    (INV-8), and the already-valid groups still reach the stitch barrier via
     ``_group_ready_audio_path`` (the same W-PAR 008 bug-fix contract used by
-    recovery reconstruction). When unset, groups whose artifact already
-    validates are also skipped (resume keeps finished segments) unless
-    ``force_rerender`` asks for every group to render again.
+    recovery reconstruction), bake or not. ``force_rerender`` asks for every
+    group to render again, for bake too.
     """
     if not uses_segment_orchestration(engine_id):
         return SynthesisTask(
@@ -278,10 +276,11 @@ def _build_chapter_synthesis_task(
 
     needs_render_fn = None
     resolve_existing_output_fn = None
-    # Bake renders only what is missing. A non-bake render also skips groups
-    # whose artifact already validates (resume after a cancel keeps finished
-    # segments), unless the caller forces a full re-render (#388).
-    if is_bake or not force_rerender:
+    # Any render (bake or not) skips groups whose artifact already validates,
+    # so a resume or a resync keeps finished segments. Only an explicit
+    # force_rerender renders every group again, bake included (queue-jobs
+    # spec 3.7; #388, #424).
+    if not force_rerender:
         def needs_render_fn(group: dict) -> bool:  # noqa: F811
             return _group_needs_render(group, chapter_dir)
 

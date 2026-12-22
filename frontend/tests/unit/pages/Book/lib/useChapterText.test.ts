@@ -224,7 +224,7 @@ describe('useChapterText — confirmResync queue submission', () => {
     vi.mocked(api.addProcessingQueue).mockResolvedValue({ status: 'ok' });
   });
 
-  it('re-queues the chapter (forced rebuild) after a successful resync save', async () => {
+  it('re-queues the chapter without force after a successful resync save, so only changed segments render', async () => {
     const { result } = renderHook(() => useChapterText(producedChapter));
     await act(async () => {});
 
@@ -244,8 +244,23 @@ describe('useChapterText — confirmResync queue submission', () => {
       producedChapter.id,
       0,
       producedChapter.speaker_profile_name || undefined,
-      true,
+      false,
     );
+  });
+
+  it('saves without queueing when asked to apply only', async () => {
+    const { result } = renderHook(() => useChapterText(producedChapter));
+    await act(async () => {});
+    act(() => {
+      result.current.setText('Resynced text');
+    });
+
+    await act(async () => {
+      await result.current.confirmResync(false);
+    });
+
+    expect(api.updateChapter).toHaveBeenCalled();
+    expect(api.addProcessingQueue).not.toHaveBeenCalled();
   });
 
   it('still resolves true when the queue re-submission fails, but logs the error', async () => {

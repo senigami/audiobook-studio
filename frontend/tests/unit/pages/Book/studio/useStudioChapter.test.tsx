@@ -122,7 +122,7 @@ describe('useStudioChapter', () => {
   });
 
   describe('handleConfirmResync', () => {
-    it('re-queues the chapter (forced rebuild) after a successful resync save', async () => {
+    it('re-queues the chapter without force after a successful resync save, so only changed segments render', async () => {
       const { result } = renderHook(() =>
         useStudioChapter({
           chapterId: 'chapter-1',
@@ -137,8 +137,21 @@ describe('useStudioChapter', () => {
       });
 
       expect(chapterEditorMocks.handleSave).toHaveBeenCalledWith('Chapter 1', 'One. Two.');
-      expect(chapterEditorMocks.executeQueue).toHaveBeenCalledWith('', expect.any(Function), expect.any(Function), true);
+      expect(chapterEditorMocks.executeQueue).toHaveBeenCalledWith('', expect.any(Function), expect.any(Function), false);
       expect(result.current.isPreviewingResync).toBe(false);
+    });
+
+    it('saves without queueing when asked to apply only', async () => {
+      const { result } = renderHook(() =>
+        useStudioChapter({ chapterId: 'chapter-1', projectId: 'project-1', speakerProfiles: [], speakers: [] }),
+      );
+
+      await act(async () => {
+        await result.current.handleConfirmResync(false);
+      });
+
+      expect(chapterEditorMocks.handleSave).toHaveBeenCalled();
+      expect(chapterEditorMocks.executeQueue).not.toHaveBeenCalled();
     });
 
     it('does NOT re-queue when the resync save fails', async () => {

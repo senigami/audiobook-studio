@@ -71,3 +71,18 @@ def test_force_rerender_non_bake_still_renders_everything(orchestrator, tmp_path
     pid, cid, segments = _setup(tmp_path)
     task = _task(pid, cid, segments, force_rerender=True)
     assert task._needs_render_fn is None
+
+
+def test_force_rerender_bake_renders_everything(orchestrator, tmp_path):
+    """#424 / #462: bake plus force_rerender no longer skips finished groups
+    (queue-jobs spec 3.7). R1 revert-check: before the fix this was not None."""
+    pid, cid, segments = _setup(tmp_path)
+    task = _task(pid, cid, segments, is_bake=True, force_rerender=True)
+    assert task._needs_render_fn is None
+    assert task._resolve_existing_output_fn is None
+
+
+def test_bake_without_force_still_skips_validated_groups(orchestrator, tmp_path):
+    pid, cid, segments = _setup(tmp_path)
+    task = _task(pid, cid, segments, is_bake=True)
+    assert task._needs_render_fn is not None

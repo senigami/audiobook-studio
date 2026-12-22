@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 
 ### Chapter editor and casting
 
+- **Resync shows what changes and renders only that:** before you apply edited text on a rendered chapter, the preview lists the lines that lose their voice (with the old character) and the lines that get a new render. Apply and render re-renders only those lines; the rest keep their audio. Apply saves without rendering.
 - **Autosave waits for you to stop typing:** the chapter text saved on every key press after the first; it now saves once, 1.5 seconds after you pause, and when you leave the chapter.
 - **New chapters can start blank:** Add Chapter has a Start blank button that opens the empty chapter in Write.
 - **Chapters reopen on the mode you left them in:** Write is the default, and each chapter remembers its own last mode.

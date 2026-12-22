@@ -5,6 +5,8 @@ destructive resync that the real save will actually preserve (the Task 4 code
 review: this was reproducibly false before this task, and segment_alignment.py's own
 docstring flagged the drift as live until this task landed).
 """
+import pytest
+
 from app.db.projects import create_project
 from app.db.chapters import create_chapter
 from app.db.segments import sync_chapter_segments, get_chapter_segments
@@ -182,3 +184,97 @@ def test_preview_matches_the_real_sync_on_a_multi_sentence_render_block():
     assert preview["lost_assignments_count"] == really_lost
     assert preview["affected_character_names"] == []
     assert preview["is_destructive"] is False
+
+
+def test_preview_lists_the_lost_lines_with_text_and_old_character():
+    """#424: the preview names which lines lose their voice, not just a count."""
+    pid = create_project("PP-lost")
+    cid = create_chapter(pid, "CP-lost", text_content="Keep me. Edit me. Also keep.")
+    sync_chapter_segments(cid, "Keep me. Edit me. Also keep.")
+    segs = get_chapter_segments(cid)
+    villain = create_character(pid, "Villain")
+    update_segment(segs[1]["id"], character_id=villain)
+
+    preview = get_resync_preview(cid, "Keep me. Rewritten entirely. Also keep.")
+
+    assert preview["lost_assignments"] == [
+        {"segment_id": segs[1]["id"], "text": segs[1]["text_content"].strip(), "character_name": "Villain"}
+    ]
+    assert preview["lost_assignments_count"] == len(preview["lost_assignments"])
+
+
+def test_preview_lists_only_changed_lines_and_counts_unchanged_ones():
+    """#424: unchanged lines keep their audio, so only edited or new text is listed."""
+    pid = create_project("PP-changed")
+    cid = create_chapter(pid, "CP-changed", text_content="One. Two. Three.")
+    sync_chapter_segments(cid, "One. Two. Three.")
+
+    preview = get_resync_preview(cid, "One. Two edited. Three.")
+
+    texts = [line["text"].strip() for line in preview["changed_lines"]]
+    assert texts == ["Two edited."]
+    assert preview["changed_lines"][0]["kind"] == "new"
+    assert preview["changed_lines_count"] == 1
+    assert preview["unchanged_lines_count"] == 2
+
+
+def test_preview_with_no_edit_lists_nothing_to_render():
+    pid = create_project("PP-same")
+    cid = create_chapter(pid, "CP-same", text_content="One. Two.")
+    sync_chapter_segments(cid, "One. Two.")
+
+    preview = get_resync_preview(cid, "One. Two.")
+
+    assert preview["changed_lines"] == []
+    assert preview["lost_assignments"] == []
+    assert preview["unchanged_lines_count"] == 2
+
+
+def _write_wav(path) -> None:
+    import wave
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(22050)
+        wf.writeframes(b"\x00\x00" * 22050)
+
+
+@pytest.mark.parametrize(
+    "new_text",
+    [
+        "A one. A two. A three. B one. B two edited. C one.",  # edit inside a multi-sentence row
+        "A one. A two. A three. B one. Inserted. B two. C one.",  # insert inside a multi-sentence row
+        "A one. A two changed. A three. B one. B two. C one.",  # edit a single-sentence row
+        "C one. A one. A two. A three. B one. B two.",  # move a sentence out of a row
+    ],
+)
+def test_preview_changed_lines_are_exactly_what_the_real_sync_leaves_unrendered(new_text):
+    """#424: the lines the preview says get a new render are the lines the commit
+    leaves without valid audio, and the unchanged count is the rows that keep it.
+    Covers the split ("edited") path, which only multi-sentence rows reach."""
+    from app.core.config import get_chapter_dir
+    from app.db.nlp import split_into_sentences
+
+    old_text = "A one. A two. A three. B one. B two. C one."
+    pid = create_project("PP-parity")
+    cid = create_chapter(pid, "CP-parity", text_content=old_text)
+    sync_chapter_segments(cid, "A one. A two. A three.")
+    sync_chapter_segments(cid, old_text)  # appended sentences are grouped into one multi-sentence row
+    assert any(len(split_into_sentences(s["text_content"])) > 1 for s in get_chapter_segments(cid))
+    for seg in get_chapter_segments(cid):
+        _write_wav(get_chapter_dir(pid, cid) / "segments" / f"{seg['id']}.wav")
+        update_segment(seg["id"], audio_status="done", audio_file_path=f"{seg['id']}.wav")
+
+    preview = get_resync_preview(cid, new_text)
+    sync_chapter_segments(cid, new_text)
+    after = get_chapter_segments(cid)
+
+    def sentences(texts):
+        return sorted(s.strip() for t in texts for s in split_into_sentences(t))
+
+    unrendered = [s["text_content"] for s in after if s["audio_status"] != "done"]
+    assert sentences(line["text"] for line in preview["changed_lines"]) == sentences(unrendered)
+    assert preview["unchanged_lines_count"] == sum(1 for s in after if s["audio_status"] == "done")
+    assert unrendered, "every case edits something"

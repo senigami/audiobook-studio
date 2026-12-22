@@ -85,6 +85,17 @@ class ResyncPreviewRequest(BaseModel):
     text_content: str
 
 
+class ResyncLostAssignment(BaseModel):
+    segment_id: str
+    text: str
+    character_name: str
+
+
+class ResyncChangedLine(BaseModel):
+    text: str
+    kind: str  # "edited" (a render block was split or its text changed) | "new"
+
+
 class ResyncPreviewResponse(BaseModel):
     total_segments_before: int
     total_segments_after: int
@@ -92,3 +103,7 @@ class ResyncPreviewResponse(BaseModel):
     lost_assignments_count: int
     affected_character_names: List[str]
     is_destructive: bool
+    lost_assignments: List[ResyncLostAssignment] = []
+    changed_lines: List[ResyncChangedLine] = []
+    changed_lines_count: int = 0
+    unchanged_lines_count: int = 0

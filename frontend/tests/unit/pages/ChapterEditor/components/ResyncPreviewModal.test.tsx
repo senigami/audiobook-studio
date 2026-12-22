@@ -27,8 +27,34 @@ describe('ResyncPreviewModal', () => {
     expect(screen.getByText('12')).toBeInTheDocument();
     expect(screen.getByText('8')).toBeInTheDocument();
     
-    fireEvent.click(screen.getByText('Apply'));
+    fireEvent.click(screen.getByText('Apply and render'));
     expect(onConfirm).toHaveBeenCalled();
+  });
+
+  it('lists the lines that lose their voice and the lines that will re-render', () => {
+    const onApply = vi.fn();
+    render(
+      <ResyncPreviewModal
+        isOpen={true}
+        data={{
+          ...mockData,
+          lost_assignments: [{ segment_id: 's1', text: 'He lied.', character_name: 'Villain' }],
+          changed_lines: [{ text: 'She said so.', kind: 'new' }],
+          unchanged_lines_count: 9,
+        }}
+        loading={false}
+        onConfirm={vi.fn()}
+        onApply={onApply}
+        onCancel={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('He lied.')).toBeInTheDocument();
+    expect(screen.getByText('Villain', { selector: '.resync-modal-line .resync-modal-affected-chip' })).toBeInTheDocument();
+    expect(screen.getByText('She said so.')).toBeInTheDocument();
+    expect(screen.getByText(/1 line gets a new render/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Apply'));
+    expect(onApply).toHaveBeenCalled();
   });
 
   it('handles cancel', () => {
