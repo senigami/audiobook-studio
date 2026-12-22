@@ -96,7 +96,7 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onD
               style={{
                 pointerEvents: 'auto',
                 background: toast.tone === 'error' ? 'var(--action-danger)' : 'var(--as-ink)',
-                color: 'var(--text-on-accent)',
+                color: toast.tone === 'error' ? 'var(--toast-error-fg)' : 'var(--text-on-accent)',
                 padding: '12px 20px',
                 borderRadius: '12px',
                 boxShadow: 'var(--shadow-lg)',
@@ -124,8 +124,8 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onD
                     onDismissToast(toast.id);
                   }}
                   style={{
-                    background: toast.tone === 'error' ? 'rgba(255,255,255,0.2)' : 'var(--action-primary)',
-                    color: 'var(--text-on-accent)',
+                    background: toast.tone === 'error' ? 'var(--toast-error-action-bg)' : 'var(--action-primary)',
+                    color: toast.tone === 'error' ? 'var(--toast-error-fg)' : 'var(--text-on-accent)',
                     padding: '4px 10px',
                     borderRadius: '6px',
                     fontSize: '0.75rem',

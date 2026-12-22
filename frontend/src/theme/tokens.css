@@ -131,6 +131,8 @@
 
   /* Semantic surface/state tints */
   --overlay-backdrop: rgba(0, 0, 0, 0.4);         /* modal/drawer scrim */
+  --toast-error-fg: #ffffff;                       /* text on the red error toast (--action-danger), 5.98:1 */
+  --toast-error-action-bg: rgba(255, 255, 255, 0.15); /* Try again button on the error toast; white text 4.88:1 on --action-danger */
   --surface-white: #ffffff;                        /* explicit white surface (btn-glass, select-glass) */
   --surface-pressed: #e2e8f0;                      /* pressed/active glass btn */
   --border-muted: #cbd5e1;                         /* muted border (lighter than --border) */
@@ -359,6 +361,10 @@
 
   /* Overlay */
   --overlay-backdrop:     rgba(0, 0, 0, 0.65);
+  /* Error toast: --action-danger is the same red in both themes, so its text stays white
+     (--text-on-accent is dark here and reads only 3.2:1 on it). */
+  --toast-error-fg:        #ffffff;
+  --toast-error-action-bg: rgba(255, 255, 255, 0.15);
 
   /* Shadows — deeper, layered on dark (ambient halo + contact). */
   --shadow-sm:  0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 1px rgba(0, 0, 0, 0.3);
