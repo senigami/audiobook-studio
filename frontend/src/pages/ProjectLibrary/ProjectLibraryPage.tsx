@@ -72,7 +72,7 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
     // Both "Create Project" render sites below (empty-state and populated-state)
     // share this single state/ref pair since they're mutually exclusive.
     const createProjectDialogRef = useRef<HTMLDivElement>(null);
-    useFocusTrap(createProjectDialogRef, showModal);
+    useFocusTrap(createProjectDialogRef, showModal, () => setShowModal(false));
 
     const formatDate = (timestamp: number) => {
         return new Date(timestamp * 1000).toLocaleDateString(undefined, {

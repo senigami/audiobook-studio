@@ -40,7 +40,7 @@ interface NewVoiceModalProps {
 
 export const NewVoiceModal: React.FC<NewVoiceModalProps> = ({ isOpen, onClose, value, onChange, engine, onEngineChange, engines = [], onSubmit, isCreating, sampleFiles = [], onSampleFilesChange, voiceId = '', onVoiceIdChange }) => {
     const dialogRef = useRef<HTMLDivElement>(null);
-    useFocusTrap(dialogRef, isOpen);
+    useFocusTrap(dialogRef, isOpen, onClose);
     if (!isOpen) return null;
     const stockVoices = hasStockVoices(engines, engine) && Boolean(onVoiceIdChange);
     return (
@@ -132,7 +132,7 @@ interface RenameVoiceModalProps {
 
 export const RenameVoiceModal: React.FC<RenameVoiceModalProps> = ({ isOpen, onClose, originalName, value, onChange, onSubmit, isRenaming }) => {
     const dialogRef = useRef<HTMLDivElement>(null);
-    useFocusTrap(dialogRef, isOpen);
+    useFocusTrap(dialogRef, isOpen, onClose);
     if (!isOpen) return null;
     return (
         <div className="voice-modal-overlay">
@@ -199,7 +199,7 @@ interface AddVariantModalProps {
 
 export const AddVariantModal: React.FC<AddVariantModalProps> = ({ isOpen, onClose, speakerName, value, onChange, engine, onEngineChange, engines = [], onSubmit, isAdding, voiceId = '', onVoiceIdChange }) => {
     const dialogRef = useRef<HTMLDivElement>(null);
-    useFocusTrap(dialogRef, isOpen);
+    useFocusTrap(dialogRef, isOpen, onClose);
     if (!isOpen) return null;
     return (
         <div className="voice-modal-overlay">
@@ -284,7 +284,7 @@ export const MoveVariantModal: React.FC<MoveVariantModalProps> = ({
     isOpen, onClose, variantName, speakers, selectedSpeakerId, onSelectSpeaker, onSubmit, isMoving
 }) => {
     const dialogRef = useRef<HTMLDivElement>(null);
-    useFocusTrap(dialogRef, isOpen);
+    useFocusTrap(dialogRef, isOpen, onClose);
     if (!isOpen) return null;
     return (
         <div className="voice-modal-overlay">

@@ -73,6 +73,22 @@ describe('ProjectLibrary', () => {
 
         expect(await screen.findByText('Title *')).toBeTruthy()
     })
+
+    it('Escape closes the create dialog and returns focus to its button', async () => {
+        render(
+            <MemoryRouter>
+                <ProjectLibrary onSelectProject={vi.fn()} />
+            </MemoryRouter>
+        )
+        const createBtn = (await screen.findByText(/New Project/i)).closest('button') as HTMLElement
+        createBtn.focus()
+        fireEvent.click(createBtn)
+        expect((await screen.findByRole('dialog')).contains(document.activeElement)).toBe(true)
+
+        fireEvent.keyDown(document, { key: 'Escape' })
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+        expect(document.activeElement).toBe(createBtn)
+    })
 })
 
 describe('ProjectLibrary library-wide bookmarks panel', () => {
