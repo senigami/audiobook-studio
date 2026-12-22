@@ -143,3 +143,32 @@ def test_completed_bridge_dispatch_survives_malformed_timing_payload(orchestrato
         result = orchestrator._dispatch(task=task, context=context)
 
     assert result.status == "completed"
+
+
+def test_failed_segment_retry_writes_failed_entries_with_closed_code(orchestrator):
+    """U6: a segment-scoped retry that fails must leave phase='failed' entries
+    carrying the closed failure code in active_segments_map, so the editor's
+    recovery banner survives a failed retry."""
+    class SegTask(MockTask):
+        def describe(self):
+            return TaskContext(
+                task_id=self.task_id, task_type="mock",
+                payload={"engine_id": self.engine_id, "segment_ids": ["seg-a", "seg-b"]},
+            )
+
+    task = SegTask("retry_job", engine_id="registry_engine")
+    handler = MagicMock(return_value=("failed", "Synthesis timed out. (timeout, ref 0123abcd4567)"))
+    reg = JobHandlerRegistry()
+    reg.register_engine("registry_engine", handler)
+    writes = []
+
+    with patch("app.orchestration.scheduler.orchestrator_helpers.get_handler_registry", return_value=reg), \
+         patch("app.db.state.update_job", side_effect=lambda jid, **kw: writes.append((jid, kw))):
+        result = orchestrator._dispatch(task=task, context=task.describe())
+
+    assert result.status == "failed"
+    maps = [kw["active_segments_map"] for _, kw in writes if kw.get("active_segments_map")]
+    assert maps, f"no active_segments_map write on failure: {writes}"
+    assert set(maps[-1]) == {"seg-a", "seg-b"}
+    assert all(e["phase"] == "failed" and e["reason_code"] == "timeout" for e in maps[-1].values())
+    assert "Synthesis timed out" not in str(maps[-1])

@@ -46,6 +46,8 @@ export function useSegmentInventory(job: Job | null | undefined): {
   segments: SegmentRenderMonitorSegment[];
   loading: boolean;
   batchSpanIds: Record<string, string[]>;
+  /** 1-based line number per span id, from the script's own order. */
+  lineNumbers: Record<string, number>;
 } {
   const [baseSpans, setBaseSpans] = useState<ScriptSpan[]>([]);
   const [renderBatches, setRenderBatches] = useState<ScriptRenderBatch[]>([]);
@@ -163,5 +165,11 @@ export function useSegmentInventory(job: Job | null | undefined): {
     return { segments: batches, batchSpanIds: ids };
   }, [spanSegments, renderBatches]);
 
-  return { segments, loading, batchSpanIds };
+  const lineNumbers = useMemo(() => {
+    const out: Record<string, number> = {};
+    baseSpans.forEach((span) => { out[span.id] = span.order_index + 1; });
+    return out;
+  }, [baseSpans]);
+
+  return { segments, loading, batchSpanIds, lineNumbers };
 }

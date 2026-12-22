@@ -73,6 +73,53 @@ describe('FailedLinesBanner (U6 guided failure recovery)', () => {
   });
 });
 
+describe('FailedLinesBanner: failed lines list and retry fallback', () => {
+  beforeEach(() => {
+    vi.mocked(api.generateSegments).mockClear();
+    vi.mocked(api.fetchScriptView).mockResolvedValue({ chapter_id: 'c1', base_revision_id: null, paragraphs: [], spans: spans(6) } as any);
+  });
+
+  it('Show failed lines lists "Line N · reason" rows and reveals the line on click', async () => {
+    const el = document.createElement('span');
+    el.setAttribute('data-span-id', 's3');
+    el.scrollIntoView = vi.fn();
+    document.body.appendChild(el);
+    renderBanner(jobWith({
+      s3: { phase: 'failed', progress: 1, eta_seconds: null, reason_code: 'invalid_request' },
+      s1: { phase: 'failed', progress: 1, eta_seconds: null, reason_code: 'invalid_request' },
+    }));
+    await userEvent.click(await screen.findByTestId('failed-lines-toggle'));
+    const rows = screen.getAllByRole('button', { name: /^Line \d/ });
+    expect(rows.map((r) => r.textContent)).toEqual([
+      "Line 2 · this voice can't read that text›",
+      "Line 4 · this voice can't read that text›",
+    ]);
+    await userEvent.click(rows[1]);
+    expect(el.scrollIntoView).toHaveBeenCalled();
+    el.remove();
+  });
+
+  it('without render_batches, Retry sends every failed line id', async () => {
+    renderBanner(jobWith({
+      s1: { phase: 'failed', progress: 1, eta_seconds: null, reason_code: 'timeout' },
+      s2: { phase: 'failed', progress: 1, eta_seconds: null, reason_code: 'timeout' },
+      s4: { phase: 'failed', progress: 1, eta_seconds: null, reason_code: 'timeout' },
+    }));
+    await userEvent.click(await screen.findByTestId('failed-lines-retry'));
+    expect(api.generateSegments).toHaveBeenCalledWith(['s1', 's2', 's4']);
+  });
+
+  it('with render_batches, Retry sends every member of a failed batch, not its first', async () => {
+    vi.mocked(api.fetchScriptView).mockResolvedValue({
+      chapter_id: 'c1', base_revision_id: null, paragraphs: [], spans: spans(6),
+      render_batches: [{ id: 'b0', span_ids: ['s0', 's1', 's2'] }, { id: 'b1', span_ids: ['s3', 's4', 's5'] }],
+    } as any);
+    renderBanner(jobWith({ s0: { phase: 'failed', progress: 1, eta_seconds: null, reason_code: 'timeout' } }));
+    await userEvent.click(await screen.findByTestId('failed-lines-retry'));
+    expect(api.generateSegments).toHaveBeenCalledWith(['s0', 's1', 's2']);
+  });
+});
+
 describe('failureRecovery', () => {
   it('maps every backend code and picks the most common', () => {
     for (const code of ['timeout', 'engine_unavailable', 'invalid_request', 'synthesis_failed']) {

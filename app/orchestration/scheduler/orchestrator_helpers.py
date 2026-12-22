@@ -399,6 +399,31 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                 context.task_id, exc_info=True,
             )
 
+    def _record_failed_segment_retry(self, context: TaskContext, result: TaskResult) -> None:
+        """U6: a failed segment-scoped render (the retry path) leaves
+        ``phase="failed"`` entries with the closed failure code in the job's
+        ``active_segments_map``, so the editor's recovery banner survives a
+        failed retry. Fan-out children are skipped: their parent owns the map.
+        """
+        if result.status != "failed" or not _EMIT_ACTIVE_SEGMENTS_MAP or context.ephemeral:
+            return
+        segment_ids = [str(s) for s in ((context.payload or {}).get("segment_ids") or []) if s]
+        if not segment_ids:
+            return
+        from app.orchestration.failure_message import failure_code_from_message  # noqa: PLC0415
+        code = failure_code_from_message(result.message)
+        entry: dict[str, object] = {"phase": "failed", "progress": 1.0, "eta_seconds": None}
+        if code:
+            entry["reason_code"] = code
+        try:
+            from app.db.state import update_job  # noqa: PLC0415
+            update_job(
+                context.task_id, force_broadcast=True, skip_job_updated=True,
+                active_segments_map={sid: dict(entry) for sid in segment_ids},
+            )
+        except Exception:
+            logger.warning("Task %s: failed to record failed segments.", context.task_id, exc_info=True)
+
     def _dispatch_segment(self, *, task: StudioTask, context: TaskContext) -> SegmentResult:
         """Dispatch one segment/group's worth of work with fully isolated
         per-segment timing/marker/load state (W-PAR 003, INV-6).
@@ -1928,6 +1953,7 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
             always get the full SegmentResult regardless of which dispatch
             path (registry handler / local execution / bridge) produced it.
             """
+            self._record_failed_segment_retry(context, result)
             return SegmentResult(
                 task_result=result,
                 timing=timing,

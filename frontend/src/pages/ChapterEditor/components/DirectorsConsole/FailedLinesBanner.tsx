@@ -25,8 +25,9 @@ function plural(count: number, one: string, many: string): string {
  * (retry only the failed lines, open the engine's settings, switch voice).
  */
 export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwitchVoice, onOpenEngineSettings }) => {
-  const { segments, batchSpanIds } = useSegmentInventory(job);
+  const { segments, batchSpanIds, lineNumbers } = useSegmentInventory(job);
   const [retrying, setRetrying] = useState(false);
+  const [showLines, setShowLines] = useState(false);
 
   const failed = useMemo(() => segments.filter((s) => s.phase === 'failed'), [segments]);
   const failedLineIds = useMemo(() => failed.flatMap((s) => batchSpanIds[s.id] ?? [s.id]), [failed, batchSpanIds]);
@@ -34,6 +35,23 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
     const ids = Object.values(batchSpanIds).reduce((sum, list) => sum + list.length, 0);
     return ids || segments.length;
   }, [batchSpanIds, segments]);
+
+  // One row per failed line, in script order, with the same reason words as
+  // the banner. A batch's reason applies to each of its lines.
+  const failedRows = useMemo(() => {
+    const rows = failed.flatMap((s) => (batchSpanIds[s.id] ?? [s.id]).map((id) => ({
+      id,
+      line: lineNumbers[id],
+      reason: explainFailure(s.reasonCode).reason,
+    })));
+    return rows.sort((a, b) => (a.line ?? Infinity) - (b.line ?? Infinity));
+  }, [failed, batchSpanIds, lineNumbers]);
+
+  const revealLine = useCallback((id: string) => {
+    const el = document.querySelector<HTMLElement>(`[data-span-id="${CSS.escape(id)}"]`);
+    el?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    el?.focus?.();
+  }, []);
 
   const code = useMemo(() => dominantCode(failed.map((s) => s.reasonCode)), [failed]);
   const { reason, step } = explainFailure(code);
@@ -85,8 +103,30 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
             Switch voice
           </button>
         )}
+        <button
+          type="button"
+          className="btn-secondary"
+          aria-expanded={showLines}
+          aria-controls="failed-lines-list"
+          onClick={() => setShowLines((v) => !v)}
+          data-testid="failed-lines-toggle"
+        >
+          {showLines ? 'Hide failed lines' : 'Show failed lines'}
+        </button>
         {retryButton}
       </div>
+      {showLines && (
+        <ul id="failed-lines-list" className="failed-lines__list" data-testid="failed-lines-list">
+          {failedRows.map((row) => (
+            <li key={row.id}>
+              <button type="button" className="failed-lines__row" onClick={() => revealLine(row.id)}>
+                {row.line ? `Line ${row.line}` : 'Line'} · {row.reason}
+                <span aria-hidden="true">›</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 };

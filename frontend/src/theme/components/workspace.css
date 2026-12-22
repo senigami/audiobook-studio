@@ -486,3 +486,36 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+.failed-lines {
+  flex-wrap: wrap;
+}
+
+.failed-lines__list {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 10rem;
+  overflow-y: auto;
+}
+
+.failed-lines__row {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.failed-lines__row:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: -2px;
+}

@@ -18,7 +18,7 @@ _GENERIC_MESSAGE = "The task failed unexpectedly."
 # The closed set of TTS Server failure codes (security.md 1.4.4). The UI maps
 # each to plain words; nothing else about a failure is sent to a client.
 FAILURE_CODES = frozenset({"timeout", "engine_unavailable", "invalid_request", "synthesis_failed"})
-_CODE_IN_MESSAGE = re.compile(r"\(([a-z_]+), ref [0-9a-f]+\)\s*$")
+_CODE_IN_MESSAGE = re.compile(r"\(([a-z_]+), ref [0-9a-f]+\)")
 
 
 def failure_code_from_message(message: str | None) -> str | None:
