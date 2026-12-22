@@ -36,7 +36,7 @@ export const SamplesSection: React.FC<SamplesSectionProps> = ({ profiles, onRefr
     // Use the first/default profile for the lab samples view
     const profile = profiles[0];
 
-    const { playingSample, handlePlaySample, handleDeleteSample, uploadFiles } =
+    const { playingSample, handlePlaySample, handleDeleteSample, hiddenSamples, uploadFiles } =
         useVariantActions(profile ?? EMPTY_PROFILE, onRefresh, async () => undefined, () => undefined);
 
     if (!profile) {
@@ -68,6 +68,7 @@ export const SamplesSection: React.FC<SamplesSectionProps> = ({ profiles, onRefr
                     playingSample={playingSample}
                     handlePlaySample={handlePlaySample}
                     handleDeleteSample={handleDeleteSample}
+                    hiddenSamples={hiddenSamples}
                 />
             </div>
         </div>

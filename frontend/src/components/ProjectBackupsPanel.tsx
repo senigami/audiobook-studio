@@ -3,7 +3,7 @@ import { Database, Download, Plus, Clock, Loader2, Trash2, CheckSquare, Square }
 import { InlineEdit } from '@/components/forms/InlineEdit';
 import { api } from '@/api';
 import type { StoredBackup } from '@/types';
-import { ConfirmModal } from '@/components/overlays/ConfirmModal';
+import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 
 interface ProjectBackupsPanelProps {
   projectId: string;
@@ -25,9 +25,10 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
   const [comment, setComment] = useState('');
   const [includeAudio, setIncludeAudio] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
-  const [deletingFile, setDeletingFile] = useState<string | null>(null);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [fileToDelete, setFileToDelete] = useState<string | null>(null);
+  // Backups waiting out their undo window are hidden from the list.
+  const { hiddenIds: hiddenBackups, schedule: scheduleDelete } = usePendingDeletes();
+
+  const visibleBackups = backups.filter(b => !hiddenBackups.has(b.filename));
 
   const loadBackups = async () => {
     setLoading(true);
@@ -56,24 +57,15 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
   };
 
   const handleDelete = (filename: string) => {
-    setFileToDelete(filename);
-    setShowDeleteConfirm(true);
-  };
-
-  const confirmDelete = async () => {
-    if (!fileToDelete) return;
-
-    setDeletingFile(fileToDelete);
-    setShowDeleteConfirm(false);
-    try {
-        const success = await onDeleteBackup(fileToDelete);
-        if (success) {
-            loadBackups();
-        }
-    } finally {
-        setDeletingFile(null);
-        setFileToDelete(null);
-    }
+    // Hides the row now; the request waits for the undo window.
+    scheduleDelete(filename, {
+      message: `Deleted backup ${filename}`,
+      failureMessage: `Couldn't delete backup ${filename}`,
+      run: async () => {
+        if (!(await onDeleteBackup(filename))) throw new Error('Backup delete failed');
+        await loadBackups();
+      },
+    });
   };
 
   const handleUpdateComment = async (filename: string, newValue: string) => {
@@ -172,7 +164,7 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
 
       {loading ? (
         <div style={{ padding: '4rem', textAlign: 'center', color: 'var(--text-muted)' }}>Loading backup history...</div>
-      ) : backups.length > 0 ? (
+      ) : visibleBackups.length > 0 ? (
         <div style={{ background: 'var(--surface)', borderRadius: '12px', border: '1px solid var(--border)', overflow: 'hidden', boxShadow: 'var(--shadow-sm)' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead>
@@ -184,8 +176,8 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
               </tr>
             </thead>
             <tbody>
-              {backups.map((b, i) => (
-                <tr key={b.filename} className="hover-bg-subtle" style={{ borderBottom: i === backups.length - 1 ? 'none' : '1px solid var(--border)', transition: 'background 0.2s' }}>
+              {visibleBackups.map((b, i) => (
+                <tr key={b.filename} className="hover-bg-subtle" style={{ borderBottom: i === visibleBackups.length - 1 ? 'none' : '1px solid var(--border)', transition: 'background 0.2s' }}>
                   <td style={{ padding: '1rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                       <Clock size={16} style={{ color: 'var(--text-muted)' }} />
@@ -227,12 +219,11 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
                         </a>
                         <button
                             onClick={() => handleDelete(b.filename)}
-                            disabled={deletingFile === b.filename}
                             className="btn-ghost"
                             style={{ padding: '0.5rem', color: 'var(--text-error)' }}
                             title="Delete"
                         >
-                            {deletingFile === b.filename ? <Loader2 size={18} className="animate-spin" /> : <Trash2 size={18} />}
+                            <Trash2 size={18} />
                         </button>
                     </div>
                   </td>
@@ -270,18 +261,6 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
             )}
         </div>
       )}
-      <ConfirmModal
-        isOpen={showDeleteConfirm}
-        title="Delete Backup"
-        message={`Are you sure you want to permanently delete the backup "${fileToDelete}"? This action cannot be undone.`}
-        onConfirm={confirmDelete}
-        onCancel={() => {
-            setShowDeleteConfirm(false);
-            setFileToDelete(null);
-        }}
-        confirmText="Delete Backup"
-        isDestructive={true}
-      />
     </div>
   );
 };

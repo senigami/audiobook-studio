@@ -14,6 +14,8 @@ interface SampleManagerProps {
     playingSample: string | null;
     handlePlaySample: (s: string) => void;
     handleDeleteSample: (s: string) => void;
+    /** Samples waiting out their undo window; hidden from the list. */
+    hiddenSamples?: ReadonlySet<string>;
     /** Owner-requested (2026-07-16): a mic button next to the upload "+" so
      *  jumping into the recording booth for this variant doesn't require the
      *  overflow menu -- both paths toggle the same Record-mode state. Omit to
@@ -31,8 +33,10 @@ export const SampleManager: React.FC<SampleManagerProps> = ({
     playingSample,
     handlePlaySample,
     handleDeleteSample,
+    hiddenSamples,
     onRecordClick,
 }) => {
+    const visibleSamples = (profile.samples_detailed ?? []).filter(s => !hiddenSamples?.has(s.name));
     const [hoveredSampleIdx, setHoveredSampleIdx] = useState<number | null>(null);
     const { isDragging, dragDropProps } = useDragDropHighlight(uploadFiles);
 
@@ -64,7 +68,7 @@ export const SampleManager: React.FC<SampleManagerProps> = ({
                     className="btn-ghost hover-bg-subtle sample-manager__toggle-btn"
                 >
                     <Music size={14} className="text-accent" />
-                    <span className="sample-manager__title">{title} ({profile.samples?.length || 0})</span>
+                    <span className="sample-manager__title">{title} ({Math.max(0, (profile.samples?.length || 0) - ((profile.samples_detailed?.length ?? 0) - visibleSamples.length))})</span>
                     {isRebuildRequired && (
                         <span title={profile.rebuild_reasons?.length
                             ? `Rebuild Required: ${profile.rebuild_reasons.map(r => r.replace('_', ' ')).join(', ')}`
@@ -140,9 +144,9 @@ export const SampleManager: React.FC<SampleManagerProps> = ({
                         transition={{ duration: 0.2 }}
                     >
                         <div className="sample-manager__body">
-                            {profile.samples_detailed && profile.samples_detailed.length > 0 ? (
+                            {visibleSamples.length > 0 ? (
                                 <>
-                                    {profile.samples_detailed.map((s, idx) => (
+                                    {visibleSamples.map((s, idx) => (
                                         <div
                                             key={idx}
                                             className="sample-row"

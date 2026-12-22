@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-22
+
+- **Undo instead of confirm for more deletes:** deleting a character, a saved backup, a finished audiobook or a voice sample now hides it at once and shows an Undo for 10 seconds, instead of asking first. If the delete fails, the item comes back with a Try again.
+
 ## [Changed] - 2026-12-21
 
 ### Accessibility

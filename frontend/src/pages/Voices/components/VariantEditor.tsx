@@ -85,6 +85,7 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
         handlePlaySample,
         handleSpeedChange,
         handleDeleteSample,
+        hiddenSamples,
         uploadFiles
     } = useVariantActions(profile, onRefresh, onTest, requestConfirm);
 
@@ -426,6 +427,7 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
                 playingSample={playingSample}
                 handlePlaySample={handlePlaySample}
                 handleDeleteSample={handleDeleteSample}
+                hiddenSamples={hiddenSamples}
                 onRecordClick={() => setIsRecordModeOpen(v => !v)}
             />}
 

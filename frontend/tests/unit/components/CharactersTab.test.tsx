@@ -9,7 +9,7 @@
  */
 
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Speaker, SpeakerProfile, TtsEngine, VoiceMetadata } from '@/types';
 
@@ -233,16 +233,15 @@ describe('CharactersTab — Suggest voices action', () => {
 
     await waitFor(() => expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument());
     fireEvent.click(screen.getByTitle('Delete Character'));
-    await waitFor(() => screen.getByRole('dialog'));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
-    // The delete toast (with an Undo action) fires immediately, but the row
-    // and the actual api.deleteCharacter call are both deferred.
+    // The delete toast (with an Undo action) fires at once, the row hides, and
+    // the actual api.deleteCharacter call is deferred.
     await waitFor(() => expect(emitToastMock).toHaveBeenCalledWith(
       expect.stringContaining('Deleted'),
       expect.objectContaining({ label: 'Undo', onClick: expect.any(Function) })
     ));
-    expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('Sheriff Boone')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(mockApi.deleteCharacter).not.toHaveBeenCalled();
   });
 
@@ -261,14 +260,12 @@ describe('CharactersTab — Suggest voices action', () => {
 
     await vi.waitFor(() => expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument());
     fireEvent.click(screen.getByTitle('Delete Character'));
-    await vi.waitFor(() => screen.getByRole('dialog'));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await vi.waitFor(() => expect(emitToastMock).toHaveBeenCalled());
     const [, action] = emitToastMock.mock.calls[emitToastMock.mock.calls.length - 1];
-    action.onClick();
+    act(() => { action.onClick(); });
 
-    await vi.advanceTimersByTimeAsync(10000);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
 
     expect(mockApi.deleteCharacter).not.toHaveBeenCalled();
     expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument();
@@ -292,13 +289,11 @@ describe('CharactersTab — Suggest voices action', () => {
 
     await vi.waitFor(() => expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument());
     fireEvent.click(screen.getByTitle('Delete Character'));
-    await vi.waitFor(() => screen.getByRole('dialog'));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
-    await vi.advanceTimersByTimeAsync(10000);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
 
     expect(mockApi.deleteCharacter).toHaveBeenCalledWith('char-1');
-    expect(emitToastMock).toHaveBeenCalledWith('Failed to delete character.');
+    expect(emitToastMock).toHaveBeenCalledWith("Couldn't delete \"Sheriff Boone\"", expect.objectContaining({ label: 'Try again' }), expect.objectContaining({ tone: 'error' }));
     expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument();
 
     vi.useRealTimers();
@@ -361,8 +356,6 @@ describe('CharactersTab — per-book counts', () => {
     const callsBefore = mockApi.fetchCharacterRollup.mock.calls.length;
 
     fireEvent.click(screen.getByTitle('Delete Character'));
-    await waitFor(() => screen.getByRole('dialog'));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await vi.advanceTimersByTimeAsync(11000);
 
     await waitFor(() => expect(mockApi.deleteCharacter).toHaveBeenCalledWith('char-1'));
