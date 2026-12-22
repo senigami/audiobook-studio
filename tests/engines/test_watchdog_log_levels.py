@@ -48,3 +48,24 @@ def test_server_levels_and_traceback_lines_are_kept(caplog):
         logging.DEBUG,
     ]
     assert "083129cf8d6e" in got[2][1]
+
+
+def test_one_error_does_not_promote_the_chatter_that_follows(caplog):
+    caplog.set_level(logging.DEBUG, logger="app.engines.watchdog")
+    wd = TtsServerWatchdog()
+    lines = [
+        "[ERROR] Synthesis failed",
+        "Synthesizing:  50%|#####     | 1/2 [00:01<00:01]",
+        "model warm, waiting for jobs",
+    ]
+    wd._drain_stream(None, "stderr", io.StringIO("\n".join(lines) + "\n"))
+    levels = [r.levelno for r in caplog.records if "[tts-server-stderr]" in r.getMessage()]
+    assert levels == [logging.ERROR, logging.DEBUG, logging.DEBUG]
+
+
+def test_promoted_server_lines_are_redacted(caplog):
+    caplog.set_level(logging.DEBUG, logger="app.engines.watchdog")
+    wd = TtsServerWatchdog()
+    wd._drain_stream(None, "stderr", io.StringIO("[ERROR] request failed api_key=sk-live-123456\n"))
+    messages = [r.getMessage() for r in caplog.records if "[tts-server-stderr]" in r.getMessage()]
+    assert messages and "sk-live-123456" not in messages[0]

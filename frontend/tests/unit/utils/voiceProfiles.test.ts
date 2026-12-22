@@ -165,8 +165,19 @@ describe('book default voice', () => {
 
   it('picks the profile the API flags as default, not the first name without a dash', () => {
     expect(getDefaultVoiceProfileName(profiles)).toBe('Dark Fantasy');
-    expect(isDefaultVoiceProfile(profiles[0])).toBe(false);
-    expect(isDefaultVoiceProfile(profiles[1])).toBe(true);
+  });
+
+  it("keeps a speaker's base profile as its default variant when it is not the app default", () => {
+    // Per-speaker variant lists (NarratorCard, CastPalette, AddVoiceSheet) and
+    // VariantEditor's rename branch ask "is this the speaker's own default",
+    // not "is this the app-wide default voice".
+    const variants = [
+      { name: 'Bella - Angry', speaker_id: 's1', variant_name: 'Angry', is_default: false, engine: 'xtts' },
+      { name: 'Bella', speaker_id: 's1', variant_name: null, is_default: false, engine: 'xtts' },
+    ] as unknown as SpeakerProfile[];
+    expect(isDefaultVoiceProfile(variants[1])).toBe(true);
+    expect(isDefaultVoiceProfile(variants[0])).toBe(false);
+    expect(getDefaultVoiceProfileName(variants)).toBe('Bella');
   });
 
   it('resolves the project voice, then the global setting, else nothing', () => {

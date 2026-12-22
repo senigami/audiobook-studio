@@ -43,9 +43,20 @@ export function getVariantDisplayName(profile?: Pick<SpeakerProfile, 'name' | 'v
     return 'Default';
 }
 
-export function isDefaultVoiceProfile(profile?: Pick<SpeakerProfile, 'name' | 'variant_name' | 'is_default'> | null): boolean {
+/**
+ * Whether a profile is its own speaker's default variant (the base profile,
+ * named without " - <variant>"). This is per speaker: the API's `is_default`
+ * means "the app-wide default voice", a different question that
+ * getDefaultVoiceProfileName asks first.
+ */
+export function isDefaultVoiceProfile(profile?: Pick<SpeakerProfile, 'name' | 'variant_name'> | null): boolean {
     if (!profile) return false;
-    return Boolean(profile.is_default) || profile.variant_name === 'Default';
+    const profileName = typeof profile.name === 'string' ? profile.name : '';
+    return profile.variant_name === 'Default' || !profileName.includes(' - ');
+}
+
+function isAppDefaultVoiceProfile(profile: Pick<SpeakerProfile, 'is_default'>): boolean {
+    return Boolean(profile.is_default);
 }
 
 /**
@@ -65,12 +76,14 @@ export function getDefaultVoiceProfileName(profiles: SpeakerProfile[], engines?:
     if (engines && engines.length > 0) {
         const selectable = profiles.filter(p => isVoiceProfileSelectable(p, engines));
         return (
+            selectable.find(isAppDefaultVoiceProfile)?.name ||
             selectable.find(isDefaultVoiceProfile)?.name ||
             selectable[0]?.name ||
             null
         );
     }
     return (
+        profiles.find(isAppDefaultVoiceProfile)?.name ||
         profiles.find(isDefaultVoiceProfile)?.name ||
         profiles[0]?.name ||
         null

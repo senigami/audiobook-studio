@@ -123,18 +123,16 @@ def _sibling_wav_format(segments_dir: Path, own: Path) -> tuple[int, int, int]:
 
 
 def write_silent_wav(path: Path, duration_ms: int = SILENT_PAUSE_MS) -> Path:
-    import wave  # noqa: PLC0415
+    """Write a silent pause in the best-known segment format.
+
+    The stitch conforms it again to the first spoken segment
+    (``conform_silent_segments``), so a guess made before any engine output
+    existed cannot corrupt the chapter.
+    """
+    from ..engines.audio_ops import write_zero_wav  # noqa: PLC0415
 
     channels, width, rate = _sibling_wav_format(path.parent, path)
-    frames = int(rate * duration_ms / 1000)
-    tmp = path.with_name(path.name + ".part")
-    with wave.open(str(tmp), "wb") as wav:
-        wav.setnchannels(channels)
-        wav.setsampwidth(width)
-        wav.setframerate(rate)
-        wav.writeframes(b"\x00" * frames * channels * width)
-    tmp.replace(path)
-    return path
+    return write_zero_wav(path, channels=channels, sample_width=width, rate=rate, duration_ms=duration_ms)
 
 
 def render_silent_group(group: dict, chapter_dir: Path) -> Path:
