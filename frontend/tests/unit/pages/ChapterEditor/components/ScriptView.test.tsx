@@ -409,6 +409,27 @@ describe('ScriptView', () => {
     expect(onAssign).toHaveBeenCalledWith(['s1', 's2']);
   });
 
+  it('has no per-line voice select in script view and keeps the character shading (#443)', () => {
+    const { container } = render(
+      <ScriptView
+        data={mockData}
+        characters={mockCharacters}
+        speakerProfiles={[{ name: 'Voice 1', speaker_id: 'spk-1' } as any]}
+        engines={[{ engine_id: 'xtts', enabled: true, status: 'ready' } as any]}
+        onGenerateBatch={onGenerateBatch}
+        pendingSpanIds={new Set()}
+        onPlaySpan={onPlaySpan}
+      />
+    );
+
+    fireEvent.click(screen.getByText('Script'));
+
+    expect(screen.queryAllByRole('combobox')).toHaveLength(0);
+    const assigned = container.querySelector('[data-span-id="s1"]') as HTMLElement;
+    expect(assigned).toHaveClass('is-assigned');
+    expect(assigned.style.getPropertyValue('--script-span-accent')).toBe('#ff0000');
+  });
+
   it('renders non-leader spans in a completed group as ready, rebuildable, and playable', () => {
     const completedGroupData: ScriptViewResponse = {
       chapter_id: 'chap-1',

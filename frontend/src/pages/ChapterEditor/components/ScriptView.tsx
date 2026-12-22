@@ -17,7 +17,6 @@ import type {
   ScriptRenderBatch,
   ScriptRangeAssignment,
   TtsEngine,
-  Speaker,
 } from '@/types';
 import { getVariantDisplayName, getVoiceProfileEngine, formatVoiceEngineLabel } from '@/utils/voiceProfiles';
 import { computeSpanRenderProgress, batchEngineStatus as computeBatchEngineStatus } from '@/pages/ChapterEditor/scriptViewProgress';
@@ -150,7 +149,6 @@ interface ScriptViewProps {
   activeCharacterId?: string | null;
   engines?: TtsEngine[];
   speakerProfiles?: SpeakerProfile[];
-  speakers?: Speaker[];
   viewMode?: 'book' | 'script' | 'stage';
   onViewModeChange?: (mode: 'book' | 'script' | 'stage') => void;
   showSafeText?: boolean;
@@ -260,7 +258,6 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
   itemRef,
   onSpanClick,
   onOpenCue,
-  assignableVoices,
   onAssign,
   onPlaySpan,
   onGenerateBatch,
@@ -419,7 +416,6 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
   activeCharacterId,
   engines = [],
   speakerProfiles = [],
-  speakers = [],
   viewMode: controlledViewMode,
   onViewModeChange,
   showSafeText: controlledShowSafeText,

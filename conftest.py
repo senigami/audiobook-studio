@@ -49,7 +49,7 @@ os.environ["LEGACY_COVER_DIR"] = str(SESSION_TEMP / "legacy-covers")
 os.environ["PROJECTS_DIR"] = str(SESSION_TEMP / "projects")
 
 # Ensure all directories exist
-for d in ["uploads", "reports", "voices", "uploads/covers", "projects"]:
+for d in ["reports", "voices", "legacy-covers", "projects"]:
     (SESSION_TEMP / d).mkdir(parents=True, exist_ok=True)
 
 # 2. NOW import modules that rely on these env vars

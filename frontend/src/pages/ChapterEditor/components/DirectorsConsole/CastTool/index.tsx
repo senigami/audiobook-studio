@@ -619,7 +619,6 @@ const CastToolBody: React.FC = () => {
               characters={characters}
               engines={engines}
               speakerProfiles={speakerProfiles}
-              speakers={speakers}
               onGenerateBatch={(spanIds) => void handleGenerateWithFallback(spanIds)}
               groupNumberForSpan={firstSpanGroupNumber}
               pendingSpanIds={chapterRenderPendingSegmentIds}
