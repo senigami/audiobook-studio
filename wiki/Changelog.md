@@ -13,6 +13,13 @@ All notable changes to this project will be documented in this file.
 - **Cast shows line and word counts:** every character, and the Narrator, shows how many lines and words it speaks across the book, and where its voice comes from.
 - **Hear a voice in the Stage view:** each speaker in the Stage view has a play button for that voice's sample.
 
+### Polish
+
+- **Startup shows the shape of the app:** while Studio starts, the library outline appears with placeholder rows and a small note instead of a blank cover.
+- **A first-run checklist:** an empty library shows three steps (pick a voice, add a manuscript, render your first chapter).
+- **Reorder the queue with the keyboard:** focus a row and press Option+Up or Option+Down; the new position is announced.
+- **Plainer resync dialog:** the preview now asks "Apply these changes?" with Apply and Cancel.
+
 ### Integrations
 
 - **Turn on the outside API from the Integrations page:** the external TTS API is off until you switch it on, and switching it on makes an access key for you (masked, with Show, Copy and Regenerate). An install that already had a key keeps it and stays on.

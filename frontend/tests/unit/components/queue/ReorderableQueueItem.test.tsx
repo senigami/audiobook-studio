@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { Reorder } from 'framer-motion';
 import { describe, expect, it, vi } from 'vitest';
 import { ReorderableQueueItem } from '@/components/queue/ReorderableQueueItem';
@@ -36,5 +36,28 @@ describe('ReorderableQueueItem', () => {
   it('shows no status line for an ordinary queued job', () => {
     renderRow(makeJob('queued'));
     expect(screen.queryByText('Waiting to start')).toBeNull();
+  });
+
+  it('moves with ArrowUp and ArrowDown on the focused handle', () => {
+    const job = makeJob('queued');
+    const onMove = vi.fn();
+    render(
+      <Reorder.Group axis="y" values={[job]} onReorder={() => {}}>
+        <ReorderableQueueItem
+          job={job}
+          formatJobTitle={() => 'Chapter One'}
+          handleRemove={vi.fn()}
+          handleDragStart={vi.fn()}
+          handleDragEnd={vi.fn()}
+          onMove={onMove}
+        />
+      </Reorder.Group>,
+    );
+    const row = screen.getByRole('button', { name: 'Drag to reorder' }).closest('li') as HTMLElement;
+    fireEvent.keyDown(row, { key: 'ArrowUp', altKey: true });
+    fireEvent.keyDown(row, { key: 'ArrowDown', altKey: true });
+    fireEvent.keyDown(row, { key: 'ArrowDown' });
+    fireEvent.keyDown(row, { key: 'Enter', altKey: true });
+    expect(onMove.mock.calls).toEqual([['job-1', -1], ['job-1', 1]]);
   });
 });

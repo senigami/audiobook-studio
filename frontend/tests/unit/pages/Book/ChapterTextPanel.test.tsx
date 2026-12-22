@@ -128,7 +128,7 @@ describe('ChapterTextPanel', () => {
     await waitFor(() => {
       expect(api.previewSourceTextResync).toHaveBeenCalledWith('chapter-rendered', 'Updated rendered text');
     });
-    expect(await screen.findByRole('dialog', { name: 'Source Text Resync Preview' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Apply these changes?' })).toBeInTheDocument();
   });
 
   it('reports dirty via onDirtyChange while a produced chapter has an uncommitted edit, and clears it on commit', async () => {
@@ -154,8 +154,8 @@ describe('ChapterTextPanel', () => {
     await waitFor(() => {
       expect(api.previewSourceTextResync).toHaveBeenCalled();
     });
-    const dialog = await screen.findByRole('dialog', { name: 'Source Text Resync Preview' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Commit Changes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Apply these changes?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
 
     await waitFor(() => {
       expect(onDirtyChange).toHaveBeenLastCalledWith(false);
