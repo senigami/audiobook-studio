@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse, FileResponse
 from ...core import config
 from ...core.security import generate_tts_api_key
 from ...db.state import get_settings, update_settings, get_jobs, put_job, update_job
+from ...db.state_settings import ensure_tts_api_key
 
 from ...orchestration.scheduler.resources import is_paused, set_paused
 from ...db import list_speakers
@@ -399,8 +400,9 @@ async def save_settings(
         with cap_guard.cap_write_lock:
             cap_guard.refuse_if_unsafe_settings(updates)
 
-            if updates.get("tts_api_enabled") and not get_settings().get("tts_api_key"):
-                updates["tts_api_key"] = generate_tts_api_key()
+            if updates.get("tts_api_enabled"):
+                # The key is stored before the switch flips, so the API is never on without one.
+                ensure_tts_api_key(generate_tts_api_key)
             if updates:
                 update_settings(updates)
 
@@ -433,8 +435,12 @@ def get_tts_api_status():
 def get_tts_api_key(request: Request):
     """Reveal the external API key (loopback only; the key is never logged)."""
     _require_loopback(request)
+    # An install left on with no key (open before #270, refused now) gets one here.
+    key = ensure_tts_api_key(generate_tts_api_key) if get_settings().get("tts_api_enabled") else (
+        get_settings().get("tts_api_key") or ""
+    )
     return JSONResponse(
-        {"key": get_settings().get("tts_api_key") or ""},
+        {"key": key},
         headers={"Cache-Control": "no-store"},
     )
 

@@ -119,3 +119,21 @@ def test_status_endpoint_never_returns_key(client):
     client.post("/api/settings", json={"tts_api_enabled": True})
     body = client.get("/api/settings/tts-api").json()
     assert body == {"enabled": True, "has_key": True}
+
+
+def test_install_left_enabled_without_a_key_gets_one_on_reveal(client):
+    # Before #270 an enabled API with no key was open; now it is refused, so the
+    # first reveal must make a working key instead of handing back an empty one.
+    from app.db.state import update_settings
+    update_settings({"tts_api_enabled": True, "tts_api_key": ""})
+    key = client.get("/api/settings/tts-api-key").json()["key"]
+    assert key and key == _settings()["tts_api_key"]
+    ok = client.get("/api/v1/tts/engines", headers={"Authorization": f"Bearer {key}"})
+    assert ok.status_code not in (401, 403)
+    # A second reveal returns the same key; it does not rotate on every read.
+    assert client.get("/api/settings/tts-api-key").json()["key"] == key
+
+
+def test_reveal_while_off_without_a_key_makes_none(client):
+    assert client.get("/api/settings/tts-api-key").json()["key"] == ""
+    assert _settings()["tts_api_key"] == ""

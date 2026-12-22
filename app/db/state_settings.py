@@ -187,6 +187,20 @@ def update_settings(updates: dict = None, **kwargs) -> None:
         _commit_state_no_lock(state)
 
 
+def ensure_tts_api_key(generate) -> str:
+    """Return the external-API key, storing ``generate()`` first when there is none.
+
+    The read and the write share one ``_STATE_LOCK`` hold, so a concurrent
+    enable, reveal or regenerate can never leave two different keys in play.
+    """
+    with _STATE_LOCK:
+        key = get_settings().get("tts_api_key") or ""
+        if not key:
+            key = generate()
+            update_settings({"tts_api_key": key})
+        return key
+
+
 def set_engine_cap(engine_id: str, cap: Optional[int]) -> None:
     """Merge a single per-engine concurrency cap override (W-PAR task 014).
 

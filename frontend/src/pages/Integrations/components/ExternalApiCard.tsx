@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Plug, KeyRound, Copy, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import { api } from '@/api';
 import { SettingCard, ToggleButton } from '@/pages/Settings/components/SettingsComponents';
+import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 
 interface ExternalApiCardProps {
   onShowNotification?: (message: string) => void;
@@ -27,6 +28,7 @@ export const ExternalApiCard: React.FC<ExternalApiCardProps> = ({ onShowNotifica
   const [saving, setSaving] = useState(false);
   const [key, setKey] = useState<string | null>(null);
   const [revealed, setRevealed] = useState(false);
+  const [confirmingRegenerate, setConfirmingRegenerate] = useState(false);
   const notify = onShowNotification ?? (() => undefined);
 
   const loadKey = useCallback(async () => {
@@ -67,7 +69,8 @@ export const ExternalApiCard: React.FC<ExternalApiCardProps> = ({ onShowNotifica
 
   const copy = async () => {
     try {
-      const value = key ?? (await api.fetchTtsApiKey());
+      const value = key || (await api.fetchTtsApiKey());
+      if (!value) throw new Error('no key');
       await navigator.clipboard.writeText(value);
       notify('Key copied');
     } catch {
@@ -76,7 +79,7 @@ export const ExternalApiCard: React.FC<ExternalApiCardProps> = ({ onShowNotifica
   };
 
   const regenerate = async () => {
-    if (!window.confirm('Make a new key? Apps using the old key stop working.')) return;
+    setConfirmingRegenerate(false);
     try {
       setKey(await api.regenerateTtsApiKey());
       notify('New key made. The old key no longer works.');
@@ -124,7 +127,7 @@ export const ExternalApiCard: React.FC<ExternalApiCardProps> = ({ onShowNotifica
               <button type="button" style={buttonStyle} onClick={copy}>
                 <Copy size={14} /> Copy key
               </button>
-              <button type="button" style={{ ...buttonStyle, color: 'var(--error)' }} onClick={regenerate}>
+              <button type="button" style={{ ...buttonStyle, color: 'var(--error)' }} onClick={() => setConfirmingRegenerate(true)}>
                 <RefreshCw size={14} /> Regenerate key
               </button>
             </div>
@@ -136,6 +139,14 @@ export const ExternalApiCard: React.FC<ExternalApiCardProps> = ({ onShowNotifica
           Regenerating makes a new key and revokes the old one. Apps using the old key stop working.
         </p>
       )}
+      <ConfirmModal
+        isOpen={confirmingRegenerate}
+        title="Regenerate key"
+        message="Make a new key? Apps using the old key stop working."
+        confirmText="Regenerate key"
+        onConfirm={() => { void regenerate(); }}
+        onCancel={() => setConfirmingRegenerate(false)}
+      />
     </section>
   );
 };
