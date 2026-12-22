@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { NewVoiceModal, RenameVoiceModal, AddVariantModal, MoveVariantModal } from '@/pages/Voices/components/VoiceModals';
@@ -33,16 +33,16 @@ const cases: Array<[string, (open: boolean, close: () => void) => React.ReactNod
 ];
 
 describe('modal keyboard contract: Escape closes, focus returns to the opener', () => {
-  it.each(cases)('%s', (_name, build) => {
+  it.each(cases)('%s', async (_name, build) => {
     render(<Opener render={build} />);
     const opener = screen.getByText('opener');
     opener.focus();
     fireEvent.click(opener);
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     expect(dialog.contains(document.activeElement)).toBe(true);
 
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(opener);
   });
 });
