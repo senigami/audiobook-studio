@@ -54,7 +54,8 @@ Only install plugins from sources you trust.
 
 The TTS gateway (the built-in `/api/v1/tts` endpoint) is documented at **PLATFORM > Integrations** — a dedicated page in the left rail. It covers:
 
-- API key configuration
+- **Allow outside apps** switch: the API is off until you turn it on. Turning it on makes an access key for you.
+- Access key: masked until you press Show, with Copy key. **Regenerate key** makes a new key and revokes the old one (apps using it stop working). There is no keyless mode, and only the computer running Studio can show or change the key.
 - Rate limiting
 - Queue priority (`TTS_API_PRIORITY` environment variable)
 - Network exposure

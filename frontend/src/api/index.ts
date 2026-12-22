@@ -574,6 +574,28 @@ export const api = {
     const res = await fetch('/api/engines/concurrency');
     return parseApiResponse(res);
   },
+  fetchTtsApiStatus: async (): Promise<{ enabled: boolean; has_key: boolean }> => {
+    const res = await fetch('/api/settings/tts-api');
+    return parseApiResponse(res);
+  },
+  setTtsApiEnabled: async (enabled: boolean): Promise<void> => {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tts_api_enabled: enabled }),
+    });
+    if (!res.ok) throw new Error(`Saving the external API setting failed (${res.status})`);
+  },
+  fetchTtsApiKey: async (): Promise<string> => {
+    const res = await fetch('/api/settings/tts-api-key', { cache: 'no-store' });
+    const body = await parseApiResponse(res);
+    return String(body.key || '');
+  },
+  regenerateTtsApiKey: async (): Promise<string> => {
+    const res = await fetch('/api/settings/tts-api-key/regenerate', { method: 'POST' });
+    const body = await parseApiResponse(res);
+    return String(body.key || '');
+  },
   saveParallelCap: async (cap: number | null): Promise<any> => {
     const res = await fetch('/api/settings', {
       method: 'POST',
