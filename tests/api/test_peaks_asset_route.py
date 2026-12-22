@@ -28,8 +28,8 @@ def client():
 
 
 @pytest.fixture
-def clean_db():
-    db_path = "/tmp/test_peaks_asset_route.db"
+def clean_db(tmp_path):
+    db_path = str(tmp_path / "test_peaks_asset_route.db")
     if os.path.exists(db_path):
         os.unlink(db_path)
     os.environ["DB_PATH"] = db_path

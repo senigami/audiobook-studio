@@ -11,8 +11,8 @@ from app.db.speakers import (
 )
 
 @pytest.fixture
-def db_conn():
-    db_path = "/tmp/test_speakers.db"
+def db_conn(tmp_path):
+    db_path = str(tmp_path / "test_speakers.db")
     if os.path.exists(db_path):
         os.unlink(db_path)
 

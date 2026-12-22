@@ -102,6 +102,54 @@ jobs:
       - name: Check for hardcoded colors / raw px spacing regressions
         run: python scripts/check_hardcoded_styles.py
 
+      - name: Check the licence file names and the credit line
+        run: python scripts/check_licence_credit.py
+
+  # Builds the tour-only demo bundle. A vite build is slow, so on pull requests it
+  # runs only when something under frontend/ or the check itself changed.
+  demo-build:
+    name: Demo bundle check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect frontend changes
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^(frontend/|scripts/check_demo_build\.py|\.github/workflows/ci\.yml)'; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "run=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        if: steps.changes.outputs.run == 'true'
+        run: cd frontend && npm ci
+
+      - name: Build the demo and check the bundle
+        if: steps.changes.outputs.run == 'true'
+        run: python scripts/check_demo_build.py
+
   # 1. The "Quick" check - only for local/pushes, NOT PRs
   backend-quick:
     name: Backend (Quick)
