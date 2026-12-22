@@ -1,14 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // Real end-to-end config: the real backend on a throwaway seeded data dir
-// (tests/e2e-seeded/seeded_backend.py) behind the real Vite dev server. No route
+// (tests/e2e/seeded/seeded_backend.py) behind the real Vite dev server. No route
 // mocking of the app's APIs. Run: npx playwright test -c playwright.seeded.config.ts
 const BACKEND_PORT = 8124;
 const FRONTEND_PORT = 4174;
 const python = process.env.E2E_PYTHON || '../venv/bin/python';
 
 export default defineConfig({
-  testDir: './tests/e2e-seeded',
+  testDir: './tests/e2e/seeded',
   // The seeded data dir is shared, so specs run one at a time, in order.
   fullyParallel: false,
   workers: 1,
@@ -22,7 +22,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
-      command: `${python} tests/e2e-seeded/seeded_backend.py`,
+      command: `${python} tests/e2e/seeded/seeded_backend.py`,
       env: { E2E_BACKEND_PORT: String(BACKEND_PORT) },
       url: `http://127.0.0.1:${BACKEND_PORT}/api/projects`,
       reuseExistingServer: false,
