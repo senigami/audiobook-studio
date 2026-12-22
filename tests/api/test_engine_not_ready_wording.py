@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from app.api.routers import generation_shared
 
 
@@ -24,32 +26,26 @@ def _validate(entry, enabled=True):
     return json.loads(response.body)["message"]
 
 
-def test_disabled_engine_message_points_to_engines_page():
-    message = _validate({"engine_id": "xtts", "display_name": "XTTS", "enabled": False}, enabled=False)
-    assert "Engines page" in message
-    assert "Settings" not in message
-
-
-def test_needs_setup_engine_message_points_to_engines_page():
-    message = _validate(
-        {"engine_id": "xtts", "display_name": "XTTS", "enabled": True, "status": "needs_setup"}
-    )
-    assert "Engines page" in message
-    assert "Settings" not in message
-
-
-def test_cannot_enable_fallback_message_points_to_engines_page():
-    message = _validate({"engine_id": "xtts", "display_name": "XTTS", "enabled": False, "can_enable": False})
-    assert "Engines page" in message
-    assert "Settings" not in message
-
-
-def test_unlisted_disabled_engine_message_points_to_engines_page():
+def _unlisted_disabled():
     bridge = MagicMock()
     bridge.describe_registry.return_value = []
     bridge.is_engine_enabled.return_value = False
     with patch("app.api.routers.generation_shared.create_voice_bridge", return_value=bridge):
         response = generation_shared._ensure_engines_enabled(["xtts"])
-    message = json.loads(response.body)["message"]
+    return json.loads(response.body)["message"]
+
+
+@pytest.mark.parametrize(
+    "message_for",
+    [
+        lambda: _validate({"engine_id": "xtts", "display_name": "XTTS", "enabled": False}, enabled=False),
+        lambda: _validate({"engine_id": "xtts", "display_name": "XTTS", "enabled": True, "status": "needs_setup"}),
+        lambda: _validate({"engine_id": "xtts", "display_name": "XTTS", "enabled": False, "can_enable": False}),
+        _unlisted_disabled,
+    ],
+    ids=["disabled", "needs_setup", "cannot_enable_fallback", "unlisted_disabled"],
+)
+def test_engine_not_ready_message_points_to_engines_page(message_for):
+    message = message_for()
     assert "Engines page" in message
     assert "Settings" not in message
