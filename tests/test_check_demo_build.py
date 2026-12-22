@@ -73,3 +73,8 @@ def test_file_outside_allowlist_is_flagged(tmp_path):
 def test_missing_allowlisted_file_is_flagged(tmp_path):
     problems = _load().scan_build(_tree(tmp_path, skip="logo.png"), ALLOW)
     assert any("logo.png" in p and "missing" in p for p in problems)
+
+
+def test_bundled_licence_notice_is_not_flagged(tmp_path):
+    tree = _tree(tmp_path, extra={"THIRD-PARTY-LICENSES.txt": "licences"})
+    assert _load().scan_build(tree, ALLOW) == []

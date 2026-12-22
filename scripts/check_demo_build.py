@@ -25,6 +25,8 @@ OTHER_STAGE_MARKERS = (
     "Choose a demo stage",
 )
 ROOT_ABSOLUTE = re.compile(r"""["'`(]/(demo-|textures|logo)""")
+# Emitted by the build itself: the page and the bundled third-party licence notices.
+ALWAYS_EMITTED = {"index.html", "THIRD-PARTY-LICENSES.txt"}
 TEXT_SUFFIXES = {".js", ".css", ".html"}
 
 
@@ -34,7 +36,7 @@ def scan_build(outdir: Path, allowlist: list[str]) -> list[str]:
     allowed = set(allowlist)
 
     for rel in sorted(emitted):
-        if rel == "index.html" or rel.startswith("assets/") or rel in allowed:
+        if rel in ALWAYS_EMITTED or rel.startswith("assets/") or rel in allowed:
             continue
         problems.append(f"unexpected file in the build: {rel}")
     for rel in sorted(allowed - emitted):

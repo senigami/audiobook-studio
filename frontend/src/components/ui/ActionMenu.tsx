@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import React, { useId, useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MoreVertical } from 'lucide-react';
@@ -20,9 +20,12 @@ interface ActionMenuProps {
     disabled?: boolean;
     onOpenChange?: (open: boolean) => void;
     tabIndex?: number;
+    /** Names the row or item this menu acts on: "More actions for <label>". */
+    entityLabel?: string;
 }
 
-export const ActionMenu: React.FC<ActionMenuProps> = ({ items, onDelete, trigger, disabled, onOpenChange, tabIndex }) => {
+export const ActionMenu: React.FC<ActionMenuProps> = ({ items, onDelete, trigger, disabled, onOpenChange, tabIndex, entityLabel }) => {
+    const menuId = useId();
     const [isOpen, setIsOpen] = useState(false);
     const prevOpenRef = useRef(isOpen);
     
@@ -83,7 +86,7 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, onDelete, trigger
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             if (triggerRef.current?.contains(event.target as Node)) return;
-            const menuElement = document.getElementById('action-menu-portal');
+            const menuElement = document.getElementById(menuId);
             if (menuElement && !menuElement.contains(event.target as Node)) {
                 setIsOpen(false);
             }
@@ -112,7 +115,7 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, onDelete, trigger
                     e.stopPropagation();
                     if (!disabled) setIsOpen(!isOpen);
                 }}
-                aria-label="More actions"
+                aria-label={entityLabel ? `More actions for ${entityLabel}` : 'More actions'}
                 whileHover={disabled ? {} : (trigger ? { scale: 1.05 } : { backgroundColor: 'var(--glass-hover)', color: 'var(--action-primary)' })}
                 whileTap={disabled ? {} : { scale: 0.92 }}
                 style={trigger ? {
@@ -148,7 +151,7 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, onDelete, trigger
             {isOpen && createPortal(
                 <AnimatePresence mode="wait">
                     <motion.div
-                        id="action-menu-portal"
+                        id={menuId}
                         initial={{ opacity: 0, scale: 0.95, y: isAbove ? 5 : -5 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.95, y: isAbove ? 5 : -5 }}

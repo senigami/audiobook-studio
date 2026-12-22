@@ -1,10 +1,10 @@
 # Testing Standards
 
 ```
-spec_version: 1.0.2
+spec_version: 1.0.3
 status: active
 created: 2026-06-10
-updated: 2026-06-16
+updated: 2026-12-21
 sources:
   - design-docs/engineering-rules/verification.md
   - pytest.ini
@@ -17,6 +17,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.0.3   | 2026-12-21 | R4: local lint rule `local/no-sync-query-after-fire-event` (frontend/eslint-rules/) warns on a `fireEvent` statement followed directly by a synchronous `getBy*`; existing sites are not yet fixed. Backend tests build DB paths from `tmp_path`, never a fixed `/tmp` file |
 | 1.0.2   | 2026-12-08 | R4: note that a first-paint query (`getByRole`) does not wait for async state; assert inside `waitFor`/`findBy*` |
 | 1.0.1   | 2026-06-16 | Frontmatter normalized to fenced code block; corrected audit filename `test_audit_queue_jobs.md` → `test_audit_backend_queue_jobs.md` |
 | 1.0     | 2026-06-10 | Initial spec, promoted from the repo's rules R1–R4 and the classification rubric in doc 17 |
@@ -195,6 +196,10 @@ def test_job_timeout_recovery():
 
 
 **Async state after render or click:** A query such as `getByRole('slider')` succeeds on the first paint, before an awaited fetch, decode or rejected promise has set state. Asserting right after it passes on a fast machine and fails under load. Put the assertion that depends on async state inside `waitFor(...)` or use `findBy*`; never add a sleep or raise a timeout.
+
+The local lint rule `local/no-sync-query-after-fire-event` (`frontend/eslint-rules/`) warns when a `fireEvent` statement is followed directly by a synchronous `getBy*`/`getAllBy*` query. It is a warning, not an error, until the existing sites are converted.
+
+**Backend test databases:** a fixture builds its database path from `tmp_path`, never a fixed `/tmp/*.db` file, so parallel or repeated runs cannot share a file.
 
 
 ---

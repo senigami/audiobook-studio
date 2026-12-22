@@ -1,7 +1,12 @@
 import React from 'react';
+import { ExternalApiCard } from '@/pages/Integrations/components/ExternalApiCard';
 import { ApiGuidePanel } from '@/pages/Integrations/components/ApiGuidePanel';
 
-export const IntegrationsPage: React.FC = () => {
+interface IntegrationsPageProps {
+  onShowNotification?: (message: string) => void;
+}
+
+export const IntegrationsPage: React.FC<IntegrationsPageProps> = ({ onShowNotification }) => {
   return (
     <section aria-labelledby="integrations-title" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <header>
@@ -10,6 +15,7 @@ export const IntegrationsPage: React.FC = () => {
         </h1>
       </header>
 
+      <ExternalApiCard onShowNotification={onShowNotification} />
       <ApiGuidePanel />
     </section>
   );

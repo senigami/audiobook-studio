@@ -11,11 +11,9 @@ import os
 import pytest
 from unittest.mock import patch
 
-DB_PATH = "/tmp/test_hf_token_security.db"
-
-
 @pytest.fixture(autouse=True)
-def isolated_db():
+def isolated_db(tmp_path):
+    DB_PATH = str(tmp_path / "test_hf_token_security.db")
     if os.path.exists(DB_PATH):
         os.unlink(DB_PATH)
     os.environ["DB_PATH"] = DB_PATH

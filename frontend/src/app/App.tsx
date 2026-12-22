@@ -350,7 +350,7 @@ function App() {
                   settings={initialData?.settings}
                 />
               } />
-              <Route path="/integrations" element={<IntegrationsPage />} />
+              <Route path="/integrations" element={<IntegrationsPage onShowNotification={notifications.showToast} />} />
               <Route path="/voices" element={
                 <VoicesTab
                   speakerProfiles={initialData?.speaker_profiles || []}
