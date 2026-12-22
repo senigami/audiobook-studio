@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Plus, Book, ImageIcon, Loader2 } from 'lucide-react';
+import { Plus, Book, ImageIcon, Loader2, ChevronRight, Check } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useProjectLibrary } from '@/hooks/useProjectLibrary';
 import { ProjectCard } from '@/pages/ProjectDetail/components/ProjectCard';
@@ -107,6 +107,42 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject 
                     >
                         <Plus size={20} strokeWidth={2.5} /> New Project
                     </button>
+
+                    <section className="project-library-checklist" aria-labelledby="project-library-checklist-title">
+                        <h2 id="project-library-checklist-title" className="project-library-checklist-title">Get started</h2>
+                        <ol className="project-library-checklist-list">
+                            <li className="project-library-checklist-row">
+                                <span className="project-library-checklist-step project-library-checklist-step--done" aria-hidden="true"><Check size={14} /></span>
+                                <span className="project-library-checklist-text">
+                                    <span className="project-library-checklist-name">Pick a voice</span>
+                                    <span className="project-library-checklist-sub">Studio Voice is ready to use</span>
+                                </span>
+                                <span className="project-library-checklist-capsule project-library-checklist-capsule--done">Done</span>
+                            </li>
+                            <li className="project-library-checklist-row">
+                                <span className="project-library-checklist-step" aria-hidden="true">2</span>
+                                <button
+                                    type="button"
+                                    className="project-library-checklist-action"
+                                    onClick={() => setShowModal(true)}
+                                >
+                                    <span className="project-library-checklist-text">
+                                        <span className="project-library-checklist-name">Add a manuscript</span>
+                                        <span className="project-library-checklist-sub">Drop a .docx, .txt or .md file</span>
+                                    </span>
+                                    <ChevronRight size={18} aria-hidden="true" />
+                                </button>
+                            </li>
+                            <li className="project-library-checklist-row">
+                                <span className="project-library-checklist-step" aria-hidden="true">3</span>
+                                <span className="project-library-checklist-text">
+                                    <span className="project-library-checklist-name">Render your first chapter</span>
+                                    <span className="project-library-checklist-sub">Listen to it in the chapter view</span>
+                                </span>
+                                <span className="project-library-checklist-capsule">Later</span>
+                            </li>
+                        </ol>
+                    </section>
                 </div>
 
                 {/* Create Project Modal */}

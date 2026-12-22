@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Changed] - 2026-12-21
 
+### Polish
+
+- **Startup shows the shape of the app:** while Studio starts, the library outline appears with placeholder rows and a small note instead of a blank cover.
+- **A first-run checklist:** an empty library shows three steps (pick a voice, add a manuscript, render your first chapter).
+- **Reorder the queue with the keyboard:** focus a row's handle and press Up or Down; the new position is announced.
+- **Plainer resync dialog:** the preview now asks "Apply these changes?" with Apply and Cancel.
+
 ### Plugins and the TTS Server
 
 - **The Engines page explains when this computer is a poor fit for XTTS:** an Intel Mac or a PC with no NVIDIA graphics card now shows a short note at the top, and says cloud engines like ElevenLabs still work.

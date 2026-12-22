@@ -5,6 +5,8 @@ import type { ProcessingQueueItem } from '@/types';
 import { formatQueueContext } from '@/utils/queueLabels';
 
 interface ReorderableQueueItemProps {
+    /** Keyboard reorder: called with the job and -1 (up) or +1 (down). */
+    onMove?: (jobId: string, delta: -1 | 1) => void;
     job: ProcessingQueueItem;
     formatJobTitle: (job: any) => string;
     handleRemove: (id: string) => void;
@@ -21,7 +23,8 @@ export const ReorderableQueueItem: React.FC<ReorderableQueueItemProps> = React.m
     handleDragStart,
     handleDragEnd,
     compact = false,
-    engines = []
+    engines = [],
+    onMove
 }) => {
     const dragControls = useDragControls();
     const [isHovered, setIsHovered] = React.useState(false);
@@ -36,6 +39,12 @@ export const ReorderableQueueItem: React.FC<ReorderableQueueItemProps> = React.m
         setIsDragging(false);
         setIsHovered(false);
         handleDragEnd();
+    };
+
+    const onHandleKeyDown = (e: React.KeyboardEvent) => {
+        if (!onMove || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+        e.preventDefault();
+        onMove(job.id, e.key === 'ArrowUp' ? -1 : 1);
     };
 
     return (
@@ -78,8 +87,10 @@ export const ReorderableQueueItem: React.FC<ReorderableQueueItemProps> = React.m
                 }}
                 title="Drag to reorder"
                 aria-label="Drag to reorder"
+                aria-description="Press Up or Down arrow to move this job"
                 role="button"
                 tabIndex={0}
+                onKeyDown={onHandleKeyDown}
             >
                 <GripVertical size={18} strokeWidth={2} style={{ pointerEvents: 'none' }} aria-hidden="true" />
             </div>

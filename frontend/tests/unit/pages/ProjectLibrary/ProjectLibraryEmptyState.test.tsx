@@ -77,3 +77,15 @@ describe('ProjectLibrary empty-state branch (Q12)', () => {
     expect(setShowModal).toHaveBeenCalledWith(true)
   })
 })
+
+describe('first-run checklist (U13)', () => {
+  it('shows three steps and the manuscript step opens the create modal', () => {
+    const setShowModal = vi.fn()
+    mockHook.mockReturnValue(baseHookReturn({ projects: [], setShowModal }))
+    wrap(<ProjectLibrary />)
+    expect(screen.getByRole('heading', { name: 'Get started' })).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    fireEvent.click(screen.getByRole('button', { name: /add a manuscript/i }))
+    expect(setShowModal).toHaveBeenCalledWith(true)
+  })
+})

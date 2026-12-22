@@ -80,10 +80,10 @@ export const ResyncPreviewModal: React.FC<ResyncPreviewModalProps> = ({
 
             <div className="resync-modal-title-block">
               <h3 id="resync-modal-title" className="resync-modal-title">
-                Source Text Resync Preview
+                Apply these changes?
               </h3>
               <p className="resync-modal-description">
-                Review how your changes will affect existing speaker assignments and production blocks.
+                Changed lines need a new render. Here is what happens to your speaker assignments.
               </p>
             </div>
 
@@ -117,7 +117,7 @@ export const ResyncPreviewModal: React.FC<ResyncPreviewModalProps> = ({
                   <div className="resync-modal-warning-box">
                     <div className="resync-modal-warning-heading">
                       <AlertTriangle size={16} />
-                      Destructive Change Warning
+                      Some assignments will be lost
                     </div>
                     <p className="resync-modal-warning-text">
                       <strong>{data.lost_assignments_count}</strong> assignments will be lost because the source text has shifted or been modified.
@@ -157,7 +157,7 @@ export const ResyncPreviewModal: React.FC<ResyncPreviewModalProps> = ({
                 disabled={loading}
                 className="btn-ghost resync-modal-btn"
               >
-                Back to Editor
+                Cancel
               </button>
               <button
                 onClick={onConfirm}
@@ -165,7 +165,7 @@ export const ResyncPreviewModal: React.FC<ResyncPreviewModalProps> = ({
                 className={`resync-modal-btn resync-modal-btn--confirm ${data?.is_destructive ? 'btn-danger' : 'btn-primary'}`}
                 style={{ opacity: (loading || !data) ? 0.5 : 1 }}
               >
-                {loading ? <RefreshCw size={18} className="animate-spin" /> : (data?.is_destructive ? 'Confirm Resync' : 'Commit Changes')}
+                {loading ? <RefreshCw size={18} className="animate-spin" /> : ('Apply')}
               </button>
             </div>
           </motion.div>

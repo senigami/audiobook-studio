@@ -246,6 +246,27 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
     );
 
     const pendingJobs = React.useMemo(() => chapterJobs.filter(q => isPendingJobStatus(q.status)), [chapterJobs]);
+    // Keyboard reorder: swap with the neighbour, announce, then commit once the
+    // re-render has put the new order into `queue` (handleDragEnd reads it).
+    const keyboardCommitPending = React.useRef(false);
+    const handleKeyboardMove = React.useCallback((jobId: string, delta: -1 | 1) => {
+        const from = pendingJobs.findIndex(j => j.id === jobId);
+        const to = from + delta;
+        if (from < 0 || to < 0 || to >= pendingJobs.length) {
+            setLiveAnnouncement(to < 0 ? 'Already first in the queue' : 'Already last in the queue');
+            return;
+        }
+        const next = [...pendingJobs];
+        [next[from], next[to]] = [next[to], next[from]];
+        handleReorder(next);
+        keyboardCommitPending.current = true;
+        setLiveAnnouncement(`Moved ${delta < 0 ? 'up' : 'down'} to position ${to + 1} of ${next.length}`);
+    }, [pendingJobs, handleReorder]);
+    React.useEffect(() => {
+        if (!keyboardCommitPending.current) return;
+        keyboardCommitPending.current = false;
+        void handleDragEnd();
+    }, [pendingJobs, handleDragEnd]);
     const nothingToPause = trulyProcessingCount === 0 && pendingJobs.length === 0;
     const activeIds = React.useMemo(() => new Set(activeJobs.map(j => j.id)), [activeJobs]);
     const pastJobs = React.useMemo(() => chapterJobs.filter(q => (q.status === 'done' || q.status === 'failed' || q.status === 'cancelled') && !activeIds.has(q.id)), [chapterJobs, activeIds]);
@@ -424,6 +445,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                             handleDragEnd={handleDragEnd}
                             compact={compact}
                             engines={engines}
+                            onMove={handleKeyboardMove}
                         />
                     ))}
                             </Reorder.Group>
