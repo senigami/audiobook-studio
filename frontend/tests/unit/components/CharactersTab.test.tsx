@@ -221,6 +221,7 @@ describe('CharactersTab — Suggest voices action', () => {
 
   it('shows an undo toast immediately on delete, then defers the actual delete', async () => {
     const { CharactersTab } = await import('@/components/CharactersTab');
+    vi.useFakeTimers({ shouldAdvanceTime: true });
 
     render(
       <CharactersTab
@@ -242,7 +243,14 @@ describe('CharactersTab — Suggest voices action', () => {
     ));
     expect(screen.queryByDisplayValue('Sheriff Boone')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // Still not sent at 9 s; sent once the 10 s window ends.
+    await act(async () => { await vi.advanceTimersByTimeAsync(9000); });
     expect(mockApi.deleteCharacter).not.toHaveBeenCalled();
+    expect(screen.queryByDisplayValue('Sheriff Boone')).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(mockApi.deleteCharacter).toHaveBeenCalledWith('char-1');
+
+    vi.useRealTimers();
   });
 
   it('clicking Undo cancels the deferred delete — the character is never removed', async () => {
@@ -263,6 +271,8 @@ describe('CharactersTab — Suggest voices action', () => {
 
     await vi.waitFor(() => expect(emitToastMock).toHaveBeenCalled());
     const [, action] = emitToastMock.mock.calls[emitToastMock.mock.calls.length - 1];
+    // Undo late in the window, not at once, so the window really is 10 s.
+    await act(async () => { await vi.advanceTimersByTimeAsync(9000); });
     act(() => { action.onClick(); });
 
     await act(async () => { await vi.advanceTimersByTimeAsync(10000); });

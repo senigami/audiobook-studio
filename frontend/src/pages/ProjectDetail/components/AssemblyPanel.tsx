@@ -70,7 +70,7 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
             </thead>
             <tbody>
               {visibleAudiobooks.map((a, i) => (
-                <tr key={i} className="hover-bg-subtle" style={{ borderBottom: i === visibleAudiobooks.length - 1 ? 'none' : '1px solid var(--border)', transition: 'background 0.2s' }}>
+                <tr key={a.filename} className="hover-bg-subtle" style={{ borderBottom: i === visibleAudiobooks.length - 1 ? 'none' : '1px solid var(--border)', transition: 'background 0.2s' }}>
                   <td style={{ padding: '1rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                         <div style={{

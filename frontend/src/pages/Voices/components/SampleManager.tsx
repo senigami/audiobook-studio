@@ -148,7 +148,7 @@ export const SampleManager: React.FC<SampleManagerProps> = ({
                                 <>
                                     {visibleSamples.map((s, idx) => (
                                         <div
-                                            key={idx}
+                                            key={s.name}
                                             className="sample-row"
                                             onMouseEnter={() => setHoveredSampleIdx(idx)}
                                             onMouseLeave={() => setHoveredSampleIdx(null)}

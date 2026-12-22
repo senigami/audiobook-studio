@@ -35,7 +35,7 @@ interface VariantEditorProps {
     onTest: (name: string) => void;
     onDeleteVariant: (name: string) => void;
     onMoveVariant: (profile: SpeakerProfile) => void;
-    onRefresh: () => void;
+    onRefresh: () => void | Promise<unknown>;
     onBuildNow: (name: string, files: File[], speakerId?: string, variantName?: string) => Promise<boolean>;
     requestConfirm: (config: { title: string; message: string; onConfirm: () => void; isDestructive?: boolean; isAlert?: boolean }) => void;
     voiceName: string;

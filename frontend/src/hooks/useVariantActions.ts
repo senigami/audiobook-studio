@@ -5,7 +5,7 @@ import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 
 export function useVariantActions(
     profile: SpeakerProfile, 
-    onRefresh: () => void,
+    onRefresh: () => void | Promise<unknown>,
     onTest: (name: string) => void,
     _requestConfirm?: (config: { title: string; message: string; onConfirm: () => void; isDestructive?: boolean; isAlert?: boolean }) => void
 ) {
@@ -143,6 +143,8 @@ export function useVariantActions(
     }, [profile.name, onRefresh]);
 
     const handleDeleteSample = useCallback((sampleName: string) => {
+        // A hidden sample must not keep playing.
+        if (playingSample === sampleName) pause();
         // The sample hides now; the request waits for the undo window.
         scheduleDelete(`${profile.name}/${sampleName}`, {
             message: `Removed ${sampleName}`,
@@ -152,10 +154,11 @@ export function useVariantActions(
                     method: 'DELETE'
                 });
                 if (!resp.ok) throw new Error(`Sample delete failed (${resp.status})`);
-                onRefresh();
+                // Stay hidden until the refreshed list no longer has it.
+                await onRefresh();
             },
         });
-    }, [profile.name, onRefresh, scheduleDelete]);
+    }, [profile.name, onRefresh, scheduleDelete, playingSample]);
 
     const uploadFiles = useCallback(async (files: FileList | File[]) => {
         const formData = new FormData();
