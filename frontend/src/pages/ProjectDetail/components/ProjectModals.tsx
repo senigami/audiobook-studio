@@ -4,6 +4,7 @@ import { Trash2, Image as ImageIcon } from 'lucide-react';
 import type { Project } from '@/types';
 import { emitToast } from '@/utils/toast';
 import { parseSeriesPositionInput } from '@/utils/seriesPosition';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 export { AddChapterModal } from '@/pages/Book/components/AddChapterModal';
 
 interface EditProjectModalProps {
@@ -25,6 +26,8 @@ export const EditProjectModal: React.FC<EditProjectModalProps> = ({ isOpen, onCl
   const [coverPreview, setCoverPreview] = React.useState<string | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
   const editCoverInputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -59,8 +62,8 @@ export const EditProjectModal: React.FC<EditProjectModalProps> = ({ isOpen, onCl
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--overlay-backdrop)', backdropFilter: 'blur(4px)' }}>
-        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="glass-panel" style={{ width: '100%', maxWidth: '600px', padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem', border: '1px solid var(--border)' }}>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 600 }}>Edit Project Details</h3>
+        <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="edit-project-title" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="glass-panel" style={{ width: '100%', maxWidth: '600px', padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem', border: '1px solid var(--border)' }}>
+            <h3 id="edit-project-title" style={{ fontSize: '1.25rem', fontWeight: 600 }}>Edit Project Details</h3>
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                 <div>
                     <label style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', marginBottom: '0.5rem', display: 'block' }}>Project Name *</label>
@@ -117,9 +120,11 @@ export const EditProjectModal: React.FC<EditProjectModalProps> = ({ isOpen, onCl
 };
 
 export const CoverImageModal: React.FC<{ isOpen: boolean; onClose: () => void; imagePath: string }> = ({ isOpen, onClose, imagePath }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, isOpen, onClose);
   if (!isOpen) return null;
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--overlay-backdrop)', backdropFilter: 'blur(4px)' }} onClick={onClose}>
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Cover image" tabIndex={-1} style={{ outline: 'none', position: 'fixed', inset: 0, zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--overlay-backdrop)', backdropFilter: 'blur(4px)' }} onClick={onClose}>
         <img src={imagePath} alt="Cover" style={{ maxWidth: '90vw', maxHeight: '90vh', objectFit: 'contain', borderRadius: '8px', boxShadow: 'var(--shadow-xl)' }} onClick={e => e.stopPropagation()} />
     </div>
   );

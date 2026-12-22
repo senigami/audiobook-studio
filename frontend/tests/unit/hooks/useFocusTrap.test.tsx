@@ -85,4 +85,88 @@ describe('useFocusTrap', () => {
     // After close, rerender with isOpen=false happens via state
     expect(document.activeElement).toBe(opener)
   })
+
+  it('calls onEscape on Escape and not on other keys', () => {
+    const onEscape = vi.fn()
+    function Harness() {
+      const ref = useRef<HTMLDivElement>(null)
+      useFocusTrap(ref, true, onEscape)
+      return <div ref={ref}><button>Only</button></div>
+    }
+    render(<Harness />)
+    fireEvent.keyDown(document, { key: 'Enter' })
+    expect(onEscape).not.toHaveBeenCalled()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onEscape).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves Escape alone when no onEscape is given', () => {
+    render(<FocusTrapHarness isOpen={true} />)
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+  })
+
+  it('returns focus to the opener even when the dialog has an autoFocus child', () => {
+    function AutoFocusHarness() {
+      const [open, setOpen] = useState(false)
+      const ref = useRef<HTMLDivElement>(null)
+      useFocusTrap(ref, open, () => setOpen(false))
+      return (
+        <div>
+          <button data-testid="opener" onClick={() => setOpen(true)}>Open</button>
+          {open && (
+            <div ref={ref}>
+              <input data-testid="field" autoFocus />
+            </div>
+          )}
+        </div>
+      )
+    }
+    const { container } = render(<AutoFocusHarness />)
+    const opener = container.querySelector('[data-testid="opener"]') as HTMLElement
+    opener.focus()
+    fireEvent.click(opener)
+    expect(document.activeElement).toBe(container.querySelector('[data-testid="field"]'))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(container.querySelector('[data-testid="field"]')).toBeNull()
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('returns focus to the opener when the dialog unmounts while open', () => {
+    function Child({ onDone }: { onDone: () => void }) {
+      const ref = useRef<HTMLDivElement>(null)
+      useFocusTrap(ref, true)
+      return <div ref={ref}><button data-testid="inner" onClick={onDone}>Done</button></div>
+    }
+    function Parent() {
+      const [open, setOpen] = useState(false)
+      return (
+        <div>
+          <button data-testid="opener" onClick={() => setOpen(true)}>Open</button>
+          {open && <Child onDone={() => setOpen(false)} />}
+        </div>
+      )
+    }
+    const { container } = render(<Parent />)
+    const opener = container.querySelector('[data-testid="opener"]') as HTMLElement
+    opener.focus()
+    fireEvent.click(opener)
+    expect(document.activeElement).toBe(container.querySelector('[data-testid="inner"]'))
+    fireEvent.click(container.querySelector('[data-testid="inner"]') as HTMLElement)
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('holds focus on the container when nothing inside is focusable', () => {
+    function Lightbox() {
+      const ref = useRef<HTMLDivElement>(null)
+      useFocusTrap(ref, true)
+      return <div ref={ref} tabIndex={-1} data-testid="box"><img alt="" /></div>
+    }
+    const { container } = render(<Lightbox />)
+    expect(document.activeElement).toBe(container.querySelector('[data-testid="box"]'))
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    document.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(true)
+  })
 })

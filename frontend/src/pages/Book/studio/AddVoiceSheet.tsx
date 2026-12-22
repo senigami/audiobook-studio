@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Pause, Play, X } from 'lucide-react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { api } from '@/api';
 import { usePlayerBus, loadAndPlay, pause as pauseBus } from '@/store/playerBus';
 import type { Character, Speaker, SpeakerProfile, TtsEngine } from '@/types';
@@ -202,6 +203,9 @@ export function AddVoiceSheet({
     if (voice) setDraft({ voice, name: '', scope: 'book' });
   };
 
+  const sheetRef = useRef<HTMLDialogElement>(null);
+  useFocusTrap(sheetRef, true);
+
   const handleKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -248,6 +252,7 @@ export function AddVoiceSheet({
   return (
     <dialog
       open
+      ref={sheetRef}
       className="add-voice-sheet"
       aria-labelledby={titleId}
       data-testid="add-voice-sheet"

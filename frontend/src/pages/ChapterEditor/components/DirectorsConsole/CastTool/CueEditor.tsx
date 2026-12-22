@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import type { PerformanceAnnotation } from '@/types/performanceScript';
 import {
   EMOTION_PRESETS,
@@ -106,6 +107,8 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel }: CueEd
   const set = <K extends keyof CueFormValues>(key: K, value: CueFormValues[K]) => setForm((prev) => ({ ...prev, [key]: value }));
   const performance = useMemo(() => performanceFromCueForm(form, initial), [form, initial]);
   const preview = formatCueDisplay(performance);
+
+  useFocusTrap(dialogRef, true);
 
   useEffect(() => {
     dialogRef.current?.querySelector<HTMLElement>('select, input, button:not(.cue-editor__close)')?.focus();
