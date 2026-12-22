@@ -14,6 +14,7 @@ import { ChapterWorkspaceHeader } from '@/pages/Book/components/ChapterWorkspace
 import { LexiconPanel } from '@/pages/Book/components/LexiconPanel';
 import { DirectorsConsole } from '@/pages/ChapterEditor/components/DirectorsConsole';
 import { pickRelevantJob } from '@/utils/jobSelection';
+import { latestFailedRender } from '@/pages/ChapterEditor/components/DirectorsConsole/failureRecovery';
 import {
   BOOK_STAGE_LABELS,
   BOOK_STAGES,
@@ -151,6 +152,18 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
     [bookId, chapterId, jobs],
   );
 
+  // The newest render for this chapter, only when it ended in failure: a later
+  // successful or running render supersedes it.
+  const failedJob = useMemo(
+    () => latestFailedRender(
+      Object.values(jobs).filter((job) =>
+        job.project_id === bookId &&
+        (job.chapter_id === chapterId || job.chapter_file?.includes(chapterId)),
+      ),
+    ),
+    [bookId, chapterId, jobs],
+  );
+
   const chapterAudioUrl = chapter?.audio_file_path
     ? `/api/projects/${bookId}/chapters/${chapterId}/assets/audio?filename=${encodeURIComponent(chapter.audio_file_path)}`
     : null;
@@ -178,6 +191,8 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
         }}
         wordCount={chapter?.word_count}
         chapterJob={chapterJob}
+        failedJob={failedJob}
+        onOpenEngineSettings={() => navigate('/engines')}
         chapterAudioUrl={chapterAudioUrl}
         onRenderChapter={() => void actions.handleQueueChapter(chapterId)}
         onOpenFullReader={() => navigate(`/book/${bookId}/chapter/${chapterId}/reader`)}

@@ -174,7 +174,7 @@ export interface ChapterProgressPayload {
    * by the frontend; absent when the backend has not fanned the chapter out.
    */
   active_segments_map?: Record<string, {
-    phase: 'preparing' | 'rendering' | 'done';
+    phase: 'preparing' | 'rendering' | 'done' | 'failed';
     progress: number;
     eta_seconds: number | null;
     reason_code?: string;

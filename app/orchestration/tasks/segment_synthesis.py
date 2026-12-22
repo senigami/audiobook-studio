@@ -29,7 +29,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Callable
 
-from app.orchestration.failure_message import failure_message as safe_failure_message
+from app.orchestration.failure_message import FAILURE_CODES, failure_code_from_message, failure_message as safe_failure_message
 from app.orchestration.scheduler.resources import ResourceClaim
 from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
 from app.orchestration.tasks.synthesis import _manifest_resource_claim
@@ -792,6 +792,10 @@ class ChapterSynthesisTask(StudioTask):
                     "progress": round(progress or 0.0, 2),
                     "eta_seconds": eta_seconds,
                 }
+                # U6: the closed failure code (never the message) so the
+                # editor can say what broke in plain words.
+                if reason_code in FAILURE_CODES:
+                    entry["reason_code"] = reason_code
                 if char_count is not None:
                     entry["char_count"] = char_count
                 if self._live_segments_map.get(segment_id) != entry:
@@ -862,8 +866,13 @@ class ChapterSynthesisTask(StudioTask):
         """
         if not _EMIT_ACTIVE_SEGMENTS_MAP:
             return
+        # U6: permanently failed segments are kept (they are outcomes, not
+        # in-flight state) so the editor can offer guided recovery after the
+        # render ends. Everything else is cleared.
         with self._children_lock:
+            kept = {k: v for k, v in self._live_segments_map.items() if v.get("phase") == "failed"}
             self._live_segments_map.clear()
+            self._live_segments_map.update(kept)
             self._live_segments_map_last_published = {}
         try:
             from app.db.state import update_job  # noqa: PLC0415
@@ -871,7 +880,7 @@ class ChapterSynthesisTask(StudioTask):
             # terminal "done" status (mirroring handle_mixed_job); without
             # the force flag, update_job's terminal guard silently drops
             # this clear and the stale map still rides terminal frames.
-            update_job(self.task_id, force_broadcast=True, active_segments_map={})
+            update_job(self.task_id, force_broadcast=True, active_segments_map=dict(kept))
         except Exception:
             logger.warning(
                 "ChapterSynthesisTask %s: failed to clear active_segments_map.",
@@ -1330,7 +1339,7 @@ class ChapterSynthesisTask(StudioTask):
                     # premature first-attempt failure.
                     self._on_child_segment_tick(
                         segment_id=_leader_id(final_child), status=result.status, progress=1.0, eta_seconds=None,
-                        final=True,
+                        final=True, reason_code=failure_code_from_message(result.message),
                     )
 
                     if result.status == "cancelled" or self.stop_event.is_set():

@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 
 ### Chapter editor and casting
 
+- **Failed lines say what broke and how to fix it:** when lines fail to render, the chapter editor shows how many failed and why in plain words (timed out, engine unavailable, voice can't read the text), with one click to retry only those lines, open the engine's settings, or switch voice.
 - **Resync shows what changes and renders only that:** before you apply edited text on a rendered chapter, the preview lists the lines that lose their voice (with the old character) and the lines that get a new render. Apply and render re-renders only those lines; the rest keep their audio. Apply saves without rendering.
 - **Autosave waits for you to stop typing:** the chapter text saved on every key press after the first; it now saves once, 1.5 seconds after you pause, and when you leave the chapter.
 - **New chapters can start blank:** Add Chapter has a Start blank button that opens the empty chapter in Write.

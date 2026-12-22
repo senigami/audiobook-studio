@@ -51,7 +51,7 @@ export interface StudioJobEvent {
   active_segment_id?: string | null;
   active_segment_progress?: number | null;
   active_segments_map?: Record<string, {
-    phase: 'preparing' | 'rendering' | 'done';
+    phase: 'preparing' | 'rendering' | 'done' | 'failed';
     progress: number;
     eta_seconds: number | null;
     reason_code?: string;

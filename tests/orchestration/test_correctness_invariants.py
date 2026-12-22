@@ -1108,11 +1108,12 @@ class TestActiveSegmentsMapStartedGating:
             f"a permanently-failed child must never be marked phase='done' in "
             f"active_segments_map; captured done-marked writes: {done_marked}"
         )
-        # The failed child's entry is removed (popped), and the terminal clear
-        # leaves an explicitly empty map.
-        assert map_writes and map_writes[-1] == {}, (
-            f"expected the terminal clear to leave an empty map; writes: {map_writes}"
+        # The terminal clear drops in-flight state but keeps the permanently
+        # failed entry (U6: the editor offers guided recovery from it).
+        assert map_writes and set(map_writes[-1]) == {leader_id}, (
+            f"expected the terminal clear to keep only the failed entry; writes: {map_writes}"
         )
+        assert map_writes[-1][leader_id]["phase"] == "failed"
 
 
 class TestIncrementalParentProgress:

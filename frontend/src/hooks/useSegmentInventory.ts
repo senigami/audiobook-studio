@@ -46,6 +46,8 @@ export function useSegmentInventory(job: Job | null | undefined): {
   segments: SegmentRenderMonitorSegment[];
   loading: boolean;
   batchSpanIds: Record<string, string[]>;
+  /** The chapter's script spans in reading order (as fetched). */
+  spans: ScriptSpan[];
 } {
   const [baseSpans, setBaseSpans] = useState<ScriptSpan[]>([]);
   const [renderBatches, setRenderBatches] = useState<ScriptRenderBatch[]>([]);
@@ -163,5 +165,5 @@ export function useSegmentInventory(job: Job | null | undefined): {
     return { segments: batches, batchSpanIds: ids };
   }, [spanSegments, renderBatches]);
 
-  return { segments, loading, batchSpanIds };
+  return { segments, loading, batchSpanIds, spans: baseSpans };
 }
