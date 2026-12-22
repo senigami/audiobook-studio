@@ -130,18 +130,22 @@ export function ContentsStage() {
     }
   };
 
-  const handleImportFiles = async (files: FileList | File[] | null | undefined) => {
+  /** Imports each supported file as a chapter, in order; resolves to the files that failed to import. */
+  const handleImportFiles = async (files: FileList | File[] | null | undefined): Promise<File[]> => {
     const fileList = files ? Array.from(files) : [];
-    if (fileList.length === 0) return;
+    if (fileList.length === 0) return [];
+    const failed: File[] = [];
     const validFiles = fileList.filter(isSupportedChapterImportFile);
     const invalidFiles = fileList.filter((file) => !isSupportedChapterImportFile(file));
     invalidFiles.forEach((file) => emitToast(getChapterImportError(file)));
     for (const [index, file] of validFiles.entries()) {
       const created = await actions.handleCreateChapter(getChapterImportFileTitle(file), '', file, chapters.length + index);
       if (!created) {
+        failed.push(file);
         emitToast(`Couldn't import "${file.name}". Please try again.`);
       }
     }
+    return failed;
   };
 
   /** Open the Chapter Workspace for the given chapter. */
@@ -223,7 +227,11 @@ export function ContentsStage() {
         onClose={() => setShowAddChapterModal(false)}
         onSubmit={(title, text, file) => void handleCreateChapter(title, text, file)}
         onStartBlank={(title) => void handleStartBlank(title)}
-        onImportFiles={async (files) => { await handleImportFiles(files); setShowAddChapterModal(false); }}
+        onImportFiles={async (files) => {
+          const failed = await handleImportFiles(files);
+          if (failed.length === 0) setShowAddChapterModal(false);
+          return failed;
+        }}
         submitting={actions.submitting}
       />
     </section>

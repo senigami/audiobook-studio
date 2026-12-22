@@ -92,4 +92,50 @@ describe('AddChapterModal drop zone', () => {
     dropFiles([new File(['x'], 'cover.png', { type: 'image/png' })]);
     expect(screen.getByRole('button', { name: 'Add 0 chapters' })).toBeDisabled();
   });
+
+  it('gives the same file dropped twice one row', async () => {
+    const onImportFiles = vi.fn();
+    render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} onImportFiles={onImportFiles} submitting={false} />);
+    const a = new File(['one two'], 'ch01.txt', { type: 'text/plain', lastModified: 1 });
+    dropFiles([a]);
+    dropFiles([a]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add 1 chapter' }));
+    expect(onImportFiles).toHaveBeenCalledWith([a]);
+  });
+
+  it('skips a file the browser cannot read instead of adding it as Ready', async () => {
+    const onImportFiles = vi.fn();
+    const readSpy = vi.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function (this: FileReader) {
+      queueMicrotask(() => this.onerror?.(new ProgressEvent('error') as ProgressEvent<FileReader>));
+    });
+    try {
+      render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} onImportFiles={onImportFiles} submitting={false} />);
+      dropFiles([new File(['x'], 'broken.txt', { type: 'text/plain' })]);
+      expect(await screen.findByText('Skipped')).toBeInTheDocument();
+      expect(screen.queryByText('Ready')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add 0 chapters' })).toBeDisabled();
+    } finally {
+      readSpy.mockRestore();
+    }
+  });
+
+  it('keeps only the failed rows after an import, and blocks a second click while it runs', async () => {
+    const a = new File(['one'], 'a.txt', { type: 'text/plain' });
+    const b = new File(['two'], 'b.txt', { type: 'text/plain' });
+    let finish: (failed: File[]) => void = () => {};
+    const onImportFiles = vi.fn(() => new Promise<File[]>((resolve) => { finish = resolve; }));
+    render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} onImportFiles={onImportFiles} submitting={false} />);
+    dropFiles([a, b]);
+    const add = await screen.findByRole('button', { name: 'Add 2 chapters' });
+    fireEvent.click(add);
+    const saving = await screen.findByRole('button', { name: 'Saving...' });
+    expect(saving).toBeDisabled();
+    fireEvent.click(saving);
+    expect(onImportFiles).toHaveBeenCalledTimes(1);
+
+    finish([b]);
+    expect(await screen.findByRole('button', { name: 'Add 1 chapter' })).toBeEnabled();
+    expect(screen.queryByText('a.txt')).not.toBeInTheDocument();
+    expect(screen.getByText('b.txt')).toBeInTheDocument();
+  });
 });
