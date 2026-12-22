@@ -60,7 +60,9 @@ for name in ("E2E Aria", "E2E Bram"):
     root = data / "voices" / name
     (root / "Default").mkdir(parents=True)
     (root / "voice.json").write_text(json.dumps({"version": 2, "name": name}))
-    (root / "Default" / "profile.json").write_text(json.dumps({"version": 2, "name": name}))
+    (root / "Default" / "profile.json").write_text(
+        json.dumps({"version": 2, "name": name, "engine": "mixed"})
+    )
     (root / "Default" / "sample.wav").write_bytes(b"RIFF")
 
 from app.db import init_db  # noqa: E402

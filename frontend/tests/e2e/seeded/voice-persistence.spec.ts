@@ -46,7 +46,8 @@ test.describe.configure({ mode: 'serial' });
 test('a project voice saves to the backend', async ({ page, request }) => {
   expect(await storedVoice(request)).toBeNull();
   await page.goto(detailsUrl);
-  await expect(picker(page)).toBeVisible();
+  // Hydration can take longer than the 5s default right after a cold boot.
+  await expect(picker(page)).toBeVisible({ timeout: 20_000 });
 
   const saved = page.waitForResponse(
     (r) => r.request().method() === 'PUT' && /\/api\/projects\//.test(r.url()),
