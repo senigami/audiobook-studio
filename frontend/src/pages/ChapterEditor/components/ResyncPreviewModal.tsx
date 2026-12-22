@@ -145,7 +145,7 @@ export const ResyncPreviewModal: React.FC<ResyncPreviewModalProps> = ({
                 <div className="resync-modal-info-box">
                   <Info size={16} className="resync-modal-info-icon" />
                   <p className="resync-modal-info-text">
-                    Proceeding will update the source text and regenerate all segments. This action cannot be undone, but you can always re-assign speakers in the Script view.
+                    Changed lines get a new render; unchanged lines keep their audio. This cannot be undone, but you can re-assign speakers in the Script view.
                   </p>
                 </div>
               </div>

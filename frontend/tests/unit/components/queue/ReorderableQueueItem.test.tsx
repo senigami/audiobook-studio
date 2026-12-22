@@ -53,10 +53,11 @@ describe('ReorderableQueueItem', () => {
         />
       </Reorder.Group>,
     );
-    const handle = screen.getByRole('button', { name: 'Drag to reorder' });
-    fireEvent.keyDown(handle, { key: 'ArrowUp' });
-    fireEvent.keyDown(handle, { key: 'ArrowDown' });
-    fireEvent.keyDown(handle, { key: 'Enter' });
+    const row = screen.getByRole('button', { name: 'Drag to reorder' }).closest('li') as HTMLElement;
+    fireEvent.keyDown(row, { key: 'ArrowUp', altKey: true });
+    fireEvent.keyDown(row, { key: 'ArrowDown', altKey: true });
+    fireEvent.keyDown(row, { key: 'ArrowDown' });
+    fireEvent.keyDown(row, { key: 'Enter', altKey: true });
     expect(onMove.mock.calls).toEqual([['job-1', -1], ['job-1', 1]]);
   });
 });

@@ -41,8 +41,10 @@ export const ReorderableQueueItem: React.FC<ReorderableQueueItemProps> = React.m
         handleDragEnd();
     };
 
-    const onHandleKeyDown = (e: React.KeyboardEvent) => {
-        if (!onMove || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    // Row focused, Option+Up / Option+Down moves it (plain arrows stay free).
+    const onRowKeyDown = (e: React.KeyboardEvent) => {
+        if (!onMove || e.target !== e.currentTarget || !e.altKey) return;
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
         e.preventDefault();
         onMove(job.id, e.key === 'ArrowUp' ? -1 : 1);
     };
@@ -51,6 +53,9 @@ export const ReorderableQueueItem: React.FC<ReorderableQueueItemProps> = React.m
         <Reorder.Item
             value={job}
             dragListener={false}
+            tabIndex={0}
+            aria-description="Press Option and Up or Down arrow to move this job"
+            onKeyDown={onRowKeyDown}
             dragControls={dragControls}
             onMouseEnter={() => !isDragging && setIsHovered(true)}
             onMouseLeave={() => !isDragging && setIsHovered(false)}
@@ -87,10 +92,8 @@ export const ReorderableQueueItem: React.FC<ReorderableQueueItemProps> = React.m
                 }}
                 title="Drag to reorder"
                 aria-label="Drag to reorder"
-                aria-description="Press Up or Down arrow to move this job"
                 role="button"
                 tabIndex={0}
-                onKeyDown={onHandleKeyDown}
             >
                 <GripVertical size={18} strokeWidth={2} style={{ pointerEvents: 'none' }} aria-hidden="true" />
             </div>

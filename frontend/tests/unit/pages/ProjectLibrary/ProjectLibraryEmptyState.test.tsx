@@ -96,4 +96,17 @@ describe('first-run checklist (U13)', () => {
     expect(screen.queryByRole('heading', { name: 'Get started' })).toBeNull()
     expect(screen.queryByRole('button', { name: /add a manuscript/i })).toBeNull()
   })
+
+  it('Pick a voice is done only when a voice is ready, else it opens Voices', () => {
+    mockHook.mockReturnValue(baseHookReturn({ projects: [] }))
+    const onOpenVoices = vi.fn()
+    const { unmount } = wrap(<ProjectLibrary speakerProfiles={[{ name: 'A', is_ready: false } as any]} onOpenVoices={onOpenVoices} />)
+    expect(screen.queryByText('Done')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /pick a voice/i }))
+    expect(onOpenVoices).toHaveBeenCalled()
+    unmount()
+    wrap(<ProjectLibrary speakerProfiles={[{ name: 'A', is_ready: true } as any]} />)
+    expect(screen.getByText('Done')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /pick a voice/i })).toBeNull()
+  })
 })

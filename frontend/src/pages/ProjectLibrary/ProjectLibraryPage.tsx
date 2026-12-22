@@ -10,13 +10,17 @@ import { ProjectListView } from './components/ProjectListView';
 import { LibraryBookmarksPanel } from './components/LibraryBookmarksPanel';
 import { LibraryContinueSection } from './components/LibraryContinueSection';
 import { COVER_SIZES, getStoredCoverSizeIdx, setStoredCoverSizeIdx } from './lib/coverSize';
+import type { SpeakerProfile } from '@/types';
 import './ProjectLibraryPage.css';
 
 interface ProjectLibraryProps {
     onSelectProject?: (projectId: string) => void;
+    /** Voices the app already loaded; "Pick a voice" is done once one is ready. */
+    speakerProfiles?: SpeakerProfile[];
+    onOpenVoices?: () => void;
 }
 
-export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject }) => {
+export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject, speakerProfiles = [], onOpenVoices }) => {
     const {
         projects,
         loading,
@@ -91,6 +95,8 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject 
         );
     }
 
+    const hasReadyVoice = speakerProfiles.some(v => v.is_ready === true);
+
     // When the library is empty, render only a centered empty state with one CTA
     if (projects.length === 0) {
         return (
@@ -111,14 +117,27 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject 
                     <section className="project-library-checklist" aria-labelledby="project-library-checklist-title">
                         <h2 id="project-library-checklist-title" className="project-library-checklist-title">Get started</h2>
                         <ol className="project-library-checklist-list">
-                            <li className="project-library-checklist-row">
-                                <span className="project-library-checklist-step project-library-checklist-step--done" aria-hidden="true"><Check size={14} /></span>
-                                <span className="project-library-checklist-text">
-                                    <span className="project-library-checklist-name">Pick a voice</span>
-                                    <span className="project-library-checklist-sub">Studio Voice is ready to use</span>
-                                </span>
-                                <span className="project-library-checklist-capsule project-library-checklist-capsule--done">Done</span>
-                            </li>
+                            {hasReadyVoice ? (
+                                <li className="project-library-checklist-row">
+                                    <span className="project-library-checklist-step project-library-checklist-step--done" aria-hidden="true"><Check size={14} /></span>
+                                    <span className="project-library-checklist-text">
+                                        <span className="project-library-checklist-name">Pick a voice</span>
+                                        <span className="project-library-checklist-sub">A voice is ready to use</span>
+                                    </span>
+                                    <span className="project-library-checklist-capsule project-library-checklist-capsule--done">Done</span>
+                                </li>
+                            ) : (
+                                <li className="project-library-checklist-row">
+                                    <span className="project-library-checklist-step" aria-hidden="true">1</span>
+                                    <button type="button" className="project-library-checklist-action" onClick={() => onOpenVoices?.()}>
+                                        <span className="project-library-checklist-text">
+                                            <span className="project-library-checklist-name">Pick a voice</span>
+                                            <span className="project-library-checklist-sub">Open Voices and get one ready</span>
+                                        </span>
+                                        <ChevronRight size={18} aria-hidden="true" />
+                                    </button>
+                                </li>
+                            )}
                             <li className="project-library-checklist-row">
                                 <span className="project-library-checklist-step" aria-hidden="true">2</span>
                                 <button
