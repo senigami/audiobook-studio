@@ -64,10 +64,11 @@ export function usePendingDeletes() {
             label: 'Undo',
             onClick: () => {
                 const pending = pendingRef.current[id];
-                if (pending) {
-                    clearTimeout(pending.timer);
-                    delete pendingRef.current[id];
-                }
+                // Too late: the request already went out. Keep the row hidden
+                // rather than show something that is being deleted.
+                if (!pending) return;
+                clearTimeout(pending.timer);
+                delete pendingRef.current[id];
                 setHidden(id, false);
             },
         });
@@ -80,7 +81,11 @@ export function usePendingDeletes() {
             // Leaving the page must not drop a delete the user already made.
             Object.values(pendingRef.current).forEach(entry => {
                 clearTimeout(entry.timer);
-                void entry.run().catch(e => console.error(entry.failureMessage, e));
+                void entry.run().catch(e => {
+                    // The page is gone but the toast host is not: still say so.
+                    console.error(entry.failureMessage, e);
+                    emitToast(entry.failureMessage, undefined, { tone: 'error', detail: 'It was not deleted.' });
+                });
             });
             pendingRef.current = {};
         };

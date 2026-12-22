@@ -134,6 +134,9 @@ export const useGlobalQueue = (initialQueue: ProcessingQueueItem[], paused: bool
                     }
                 }
                 await api.removeProcessingQueue(id);
+                // Drop it locally too: the hook un-hides the id once this
+                // resolves, and the refresh has not landed yet.
+                setQueue(prev => prev.filter(q => q.id !== id));
                 if (onRefresh) onRefresh();
             },
         });

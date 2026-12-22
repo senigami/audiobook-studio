@@ -170,6 +170,9 @@ describe('useGlobalQueue', () => {
 
     expect(api.removeProcessingQueue).toHaveBeenCalledWith('job1');
     expect(onRefresh).toHaveBeenCalled();
+    // The refresh has not landed (initialQueue still lists job1): the removed
+    // row must not flash back when the undo window closes.
+    expect(result.current.queue.map(q => q.id)).toEqual(['job2']);
 
     window.removeEventListener(APP_TOAST_EVENT, toastHandler);
   });

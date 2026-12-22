@@ -212,6 +212,7 @@ export function useVoiceManagement(
                     method: 'DELETE',
                 });
                 if (!resp.ok) throw new Error(`Delete failed (${resp.status})`);
+                setSpeakers(prev => prev.filter(s => s.name !== name));
                 onRefresh();
             },
         });

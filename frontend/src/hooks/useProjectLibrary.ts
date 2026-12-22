@@ -218,6 +218,9 @@ export const useProjectLibrary = (onSelectProject?: (projectId: string) => void)
             failureMessage: `Couldn't delete ${name}`,
             run: async () => {
                 await api.deleteProject(projectId);
+                // Drop it locally too: the hook un-hides the id once this
+                // resolves, before loadProjects lands.
+                setProjects(prev => prev.filter(p => p.id !== projectId));
                 loadProjects();
             },
         });

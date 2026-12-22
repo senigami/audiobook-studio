@@ -19,4 +19,32 @@ describe('useToast', () => {
 
     expect(onClick).toHaveBeenCalledTimes(1);
   });
+
+  it('stacks toasts newest first, so a later toast never replaces an Undo still showing', () => {
+    const { result } = renderHook(() => useToast());
+    const undo = vi.fn();
+    act(() => {
+      result.current.showToast('Deleted Chapter 7', { label: 'Undo', onClick: undo });
+      result.current.showToast("Couldn't delete Chapter 3", { label: 'Try again', onClick: vi.fn() }, { tone: 'error' });
+    });
+    expect(result.current.toasts.map(t => t.message)).toEqual(["Couldn't delete Chapter 3", 'Deleted Chapter 7']);
+    expect(result.current.toasts[1].action?.onClick).toBe(undo);
+  });
+
+  it('keeps at most three and each leaves on its own timer', () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useToast());
+    act(() => {
+      result.current.showToast('one');
+      result.current.showToast('two');
+      result.current.showToast('three');
+      result.current.showToast('four', { label: 'Try again', onClick: vi.fn() }, { tone: 'error' });
+    });
+    expect(result.current.toasts.map(t => t.message)).toEqual(['four', 'three', 'two']);
+    act(() => { vi.advanceTimersByTime(4000); });
+    expect(result.current.toasts.map(t => t.message)).toEqual(['four']);
+    act(() => { result.current.dismissToast(result.current.toasts[0].id); });
+    expect(result.current.toasts).toEqual([]);
+    vi.useRealTimers();
+  });
 });

@@ -244,4 +244,20 @@ describe('useBookData', () => {
     });
     expect(result.current.selectedVoice).toBe('Narrator');
   });
+
+  it('leaves a chapter in its delete-undo window out of the list and the runtime total', async () => {
+    const rendered: Chapter = { ...chapter, id: 'chapter-2', title: 'Chapter 2', audio_status: 'done', audio_length_seconds: 120 };
+    const other: Chapter = { ...chapter, id: 'chapter-3', title: 'Chapter 3', audio_status: 'done', audio_length_seconds: 30 };
+    vi.mocked(api.fetchChapters).mockResolvedValue([rendered, other]);
+    const { result } = renderHook(() =>
+      useBookData({ bookId: 'book-1', speakerProfiles: profiles, speakers: [], settings: {}, engines }),
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.totalRuntime).toBe(150);
+
+    act(() => { void result.current.actions.handleDeleteChapter('chapter-2', 'Chapter 2'); });
+
+    expect(result.current.chapters.map((c) => c.id)).toEqual(['chapter-3']);
+    expect(result.current.totalRuntime).toBe(30);
+  });
 });
