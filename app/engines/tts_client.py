@@ -199,10 +199,12 @@ class TtsClient:
                 script=script, task_id=task_id, attempt_id=attempt_id,
             )
         except TtsServerConnectionError as exc:
-            if task_id and "timed out" in str(exc):
+            if task_id and isinstance(exc.__cause__, httpx.TimeoutException):
                 # The server may still be rendering this attempt: cancel that
-                # attempt (and only it) so a retry starts clean.
-                self.cancel(task_id, attempt_id=attempt_id)
+                # attempt (and only it) so a retry starts clean. Short timeout:
+                # a server that just timed out must not hold the caller for
+                # another full read timeout before the error surfaces.
+                self.cancel(task_id, attempt_id=attempt_id, timeout=_CONNECT_TIMEOUT)
             raise
 
     def _post_synthesize(
@@ -234,12 +236,19 @@ class TtsClient:
             timeout=_READ_TIMEOUT,
         )
 
-    def cancel(self, task_id: str, attempt_id: Optional[str] = None) -> bool:
+    def cancel(
+        self,
+        task_id: str,
+        attempt_id: Optional[str] = None,
+        *,
+        timeout: float = _READ_TIMEOUT,
+    ) -> bool:
         """POST /tasks/{task_id}/cancel — request task (or one attempt) termination."""
         try:
             self._post(
                 f"/tasks/{_safe_id(task_id)}/cancel",
                 payload={"attempt_id": attempt_id} if attempt_id else {},
+                timeout=timeout,
             )
             return True
         except Exception as exc:

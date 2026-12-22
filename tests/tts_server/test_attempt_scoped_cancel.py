@@ -77,9 +77,12 @@ def test_whole_task_cancel_still_cancels_every_attempt():
 def test_client_timeout_cancels_that_attempt_and_retry_uses_new_attempt_id():
     client = TtsClient("http://127.0.0.1:7862")
     seen: list[tuple[str, dict]] = []
+    cancel_timeouts: list[float] = []
 
     def fake_post(url, json=None, timeout=None):
         seen.append((url, json))
+        if url.endswith("/cancel"):
+            cancel_timeouts.append(timeout)
         if url.endswith("/synthesize") and len([u for u, _ in seen if u.endswith("/synthesize")]) == 1:
             raise httpx.ReadTimeout("slow")
         resp = httpx.Response(200, json={"ok": True, "output_path": "o.wav"}, request=httpx.Request("POST", url))
@@ -100,3 +103,6 @@ def test_client_timeout_cancels_that_attempt_and_retry_uses_new_attempt_id():
     assert cancels[0]["attempt_id"] == synth[0]["attempt_id"]
     assert synth[1]["attempt_id"] != synth[0]["attempt_id"]
     assert synth[0]["task_id"] == synth[1]["task_id"] == "seg-1"
+    # The cancel after a timeout is bounded: it must not add a second full
+    # read timeout on a server that just failed to answer.
+    assert cancel_timeouts and cancel_timeouts[0] <= 10.0
