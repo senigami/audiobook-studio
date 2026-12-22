@@ -10,6 +10,12 @@ All notable changes to this project will be documented in this file.
 - **Closing the tab keeps your last edits:** a pause under 1.5 seconds before closing no longer loses typing. Very long chapters (roughly 64 KB of text) can still miss that last save, because browsers cap what a closing page may send.
 - **Deleted chapters forget their remembered mode.**
 
+## [Changed] - 2026-12-22
+
+### Chapters
+
+- **Drop files onto Add Chapter:** the Add Chapter sheet on a book's Contents page now has a drop zone. Drop several .txt files at once (or use "or browse"), see each one listed with a Ready, Reading or Not supported label, and add them all as chapters with one button. Files of the wrong type are skipped, not blocking.
+
 ## [Changed] - 2026-12-21
 
 ### Accessibility
