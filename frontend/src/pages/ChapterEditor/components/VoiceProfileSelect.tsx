@@ -30,6 +30,12 @@ function attributeValues(meta: VoiceMetadata | undefined, key: FilterKey): strin
   return Array.isArray(raw) ? raw : [raw];
 }
 
+// A profile belongs to the voice whose name it starts with ("Aria - Warm" is Aria).
+function metaFor(metadata: VoiceMetadata[], opt: VoiceOption): VoiceMetadata | undefined {
+  const base = opt.value.split(' - ')[0].trim().toLowerCase();
+  return metadata.find((m) => m.name.toLowerCase() === base || m.id.toLowerCase() === base);
+}
+
 // Voice metadata is the same for every picker on the page: load it once.
 let metadataCache: Promise<VoiceMetadata[]> | null = null;
 function loadVoiceMetadata(): Promise<VoiceMetadata[]> {
@@ -88,7 +94,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
     const matches = (opt: VoiceOption) => {
       if (needle && !`${opt.name} ${opt.value} ${opt.character_name ?? ''}`.toLowerCase().includes(needle)) return false;
       if (active.length === 0) return true;
-      const meta = metaFor(opt);
+      const meta = metaFor(metadata, opt);
       return active.every(([key, value]) => attributeValues(meta, key).includes(value));
     };
     const out: Row[] = [];
@@ -116,12 +122,6 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
     void loadVoiceMetadata().then((list) => { if (live) setMetadata(list); });
     return () => { live = false; };
   }, [open]);
-
-  // A profile belongs to the voice whose name it starts with ("Aria - Warm" is Aria).
-  function metaFor(opt: VoiceOption): VoiceMetadata | undefined {
-    const base = opt.value.split(' - ')[0].trim().toLowerCase();
-    return metadata.find((m) => m.name.toLowerCase() === base || m.id.toLowerCase() === base);
-  }
 
   const chipValues = useMemo(() => {
     const out: Record<FilterKey, string[]> = { gender: [], age: [], style: [], accent: [] };
