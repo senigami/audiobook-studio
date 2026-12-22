@@ -260,7 +260,8 @@ export const createLiveJobsStore = (): LiveJobsStore => {
     }
 
     if (event.message) nextDelta.message = event.message;
-    if (event.message) nextDelta.error = event.message;
+    // A progress or cancel message is not an error; only a failed job carries one.
+    if (event.message && effectiveStatus === 'failed') nextDelta.error = event.message;
     if (event.reason_code) nextDelta.reason_code = event.reason_code;
     if (event.indeterminate !== undefined) nextDelta.indeterminate = event.indeterminate;
     if (event.loadingElapsedSeconds !== undefined) nextDelta.loadingElapsedSeconds = event.loadingElapsedSeconds;

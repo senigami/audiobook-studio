@@ -100,7 +100,7 @@ function BookIdentityPublisher() {
       actions: {
         onQueueChapter: (chapter) => void actions.handleQueueChapter(chapter.id),
         onResetAudio: (chapterId) => void actions.handleResetChapterAudio(chapterId),
-        onDeleteChapter: (chapterId) => void actions.handleDeleteChapter(chapterId),
+        onDeleteChapter: (chapterId) => void actions.handleDeleteChapter(chapterId, chapters.find((c) => c.id === chapterId)?.title),
       },
     });
 

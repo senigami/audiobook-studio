@@ -36,8 +36,9 @@ export const VoiceDropzone: React.FC<VoiceDropzoneProps> = ({ files = [], onFile
         const warnings: string[] = [];
         let durationStr = '...';
 
+        const objectUrl = URL.createObjectURL(file);
         try {
-            const audio = new Audio(URL.createObjectURL(file));
+            const audio = new Audio(objectUrl);
             await new Promise((resolve) => {
                 audio.onloadedmetadata = () => {
                     durationStr = formatDuration(audio.duration);
@@ -49,6 +50,9 @@ export const VoiceDropzone: React.FC<VoiceDropzoneProps> = ({ files = [], onFile
             });
         } catch (e) {
             console.error('Failed to get audio duration', e);
+        } finally {
+            // The element only needed the URL to read the duration.
+            URL.revokeObjectURL(objectUrl);
         }
 
         if (file.size > 10 * 1024 * 1024) warnings.push('Large file size');

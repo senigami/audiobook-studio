@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { fetchOk, emitSaveFailed } from '@/utils/saveFeedback';
 import { ShieldCheck, PlugZap, Music, Palette, FlaskConical, Layers, KeyRound, Wifi } from 'lucide-react';
 import type { Settings as AppSettings, SpeakerProfile, TtsEngine, Speaker } from '@/types';
 import { buildVoiceOptions } from '@/utils/voiceProfiles';
@@ -123,7 +124,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
   const saveHfToken = async (value: string) => {
     setSavingKey('huggingface_token');
     try {
-      await fetch('/api/settings', {
+      await fetchOk('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ huggingface_token: value }),
@@ -133,7 +134,12 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
       onShowNotification?.(value ? 'Hugging Face token saved.' : 'Hugging Face token cleared.');
     } catch (error) {
       console.error('Failed to update setting', error);
-      onShowNotification?.('Settings update failed. Please try again.');
+      // The field keeps what is really stored; the typed value stays so Try again works.
+      emitSaveFailed(
+        value ? "Couldn't save the token" : "Couldn't clear the token",
+        hfTokenConfigured ? 'Your old token is still in use.' : 'No token was saved.',
+        () => void saveHfToken(value),
+      );
     } finally {
       setSavingKey(null);
     }
@@ -145,16 +151,17 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
       if (key === 'default_speaker_profile') {
         const formData = new URLSearchParams();
         formData.append('name', value);
-        await fetch('/api/settings/default-speaker', { method: 'POST', body: formData });
+        await fetchOk('/api/settings/default-speaker', { method: 'POST', body: formData });
       } else {
         const formData = new URLSearchParams();
         formData.append(key, value);
-        await fetch('/api/settings', { method: 'POST', body: formData });
+        await fetchOk('/api/settings', { method: 'POST', body: formData });
       }
       onRefresh();
     } catch (error) {
       console.error('Failed to update setting', error);
-      onShowNotification?.('Settings update failed. Please try again.');
+      emitSaveFailed("Couldn't save the setting", 'The previous value is still in use.', () => void updateStringSetting(key, value));
+      onRefresh();
     } finally {
       setSavingKey(null);
     }

@@ -18,6 +18,7 @@ describe('NewVoiceModal — VoiceDropzone wired (WIRE-1)', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         global.URL.createObjectURL = vi.fn(() => 'mock-object-url');
+        global.URL.revokeObjectURL = vi.fn();
         // Default: 8-second file (within 3–15s range — should be valid)
         global.Audio = vi.fn().mockImplementation(function (this: any) {
             this.duration = 8;

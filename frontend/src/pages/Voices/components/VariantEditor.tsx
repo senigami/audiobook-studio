@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { fetchOk, emitSaveFailed } from '@/utils/saveFeedback';
 import type { SpeakerProfile, TtsEngine, VoiceAttributes, VoiceEngine } from '@/types';
 import {
     Trash2, Play, Loader2, RefreshCw, FileEdit,
@@ -110,13 +111,14 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
 
     const handleSaveTags = async (newTags: string[]) => {
         try {
-            await fetch(`/api/speaker-profiles/${encodeURIComponent(profile.name)}/settings`, {
+            await fetchOk(`/api/speaker-profiles/${encodeURIComponent(profile.name)}/settings`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ performance_tags: newTags }),
             });
         } catch (err) {
             console.error('Failed to save performance tags', err);
+            emitSaveFailed("Couldn't save the tags", 'They were not changed.', () => void handleSaveTags(newTags));
         }
         onRefresh();
     };
@@ -126,13 +128,14 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
     // endpoint pattern as performance_tags, one key at a time.
     const handleSavePerformanceAttr = async (key: 'tone' | 'timbre' | 'pace', value: string[] | string) => {
         try {
-            await fetch(`/api/speaker-profiles/${encodeURIComponent(profile.name)}/settings`, {
+            await fetchOk(`/api/speaker-profiles/${encodeURIComponent(profile.name)}/settings`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ [key]: value }),
             });
         } catch (err) {
             console.error(`Failed to save ${key}`, err);
+            emitSaveFailed(`Couldn't save the ${key}`, 'It was not changed.', () => void handleSavePerformanceAttr(key, value));
         }
         onRefresh();
     };
@@ -197,7 +200,9 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(settingsToUpdate),
             });
-            if (resp.ok) {
+            if (!resp.ok) {
+                emitSaveFailed("Couldn't save the script settings", 'The variant was not changed.', () => void handleSaveScript());
+            } else {
                 // Variant renaming (INV-VC-2): reproduce the retired TestTab's
                 // rename-on-variant-name-change behavior. The default variant
                 // has no " - <variant>" suffix, so its label is stored via the
@@ -209,7 +214,7 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
                     if (isDefaultVoiceProfile(profile)) {
                         const variantForm = new URLSearchParams();
                         variantForm.append('variant_name', trimmedVariantName);
-                        await fetch(`/api/speaker-profiles/${encodeURIComponent(profile.name)}/variant-name`, {
+                        await fetchOk(`/api/speaker-profiles/${encodeURIComponent(profile.name)}/variant-name`, {
                             method: 'POST',
                             body: variantForm,
                         });
@@ -219,7 +224,7 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
                             : `${voiceName} - ${trimmedVariantName}`;
                         const renameForm = new URLSearchParams();
                         renameForm.append('new_name', newFullName);
-                        await fetch(`/api/speaker-profiles/${encodeURIComponent(profile.name)}/rename`, {
+                        await fetchOk(`/api/speaker-profiles/${encodeURIComponent(profile.name)}/rename`, {
                             method: 'POST',
                             body: renameForm,
                         });
@@ -229,6 +234,8 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
             }
         } catch (err) {
             console.error('Failed to save script/engine settings', err);
+            emitSaveFailed("Couldn't rename the variant", `It is still called "${getVariantDisplayName(profile)}".`, () => void handleSaveScript());
+            onRefresh();
         } finally {
             setIsSavingScript(false);
         }

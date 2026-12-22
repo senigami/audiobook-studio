@@ -89,15 +89,17 @@ describe('useProjectActions', () => {
 
     let success;
     await act(async () => {
-      success = await result.current.handleDeleteChapter('chap1');
+      success = await result.current.handleDeleteChapter('chap1', 'Chapter One');
     });
 
     expect(success).toBe(true);
+    // The chapter hides at once, before the request.
+    expect(result.current.hiddenChapterIds.has('chap1')).toBe(true);
     // The delete is deferred — not called yet.
     expect(api.deleteChapter).not.toHaveBeenCalled();
     expect(onDataRefresh).not.toHaveBeenCalled();
     expect(toastSpy).toHaveBeenCalledWith(
-      'Chapter deleted.',
+      'Deleted Chapter One',
       expect.objectContaining({ label: 'Undo', onClick: expect.any(Function) })
     );
 
@@ -121,7 +123,8 @@ describe('useProjectActions', () => {
     });
 
     const [, action] = toastSpy.mock.calls[toastSpy.mock.calls.length - 1];
-    (action as any).onClick();
+    act(() => { (action as any).onClick(); });
+    expect(result.current.hiddenChapterIds.has('chap1')).toBe(false);
 
     await act(async () => {
       vi.advanceTimersByTime(4000);

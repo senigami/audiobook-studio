@@ -26,6 +26,7 @@ export const useQueueSync = () => {
   const [queueCount, setQueueCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [isReconnecting, setIsReconnecting] = useState(false);
+  const [hydrationFailed, setHydrationFailed] = useState(false);
   const [activeSource, setActiveSource] = useState<'bootstrap' | 'terminal' | 'reconnect' | 'refresh' | undefined>(undefined);
   const connected = useStudioSocketConnection();
 
@@ -90,6 +91,7 @@ export const useQueueSync = () => {
       updateDerivedState();
       setLoading(false);
       setIsReconnecting(false);
+      setHydrationFailed(false);
     } catch (e) {
       console.error(`Failed to refresh queue (${source})`, e);
       // F3: Hydration failed and lastSnapshotRef is still null, so the buffered
@@ -99,6 +101,9 @@ export const useQueueSync = () => {
       // hydration owns the buffer; older superseded ones must not clear it.
       if (myGeneration === hydrationGenerationRef.current) {
         pendingEventsRef.current.length = 0;
+        // Keep retrying (poll below) until a snapshot lands, even when the
+        // socket is connected, otherwise the queue stays empty for good.
+        if (!lastSnapshotRef.current) setHydrationFailed(true);
       }
       setLoading(false);
     } finally {
@@ -177,12 +182,12 @@ export const useQueueSync = () => {
 
   // 3. Fallback poll while disconnected
   useEffect(() => {
-    if (connected) return;
+    if (connected && !hydrationFailed) return;
     const interval = setInterval(() => {
       refreshQueue('refresh');
     }, FALLBACK_POLL_MS);
     return () => clearInterval(interval);
-  }, [connected, refreshQueue]);
+  }, [connected, hydrationFailed, refreshQueue]);
 
   return {
     queue,

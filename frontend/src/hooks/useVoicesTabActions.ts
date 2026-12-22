@@ -1,4 +1,5 @@
 import { type TtsEngine } from '@/types';
+import { fetchOk } from '@/utils/saveFeedback';
 import { api } from '@/api';
 
 interface UseVoicesTabActionsProps {
@@ -72,12 +73,13 @@ export function useVoicesTabActions({
                     const formData = new FormData();
                     samplesToUpload.forEach((f: File) => formData.append('files', f));
                     try {
-                        await fetch(`/api/speaker-profiles/${encodeURIComponent(profileName)}/samples/upload`, {
+                        await fetchOk(`/api/speaker-profiles/${encodeURIComponent(profileName)}/samples/upload`, {
                             method: 'POST',
                             body: formData
                         });
                     } catch (uploadErr) {
                         console.error('Failed to upload samples during voice creation', uploadErr);
+                        failures.push('the samples');
                     }
                 }
 

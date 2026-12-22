@@ -17,7 +17,7 @@ export const useChapterQueue = (
   chapterJobs: Job[],
   loadChapter: (source?: string) => Promise<void>,
   liveSegmentJobIds: Set<string>,
-  chapterVisit?: ChapterVisit
+  chapterVisit: ChapterVisit
 ) => {
   const {
     segments, setGeneratingSegmentIds, pendingGenerationIdsRef,
@@ -28,8 +28,7 @@ export const useChapterQueue = (
   const liveSegmentJobIdsRef = useRef(liveSegmentJobIds);
   useEffect(() => { liveSegmentJobIdsRef.current = liveSegmentJobIds; }, [liveSegmentJobIds]);
 
-  // Without a visit (callers outside the chapter editor) nothing is ever stale.
-  const isCurrent = useCallback(() => chapterVisit?.isCurrent() ?? true, [chapterVisit]);
+  const isCurrent = useCallback(() => chapterVisit.isCurrent(), [chapterVisit]);
 
   const handleGenerate = useCallback(async (
     sids: string[], 

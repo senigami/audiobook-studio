@@ -31,6 +31,40 @@ describe('useMicRecorder', () => {
         expect(result.current.blob!.size).toBeGreaterThan(0);
     });
 
+    it('releases the mic when the component unmounts while the permission prompt is open', async () => {
+        let resolveStream: (s: MediaStream) => void = () => undefined;
+        const track = { stop: vi.fn() };
+        const stream = { getTracks: () => [track] } as unknown as MediaStream;
+        (navigator.mediaDevices as any).getUserMedia = vi.fn(
+            () => new Promise<MediaStream>(resolve => { resolveStream = resolve; })
+        );
+        const { result, unmount } = renderHook(() => useMicRecorder());
+
+        let started: Promise<void> = Promise.resolve();
+        act(() => { started = result.current.start(); });
+        unmount();
+        await act(async () => {
+            resolveStream(stream);
+            await started;
+        });
+
+        expect(track.stop).toHaveBeenCalled();
+    });
+
+    it('releases the mic and returns to idle when MediaRecorder cannot start', async () => {
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const track = { stop: vi.fn() };
+        (navigator.mediaDevices as any).getUserMedia = vi.fn(async () => ({ getTracks: () => [track] }));
+        (window as any).MediaRecorder = class { constructor() { throw new Error('unsupported'); } };
+        const { result } = renderHook(() => useMicRecorder());
+
+        await act(async () => { await result.current.start(); });
+
+        expect(result.current.state).toBe('idle');
+        expect(track.stop).toHaveBeenCalled();
+        errorSpy.mockRestore();
+    });
+
     it('sets permission-denied when getUserMedia rejects', async () => {
         installMediaRecorderMocks({ denyPermission: true });
         const { result } = renderHook(() => useMicRecorder());
