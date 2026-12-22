@@ -77,3 +77,36 @@ describe('ProjectLibrary empty-state branch (Q12)', () => {
     expect(setShowModal).toHaveBeenCalledWith(true)
   })
 })
+
+describe('first-run checklist (U13)', () => {
+  it('shows three steps and the manuscript step opens the create modal', () => {
+    const setShowModal = vi.fn()
+    mockHook.mockReturnValue(baseHookReturn({ projects: [], setShowModal }))
+    wrap(<ProjectLibrary />)
+    expect(screen.getByRole('heading', { name: 'Get started' })).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    fireEvent.click(screen.getByRole('button', { name: /add a manuscript/i }))
+    expect(setShowModal).toHaveBeenCalledWith(true)
+  })
+
+  it('is gone once the library has a project', () => {
+    const project = { id: 'p1', name: 'Book', created_at: 0, updated_at: 0 }
+    mockHook.mockReturnValue(baseHookReturn({ projects: [project], sortedProjects: [project], filteredProjects: [project] }))
+    wrap(<ProjectLibrary />)
+    expect(screen.queryByRole('heading', { name: 'Get started' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /add a manuscript/i })).toBeNull()
+  })
+
+  it('Pick a voice is done only when a voice is ready, else it opens Voices', () => {
+    mockHook.mockReturnValue(baseHookReturn({ projects: [] }))
+    const onOpenVoices = vi.fn()
+    const { unmount } = wrap(<ProjectLibrary speakerProfiles={[{ name: 'A', is_ready: false } as any]} onOpenVoices={onOpenVoices} />)
+    expect(screen.queryByText('Done')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /pick a voice/i }))
+    expect(onOpenVoices).toHaveBeenCalled()
+    unmount()
+    wrap(<ProjectLibrary speakerProfiles={[{ name: 'A', is_ready: true } as any]} />)
+    expect(screen.getByText('Done')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /pick a voice/i })).toBeNull()
+  })
+})

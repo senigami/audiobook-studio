@@ -251,7 +251,7 @@ function App() {
               >
                 <Routes location={location}>
               <Route path="/" element={<WelcomePage />} />
-              <Route path="/library" element={<ProjectLibrary onSelectProject={(id) => navigate(`/project/${id}`)} />} />
+              <Route path="/library" element={<ProjectLibrary onSelectProject={(id) => navigate(`/project/${id}`)} speakerProfiles={initialData?.speaker_profiles || []} onOpenVoices={() => navigate('/voices')} />} />
               <Route path="/book/:bookId" element={<BookIndexRedirect />} />
               <Route path="/book/:bookId/:stage" element={
                 <BookLayout
