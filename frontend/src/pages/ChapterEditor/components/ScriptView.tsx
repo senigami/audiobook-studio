@@ -19,9 +19,8 @@ import type {
   TtsEngine,
   Speaker,
 } from '@/types';
-import { getVariantDisplayName, getVoiceProfileEngine, formatVoiceEngineLabel, buildVoiceOptions } from '@/utils/voiceProfiles';
+import { getVariantDisplayName, getVoiceProfileEngine, formatVoiceEngineLabel } from '@/utils/voiceProfiles';
 import { computeSpanRenderProgress, batchEngineStatus as computeBatchEngineStatus } from '@/pages/ChapterEditor/scriptViewProgress';
-import { VoiceProfileSelect } from '@/pages/ChapterEditor/components/VoiceProfileSelect';
 import { AnnotationGutter } from '@/pages/ChapterEditor/components/AnnotationGutter';
 import { castGlyphsForSpan } from '@/pages/ChapterEditor/components/AnnotationGutter/castGlyphs';
 import { isStageDirection, spanCue, wordBoundsAtOffset, type BrushSize, type PaintTarget } from '@/pages/ChapterEditor/castBrush';
@@ -148,7 +147,6 @@ interface ScriptViewProps {
   onPlaySpan?: (spanId: string) => void;
   onAssign?: (spanIds: string[]) => void;
   onAssignRange?: (range: ScriptRangeAssignment) => void;
-  onAssignToCharacter?: (spanIds: string[], characterId: string | null, profileName: string | null) => void;
   activeCharacterId?: string | null;
   engines?: TtsEngine[];
   speakerProfiles?: SpeakerProfile[];
@@ -227,10 +225,8 @@ interface ScriptSpanItemProps {
   itemRef?: (el: HTMLElement | null) => void;
   onSpanClick?: (spanId: string, event: React.MouseEvent<HTMLElement>) => boolean;
   onOpenCue?: (spanId: string, anchor: LineAnchor | null) => void;
-  assignableVoices: ReturnType<typeof buildVoiceOptions>;
   onAssign?: (spanIds: string[]) => void;
   onPlaySpan?: (spanId: string) => void;
-  onAssignToCharacter?: (spanIds: string[], characterId: string | null, profileName: string | null) => void;
   onGenerateBatch?: (spanIds: string[]) => void | Promise<void>;
 }
 
@@ -267,7 +263,6 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
   assignableVoices,
   onAssign,
   onPlaySpan,
-  onAssignToCharacter,
   onGenerateBatch,
 }) => {
   const isHighlighted = !!(char && activeCharacterId === char.id);
@@ -337,16 +332,6 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
       </span>
 
       <div className="span-controls">
-        <VoiceProfileSelect
-          value={char?.speaker_profile_name || ''}
-          onChange={(profileName) => {
-            const selectedOption = assignableVoices.find(option => option.value === profileName);
-            onAssignToCharacter?.([span.id], selectedOption?.character_id || null, selectedOption?.profile_name || profileName || null);
-          }}
-          options={assignableVoices}
-          defaultLabel="Default"
-          className="span-control-select"
-        />
         <button
           className="span-control-btn"
           onClick={(e) => {
@@ -431,7 +416,6 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
   onPlaySpan,
   onAssign,
   onAssignRange,
-  onAssignToCharacter,
   activeCharacterId,
   engines = [],
   speakerProfiles = [],
@@ -647,22 +631,6 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
     );
   };
 
-  const availableVoices = useMemo(() => {
-    const all = buildVoiceOptions(speakerProfiles, speakers, engines, characters);
-    // For sentence reassignment, only show Default + Characters.
-    // Exclude raw/orphan voices.
-    return all.filter(v => v.character_name !== undefined);
-  }, [speakerProfiles, speakers, engines, characters]);
-
-  const assignableVoices = useMemo(
-    () => availableVoices.map(option => (
-      option.id === 'separator-line'
-        ? option
-        : { ...option, disabled: false }
-    )),
-    [availableVoices]
-  );
-
   const getSpanIdFromNode = (node: Node | null): string | null => {
     let curr = node;
     while (curr && curr !== containerRef.current) {
@@ -815,10 +783,8 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
         itemRef={itemProps?.ref}
         onSpanClick={routesPaint || onMatchVoice ? handleSpanClick : undefined}
         onOpenCue={onOpenCue}
-        assignableVoices={assignableVoices}
         onAssign={onAssign}
         onPlaySpan={onPlaySpan}
-        onAssignToCharacter={onAssignToCharacter}
         onGenerateBatch={onGenerateBatch}
       />
     );

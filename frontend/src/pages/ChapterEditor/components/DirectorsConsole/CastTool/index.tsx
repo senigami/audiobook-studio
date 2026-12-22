@@ -636,7 +636,6 @@ const CastToolBody: React.FC = () => {
                 if (tool === 'stage') paintStage({ kind: 'range', range, anchorSpanId: range.start_span_id });
                 else paintVoice({ kind: 'range', range, anchorSpanId: range.start_span_id });
               }}
-              onAssignToCharacter={(spanIds, characterId, profileName) => handleScriptAssign(spanIds, characterId, profileName, showConflict)}
               onPaintTarget={handlePaintTarget}
               paintArmed={paintArmed && !matchVoiceArmed}
               brushSize={brushSize}
