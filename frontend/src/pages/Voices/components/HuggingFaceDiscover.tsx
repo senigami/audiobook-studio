@@ -34,7 +34,7 @@ const LicenseBadge: React.FC<{ license?: string | null; restrictive: boolean }> 
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 4,
-                fontSize: '0.65rem',
+                fontSize: '0.6875rem',
                 fontWeight: 700,
                 padding: '2px 8px',
                 borderRadius: 'var(--radius-round)',
@@ -170,7 +170,7 @@ const ImportWizardModal: React.FC<ImportWizardModalProps> = ({ hubId, onClose, o
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                                 <LicenseBadge license={card.license} restrictive={card.is_restrictive_license} />
                                 {card.languages.map(l => (
-                                    <span key={l} style={{ fontSize: '0.65rem', padding: '2px 8px', borderRadius: 'var(--radius-round)', background: 'var(--surface-alt)', border: '1px solid var(--border)' }}>
+                                    <span key={l} style={{ fontSize: '0.6875rem', padding: '2px 8px', borderRadius: 'var(--radius-round)', background: 'var(--surface-alt)', border: '1px solid var(--border)' }}>
                                         {l}
                                     </span>
                                 ))}
@@ -363,7 +363,7 @@ export const HuggingFaceDiscover: React.FC<{ onImported?: () => void }> = ({ onI
                                 </div>
                                 <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
                                     {r.tags.filter(t => t !== 'audiobook-studio-voice').map(t => (
-                                        <span key={t} style={{ fontSize: '0.65rem', padding: '2px 8px', borderRadius: 'var(--radius-round)', background: 'var(--surface-alt)', border: '1px solid var(--border)' }}>
+                                        <span key={t} style={{ fontSize: '0.6875rem', padding: '2px 8px', borderRadius: 'var(--radius-round)', background: 'var(--surface-alt)', border: '1px solid var(--border)' }}>
                                             {t}
                                         </span>
                                     ))}

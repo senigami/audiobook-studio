@@ -271,7 +271,7 @@
   border-radius: var(--radius-round);
   background: var(--action-primary);
   color: var(--on-action);
-  font-size: 9px;
+  font-size: 0.6875rem;
   font-weight: 700;
   line-height: 14px;
   text-align: center;
@@ -587,7 +587,7 @@
   display: block;
   margin-bottom: 0.2rem;
   color: var(--text-muted);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   font-weight: 800;
   text-transform: uppercase;
 }
@@ -722,7 +722,7 @@
 }
 
 .chapter-text-panel__analysis-label-text {
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -858,7 +858,7 @@
 
 .studio-analysis-strip__detail-meta {
   color: var(--error);
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
   font-weight: 600;
 }
 

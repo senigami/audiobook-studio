@@ -104,7 +104,7 @@ export const ServerDiagnostics: React.FC<ServerDiagnosticsProps> = ({ onRefresh 
         <span
           id="server-diagnostics-label"
           style={{
-            fontSize: '0.68rem',
+            fontSize: '0.6875rem',
             fontWeight: 900,
             color: 'var(--text-muted)',
             textTransform: 'uppercase',
@@ -145,7 +145,7 @@ export const ServerDiagnostics: React.FC<ServerDiagnosticsProps> = ({ onRefresh 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
               <span
                 aria-hidden="true"
-                style={{ fontSize: '0.55rem', color: statusColor, lineHeight: 1 }}
+                style={{ fontSize: '0.6875rem', color: statusColor, lineHeight: 1 }}
               >
                 ●
               </span>
@@ -156,7 +156,7 @@ export const ServerDiagnostics: React.FC<ServerDiagnosticsProps> = ({ onRefresh 
                 {statusLabel}
               </span>
               {serverDetail && (
-                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>
                   · {serverDetail}
                 </span>
               )}

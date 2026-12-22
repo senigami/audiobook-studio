@@ -32,6 +32,12 @@ interface GlobalQueueProps {
     loading?: boolean;
     onRefresh?: () => void;
     compact?: boolean;
+    /**
+     * Render the visually-hidden page h1 ("Queue"). Defaults to `!compact`;
+     * a host page that owns its own h1 (Activity) passes false so the route
+     * keeps exactly one h1.
+     */
+    pageHeading?: boolean;
     engines?: import('@/types').TtsEngine[];
     historyFilter?: HistoryFilter;
     /**
@@ -53,6 +59,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
     loading = false,
     onRefresh,
     compact = false,
+    pageHeading = !compact,
     engines = [],
     historyFilter = 'All',
     historyFilterControls,
@@ -291,7 +298,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                 {liveAnnouncement}
             </div>
             {/* Visually-hidden h1 when rendered as the full page (not compact drawer) */}
-            {!compact && (
+            {pageHeading && (
                 <h1 className="sr-only">
                     Queue
                 </h1>
@@ -492,7 +499,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                                                     <div style={{ flex: 1, minWidth: 0 }}>
                                                         <h4 className="queue-history-title" style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--text-primary)' }}>{formatJobTitle(displayJob as any)}</h4>
                                                         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-2)', rowGap: '4px', marginTop: '2px' }}>
-                                                            <span style={{ ...( !job.project_name ? { color: 'var(--action-primary)', fontWeight: 700, fontSize: compact ? '0.65rem' : 'var(--type-caption)', textTransform: 'uppercase' as const } : {}), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
+                                                            <span style={{ ...( !job.project_name ? { color: 'var(--action-primary)', fontWeight: 700, fontSize: compact ? 'var(--type-micro)' : 'var(--type-caption)', textTransform: 'uppercase' as const } : {}), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
                                                                 {formatQueueContext(displayJob as any, engines)}
                                                             </span>
                                                             {(displayJob.started_at || displayJob.completed_at || displayJob.updated_at) && (

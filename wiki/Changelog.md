@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Changed] - 2026-12-21
 
+### Accessibility
+
+- **Accessibility checks now block releases:** the automated axe scan covers the home, Voices, chapter and queue screens in light and dark and has no known issues left. Text is never smaller than 11px, the Studio wordmark and the Ready to go chip are easier to read, every page has a heading screen readers can find, and icon-only buttons are labelled.
+
 ### Chapter editor and casting
 
 - **Autosave waits for you to stop typing:** the chapter text saved on every key press after the first; it now saves once, 1.5 seconds after you pause, and when you leave the chapter.

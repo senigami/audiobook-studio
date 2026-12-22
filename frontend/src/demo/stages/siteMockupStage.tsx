@@ -301,7 +301,7 @@ const QueueDrawer: React.FC<{
                       background: 'none', border: 'none', padding: 0,
                       cursor: i === 0 ? 'default' : 'pointer',
                       color: i === 0 ? 'var(--text-muted)' : 'var(--text-primary)',
-                      fontSize: '7px', lineHeight: 1, display: 'flex', alignItems: 'center'
+                      fontSize: '0.6875rem', lineHeight: 1, display: 'flex', alignItems: 'center'
                     }}
                     title="Move up"
                     aria-label="Move job up"
@@ -315,7 +315,7 @@ const QueueDrawer: React.FC<{
                       background: 'none', border: 'none', padding: 0,
                       cursor: i === queuedJobs.length - 1 ? 'default' : 'pointer',
                       color: i === queuedJobs.length - 1 ? 'var(--text-muted)' : 'var(--text-primary)',
-                      fontSize: '7px', lineHeight: 1, display: 'flex', alignItems: 'center'
+                      fontSize: '0.6875rem', lineHeight: 1, display: 'flex', alignItems: 'center'
                     }}
                     title="Move down"
                     aria-label="Move job down"
@@ -513,7 +513,7 @@ const TopBar: React.FC<{
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               flexShrink: 0, overflow: 'hidden',
             }}>
-              <span style={{ fontSize: '0.55rem', fontWeight: 700, color: 'var(--action-primary)', lineHeight: 1, userSelect: 'none' }}>W</span>
+              <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--action-primary)', lineHeight: 1, userSelect: 'none' }}>W</span>
             </div>
             <span style={{ fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flexShrink: 1 }}>
               The Whispering Vale

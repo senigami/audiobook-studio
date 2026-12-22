@@ -79,6 +79,7 @@ const ActivityPage: React.FC<ActivityPageProps> = ({
 
   return (
     <div className="activity-page" data-connection-state={connectionState}>
+      <h1 className="sr-only">Activity</h1>
       <div className="activity-page__columns">
         <div className="activity-page__main">
           {/*
@@ -97,6 +98,7 @@ const ActivityPage: React.FC<ActivityPageProps> = ({
             loading={loading}
             onRefresh={onRefresh}
             compact={false}
+            pageHeading={false}
             historyFilter={historyFilter}
             historyFilterControls={historyFilterControls}
             engineCaps={engineCaps}

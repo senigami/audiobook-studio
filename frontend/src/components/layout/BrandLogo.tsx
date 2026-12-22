@@ -77,7 +77,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           whiteSpace: 'nowrap'
         }}>
           <span>Audiobook</span>
-          <span style={{ color: 'var(--as-blue)', fontWeight: 700 }}>Studio</span>
+          <span style={{ color: 'var(--as-blue-text)', fontWeight: 700 }}>Studio</span>
         </div>
       )}
     </div>

@@ -497,6 +497,23 @@ describe('CastTool', () => {
     });
   });
 
+  it('leaves the page h1 to the workspace while no chapter is loaded yet', () => {
+    mockBookDataContext({ chapters: [] });
+    mockStudioChapter('');
+
+    render(
+      <MemoryRouter initialEntries={['/book/book-1/studio']}>
+        <Routes>
+          <Route path="/book/:bookId/studio" element={<CastToolBody />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('Loading chapter...')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Studio' })).toBeInTheDocument();
+  });
+
   it('defaults to the first chapter when the query is empty', async () => {
     mockBookDataContext({ chapters: [buildChapter('c1'), buildChapter('c2')] });
     mockStudioChapter('c1');
