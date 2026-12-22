@@ -260,7 +260,7 @@ jobs:
 
   # 5. Axe accessibility scan — serious/critical violations + color-contrast, both themes.
   # Owner decision 2026-06-11 (doc 07 §4.2): axe now, visual snapshots later.
-  # Test is marked fixme so violations are documented without blocking green CI.
+  # Blocking since #321: any serious/critical violation fails the build.
   a11y-axe:
     name: Accessibility (axe)
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
@@ -299,7 +299,7 @@ jobs:
             sleep 1
           done
           PLAYWRIGHT_NO_WEB_SERVER=1 npx playwright test tests/e2e/a11y/axe.spec.ts tests/e2e/a11y/mobile_mode_gate.spec.ts \
-            --project=chromium --reporter=list || true
+            --project=chromium --reporter=list
           kill $PREVIEW_PID || true
 
       - name: Run e2e specs (headless)

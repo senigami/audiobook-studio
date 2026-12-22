@@ -140,7 +140,7 @@ export const DemoApp: React.FC = () => {
             style={{
               background: 'var(--action-primary)',
               color: '#fff',
-              fontSize: '0.6rem',
+              fontSize: '0.6875rem',
               fontWeight: 700,
               letterSpacing: '0.07em',
               textTransform: 'uppercase',
@@ -188,7 +188,7 @@ export const DemoApp: React.FC = () => {
             style={{
               background: 'var(--action-primary)',
               color: '#fff',
-              fontSize: '0.55rem',
+              fontSize: '0.6875rem',
               fontWeight: 700,
               letterSpacing: '0.07em',
               textTransform: 'uppercase',

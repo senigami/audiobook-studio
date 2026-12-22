@@ -37,6 +37,7 @@ export const ChapterTopBar: React.FC<{
             height: '36px'
           }}
           title="Save & Previous Chapter"
+          aria-label="Save and go to previous chapter"
         >
           <ChevronLeft size={18} />
         </button>
@@ -57,6 +58,7 @@ export const ChapterTopBar: React.FC<{
             height: '36px'
           }}
           title="Save & Next Chapter"
+          aria-label="Save and go to next chapter"
         >
           <ChevronRight size={18} />
         </button>

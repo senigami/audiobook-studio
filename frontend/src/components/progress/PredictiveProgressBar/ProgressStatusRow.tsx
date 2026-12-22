@@ -32,7 +32,7 @@ export const ProgressStatusRow: React.FC<ProgressStatusRowProps> = ({
     return (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
-                {showLabel && <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600 }}>{label}</span>}
+                {showLabel && <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', fontWeight: 600 }}>{label}</span>}
             </div>
             <div>
                 {showEta && displayedRemaining !== null && !terminalStatusText && (!busyStatusText || displayedRemaining > 0) ? (
@@ -42,13 +42,13 @@ export const ProgressStatusRow: React.FC<ProgressStatusRowProps> = ({
                     // ("Preparing…" / "Loading voice model…") only shows when there is
                     // no positive ETA (displayedRemaining null or ≤ 0).
                     <div style={{ display: 'flex', gap: '8px' }}>
-                        {showPercent && <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{Math.round(localProgress * 100)}%</span>}
-                        <span style={{ fontSize: '0.65rem', color: 'var(--action-primary)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                        {showPercent && <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>{Math.round(localProgress * 100)}%</span>}
+                        <span style={{ fontSize: '0.6875rem', color: 'var(--action-primary)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                             ETA: {formatTime(displayedRemaining)}
                         </span>
                     </div>
                 ) : (
-                    <span style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--action-primary)' }}>
+                    <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--action-primary)' }}>
                         {terminalStatusText ?? busyStatusText ?? (showPercent ? `${Math.round(localProgress * 100)}%` : '')}
                     </span>
                 )}

@@ -33,7 +33,7 @@ export const DiscoverPlaceholder: React.FC = () => (
             <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>Community Voices</h3>
             <span
                 style={{
-                    fontSize: '0.6rem',
+                    fontSize: '0.6875rem',
                     fontWeight: 700,
                     padding: '2px 8px',
                     borderRadius: 'var(--radius-round)',

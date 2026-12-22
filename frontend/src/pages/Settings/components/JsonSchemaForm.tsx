@@ -88,10 +88,10 @@ export const JsonSchemaForm: React.FC<{
                 handleChange(key, { ...current, [subKey]: value });
               };
               return (
-                <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                  <label style={{ fontWeight: 800, fontSize: '0.82rem', color: 'var(--text-primary)' }}>
+                <div key={key} role="group" aria-labelledby={`schema-group-${key}`} style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                  <span id={`schema-group-${key}`} style={{ fontWeight: 800, fontSize: '0.82rem', color: 'var(--text-primary)' }}>
                     {prop.title || key}
-                  </label>
+                  </span>
                   {prop.description && (
                     <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
                       {prop.description}

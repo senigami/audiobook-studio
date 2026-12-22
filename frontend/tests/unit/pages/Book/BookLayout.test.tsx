@@ -118,6 +118,14 @@ describe('BookLayout', () => {
     expect(screen.getByRole('region', { name: 'Manuscript chapters' })).toBeInTheDocument();
   });
 
+  it('gives each book stage exactly one h1 naming the stage', () => {
+    renderBookRoute('/book/book-1/contents');
+
+    const headings = screen.getAllByRole('heading', { level: 1 });
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent('Contents');
+  });
+
   it('redirects /book/:bookId to book by default', async () => {
     renderBookRoute('/book/book-1');
 

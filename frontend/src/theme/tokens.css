@@ -106,6 +106,7 @@
   --as-ink: #0f172a; /* sleek slate-dark */
   --as-muted: #64748b; /* soft-slate */
   --as-blue: #2b6eff; /* brand-blue */
+  --as-blue-text: #1d5ce0; /* brand blue for text (5.2:1 on --bg, AA) */
   --as-amber: #f97316; /* brand-orange */
   --as-amber-tint-bg: rgba(249, 115, 22, 0.10);    /* brand-amber surface tint */
   --as-amber-tint-border: rgba(249, 115, 22, 0.35); /* brand-amber surface border */
@@ -255,6 +256,7 @@
 }
 
 [data-theme="dark"] {
+  --as-blue-text:         #5b8cff;   /* brand blue for text (6.0:1 on dark --bg, AA) */
   /* Surfaces */
   --bg:                   #0d0f14;   /* was #0f1117 — studio near-black */
   --background:           #0d0f14;

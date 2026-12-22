@@ -93,7 +93,7 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
                                     minHeight: '1.1rem'
                                 }}
                             />
-                            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '1px' }}>
+                            <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '1px' }}>
                                 {a.filename}
                             </span>
                         </div>

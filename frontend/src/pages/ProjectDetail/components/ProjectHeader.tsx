@@ -81,7 +81,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
               }}>
                 Project
               </span>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{project.name}</h2>
+              <h1 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{project.name}</h1>
               {project.series && (
                 <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>• {project.series}</span>
               )}
@@ -95,12 +95,13 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
               </div>
               
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginTop: '0.5rem', minWidth: 0 }}>
-                  <h2 style={{ fontSize: 'clamp(1.5rem, 6vw, 2.5rem)', fontWeight: 700, lineHeight: 1.15, minWidth: 0, overflowWrap: 'break-word' }}>{project.name}</h2>
+                  <h1 style={{ fontSize: 'clamp(1.5rem, 6vw, 2.5rem)', fontWeight: 700, lineHeight: 1.15, minWidth: 0, overflowWrap: 'break-word' }}>{project.name}</h1>
                   <button
                     onClick={onEditMetadata}
                     className="btn-ghost"
                     style={{ padding: '0.5rem', color: 'var(--text-secondary)', flexShrink: 0 }}
                     title="Edit Project Metadata"
+                    aria-label="Edit project metadata"
                   >
                       <Edit3 size={18} />
                   </button>

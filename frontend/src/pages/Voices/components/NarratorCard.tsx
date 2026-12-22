@@ -166,7 +166,7 @@ export const NarratorCard: React.FC<NarratorCardProps> = ({
                                 )}
                             </h3>
                             <span style={{
-                                fontSize: '0.65rem',
+                                fontSize: '0.6875rem',
                                 padding: '2px 8px',
                                 background: status.bg,
                                 color: status.color,
@@ -175,7 +175,7 @@ export const NarratorCard: React.FC<NarratorCardProps> = ({
                                 letterSpacing: '0.02em'
                             }}>{status.label}</span>
                             <span style={{
-                                fontSize: '0.65rem',
+                                fontSize: '0.6875rem',
                                 padding: '2px 8px',
                                 background: activeEngineBadge.bg,
                                 color: activeEngineBadge.color,
@@ -193,7 +193,7 @@ export const NarratorCard: React.FC<NarratorCardProps> = ({
                                         display: 'inline-flex',
                                         alignItems: 'center',
                                         gap: '4px',
-                                        fontSize: '0.65rem',
+                                        fontSize: '0.6875rem',
                                         padding: '2px 8px',
                                         background: 'var(--warning-tint-bg)',
                                         color: 'var(--warning-text)',
@@ -306,7 +306,7 @@ export const NarratorCard: React.FC<NarratorCardProps> = ({
                                             <span style={{
                                                 padding: '1px 6px',
                                                 borderRadius: '999px',
-                                                fontSize: '0.62rem',
+                                                fontSize: '0.6875rem',
                                                 fontWeight: 800,
                                                 background: isActive
                                                     ? 'var(--glass-subtle)'

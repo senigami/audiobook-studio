@@ -41,6 +41,18 @@ describe('ActivityPage', () => {
     vi.clearAllMocks();
   });
 
+  it('has exactly one h1, naming the page Activity', () => {
+    render(
+      <MemoryRouter>
+        <ActivityPage paused={false} queue={[]} jobs={{}} engines={[]} loading={false} onRefresh={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    const headings = screen.getAllByRole('heading', { level: 1 });
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent('Activity');
+  });
+
   it('renders the full queue surface with stats and history controls', async () => {
     const queue: ProcessingQueueItem[] = [
         {
