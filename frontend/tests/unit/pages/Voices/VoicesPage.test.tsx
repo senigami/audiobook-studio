@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { VoicesTab, resolveEditingVoiceMetadata, CLASS_OPTIONS, GENDER_OPTIONS, AGE_OPTIONS } from '@/pages/Voices/VoicesPage'
 import rawVoiceTaxonomy from '../../../../../design-docs/specs/voice-taxonomy.json'
 import { ScriptEditor } from '@/pages/Voices/components/ScriptEditor'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { SpeakerProfile, VoiceMetadata, TtsEngine } from '@/types'
 
 // ---------------------------------------------------------------------------
@@ -189,6 +189,119 @@ describe('VoicesTab', () => {
             expect.anything()
         )
         expect(onRefresh).toHaveBeenCalled()
+    })
+
+    describe('undoable voice delete', () => {
+        const speakerProfiles: any = [
+            { name: 'Aria - Soft', wav_count: 2, speed: 1, is_default: false, speaker_id: '11111111-1111-1111-1111-111111111111', variant_name: 'Soft', engine: 'xtts', is_ready: true },
+            { name: 'Aria - Loud', wav_count: 2, speed: 1, is_default: false, speaker_id: '11111111-1111-1111-1111-111111111111', variant_name: 'Loud', engine: 'xtts', is_ready: true },
+        ]
+        let deleteOk = true
+        let toasts: any[] = []
+        const onToast = (e: Event) => toasts.push((e as CustomEvent).detail)
+
+        beforeEach(() => {
+            deleteOk = true
+            toasts = []
+            window.addEventListener('studio-toast', onToast)
+            global.fetch = vi.fn((url: string, init?: any) => {
+                if (url === '/api/speakers') {
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve([{ id: '11111111-1111-1111-1111-111111111111', name: 'Aria' }]) })
+                }
+                if (init?.method === 'DELETE') return Promise.resolve({ ok: deleteOk, status: deleteOk ? 200 : 500 })
+                return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+            }) as any
+        })
+        afterEach(() => {
+            window.removeEventListener('studio-toast', onToast)
+            vi.useRealTimers()
+        })
+
+        const deleteCalls = () => (global.fetch as any).mock.calls.filter((c: any[]) => c[1]?.method === 'DELETE')
+
+        async function renderAndDelete() {
+            await act(async () => {
+                render(<MemoryRouter><VoicesTab {...mockProps} speakerProfiles={speakerProfiles} /></MemoryRouter>)
+            })
+            expect(await screen.findByText('Aria')).toBeInTheDocument()
+            vi.useFakeTimers()
+            await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0]) })
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^delete$/i })) })
+        }
+
+        it('hides the voice with all its variants at once (no Unassigned leftovers), then deletes after the undo window', async () => {
+            await renderAndDelete()
+            expect(screen.queryByText('Aria')).not.toBeInTheDocument()
+            expect(screen.queryByText('Aria - Soft')).not.toBeInTheDocument()
+            expect(screen.queryByText('Aria - Loud')).not.toBeInTheDocument()
+            expect(screen.queryByRole('dialog')).toBeNull()
+            expect(deleteCalls()).toHaveLength(0)
+            expect(toasts[0].message).toBe('Deleted voice "Aria"')
+            expect(toasts[0].action.label).toBe('Undo')
+
+            await act(async () => { vi.advanceTimersByTime(4000) })
+            expect(deleteCalls().map((c: any[]) => c[0])).toEqual(['/api/speakers/11111111-1111-1111-1111-111111111111'])
+        })
+
+        it('a delete handed over from Voice Lab hides the voice and its variants and shows the Undo toast', async () => {
+            await act(async () => {
+                render(
+                    <MemoryRouter initialEntries={[{ pathname: '/voices', state: { deleteVoice: { id: '11111111-1111-1111-1111-111111111111', name: 'Aria', profileNames: ['Aria - Soft', 'Aria - Loud'] } } }]}>
+                        <VoicesTab {...mockProps} speakerProfiles={speakerProfiles} />
+                    </MemoryRouter>
+                )
+            })
+            expect(screen.queryByText('Aria')).not.toBeInTheDocument()
+            expect(screen.queryByText('Aria - Soft')).not.toBeInTheDocument()
+            expect(toasts.map(t => t.message)).toEqual(['Deleted voice "Aria"'])
+            expect(deleteCalls()).toHaveLength(0)
+        })
+
+        it('bulk delete hides every selected voice at once under one Undo toast and sends the requests after the window', async () => {
+            const two: any = [
+                ...speakerProfiles,
+                { name: 'Bram - Default', wav_count: 2, speed: 1, is_default: false, speaker_id: '22222222-2222-2222-2222-222222222222', variant_name: 'Default', engine: 'xtts', is_ready: true },
+            ]
+            ;(global.fetch as any) = vi.fn((url: string, init?: any) => {
+                if (url === '/api/speakers') {
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve([{ id: '11111111-1111-1111-1111-111111111111', name: 'Aria' }, { id: '22222222-2222-2222-2222-222222222222', name: 'Bram' }]) })
+                }
+                if (init?.method === 'DELETE') return Promise.resolve({ ok: true, status: 200 })
+                return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+            })
+            await act(async () => {
+                render(<MemoryRouter><VoicesTab {...mockProps} speakerProfiles={two} /></MemoryRouter>)
+            })
+            expect(await screen.findByText('Bram')).toBeInTheDocument()
+            fireEvent.click(screen.getByRole('button', { name: 'Select voices' }))
+            fireEvent.click(screen.getByLabelText('Select Aria checkbox').querySelector('input')!)
+            fireEvent.click(screen.getByLabelText('Select Bram checkbox').querySelector('input')!)
+            vi.useFakeTimers()
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: /delete 2/i })) })
+            expect(screen.queryByText('Aria')).not.toBeInTheDocument()
+            expect(screen.queryByText('Bram')).not.toBeInTheDocument()
+            expect(toasts.map(t => t.message)).toEqual(['Deleted 2 voices'])
+            expect(deleteCalls()).toHaveLength(0)
+            await act(async () => { vi.advanceTimersByTime(4000) })
+            expect(deleteCalls().map((c: any[]) => c[0]).sort()).toEqual(['/api/speakers/11111111-1111-1111-1111-111111111111', '/api/speakers/22222222-2222-2222-2222-222222222222'])
+        })
+
+        it('Undo brings the voice back and sends no request', async () => {
+            await renderAndDelete()
+            await act(async () => { toasts[0].action.onClick() })
+            expect(screen.getByText('Aria')).toBeInTheDocument()
+            await act(async () => { vi.advanceTimersByTime(8000) })
+            expect(deleteCalls()).toHaveLength(0)
+        })
+
+        it('restores the voice with a red toast when the server refuses the delete', async () => {
+            deleteOk = false
+            await renderAndDelete()
+            await act(async () => { vi.advanceTimersByTime(4000) })
+            expect(screen.getByText('Aria')).toBeInTheDocument()
+            const failure = toasts.find(t => t.message === `Couldn't delete voice "Aria"`)
+            expect(failure?.tone).toBe('error')
+        })
     })
 
     it('filters voices by engine', async () => {

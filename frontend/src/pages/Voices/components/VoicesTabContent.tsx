@@ -17,6 +17,8 @@ interface VoicesTabContentProps {
     onRefresh: () => void | Promise<void>;
     handleTest: (name: string) => void;
     handleDelete: (name: string) => void;
+    /** Undoable voice delete: hides the voice and its variants, deletes after the undo window. */
+    onDeleteVoice: (voice: { id: string; name: string; profiles: SpeakerProfile[] }) => void;
     handleBuildNow: (name: string, files: File[], speakerId?: string, variantName?: string) => Promise<boolean>;
     testProgress: Record<string, { progress: number; started_at?: number }>;
     handleRequestConfirm: (config: { title: string; message: string; onConfirm: () => void; isDestructive?: boolean; isAlert?: boolean }) => void;
@@ -46,10 +48,8 @@ export const VoicesTabContent: React.FC<VoicesTabContentProps> = ({
     voices,
     filteredVoices,
     engineFilter,
-    onRefresh,
     handleBuildNow,
     testProgress,
-    handleRequestConfirm,
     buildingProfiles,
     onSetDefault,
     onRename,
@@ -63,6 +63,7 @@ export const VoicesTabContent: React.FC<VoicesTabContentProps> = ({
     selectedIds,
     onToggleSelect,
     onBulkDelete,
+    onDeleteVoice,
     onBulkExport,
 }) => {
     const selectedCount = selectedIds?.size ?? 0;
@@ -157,9 +158,8 @@ export const VoicesTabContent: React.FC<VoicesTabContentProps> = ({
                                     onSetDefaultClick={onSetDefault}
                                     onRenameClick={onRename}
                                     onExportVoice={onExportVoice}
-                                    requestConfirm={handleRequestConfirm}
+                                    onDeleteVoice={onDeleteVoice}
                                     onEditMetadata={() => onEditMetadata?.(voice.id, voice.name)}
-                                    onRefresh={onRefresh}
                                     selectable={selectMode}
                                     selected={selectedIds?.has(voice.id) ?? false}
                                     onToggleSelect={() => onToggleSelect?.(voice.id)}

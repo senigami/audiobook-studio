@@ -292,9 +292,9 @@ describe('VariantEditor', () => {
             expect(onMoveVariant).toHaveBeenCalledWith(softProfile);
         });
 
-        it('clicking Delete Variant routes through requestConfirm, and confirming calls onDeleteVariant', () => {
+        it('clicking Delete Variant calls onDeleteVariant at once, with no confirm (the delete is undoable)', () => {
             const onDeleteVariant = vi.fn();
-            const requestConfirm = vi.fn((config: { onConfirm: () => void }) => config.onConfirm());
+            const requestConfirm = vi.fn();
             render(
                 <VariantEditor
                     {...baseProps}
@@ -304,9 +304,7 @@ describe('VariantEditor', () => {
                 />
             );
             fireEvent.click(screen.getByTestId('menu-item-Delete Variant'));
-            expect(requestConfirm).toHaveBeenCalledWith(
-                expect.objectContaining({ isDestructive: true })
-            );
+            expect(requestConfirm).not.toHaveBeenCalled();
             expect(onDeleteVariant).toHaveBeenCalledWith(softProfile.name);
         });
 

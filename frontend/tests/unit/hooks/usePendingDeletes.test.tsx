@@ -17,6 +17,15 @@ describe('usePendingDeletes', () => {
     vi.useRealTimers();
   });
 
+  it('hides the alsoHide keys together with the row, and Undo restores them all', () => {
+    const run = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() => usePendingDeletes());
+    act(() => result.current.schedule('speaker', { message: 'Deleted', failureMessage: 'Failed', run, alsoHide: ['v1', 'v2'] }));
+    expect([...result.current.hiddenIds].sort()).toEqual(['speaker', 'v1', 'v2']);
+    act(() => { toasts[0].action.onClick(); });
+    expect(result.current.hiddenIds.size).toBe(0);
+  });
+
   it('a late Undo, after the request went out, does not bring the row back', async () => {
     let finish!: () => void;
     const run = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));

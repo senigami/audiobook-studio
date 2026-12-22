@@ -60,11 +60,11 @@ export interface VoiceCatalogCardProps {
     onSetDefaultClick: (profileName: string) => void;
     onRenameClick: (speaker: Speaker) => void;
     onExportVoice?: (voiceName: string) => void;
-    requestConfirm: (config: { title: string; message: string; onConfirm: () => void; isDestructive?: boolean }) => void;
     /** Still used for the untagged-badge affordance in the card body; Edit Metadata is no
      * longer a menu item (relocated to the VoiceLabPage Overview tab, task 006). */
     onEditMetadata?: () => void;
-    onRefresh: () => void;
+    /** Hides the voice with its variants and deletes after an Undo window. */
+    onDeleteVoice: (voice: { id: string; name: string; profiles: SpeakerProfile[] }) => void;
     /** Multi-select (bulk delete/export) — omit to render the card in its normal single-voice mode. */
     selectable?: boolean;
     selected?: boolean;
@@ -86,9 +86,8 @@ export const VoiceCatalogCard: React.FC<VoiceCatalogCardProps> = ({
     onSetDefaultClick,
     onRenameClick,
     onExportVoice,
-    requestConfirm,
+    onDeleteVoice,
     onEditMetadata,
-    onRefresh,
     selectable = false,
     selected = false,
     onToggleSelect,
@@ -168,21 +167,7 @@ export const VoiceCatalogCard: React.FC<VoiceCatalogCardProps> = ({
     const engineBadgeLabel = activeEngineInfo?.display_name || formatVoiceEngineLabel(activeEngine || '');
 
     // Delete
-    const handleDelete = () => {
-        requestConfirm({
-            title: 'Delete voice?',
-            message: `Delete voice '${speaker.name}' and all ${profiles.length} variant${profiles.length !== 1 ? 's' : ''}? This cannot be undone.`,
-            isDestructive: true,
-            onConfirm: () => {
-                const deleteUrl = speaker.id
-                    ? `/api/speakers/${speaker.id}`
-                    : `/api/speaker-profiles/${encodeURIComponent(profiles[0]?.name || '')}`;
-                fetch(deleteUrl, { method: 'DELETE' }).then(resp => {
-                    if (resp.ok) onRefresh();
-                });
-            },
-        });
-    };
+    const handleDelete = () => onDeleteVoice({ id: speaker.id, name: speaker.name, profiles });
 
     // Voice icon
     const iconUrl = metadata?.image ? `/api/voices/${encodeURIComponent(speaker.id)}/icon` : null;

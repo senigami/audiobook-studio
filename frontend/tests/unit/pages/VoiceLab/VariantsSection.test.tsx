@@ -100,6 +100,7 @@ const commonProps = {
     onRefresh: vi.fn(),
     onBuildNow: vi.fn().mockResolvedValue(true),
     requestConfirm: vi.fn(),
+    onDeleteVariant: vi.fn(),
     onAddVariant: vi.fn(),
     onMoveVariant: vi.fn(),
 };

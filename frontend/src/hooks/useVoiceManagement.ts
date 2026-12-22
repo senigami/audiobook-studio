@@ -3,6 +3,12 @@ import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 import type { Speaker, SpeakerProfile, Job, VoiceEngine } from '@/types';
 import { emitToast } from '@/utils/toast';
 
+export interface VoiceDeleteTarget {
+    id: string;
+    name: string;
+    profiles: Pick<SpeakerProfile, 'name'>[];
+}
+
 export function useVoiceManagement(
     onRefresh: () => void, 
     speakerProfiles: SpeakerProfile[],
@@ -16,8 +22,8 @@ export function useVoiceManagement(
     jobs: Record<string, Job> = {}
 ) {
     const [allSpeakers, setSpeakers] = useState<Speaker[]>([]);
-    const { hiddenIds: hiddenVoiceNames, schedule: scheduleDelete } = usePendingDeletes();
-    const speakers = useMemo(() => allSpeakers.filter(s => !hiddenVoiceNames.has(s.name)), [allSpeakers, hiddenVoiceNames]);
+    const { hiddenIds: hiddenKeys, schedule: scheduleDelete } = usePendingDeletes();
+    const speakers = useMemo(() => allSpeakers.filter(s => !hiddenKeys.has(s.id)), [allSpeakers, hiddenKeys]);
     // Map of profileName -> jobId for in-flight build jobs
     const [buildingProfiles, setBuildingProfiles] = useState<Record<string, string | true>>({});
     const hasSeenJobSnapshot = useRef(false);
@@ -201,19 +207,71 @@ export function useVoiceManagement(
         }
     }, [fetchSpeakers, requestConfirm]);
 
-    const handleDelete = async (name: string) => {
-        // Deleting a voice profile has no undo endpoint on the backend, so the
+    const refreshAfterDelete = async () => {
+        await fetchSpeakers();
+        await Promise.resolve(onRefresh());
+    };
+
+    const speakerDeleteUrl = (target: VoiceDeleteTarget) => target.id && !target.id.startsWith('unassigned-')
+        ? `/api/speakers/${target.id}`
+        : `/api/speaker-profiles/${encodeURIComponent(target.profiles[0]?.name || '')}`;
+
+    // A voice and its variants leave the list together: hiding only the speaker
+    // would drop its profiles into "Unassigned".
+    const hideKeys = (target: VoiceDeleteTarget) => [target.id, ...target.profiles.map(p => p.name)];
+
+    const handleDeleteVoice = (target: VoiceDeleteTarget) => {
+        const keys = hideKeys(target);
+        scheduleDelete(keys[0], {
+            alsoHide: keys.slice(1),
+            message: `Deleted voice "${target.name}"`,
+            failureMessage: `Couldn't delete voice "${target.name}"`,
+            run: async () => {
+                try {
+                    const resp = await fetch(speakerDeleteUrl(target), { method: 'DELETE' });
+                    if (!resp.ok) throw new Error(`Delete failed (${resp.status})`);
+                } finally {
+                    await refreshAfterDelete();
+                }
+            },
+        });
+    };
+
+    const handleDeleteVoices = (targets: VoiceDeleteTarget[]) => {
+        if (targets.length === 0) return;
+        if (targets.length === 1) return handleDeleteVoice(targets[0]);
+        const keys = targets.flatMap(hideKeys);
+        const label = `${targets.length} voices`;
+        scheduleDelete(`bulk:${keys.join('|')}`, {
+            alsoHide: keys,
+            message: `Deleted ${label}`,
+            failureMessage: `Couldn't delete ${label}`,
+            run: async () => {
+                try {
+                    const results = await Promise.all(targets.map(t =>
+                        fetch(speakerDeleteUrl(t), { method: 'DELETE' }).then(r => r.ok, () => false)));
+                    if (results.some(ok => !ok)) throw new Error('Some voices were not deleted');
+                } finally {
+                    await refreshAfterDelete();
+                }
+            },
+        });
+    };
+
+    /** Delete one variant (a speaker profile) by its profile name. */
+    const handleDelete = async (name: string, label?: string) => {
+        // Deleting a profile has no undo endpoint on the backend, so the
         // row hides now and the DELETE waits for the undo window.
+        const display = label || name;
         scheduleDelete(name, {
-            message: `Deleted voice "${name}"`,
-            failureMessage: `Couldn't delete voice "${name}"`,
+            message: `Deleted variant "${display}"`,
+            failureMessage: `Couldn't delete variant "${display}"`,
             run: async () => {
                 const resp = await fetch(`/api/speaker-profiles/${encodeURIComponent(name)}`, {
                     method: 'DELETE',
                 });
                 if (!resp.ok) throw new Error(`Delete failed (${resp.status})`);
-                setSpeakers(prev => prev.filter(s => s.name !== name));
-                onRefresh();
+                await refreshAfterDelete();
             },
         });
     };
@@ -287,6 +345,9 @@ export function useVoiceManagement(
         handleTest,
         handleBuildNow,
         handleDelete,
+        handleDeleteVoice,
+        handleDeleteVoices,
+        hiddenKeys,
         handleUpdateEngine,
         handleUpdateReferenceSample,
 

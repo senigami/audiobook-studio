@@ -200,7 +200,7 @@ describe('useVoiceManagement', () => {
     window.removeEventListener(APP_TOAST_EVENT, toastHandler);
   });
 
-  it('handles handleDelete — defers the actual delete behind an undo toast', async () => {
+  it('handleDelete (a variant) — defers the actual delete behind an undo toast', async () => {
     const toastHandler = vi.fn();
     window.addEventListener(APP_TOAST_EVENT, toastHandler);
 
@@ -216,7 +216,7 @@ describe('useVoiceManagement', () => {
     });
     expect(toastHandler).toHaveBeenCalledTimes(1);
     const detail = (toastHandler.mock.calls[0][0] as CustomEvent).detail;
-    expect(detail.message).toMatch(/deleted voice "voice 1"/i);
+    expect(detail.message).toMatch(/deleted variant "voice 1"/i);
     expect(detail.action).toEqual({ label: 'Undo', onClick: expect.any(Function) });
 
     await act(async () => {

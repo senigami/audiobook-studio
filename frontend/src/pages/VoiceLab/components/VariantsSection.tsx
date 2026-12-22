@@ -46,6 +46,8 @@ export interface VariantsSectionProps {
     onRefresh: () => void;
     onBuildNow: (name: string, files: File[], speakerId?: string, variantName?: string) => Promise<boolean>;
     requestConfirm: (config: { title: string; message: string; onConfirm: () => void; isDestructive?: boolean; isAlert?: boolean }) => void;
+    /** Undoable variant delete (hides the variant, deletes after the Undo window). */
+    onDeleteVariant: (name: string, label?: string) => void;
     onAddVariant?: () => void;
     onMoveVariant?: (profile: SpeakerProfile) => void;
     /**
@@ -75,6 +77,7 @@ export const VariantsSection: React.FC<VariantsSectionProps> = ({
     onRefresh,
     onBuildNow,
     requestConfirm,
+    onDeleteVariant: scheduleVariantDelete,
     onAddVariant,
     onMoveVariant,
     selectedVariantName: controlledSelectedVariantName,
@@ -206,10 +209,10 @@ export const VariantsSection: React.FC<VariantsSectionProps> = ({
                                         await fetch(`/api/speaker-profiles/${encodeURIComponent(name)}/test`, { method: 'POST' });
                                         onRefresh();
                                     }}
-                                    onDeleteVariant={async (name) => {
-                                        await fetch(`/api/speaker-profiles/${encodeURIComponent(name)}`, { method: 'DELETE' });
-                                        onRefresh();
-                                    }}
+                                    onDeleteVariant={(name) => scheduleVariantDelete(
+                                        name,
+                                        profiles.find(p => p.name === name)?.variant_name || undefined,
+                                    )}
                                     onMoveVariant={onMoveVariant ?? (() => undefined)}
                                     onRefresh={onRefresh}
                                     onBuildNow={onBuildNow}

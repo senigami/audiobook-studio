@@ -10,7 +10,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import React, { Suspense } from 'react';
 import { VoiceLabPage } from '@/pages/VoiceLab/VoiceLabPage';
 import type { SpeakerProfile, TtsEngine, VoiceMetadata } from '@/types';
@@ -88,6 +88,17 @@ const mockEngines: TtsEngine[] = [
 // Helper: render at a given path
 // ---------------------------------------------------------------------------
 
+function HandedOver() {
+    const location = useLocation();
+    const handed = (location.state as { deleteVoice?: unknown } | null)?.deleteVoice;
+    return (
+        <div data-testid="voices-page">
+            Voices page
+            <span data-testid="handed-over">{handed ? JSON.stringify(handed) : ''}</span>
+        </div>
+    );
+}
+
 function renderAtPath(
     path: string,
     id: string = VOICE_ID,
@@ -99,7 +110,7 @@ function renderAtPath(
     return render(
         <MemoryRouter initialEntries={[path]}>
             <Routes>
-                <Route path="/voices" element={<div data-testid="voices-page">Voices page</div>} />
+                <Route path="/voices" element={<HandedOver />} />
                 <Route
                     path="/voices/:id"
                     element={
@@ -353,7 +364,7 @@ describe('VoiceLabPage', () => {
             return within(headerActions).getByRole('button', { name: 'More actions' });
         }
 
-        it('routes voice delete through the themed ConfirmModal, never window.confirm (H-1)', async () => {
+        it('voice delete leaves at once for the Voices page with the delete handed over (undo window lives there), no confirm, no request yet', async () => {
             const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
             const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
             const user = userEvent.setup();
@@ -365,20 +376,12 @@ describe('VoiceLabPage', () => {
             await user.click(getHeaderMenuTrigger(container));
             await user.click(await screen.findByRole('button', { name: /^delete voice$/i }));
 
-            // Themed modal appears; native window.confirm is never invoked.
-            const dialog = await screen.findByRole('dialog');
-            expect(dialog).toHaveTextContent('Aria Nova');
-            expect(confirmSpy).not.toHaveBeenCalled();
-
-            const confirmBtn = within(dialog).getByRole('button', { name: /confirm|delete/i });
-            await user.click(confirmBtn);
-
-            await waitFor(() => {
-                expect(fetchSpy).toHaveBeenCalledWith(
-                    expect.stringContaining(`/api/speakers/${VOICE_ID}`),
-                    expect.objectContaining({ method: 'DELETE' })
-                );
-            });
+            expect(await screen.findByTestId('voices-page')).toBeInTheDocument();
+            expect(screen.queryByRole('dialog')).toBeNull();
+            expect(screen.getByTestId('handed-over')).toHaveTextContent(
+                JSON.stringify({ id: VOICE_ID, name: 'Aria Nova', profileNames: ['Aria Nova/Default'] })
+            );
+            expect(fetchSpy).not.toHaveBeenCalledWith(expect.stringContaining('/api/speakers/'), expect.objectContaining({ method: 'DELETE' }));
             expect(confirmSpy).not.toHaveBeenCalled();
 
             confirmSpy.mockRestore();
