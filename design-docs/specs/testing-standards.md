@@ -197,6 +197,10 @@ def test_job_timeout_recovery():
 
 **Async state after render or click:** A query such as `getByRole('slider')` succeeds on the first paint, before an awaited fetch, decode or rejected promise has set state. Asserting right after it passes on a fast machine and fails under load. Put the assertion that depends on async state inside `waitFor(...)` or use `findBy*`; never add a sleep or raise a timeout.
 
+The local lint rule `local/no-sync-query-after-fire-event` (`frontend/eslint-rules/`) warns when a `fireEvent` statement is followed directly by a synchronous `getBy*`/`getAllBy*` query. It is a warning, not an error, until the existing sites are converted.
+
+**Backend test databases:** a fixture builds its database path from `tmp_path`, never a fixed `/tmp/*.db` file, so parallel or repeated runs cannot share a file.
+
 
 ---
 

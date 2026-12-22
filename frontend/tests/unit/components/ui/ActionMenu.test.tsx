@@ -22,6 +22,18 @@ describe('ActionMenu', () => {
         expect(ids).not.toContain('action-menu-portal')
     })
 
+    it('keeps the second open menu open when pressing inside it', async () => {
+        render(<>
+            <ActionMenu items={[{ label: 'Item A', onClick: vi.fn() }]} entityLabel="A" />
+            <ActionMenu items={[{ label: 'Item B', onClick: vi.fn() }]} entityLabel="B" />
+        </>)
+        fireEvent.click(screen.getByRole('button', { name: 'More actions for A' }))
+        fireEvent.click(screen.getByRole('button', { name: 'More actions for B' }))
+        fireEvent.mouseDown(await screen.findByText('Item B'))
+        await waitFor(() => expect(screen.queryByText('Item A')).toBeNull())
+        expect(screen.getByText('Item B')).toBeTruthy()
+    })
+
     it('renders and toggle menu', async () => {
         render(<ActionMenu onDelete={vi.fn()} />)
         
