@@ -149,13 +149,21 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
 
     // Voice Lab hands its delete over here (the page it leaves would drop the
     // undo window), so the hide, Undo and failure toast all live on this page.
+    // Scheduled on a cleared-on-cleanup timer, not in the effect body: a
+    // StrictMode mount/unmount/remount would otherwise run usePendingDeletes'
+    // unmount cleanup, which sends the delete at once with no undo window.
     const handedOverDelete = React.useRef(false);
     useEffect(() => {
         const handed = (location.state as { deleteVoice?: { id: string; name: string; profileNames: string[] } } | null)?.deleteVoice;
-        if (!handed || handedOverDelete.current) return;
-        handedOverDelete.current = true;
-        management.handleDeleteVoice({ id: handed.id, name: handed.name, profiles: handed.profileNames.map(name => ({ name })) });
-        navigate(location.pathname, { replace: true, state: null });
+        if (!handed) return;
+        const timer = setTimeout(() => {
+            if (handedOverDelete.current) return;
+            handedOverDelete.current = true;
+            management.handleDeleteVoice({ id: handed.id, name: handed.name, profiles: handed.profileNames.map(name => ({ name })) });
+            // Clear the state so a reload or Back never replays the delete.
+            navigate(location.pathname, { replace: true, state: null });
+        }, 0);
+        return () => clearTimeout(timer);
     }, [location.state]);
 
     const data = useVoicesData({

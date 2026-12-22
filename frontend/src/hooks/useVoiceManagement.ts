@@ -212,9 +212,19 @@ export function useVoiceManagement(
         await Promise.resolve(onRefresh());
     };
 
-    const speakerDeleteUrl = (target: VoiceDeleteTarget) => target.id && !target.id.startsWith('unassigned-')
-        ? `/api/speakers/${target.id}`
-        : `/api/speaker-profiles/${encodeURIComponent(target.profiles[0]?.name || '')}`;
+    // A real speaker deletes with all its variants in one request. An Unassigned
+    // group (no speaker id, or a synthetic `unassigned-*` one) is only a set of
+    // loose profiles, so each is deleted, one after the other. Resolves false
+    // when any request is refused.
+    const deleteVoiceRequest = async (target: VoiceDeleteTarget): Promise<boolean> => {
+        const del = (url: string) => fetch(url, { method: 'DELETE' }).then(r => r.ok, () => false);
+        if (target.id && !target.id.startsWith('unassigned-')) return del(`/api/speakers/${target.id}`);
+        let ok = target.profiles.length > 0;
+        for (const p of target.profiles) {
+            if (!(await del(`/api/speaker-profiles/${encodeURIComponent(p.name)}`))) ok = false;
+        }
+        return ok;
+    };
 
     // A voice and its variants leave the list together: hiding only the speaker
     // would drop its profiles into "Unassigned".
@@ -228,8 +238,7 @@ export function useVoiceManagement(
             failureMessage: `Couldn't delete voice "${target.name}"`,
             run: async () => {
                 try {
-                    const resp = await fetch(speakerDeleteUrl(target), { method: 'DELETE' });
-                    if (!resp.ok) throw new Error(`Delete failed (${resp.status})`);
+                    if (!(await deleteVoiceRequest(target))) throw new Error('Delete failed');
                 } finally {
                     await refreshAfterDelete();
                 }
@@ -248,8 +257,7 @@ export function useVoiceManagement(
             failureMessage: `Couldn't delete ${label}`,
             run: async () => {
                 try {
-                    const results = await Promise.all(targets.map(t =>
-                        fetch(speakerDeleteUrl(t), { method: 'DELETE' }).then(r => r.ok, () => false)));
+                    const results = await Promise.all(targets.map(deleteVoiceRequest));
                     if (results.some(ok => !ok)) throw new Error('Some voices were not deleted');
                 } finally {
                     await refreshAfterDelete();

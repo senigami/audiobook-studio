@@ -251,10 +251,50 @@ describe('VoicesTab', () => {
                     </MemoryRouter>
                 )
             })
+            await waitFor(() => expect(toasts.map(t => t.message)).toEqual(['Deleted voice "Aria"']))
             expect(screen.queryByText('Aria')).not.toBeInTheDocument()
+            expect(screen.queryByText('Aria - Soft')).not.toBeInTheDocument()
+            expect(deleteCalls()).toHaveLength(0)
+        })
+
+        it('a handed-over delete still waits out the undo window under StrictMode (mount, unmount, remount)', async () => {
+            vi.useFakeTimers()
+            await act(async () => {
+                render(
+                    <React.StrictMode>
+                        <MemoryRouter initialEntries={[{ pathname: '/voices', state: { deleteVoice: { id: '11111111-1111-1111-1111-111111111111', name: 'Aria', profileNames: ['Aria - Soft', 'Aria - Loud'] } } }]}>
+                            <VoicesTab {...mockProps} speakerProfiles={speakerProfiles} />
+                        </MemoryRouter>
+                    </React.StrictMode>
+                )
+            })
+            await act(async () => { vi.advanceTimersByTime(0) })
             expect(screen.queryByText('Aria - Soft')).not.toBeInTheDocument()
             expect(toasts.map(t => t.message)).toEqual(['Deleted voice "Aria"'])
             expect(deleteCalls()).toHaveLength(0)
+            await act(async () => { toasts[0].action.onClick() })
+            await act(async () => { vi.advanceTimersByTime(8000) })
+            expect(deleteCalls()).toHaveLength(0)
+        })
+
+        it('deleting an Unassigned group deletes every profile in it, not only the first', async () => {
+            const loose: any = [
+                { name: 'Cora - Soft', wav_count: 2, speed: 1, is_default: false, speaker_id: null, variant_name: 'Soft', engine: 'xtts', is_ready: true },
+                { name: 'Cora - Loud', wav_count: 2, speed: 1, is_default: false, speaker_id: null, variant_name: 'Loud', engine: 'xtts', is_ready: true },
+            ]
+            await act(async () => {
+                render(<MemoryRouter><VoicesTab {...mockProps} speakerProfiles={loose} /></MemoryRouter>)
+            })
+            expect(await screen.findByText('Cora')).toBeInTheDocument()
+            vi.useFakeTimers()
+            await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0]) })
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^delete$/i })) })
+            expect(screen.queryByText('Cora')).not.toBeInTheDocument()
+            await act(async () => { vi.advanceTimersByTime(4000) })
+            expect(deleteCalls().map((c: any[]) => c[0]).sort()).toEqual([
+                '/api/speaker-profiles/Cora%20-%20Loud',
+                '/api/speaker-profiles/Cora%20-%20Soft',
+            ])
         })
 
         it('bulk delete hides every selected voice at once under one Undo toast and sends the requests after the window', async () => {
