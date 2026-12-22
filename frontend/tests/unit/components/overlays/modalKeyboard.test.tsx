@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { NewVoiceModal, RenameVoiceModal, AddVariantModal, MoveVariantModal } from '@/pages/Voices/components/VoiceModals';
 import { EditProjectModal, CoverImageModal } from '@/pages/ProjectDetail/components/ProjectModals';
+import { AddChapterModal } from '@/pages/Book/components/AddChapterModal';
 import type { Project } from '@/types';
 
 vi.mock('framer-motion', () => ({
@@ -29,6 +30,7 @@ const cases: Array<[string, (open: boolean, close: () => void) => React.ReactNod
   ['AddVariantModal', (o, c) => <AddVariantModal isOpen={o} onClose={c} speakerName="a" value="" onChange={vi.fn()} engine="xtts" onEngineChange={vi.fn()} onSubmit={vi.fn()} isAdding={false} />],
   ['MoveVariantModal', (o, c) => <MoveVariantModal isOpen={o} onClose={c} variantName="v" speakers={[]} selectedSpeakerId="" onSelectSpeaker={vi.fn()} onSubmit={vi.fn()} isMoving={false} />],
   ['EditProjectModal', (o, c) => <EditProjectModal isOpen={o} onClose={c} project={project} onSubmit={vi.fn()} submitting={false} />],
+  ['AddChapterModal', (o, c) => <AddChapterModal isOpen={o} onClose={c} onSubmit={vi.fn()} submitting={false} />],
   ['CoverImageModal', (o, c) => <CoverImageModal isOpen={o} onClose={c} imagePath="/x.png" />],
 ];
 

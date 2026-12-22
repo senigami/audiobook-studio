@@ -17,6 +17,10 @@ All notable changes to this project will be documented in this file.
 - **The book's default voice shows correctly:** the chapter editor and the Cast page now agree on the book default (the book's own voice, then your app-wide default speaker). The Cast page selects "Default Speaker" when the book has no voice of its own, and the narrator row says "Chapter voice" when the chapter has its own.
 - **Voice engine errors reach the log:** errors and warnings from the voice server are now written to the app log at their real level, with the error's details, so a failed render can be traced.
 
+### Keyboard
+
+- **Escape closes dialogs, one at a time:** the voice dialogs, Edit Project, the cover viewer, Add Chapter and Create Project now close on Escape, and when one dialog sits on top of another, Escape closes only the top one. Focus goes back to the button that opened the dialog, and Tab stays inside the open dialog.
+
 ## [Changed] - 2026-12-22
 
 ### Chapters

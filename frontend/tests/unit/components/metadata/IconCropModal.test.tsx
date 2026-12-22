@@ -86,4 +86,17 @@ describe('IconCropModal', () => {
 
     expect(slider).not.toBeDisabled();
   });
+
+  it('Escape closes only the crop modal, not the metadata editor it opened from', () => {
+    const onCancel = vi.fn();
+    const editorEscape = vi.fn();
+    render(
+      <div onKeyDown={(e) => { if (e.key === 'Escape') editorEscape(); }}>
+        <IconCropModal file={makeFile()} onCancel={onCancel} onCropped={vi.fn()} />
+      </div>
+    );
+    fireEvent.keyDown(screen.getByRole('button', { name: /apply crop/i }), { key: 'Escape' });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(editorEscape).not.toHaveBeenCalled();
+  });
 });

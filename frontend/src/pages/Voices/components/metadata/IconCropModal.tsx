@@ -90,7 +90,11 @@ export const IconCropModal: React.FC<IconCropModalProps> = ({ file, onCancel, on
     };
 
     const handleEscape = useCallback((e: React.KeyboardEvent) => {
-        if (e.key === 'Escape') onCancel();
+        if (e.key !== 'Escape') return;
+        // This modal sits inside the metadata editor's React tree, whose own Escape
+        // handler would otherwise close the editor too.
+        e.stopPropagation();
+        onCancel();
     }, [onCancel]);
 
     const handleApply = () => {

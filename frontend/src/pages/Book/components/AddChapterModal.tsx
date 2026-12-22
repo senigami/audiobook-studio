@@ -65,7 +65,7 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
   const dialogRef = useRef<HTMLDivElement>(null);
   const [staged, setStaged] = React.useState<StagedFile[]>([]);
   const [importBusy, setImportBusy] = React.useState(false);
-  useFocusTrap(dialogRef, isOpen);
+  useFocusTrap(dialogRef, isOpen, onClose);
   React.useEffect(() => { if (!isOpen) { setStaged([]); setImportBusy(false); } }, [isOpen]);
 
   const stageFiles = (incoming: FileList | File[] | null | undefined) => {

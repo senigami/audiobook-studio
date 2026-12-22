@@ -170,3 +170,89 @@ describe('useFocusTrap', () => {
     expect(ev.defaultPrevented).toBe(true)
   })
 })
+
+describe('useFocusTrap with stacked dialogs and edge keys', () => {
+  function Dialog({ id, onEscape, children }: { id: string; onEscape?: () => void; children?: React.ReactNode }) {
+    const ref = useRef<HTMLDivElement>(null)
+    useFocusTrap(ref, true, onEscape)
+    return (
+      <div ref={ref} data-testid={id}>
+        <button data-testid={`${id}-a`}>a</button>
+        {children}
+        <button data-testid={`${id}-z`}>z</button>
+      </div>
+    )
+  }
+
+  it('Escape closes only the top dialog when a dialog opens another', () => {
+    const outerEscape = vi.fn()
+    function Page() {
+      const [inner, setInner] = useState(true)
+      return (
+        <Dialog id="outer" onEscape={outerEscape}>
+          {inner && <Dialog id="inner" onEscape={() => setInner(false)} />}
+        </Dialog>
+      )
+    }
+    const { container } = render(<Page />)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(container.querySelector('[data-testid="inner"]')).toBeNull()
+    expect(outerEscape).not.toHaveBeenCalled()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(outerEscape).toHaveBeenCalledTimes(1)
+  })
+
+  it('Tab stays inside the top dialog when it opens inside another', () => {
+    // The inner dialog is the outer one's trailing focusable region, so both traps
+    // see the same last element.
+    function Page() {
+      const [inner, setInner] = useState(false)
+      const ref = useRef<HTMLDivElement>(null)
+      useFocusTrap(ref, true)
+      return (
+        <div ref={ref}>
+          <button data-testid="open-inner" onClick={() => setInner(true)}>open</button>
+          {inner && <Dialog id="inner" />}
+        </div>
+      )
+    }
+    const { container } = render(<Page />)
+    fireEvent.click(container.querySelector('[data-testid="open-inner"]') as HTMLElement)
+    const innerZ = container.querySelector('[data-testid="inner-z"]') as HTMLElement
+    innerZ.focus()
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(document.activeElement).toBe(container.querySelector('[data-testid="inner-a"]'))
+  })
+
+  it('ignores Escape while an IME composition is active', () => {
+    const onEscape = vi.fn()
+    render(<Dialog id="d" onEscape={onEscape} />)
+    fireEvent.keyDown(document, { key: 'Escape', isComposing: true })
+    expect(onEscape).not.toHaveBeenCalled()
+  })
+
+  it('does not send focus back to a field the user left before opening', () => {
+    // Safari does not focus a clicked button: the field blurs to <body> and no
+    // focusin marks the opener, so the field must not be treated as the opener.
+    function Page() {
+      const [open, setOpen] = useState(false)
+      const ref = useRef<HTMLDivElement>(null)
+      useFocusTrap(ref, open, () => setOpen(false))
+      return (
+        <div>
+          <input data-testid="search" />
+          <button data-testid="opener" onClick={() => setOpen(true)}>Open</button>
+          {open && <div ref={ref} data-testid="d"><button>a</button></div>}
+        </div>
+      )
+    }
+    const { container } = render(<Page />)
+    const search = container.querySelector('[data-testid="search"]') as HTMLElement
+    search.focus()
+    search.blur()
+    fireEvent.click(container.querySelector('[data-testid="opener"]') as HTMLElement)
+    expect(container.querySelector('[data-testid="d"]')!.contains(document.activeElement)).toBe(true)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(document.activeElement).not.toBe(search)
+  })
+})
