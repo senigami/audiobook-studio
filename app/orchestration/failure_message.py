@@ -8,11 +8,31 @@ full detail is logged once under the same correlation id.
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 
 logger = logging.getLogger(__name__)
 
 _GENERIC_MESSAGE = "The task failed unexpectedly."
+
+# The closed set of TTS Server failure codes (security.md 1.4.4). The UI maps
+# each to plain words; nothing else about a failure is sent to a client.
+FAILURE_CODES = frozenset({"timeout", "engine_unavailable", "invalid_request", "synthesis_failed"})
+_CODE_IN_MESSAGE = re.compile(r"\(([a-z_]+), ref [0-9a-f]+\)\s*$")
+
+
+def failure_code_from_message(message: str | None) -> str | None:
+    """Return the TTS failure code a ``failure_message`` string carries, or None.
+
+    ``failure_message`` ends coded failures with ``(<code>, ref <id>)``. Only a
+    code from the closed ``FAILURE_CODES`` set is returned.
+    """
+    if not message:
+        return None
+    match = _CODE_IN_MESSAGE.search(message)
+    if match and match.group(1) in FAILURE_CODES:
+        return match.group(1)
+    return None
 
 
 def _coded_in_chain(exc: BaseException) -> BaseException | None:

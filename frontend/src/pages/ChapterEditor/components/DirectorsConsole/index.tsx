@@ -11,6 +11,7 @@ import { WorkspaceToolbar } from './WorkspaceToolbar';
 import type { ToolbarMenuEntry } from './ToolbarMenu';
 import { Inspector } from './Inspector';
 import { StatusBar } from './StatusBar';
+import { FailedLinesBanner } from './FailedLinesBanner';
 import { OnAirIndicator } from '../AmbientStatus';
 import {
   WorkspaceProvider,
@@ -38,6 +39,9 @@ interface DirectorsConsoleProps {
   wordCount?: number;
   /** Relevant render job for this chapter; drives the On Air indicator. */
   chapterJob?: Job;
+  /** The chapter's latest render when it ended in failure; drives guided recovery. */
+  failedJob?: Job;
+  onOpenEngineSettings?: () => void;
   /** Rendered chapter audio, when there is any; enables toolbar Play. */
   chapterAudioUrl?: string | null;
   /** Fallback for Render chapter when the active tool offers none. */
@@ -87,6 +91,8 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   onRenameChapter,
   wordCount,
   chapterJob,
+  failedJob,
+  onOpenEngineSettings,
   chapterAudioUrl,
   onRenderChapter,
   onOpenFullReader,
@@ -321,6 +327,8 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
             label={lexiconOpen ? 'Lexicon' : `${activeTool?.label ?? ''} inspector`}
           />
         </div>
+
+        <FailedLinesBanner job={failedJob} onSwitchVoice={() => requestSwitch(HOME_TOOL_ID)} onOpenEngineSettings={onOpenEngineSettings} />
 
         <StatusBar
           words={wordCount}

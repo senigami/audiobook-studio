@@ -451,3 +451,38 @@
 .cast-tool__render-controls {
   margin-top: var(--space-4);
 }
+
+/* ── Failed lines (guided recovery) ────────────────────────────────── */
+
+.failed-lines {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--hairline);
+  background: var(--surface-alt);
+  color: var(--text-primary);
+  font-size: var(--type-caption);
+}
+
+.failed-lines__icon {
+  flex: none;
+  color: var(--action-danger);
+}
+
+.failed-lines__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.failed-lines__text span {
+  color: var(--text-muted);
+}
+
+.failed-lines__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

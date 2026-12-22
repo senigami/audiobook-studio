@@ -1,0 +1,92 @@
+import React, { useCallback, useMemo, useState } from 'react';
+import { CircleAlert } from 'lucide-react';
+import { api } from '@/api';
+import type { Job } from '@/types';
+import { useSegmentInventory } from '@/hooks/useSegmentInventory';
+import { emitToast } from '@/utils/toast';
+import { dominantCode, explainFailure } from './failureRecovery';
+
+interface FailedLinesBannerProps {
+  /** The chapter's latest render when it ended in failure. */
+  job?: Job;
+  /** Opens the mode where a line's voice is assigned. */
+  onSwitchVoice?: () => void;
+  /** Opens the engines page, where the engine's settings live. */
+  onOpenEngineSettings?: () => void;
+}
+
+function plural(count: number, one: string, many: string): string {
+  return `${count.toLocaleString()} ${count === 1 ? one : many}`;
+}
+
+/**
+ * Shown above the status bar when a render left lines unrendered: says how
+ * many lines failed and why in plain words, then offers one-click next steps
+ * (retry only the failed lines, open the engine's settings, switch voice).
+ */
+export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwitchVoice, onOpenEngineSettings }) => {
+  const { segments, batchSpanIds } = useSegmentInventory(job);
+  const [retrying, setRetrying] = useState(false);
+
+  const failed = useMemo(() => segments.filter((s) => s.phase === 'failed'), [segments]);
+  const failedLineIds = useMemo(() => failed.flatMap((s) => batchSpanIds[s.id] ?? [s.id]), [failed, batchSpanIds]);
+  const totalLines = useMemo(() => {
+    const ids = Object.values(batchSpanIds).reduce((sum, list) => sum + list.length, 0);
+    return ids || segments.length;
+  }, [batchSpanIds, segments]);
+
+  const code = useMemo(() => dominantCode(failed.map((s) => s.reasonCode)), [failed]);
+  const { reason, step } = explainFailure(code);
+
+  const handleRetry = useCallback(() => {
+    setRetrying(true);
+    api.generateSegments(failedLineIds)
+      .catch((e) => {
+        console.error('Retry failed lines failed', e);
+        emitToast("Couldn't retry those lines. Check the engine and try again.");
+      })
+      .finally(() => setRetrying(false));
+  }, [failedLineIds]);
+
+  if (!job || failedLineIds.length === 0) return null;
+
+  const retryLabel = `Retry ${plural(failedLineIds.length, 'line', 'lines')}`;
+  const retryButton = (
+    <button
+      type="button"
+      className={step === 'retry' ? 'btn-primary' : 'btn-secondary'}
+      onClick={handleRetry}
+      disabled={retrying}
+      data-testid="failed-lines-retry"
+    >
+      {retrying ? 'Retrying…' : retryLabel}
+    </button>
+  );
+
+  return (
+    <section className="failed-lines" role="alert" aria-label="Failed lines" data-testid="failed-lines-banner">
+      <CircleAlert size={16} aria-hidden="true" className="failed-lines__icon" />
+      <div className="failed-lines__text">
+        <strong>
+          {totalLines > failedLineIds.length
+            ? `${failedLineIds.length.toLocaleString()} of ${plural(totalLines, 'line', 'lines')} failed`
+            : `${plural(failedLineIds.length, 'line', 'lines')} failed`}
+        </strong>
+        <span>Because {reason}.</span>
+      </div>
+      <div className="failed-lines__actions">
+        {step === 'engine-settings' && onOpenEngineSettings && (
+          <button type="button" className="btn-primary" onClick={onOpenEngineSettings} data-testid="failed-lines-engine-settings">
+            Open engine settings
+          </button>
+        )}
+        {step === 'switch-voice' && onSwitchVoice && (
+          <button type="button" className="btn-primary" onClick={onSwitchVoice} data-testid="failed-lines-switch-voice">
+            Switch voice
+          </button>
+        )}
+        {retryButton}
+      </div>
+    </section>
+  );
+};

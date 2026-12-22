@@ -1,9 +1,9 @@
 # Live Event Stream Contract
 
 ```
-spec_version: 1.9.12
+spec_version: 1.9.13
 status: active
-updated: 2026-12-09
+updated: 2026-12-22
 sources:
   - app/api/ws.py
   - app/api/contracts/events.py
@@ -24,6 +24,7 @@ sources:
 
 | Version | Date       | Change                      |
 |---------|------------|-----------------------------|
+| 1.9.13  | 2026-12-22 | **Failed `active_segments_map` entries carry a closed `reason_code` and survive the terminal clear (s322 U6, guided failure recovery).** A `phase: "failed"` entry now includes `reason_code` set to one of `timeout`, `engine_unavailable`, `invalid_request`, `synthesis_failed` (the TTS Server codes, security.md 1.4.4; extracted from the job message by `failure_code_from_message`, anything else is omitted, never free text). The parent's terminal `active_segments_map` write keeps permanently failed entries instead of sending `{}`, so the chapter editor can name the failed lines and offer retry, engine settings or switch voice after the render ends. In-flight entries are still cleared. Additive; the frontend contract types gain `'failed'`. |
 | 1.9.12  | 2026-12-09 | **First-snapshot completion seeding in `useJobs`:** historical `done` jobs present in the first `jobs_snapshot` are seeded into `initialHistory` without firing `onJobComplete`, while live completions (including those arriving before the first snapshot) and reconnect catch-up completions fire `onJobComplete` once per observed batch. |
 | 1.9.11  | 2026-10-04 | Wording fix (no behavior change): "never emits `done`/`failed` after `cancelled`" is scoped to a task whose terminal `cancel()` owns; the route fallbacks and a re-entry are outside it (`queue-jobs.md` 3.4a) (#258). |
 | 1.9.10  | 2026-10-04 | Wording fix (no behavior change): a `done`/`failed` overlay absent from the snapshot is kept for the 30 s window or while the snapshot holds another row for the same chapter, not for the 30 s window alone (#258). |

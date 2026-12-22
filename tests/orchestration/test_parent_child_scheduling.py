@@ -520,3 +520,56 @@ class TestSegmentCharCountConcurrentAppendSnapshot:
             f"expected None (a child appended mid-call must not be visible "
             f"to an in-flight char-count snapshot), got {result}"
         )
+
+
+class TestFailedSegmentKeepsClosedCode:
+    """U6 guided recovery: a permanently failed segment carries the closed TTS
+    failure code (never message text) and survives the terminal map clear."""
+
+    def test_failed_entry_carries_only_a_known_code(self):
+        task = _make_chapter_task("chap-code-1", "chapter-code-1", groups_count=1, max_workers=1)
+        children, _ = task._fan_out_chapter()
+        task._children = children
+        leader_id = children[0].group["segments"][0]["id"]
+
+        task._on_child_segment_tick(
+            segment_id=leader_id, status="failed", progress=1.0, eta_seconds=None, final=True,
+            reason_code="timeout",
+        )
+        assert task._current_active_segments_map()[leader_id]["reason_code"] == "timeout"
+
+        task._on_child_segment_tick(
+            segment_id=leader_id, status="failed", progress=1.0, eta_seconds=None, final=True,
+            reason_code="Traceback: secret path /Users/x",
+        )
+        assert "reason_code" not in task._current_active_segments_map()[leader_id]
+
+    def test_failure_survives_terminal_clear_with_code_from_message(self):
+        from app.orchestration.tasks.segment_synthesis import SegmentSynthesisTask  # noqa: PLC0415
+        from app.orchestration.tasks.base import TaskResult  # noqa: PLC0415
+
+        writes: list[dict] = []
+
+        def _fake_update_job(task_id, **kwargs):
+            if "active_segments_map" in kwargs:
+                writes.append(dict(kwargs["active_segments_map"]))
+
+        task = _make_chapter_task("chap-code-2", "chapter-code-2", groups_count=1, max_workers=1)
+        with patch.object(
+            SegmentSynthesisTask, "run",
+            return_value=TaskResult(status="failed", message="Synthesis timed out. (timeout, ref abc123def456)"),
+        ), patch("app.db.state.update_job", side_effect=_fake_update_job):
+            result = task.run()
+
+        assert result.status == "failed"
+        last = writes[-1]
+        assert [e["reason_code"] for e in last.values() if e.get("phase") == "failed"] == ["timeout"]
+
+
+def test_failure_code_from_message_accepts_only_the_closed_set():
+    from app.orchestration.failure_message import failure_code_from_message  # noqa: PLC0415
+
+    assert failure_code_from_message("Engine down. (engine_unavailable, ref 0123abcd4567)") == "engine_unavailable"
+    assert failure_code_from_message("Odd. (made_up_code, ref 0123abcd4567)") is None
+    assert failure_code_from_message("The task failed unexpectedly. (ref 0123abcd4567)") is None
+    assert failure_code_from_message(None) is None

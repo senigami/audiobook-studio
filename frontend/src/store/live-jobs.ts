@@ -35,7 +35,7 @@ export interface OverlayDelta {
    * active_segment_id/active_segment_progress scalars above (INV-1).
    */
   active_segments_map?: Record<string, {
-    phase: 'preparing' | 'rendering' | 'done';
+    phase: 'preparing' | 'rendering' | 'done' | 'failed';
     progress: number;
     eta_seconds: number | null;
     reason_code?: string;
