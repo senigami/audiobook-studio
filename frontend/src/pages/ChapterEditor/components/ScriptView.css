@@ -816,20 +816,6 @@
   color: var(--action-primary);
 }
 
-.span-control-select {
-  font-size: 0.75rem !important;
-  font-weight: 700 !important;
-  height: 24px !important;
-  padding: 0 1.2rem 0 0.5rem !important;
-  margin-right: 4px !important;
-  background-color: var(--surface-alt) !important;
-  border-color: var(--border) !important;
-  border-radius: 6px !important;
-  max-width: 140px;
-  background-position: right 0.3rem center !important;
-  color: var(--text-secondary) !important;
-}
-
 .script-span.is-highlighted {
   background: color-mix(in srgb, var(--script-span-accent) 10%, transparent);
 }
@@ -880,29 +866,6 @@
 .script-span-text::selection {
   background: var(--accent-glow);
   color: var(--text-primary);
-}
-
-/* ChapterEditor responsive collapse — stack columns below 1100px */
-@media (max-width: 1100px) {
-  .chapter-editor-layout {
-    flex-direction: column !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-  }
-
-  .chapter-editor-sidebar-wrapper {
-    width: 100% !important;
-    max-height: 40vh;
-    overflow-y: auto;
-    margin-left: 0 !important;
-    flex-shrink: 0;
-  }
-
-  /* The CharacterSidebar inner div sets width:320px via inline style — override it */
-  .chapter-editor-sidebar-wrapper > div {
-    width: 100% !important;
-    margin-left: 0 !important;
-  }
 }
 
 @keyframes spin {

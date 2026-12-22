@@ -16,11 +16,11 @@ MAKE_MP3_DEFAULT = False
 MP3_QUALITY = "2"  # ffmpeg -q:a 2
 AUDIOBOOK_BITRATE = "64k"
 
-UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "uploads")))
 REPORT_DIR = Path(os.getenv("REPORT_DIR", str(BASE_DIR / "reports")))
 VOICES_DIR = Path(os.getenv("VOICES_DIR", str(BASE_DIR / "voices")))
 PROJECTS_DIR = Path(os.getenv("PROJECTS_DIR", str(BASE_DIR / "projects")))
-COVER_DIR = Path(os.getenv("COVER_DIR", str(UPLOAD_DIR / "covers")))
+# v1 stored shared covers here. Only the v1 to v2 cover migration reads it; nothing writes to it.
+LEGACY_COVER_DIR = Path(os.getenv("LEGACY_COVER_DIR", str(BASE_DIR / "uploads" / "covers")))
 TRANSIENT_DIR = Path(os.getenv("TRANSIENT_DIR", str(BASE_DIR / "transient")))
 TRASH_DIR = Path(os.getenv("TRASH_DIR", str(BASE_DIR / "trash")))
 LOG_DIR = Path(os.getenv("LOG_DIR", str(BASE_DIR / "logs")))

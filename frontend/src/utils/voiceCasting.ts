@@ -47,7 +47,7 @@ export function characterToCastingBrief(character: Pick<Character, 'name'>): {
  *
  * Matches by voice display name (VoiceMetadata.name === Speaker.name), then picks
  * that speaker's default/selectable profile — mirroring the resolution used in
- * CastPalette/CharacterSidebar. Returns null when the voice can't be resolved to
+ * CastPalette. Returns null when the voice can't be resolved to
  * a live speaker (e.g. it was deleted after the catalog snapshot was taken), or
  * when engines is an empty array — a real, reachable "not hydrated yet" / "TTS
  * server unavailable" state (see App.tsx's initial `engines={initialData?.engines

@@ -135,7 +135,7 @@ def migrate_legacy_project_covers() -> int:
 
                 shared_name = cover_image_path.removeprefix("/out/covers/")
                 try:
-                    shared_path = secure_join_flat(config.COVER_DIR, shared_name)
+                    shared_path = secure_join_flat(config.LEGACY_COVER_DIR, shared_name)
                 except ValueError:
                     continue
                 if not shared_path.is_file():

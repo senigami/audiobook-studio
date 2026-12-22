@@ -43,14 +43,13 @@ _SESSION_DB_ENV = {
     "STUDIO_DB_PATH": os.environ["STUDIO_DB_PATH"],
     "STATE_FILE": os.environ["STATE_FILE"],
 }
-os.environ["UPLOAD_DIR"] = str(SESSION_TEMP / "uploads")
 os.environ["REPORT_DIR"] = str(SESSION_TEMP / "reports")
 os.environ["VOICES_DIR"] = str(SESSION_TEMP / "voices")
-os.environ["COVER_DIR"] = str(SESSION_TEMP / "uploads/covers")
+os.environ["LEGACY_COVER_DIR"] = str(SESSION_TEMP / "legacy-covers")
 os.environ["PROJECTS_DIR"] = str(SESSION_TEMP / "projects")
 
 # Ensure all directories exist
-for d in ["uploads", "reports", "voices", "uploads/covers", "projects"]:
+for d in ["reports", "voices", "legacy-covers", "projects"]:
     (SESSION_TEMP / d).mkdir(parents=True, exist_ok=True)
 
 # 2. NOW import modules that rely on these env vars
@@ -339,7 +338,7 @@ def clean_storage():
     for storage_dir in (
         SESSION_TEMP / "voices",
         SESSION_TEMP / "projects",
-        SESSION_TEMP / "uploads",
+        SESSION_TEMP / "legacy-covers",
         SESSION_TEMP / "reports",
     ):
         try:

@@ -1,9 +1,9 @@
 # Install & Distribution
 
 ```
-spec_version: 1.4.0
+spec_version: 1.5.0
 status: active
-updated: 2026-12-09
+updated: 2026-12-21
 sources:
   - run.sh
   - run.ps1
@@ -22,6 +22,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.5.0   | 2026-12-21 | Retire the `uploads/` folder (#444): `UPLOAD_DIR` and `COVER_DIR` are gone; the v1 cover migration reads an explicit `LEGACY_COVER_DIR` |
 | 1.4.0   | 2026-12-09 | Launcher fixes: the PyTorch index is added with `--extra-index-url` beside PyPI (cpu and cuda) instead of replacing it; a failed XTTS env step warns and Studio still starts (`--setup-only` still fails); uvicorn reload is off by default (`--reload` / `AUDIOBOOK_STUDIO_RELOAD=1` / `-Reload` turn it on); torch family and transformers have upper bounds; the XTTS plugin falls back to `TTS_ENV_DIR` like the launchers |
 | 1.3.0   | 2026-07-16 | Document the GitHub install/trust flow contract: URL validation rule, two-phase preview/confirm staging, symlink rejection, and the registry-membership trust model (pinned by `tests/tts_server/test_install_flow_e2e.py`) |
 | 1.2.0   | 2026-06-16 | Fix XTTS requirements path to `tts_engines/tts_xtts/requirements.txt`; note `XTTS_ENV_DIR`/`TTS_ENV_DIR` override; correct demo restore default (`ask`) and mechanism; add `AUDIOBOOK_STUDIO_PORT` and `AUDIOBOOK_STUDIO_DEMO_ZIP` env vars |
@@ -106,7 +107,7 @@ All storage roots are resolved from env vars relative to `AUDIOBOOK_BASE_DIR` in
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `AUDIOBOOK_BASE_DIR` | Parent of `app/` | Root for all storage paths |
-| `UPLOAD_DIR` | `BASE_DIR/uploads` | User file uploads |
+| `LEGACY_COVER_DIR` | `BASE_DIR/uploads/covers` | v1 shared covers; read only by the v1 to v2 cover migration (`migrate_legacy_project_covers`). Project covers live in each project folder under `cover/` |
 | `VOICES_DIR` | `BASE_DIR/voices` | Voice profiles and samples |
 | `PROJECTS_DIR` | `BASE_DIR/projects` | User projects |
 | `TRANSIENT_DIR` | `BASE_DIR/transient` | Temporary working files |

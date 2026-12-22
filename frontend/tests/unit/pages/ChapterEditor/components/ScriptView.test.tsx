@@ -409,61 +409,13 @@ describe('ScriptView', () => {
     expect(onAssign).toHaveBeenCalledWith(['s1', 's2']);
   });
 
-  it('filters availableVoices to show only characters in reassignment dropdown', () => {
-    const mockProfiles = [
-      { name: 'V1', speaker_id: 's1' } as any,
-      { name: 'Orphan' } as any,
-    ];
-    const mockSpeakers = [{ id: 's1', name: 'Speaker 1' } as any];
-    const mockEngines = [{ engine_id: 'xtts', enabled: true, status: 'ready' } as any];
-    const mockChars = [{ id: 'char-1', name: 'Albus', speaker_profile_name: 'V1' } as any];
-
-    render(
+  it('has no per-line voice select in script view and keeps the character shading (#443)', () => {
+    const { container } = render(
       <ScriptView
         data={mockData}
-        characters={mockChars}
-        speakerProfiles={mockProfiles}
-        speakers={mockSpeakers}
-        engines={mockEngines}
-        onGenerateBatch={onGenerateBatch}
-        pendingSpanIds={new Set()}
-        onPlaySpan={onPlaySpan}
-      />
-    );
-
-    // In a real browser, we'd check the options of the select.
-    // Here we can check if buildVoiceOptions was called and filtered.
-    // Since we're using VoiceProfileSelect, we can check for labels.
-    // The dropdown should contain "Albus" but NOT "Orphan" or "Speaker 1".
-
-    // Switch to script mode to see the dropdown
-    fireEvent.click(screen.getByText('Script'));
-
-    // The select should have "Albus" as an option.
-    const options = screen.getAllByRole('option');
-    const optionLabels = options.map(o => o.textContent);
-
-    expect(optionLabels).toContain('Default');
-    expect(optionLabels).toContain('Albus');
-    expect(optionLabels).not.toContain('Orphan');
-    expect(optionLabels).not.toContain('Speaker 1');
-  });
-
-  it('keeps sentence reassignment options clickable even when the voices are disabled', () => {
-    const mockProfiles = [
-      { name: 'V1', speaker_id: 's1', engine: 'xtts' } as any,
-    ];
-    const mockSpeakers = [{ id: 's1', name: 'Speaker 1' } as any];
-    const mockEngines = [{ engine_id: 'xtts', enabled: false, status: 'needs_setup' } as any];
-    const mockChars = [{ id: 'char-1', name: 'Albus', speaker_profile_name: 'V1' } as any];
-
-    render(
-      <ScriptView
-        data={mockData}
-        characters={mockChars}
-        speakerProfiles={mockProfiles}
-        speakers={mockSpeakers}
-        engines={mockEngines}
+        characters={mockCharacters}
+        speakerProfiles={[{ name: 'Voice 1', speaker_id: 'spk-1' } as any]}
+        engines={[{ engine_id: 'xtts', enabled: true, status: 'ready' } as any]}
         onGenerateBatch={onGenerateBatch}
         pendingSpanIds={new Set()}
         onPlaySpan={onPlaySpan}
@@ -472,72 +424,10 @@ describe('ScriptView', () => {
 
     fireEvent.click(screen.getByText('Script'));
 
-    const options = screen.getAllByRole('option');
-    const albusOption = options.find(o => o.textContent === 'Albus 🚫');
-    expect(albusOption).toBeTruthy();
-    expect(albusOption).not.toHaveAttribute('disabled');
-  });
-
-  it('assigns the selected character when the sentence dropdown changes', () => {
-    const onAssignToCharacter = vi.fn();
-    const mockProfiles = [
-      { name: 'V1', speaker_id: 's1' } as any,
-    ];
-    const mockSpeakers = [{ id: 's1', name: 'Speaker 1' } as any];
-    const mockChars = [{ id: 'char-1', name: 'Albus', speaker_profile_name: 'V1' } as any];
-
-    render(
-      <ScriptView
-        data={mockData}
-        characters={mockChars}
-        speakerProfiles={mockProfiles}
-        speakers={mockSpeakers}
-        onGenerateBatch={onGenerateBatch}
-        pendingSpanIds={new Set()}
-        onPlaySpan={onPlaySpan}
-        onAssignToCharacter={onAssignToCharacter}
-      />
-    );
-
-    fireEvent.click(screen.getByText('Script'));
-    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'V1' } });
-
-    expect(onAssignToCharacter).toHaveBeenCalledWith(['s1'], 'char-1', 'V1');
-  });
-
-  it('does not trigger paint assignment when using the sentence dropdown', () => {
-    const onAssign = vi.fn();
-    const onAssignToCharacter = vi.fn();
-    const mockProfiles = [
-      { name: 'V1', speaker_id: 's1' } as any,
-    ];
-    const mockSpeakers = [{ id: 's1', name: 'Speaker 1' } as any];
-    const mockChars = [{ id: 'char-1', name: 'Albus', speaker_profile_name: 'V1' } as any];
-
-    render(
-      <ScriptView
-        data={mockData}
-        characters={mockChars}
-        speakerProfiles={mockProfiles}
-        speakers={mockSpeakers}
-        onGenerateBatch={onGenerateBatch}
-        pendingSpanIds={new Set()}
-        onPlaySpan={onPlaySpan}
-        onAssign={onAssign}
-        onAssignToCharacter={onAssignToCharacter}
-        activeCharacterId="char-1"
-      />
-    );
-
-    fireEvent.click(screen.getByText('Script'));
-
-    const select = screen.getAllByRole('combobox')[0];
-    fireEvent.mouseDown(select);
-    fireEvent.click(select);
-    fireEvent.change(select, { target: { value: 'V1' } });
-
-    expect(onAssign).not.toHaveBeenCalled();
-    expect(onAssignToCharacter).toHaveBeenCalledWith(['s1'], 'char-1', 'V1');
+    expect(screen.queryAllByRole('combobox')).toHaveLength(0);
+    const assigned = container.querySelector('[data-span-id="s1"]') as HTMLElement;
+    expect(assigned).toHaveClass('is-assigned');
+    expect(assigned.style.getPropertyValue('--script-span-accent')).toBe('#ff0000');
   });
 
   it('renders non-leader spans in a completed group as ready, rebuildable, and playable', () => {
