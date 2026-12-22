@@ -8,7 +8,7 @@ import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { CastingSuggestionsModal } from '@/components/CastingSuggestionsModal';
 import { VoiceProfileSelect } from '@/pages/ChapterEditor/components/VoiceProfileSelect';
 import { buildVoiceOptions } from '@/utils/voiceProfiles';
-import { emitToast, TOAST_VISIBLE_MS } from '@/utils/toast';
+import { emitToast, TOAST_UNDO_MS } from '@/utils/toast';
 
 interface CharactersTabProps {
   projectId: string;
@@ -170,7 +170,7 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
             console.error("Failed to delete character", e);
             emitToast('Failed to delete character.');
           }
-        }, TOAST_VISIBLE_MS);
+        }, TOAST_UNDO_MS);
 
         emitToast(`Deleted "${name}".`, {
           label: 'Undo',

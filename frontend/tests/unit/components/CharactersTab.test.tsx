@@ -81,7 +81,7 @@ const mockApi = {
 };
 
 const emitToastMock = vi.fn();
-vi.mock('@/utils/toast', () => ({ emitToast: (...args: unknown[]) => emitToastMock(...args), TOAST_VISIBLE_MS: 4000 }));
+vi.mock('@/utils/toast', () => ({ emitToast: (...args: unknown[]) => emitToastMock(...args), TOAST_UNDO_MS: 10000 }));
 
 vi.mock('@/api', () => ({ api: mockApi }));
 
@@ -268,7 +268,7 @@ describe('CharactersTab — Suggest voices action', () => {
     const [, action] = emitToastMock.mock.calls[emitToastMock.mock.calls.length - 1];
     action.onClick();
 
-    await vi.advanceTimersByTimeAsync(4000);
+    await vi.advanceTimersByTimeAsync(10000);
 
     expect(mockApi.deleteCharacter).not.toHaveBeenCalled();
     expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument();
@@ -295,7 +295,7 @@ describe('CharactersTab — Suggest voices action', () => {
     await vi.waitFor(() => screen.getByRole('dialog'));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
-    await vi.advanceTimersByTimeAsync(4000);
+    await vi.advanceTimersByTimeAsync(10000);
 
     expect(mockApi.deleteCharacter).toHaveBeenCalledWith('char-1');
     expect(emitToastMock).toHaveBeenCalledWith('Failed to delete character.');
@@ -363,7 +363,7 @@ describe('CharactersTab — per-book counts', () => {
     fireEvent.click(screen.getByTitle('Delete Character'));
     await waitFor(() => screen.getByRole('dialog'));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(11000);
 
     await waitFor(() => expect(mockApi.deleteCharacter).toHaveBeenCalledWith('char-1'));
     await waitFor(() => expect(mockApi.fetchCharacterRollup.mock.calls.length).toBeGreaterThan(callsBefore));

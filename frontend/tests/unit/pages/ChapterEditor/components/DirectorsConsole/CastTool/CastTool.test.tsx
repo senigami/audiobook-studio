@@ -65,7 +65,7 @@ vi.mock('@/pages/Book/studio/CastPalette', () => ({
 
 const toasts: Array<{ message: string; action?: { label: string; onClick: () => void } }> = [];
 vi.mock('@/utils/toast', () => ({
-  TOAST_VISIBLE_MS: 4000,
+  TOAST_UNDO_MS: 10000,
   emitToast: (message: string, action?: { label: string; onClick: () => void }) => { toasts.push({ message, action }); },
 }));
 
@@ -702,7 +702,7 @@ describe('CastTool painting', () => {
         fireEvent.click(within(sheet).getByText('Guard'));
         expect(toasts.at(-1)?.message).toBe('Guard is now in the whole book');
         expect(api.promoteCharacter).not.toHaveBeenCalled();
-        await act(async () => { vi.advanceTimersByTime(4000); });
+        await act(async () => { vi.advanceTimersByTime(10000); });
         expect(api.promoteCharacter).toHaveBeenCalledWith('guard');
 
         cleanup();

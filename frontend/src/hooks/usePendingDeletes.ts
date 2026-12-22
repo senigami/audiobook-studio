@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { emitToast, TOAST_VISIBLE_MS } from '@/utils/toast';
+import { emitToast, TOAST_UNDO_MS } from '@/utils/toast';
 
 export interface PendingDeleteOptions {
     /** Toast text shown with Undo, e.g. `Deleted Chapter 7`. */
@@ -61,7 +61,7 @@ export function usePendingDeletes() {
         setHidden(id, true, options.alsoHide);
         pendingRef.current[id] = {
             ...options,
-            timer: setTimeout(() => { void commit(id, schedule); }, TOAST_VISIBLE_MS),
+            timer: setTimeout(() => { void commit(id, schedule); }, TOAST_UNDO_MS),
         };
         emitToast(options.message, {
             label: 'Undo',

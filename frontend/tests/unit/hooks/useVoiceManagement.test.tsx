@@ -220,7 +220,7 @@ describe('useVoiceManagement', () => {
     expect(detail.action).toEqual({ label: 'Undo', onClick: expect.any(Function) });
 
     await act(async () => {
-      vi.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(10000);
       await Promise.resolve();
     });
     vi.useRealTimers();
@@ -248,7 +248,7 @@ describe('useVoiceManagement', () => {
     detail.action.onClick();
 
     await act(async () => {
-      vi.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(10000);
       await Promise.resolve();
     });
     vi.useRealTimers();

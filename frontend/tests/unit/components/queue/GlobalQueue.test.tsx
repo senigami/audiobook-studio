@@ -286,7 +286,7 @@ describe('GlobalQueue', () => {
         // Removal is now deferred behind the undo-toast window (task 011) —
         // the actual request only fires once that window elapses.
         await act(async () => {
-            vi.advanceTimersByTime(4000);
+            vi.advanceTimersByTime(10000);
             await Promise.resolve();
         });
         vi.useRealTimers();

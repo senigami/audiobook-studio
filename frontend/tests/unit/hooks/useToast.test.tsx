@@ -31,6 +31,22 @@ describe('useToast', () => {
     expect(result.current.toasts[1].action?.onClick).toBe(undo);
   });
 
+  it('an undo toast is still showing at 9 s, a plain one is gone by 4 s', () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useToast());
+    act(() => {
+      result.current.showToast('Deleted A', { label: 'Undo', onClick: vi.fn() });
+      result.current.showToast('Saved');
+    });
+    act(() => { vi.advanceTimersByTime(4000); });
+    expect(result.current.toasts.map(t => t.message)).toEqual(['Deleted A']);
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(result.current.toasts.map(t => t.message)).toEqual(['Deleted A']);
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(result.current.toasts).toEqual([]);
+    vi.useRealTimers();
+  });
+
   it('keeps at most three and each leaves on its own timer', () => {
     vi.useFakeTimers();
     const { result } = renderHook(() => useToast());

@@ -104,7 +104,7 @@ describe('useProjectActions', () => {
     );
 
     await act(async () => {
-      vi.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(10000);
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -127,7 +127,7 @@ describe('useProjectActions', () => {
     expect(result.current.hiddenChapterIds.has('chap1')).toBe(false);
 
     await act(async () => {
-      vi.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(10000);
       await Promise.resolve();
     });
 

@@ -163,7 +163,7 @@ describe('useGlobalQueue', () => {
     expect(detail.action).toEqual({ label: 'Undo', onClick: expect.any(Function) });
 
     await act(async () => {
-      vi.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(10000);
       await Promise.resolve();
     });
     vi.useRealTimers();
@@ -196,7 +196,7 @@ describe('useGlobalQueue', () => {
     expect(result.current.queue.map(q => q.id)).toEqual(['job1', 'job2']);
 
     await act(async () => {
-      vi.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(10000);
       await Promise.resolve();
     });
     vi.useRealTimers();
@@ -225,7 +225,7 @@ describe('useGlobalQueue', () => {
     vi.useFakeTimers();
     act(() => { result.current.handleRemove('job1'); });
     await act(async () => {
-      vi.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(10000);
       await Promise.resolve();
       await Promise.resolve();
     });

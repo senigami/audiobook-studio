@@ -239,7 +239,7 @@ describe('VoicesTab', () => {
             expect(toasts[0].message).toBe('Deleted voice "Aria"')
             expect(toasts[0].action.label).toBe('Undo')
 
-            await act(async () => { vi.advanceTimersByTime(4000) })
+            await act(async () => { vi.advanceTimersByTime(10000) })
             expect(deleteCalls().map((c: any[]) => c[0])).toEqual(['/api/speakers/11111111-1111-1111-1111-111111111111'])
         })
 
@@ -290,7 +290,7 @@ describe('VoicesTab', () => {
             await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0]) })
             await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^delete$/i })) })
             expect(screen.queryByText('Cora')).not.toBeInTheDocument()
-            await act(async () => { vi.advanceTimersByTime(4000) })
+            await act(async () => { vi.advanceTimersByTime(10000) })
             expect(deleteCalls().map((c: any[]) => c[0]).sort()).toEqual([
                 '/api/speaker-profiles/Cora%20-%20Loud',
                 '/api/speaker-profiles/Cora%20-%20Soft',
@@ -314,15 +314,15 @@ describe('VoicesTab', () => {
             })
             expect(await screen.findByText('Bram')).toBeInTheDocument()
             fireEvent.click(screen.getByRole('button', { name: 'Select voices' }))
-            fireEvent.click(screen.getByLabelText('Select Aria checkbox').querySelector('input')!)
-            fireEvent.click(screen.getByLabelText('Select Bram checkbox').querySelector('input')!)
+            fireEvent.click((await screen.findByLabelText('Select Aria checkbox')).querySelector('input')!)
+            fireEvent.click((await screen.findByLabelText('Select Bram checkbox')).querySelector('input')!)
             vi.useFakeTimers()
             await act(async () => { fireEvent.click(screen.getByRole('button', { name: /delete 2/i })) })
             expect(screen.queryByText('Aria')).not.toBeInTheDocument()
             expect(screen.queryByText('Bram')).not.toBeInTheDocument()
             expect(toasts.map(t => t.message)).toEqual(['Deleted 2 voices'])
             expect(deleteCalls()).toHaveLength(0)
-            await act(async () => { vi.advanceTimersByTime(4000) })
+            await act(async () => { vi.advanceTimersByTime(10000) })
             expect(deleteCalls().map((c: any[]) => c[0]).sort()).toEqual(['/api/speakers/11111111-1111-1111-1111-111111111111', '/api/speakers/22222222-2222-2222-2222-222222222222'])
         })
 
@@ -337,7 +337,7 @@ describe('VoicesTab', () => {
         it('restores the voice with a red toast when the server refuses the delete', async () => {
             deleteOk = false
             await renderAndDelete()
-            await act(async () => { vi.advanceTimersByTime(4000) })
+            await act(async () => { vi.advanceTimersByTime(10000) })
             expect(screen.getByText('Aria')).toBeInTheDocument()
             const failure = toasts.find(t => t.message === `Couldn't delete voice "Aria"`)
             expect(failure?.tone).toBe('error')

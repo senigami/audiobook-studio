@@ -209,7 +209,7 @@ describe('LexiconPanel', () => {
     expect(api.deleteLexiconEntry).not.toHaveBeenCalled();
     expect(undoToast()).toBeDefined();
 
-    await act(async () => { vi.advanceTimersByTime(4000); });
+    await act(async () => { vi.advanceTimersByTime(10000); });
     vi.useRealTimers();
     expect(api.deleteLexiconEntry).toHaveBeenCalledWith('book-1', 'e2');
   });
@@ -237,7 +237,7 @@ describe('LexiconPanel', () => {
 
     vi.useFakeTimers();
     fireEvent.click(screen.getByRole('button', { name: /Delete pronunciation for vale/i }));
-    await act(async () => { vi.advanceTimersByTime(4000); });
+    await act(async () => { vi.advanceTimersByTime(10000); });
     vi.useRealTimers();
 
     expect(await screen.findByText('vale')).toBeInTheDocument();
