@@ -37,15 +37,14 @@ os.environ.setdefault("XTTS_WARM_WORKER_DISABLED", "1")
 os.environ.setdefault("DB_PATH", str(_SESSION_TEMP / "test_audiobook_studio.db"))
 os.environ.setdefault("STUDIO_DB_PATH", str(_SESSION_TEMP / "test_studio.db"))
 os.environ.setdefault("STATE_FILE", str(_SESSION_TEMP / "test_state.json"))
-os.environ.setdefault("UPLOAD_DIR", str(_SESSION_TEMP / "uploads"))
 os.environ.setdefault("REPORT_DIR", str(_SESSION_TEMP / "reports"))
 os.environ.setdefault("VOICES_DIR", str(_SESSION_TEMP / "voices"))
-os.environ.setdefault("COVER_DIR", str(_SESSION_TEMP / "uploads/covers"))
+os.environ.setdefault("LEGACY_COVER_DIR", str(_SESSION_TEMP / "legacy-covers"))
 os.environ.setdefault("PROJECTS_DIR", str(_SESSION_TEMP / "projects"))
 
 os.environ.setdefault("PLUGINS_DIR", str(Path(__file__).resolve().parents[2]))
 
-for _d in ("uploads", "reports", "voices", "uploads/covers", "projects"):
+for _d in ("reports", "voices", "legacy-covers", "projects"):
     (_SESSION_TEMP / _d).mkdir(parents=True, exist_ok=True)
 
 

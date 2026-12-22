@@ -13,7 +13,6 @@ class StorageManager:
         base_dir: Path,
         projects_dir: Optional[Path] = None,
         voices_dir: Optional[Path] = None,
-        upload_dir: Optional[Path] = None,
         transient_dir: Optional[Path] = None,
         report_dir: Optional[Path] = None,
         trash_dir: Optional[Path] = None,
@@ -21,11 +20,9 @@ class StorageManager:
         self.base_dir = base_dir
         self.projects_dir = projects_dir or (base_dir / "projects")
         self.voices_dir = voices_dir or (base_dir / "voices")
-        self.upload_dir = upload_dir or (base_dir / "uploads")
         self.transient_dir = transient_dir or (base_dir / "transient")
         self.report_dir = report_dir or (base_dir / "reports")
         self.trash_dir = trash_dir or (base_dir / "trash")
-        self.cover_dir = self.upload_dir / "covers"
 
     def get_project_context(self, project_id: str) -> ProjectContext:
         return ProjectContext(project_id, self.projects_dir)
@@ -136,7 +133,6 @@ def get_storage_manager() -> StorageManager:
         base_dir=config.BASE_DIR,
         projects_dir=config.PROJECTS_DIR,
         voices_dir=config.VOICES_DIR,
-        upload_dir=config.UPLOAD_DIR,
         transient_dir=config.TRANSIENT_DIR,
         report_dir=config.REPORT_DIR,
         trash_dir=config.TRASH_DIR,

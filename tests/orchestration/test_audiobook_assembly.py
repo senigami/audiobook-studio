@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 from app.api.web import app
-from app.core.config import COVER_DIR, get_project_cover_dir
+from app.core.config import LEGACY_COVER_DIR, get_project_cover_dir
 from app.db import create_project, create_chapter, update_chapter
 from app.db.migration import migrate_legacy_project_covers
 from app.db.state import load_state
@@ -60,8 +60,8 @@ def test_migrate_legacy_project_cover_into_project_storage():
     cover_filename = "legacy_cover.png"
     virtual_cover_path = f"/out/covers/{cover_filename}"
 
-    COVER_DIR.mkdir(parents=True, exist_ok=True)
-    legacy_cover = COVER_DIR / cover_filename
+    LEGACY_COVER_DIR.mkdir(parents=True, exist_ok=True)
+    legacy_cover = LEGACY_COVER_DIR / cover_filename
     legacy_cover.write_text("legacy image data")
 
     pid = create_project(project_name, cover_image_path=virtual_cover_path)

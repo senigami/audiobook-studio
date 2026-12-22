@@ -145,12 +145,12 @@ def test_serves_spa_shell_with_no_store_headers(monkeypatch, tmp_path):
 
 
 def test_migrated_cover_is_served_only_at_project_url():
-    from app.core.config import COVER_DIR
+    from app.core.config import LEGACY_COVER_DIR
     from app.db import create_project, get_project
     from app.db.migration import migrate_legacy_project_covers
 
     old_url = "/out/covers/retired-cover.jpg"
-    source = COVER_DIR / "retired-cover.jpg"
+    source = LEGACY_COVER_DIR / "retired-cover.jpg"
     source.parent.mkdir(parents=True, exist_ok=True)
     source.write_bytes(b"cover image")
     try:
