@@ -5,7 +5,7 @@
  * LexiconPanel is the shared implementation used by both LexiconStage (tab)
  * and the Chapter Workspace dockable panel.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { LexiconPanel } from '@/pages/Book/components/LexiconPanel';
@@ -23,19 +23,12 @@ vi.mock('@/api', () => ({
 }));
 
 const emitToastMock = vi.fn();
-vi.mock('@/utils/toast', () => ({ emitToast: (...args: unknown[]) => emitToastMock(...args) }));
-
-// ConfirmModal: render a simple dialog so we can click Confirm/Cancel
-vi.mock('@/components/overlays/ConfirmModal', () => ({
-  ConfirmModal: ({ isOpen, title, message, onConfirm, onCancel }: any) =>
-    isOpen ? (
-      <div role="dialog" aria-label={title}>
-        <p>{message}</p>
-        <button type="button" onClick={onConfirm}>Confirm</button>
-        <button type="button" onClick={onCancel}>Cancel</button>
-      </div>
-    ) : null,
+vi.mock('@/utils/toast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/toast')>()),
+  emitToast: (...args: unknown[]) => emitToastMock(...args),
 }));
+
+const undoToast = () => emitToastMock.mock.calls.find((c) => c[1]?.label === 'Undo');
 
 // ── Fixtures ───────────────────────────────────────────────────────────────────
 
@@ -202,45 +195,52 @@ describe('LexiconPanel', () => {
 
   // ---------- delete calls deleteLexiconEntry --------------------------------
 
-  it('delete opens confirm modal and calls deleteLexiconEntry on confirm', async () => {
+  it('delete hides the entry at once with an Undo toast, and calls deleteLexiconEntry after the window', async () => {
     vi.mocked(api.fetchLexicon).mockResolvedValue(ENTRIES);
     vi.mocked(api.deleteLexiconEntry).mockResolvedValue({ status: 'ok' });
-
     render(<LexiconPanel projectId="book-1" />);
     await waitFor(() => expect(screen.getByText('vale')).toBeInTheDocument());
 
-    // Click the delete button for "vale"
+    vi.useFakeTimers();
     fireEvent.click(screen.getByRole('button', { name: /Delete pronunciation for vale/i }));
 
-    // Confirm modal should be open
-    const dialog = screen.getByRole('dialog', { name: /Remove lexicon entry/i });
-    expect(dialog).toBeInTheDocument();
-    expect(dialog).toHaveTextContent('vale');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('vale')).not.toBeInTheDocument();
+    expect(api.deleteLexiconEntry).not.toHaveBeenCalled();
+    expect(undoToast()).toBeDefined();
 
-    // Confirm the deletion
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
-
-    await waitFor(() => {
-      expect(api.deleteLexiconEntry).toHaveBeenCalledWith('book-1', 'e2');
-    });
-
-    await waitFor(() => {
-      expect(screen.queryByText('vale')).not.toBeInTheDocument();
-    });
+    await act(async () => { vi.advanceTimersByTime(10000); });
+    vi.useRealTimers();
+    expect(api.deleteLexiconEntry).toHaveBeenCalledWith('book-1', 'e2');
   });
 
-  it('cancel in confirm modal does not call deleteLexiconEntry', async () => {
+  it('Undo brings the entry back and never calls deleteLexiconEntry', async () => {
     vi.mocked(api.fetchLexicon).mockResolvedValue(ENTRIES);
-
     render(<LexiconPanel projectId="book-1" />);
     await waitFor(() => expect(screen.getByText('vale')).toBeInTheDocument());
 
+    vi.useFakeTimers();
     fireEvent.click(screen.getByRole('button', { name: /Delete pronunciation for vale/i }));
-    const dialog = screen.getByRole('dialog', { name: /Remove lexicon entry/i });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await act(async () => { undoToast()![1].onClick(); });
+    await act(async () => { vi.advanceTimersByTime(8000); });
+    vi.useRealTimers();
 
+    expect(screen.getByText('vale')).toBeInTheDocument();
     expect(api.deleteLexiconEntry).not.toHaveBeenCalled();
-    // Entry is still present
+  });
+
+  it('restores the entry with a red toast when the server refuses', async () => {
+    vi.mocked(api.fetchLexicon).mockResolvedValue(ENTRIES);
+    vi.mocked(api.deleteLexiconEntry).mockRejectedValue(new Error('refused'));
+    render(<LexiconPanel projectId="book-1" />);
+    await waitFor(() => expect(screen.getByText('vale')).toBeInTheDocument());
+
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole('button', { name: /Delete pronunciation for vale/i }));
+    await act(async () => { vi.advanceTimersByTime(10000); });
+    vi.useRealTimers();
+
     expect(await screen.findByText('vale')).toBeInTheDocument();
+    expect(emitToastMock).toHaveBeenCalledWith(`Couldn't remove "vale"`, expect.anything(), expect.objectContaining({ tone: 'error' }));
   });
 });

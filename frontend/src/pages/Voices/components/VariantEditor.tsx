@@ -363,14 +363,8 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
             label: 'Delete Variant',
             icon: Trash2,
             isDestructive: true,
-            onClick: () => {
-                requestConfirm({
-                    title: 'Delete variant?',
-                    message: `Delete variant '${profile.variant_name || 'Default'}' from '${voiceName}'? This cannot be undone.`,
-                    isDestructive: true,
-                    onConfirm: () => onDeleteVariant(profile.name)
-                });
-            },
+            // Undoable (hides now, deletes after the Undo window): no confirm.
+            onClick: () => onDeleteVariant(profile.name),
         },
     ];
 

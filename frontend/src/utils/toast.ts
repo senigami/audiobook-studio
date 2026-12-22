@@ -7,6 +7,13 @@ export const APP_TOAST_EVENT = 'studio-toast';
  */
 export const TOAST_VISIBLE_MS = 4000;
 
+/**
+ * How long a toast that offers Undo stays up (owner-approved mockup 4c). Deletes
+ * that wait out the undo window commit after this same time, so the toast and
+ * the request end together.
+ */
+export const TOAST_UNDO_MS = 10000;
+
 export interface ToastAction {
   label: string;
   onClick: () => void;

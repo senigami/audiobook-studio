@@ -133,7 +133,7 @@ describe('useProjectLibrary', () => {
     );
 
     await act(async () => {
-      vi.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(10000);
       await Promise.resolve();
     });
     vi.useRealTimers();
@@ -165,7 +165,7 @@ describe('useProjectLibrary', () => {
     expect(result.current.projects).toHaveLength(1);
 
     await act(async () => {
-      vi.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(10000);
       await Promise.resolve();
     });
     vi.useRealTimers();

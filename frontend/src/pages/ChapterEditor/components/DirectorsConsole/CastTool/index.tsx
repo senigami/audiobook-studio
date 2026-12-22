@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { api } from '@/api';
 import { AddVoiceSheet, type NewCharacterRequest, type SheetAnchor, type VoiceChoice } from '@/pages/Book/studio/AddVoiceSheet';
 import { ensureProfileForVoice } from '@/pages/Book/studio/addVoiceActions';
-import { emitToast, TOAST_VISIBLE_MS } from '@/utils/toast';
+import { emitToast, TOAST_UNDO_MS } from '@/utils/toast';
 import { nextCharacterColor } from '@/utils/characterColors';
 import { formatVoiceEngineLabel, getVoiceProfileEngine } from '@/utils/voiceProfiles';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -514,7 +514,7 @@ const CastToolBody: React.FC = () => {
     setVoiceSheet(null);
     addToChapterList(char.id);
     armCharacterById(char.id, null, char.name);
-    const timer = setTimeout(() => void commitPromotion(char.id), TOAST_VISIBLE_MS);
+    const timer = setTimeout(() => void commitPromotion(char.id), TOAST_UNDO_MS);
     pendingPromotionsRef.current.set(char.id, timer);
     emitToast(`${char.name} is now in the whole book`, {
       label: 'Undo',

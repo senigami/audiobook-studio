@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import type { Job, Settings, TtsEngine, SpeakerProfile, VoiceMetadata } from '@/types';
 import { useVoiceManagement } from '@/hooks/useVoiceManagement';
 import { VoicesModals } from '@/components/VoicesModals';
@@ -14,7 +14,7 @@ import { MetadataEditorModal } from '@/pages/Voices/components/MetadataEditorMod
 import { getDefaultEngineId, isVoiceProfileSelectable } from '@/utils/voiceProfiles';
 import { api } from '@/api';
 import { downloadBlob } from '@/utils/chapterEditorHelpers';
-import { emitToast, TOAST_VISIBLE_MS } from '@/utils/toast';
+import { emitToast } from '@/utils/toast';
 import { getSection } from '@/pages/Voices/components/metadata/taxonomy';
 
 // ---------------------------------------------------------------------------
@@ -65,6 +65,7 @@ interface VoicesTabProps {
 
 export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles, testProgress, jobs = {}, engines = [] }) => {
     const navigate = useNavigate();
+    const location = useLocation();
     const state = useVoicesTabState({ speakerProfiles, engines });
 
     // ---------------------------------------------------------------------------
@@ -80,7 +81,6 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
     // ---------------------------------------------------------------------------
     const [selectMode, setSelectMode] = useState(false);
     const [selectedVoiceIds, setSelectedVoiceIds] = useState<Set<string>>(new Set());
-    const pendingBulkDeletesRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const handleToggleSelectMode = useCallback(() => {
         setSelectMode(prev => !prev);
@@ -137,10 +137,39 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
         jobs
     );
 
+    // Voices (and variants) with a delete waiting out its undo window are hidden.
+    const visibleActiveProfiles = useMemo(
+        () => state.activeSpeakerProfiles.filter(p => !management.hiddenKeys.has(p.name)),
+        [state.activeSpeakerProfiles, management.hiddenKeys]
+    );
+    const visibleDisabledProfiles = useMemo(
+        () => state.disabledSpeakerProfiles.filter(p => !management.hiddenKeys.has(p.name)),
+        [state.disabledSpeakerProfiles, management.hiddenKeys]
+    );
+
+    // Voice Lab hands its delete over here (the page it leaves would drop the
+    // undo window), so the hide, Undo and failure toast all live on this page.
+    // Scheduled on a cleared-on-cleanup timer, not in the effect body: a
+    // StrictMode mount/unmount/remount would otherwise run usePendingDeletes'
+    // unmount cleanup, which sends the delete at once with no undo window.
+    const handedOverDelete = React.useRef(false);
+    useEffect(() => {
+        const handed = (location.state as { deleteVoice?: { id: string; name: string; profileNames: string[] } } | null)?.deleteVoice;
+        if (!handed) return;
+        const timer = setTimeout(() => {
+            if (handedOverDelete.current) return;
+            handedOverDelete.current = true;
+            management.handleDeleteVoice({ id: handed.id, name: handed.name, profiles: handed.profileNames.map(name => ({ name })) });
+            // Clear the state so a reload or Back never replays the delete.
+            navigate(location.pathname, { replace: true, state: null });
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [location.state]);
+
     const data = useVoicesData({
         speakers: management.speakers,
-        activeSpeakerProfiles: state.activeSpeakerProfiles,
-        disabledSpeakerProfiles: state.disabledSpeakerProfiles,
+        activeSpeakerProfiles: visibleActiveProfiles,
+        disabledSpeakerProfiles: visibleDisabledProfiles,
         engines,
         searchQuery: state.searchQuery,
         engineFilter: state.engineFilter,
@@ -188,43 +217,11 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
             .filter((v): v is { id: string; name: string; profiles: SpeakerProfile[] } => Boolean(v));
         if (targets.length === 0) return;
 
-        state.handleRequestConfirm({
-            title: 'Delete voices?',
-            message: `Delete ${targets.length} voice${targets.length !== 1 ? 's' : ''} and all their variants? This cannot be undone.`,
-            isDestructive: true,
-            onConfirm: () => {
-                // Deferred delete + one aggregate "Undo" toast (mirrors the
-                // single-voice pattern in useVoiceManagement.handleDelete) —
-                // the actual DELETE calls fire only once the toast's undo
-                // window elapses.
-                if (pendingBulkDeletesRef.current) clearTimeout(pendingBulkDeletesRef.current);
-                pendingBulkDeletesRef.current = setTimeout(async () => {
-                    pendingBulkDeletesRef.current = null;
-                    await Promise.all(targets.map(v => {
-                        const deleteUrl = v.id
-                            ? `/api/speakers/${v.id}`
-                            : `/api/speaker-profiles/${encodeURIComponent(v.profiles[0]?.name || '')}`;
-                        return fetch(deleteUrl, { method: 'DELETE' }).catch(err => {
-                            console.error('Failed to delete voice', v.name, err);
-                        });
-                    }));
-                    onRefresh();
-                }, TOAST_VISIBLE_MS);
-
-                emitToast(`Deleted ${targets.length} voice${targets.length !== 1 ? 's' : ''}.`, {
-                    label: 'Undo',
-                    onClick: () => {
-                        if (pendingBulkDeletesRef.current) {
-                            clearTimeout(pendingBulkDeletesRef.current);
-                            pendingBulkDeletesRef.current = null;
-                        }
-                    },
-                });
-                setSelectedVoiceIds(new Set());
-                setSelectMode(false);
-            },
-        });
-    }, [selectedVoiceIds, findSelectedVoice, state, onRefresh]);
+        // Rows hide at once; the requests wait out the undo window.
+        management.handleDeleteVoices(targets);
+        setSelectedVoiceIds(new Set());
+        setSelectMode(false);
+    }, [selectedVoiceIds, findSelectedVoice, management]);
 
     const actions = useVoicesTabActions({
         state,
@@ -299,6 +296,7 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
                     onRefresh={onRefresh}
                     handleTest={management.handleTest}
                     handleDelete={management.handleDelete}
+                    onDeleteVoice={management.handleDeleteVoice}
                     handleBuildNow={management.handleBuildNow}
                     testProgress={testProgress}
                     handleRequestConfirm={state.handleRequestConfirm}

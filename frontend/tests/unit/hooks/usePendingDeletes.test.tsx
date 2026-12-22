@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePendingDeletes } from '@/hooks/usePendingDeletes';
-import { APP_TOAST_EVENT, TOAST_VISIBLE_MS } from '@/utils/toast';
+import { APP_TOAST_EVENT, TOAST_UNDO_MS } from '@/utils/toast';
 
 describe('usePendingDeletes', () => {
   let toasts: any[];
@@ -17,6 +17,26 @@ describe('usePendingDeletes', () => {
     vi.useRealTimers();
   });
 
+  it('hides the alsoHide keys together with the row, and Undo restores them all', () => {
+    const run = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() => usePendingDeletes());
+    act(() => result.current.schedule('speaker', { message: 'Deleted', failureMessage: 'Failed', run, alsoHide: ['v1', 'v2'] }));
+    expect([...result.current.hiddenIds].sort()).toEqual(['speaker', 'v1', 'v2']);
+    act(() => { toasts[0].action.onClick(); });
+    expect(result.current.hiddenIds.size).toBe(0);
+  });
+
+  it('the delete has not been sent at 9 s, and goes out at 10 s', () => {
+    const run = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() => usePendingDeletes());
+    act(() => result.current.schedule('a', { message: 'Deleted A', failureMessage: 'Failed', run }));
+    act(() => { vi.advanceTimersByTime(9000); });
+    expect(run).not.toHaveBeenCalled();
+    expect(result.current.hiddenIds.has('a')).toBe(true);
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it('a late Undo, after the request went out, does not bring the row back', async () => {
     let finish!: () => void;
     const run = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
@@ -24,7 +44,7 @@ describe('usePendingDeletes', () => {
     act(() => result.current.schedule('a', { message: 'Deleted A', failureMessage: "Couldn't delete A", run }));
     const undo = toasts[0].action.onClick;
 
-    act(() => { vi.advanceTimersByTime(TOAST_VISIBLE_MS); });
+    act(() => { vi.advanceTimersByTime(TOAST_UNDO_MS); });
     expect(run).toHaveBeenCalledTimes(1);
 
     act(() => { undo(); });
@@ -50,7 +70,7 @@ describe('usePendingDeletes', () => {
     const { result, unmount } = renderHook(() => usePendingDeletes());
     act(() => result.current.schedule('a', { message: 'Deleted A', failureMessage: "Couldn't delete A", run }));
     unmount();
-    act(() => { vi.advanceTimersByTime(TOAST_VISIBLE_MS * 2); });
+    act(() => { vi.advanceTimersByTime(TOAST_UNDO_MS * 2); });
     expect(run).toHaveBeenCalledTimes(1);
   });
 });

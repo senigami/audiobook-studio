@@ -119,9 +119,8 @@ const baseProps = {
     onSetDefaultClick: vi.fn(),
     onRenameClick: vi.fn(),
     onExportVoice: vi.fn(),
-    requestConfirm: vi.fn(),
+    onDeleteVoice: vi.fn(),
     onEditMetadata: vi.fn(),
-    onRefresh: vi.fn(),
 };
 
 // ---------------------------------------------------------------------------
@@ -296,11 +295,13 @@ describe('VoiceCatalogCard', () => {
     // direct card action per task 006, corrected per persona findings)
     // ---------------------------------------------------------------------------
 
-    it('clicking "Delete" (menu item) fires requestConfirm', () => {
+    it('clicking "Delete" (menu item) hands the voice and its variants to the undoable delete, with no confirm', () => {
         render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} />);
         fireEvent.click(screen.getByTestId('menu-item-Delete'));
-        expect(baseProps.requestConfirm).toHaveBeenCalledWith(expect.objectContaining({
-            isDestructive: true,
+        expect(baseProps.onDeleteVoice).toHaveBeenCalledWith(expect.objectContaining({
+            id: baseProps.speaker.id,
+            name: baseProps.speaker.name,
+            profiles: [readyProfile],
         }));
     });
 

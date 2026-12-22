@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { emitToast, TOAST_VISIBLE_MS } from '@/utils/toast';
+import { emitToast, TOAST_UNDO_MS } from '@/utils/toast';
 
 export interface PendingDeleteOptions {
     /** Toast text shown with Undo, e.g. `Deleted Chapter 7`. */
@@ -8,6 +8,8 @@ export interface PendingDeleteOptions {
     run: () => Promise<unknown>;
     /** Red toast title when the server refuses, e.g. `Couldn't delete Chapter 7`. */
     failureMessage: string;
+    /** Other keys hidden together with the row (a speaker's variants). */
+    alsoHide?: readonly string[];
 }
 
 interface Entry extends PendingDeleteOptions {
@@ -25,12 +27,13 @@ export function usePendingDeletes() {
     const pendingRef = useRef<Record<string, Entry>>({});
     const mountedRef = useRef(true);
 
-    const setHidden = useCallback((id: string, hidden: boolean) => {
+    const setHidden = useCallback((id: string, hidden: boolean, also: readonly string[] = []) => {
         if (!mountedRef.current) return;
         setHiddenIds(prev => {
-            if (prev.has(id) === hidden) return prev;
+            const keys = [id, ...also];
+            if (keys.every(k => prev.has(k) === hidden)) return prev;
             const next = new Set(prev);
-            if (hidden) next.add(id); else next.delete(id);
+            keys.forEach(k => { if (hidden) next.add(k); else next.delete(k); });
             return next;
         });
     }, []);
@@ -41,10 +44,10 @@ export function usePendingDeletes() {
         delete pendingRef.current[id];
         try {
             await entry.run();
-            setHidden(id, false);
+            setHidden(id, false, entry.alsoHide);
         } catch (e) {
             console.error(entry.failureMessage, e);
-            setHidden(id, false);
+            setHidden(id, false, entry.alsoHide);
             emitToast(entry.failureMessage, {
                 label: 'Try again',
                 onClick: () => schedule(id, entry),
@@ -55,10 +58,10 @@ export function usePendingDeletes() {
     const schedule = useCallback((id: string, options: PendingDeleteOptions) => {
         const existing = pendingRef.current[id];
         if (existing) clearTimeout(existing.timer);
-        setHidden(id, true);
+        setHidden(id, true, options.alsoHide);
         pendingRef.current[id] = {
             ...options,
-            timer: setTimeout(() => { void commit(id, schedule); }, TOAST_VISIBLE_MS),
+            timer: setTimeout(() => { void commit(id, schedule); }, TOAST_UNDO_MS),
         };
         emitToast(options.message, {
             label: 'Undo',
@@ -69,7 +72,7 @@ export function usePendingDeletes() {
                 if (!pending) return;
                 clearTimeout(pending.timer);
                 delete pendingRef.current[id];
-                setHidden(id, false);
+                setHidden(id, false, pending.alsoHide);
             },
         });
     }, [commit, setHidden]);

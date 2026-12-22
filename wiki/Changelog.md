@@ -21,6 +21,7 @@ All notable changes to this project will be documented in this file.
 ### Front-end fixes
 
 - **Removing a job from the queue hides it at once:** Undo brings it back, the removal still happens if you leave the page, and a refusal shows a red message and restores the row. Deleting a book or chapter works the same way, and its book totals leave it out while you can still undo.
+- **Deleting a voice, a variant or a lexicon entry can be undone:** the row hides at once (a voice takes its variants with it, and an Unassigned group deletes all of its loose variants), Undo brings it back, and a refusal shows a red message and restores it. These no longer ask first. Deleting from Voice Lab takes you back to Voices straight away with the same Undo.
 - **Messages stack:** up to three show at once, newest on top, so a second message no longer hides an Undo or an error.
 - **Failed saves say so:** the Hugging Face token, voice sample uploads, tags and variant renames now show a red message and keep what was really saved.
 - **Clear All** closes and tells you when nothing was removed. A cancelled job shows where it stopped, not a red error.

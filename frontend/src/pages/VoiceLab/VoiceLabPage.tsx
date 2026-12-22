@@ -128,12 +128,15 @@ export const VoiceLabPage: React.FC<VoiceLabPageProps> = ({
     // pre-task-001 VoiceLabPage's inert `buildingProfiles={{}}` /
     // `onBuildNow={async () => false}` / `requestConfirm={() => undefined}`
     // stubs (confirmed a live bug -- see task 004's completion report).
-    const { buildingProfiles, handleBuildNow } = useVoiceManagement(
+    const { buildingProfiles, handleBuildNow, handleDelete: handleDeleteVariant, hiddenKeys } = useVoiceManagement(
         onRefresh,
         profiles,
         requestConfirm,
         jobs
     );
+
+    // Variants with a delete waiting out its undo window are hidden.
+    const visibleProfiles = useMemo(() => profiles.filter(p => !hiddenKeys.has(p.name)), [profiles, hiddenKeys]);
 
     // Unknown id → redirect
     useEffect(() => {
@@ -152,19 +155,15 @@ export const VoiceLabPage: React.FC<VoiceLabPageProps> = ({
         window.open(url, '_blank');
     };
 
-    // Delete — navigate back on success
+    // Delete — the Voices page owns the undo window (this page is left at once),
+    // so hand the delete over with the navigation.
     const handleDelete = useCallback(() => {
-        if (!profiles[0]) return;
-        const deleteUrl = id
-            ? `/api/speakers/${id}`
-            : `/api/speaker-profiles/${encodeURIComponent(profiles[0]?.name || '')}`;
-        fetch(deleteUrl, { method: 'DELETE' }).then(resp => {
-            if (resp.ok) {
-                onRefresh();
-                navigate('/voices', { replace: true });
-            }
+        if (!profiles[0] || !id) return;
+        navigate('/voices', {
+            replace: true,
+            state: { deleteVoice: { id, name: metadata?.name ?? id, profileNames: profiles.map(p => p.name) } },
         });
-    }, [id, profiles, onRefresh, navigate]);
+    }, [id, profiles, metadata, navigate]);
 
     // Set default — mirrors hooks/useVoiceManagement.ts's handleSetDefault
     // (POST /api/settings/default-speaker), inlined here (self-contained,
@@ -240,18 +239,11 @@ export const VoiceLabPage: React.FC<VoiceLabPageProps> = ({
                 iconUrl={iconUrl}
                 pills={pills}
                 isMobile={isMobile}
-                profiles={profiles}
+                profiles={visibleProfiles}
                 onSetDefault={handleSetDefault}
                 onExport={handleExport}
                 onPublish={() => setPublishModalOpen(true)}
-                onDelete={() => {
-                    requestConfirm({
-                        title: 'Delete voice',
-                        message: `Delete voice '${metadata?.name ?? id}' and all ${profiles.length} variant${profiles.length !== 1 ? 's' : ''}? This cannot be undone.`,
-                        isDestructive: true,
-                        onConfirm: handleDelete,
-                    });
-                }}
+                onDelete={handleDelete}
             />
 
             {/* Voice-level fields (description, languages, class/gender/age,
@@ -295,12 +287,13 @@ export const VoiceLabPage: React.FC<VoiceLabPageProps> = ({
                 panel's test-text seeding (F1.4). */}
             <VariantsTab
                 speakerName={metadata?.name ?? ''}
-                profiles={profiles}
+                profiles={visibleProfiles}
                 engines={engines}
                 buildingProfiles={buildingProfiles}
                 testProgress={testProgress}
                 onRefresh={onRefresh}
                 onBuildNow={handleBuildNow}
+                onDeleteVariant={handleDeleteVariant}
                 requestConfirm={requestConfirm}
                 attributes={metadata?.attributes}
             />

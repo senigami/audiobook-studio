@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { TOAST_ERROR_ACTION_MS, TOAST_VISIBLE_MS, type ToastAction, type ToastOptions } from '@/utils/toast';
+import { TOAST_ERROR_ACTION_MS, TOAST_UNDO_MS, TOAST_VISIBLE_MS, type ToastAction, type ToastOptions } from '@/utils/toast';
 
 export interface ToastState {
   id: number;
@@ -36,7 +36,7 @@ export const useToast = () => {
 
   const showToast = useCallback((message: string, action?: ToastAction, options?: ToastOptions) => {
     const id = nextIdRef.current++;
-    const ms = options?.tone === 'error' && action ? TOAST_ERROR_ACTION_MS : TOAST_VISIBLE_MS;
+    const ms = options?.tone === 'error' && action ? TOAST_ERROR_ACTION_MS : action ? TOAST_UNDO_MS : TOAST_VISIBLE_MS;
     timersRef.current.set(id, setTimeout(() => {
       timersRef.current.delete(id);
       setToasts(prev => prev.filter(t => t.id !== id));

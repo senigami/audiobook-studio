@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Plus, X } from 'lucide-react';
 import { api } from '@/api';
-import { ConfirmModal } from '@/components/overlays/ConfirmModal';
+import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 import { emitToast } from '@/utils/toast';
 import type { LexiconEntry } from '@/types';
 
@@ -232,11 +232,12 @@ export interface LexiconPanelProps {
 }
 
 export function LexiconPanel({ projectId }: LexiconPanelProps) {
-  const [entries, setEntries] = useState<LexiconEntry[]>([]);
+  const [allEntries, setEntries] = useState<LexiconEntry[]>([]);
+  const { hiddenIds, schedule: scheduleDelete } = usePendingDeletes();
+  const entries = allEntries.filter((e) => !hiddenIds.has(e.id));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<LexiconEntry | null>(null);
 
   const loadEntries = async () => {
     setLoading(true);
@@ -266,11 +267,18 @@ export function LexiconPanel({ projectId }: LexiconPanelProps) {
     setEntries((prev) => prev.map((e) => (e.id === entryId ? updated : e)));
   };
 
-  const handleDeleteConfirmed = async () => {
-    if (!deleteTarget) return;
-    await api.deleteLexiconEntry(projectId, deleteTarget.id);
-    setEntries((prev) => prev.filter((e) => e.id !== deleteTarget.id));
-    setDeleteTarget(null);
+  // The row hides now; the request waits out the undo window.
+  const handleDelete = (id: string) => {
+    const entry = allEntries.find((e) => e.id === id);
+    if (!entry) return;
+    scheduleDelete(id, {
+      message: `Removed "${entry.word}" from the lexicon`,
+      failureMessage: `Couldn't remove "${entry.word}"`,
+      run: async () => {
+        await api.deleteLexiconEntry(projectId, id);
+        setEntries((prev) => prev.filter((e) => e.id !== id));
+      },
+    });
   };
 
   return (
@@ -357,26 +365,11 @@ export function LexiconPanel({ projectId }: LexiconPanelProps) {
               key={entry.id}
               entry={entry}
               onEdit={handleEdit}
-              onDelete={(id) => setDeleteTarget(entries.find((e) => e.id === id) ?? null)}
+              onDelete={handleDelete}
             />
           ))}
         </div>
       )}
-
-      {/* Delete confirmation */}
-      <ConfirmModal
-        isOpen={deleteTarget !== null}
-        title="Remove lexicon entry"
-        message={
-          deleteTarget
-            ? `Remove the respelling for "${deleteTarget.word}" → "${deleteTarget.replacement}"? This cannot be undone.`
-            : ''
-        }
-        confirmText="Remove"
-        isDestructive
-        onConfirm={() => void handleDeleteConfirmed()}
-        onCancel={() => setDeleteTarget(null)}
-      />
     </section>
   );
 }
