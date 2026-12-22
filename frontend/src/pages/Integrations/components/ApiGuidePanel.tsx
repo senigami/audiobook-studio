@@ -22,8 +22,8 @@ export const ApiGuidePanel: React.FC = () => {
         <div style={{ padding: '1.25rem', borderRadius: '14px', background: 'var(--surface-glass-half)', border: '1px solid var(--border)', marginTop: '1.5rem' }}>
           <h3 style={{ margin: '0 0 0.75rem 0', fontSize: '0.95rem', fontWeight: 800, color: 'var(--action-primary)' }}>External TTS Gateway</h3>
           <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-            All external integrations should go through <code>/api/v1/tts/*</code>. It is disabled by default, guarded by an
-            optional API key, and rate limited. Studio's other <code>/api/*</code> routes power the built-in web UI only —
+            All external integrations should go through <code>/api/v1/tts/*</code>. It is off until you turn it on above,
+            always requires an API key, and is rate limited. Studio's other <code>/api/*</code> routes power the built-in web UI only —
             they are unauthenticated and not a supported external integration surface.
           </p>
         </div>
@@ -34,8 +34,7 @@ export const ApiGuidePanel: React.FC = () => {
         <div>
           <h4 style={{ margin: '0 0 0.35rem 0', fontSize: '0.9rem', fontWeight: 900 }}>Security Note</h4>
           <p style={{ margin: 0, fontSize: '0.82rem', lineHeight: 1.6 }}>
-            The gateway is disabled by default. When enabled, it accepts a Bearer API key configured in Settings; leaving
-            the key blank keeps it open for local-only use. A basic in-memory rate limiter (30 requests/minute per client
+            The gateway is off by default. Turning it on makes an API key for you (shown above); every request must send it as a Bearer token. A basic in-memory rate limiter (30 requests/minute per client
             IP by default) protects it from accidental flooding, but this is <strong>not a substitute for an edge rate
             limiter or reverse proxy</strong> if Studio is ever exposed beyond localhost.
           </p>

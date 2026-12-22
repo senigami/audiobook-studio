@@ -1,4 +1,5 @@
 import hmac
+import secrets
 import time
 import threading
 from typing import Callable, Dict, List
@@ -12,8 +13,9 @@ security = HTTPBearer(auto_error=False)
 def verify_api_key(credentials: HTTPAuthorizationCredentials = Security(security)):
     """Dependency to verify the Bearer token against Studio settings.
 
-    If tts_api_key is empty in settings, authentication is skipped (open).
     If tts_api_enabled is False, all requests are rejected with 403.
+    There is no open mode: an enabled API with no key configured is also refused (403),
+    so a key is always required.
     """
     from app.db.state import get_settings  # noqa: PLC0415
 
@@ -26,16 +28,24 @@ def verify_api_key(credentials: HTTPAuthorizationCredentials = Security(security
 
     expected_key = settings.get("tts_api_key")
     if not expected_key:
-        # No key configured -> open access (default for local-only use).
-        return None
+        raise HTTPException(
+            status_code=HTTP_403_FORBIDDEN, detail="External TTS API has no key configured."
+        )
 
-    if not credentials or not hmac.compare_digest(credentials.credentials, expected_key):
+    if not credentials or not hmac.compare_digest(
+        credentials.credentials.encode(), expected_key.encode()
+    ):
         raise HTTPException(
             status_code=HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing API key.",
             headers={"WWW-Authenticate": "Bearer"},
         )
     return credentials.credentials
+
+
+def generate_tts_api_key() -> str:
+    """A new random external-API key."""
+    return secrets.token_urlsafe(32)
 
 
 class SimpleRateLimiter:

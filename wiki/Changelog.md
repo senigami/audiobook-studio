@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Changed] - 2026-12-21
 
+### Integrations
+
+- **Turn on the outside API from the Integrations page:** the external TTS API is off until you switch it on, and switching it on makes an access key for you (masked, with Show, Copy and Regenerate). An install that already had a key keeps it and stays on.
+
 ### Plugins and the TTS Server
 
 - **The Engines page explains when this computer is a poor fit for XTTS:** an Intel Mac or a PC with no NVIDIA graphics card now shows a short note at the top, and says cloud engines like ElevenLabs still work.

@@ -102,8 +102,11 @@ def _normalize_settings(
         normalized.pop("default_speaker_profile", None)
 
     # External TTS API settings
-    normalized["tts_api_enabled"] = bool(normalized.get("tts_api_enabled", defaults["tts_api_enabled"]))
     normalized["tts_api_key"] = str(normalized.get("tts_api_key") or "").strip()
+    if settings and "tts_api_enabled" not in settings and normalized["tts_api_key"]:
+        # An install that set a key before the switch existed keeps it and stays reachable (#270).
+        normalized["tts_api_enabled"] = True
+    normalized["tts_api_enabled"] = bool(normalized.get("tts_api_enabled", defaults["tts_api_enabled"]))
     normalized["tts_api_rate_limit"] = int(normalized.get("tts_api_rate_limit", defaults["tts_api_rate_limit"]))
     normalized["lan_binding_enabled"] = bool(normalized.get("lan_binding_enabled", defaults["lan_binding_enabled"]))
     allowed_hosts = normalized.get("allowed_hosts")
