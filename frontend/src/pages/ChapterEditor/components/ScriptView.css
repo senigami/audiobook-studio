@@ -507,7 +507,7 @@
 }
 
 .script-span-text-muted {
-  color: #999;
+  color: var(--text-muted); /* #999 read 2.8:1 on the light reading surface */
   opacity: 1;
 }
 

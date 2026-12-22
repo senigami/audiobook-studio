@@ -109,7 +109,9 @@ const setupChapterWorkspacePage = async (page: Page) => {
     }],
   }));
 
-  await page.route(`**/api/chapters/${chapterId}`, route => fulfillJson(route, {
+  // Predicate, not a glob: the app fetches `/api/chapters/:id?project_id=...`, and a
+  // glob without the query never matches, which left the editor scanning an empty shell.
+  await page.route(url => url.pathname === `/api/chapters/${chapterId}`, route => fulfillJson(route, {
     id: chapterId,
     project_id: projectId,
     title: 'Axe Test Chapter',
@@ -143,7 +145,7 @@ const setupChapterWorkspacePage = async (page: Page) => {
     audio_groups: [],
   }));
 
-  await page.route(`**/api/projects/${projectId}/characters`, route => fulfillJson(route, []));
+  await page.route(new RegExp(`/api/projects/${projectId}/characters(\\?.*)?$`), route => fulfillJson(route, []));
   await page.route(`**/api/projects/${projectId}/chapters/${chapterId}/render_groups`, route => fulfillJson(route, []));
   await page.route(`**/api/projects/${projectId}/audiobooks`, route => fulfillJson(route, []));
   await page.route(`**/api/projects/${projectId}`, route => fulfillJson(route, {
@@ -185,6 +187,17 @@ const SCAN_TARGETS: ScanTarget[] = [
       const { chapterId } = await setupChapterWorkspacePage(page);
       await page.goto(`/chapter/${chapterId}`);
       await page.locator('[data-testid="directors-console"]').waitFor({ state: 'visible', timeout: 15000 });
+      // Scan the loaded chapter, not the empty editor shell.
+      await expect(page.getByLabel('Chapter manuscript text')).toHaveValue(/This is some text for s1/, { timeout: 15000 });
+    },
+  },
+  {
+    name: 'chapter workspace Cast mode (script view)',
+    goto: async (page) => {
+      const { chapterId } = await setupChapterWorkspacePage(page);
+      await page.goto(`/chapter/${chapterId}`);
+      await page.getByRole('tab', { name: /Cast/ }).click();
+      await page.locator('[data-testid="script-span-s1"]').waitFor({ state: 'visible', timeout: 15000 });
     },
   },
 ];

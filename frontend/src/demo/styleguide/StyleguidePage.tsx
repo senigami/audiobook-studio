@@ -2010,7 +2010,7 @@ const StyleguideSidebar: React.FC<{ active: string }> = ({ active }) => {
         </div>
         <div
           style={{
-            fontSize: 'var(--type-micro, 0.65rem)',
+            fontSize: 'var(--type-micro, 0.6875rem)',
             textTransform: 'uppercase',
             letterSpacing: '0.08em',
             color: 'var(--text-muted)',
@@ -2026,7 +2026,7 @@ const StyleguideSidebar: React.FC<{ active: string }> = ({ active }) => {
           <div
             style={{
               padding: '0.9rem 1.25rem 0.25rem',
-              fontSize: 'var(--type-micro, 0.65rem)',
+              fontSize: 'var(--type-micro, 0.6875rem)',
               textTransform: 'uppercase',
               letterSpacing: '0.08em',
               color: 'var(--text-muted)',

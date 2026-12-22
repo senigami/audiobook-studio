@@ -89,7 +89,8 @@ const setupChapterWorkspacePage = async (page: Page) => {
     }],
   }));
 
-  await page.route(`**/api/chapters/${chapterId}`, route => fulfillJson(route, {
+  // Predicate, not a glob: the app adds `?project_id=` to this request.
+  await page.route(url => url.pathname === `/api/chapters/${chapterId}`, route => fulfillJson(route, {
     id: chapterId,
     project_id: projectId,
     title: 'Mobile Gate Chapter',
@@ -123,7 +124,7 @@ const setupChapterWorkspacePage = async (page: Page) => {
     audio_groups: [],
   }));
 
-  await page.route(`**/api/projects/${projectId}/characters`, route => fulfillJson(route, []));
+  await page.route(new RegExp(`/api/projects/${projectId}/characters(\\?.*)?$`), route => fulfillJson(route, []));
   await page.route(`**/api/projects/${projectId}/chapters/${chapterId}/render_groups`, route => fulfillJson(route, []));
   await page.route(`**/api/projects/${projectId}/audiobooks`, route => fulfillJson(route, []));
   await page.route(`**/api/projects/${projectId}`, route => fulfillJson(route, {
@@ -206,6 +207,8 @@ const SCAN_TARGETS: ScanTarget[] = [
       const { chapterId } = await setupChapterWorkspacePage(page);
       await page.goto(`/chapter/${chapterId}`);
       await page.locator('[data-testid="directors-console"]').waitFor({ state: 'visible', timeout: 15000 });
+      // Scan the loaded script, not the empty shell.
+      await page.getByText('Paragraph 1 segment 1.').first().waitFor({ state: 'visible', timeout: 15000 });
     },
   },
   {

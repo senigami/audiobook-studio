@@ -98,6 +98,7 @@ const ActivityPage: React.FC<ActivityPageProps> = ({
             loading={loading}
             onRefresh={onRefresh}
             compact={false}
+            pageHeading={false}
             historyFilter={historyFilter}
             historyFilterControls={historyFilterControls}
             engineCaps={engineCaps}

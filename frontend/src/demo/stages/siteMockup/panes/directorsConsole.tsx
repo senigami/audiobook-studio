@@ -1157,7 +1157,7 @@ export const DirectorsConsolePane: React.FC = () => {
             </span>
           )}
           {variationLabel && (
-            <span style={{ fontSize: 10.5, fontWeight: 400, fontStyle: 'italic', color: 'var(--text-muted)', whiteSpace: 'nowrap', lineHeight: 1.5 }}>
+            <span style={{ fontSize: 11, fontWeight: 400, fontStyle: 'italic', color: 'var(--text-muted)', whiteSpace: 'nowrap', lineHeight: 1.5 }}>
               {variationLabel}
             </span>
           )}
@@ -1830,7 +1830,7 @@ export const DirectorsConsolePane: React.FC = () => {
                           backgroundImage: v.img ? `url("${v.img}")` : undefined,
                           backgroundSize: 'cover', backgroundPosition: 'center',
                         }} />
-                        <span style={{ fontSize: 9.5, fontWeight: 600, color: active ? 'var(--action-primary)' : 'var(--text-muted)', fontFamily: 'var(--font-sans, system-ui)' }}>{b.label}</span>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: active ? 'var(--action-primary)' : 'var(--text-muted)', fontFamily: 'var(--font-sans, system-ui)' }}>{b.label}</span>
                       </button>
                     );
                   })}
