@@ -1,12 +1,13 @@
 import React from 'react';
 import { Download, Trash2, Image as ImageIcon, CheckCircle, Book } from 'lucide-react';
 import { InlineEdit } from '@/components/forms/InlineEdit';
+import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 import type { Audiobook } from '@/types';
 
 interface AssemblyPanelProps {
   availableAudiobooks: Audiobook[];
   onStartAssembly: () => void;
-  onDeleteAudiobook: (filename: string) => void;
+  onDeleteAudiobook: (filename: string) => Promise<boolean>;
   onUpdateMetadata: (filename: string, description: string) => Promise<boolean>;
   formatLength: (seconds: number) => string;
   formatFileSize: (bytes?: number) => string;
@@ -22,11 +23,24 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
   formatFileSize,
   formatRelativeTime
 }) => {
+  // Assemblies waiting out their undo window are hidden from the list.
+  const { hiddenIds: hiddenAudiobooks, schedule: scheduleDelete } = usePendingDeletes();
+  const handleDelete = (filename: string) => {
+    scheduleDelete(filename, {
+      message: `Deleted ${filename}`,
+      failureMessage: `Couldn't delete ${filename}`,
+      run: async () => {
+        if (!(await onDeleteAudiobook(filename))) throw new Error('Audiobook delete failed');
+      },
+    });
+  };
   const [localAudiobooks, setLocalAudiobooks] = React.useState(availableAudiobooks);
 
   React.useEffect(() => {
     setLocalAudiobooks(availableAudiobooks);
   }, [availableAudiobooks]);
+
+  const visibleAudiobooks = localAudiobooks.filter(a => !hiddenAudiobooks.has(a.filename));
 
   const handleUpdateDescription = async (filename: string, newValue: string) => {
     const success = await onUpdateMetadata(filename, newValue);
@@ -43,7 +57,7 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
         </button>
       </div>
 
-      {availableAudiobooks.length > 0 ? (
+      {visibleAudiobooks.length > 0 ? (
         <div style={{ background: 'var(--surface)', borderRadius: '12px', border: '1px solid var(--border)', overflow: 'hidden', boxShadow: 'var(--shadow-sm)' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead>
@@ -55,8 +69,8 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
               </tr>
             </thead>
             <tbody>
-              {localAudiobooks.map((a, i) => (
-                <tr key={i} className="hover-bg-subtle" style={{ borderBottom: i === availableAudiobooks.length - 1 ? 'none' : '1px solid var(--border)', transition: 'background 0.2s' }}>
+              {visibleAudiobooks.map((a, i) => (
+                <tr key={a.filename} className="hover-bg-subtle" style={{ borderBottom: i === visibleAudiobooks.length - 1 ? 'none' : '1px solid var(--border)', transition: 'background 0.2s' }}>
                   <td style={{ padding: '1rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                         <div style={{
@@ -127,7 +141,7 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
                             <Download size={18} />
                         </button>
                         <button
-                            onClick={() => onDeleteAudiobook(a.filename)}
+                            onClick={() => handleDelete(a.filename)}
                             className="btn-ghost"
                             style={{ padding: '0.5rem', color: 'var(--text-error)' }}
                             title="Delete"

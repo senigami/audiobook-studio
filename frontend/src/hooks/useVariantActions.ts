@@ -1,17 +1,23 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import type { SpeakerProfile } from '@/types';
 import { usePlayerBus, loadAndPlay, play, pause } from '@/store/playerBus';
+import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 
 export function useVariantActions(
     profile: SpeakerProfile, 
-    onRefresh: () => void,
+    onRefresh: () => void | Promise<unknown>,
     onTest: (name: string) => void,
-    requestConfirm: (config: { title: string; message: string; onConfirm: () => void; isDestructive?: boolean; isAlert?: boolean }) => void
+    _requestConfirm?: (config: { title: string; message: string; onConfirm: () => void; isDestructive?: boolean; isAlert?: boolean }) => void
 ) {
     const [localSpeed, setLocalSpeed] = useState<number | null>(null);
     const [cacheBuster, setCacheBuster] = useState(Date.now());
 
     const speedTimeoutRef = useRef<any>(null);
+    // Samples waiting out their undo window; the sample list hides them.
+    const { hiddenIds: hiddenSampleKeys, schedule: scheduleDelete } = usePendingDeletes();
+    const hiddenSamples = new Set<string>(
+        [...hiddenSampleKeys].filter(k => k.startsWith(`${profile.name}/`)).map(k => k.slice(profile.name.length + 1))
+    );
 
     const playerBus = usePlayerBus();
     const previewUrl = profile.preview_url ? `${profile.preview_url}?t=${cacheBuster}` : '';
@@ -137,24 +143,22 @@ export function useVariantActions(
     }, [profile.name, onRefresh]);
 
     const handleDeleteSample = useCallback((sampleName: string) => {
-        requestConfirm({
-            title: 'Remove Sample',
-            message: `Are you sure you want to remove "${sampleName}"? A voice rebuild will be required to apply this change.`,
-            isDestructive: true,
-            onConfirm: async () => {
-                try {
-                    const resp = await fetch(`/api/speaker-profiles/${encodeURIComponent(profile.name)}/samples/${encodeURIComponent(sampleName)}`, {
-                        method: 'DELETE'
-                    });
-                    if (resp.ok) {
-                        onRefresh();
-                    }
-                } catch (err) {
-                    console.error('Failed to remove sample', err);
-                }
-            }
+        // A hidden sample must not keep playing.
+        if (playingSample === sampleName) pause();
+        // The sample hides now; the request waits for the undo window.
+        scheduleDelete(`${profile.name}/${sampleName}`, {
+            message: `Removed ${sampleName}`,
+            failureMessage: `Couldn't remove ${sampleName}`,
+            run: async () => {
+                const resp = await fetch(`/api/speaker-profiles/${encodeURIComponent(profile.name)}/samples/${encodeURIComponent(sampleName)}`, {
+                    method: 'DELETE'
+                });
+                if (!resp.ok) throw new Error(`Sample delete failed (${resp.status})`);
+                // Stay hidden until the refreshed list no longer has it.
+                await onRefresh();
+            },
         });
-    }, [profile.name, onRefresh, requestConfirm]);
+    }, [profile.name, onRefresh, scheduleDelete, playingSample]);
 
     const uploadFiles = useCallback(async (files: FileList | File[]) => {
         const formData = new FormData();
@@ -186,6 +190,7 @@ export function useVariantActions(
         handlePlaySample,
         handleSpeedChange,
         handleDeleteSample,
+        hiddenSamples,
         uploadFiles
     };
 }

@@ -196,24 +196,77 @@ describe('useVariantActions', () => {
     vi.useRealTimers();
   });
 
-  it('handles sample deletion with confirmation', async () => {
-    const { result } = renderHook(() => useVariantActions(mockProfile, onRefresh, onTest, requestConfirm));
+  it('sample delete hides the sample at once and waits for the undo window before the request', async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useVariantActions(mockProfile, onRefresh, onTest));
+    act(() => { result.current.handleDeleteSample('sample1.wav'); });
 
-    act(() => {
-      result.current.handleDeleteSample('sample1.wav');
-    });
-
-    expect(requestConfirm).toHaveBeenCalled();
-    const onConfirm = requestConfirm.mock.calls[0][0].onConfirm;
-
-    await act(async () => {
-      await onConfirm();
-    });
-
-    expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/samples/sample1.wav'), {
-      method: 'DELETE',
-    });
+    expect(requestConfirm).not.toHaveBeenCalled();
+    expect(result.current.hiddenSamples.has('sample1.wav')).toBe(true);
+    await act(async () => { await vi.advanceTimersByTimeAsync(9000); });
+    expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('/samples/sample1.wav'), expect.anything());
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/samples/sample1.wav'), { method: 'DELETE' });
     expect(onRefresh).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('Undo on a sample delete shows the sample again and never sends the request', async () => {
+    vi.useFakeTimers();
+    const toasts: any[] = [];
+    const onToast = (e: Event) => toasts.push((e as CustomEvent).detail);
+    window.addEventListener('studio-toast', onToast);
+    const { result } = renderHook(() => useVariantActions(mockProfile, onRefresh, onTest));
+    act(() => { result.current.handleDeleteSample('sample1.wav'); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(9000); });
+    expect(result.current.hiddenSamples.has('sample1.wav')).toBe(true);
+    act(() => { toasts[0].action.onClick(); });
+    expect(result.current.hiddenSamples.size).toBe(0);
+    await act(async () => { await vi.advanceTimersByTimeAsync(20000); });
+    expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('/samples/sample1.wav'), expect.anything());
+    window.removeEventListener('studio-toast', onToast);
+    vi.useRealTimers();
+  });
+
+  it('deleting the sample that is playing stops it', () => {
+    const { result, rerender } = renderHook(() => useVariantActions(mockProfile, onRefresh, onTest));
+    act(() => { result.current.handlePlaySample('sample1.wav'); });
+    rerender();
+    expect(result.current.playingSample).toBe('sample1.wav');
+    vi.mocked(pause).mockClear();
+    act(() => { result.current.handleDeleteSample('sample1.wav'); });
+    expect(pause).toHaveBeenCalled();
+  });
+
+  it('a deleted sample stays hidden until the refreshed list has landed', async () => {
+    vi.useFakeTimers();
+    let finishRefresh!: () => void;
+    const slowRefresh = vi.fn(() => new Promise<void>((resolve) => { finishRefresh = resolve; }));
+    const { result } = renderHook(() => useVariantActions(mockProfile, slowRefresh, onTest));
+    act(() => { result.current.handleDeleteSample('sample1.wav'); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+    expect(slowRefresh).toHaveBeenCalled();
+    expect(result.current.hiddenSamples.has('sample1.wav')).toBe(true);
+    await act(async () => { finishRefresh(); await Promise.resolve(); });
+    expect(result.current.hiddenSamples.has('sample1.wav')).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('a refused sample delete shows the sample again with a red Try again toast', async () => {
+    vi.useFakeTimers();
+    const toasts: any[] = [];
+    const onToast = (e: Event) => toasts.push((e as CustomEvent).detail);
+    window.addEventListener('studio-toast', onToast);
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 });
+    const { result } = renderHook(() => useVariantActions(mockProfile, onRefresh, onTest));
+    act(() => { result.current.handleDeleteSample('sample1.wav'); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+    expect(result.current.hiddenSamples.has('sample1.wav')).toBe(false);
+    const failure = toasts.find((t) => t.message === "Couldn't remove sample1.wav");
+    expect(failure?.tone).toBe('error');
+    expect(failure?.action?.label).toBe('Try again');
+    window.removeEventListener('studio-toast', onToast);
+    vi.useRealTimers();
   });
 
   it('handles file uploads', async () => {

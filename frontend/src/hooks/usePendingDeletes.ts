@@ -14,6 +14,8 @@ export interface PendingDeleteOptions {
 
 interface Entry extends PendingDeleteOptions {
     timer: ReturnType<typeof setTimeout>;
+    /** The request has gone out (and has not failed): Undo can no longer stop it. */
+    sent: boolean;
 }
 
 /**
@@ -42,10 +44,12 @@ export function usePendingDeletes() {
         const entry = pendingRef.current[id];
         if (!entry) return;
         delete pendingRef.current[id];
+        entry.sent = true;
         try {
             await entry.run();
             setHidden(id, false, entry.alsoHide);
         } catch (e) {
+            entry.sent = false;
             console.error(entry.failureMessage, e);
             setHidden(id, false, entry.alsoHide);
             emitToast(entry.failureMessage, {
@@ -59,20 +63,27 @@ export function usePendingDeletes() {
         const existing = pendingRef.current[id];
         if (existing) clearTimeout(existing.timer);
         setHidden(id, true, options.alsoHide);
-        pendingRef.current[id] = {
+        const entry: Entry = {
             ...options,
+            sent: false,
             timer: setTimeout(() => { void commit(id, schedule); }, TOAST_UNDO_MS),
         };
+        pendingRef.current[id] = entry;
         emitToast(options.message, {
             label: 'Undo',
             onClick: () => {
-                const pending = pendingRef.current[id];
-                // Too late: the request already went out. Keep the row hidden
-                // rather than show something that is being deleted.
-                if (!pending) return;
-                clearTimeout(pending.timer);
+                if (pendingRef.current[id] !== entry) {
+                    // Too late: the request already went out (leaving the page
+                    // sends it at once while this toast is still up). Keep the
+                    // row hidden, but never let Undo look like it worked.
+                    if (entry.sent) {
+                        emitToast('Too late to undo', undefined, { tone: 'error', detail: 'The delete had already gone through.' });
+                    }
+                    return;
+                }
+                clearTimeout(entry.timer);
                 delete pendingRef.current[id];
-                setHidden(id, false, pending.alsoHide);
+                setHidden(id, false, entry.alsoHide);
             },
         });
     }, [commit, setHidden]);
@@ -84,7 +95,9 @@ export function usePendingDeletes() {
             // Leaving the page must not drop a delete the user already made.
             Object.values(pendingRef.current).forEach(entry => {
                 clearTimeout(entry.timer);
+                entry.sent = true;
                 void entry.run().catch(e => {
+                    entry.sent = false;
                     // The page is gone but the toast host is not: still say so.
                     console.error(entry.failureMessage, e);
                     emitToast(entry.failureMessage, undefined, { tone: 'error', detail: 'It was not deleted.' });
