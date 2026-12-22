@@ -17,7 +17,10 @@ def isolated_db():
     import app.db.core as db_core
     importlib.reload(db_core)
     db_core.init_db()
+    from app.db.state import update_settings
+    update_settings({"tts_api_enabled": False, "tts_api_key": "", "lan_binding_enabled": False})
     yield
+    update_settings({"tts_api_enabled": False, "tts_api_key": "", "lan_binding_enabled": False})
     if os.path.exists(DB_PATH):
         os.unlink(DB_PATH)
 
