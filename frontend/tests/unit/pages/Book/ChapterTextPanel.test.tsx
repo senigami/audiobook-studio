@@ -155,7 +155,7 @@ describe('ChapterTextPanel', () => {
       expect(api.previewSourceTextResync).toHaveBeenCalled();
     });
     const dialog = await screen.findByRole('dialog', { name: 'Apply these changes?' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply and render' }));
 
     await waitFor(() => {
       expect(onDirtyChange).toHaveBeenLastCalledWith(false);

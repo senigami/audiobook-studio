@@ -182,3 +182,47 @@ def test_preview_matches_the_real_sync_on_a_multi_sentence_render_block():
     assert preview["lost_assignments_count"] == really_lost
     assert preview["affected_character_names"] == []
     assert preview["is_destructive"] is False
+
+
+def test_preview_lists_the_lost_lines_with_text_and_old_character():
+    """#424: the preview names which lines lose their voice, not just a count."""
+    pid = create_project("PP-lost")
+    cid = create_chapter(pid, "CP-lost", text_content="Keep me. Edit me. Also keep.")
+    sync_chapter_segments(cid, "Keep me. Edit me. Also keep.")
+    segs = get_chapter_segments(cid)
+    villain = create_character(pid, "Villain")
+    update_segment(segs[1]["id"], character_id=villain)
+
+    preview = get_resync_preview(cid, "Keep me. Rewritten entirely. Also keep.")
+
+    assert preview["lost_assignments"] == [
+        {"segment_id": segs[1]["id"], "text": segs[1]["text_content"].strip(), "character_name": "Villain"}
+    ]
+    assert preview["lost_assignments_count"] == len(preview["lost_assignments"])
+
+
+def test_preview_lists_only_changed_lines_and_counts_unchanged_ones():
+    """#424: unchanged lines keep their audio, so only edited or new text is listed."""
+    pid = create_project("PP-changed")
+    cid = create_chapter(pid, "CP-changed", text_content="One. Two. Three.")
+    sync_chapter_segments(cid, "One. Two. Three.")
+
+    preview = get_resync_preview(cid, "One. Two edited. Three.")
+
+    texts = [line["text"].strip() for line in preview["changed_lines"]]
+    assert texts == ["Two edited."]
+    assert preview["changed_lines"][0]["kind"] == "new"
+    assert preview["changed_lines_count"] == 1
+    assert preview["unchanged_lines_count"] == 2
+
+
+def test_preview_with_no_edit_lists_nothing_to_render():
+    pid = create_project("PP-same")
+    cid = create_chapter(pid, "CP-same", text_content="One. Two.")
+    sync_chapter_segments(cid, "One. Two.")
+
+    preview = get_resync_preview(cid, "One. Two.")
+
+    assert preview["changed_lines"] == []
+    assert preview["lost_assignments"] == []
+    assert preview["unchanged_lines_count"] == 2

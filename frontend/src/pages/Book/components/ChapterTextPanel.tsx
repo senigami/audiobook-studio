@@ -137,8 +137,8 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
     await chapterText.requestResyncPreview();
   };
 
-  const handleConfirmResync = async () => {
-    const saved = await chapterText.confirmResync();
+  const handleConfirmResync = async (render: boolean) => {
+    const saved = await chapterText.confirmResync(render);
     if (saved) {
       setPreviewOpen(false);
       setUnlocked(false);
@@ -261,7 +261,8 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
       <ResyncPreviewModal
         isOpen={previewOpen}
         data={chapterText.previewData}
-        onConfirm={() => void handleConfirmResync()}
+        onConfirm={() => void handleConfirmResync(true)}
+        onApply={() => void handleConfirmResync(false)}
         onCancel={() => setPreviewOpen(false)}
         loading={chapterText.previewLoading || chapterText.resyncing}
       />
