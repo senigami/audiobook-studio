@@ -45,8 +45,20 @@ export function getVariantDisplayName(profile?: Pick<SpeakerProfile, 'name' | 'v
 
 export function isDefaultVoiceProfile(profile?: Pick<SpeakerProfile, 'name' | 'variant_name' | 'is_default'> | null): boolean {
     if (!profile) return false;
-    const profileName = typeof profile.name === 'string' ? profile.name : '';
-    return profile.is_default || profile.variant_name === 'Default' || !profileName.includes(' - ');
+    return Boolean(profile.is_default) || profile.variant_name === 'Default';
+}
+
+/**
+ * The voice a book speaks with when its own is unset: the book's stored voice,
+ * then the app-wide default speaker profile, else nothing (never a guess from
+ * the profile list). Every screen that shows or uses the book default goes
+ * through this one rule.
+ */
+export function resolveBookDefaultVoice(
+    projectVoice?: string | null,
+    globalDefault?: string | null,
+): string {
+    return (projectVoice || '').trim() || (globalDefault || '').trim() || '';
 }
 
 export function getDefaultVoiceProfileName(profiles: SpeakerProfile[], engines?: TtsEngine[]): string | null {

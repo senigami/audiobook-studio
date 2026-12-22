@@ -65,6 +65,7 @@ describe('CastingStage', () => {
       },
       bookId: 'book-1',
       effectiveProjectVoice: 'Narrator',
+      selectedVoice: '',
       engines,
       mergedVoices: profiles.map((profile) => ({
         id: profile.name,
@@ -94,5 +95,21 @@ describe('CastingStage', () => {
     fireEvent.click(within(narratorRow).getByRole('combobox'));
     fireEvent.click(screen.getByRole('option', { name: /Alternate/ }));
     expect(handleProjectVoiceChange).toHaveBeenCalledWith('Alternate');
+  });
+
+  it('shows the Default Speaker row as selected when the book has no stored voice of its own', () => {
+    render(<CastingStage />);
+    const narratorRow = screen.getByLabelText('Narrator default voice');
+    expect(within(narratorRow).getByRole('combobox')).toHaveTextContent('Default Speaker (Narrator)');
+  });
+
+  it('shows the stored voice when the book has one', () => {
+    vi.mocked(useBookDataContext).mockReturnValue({
+      ...vi.mocked(useBookDataContext)(),
+      selectedVoice: 'Alternate',
+    } as any);
+    render(<CastingStage />);
+    const narratorRow = screen.getByLabelText('Narrator default voice');
+    expect(within(narratorRow).getByRole('combobox')).toHaveTextContent('Alternate');
   });
 });

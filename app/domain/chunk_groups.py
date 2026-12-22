@@ -86,6 +86,79 @@ def audiobook_rendering(segment: dict) -> tuple[RenderingDecision, PerformanceDa
     return resolve_rendering(canonical, AUDIOBOOK_RENDER_MODE, RenderingDefaults()), performance
 
 
+# A line with nothing to say (only punctuation, "…", a bullet) is never sent to
+# an engine: it renders as a silent pause of the length XTTS gives a paragraph
+# break (PARAGRAPH_PAUSE_MS in tts_xtts/plugin/core/xtts_inference.py).
+SILENT_PAUSE_MS = 650
+_SILENT_FALLBACK_FORMAT = (1, 2, 24000)  # channels, sample width bytes, rate: what XTTS writes
+
+
+def has_speakable_text(text: str | None) -> bool:
+    """Whether text holds anything an engine can say: a letter or a digit in any script.
+
+    Decides "send to the engine" versus "write silence" for a render group.
+    """
+    return any(ch.isalnum() for ch in (text or ""))
+
+
+def group_has_speakable_text(group: dict) -> bool:
+    return has_speakable_text(" ".join(group.get("text_parts") or []))
+
+
+def _sibling_wav_format(segments_dir: Path, own: Path) -> tuple[int, int, int]:
+    """Channels, sample width and rate of an already rendered segment, so the
+    silence concatenates with it (the stitcher copies streams, never resamples)."""
+    import wave  # noqa: PLC0415
+
+    for candidate in sorted(segments_dir.glob("*.wav")):
+        if candidate == own:
+            continue
+        try:
+            with wave.open(str(candidate), "rb") as wav:
+                if wav.getnframes() > 0:
+                    return wav.getnchannels(), wav.getsampwidth(), wav.getframerate()
+        except (OSError, EOFError, wave.Error):
+            continue
+    return _SILENT_FALLBACK_FORMAT
+
+
+def write_silent_wav(path: Path, duration_ms: int = SILENT_PAUSE_MS) -> Path:
+    import wave  # noqa: PLC0415
+
+    channels, width, rate = _sibling_wav_format(path.parent, path)
+    frames = int(rate * duration_ms / 1000)
+    tmp = path.with_name(path.name + ".part")
+    with wave.open(str(tmp), "wb") as wav:
+        wav.setnchannels(channels)
+        wav.setsampwidth(width)
+        wav.setframerate(rate)
+        wav.writeframes(b"\x00" * frames * channels * width)
+    tmp.replace(path)
+    return path
+
+
+def render_silent_group(group: dict, chapter_dir: Path) -> Path:
+    """Render a group with nothing to say as silence, through the normal artifact path.
+
+    Writes ``segments/<leader id>.wav`` and marks every member row done with
+    that file, so ``group_needs_render`` validates it like any engine output
+    and the stitch includes it in manuscript order. No engine is called.
+    """
+    from ..db import update_segments_bulk  # noqa: PLC0415 -- domain must not import db at module load
+    import time  # noqa: PLC0415
+
+    out = group_wav_path(chapter_dir, group)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    write_silent_wav(out)
+    update_segments_bulk(
+        [seg["id"] for seg in group["segments"]],
+        audio_status="done",
+        audio_file_path=out.name,
+        audio_generated_at=time.time(),
+    )
+    return out
+
+
 def resolves_spoken(segment: dict) -> bool:
     """Whether the audiobook speaks this row at all, by its annotation alone.
 
