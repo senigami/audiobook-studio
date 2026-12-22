@@ -14,7 +14,9 @@ def _ticking_clock():
 
 
 class _TickingEvent(threading.Event):
-    """threading.Event whose timed wait() runs a fixed number of instant ticks, then reports stop.
+    """threading.Event whose timed wait() runs a fixed number of instant ticks, then behaves
+    like a real Event: it returns as soon as set() is called. So a heartbeat whose stop event
+    is never set keeps running and the thread-stopped assertion catches it.
 
     Untimed waits (used by Thread.start) stay real.
     """
@@ -29,7 +31,7 @@ class _TickingEvent(threading.Event):
         if timeout is None:
             return super().wait()
         if self._remaining <= 0:
-            return True
+            return super().wait(timeout)
         self._remaining -= 1
         return False
 

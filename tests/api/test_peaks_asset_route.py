@@ -289,19 +289,31 @@ def test_peaks_route_concurrent_requests_compute_at_most_once(clean_db, client, 
     monkeypatch.setattr(audio_ops_module, "compute_peaks_sidecar", fake_compute)
 
     lock = chapters_assets_module._get_peaks_lock(str(wav_resolved))
+    real_get_lock = chapters_assets_module._get_peaks_lock
     reached_lock = threading.Event()
+    contended = {"blocked": None}
 
     class _SignalingLock:
-        """Delegates to the real per-path lock and signals the moment a request contends on it."""
+        """Wraps the lock the route really asks for, and records whether the request had to
+        queue on it. A lock keyed on anything but this WAV path is free, so it never blocks."""
+
+        def __init__(self, key):
+            self._lock = real_get_lock(key)
 
         def __enter__(self):
-            reached_lock.set()
-            return lock.__enter__()
+            if self._lock.acquire(blocking=False):
+                contended["blocked"] = False
+                reached_lock.set()
+            else:
+                contended["blocked"] = True
+                reached_lock.set()
+                self._lock.acquire()
+            return self
 
         def __exit__(self, *exc):
-            return lock.__exit__(*exc)
+            self._lock.release()
 
-    monkeypatch.setattr(chapters_assets_module, "_get_peaks_lock", lambda key: _SignalingLock())
+    monkeypatch.setattr(chapters_assets_module, "_get_peaks_lock", _SignalingLock)
 
     lock.acquire()
     result_holder = {}
@@ -314,8 +326,9 @@ def test_peaks_route_concurrent_requests_compute_at_most_once(clean_db, client, 
 
         t = threading.Thread(target=worker)
         t.start()
-        # The request has reached the lock; it cannot finish while the lock is held.
+        # The request reached the per-path lock and had to queue behind the one held here.
         assert reached_lock.wait(timeout=5)
+        assert contended["blocked"] is True
 
         assert t.is_alive()
         assert call_count["n"] == 0
