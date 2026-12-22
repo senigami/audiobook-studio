@@ -14,6 +14,7 @@ import { ChapterWorkspaceHeader } from '@/pages/Book/components/ChapterWorkspace
 import { LexiconPanel } from '@/pages/Book/components/LexiconPanel';
 import { DirectorsConsole } from '@/pages/ChapterEditor/components/DirectorsConsole';
 import { pickRelevantJob } from '@/utils/jobSelection';
+import { latestFailedRender } from '@/pages/ChapterEditor/components/DirectorsConsole/failureRecovery';
 import {
   BOOK_STAGE_LABELS,
   BOOK_STAGES,
@@ -153,16 +154,15 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
 
   // The newest render for this chapter, only when it ended in failure: a later
   // successful or running render supersedes it.
-  const failedJob = useMemo(() => {
-    const latest = pickRelevantJob(
+  const failedJob = useMemo(
+    () => latestFailedRender(
       Object.values(jobs).filter((job) =>
         job.project_id === bookId &&
         (job.chapter_id === chapterId || job.chapter_file?.includes(chapterId)),
       ),
-      true,
-    );
-    return latest?.status === 'failed' ? latest : undefined;
-  }, [bookId, chapterId, jobs]);
+    ),
+    [bookId, chapterId, jobs],
+  );
 
   const chapterAudioUrl = chapter?.audio_file_path
     ? `/api/projects/${bookId}/chapters/${chapterId}/assets/audio?filename=${encodeURIComponent(chapter.audio_file_path)}`

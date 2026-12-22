@@ -5,6 +5,9 @@
  * nothing here knows an engine id.
  */
 
+import type { Job } from '@/types';
+import { ACTIVE_STATUSES } from '@/utils/jobStatus';
+
 export type RecoveryStep = 'retry' | 'engine-settings' | 'switch-voice';
 
 export interface FailureExplanation {
@@ -39,4 +42,17 @@ export function dominantCode(codes: Array<string | null | undefined>): string | 
     if (count > bestCount) { best = code; bestCount = count; }
   });
   return best;
+}
+
+/**
+ * The chapter's newest render, only when it ended in failure and nothing for
+ * the chapter is still queued or running. Newest by time, not by status rank:
+ * `pickRelevantJob` ranks `done` above `failed`, so an older success would
+ * hide a newer failure.
+ */
+export function latestFailedRender(candidates: Job[]): Job | undefined {
+  if (candidates.some((job) => ACTIVE_STATUSES.has(job.status))) return undefined;
+  const when = (job: Job) => job.created_at ?? job.started_at ?? job.finished_at ?? 0;
+  const latest = candidates.reduce<Job | undefined>((best, job) => (!best || when(job) > when(best) ? job : best), undefined);
+  return latest?.status === 'failed' ? latest : undefined;
 }

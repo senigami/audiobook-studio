@@ -218,7 +218,11 @@ is not dropped (generalizes the W-MIX-LA single-segment load attribution).
 `'failed'` (1.9.6, W-PAR 008) is written only for a genuinely, permanently
 failed segment (retry-once policy exhausted) — never for a first-attempt
 failure still eligible for its one permitted retry, which still pops the
-entry as before.
+entry as before. A `'failed'` entry's `reason_code` (1.9.13) is only ever one
+of `timeout`, `engine_unavailable`, `invalid_request`, `synthesis_failed`, and
+`'failed'` entries are the only ones the terminal write keeps: every other
+entry is gone once the render ends, so a non-empty map on a terminal job means
+failed lines, never work in flight.
 
 ### `chapters.progress` / `chapter_progress`
 

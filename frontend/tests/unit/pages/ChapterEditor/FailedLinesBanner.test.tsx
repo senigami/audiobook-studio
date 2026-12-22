@@ -12,7 +12,7 @@ vi.mock('@/api', () => ({
 
 import { api } from '@/api';
 import { FailedLinesBanner } from '@/pages/ChapterEditor/components/DirectorsConsole/FailedLinesBanner';
-import { explainFailure, dominantCode } from '@/pages/ChapterEditor/components/DirectorsConsole/failureRecovery';
+import { explainFailure, dominantCode, latestFailedRender } from '@/pages/ChapterEditor/components/DirectorsConsole/failureRecovery';
 
 function spans(n: number) {
   return Array.from({ length: n }, (_, i) => ({
@@ -79,5 +79,21 @@ describe('failureRecovery', () => {
       expect(explainFailure(code).reason).not.toMatch(/render did not finish/);
     }
     expect(dominantCode(['timeout', 'invalid_request', 'invalid_request', 'nope'])).toBe('invalid_request');
+  });
+});
+
+describe('latestFailedRender', () => {
+  const job = (id: string, status: string, created_at: number) => ({ id, status, created_at } as any);
+
+  it('shows a newer failure even when an older render succeeded', () => {
+    expect(latestFailedRender([job('old', 'done', 100), job('new', 'failed', 200)])?.id).toBe('new');
+  });
+
+  it('hides an older failure once a newer render succeeded', () => {
+    expect(latestFailedRender([job('old', 'failed', 100), job('new', 'done', 200)])).toBeUndefined();
+  });
+
+  it('hides the failure while any render for the chapter is still active', () => {
+    expect(latestFailedRender([job('f', 'failed', 200), job('q', 'queued', 100)])).toBeUndefined();
   });
 });

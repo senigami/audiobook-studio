@@ -565,6 +565,34 @@ class TestFailedSegmentKeepsClosedCode:
         last = writes[-1]
         assert [e["reason_code"] for e in last.values() if e.get("phase") == "failed"] == ["timeout"]
 
+    def test_terminal_write_drops_finished_entries_and_keeps_only_failures(self):
+        from app.orchestration.tasks.segment_synthesis import SegmentSynthesisTask  # noqa: PLC0415
+        from app.orchestration.tasks.base import TaskResult  # noqa: PLC0415
+
+        writes: list[dict] = []
+
+        def _fake_update_job(task_id, **kwargs):
+            if "active_segments_map" in kwargs:
+                writes.append(dict(kwargs["active_segments_map"]))
+
+        def _run(child_self):
+            if child_self.group["segments"][0]["id"].endswith("seg-0"):
+                return TaskResult(status="completed", message="ok")
+            return TaskResult(status="failed", message="Engine down. (engine_unavailable, ref 0123abcd4567)")
+
+        task = _make_chapter_task("chap-code-3", "chapter-code-3", groups_count=2, max_workers=1)
+        with patch.object(SegmentSynthesisTask, "run", autospec=True, side_effect=_run), \
+                patch("app.db.state.update_job", side_effect=_fake_update_job):
+            result = task.run()
+
+        assert result.status == "failed"
+        # Mid-render the finished child showed as "done"; the terminal write
+        # must drop it and keep only the permanent failure.
+        assert any(e.get("phase") == "done" for w in writes for e in w.values())
+        assert set(writes[-1]) == {"chap-code-3-seg-1"}
+        assert writes[-1]["chap-code-3-seg-1"]["phase"] == "failed"
+        assert writes[-1]["chap-code-3-seg-1"]["reason_code"] == "engine_unavailable"
+
 
 def test_failure_code_from_message_accepts_only_the_closed_set():
     from app.orchestration.failure_message import failure_code_from_message  # noqa: PLC0415
