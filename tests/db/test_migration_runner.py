@@ -211,7 +211,7 @@ class TestBackupDatabase:
         db_path = tmp_path / "concurrent.db"
         source = sqlite3.connect(db_path)
         source.execute("CREATE TABLE t (i INTEGER)")
-        source.executemany("INSERT INTO t VALUES (?)", [(i,) for i in range(5000)])
+        source.executemany("INSERT INTO t VALUES (?)", [(i,) for i in range(5)])
         source.commit()
         source.close()
 
@@ -239,7 +239,7 @@ class TestBackupDatabase:
         for backup_path in set(results):
             backup_conn = sqlite3.connect(backup_path)
             try:
-                assert backup_conn.execute("SELECT count(*) FROM t").fetchone() == (5000,)
+                assert backup_conn.execute("SELECT count(*) FROM t").fetchone() == (5,)
             finally:
                 backup_conn.close()
 

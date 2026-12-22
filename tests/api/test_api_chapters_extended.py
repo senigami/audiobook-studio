@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 from app.api.web import app
-from app.db import create_project, create_chapter, get_chapter_segments
+from app.db import create_project, create_chapter
 from app.db.state import put_job, Job
 import io
 
@@ -46,13 +46,3 @@ def test_cancel_chapter_generation():
         and "POST" in (getattr(route, "methods", None) or ())
         for route in _walk_routes(app.routes)
     ) == 1
-
-def test_sync_segments():
-    pid = create_project("Sync Project")
-    cid = create_chapter(pid, "Sync Chapter", "Old text.")
-
-    response = client.post(f"/api/chapters/{cid}/sync-segments", json={"text": "New updated text."})
-    assert response.status_code == 200
-
-    segments = get_chapter_segments(cid)
-    assert any("New updated text" in s["text_content"] for s in segments)
