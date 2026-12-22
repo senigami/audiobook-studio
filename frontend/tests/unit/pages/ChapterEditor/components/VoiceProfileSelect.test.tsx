@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { VoiceProfileSelect } from '@/pages/ChapterEditor/components/VoiceProfileSelect';
 
@@ -16,6 +16,8 @@ describe('VoiceProfileSelect', () => {
         ]}
       />,
     );
+
+    fireEvent.click(screen.getByRole('combobox'));
 
     expect(screen.getByRole('option', { name: 'Cloud A' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Cloud B' })).toBeInTheDocument();

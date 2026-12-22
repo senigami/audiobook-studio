@@ -154,6 +154,8 @@ test('chapter segment rendering highlights correctly', async ({ page }) => {
     });
   });
 
+  // Chapters open in Write by default; these spans live in the Cast view.
+  await page.addInitScript(id => window.localStorage.setItem(`studio.chapter.${id}.lastTab`, 'cast'), chapterId);
   await page.goto(`/chapter/${chapterId}`);
 
   // Wait for the span to be present in the DOM
@@ -372,6 +374,8 @@ test('W-PAR concurrent fan-out: active_segments_map highlights multiple non-adja
     });
   });
 
+  // Chapters open in Write by default; these spans live in the Cast view.
+  await page.addInitScript(id => window.localStorage.setItem(`studio.chapter.${id}.lastTab`, 'cast'), chapterId);
   await page.goto(`/chapter/${chapterId}`);
 
   const s1 = page.locator('[data-testid="script-span-s1"]');

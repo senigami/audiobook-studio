@@ -22,6 +22,8 @@ const chapter = {
 describe('chapter rename through the workspace', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Chapters open in Write by default; this test only needs the shell, so open on Cast.
+    localStorage.setItem('studio.chapter.c1.lastTab', 'cast');
     vi.mocked(api.fetchProject).mockResolvedValue({ id: 'b1', name: 'Book', author: null, series: null, speaker_profile_name: null } as never);
     vi.mocked(api.fetchChapters).mockResolvedValue([chapter] as never);
     vi.mocked(api.fetchCharacters).mockResolvedValue([]);

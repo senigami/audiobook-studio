@@ -582,3 +582,20 @@ export interface LexiconEntry {
   replacement: string;
   created_at?: number;
 }
+
+export interface CharacterRollupCounts {
+  line_count: number;
+  word_count: number;
+  overridden_line_count: number;
+}
+
+export interface CharacterRollupRow extends CharacterRollupCounts {
+  character_id: string;
+  /** Where this character's voice comes from. */
+  voice_source: 'character' | 'chapter' | 'book' | 'default' | 'mixed';
+}
+
+export interface CharacterRollup {
+  characters: CharacterRollupRow[];
+  narrator: CharacterRollupCounts;
+}

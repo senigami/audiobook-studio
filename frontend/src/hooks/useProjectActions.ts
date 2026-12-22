@@ -15,16 +15,17 @@ export function useProjectActions(
   // Chapters waiting out their undo window; callers hide them from lists.
   const { hiddenIds: hiddenChapterIds, schedule: scheduleDelete } = usePendingDeletes();
 
-  const handleCreateChapter = async (title: string, text: string, file: File | null, sortOrder: number) => {
+  const handleCreateChapter = async (title: string, text: string, file: File | null, sortOrder: number, onCreated?: (chapter: Chapter) => void) => {
     setSubmitting(true);
     try {
-      await api.createChapter(projectId, {
+      const created = await api.createChapter(projectId, {
         title,
         text_content: text,
         sort_order: sortOrder,
         file: file || undefined
       });
       await onDataRefresh();
+      if (created?.chapter) onCreated?.(created.chapter);
       return true;
     } catch (e) {
       console.error("Failed to create chapter", e);

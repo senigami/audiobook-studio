@@ -40,4 +40,18 @@ describe('AddChapterModal', () => {
 
     expect(onSubmit).toHaveBeenCalledWith('New Chapter', 'Some text', null);
   });
+
+  it('Start blank creates an empty chapter with the trimmed title', () => {
+    const onStartBlank = vi.fn();
+    const onSubmit = vi.fn();
+    render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={onSubmit} onStartBlank={onStartBlank} submitting={false} />);
+
+    const blank = screen.getByRole('button', { name: 'Start blank' });
+    expect(blank).toBeDisabled();
+    fireEvent.change(screen.getByPlaceholderText('e.g. Chapter 1'), { target: { value: '  Prologue ' } });
+    fireEvent.click(blank);
+
+    expect(onStartBlank).toHaveBeenCalledWith('Prologue');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
 });

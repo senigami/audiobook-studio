@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import type { Character, Speaker, SpeakerProfile, TtsEngine, VoiceMetadata } from '@/types';
+import type { Character, CharacterRollup, Speaker, SpeakerProfile, TtsEngine, VoiceMetadata } from '@/types';
+import { CharacterRollupSummary } from '@/components/CharacterRollupSummary';
 import { api } from '@/api';
 import { Plus, Trash2, User as UserIcon, Sparkles } from 'lucide-react';
 import { ColorSwatchPicker } from '@/components/forms/ColorSwatchPicker';
@@ -15,12 +16,13 @@ interface CharactersTabProps {
   speakerProfiles: SpeakerProfile[];
   engines?: TtsEngine[];
   /** Optional non-deletable row rendered as the first entry of the list (e.g. the Narrator default). */
-  pinnedRow?: React.ReactNode;
+  pinnedRow?: React.ReactNode | ((rollup: CharacterRollup | null) => React.ReactNode);
 }
 
 export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speakers, speakerProfiles, engines = [], pinnedRow }) => {
   const [characters, setCharacters] = useState<Character[]>([]);
   const [loading, setLoading] = useState(true);
+  const [rollup, setRollup] = useState<CharacterRollup | null>(null);
 
   // New character form
   const [newName, setNewName] = useState('');
@@ -49,6 +51,8 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
     try {
       const chars = await api.fetchCharacters(projectId);
       setCharacters(chars);
+      // Counts are decoration: a failed rollup must not hide the cast list.
+      api.fetchCharacterRollup(projectId).then(setRollup).catch(() => setRollup(null));
     } catch (e) {
       console.error(e);
     } finally {
@@ -94,6 +98,7 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
       // Optimistic update
       setCharacters(prev => prev.map(c => c.id === id ? { ...c, speaker_profile_name: newProfile || null } : c));
       await api.updateCharacter(id, undefined, newProfile || "");
+      api.fetchCharacterRollup(projectId).then(setRollup).catch(() => setRollup(null));
     } catch (e) {
       console.error("Failed to update character voice", e);
       emitToast('Failed to update character voice.');
@@ -160,6 +165,7 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
           try {
             await api.deleteCharacter(id);
             setCharacters(prev => prev.filter(c => c.id !== id));
+            api.fetchCharacterRollup(projectId).then(setRollup).catch(() => setRollup(null));
           } catch (e) {
             console.error("Failed to delete character", e);
             emitToast('Failed to delete character.');
@@ -242,7 +248,7 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
         <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '2rem' }}>Loading characters...</div>
       ) : (
         <div style={{ display: 'grid', gap: '0.8rem' }}>
-          {pinnedRow}
+          {typeof pinnedRow === 'function' ? pinnedRow(rollup) : pinnedRow}
           {characters.length === 0 && (
             <div style={{ textAlign: 'center', padding: '2rem', background: 'var(--surface)', borderRadius: '12px', border: '1px solid var(--border)', borderStyle: 'dashed' }}>
               <UserIcon size={28} color="var(--text-muted)" style={{ margin: '0 auto 0.75rem', opacity: 0.5 }} />
@@ -291,6 +297,10 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
                       aria-label={`Character name: ${char.name}`}
                       style={{ background: 'transparent', border: 'none', padding: 0, fontWeight: 600, fontSize: '1rem', color: 'var(--text-primary)', boxShadow: 'none', width: '100%' }}
                   />
+                  {(() => {
+                    const row = rollup?.characters.find((r) => r.character_id === char.id);
+                    return <CharacterRollupSummary counts={row} voiceSource={row?.voice_source} />;
+                  })()}
               </div>
 
               <div style={{ flex: 2 }} className="select-wrapper">

@@ -1,6 +1,7 @@
 import { AlertTriangle, Lock, Mic } from 'lucide-react';
 import { CharactersTab } from '@/components/CharactersTab';
 import { VoiceProfileSelect } from '@/pages/ChapterEditor/components/VoiceProfileSelect';
+import { CharacterRollupSummary } from '@/components/CharacterRollupSummary';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 
 export function CastingStage() {
@@ -33,7 +34,7 @@ export function CastingStage() {
         speakers={speakers}
         speakerProfiles={speakerProfiles}
         engines={engines}
-        pinnedRow={
+        pinnedRow={(rollup) => (
           <div
             className="casting-stage__narrator-row"
             aria-label="Narrator default voice"
@@ -45,6 +46,7 @@ export function CastingStage() {
             <div style={{ flex: 3 }}>
               <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--text-primary)' }}>Narrator (default)</div>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>fallback for any unassigned line</div>
+              <CharacterRollupSummary counts={rollup?.narrator} />
             </div>
             <div style={{ flex: 2 }} className="select-wrapper">
               <VoiceProfileSelect
@@ -59,7 +61,7 @@ export function CastingStage() {
               <Lock size={16} />
             </div>
           </div>
-        }
+        )}
       />
     </section>
   );

@@ -162,6 +162,12 @@ export const api = {
     const data = await parseApiResponse(res);
     return data.characters || [];
   },
+  /** Per-book line and word counts for every character, computed by the backend. */
+  fetchCharacterRollup: async (projectId: string): Promise<import('@/types').CharacterRollup> => {
+    const res = await fetch(`/api/projects/${projectId}/characters/rollup`);
+    const data = await parseApiResponse(res);
+    return { characters: data.characters || [], narrator: data.narrator };
+  },
   createCharacter: async (projectId: string, name: string, speaker_profile_name?: string, default_emotion?: string, color?: string, chapterId?: string | null): Promise<{status: string, character_id: string}> => {
     const formData = new FormData();
     formData.append('name', name);

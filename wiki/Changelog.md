@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Changed] - 2026-12-21
 
+### Chapter editor and casting
+
+- **Autosave waits for you to stop typing:** the chapter text saved on every key press after the first; it now saves once, 1.5 seconds after you pause, and when you leave the chapter.
+- **New chapters can start blank:** Add Chapter has a Start blank button that opens the empty chapter in Write.
+- **Chapters reopen on the mode you left them in:** Write is the default, and each chapter remembers its own last mode.
+- **One voice picker everywhere:** the plain voice dropdowns on the Cast screen, the Narrator row and the temp character box are now a searchable list with this book's cast first and a play button on each voice.
+- **Cast shows line and word counts:** every character, and the Narrator, shows how many lines and words it speaks across the book, and where its voice comes from.
+- **Hear a voice in the Stage view:** each speaker in the Stage view has a play button for that voice's sample.
+
 ### Front-end fixes
 
 - **Removing a job from the queue hides it at once:** Undo brings it back, the removal still happens if you leave the page, and a refusal shows a red message and restores the row. Deleting a book or chapter works the same way, and its book totals leave it out while you can still undo.

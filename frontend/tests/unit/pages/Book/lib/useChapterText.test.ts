@@ -102,6 +102,97 @@ describe('useChapterText — flush on unmount', () => {
     expect(api.updateChapter).toHaveBeenCalledTimes(1);
   });
 
+  it('saves once after a burst of keystrokes, not once per keystroke', async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useChapterText(draftChapter));
+    await act(async () => {});
+
+    for (const value of ['U', 'Up', 'Upd', 'Upda', 'Update']) {
+      act(() => {
+        result.current.setText(value);
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+      });
+    }
+    expect(api.updateChapter).not.toHaveBeenCalled();
+
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(api.updateChapter).toHaveBeenCalledTimes(1);
+    expect(api.updateChapter).toHaveBeenCalledWith('ch-1', { text_content: 'Update' });
+  });
+
+  it('flushes the previous chapter once when the chapter changes mid-debounce', async () => {
+    vi.useFakeTimers();
+    const other: Chapter = { ...draftChapter, id: 'ch-2', text_content: 'Other' };
+    vi.mocked(api.fetchChapter).mockImplementation(async (id: string) => (id === 'ch-2' ? other : draftChapter));
+    const { result, rerender } = renderHook(({ chapter }) => useChapterText(chapter), {
+      initialProps: { chapter: draftChapter },
+    });
+    await act(async () => {});
+    act(() => {
+      result.current.setText('Edited');
+    });
+    expect(api.updateChapter).not.toHaveBeenCalled();
+
+    rerender({ chapter: other });
+    expect(api.updateChapter).toHaveBeenCalledTimes(1);
+    expect(api.updateChapter).toHaveBeenCalledWith('ch-1', { text_content: 'Edited' });
+
+    // The old chapter's debounce must not fire a second save later.
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(api.updateChapter).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a save response that lands after the chapter changed', async () => {
+    vi.useFakeTimers();
+    const other: Chapter = { ...draftChapter, id: 'ch-2', text_content: 'Other' };
+    vi.mocked(api.fetchChapter).mockImplementation(async (id: string) => (id === 'ch-2' ? other : draftChapter));
+    let resolveSave: (value: Awaited<ReturnType<typeof api.updateChapter>>) => void = () => {};
+    vi.mocked(api.updateChapter).mockImplementationOnce(
+      () => new Promise((resolve) => { resolveSave = resolve; }),
+    );
+    const { result, rerender } = renderHook(({ chapter }) => useChapterText(chapter), {
+      initialProps: { chapter: draftChapter },
+    });
+    await act(async () => {});
+    act(() => {
+      result.current.setText('Edited');
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(api.updateChapter).toHaveBeenCalledTimes(1);
+
+    // The save is still in flight when the user moves to another chapter.
+    rerender({ chapter: other });
+    await act(async () => {});
+    expect(result.current.text).toBe('Other');
+
+    // The old chapter's response lands late: it must not become the loaded
+    // chapter, or chapter two's text would autosave into chapter one.
+    await act(async () => {
+      resolveSave({ status: 'ok', chapter: { ...draftChapter, text_content: 'Edited' }, lost_assignments_count: 0 });
+    });
+    expect(result.current.chapter?.id).toBe('ch-2');
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(api.updateChapter).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not flush on unmount when nothing is dirty', async () => {
+    vi.useFakeTimers();
+    const { unmount } = renderHook(() => useChapterText(draftChapter));
+    await act(async () => {});
+    unmount();
+    expect(api.updateChapter).not.toHaveBeenCalled();
+  });
+
   it('does NOT flush for produced chapters on unmount', async () => {
     vi.useFakeTimers();
     vi.mocked(api.fetchChapter).mockResolvedValue(producedChapter);
