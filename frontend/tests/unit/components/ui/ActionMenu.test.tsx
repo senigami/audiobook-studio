@@ -4,6 +4,24 @@ import { describe, it, expect, vi } from 'vitest'
 import { Trash2, Settings } from 'lucide-react'
 
 describe('ActionMenu', () => {
+    it('names the trigger after the entity, defaulting to the plain label', () => {
+        const { unmount } = render(<ActionMenu onDelete={vi.fn()} entityLabel="Chapter 3" />)
+        expect(screen.getByRole('button', { name: 'More actions for Chapter 3' })).toBeTruthy()
+        unmount()
+        render(<ActionMenu onDelete={vi.fn()} />)
+        expect(screen.getByRole('button', { name: 'More actions' })).toBeTruthy()
+    })
+
+    it('gives each open menu its own id', async () => {
+        render(<><ActionMenu onDelete={vi.fn()} entityLabel="A" /><ActionMenu onDelete={vi.fn()} entityLabel="B" /></>)
+        fireEvent.click(screen.getByRole('button', { name: 'More actions for A' }))
+        fireEvent.click(screen.getByRole('button', { name: 'More actions for B' }))
+        const menus = await screen.findAllByText(/Delete Project/i)
+        const ids = menus.map(m => m.closest('[id]')?.id)
+        expect(new Set(ids).size).toBe(ids.length)
+        expect(ids).not.toContain('action-menu-portal')
+    })
+
     it('renders and toggle menu', async () => {
         render(<ActionMenu onDelete={vi.fn()} />)
         

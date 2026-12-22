@@ -1,10 +1,10 @@
 # Testing Standards
 
 ```
-spec_version: 1.0.2
+spec_version: 1.0.3
 status: active
 created: 2026-06-10
-updated: 2026-06-16
+updated: 2026-12-21
 sources:
   - design-docs/engineering-rules/verification.md
   - pytest.ini
@@ -17,6 +17,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.0.3   | 2026-12-21 | R4: local lint rule `local/no-sync-query-after-fire-event` (frontend/eslint-rules/) warns on a `fireEvent` statement followed directly by a synchronous `getBy*`; existing sites are not yet fixed. Backend tests build DB paths from `tmp_path`, never a fixed `/tmp` file |
 | 1.0.2   | 2026-12-08 | R4: note that a first-paint query (`getByRole`) does not wait for async state; assert inside `waitFor`/`findBy*` |
 | 1.0.1   | 2026-06-16 | Frontmatter normalized to fenced code block; corrected audit filename `test_audit_queue_jobs.md` → `test_audit_backend_queue_jobs.md` |
 | 1.0     | 2026-06-10 | Initial spec, promoted from the repo's rules R1–R4 and the classification rubric in doc 17 |

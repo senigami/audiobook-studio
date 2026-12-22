@@ -10,11 +10,9 @@ from unittest.mock import patch
 # Helpers / fixtures
 # ---------------------------------------------------------------------------
 
-DB_PATH = "/tmp/test_api_key_security.db"
-
-
 @pytest.fixture(autouse=True)
-def isolated_db():
+def isolated_db(tmp_path):
+    DB_PATH = str(tmp_path / "test_api_key_security.db")
     """Each test gets a fresh, isolated SQLite database."""
     if os.path.exists(DB_PATH):
         os.unlink(DB_PATH)

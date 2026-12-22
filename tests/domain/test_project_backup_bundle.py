@@ -14,9 +14,9 @@ def client():
     return TestClient(app)
 
 @pytest.fixture
-def clean_db():
+def clean_db(tmp_path):
     # Use a separate test DB to avoid interference
-    db_path = "/tmp/test_project_backup.db"
+    db_path = str(tmp_path / "test_project_backup.db")
     if os.path.exists(db_path):
         os.unlink(db_path)
     os.environ["DB_PATH"] = db_path
