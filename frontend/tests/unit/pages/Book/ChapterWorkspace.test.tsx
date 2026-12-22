@@ -227,6 +227,13 @@ describe('ChapterWorkspace', () => {
     expect(localStorage.getItem('studio.chapter.c1.lastTab')).toBeNull();
   });
 
+  it('opens in Write when the remembered mode is not a known mode', async () => {
+    localStorage.setItem('studio.chapter.c1.lastTab', 'retired-mode');
+    renderWorkspaceRoute('/book/book-1/chapter/c1');
+    const switcher = await screen.findByTestId('mode-switch');
+    expect(within(switcher).getByRole('tab', { name: 'Write' })).toHaveAttribute('aria-selected', 'true');
+  });
+
   // ── Lexicon (overflow menu → inspector) ────────────────────────────────────
 
   async function toggleLexiconFromMenu() {

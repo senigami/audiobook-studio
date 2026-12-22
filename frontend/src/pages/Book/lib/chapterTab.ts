@@ -8,10 +8,18 @@ export function getChapterTabStorageKey(chapterId: string): string {
   return `studio.chapter.${chapterId}.lastTab`;
 }
 
-export function getLastChapterTab(chapterId: string): string {
+/**
+ * The remembered tab, or Write. ``knownTabs`` lists the tabs that still exist:
+ * a stored value outside it (a retired mode, a hand-edited key) falls back to
+ * Write rather than to whichever tool happens to be first.
+ */
+export function getLastChapterTab(chapterId: string, knownTabs?: readonly string[]): string {
   if (typeof window === 'undefined') return DEFAULT_CHAPTER_TAB;
   try {
-    return window.localStorage.getItem(getChapterTabStorageKey(chapterId)) || DEFAULT_CHAPTER_TAB;
+    const stored = window.localStorage.getItem(getChapterTabStorageKey(chapterId));
+    if (!stored) return DEFAULT_CHAPTER_TAB;
+    if (knownTabs && !knownTabs.includes(stored)) return DEFAULT_CHAPTER_TAB;
+    return stored;
   } catch {
     return DEFAULT_CHAPTER_TAB;
   }

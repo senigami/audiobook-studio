@@ -20,6 +20,11 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   const pendingSaveRef = useRef(false);
   const latestTextRef = useRef(text);
   const latestChapterRef = useRef(loadedChapter);
+  // The chapter this hook is on now. A save response for any other chapter
+  // lands too late to adopt: taking it would point the editor at the old
+  // chapter and autosave the new chapter's text into it.
+  const currentChapterIdRef = useRef(chapter?.id ?? null);
+  currentChapterIdRef.current = chapter?.id ?? null;
 
   useEffect(() => {
     let cancelled = false;
@@ -90,6 +95,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       setSaveState('saving');
       try {
         const result = await api.updateChapter(loadedChapter.id, { text_content: text });
+        if (currentChapterIdRef.current !== loadedChapter.id) return;
         setLoadedChapter(result.chapter);
         setSaveState('saved');
         await onSavedRef.current?.();

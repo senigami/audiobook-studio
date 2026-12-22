@@ -4,6 +4,7 @@ import { api } from '@/api';
 import type { VoiceMetadata } from '@/types';
 import type { VoiceOption } from '@/utils/voiceProfiles';
 import { VoicePreviewButton } from '@/components/VoicePreviewButton';
+import { getSnapshot, pause } from '@/store/playerBus';
 
 interface VoiceProfileSelectProps {
   value: string;
@@ -82,9 +83,20 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
   const [metadata, setMetadata] = useState<VoiceMetadata[]>([]);
   const [filters, setFilters] = useState<Partial<Record<FilterKey, string>>>({});
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const listId = useId();
+  const optionId = (index: number) => `${listId}-option-${index}`;
 
   const choices = useMemo(() => options.filter((opt) => opt.id !== 'separator-line'), [options]);
+
+  // A sample started from this list stops when the list closes or the picker
+  // goes away; a preview started anywhere else is left alone.
+  const previewUrlsRef = useRef<Set<string>>(new Set());
+  previewUrlsRef.current = new Set(choices.map((opt) => opt.preview_url).filter((url): url is string => Boolean(url)));
+  const stopOwnPreview = () => {
+    const bus = getSnapshot();
+    if (bus.scope === 'preview' && bus.playing && bus.audioUrl && previewUrlsRef.current.has(bus.audioUrl)) pause();
+  };
   const selected = choices.find((opt) => opt.value === value) ?? null;
   const triggerLabel = value ? (selected?.name ?? value) : defaultLabel;
 
@@ -133,21 +145,38 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
     return out;
   }, [metadata]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [open]);
-
-  const close = () => {
+  const close = ({ restoreFocus = false } = {}) => {
     setOpen(false);
     setQuery('');
     setFilters({});
     setHighlight(0);
+    stopOwnPreview();
+    if (restoreFocus) triggerRef.current?.focus();
   };
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
+  // Capture phase: this picker (and its play buttons) stop pointerdown from
+  // bubbling, so a bubbling listener would miss a press inside a second picker.
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) closeRef.current();
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, [open]);
+
+  // Unmounting while open (leaving the page, a row removed) also stops the sample.
+  const openRef = useRef(open);
+  openRef.current = open;
+  const stopOwnPreviewRef = useRef(stopOwnPreview);
+  stopOwnPreviewRef.current = stopOwnPreview;
+  useEffect(() => () => {
+    if (openRef.current) stopOwnPreviewRef.current();
+  }, []);
 
   const toggleFilter = (key: FilterKey, value: string) => {
     setFilters((current) => {
@@ -162,14 +191,14 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
   const choose = (row: Extract<Row, { kind: 'option' }>) => {
     if (!isChoosable(row)) return;
     onChange(row.value);
-    close();
+    close({ restoreFocus: true });
   };
 
   const onSearchKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      close();
+      close({ restoreFocus: true });
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
       setHighlight((current) => Math.min(current + 1, optionRows.length - 1));
@@ -193,6 +222,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
       onPointerDown={(e) => e.stopPropagation()}
     >
       <button
+        ref={triggerRef}
         type="button"
         role="combobox"
         aria-haspopup="listbox"
@@ -245,6 +275,8 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
               autoFocus
               type="search"
               aria-label="Search voices"
+              aria-controls={listId}
+              aria-activedescendant={optionRows[highlight] ? optionId(highlight) : undefined}
               placeholder="Search voices"
               value={query}
               onChange={(event) => {
@@ -305,6 +337,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
                   onMouseEnter={() => setHighlight(index)}
                 >
                   <div
+                    id={optionId(index)}
                     role="option"
                     aria-selected={row.value === value}
                     aria-disabled={isDisabled || undefined}

@@ -15,4 +15,11 @@ describe('chapterTab', () => {
     expect(getLastChapterTab('ch-2')).toBe('cast');
     expect(getLastChapterTab('ch-3')).toBe('write');
   });
+
+  it('falls back to Write when the stored tab is not a known tab', () => {
+    setLastChapterTab('ch-1', 'retired-mode');
+    expect(getLastChapterTab('ch-1', ['cast', 'write'])).toBe('write');
+    setLastChapterTab('ch-1', 'cast');
+    expect(getLastChapterTab('ch-1', ['cast', 'write'])).toBe('cast');
+  });
 });

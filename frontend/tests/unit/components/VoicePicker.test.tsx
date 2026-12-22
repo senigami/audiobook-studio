@@ -72,6 +72,56 @@ describe('shared voice picker', () => {
     expect(screen.queryByRole('button', { name: /Cassidy.*sample/ })).not.toBeInTheDocument();
   });
 
+  it('stops the sample it started when the list closes', () => {
+    render(<VoiceProfileSelect value="" onChange={vi.fn()} options={options} />);
+    fireEvent.click(screen.getByRole('combobox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Play Bartholomew sample' }));
+    expect(getSnapshot().playing).toBe(true);
+
+    fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Search voices' }), { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(getSnapshot().playing).toBe(false);
+  });
+
+  it('stops the sample when the picker unmounts while open', () => {
+    const { unmount } = render(<VoiceProfileSelect value="" onChange={vi.fn()} options={options} />);
+    fireEvent.click(screen.getByRole('combobox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Play Bartholomew sample' }));
+    unmount();
+    expect(getSnapshot().playing).toBe(false);
+  });
+
+  it('announces the highlighted voice to screen readers and returns focus on Enter', () => {
+    const onChange = vi.fn();
+    render(<VoiceProfileSelect value="" onChange={onChange} options={options} defaultLabel="Book default" />);
+    const trigger = screen.getByRole('combobox');
+    fireEvent.click(trigger);
+    const search = screen.getByRole('searchbox', { name: 'Search voices' });
+
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    const active = search.getAttribute('aria-activedescendant');
+    expect(active).toBeTruthy();
+    expect(document.getElementById(active!)).toHaveTextContent('Captain Reyes');
+    expect(search).toHaveAttribute('aria-controls', screen.getByRole('listbox').id);
+
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(onChange).toHaveBeenCalledWith('Aria');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('closes when the pointer goes down inside another picker', () => {
+    render(
+      <>
+        <VoiceProfileSelect value="" onChange={vi.fn()} options={options} title="first" />
+        <VoiceProfileSelect value="" onChange={vi.fn()} options={options} title="second" />
+      </>,
+    );
+    fireEvent.click(screen.getByTitle('first'));
+    expect(screen.getAllByRole('listbox')).toHaveLength(1);
+    fireEvent.pointerDown(screen.getByTitle('second'));
+    expect(screen.queryAllByRole('listbox')).toHaveLength(0);
+  });
+
   it('VoicePreviewButton renders nothing without a sample', () => {
     const { container } = render(<VoicePreviewButton url={null} name="Nobody" />);
     expect(container).toBeEmptyDOMElement();
