@@ -293,14 +293,11 @@ function App() {
                   {({ shellState }) => (
                     <ProjectViewPage
                       jobs={jobs}
-                      segmentProgress={segmentProgress}
                       speakerProfiles={initialData?.speaker_profiles || []}
                       speakers={initialData?.speakers || []}
                       settings={initialData?.settings}
                       engines={initialData?.engines || []}
                       refreshTrigger={queueRefreshTrigger}
-                      segmentUpdate={segmentUpdate}
-                      chapterUpdate={chapterUpdate}
                       shellState={shellState}
                       onOpenQueue={queueDrawer.open}
                     />

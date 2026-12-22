@@ -9,7 +9,6 @@ import type {
   Audiobook,
   SpeakerProfile,
   Settings,
-  SegmentProgress,
   TtsEngine,
   Character,
 } from '@/types';
@@ -22,7 +21,6 @@ import { ProjectHeader } from '@/pages/ProjectDetail/components/ProjectHeader';
 import { AssemblyProgress } from '@/pages/ProjectDetail/components/AssemblyProgress';
 import { ChapterList } from '@/pages/ProjectDetail/components/ChapterList';
 import { AddChapterModal, EditProjectModal, CoverImageModal } from '@/pages/ProjectDetail/components/ProjectModals';
-import { ChapterEditor } from '@/pages/ChapterEditor/ChapterEditorPage';
 import { CharactersTab } from '@/components/CharactersTab';
 import { AssemblyPanel } from '@/pages/ProjectDetail/components/AssemblyPanel';
 import { VoiceProfileSelect } from '@/pages/ChapterEditor/components/VoiceProfileSelect';
@@ -32,41 +30,33 @@ import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 // Extracted Hooks
 import { useProjectActions } from '@/hooks/useProjectActions';
 import { buildVoiceOptions, getDefaultVoiceProfileName, getVoiceOptionLabel } from '@/utils/voiceProfiles';
-import { isChapterScopedJob, pickRelevantJob } from '@/utils/jobSelection';
+import { pickRelevantJob } from '@/utils/jobSelection';
 import { resolveVoiceEngineStatus, downloadBlob } from '@/utils/chapterEditorHelpers';
 import { emitToast } from '@/utils/toast';
 import { formatFileSize, formatLength, formatRelativeTime } from '@/utils/format';
 interface ProjectViewProps {
   jobs: Record<string, Job>;
-  segmentProgress?: Record<string, SegmentProgress>;
   speakerProfiles: SpeakerProfile[];
   speakers: import('@/types').Speaker[];
   settings?: Settings;
   engines?: TtsEngine[];
   refreshTrigger?: number;
-  segmentUpdate?: { chapterId: string; tick: number };
-  chapterUpdate?: { chapterId: string; tick: number };
   shellState?: StudioShellState;
   onOpenQueue?: () => void;
 }
 
 export const ProjectView: React.FC<ProjectViewProps> = ({
   jobs,
-  segmentProgress = {},
   speakerProfiles,
   speakers,
   settings,
   engines = [],
   refreshTrigger = 0,
-  segmentUpdate,
-  chapterUpdate,
   shellState,
   onOpenQueue
 }) => {
-  const RECENT_DONE_WINDOW_SECONDS = 60;
-  const { projectId: routeProjectId, chapterId: routeChapterId } = useParams() as { projectId?: string, chapterId?: string };
+  const { projectId: routeProjectId } = useParams() as { projectId?: string };
   const effectiveProjectId = routeProjectId || shellState?.navigation.activeProjectId || "";
-  const editingChapterId = routeChapterId || shellState?.navigation.activeChapterId || null;
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -236,7 +226,7 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
     return fallbackVoiceLabel ? `Default Speaker (${fallbackVoiceLabel})` : 'Default Speaker';
   }, [effectiveProjectVoice, speakerProfiles, speakers, engines, characters]);
 
-  if (loading) return <div style={{ padding: '2rem' }}>{editingChapterId ? 'Loading chapter...' : 'Loading project...'}</div>;
+  if (loading) return <div style={{ padding: '2rem' }}>Loading project...</div>;
   if (!project) return <div style={{ padding: '2rem' }}>Project not found.</div>;
 
   const totalRuntime = (Array.isArray(chapters) ? chapters : []).reduce((acc, c) => acc + (c.audio_status === 'done' ? (c.audio_length_seconds || 0) : 0), 0);
@@ -258,29 +248,6 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
   }
 
   const hasUnrendered = (Array.isArray(chapters) ? chapters : []).some(c => c.audio_status !== 'done');
-  const activeChapter = editingChapterId ? chapters.find(c => c.id === editingChapterId) || null : null;
-
-  // Derive editor state
-  const rawMatchingJobs = Object.values(jobs).filter(j =>
-    j.project_id === effectiveProjectId &&
-    (j.chapter_id === editingChapterId || j.chapter_file?.includes(editingChapterId || 'none'))
-  );
-  const rawChapterRenderJobs = rawMatchingJobs.filter(isChapterScopedJob);
-  const newestChapterScopedJob = pickRelevantJob(rawChapterRenderJobs, true);
-
-  const matchingChapterJobs = rawMatchingJobs.filter(j =>
-    !isChapterScopedJob(j) || (newestChapterScopedJob && j.id === newestChapterScopedJob.id)
-  );
-  const chapterRenderJobs = matchingChapterJobs.filter(isChapterScopedJob);
-  const includeDoneForEditor = !!activeChapter
-    && activeChapter.audio_status !== 'processing'
-    && !(activeChapter.has_wav || activeChapter.has_mp3 || activeChapter.has_m4a)
-    && chapterRenderJobs.some(j =>
-      j.status === 'done' &&
-      !!j.finished_at &&
-      ((Date.now() / 1000) - j.finished_at) <= RECENT_DONE_WINDOW_SECONDS
-    );
-  const activeIdx = chapters.findIndex(c => c.id === editingChapterId);
 
   return (
     <div
@@ -288,9 +255,9 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
       style={{
         display: 'flex',
         flexDirection: 'column',
-        minHeight: editingChapterId ? 'calc(100vh - 72px)' : 'none',
-        height: editingChapterId ? 'calc(100vh - 72px)' : 'auto',
-        overflow: editingChapterId ? 'hidden' : 'visible',
+        minHeight: 'none',
+        height: 'auto',
+        overflow: 'visible',
         marginTop: '-3rem', // Align breadcrumb strip to top of Layout padding
         position: 'relative'
       }}
@@ -298,10 +265,7 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
       <ProjectBreadcrumbs
         projectId={effectiveProjectId}
         projectTitle={project.name}
-        chapterTitle={activeChapter?.title || undefined}
-        selectedChapterId={editingChapterId || undefined}
         chapters={chapters}
-        onProjectClick={editingChapterId ? () => navigate(`/project/${effectiveProjectId}`) : undefined}
         onNavigateChapter={(id) => navigate(`/chapter/${id}`)}
       />
 
@@ -310,13 +274,13 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
         style={{
           display: 'flex',
           flexDirection: 'column',
-          flex: editingChapterId ? 1 : 'none',
+          flex: 'none',
           minHeight: 0,
           minWidth: 0,
           padding: 'clamp(0px, 4vw, 2.5rem)',
           paddingTop: 0,
-          paddingBottom: editingChapterId ? 0 : '4rem',
-          gap: editingChapterId ? 0 : '1.5rem'
+          paddingBottom: '4rem',
+          gap: '1.5rem'
         }}
       >
         <ProjectHeader
@@ -327,10 +291,9 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
           onEditMetadata={() => setShowEditProjectModal(true)}
           onShowCover={() => setShowCoverModal(true)}
           formatLength={formatLength}
-          compact={!!editingChapterId}
         />
 
-        {!editingChapterId && !projectVoiceStatus.enabled && projectVoiceStatus.message && (
+        {!projectVoiceStatus.enabled && projectVoiceStatus.message && (
           <div style={{
             margin: '0.5rem 0',
             padding: '1rem',
@@ -352,23 +315,6 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
           </div>
         )}
 
-        {editingChapterId ? (
-          <ChapterEditor
-            chapterId={editingChapterId}
-            projectId={effectiveProjectId}
-            speakerProfiles={speakerProfiles}
-            speakers={speakers}
-            engines={engines}
-            job={pickRelevantJob(chapterRenderJobs, includeDoneForEditor)}
-            chapterJobs={matchingChapterJobs}
-            segmentProgress={segmentProgress}
-            selectedVoice={effectiveProjectVoice}
-            onNext={activeIdx < chapters.length - 1 ? () => navigate(`/chapter/${chapters[activeIdx + 1].id}`) : undefined}
-            onPrev={activeIdx > 0 ? () => navigate(`/chapter/${chapters[activeIdx - 1].id}`) : undefined}
-            segmentUpdate={segmentUpdate}
-            chapterUpdate={chapterUpdate}
-          />
-        ) : (
           <>
             <AssemblyProgress
               project={project}
@@ -507,7 +453,6 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
               </div>
             )}
           </>
-        )}
       </div>
 
       <AddChapterModal isOpen={showAddModal} onClose={() => setShowAddModal(false)} onSubmit={async (t, tx, f) => { if (await handleCreateChapter(t, tx, f, chapters.length)) setShowAddModal(false); }} submitting={submitting} />
