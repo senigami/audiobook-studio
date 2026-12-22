@@ -2,7 +2,10 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { useChapterText } from '@/pages/Book/lib/useChapterText';
+import { emitToast } from '@/utils/toast';
 import type { Chapter } from '@/types';
+
+vi.mock('@/utils/toast', () => ({ emitToast: vi.fn() }));
 
 vi.mock('@/api', () => ({
   api: {
@@ -282,5 +285,92 @@ describe('useChapterText — confirmResync queue submission', () => {
     expect(success).toBe(true);
     expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to queue chapter after resync', expect.any(Error));
     consoleErrorSpy.mockRestore();
+  });
+});
+
+describe('useChapterText — base revision, conflicts and pagehide', () => {
+  const revised: Chapter = { ...draftChapter, text_revision: 'rev-1' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.fetchChapter).mockResolvedValue(revised);
+    vi.mocked(api.updateChapter).mockResolvedValue({
+      status: 'ok',
+      chapter: { ...revised, text_content: 'Updated text', text_revision: 'rev-2' },
+      lost_assignments_count: 0,
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('sends the revision the edit started from, then the new one after a save', async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useChapterText(revised));
+    await act(async () => {});
+    act(() => result.current.setText('Updated text'));
+    await act(async () => { vi.advanceTimersByTime(1500); });
+    expect(api.updateChapter).toHaveBeenLastCalledWith('ch-1', { text_content: 'Updated text', base_revision: 'rev-1' });
+
+    act(() => result.current.setText('Updated again'));
+    await act(async () => { vi.advanceTimersByTime(1500); });
+    expect(api.updateChapter).toHaveBeenLastCalledWith('ch-1', { text_content: 'Updated again', base_revision: 'rev-2' });
+  });
+
+  it('keeps the draft on a 409, offers the server copy, and stops retrying', async () => {
+    vi.useFakeTimers();
+    const conflict = Object.assign(new Error('conflict'), { status: 409 });
+    vi.mocked(api.updateChapter).mockRejectedValue(conflict);
+    const { result } = renderHook(() => useChapterText(revised));
+    await act(async () => {});
+    act(() => result.current.setText('My typing'));
+    await act(async () => { vi.advanceTimersByTime(1500); });
+
+    expect(result.current.text).toBe('My typing');
+    expect(result.current.saveState).toBe('conflict');
+    expect(emitToast).toHaveBeenCalledTimes(1);
+    const [, action, options] = vi.mocked(emitToast).mock.calls[0];
+    expect(options?.tone).toBe('error');
+    expect(action?.label).toBe('Load server copy');
+
+    // More typing does not re-send the stale base.
+    act(() => result.current.setText('My typing more'));
+    await act(async () => { vi.advanceTimersByTime(5000); });
+    expect(api.updateChapter).toHaveBeenCalledTimes(1);
+
+    // The toast action swaps in the server copy.
+    vi.mocked(api.fetchChapter).mockResolvedValue({ ...revised, text_content: 'Server text', text_revision: 'rev-9' });
+    await act(async () => { action?.onClick(); });
+    expect(result.current.text).toBe('Server text');
+    expect(result.current.saveState).toBe('idle');
+  });
+
+  it('flushes a waiting edit on pagehide with keepalive and the base revision', async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useChapterText(revised));
+    await act(async () => {});
+    act(() => result.current.setText('Typed just now'));
+    expect(api.updateChapter).not.toHaveBeenCalled();
+
+    act(() => { window.dispatchEvent(new Event('pagehide')); });
+    expect(api.updateChapter).toHaveBeenCalledTimes(1);
+    expect(api.updateChapter).toHaveBeenCalledWith(
+      'ch-1',
+      { text_content: 'Typed just now', base_revision: 'rev-1' },
+      { keepalive: true },
+    );
+
+    // The debounce must not send it a second time.
+    await act(async () => { vi.advanceTimersByTime(5000); });
+    expect(api.updateChapter).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing on pagehide when no edit is waiting', async () => {
+    const { unmount } = renderHook(() => useChapterText(revised));
+    await act(async () => {});
+    act(() => { window.dispatchEvent(new Event('pagehide')); });
+    expect(api.updateChapter).not.toHaveBeenCalled();
+    unmount();
   });
 });

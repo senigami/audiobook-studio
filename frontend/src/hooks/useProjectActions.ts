@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { clearLastChapterTab } from '@/pages/Book/lib/chapterTab';
 import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 import { api } from '@/api';
 import { emitToast } from '@/utils/toast';
@@ -66,6 +67,7 @@ export function useProjectActions(
       failureMessage: `Couldn't delete ${label}`,
       run: async () => {
         await api.deleteChapter(chapterId);
+        clearLastChapterTab(chapterId);
         await onDataRefresh();
       },
     });

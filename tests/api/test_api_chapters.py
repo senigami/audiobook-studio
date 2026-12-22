@@ -343,3 +343,51 @@ def test_character_rollup_voice_source_follows_the_render_cascade(clean_db, clie
     update_project(pid, speaker_profile_name="BookVoice")
     assert sources()[only_chapter] == "mixed"
     assert sources()[unused] == "book"
+
+
+def _make_chapter(client, text="Original text."):
+    from app.db.projects import create_project
+    pid = create_project("RevProj")
+    response = client.post(f"/api/projects/{pid}/chapters", data={"title": "C", "text_content": text})
+    return response.json()["chapter"]
+
+
+def test_chapter_carries_text_revision(clean_db, client):
+    chapter = _make_chapter(client)
+    assert chapter["text_revision"]
+    fetched = client.get(f"/api/chapters/{chapter['id']}").json()
+    assert fetched["text_revision"] == chapter["text_revision"]
+
+
+def test_text_save_with_matching_base_revision_succeeds(clean_db, client):
+    chapter = _make_chapter(client)
+    response = client.put(
+        f"/api/chapters/{chapter['id']}",
+        data={"text_content": "Edited text.", "base_revision": chapter["text_revision"]},
+    )
+    assert response.status_code == 200
+    saved = response.json()["chapter"]
+    assert saved["text_content"] == "Edited text."
+    assert saved["text_revision"] != chapter["text_revision"]
+
+
+def test_text_save_with_stale_base_revision_is_refused_with_409(clean_db, client):
+    chapter = _make_chapter(client)
+    # A second window saves first.
+    newer = client.put(f"/api/chapters/{chapter['id']}", data={"text_content": "Newer text."}).json()["chapter"]
+    response = client.put(
+        f"/api/chapters/{chapter['id']}",
+        data={"text_content": "Stale overwrite.", "base_revision": chapter["text_revision"]},
+    )
+    assert response.status_code == 409
+    body = response.json()
+    assert body["status"] == "conflict"
+    assert body["current_revision"] == newer["text_revision"]
+    assert client.get(f"/api/chapters/{chapter['id']}").json()["text_content"] == "Newer text."
+
+
+def test_save_without_base_revision_still_writes(clean_db, client):
+    chapter = _make_chapter(client)
+    response = client.put(f"/api/chapters/{chapter['id']}", data={"text_content": "No base."})
+    assert response.status_code == 200
+    assert response.json()["chapter"]["text_content"] == "No base."

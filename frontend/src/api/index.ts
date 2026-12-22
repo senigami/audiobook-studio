@@ -216,12 +216,16 @@ export const api = {
     const res = await fetch(`/api/projects/${projectId}/chapters`, { method: 'POST', body: formData });
     return parseApiResponse(res);
   },
-  updateChapter: async (chapterId: string, data: { title?: string; text_content?: string; speaker_profile_name?: string | null }): Promise<{status: string, chapter: Chapter, lost_assignments_count: number}> => {
+  // base_revision is the text_revision the edit started from: the server refuses
+  // the text write (409) when the stored text has moved on. keepalive lets the
+  // request outlive a closing tab.
+  updateChapter: async (chapterId: string, data: { title?: string; text_content?: string; speaker_profile_name?: string | null; base_revision?: string }, options?: { keepalive?: boolean }): Promise<{status: string, chapter: Chapter, lost_assignments_count: number}> => {
     const formData = new FormData();
     if (data.title) formData.append('title', data.title);
     if (data.text_content !== undefined) formData.append('text_content', data.text_content ?? '');
     if (data.speaker_profile_name !== undefined) formData.append('speaker_profile_name', data.speaker_profile_name || DEFAULT_VOICE_SENTINEL);
-    const res = await fetch(`/api/chapters/${chapterId}`, { method: 'PUT', body: formData });
+    if (data.base_revision !== undefined) formData.append('base_revision', data.base_revision);
+    const res = await fetch(`/api/chapters/${chapterId}`, { method: 'PUT', body: formData, keepalive: options?.keepalive });
     return parseApiResponse(res);
   },
   deleteChapter: async (chapterId: string): Promise<{ status: string }> => {

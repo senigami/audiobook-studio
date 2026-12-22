@@ -21,6 +21,7 @@ from ...core.constants import DEFAULT_VOICE_SENTINEL
 from ..ws import broadcast_chapter_updated, broadcast_queue_update
 from ...domain.chunk_groups import rows_as_groups, load_chunk_segments
 from ...db.chapter_locks import ChapterLockHeldError
+from ...db.chapters import ChapterTextConflict
 from ...db.segment_contiguity import ContiguityViolation
 from ...domain.chapters.operations import split_segment, SegmentSplitOffsetError
 from ...domain.chapters.performance_schema import PerformanceDataValidationError, encode_performance_data
@@ -88,6 +89,7 @@ async def api_update_chapter_details(
     title: Optional[str] = Form(None),
     text_content: Optional[str] = Form(None),
     speaker_profile_name: Optional[str] = Form(None),
+    base_revision: Optional[str] = Form(None),
 ):
     form_data = await request.form()
     updates = {}
@@ -105,7 +107,14 @@ async def api_update_chapter_details(
 
     lost_assignments_count = 0
     if updates:
-        result = update_chapter(chapter_id, **updates)
+        try:
+            result = update_chapter(chapter_id, base_revision=base_revision, **updates)
+        except ChapterTextConflict as conflict:
+            return JSONResponse({
+                "status": "conflict",
+                "message": "This chapter's text changed since you started editing.",
+                "current_revision": conflict.current_revision,
+            }, status_code=409)
         if isinstance(result, dict):
             lost_assignments_count = result.get("lost_assignments_count", 0)
         broadcast_chapter_updated(chapter_id)

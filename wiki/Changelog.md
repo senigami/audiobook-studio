@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-22
+
+### Chapter editor
+
+- **Autosave no longer overwrites newer text:** if a chapter changed in another tab or window, the editor keeps what you typed, says the chapter changed somewhere else, and offers Load server copy instead of silently replacing the newer text.
+- **Closing the tab keeps your last edits:** a pause under 1.5 seconds before closing no longer loses typing.
+- **Deleted chapters forget their remembered mode.**
+
 ## [Changed] - 2026-12-21
 
 ### Accessibility
