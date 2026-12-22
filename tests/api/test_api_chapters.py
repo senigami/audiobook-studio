@@ -343,3 +343,107 @@ def test_character_rollup_voice_source_follows_the_render_cascade(clean_db, clie
     update_project(pid, speaker_profile_name="BookVoice")
     assert sources()[only_chapter] == "mixed"
     assert sources()[unused] == "book"
+
+
+def _make_chapter(client, text="Original text."):
+    from app.db.projects import create_project
+    pid = create_project("RevProj")
+    response = client.post(f"/api/projects/{pid}/chapters", data={"title": "C", "text_content": text})
+    return response.json()["chapter"]
+
+
+def test_chapter_carries_text_revision(clean_db, client):
+    chapter = _make_chapter(client)
+    assert chapter["text_revision"]
+    fetched = client.get(f"/api/chapters/{chapter['id']}").json()
+    assert fetched["text_revision"] == chapter["text_revision"]
+
+
+def test_text_save_with_matching_base_revision_succeeds(clean_db, client):
+    chapter = _make_chapter(client)
+    response = client.put(
+        f"/api/chapters/{chapter['id']}",
+        data={"text_content": "Edited text.", "base_revision": chapter["text_revision"]},
+    )
+    assert response.status_code == 200
+    saved = response.json()["chapter"]
+    assert saved["text_content"] == "Edited text."
+    assert saved["text_revision"] != chapter["text_revision"]
+
+
+def test_text_save_with_stale_base_revision_is_refused_with_409(clean_db, client):
+    chapter = _make_chapter(client)
+    # A second window saves first.
+    newer = client.put(f"/api/chapters/{chapter['id']}", data={"text_content": "Newer text."}).json()["chapter"]
+    response = client.put(
+        f"/api/chapters/{chapter['id']}",
+        data={"text_content": "Stale overwrite.", "base_revision": chapter["text_revision"]},
+    )
+    assert response.status_code == 409
+    body = response.json()
+    assert body["status"] == "conflict"
+    assert body["current_revision"] == newer["text_revision"]
+    assert client.get(f"/api/chapters/{chapter['id']}").json()["text_content"] == "Newer text."
+
+
+def test_save_without_base_revision_still_writes(clean_db, client):
+    chapter = _make_chapter(client)
+    response = client.put(f"/api/chapters/{chapter['id']}", data={"text_content": "No base."})
+    assert response.status_code == 200
+    assert response.json()["chapter"]["text_content"] == "No base."
+
+
+def test_crlf_text_revision_matches_what_the_editor_reads(clean_db, client):
+    chapter = _make_chapter(client)
+    saved = client.put(f"/api/chapters/{chapter['id']}", data={"text_content": "Line one.\r\nLine two."}).json()["chapter"]
+    fetched = client.get(f"/api/chapters/{chapter['id']}").json()
+    assert fetched["text_content"] == "Line one.\nLine two."
+    assert saved["text_revision"] == fetched["text_revision"]
+    # A save based on that read goes through.
+    response = client.put(
+        f"/api/chapters/{chapter['id']}",
+        data={"text_content": "Line one.\nLine three.", "base_revision": fetched["text_revision"]},
+    )
+    assert response.status_code == 200
+
+
+def test_line_edit_makes_the_editor_base_stale(clean_db, client):
+    chapter = _make_chapter(client, "First line. Second line.")
+    segments = client.get(f"/api/chapters/{chapter['id']}/segments").json()["segments"]
+    response = client.put(f"/api/segments/{segments[0]['id']}", json={"text_content": "Revised line."})
+    assert response.status_code == 200
+    stale = client.put(
+        f"/api/chapters/{chapter['id']}",
+        data={"text_content": "Editor overwrite.", "base_revision": chapter["text_revision"]},
+    )
+    assert stale.status_code == 409
+    assert "Revised line." in client.get(f"/api/chapters/{chapter['id']}").json()["text_content"]
+
+
+def test_save_response_reports_the_revision_it_wrote_not_a_later_one(clean_db, client, monkeypatch):
+    """Another writer landing between the save's commit and its response read must
+    not hand the editor that writer's revision, or the next save overwrites it."""
+    import app.api.routers.chapters as chapters_router
+    from app.db.chapters import update_chapter as real_update_chapter, compute_text_revision
+
+    chapter = _make_chapter(client)
+
+    def save_then_other_writer(chapter_id, **kwargs):
+        result = real_update_chapter(chapter_id, **kwargs)
+        real_update_chapter(chapter_id, text_content="Other writer's text.")
+        return result
+
+    monkeypatch.setattr(chapters_router, "update_chapter", save_then_other_writer)
+    saved = client.put(
+        f"/api/chapters/{chapter['id']}",
+        data={"text_content": "Editor text.", "base_revision": chapter["text_revision"]},
+    ).json()["chapter"]
+    assert saved["text_revision"] == compute_text_revision("Editor text.")
+
+    monkeypatch.undo()
+    next_save = client.put(
+        f"/api/chapters/{chapter['id']}",
+        data={"text_content": "Editor text, more.", "base_revision": saved["text_revision"]},
+    )
+    assert next_save.status_code == 409
+    assert client.get(f"/api/chapters/{chapter['id']}").json()["text_content"] == "Other writer's text."

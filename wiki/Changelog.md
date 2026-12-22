@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-12-22
 
+### Chapter editor
+
+- **Autosave no longer overwrites newer text:** if a chapter changed in another tab or window, the editor keeps what you typed, says the chapter changed somewhere else, and offers Load server copy instead of silently replacing the newer text.
+- **Closing the tab keeps your last edits:** a pause under 1.5 seconds before closing no longer loses typing. Very long chapters (roughly 64 KB of text) can still miss that last save, because browsers cap what a closing page may send.
+- **Deleted chapters forget their remembered mode.**
+
 ### Rendering and voices
 
 - **Chapters no longer stall on lines with only punctuation:** a line that is just "…" or a bullet is no longer sent to the voice engine (which made the render fail). It becomes a short silent pause (about 0.65 seconds) in the chapter audio, and the chapter finishes and stitches as normal.

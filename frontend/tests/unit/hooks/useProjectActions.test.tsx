@@ -113,6 +113,22 @@ describe('useProjectActions', () => {
     expect(onDataRefresh).toHaveBeenCalled();
   });
 
+  it('forgets the deleted chapter\'s remembered mode once the delete lands', async () => {
+    (api.deleteChapter as any).mockResolvedValue({ status: 'success' });
+    vi.spyOn(toast, 'emitToast').mockImplementation(() => undefined);
+    window.localStorage.setItem('studio.chapter.chap9.lastTab', 'cast');
+    const { result } = renderHook(() => useProjectActions(projectId, onDataRefresh, navigate));
+    await act(async () => { await result.current.handleDeleteChapter('chap9', 'Nine'); });
+    // Still there while the undo window is open.
+    expect(window.localStorage.getItem('studio.chapter.chap9.lastTab')).toBe('cast');
+    await act(async () => {
+      vi.advanceTimersByTime(10000);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(window.localStorage.getItem('studio.chapter.chap9.lastTab')).toBeNull();
+  });
+
   it('cancels the deferred chapter delete when Undo is clicked', async () => {
     (api.deleteChapter as any).mockResolvedValue({ status: 'success' });
     const toastSpy = vi.spyOn(toast, 'emitToast').mockImplementation(() => undefined);

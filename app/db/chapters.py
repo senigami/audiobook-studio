@@ -1,4 +1,5 @@
 from __future__ import annotations
+import hashlib
 import logging
 import time
 import uuid
@@ -23,6 +24,21 @@ from .chapters_cleanup import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def compute_text_revision(text: Optional[str]) -> str:
+    """Revision of a chapter's text: a short hash of the LF-normalized content."""
+    normalized = (text or "").replace("\r\n", "\n")
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:16]
+
+
+class ChapterTextConflict(Exception):
+    """A text save named a base revision that is no longer the server's text."""
+
+    def __init__(self, chapter_id: str, current_revision: str):
+        super().__init__(f"chapter {chapter_id} text changed since the base revision")
+        self.chapter_id = chapter_id
+        self.current_revision = current_revision
 
 # Shared segment-count subquery shape used by get_chapter_segments_counts(),
 # get_chapter(), and list_chapters() so all three stay in sync (same
@@ -173,6 +189,7 @@ def get_chapter(chapter_id: str, project_id: Optional[str] = None) -> Optional[D
         if chap["has_mp3"] or chap["has_m4a"]:
             chap["has_wav"] = True
 
+    chap["text_revision"] = compute_text_revision(chap.get("text_content"))
     return chap
 
 
@@ -233,12 +250,22 @@ def list_chapters(project_id: str) -> List[Dict[str, Any]]:
     return rows
 
 
-def update_chapter(chapter_id: str, **updates) -> bool:
+def update_chapter(chapter_id: str, *, base_revision: Optional[str] = None, **updates) -> bool:
+    """Update a chapter. With ``base_revision`` and a text update, the write is
+    refused (``ChapterTextConflict``) when the stored text no longer matches it;
+    the check and the write share one ``_db_lock`` hold, so no save slips between."""
     if not updates: return False
     updated = False
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()
+            if base_revision is not None and "text_content" in updates:
+                cursor.execute("SELECT text_content FROM chapters WHERE id = ?", (chapter_id,))
+                row = cursor.fetchone()
+                if row is not None:
+                    current = compute_text_revision(row["text_content"])
+                    if current != base_revision:
+                        raise ChapterTextConflict(chapter_id, current)
             fields = []
             values = []
             is_text_update = "text_content" in updates
@@ -282,7 +309,15 @@ def update_chapter(chapter_id: str, **updates) -> bool:
             # callers (api_update_chapter_details, the backup-restore path) discard the
             # return value today, and `bool(result)` on the returned dict is still True.
             if is_text_update:
-                return {"success": updated, "lost_assignments_count": lost_assignments_count}
+                # The revision of the text this call wrote, taken inside the lock.
+                # The caller's later get_chapter() read can already see another
+                # writer's text, and handing that revision to the editor would let
+                # its next save overwrite the other write unchecked.
+                return {
+                    "success": updated,
+                    "lost_assignments_count": lost_assignments_count,
+                    "text_revision": compute_text_revision(updates["text_content"]),
+                }
             return updated
 
 

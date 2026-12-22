@@ -33,3 +33,13 @@ export function setLastChapterTab(chapterId: string, toolId: string): void {
     // Ignore storage errors.
   }
 }
+
+/** Forget a deleted chapter's remembered tab so the key does not outlive it. */
+export function clearLastChapterTab(chapterId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(getChapterTabStorageKey(chapterId));
+  } catch {
+    // Ignore storage errors.
+  }
+}
