@@ -13,6 +13,7 @@ import { HuggingFaceDiscover } from '@/pages/Voices/components/HuggingFaceDiscov
 import { MetadataEditorModal } from '@/pages/Voices/components/MetadataEditorModal';
 import { getDefaultEngineId, isVoiceProfileSelectable } from '@/utils/voiceProfiles';
 import { api } from '@/api';
+import { downloadBlob } from '@/utils/chapterEditorHelpers';
 import { emitToast, TOAST_VISIBLE_MS } from '@/utils/toast';
 import { getSection } from '@/pages/Voices/components/metadata/taxonomy';
 
@@ -158,16 +159,26 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
         [data.allVoices]
     );
 
-    const handleBulkExport = useCallback(() => {
+    const handleBulkExport = useCallback(async () => {
         const ids = Array.from(selectedVoiceIds);
         const names = ids.map(id => findSelectedVoice(id)?.name).filter((n): n is string => Boolean(n));
-        // One tab per voice, staggered slightly so browsers don't treat the
-        // burst as a popup-blocker-worthy flood — mirrors the existing
-        // single-voice export flow (handleConfirmExportVoice), just fanned out
-        // client-side since no batch export endpoint exists yet.
-        names.forEach((name, i) => {
-            setTimeout(() => window.open(api.exportVoiceBundleUrl(name, false), '_blank'), i * 150);
-        });
+        // One download per voice, one after the other (no batch export endpoint
+        // exists): each bundle is fetched, saved, and only then the next starts.
+        // A voice that fails is named in one toast; the rest still download.
+        const failed: string[] = [];
+        for (const name of names) {
+            try {
+                const res = await fetch(api.exportVoiceBundleUrl(name, false));
+                if (!res.ok) throw new Error(`Export failed (${res.status})`);
+                downloadBlob(await res.blob(), `${name}.voice.zip`);
+            } catch (err) {
+                console.error('Failed to export voice', name, err);
+                failed.push(name);
+            }
+        }
+        if (failed.length > 0) {
+            emitToast(`Couldn't export ${failed.join(', ')}`, undefined, { tone: 'error' });
+        }
     }, [selectedVoiceIds, findSelectedVoice]);
 
     const handleBulkDelete = useCallback(() => {

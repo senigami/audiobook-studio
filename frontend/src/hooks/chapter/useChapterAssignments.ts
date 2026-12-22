@@ -46,14 +46,13 @@ export const useChapterAssignments = (
   speakers: Speaker[],
   speakerProfiles: SpeakerProfile[],
   loadChapter: (source?: string) => Promise<void>,
-  chapterVisit?: ChapterVisit
+  chapterVisit: ChapterVisit
 ) => {
   const {
     scriptViewData, setScriptViewData, setSegments,
   } = state;
 
-  // Without a visit (callers outside the chapter editor) nothing is ever stale.
-  const isCurrent = useCallback(() => chapterVisit?.isCurrent() ?? true, [chapterVisit]);
+  const isCurrent = useCallback(() => chapterVisit.isCurrent(), [chapterVisit]);
 
   // The latest known base_revision_id, updated synchronously when a response
   // arrives so the next queued write sends it before React re-renders.

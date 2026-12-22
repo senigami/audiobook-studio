@@ -32,7 +32,14 @@ export const publishStudioSocketMessage = (data: any, raw?: string) => {
   };
   // Every websocket frame creates exactly one audit record before any consumer filters it.
   recordLiveEventEnvelope(envelope);
-  messageListeners.forEach(listener => listener(data, raw, envelope));
+  // One throwing subscriber must not stop the rest from seeing the frame.
+  messageListeners.forEach(listener => {
+    try {
+      listener(data, raw, envelope);
+    } catch (error) {
+      console.error('Studio socket listener threw', error);
+    }
+  });
 };
 
 export const getStudioSocketConnected = () => connected;

@@ -525,8 +525,8 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                                                             )}
                                                         </div>
                                                         {!isDone && (displayJob.error || displayJob.log) && (
-                                                            <div style={{ marginTop: '0.35rem', fontSize: 'var(--type-caption)', lineHeight: 1.45, color: 'var(--error)', whiteSpace: 'normal' }}>
-                                                                Reason: {displayJob.error || displayJob.log}
+                                                            <div style={{ marginTop: '0.35rem', fontSize: 'var(--type-caption)', lineHeight: 1.45, color: displayJob.status === 'cancelled' ? 'var(--text-muted)' : 'var(--error)', whiteSpace: 'normal' }}>
+                                                                {displayJob.status === 'cancelled' ? 'Stopped: ' : 'Reason: '}{displayJob.error || displayJob.log}
                                                             </div>
                                                         )}
                                                     </div>

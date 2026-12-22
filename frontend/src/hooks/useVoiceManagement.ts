@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 import type { Speaker, SpeakerProfile, Job, VoiceEngine } from '@/types';
-import { emitToast, TOAST_VISIBLE_MS } from '@/utils/toast';
+import { emitToast } from '@/utils/toast';
 
 export function useVoiceManagement(
     onRefresh: () => void, 
@@ -14,14 +15,12 @@ export function useVoiceManagement(
     }) => void,
     jobs: Record<string, Job> = {}
 ) {
-    const [speakers, setSpeakers] = useState<Speaker[]>([]);
+    const [allSpeakers, setSpeakers] = useState<Speaker[]>([]);
+    const { hiddenIds: hiddenVoiceNames, schedule: scheduleDelete } = usePendingDeletes();
+    const speakers = useMemo(() => allSpeakers.filter(s => !hiddenVoiceNames.has(s.name)), [allSpeakers, hiddenVoiceNames]);
     // Map of profileName -> jobId for in-flight build jobs
     const [buildingProfiles, setBuildingProfiles] = useState<Record<string, string | true>>({});
     const hasSeenJobSnapshot = useRef(false);
-    // Pending, undoable profile deletes keyed by profile name — the actual
-    // DELETE request is deferred until the toast's undo window elapses.
-    const pendingDeletesRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
-
     // Keep the local "building" map in sync with the authoritative jobs snapshot.
     // We preserve optimistic local entries until the server confirms completion,
     // but clear everything once an established job snapshot goes empty.
@@ -204,32 +203,18 @@ export function useVoiceManagement(
 
     const handleDelete = async (name: string) => {
         // Deleting a voice profile has no undo endpoint on the backend, so the
-        // actual DELETE is deferred until the toast's undo window elapses —
-        // clicking "Undo" just cancels the pending request.
-        const existingPending = pendingDeletesRef.current[name];
-        if (existingPending) clearTimeout(existingPending);
-
-        pendingDeletesRef.current[name] = setTimeout(async () => {
-            delete pendingDeletesRef.current[name];
-            try {
+        // row hides now and the DELETE waits for the undo window.
+        scheduleDelete(name, {
+            message: `Deleted voice "${name}"`,
+            failureMessage: `Couldn't delete voice "${name}"`,
+            run: async () => {
                 const resp = await fetch(`/api/speaker-profiles/${encodeURIComponent(name)}`, {
                     method: 'DELETE',
                 });
-                if (resp.ok) onRefresh();
-            } catch (err) {
-                console.error('Failed to delete profile', err);
-            }
-        }, TOAST_VISIBLE_MS);
-
-        emitToast(`Deleted voice "${name}".`, {
-            label: 'Undo',
-            onClick: () => {
-                const pending = pendingDeletesRef.current[name];
-                if (pending) {
-                    clearTimeout(pending);
-                    delete pendingDeletesRef.current[name];
-                }
-            }
+                if (!resp.ok) throw new Error(`Delete failed (${resp.status})`);
+                setSpeakers(prev => prev.filter(s => s.name !== name));
+                onRefresh();
+            },
         });
     };
 

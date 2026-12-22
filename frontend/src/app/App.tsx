@@ -416,7 +416,7 @@ function App() {
       <NotificationsHost
         confirmConfig={notifications.confirmConfig}
         onDismissConfirm={() => notifications.setConfirmConfig(null)}
-        toast={notifications.toast}
+        toasts={notifications.toasts}
         onDismissToast={notifications.dismissToast}
       />
     </div>

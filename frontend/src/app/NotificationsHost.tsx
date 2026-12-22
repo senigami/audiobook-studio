@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { useToast } from '@/hooks/useToast';
-import { APP_TOAST_EVENT, type ToastAction } from '@/utils/toast';
+import { APP_TOAST_EVENT, type ToastAction, type ToastOptions } from '@/utils/toast';
 import type { ToastState } from '@/hooks/useToast';
 
 export interface ConfirmConfig {
@@ -20,30 +20,30 @@ export interface ConfirmConfig {
  */
 export function useNotifications() {
   const [confirmConfig, setConfirmConfig] = useState<ConfirmConfig | null>(null);
-  const { toast, showToast, dismissToast } = useToast();
+  const { toasts, showToast, dismissToast } = useToast();
 
   useEffect(() => {
     const handler = (event: Event) => {
-      const detail = (event as CustomEvent<{ message?: string; action?: ToastAction }>).detail;
+      const detail = (event as CustomEvent<{ message?: string; action?: ToastAction } & ToastOptions>).detail;
       if (detail?.message) {
-        showToast(detail.message, detail.action);
+        showToast(detail.message, detail.action, { tone: detail.tone, detail: detail.detail });
       }
     };
     window.addEventListener(APP_TOAST_EVENT, handler);
     return () => window.removeEventListener(APP_TOAST_EVENT, handler);
   }, [showToast]);
 
-  return { confirmConfig, setConfirmConfig, toast, showToast, dismissToast };
+  return { confirmConfig, setConfirmConfig, toasts, showToast, dismissToast };
 }
 
 interface NotificationsHostProps {
   confirmConfig: ConfirmConfig | null;
   onDismissConfirm: () => void;
-  toast: ToastState | null;
-  onDismissToast: () => void;
+  toasts: ToastState[];
+  onDismissToast: (id: number) => void;
 }
 
-export function NotificationsHost({ confirmConfig, onDismissConfirm, toast, onDismissToast }: NotificationsHostProps) {
+export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onDismissToast }: NotificationsHostProps) {
   return (
     <>
       <ConfirmModal
@@ -59,67 +59,87 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toast, onDi
         confirmText={confirmConfig?.confirmText}
       />
 
-      {/* Simple Toast — always-mounted live region so AT announces the message */}
+      {/* Toast stack, newest on top. The live region is always mounted so AT announces the newest message. */}
       <div
         aria-live="polite"
         aria-atomic="true"
         style={{ position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 9999, pointerEvents: 'none' }}
       >
         <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>
-          {toast?.visible ? toast.message : ''}
+          {toasts[0]?.visible ? [toasts[0].message, toasts[0].detail].filter(Boolean).join('. ') : ''}
         </span>
       </div>
-      <AnimatePresence>
-        {toast?.visible && (
-          <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            style={{
-              position: 'fixed',
-              bottom: '24px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              zIndex: 9999,
-              background: 'var(--as-ink)',
-              color: 'var(--text-on-accent)',
-              padding: '12px 20px',
-              borderRadius: '12px',
-              boxShadow: 'var(--shadow-lg)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-              fontSize: '0.9rem',
-              fontWeight: 600,
-              minWidth: '300px',
-              maxWidth: 'calc(100vw - 2rem)',
-              justifyContent: 'space-between',
-              border: '1px solid var(--glass-border)'
-            }}
-          >
-            <span style={{ minWidth: 0, overflowWrap: 'break-word' }}>{toast.message}</span>
-            {toast.action && (
-              <button
-                onClick={() => {
-                  toast.action?.onClick();
-                  onDismissToast();
-                }}
-                style={{
-                  background: 'var(--action-primary)',
-                  color: 'var(--text-on-accent)',
-                  padding: '4px 10px',
-                  borderRadius: '6px',
-                  fontSize: '0.75rem',
-                  border: 'none',
-                  cursor: 'pointer'
-                }}
-              >
-                {toast.action.label}
-              </button>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div
+        data-testid="toast-stack"
+        style={{
+          position: 'fixed',
+          bottom: '24px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 9999,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: '8px',
+          maxWidth: 'calc(100vw - 2rem)',
+          pointerEvents: 'none',
+        }}
+      >
+        <AnimatePresence initial={false}>
+          {toasts.filter(t => t.visible).map(toast => (
+            <motion.div
+              key={toast.id}
+              layout
+              initial={{ opacity: 0, y: 20, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 20, scale: 0.95 }}
+              style={{
+                pointerEvents: 'auto',
+                background: toast.tone === 'error' ? 'var(--action-danger)' : 'var(--as-ink)',
+                color: toast.tone === 'error' ? 'var(--toast-error-fg)' : 'var(--text-on-accent)',
+                padding: '12px 20px',
+                borderRadius: '12px',
+                boxShadow: 'var(--shadow-lg)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                fontSize: '0.9rem',
+                fontWeight: 600,
+                minWidth: '300px',
+                maxWidth: 'calc(100vw - 2rem)',
+                justifyContent: 'space-between',
+                border: '1px solid var(--glass-border)'
+              }}
+            >
+              <span style={{ minWidth: 0, overflowWrap: 'break-word' }}>
+                {toast.message}
+                {toast.detail && (
+                  <span style={{ display: 'block', fontWeight: 400, fontSize: '0.8rem', opacity: 0.9 }}>{toast.detail}</span>
+                )}
+              </span>
+              {toast.action && (
+                <button
+                  onClick={() => {
+                    toast.action?.onClick();
+                    onDismissToast(toast.id);
+                  }}
+                  style={{
+                    background: toast.tone === 'error' ? 'var(--toast-error-action-bg)' : 'var(--action-primary)',
+                    color: toast.tone === 'error' ? 'var(--toast-error-fg)' : 'var(--text-on-accent)',
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    fontSize: '0.75rem',
+                    border: 'none',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {toast.action.label}
+                </button>
+              )}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
     </>
   );
 }

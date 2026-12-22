@@ -12,6 +12,16 @@ export interface ToastAction {
   onClick: () => void;
 }
 
-export function emitToast(message: string, action?: ToastAction): void {
-  window.dispatchEvent(new CustomEvent(APP_TOAST_EVENT, { detail: { message, action } }));
+export interface ToastOptions {
+  /** `error` paints the toast red; it stays up longer when it carries an action. */
+  tone?: 'error';
+  /** Second line under the message, e.g. what still holds after a failure. */
+  detail?: string;
+}
+
+/** How long an error toast that offers an action ("Try again") stays up. */
+export const TOAST_ERROR_ACTION_MS = 10000;
+
+export function emitToast(message: string, action?: ToastAction, options?: ToastOptions): void {
+  window.dispatchEvent(new CustomEvent(APP_TOAST_EVENT, { detail: { message, action, ...options } }));
 }

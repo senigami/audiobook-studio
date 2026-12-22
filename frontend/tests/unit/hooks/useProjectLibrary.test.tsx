@@ -125,8 +125,10 @@ describe('useProjectLibrary', () => {
 
     expect(result.current.deleteModal.isOpen).toBe(false);
     expect(api.deleteProject).not.toHaveBeenCalled();
+    // The row hides at once, before the request.
+    expect(result.current.projects).toEqual([]);
     expect(toastSpy).toHaveBeenCalledWith(
-      'Project deleted.',
+      'Deleted Project 1',
       expect.objectContaining({ label: 'Undo', onClick: expect.any(Function) })
     );
 
@@ -158,7 +160,9 @@ describe('useProjectLibrary', () => {
     });
 
     const [, action] = toastSpy.mock.calls[toastSpy.mock.calls.length - 1];
-    (action as any).onClick();
+    expect(result.current.projects).toEqual([]);
+    act(() => { (action as any).onClick(); });
+    expect(result.current.projects).toHaveLength(1);
 
     await act(async () => {
       vi.advanceTimersByTime(4000);

@@ -13,6 +13,17 @@ All notable changes to this project will be documented in this file.
 - **Cast shows line and word counts:** every character, and the Narrator, shows how many lines and words it speaks across the book, and where its voice comes from.
 - **Hear a voice in the Stage view:** each speaker in the Stage view has a play button for that voice's sample.
 
+### Front-end fixes
+
+- **Removing a job from the queue hides it at once:** Undo brings it back, the removal still happens if you leave the page, and a refusal shows a red message and restores the row. Deleting a book or chapter works the same way, and its book totals leave it out while you can still undo.
+- **Messages stack:** up to three show at once, newest on top, so a second message no longer hides an Undo or an error.
+- **Failed saves say so:** the Hugging Face token, voice sample uploads, tags and variant renames now show a red message and keep what was really saved.
+- **Clear All** closes and tells you when nothing was removed. A cancelled job shows where it stopped, not a red error.
+- **The queue recovers** if it fails to load the first time, instead of staying empty.
+- **Exporting several voices** downloads them one after another.
+- **Engines page:** an expanded official plugin shows a Website link.
+- **Smaller fixes:** leaving a chapter stops playback, the microphone is released if you leave mid-prompt, a failed reload no longer blanks the book, and the app tour links point at real repositories.
+
 ### Polish
 
 - **Startup shows the shape of the app:** while Studio starts, the library outline appears with placeholder rows and a small note instead of a blank cover.

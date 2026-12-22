@@ -55,7 +55,7 @@ const REGISTRY_PLUGINS: RegistryPlugin[] = [
     stars: 142,
     developerBadge: 'Official Registry',
     trustLevel: 'Official',
-    githubUrl: 'https://github.com/audiobook-factory/plugins-xtts',
+    githubUrl: 'https://github.com/senigami/audiobook-studio',
     description: 'Official local voice cloning and text-to-speech plugin migrated out of the base app.',
     dependencies: [
       { name: 'torch>=2.0', remote: false },
@@ -71,7 +71,7 @@ const REGISTRY_PLUGINS: RegistryPlugin[] = [
     stars: 256,
     developerBadge: 'Official Registry',
     trustLevel: 'Official',
-    githubUrl: 'https://github.com/audiobook-factory/plugins-voxtral',
+    githubUrl: 'https://github.com/senigami/studio-tts-voxtral',
     description: 'Official cloud synthesis plugin packaged as a downloadable repo install.',
     dependencies: [
       { name: 'requests>=2.28', remote: true },
@@ -79,21 +79,19 @@ const REGISTRY_PLUGINS: RegistryPlugin[] = [
     ],
   },
   {
-    id: 'bark',
-    name: 'Bark Audio Synthesis',
-    author: 'Community Publisher',
-    version: '1.2.0',
-    stars: 320,
-    developerBadge: 'Registry Preview',
-    trustLevel: 'Community',
-    githubUrl: 'https://github.com/audiobook-factory/community-bark-plugin',
-    description: 'Community plugin preview with registry-hosted metadata, icon, dependencies, and install notes.',
+    id: 'elevenlabs',
+    name: 'ElevenLabs',
+    author: 'Audiobook Factory',
+    version: '1.0.1',
+    stars: 0,
+    developerBadge: 'Official Registry',
+    trustLevel: 'Official',
+    githubUrl: 'https://github.com/senigami/studio-tts-elevenlabs',
+    description: "Cloud voices from ElevenLabs' stock voice library. Needs an ElevenLabs API key (a free plan works).",
     dependencies: [
-      { name: 'torch>=2.0', remote: false },
-      { name: 'transformers>=4.38', remote: false },
-      { name: 'suno-bark-weights @ https://example.com/bark-weights.tar.gz', remote: true },
+      { name: 'requests>=2.28', remote: true },
     ],
-  }
+  },
 ];
 
 const getSimulatedDeps = (urlOrFile: string) => {
@@ -225,7 +223,7 @@ export const EnginesPane: React.FC = () => {
       stars: 0,
       developerBadge: 'Self-Installed',
       trustLevel: 'Community',
-      githubUrl: installMethod === 'url' ? githubUrl : 'https://github.com/imported',
+      githubUrl: installMethod === 'url' ? githubUrl : '',
       description,
       dependencies: getSimulatedDeps(source),
     };

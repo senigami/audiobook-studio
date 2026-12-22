@@ -5,6 +5,7 @@ import { api } from '@/api';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { PluginTrustModal, type PluginPreviewInfo } from '@/components/overlays/PluginTrustModal';
 import { EngineCard } from '@/pages/Engines/components/EngineCard';
+import { safeHttpUrl } from '@/utils/safeUrl';
 import { OfficialRegistryPanel } from '@/pages/Engines/components/OfficialRegistryPanel';
 import { useLiveTtsLogLines } from '@/hooks/useLiveTtsLogLines';
 import { useEngineConcurrency } from '@/hooks/useEngineConcurrency';
@@ -32,6 +33,24 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
   const [showLogs, setShowLogs] = useState(false);
   const [logs, setLogs] = useState<string>('');
   const [fetchingLogs, setFetchingLogs] = useState(false);
+  // Official registry entries, used for the Website row in an expanded plugin.
+  const [registry, setRegistry] = useState<any[]>([]);
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const data = await api.fetchOfficialPluginRegistry();
+        if (mounted && Array.isArray(data)) setRegistry(data);
+      } catch {
+        // The Website row is optional; the registry panel reports its own load error.
+      }
+    })();
+    return () => { mounted = false; };
+  }, []);
+  const websiteFor = (engineId: string): string | null => {
+    const entry = registry.find((p) => p?.id === `tts_${engineId}` && p?.trust_level === 'official');
+    return entry ? safeHttpUrl(entry.homepage) ?? safeHttpUrl(entry.repo_url) : null;
+  };
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const logsEndRef = useRef<HTMLDivElement | null>(null);
   // Track the active staging token so we can clean it up if the panel unmounts
@@ -280,6 +299,7 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
           effectiveCap={engineCaps[engine.engine_id]}
           memoryMeasurable={memoryMeasurable}
           onLimitsRefresh={refreshLimits}
+          websiteUrl={websiteFor(engine.engine_id)}
         />
       ))}
       <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', paddingTop: '0.25rem' }}>

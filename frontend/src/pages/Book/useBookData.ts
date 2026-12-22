@@ -79,7 +79,7 @@ export function useBookData({
   onOpenQueue,
 }: UseBookDataOptions): BookDataContextValue {
   const [project, setProject] = React.useState<Project | null>(null);
-  const [chapters, setChapters] = React.useState<Chapter[]>([]);
+  const [allChapters, setChapters] = React.useState<Chapter[]>([]);
   const [characters, setCharacters] = React.useState<Character[]>([]);
   const [availableAudiobooks, setAvailableAudiobooks] = React.useState<Audiobook[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -106,8 +106,9 @@ export function useBookData({
           setAvailableAudiobooks([]);
         }
       } catch (error) {
+        // A failed reload keeps what is on screen; blanking the book here
+        // would turn a transient network error into an empty page.
         console.error(error);
-        setProject(null);
       } finally {
         setLoading(false);
       }
@@ -160,6 +161,14 @@ export function useBookData({
     const fallbackVoiceLabel = getVoiceOptionLabel(effectiveProjectVoice, speakerProfiles, speakers, engines, characters);
     return fallbackVoiceLabel ? `Default Speaker (${fallbackVoiceLabel})` : 'Default Speaker';
   }, [effectiveProjectVoice, speakerProfiles, speakers, engines, characters]);
+
+  const actions = useProjectActions(bookId, () => reload(false), navigate, onOpenQueue);
+  // Chapters waiting out their delete-undo window are hidden at once, and
+  // every total below (runtime, predicted, rendered flags) leaves them out.
+  const chapters = React.useMemo(
+    () => allChapters.filter((chapter) => !actions.hiddenChapterIds.has(chapter.id)),
+    [allChapters, actions.hiddenChapterIds],
+  );
 
   const chapterLifecycleMap = React.useMemo(
     () => new Map(chapters.map((chapter) => [chapter.id, deriveChapterLifecycle(chapter)] as const)),
@@ -217,7 +226,6 @@ export function useBookData({
     [chapterLifecycleMap, chapters, hasRenderedAudioAsset],
   );
 
-  const actions = useProjectActions(bookId, () => reload(false), navigate, onOpenQueue);
   const handleProjectVoiceChange = React.useCallback(
     async (voice: string) => {
       const previousVoice = selectedVoice;

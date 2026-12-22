@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
+import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 import { api } from '@/api';
-import { emitToast, TOAST_VISIBLE_MS } from '@/utils/toast';
+import { emitToast } from '@/utils/toast';
 import type { Chapter } from '@/types';
 
 export function useProjectActions(
@@ -11,9 +12,8 @@ export function useProjectActions(
 ) {
   const [submitting, setSubmitting] = useState(false);
   const reorderTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Pending, undoable chapter deletes keyed by chapter id — the actual delete
-  // request is deferred until the toast's undo window elapses.
-  const pendingChapterDeletesRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  // Chapters waiting out their undo window; callers hide them from lists.
+  const { hiddenIds: hiddenChapterIds, schedule: scheduleDelete } = usePendingDeletes();
 
   const handleCreateChapter = async (title: string, text: string, file: File | null, sortOrder: number, onCreated?: (chapter: Chapter) => void) => {
     setSubmitting(true);
@@ -57,34 +57,18 @@ export function useProjectActions(
     }
   };
 
-  const handleDeleteChapter = async (chapterId: string) => {
-    // Deleting a chapter is a real, unrecoverable backend delete — defer the
-    // actual request until the toast's undo window elapses so "Undo" can
-    // cancel it before it ever happens.
-    const existingPending = pendingChapterDeletesRef.current[chapterId];
-    if (existingPending) clearTimeout(existingPending);
-
-    pendingChapterDeletesRef.current[chapterId] = setTimeout(async () => {
-      delete pendingChapterDeletesRef.current[chapterId];
-      try {
+  const handleDeleteChapter = async (chapterId: string, title?: string) => {
+    // Deleting a chapter is a real, unrecoverable backend delete. The row hides
+    // now; the request waits for the undo window (usePendingDeletes).
+    const label = title || 'chapter';
+    scheduleDelete(chapterId, {
+      message: `Deleted ${label}`,
+      failureMessage: `Couldn't delete ${label}`,
+      run: async () => {
         await api.deleteChapter(chapterId);
         await onDataRefresh();
-      } catch (e) {
-        console.error("Delete failed", e);
-      }
-    }, TOAST_VISIBLE_MS);
-
-    emitToast('Chapter deleted.', {
-      label: 'Undo',
-      onClick: () => {
-        const pending = pendingChapterDeletesRef.current[chapterId];
-        if (pending) {
-          clearTimeout(pending);
-          delete pendingChapterDeletesRef.current[chapterId];
-        }
-      }
+      },
     });
-
     return true;
   };
 
@@ -247,6 +231,7 @@ export function useProjectActions(
     handleCreateChapter,
     handleUpdateProject,
     handleDeleteChapter,
+    hiddenChapterIds,
     handleReorderChapters,
     handleQueueChapter,
     handleResetChapterAudio,

@@ -417,3 +417,17 @@ describe('EngineCard collapsed-header calibration chip (R5-T10)', () => {
   });
 });
 
+describe('EngineCard Website row', () => {
+  it('shows a Website link in the expanded detail that opens safely in a new tab', () => {
+    render(<EngineCard engine={voxtralEngine as any} onUpdate={vi.fn()} websiteUrl="https://github.com/senigami/studio-tts-voxtral" />);
+    const link = screen.getByRole('link', { name: /Website, github.com\/senigami\/studio-tts-voxtral/ });
+    expect(link).toHaveAttribute('href', 'https://github.com/senigami/studio-tts-voxtral');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('shows no Website row without a website', () => {
+    render(<EngineCard engine={voxtralEngine as any} onUpdate={vi.fn()} />);
+    expect(screen.queryByText('Website')).not.toBeInTheDocument();
+  });
+});

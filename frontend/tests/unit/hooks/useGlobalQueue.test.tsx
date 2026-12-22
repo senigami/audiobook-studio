@@ -157,7 +157,9 @@ describe('useGlobalQueue', () => {
     expect(api.removeProcessingQueue).not.toHaveBeenCalled();
     expect(toastHandler).toHaveBeenCalledTimes(1);
     const detail = (toastHandler.mock.calls[0][0] as CustomEvent).detail;
-    expect(detail.message).toMatch(/removed "chapter 1" from queue/i);
+    expect(detail.message).toBe('Removed Chapter 1');
+    // The row hides at once, not after the undo window.
+    expect(result.current.queue.map(q => q.id)).toEqual(['job2']);
     expect(detail.action).toEqual({ label: 'Undo', onClick: expect.any(Function) });
 
     await act(async () => {
@@ -168,6 +170,9 @@ describe('useGlobalQueue', () => {
 
     expect(api.removeProcessingQueue).toHaveBeenCalledWith('job1');
     expect(onRefresh).toHaveBeenCalled();
+    // The refresh has not landed (initialQueue still lists job1): the removed
+    // row must not flash back when the undo window closes.
+    expect(result.current.queue.map(q => q.id)).toEqual(['job2']);
 
     window.removeEventListener(APP_TOAST_EVENT, toastHandler);
   });
@@ -188,6 +193,7 @@ describe('useGlobalQueue', () => {
     act(() => {
       detail.action.onClick();
     });
+    expect(result.current.queue.map(q => q.id)).toEqual(['job1', 'job2']);
 
     await act(async () => {
       vi.advanceTimersByTime(4000);
@@ -198,6 +204,51 @@ describe('useGlobalQueue', () => {
     expect(api.removeProcessingQueue).not.toHaveBeenCalled();
     expect(onRefresh).not.toHaveBeenCalled();
 
+    window.removeEventListener(APP_TOAST_EVENT, toastHandler);
+  });
+
+  it('still removes the job when the page is left inside the undo window', async () => {
+    const { result, unmount } = renderHook(() => useGlobalQueue(mockQueue, false));
+    vi.useFakeTimers();
+    act(() => { result.current.handleRemove('job1'); });
+    expect(api.removeProcessingQueue).not.toHaveBeenCalled();
+    unmount();
+    await Promise.resolve();
+    expect(api.removeProcessingQueue).toHaveBeenCalledWith('job1');
+  });
+
+  it('brings the row back with a red toast when the server refuses the remove', async () => {
+    (api.removeProcessingQueue as any).mockRejectedValueOnce(new Error('nope'));
+    const toastHandler = vi.fn();
+    window.addEventListener(APP_TOAST_EVENT, toastHandler);
+    const { result } = renderHook(() => useGlobalQueue(mockQueue, false));
+    vi.useFakeTimers();
+    act(() => { result.current.handleRemove('job1'); });
+    await act(async () => {
+      vi.advanceTimersByTime(4000);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    vi.useRealTimers();
+    expect(result.current.queue.map(q => q.id)).toEqual(['job1', 'job2']);
+    const failure = (toastHandler.mock.calls[1][0] as CustomEvent).detail;
+    expect(failure.message).toBe("Couldn't remove Chapter 1");
+    expect(failure.tone).toBe('error');
+    expect(failure.action.label).toBe('Try again');
+    window.removeEventListener(APP_TOAST_EVENT, toastHandler);
+  });
+
+  it('closes the Clear All dialog and shows a red toast when clearing fails', async () => {
+    (api.clearProcessingQueue as any).mockRejectedValueOnce(new Error('nope'));
+    const toastHandler = vi.fn();
+    window.addEventListener(APP_TOAST_EVENT, toastHandler);
+    const { result } = renderHook(() => useGlobalQueue(EMPTY_QUEUE, false));
+    act(() => { result.current.handleClearAll(); });
+    await act(async () => { await result.current.confirmConfig?.onConfirm(); });
+    expect(result.current.confirmConfig).toBeNull();
+    const detail = (toastHandler.mock.calls[0][0] as CustomEvent).detail;
+    expect(detail.message).toBe("Couldn't clear the queue");
+    expect(detail.tone).toBe('error');
     window.removeEventListener(APP_TOAST_EVENT, toastHandler);
   });
 
