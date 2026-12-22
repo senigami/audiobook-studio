@@ -1,6 +1,6 @@
 # SP6 — Text Processing Spec
 
-**spec_version:** 1.1.2  
+**spec_version:** 1.2.0  
 **status:** active  
 **owner:** Studio 2.0
 
@@ -10,6 +10,7 @@
 
 | Version | Date       | Author      | Notes                         |
 |---------|------------|-------------|-------------------------------|
+| 1.2.0   | 2026-12-22 | Studio team | Render dispatch: one shared "has speakable text" rule (`has_speakable_text`: at least one Unicode letter or digit) decides, per render group, between "send to the engine" and "write silence". A group of only punctuation ("…", a bullet) is never sent to an engine; `render_silent_group` writes a 650 ms silent WAV (`SILENT_PAUSE_MS`, the XTTS paragraph pause) as the group's normal `segments/<leader id>.wav`, in the sample format of an already rendered segment (24 kHz mono 16-bit when none exists yet), and marks its rows done, so artifact validation (`group_needs_render`) reuses it on resume and a text edit invalidates it like any engine output. The stitch (`audio_ops.stitch_segments`, stream copy) first rewrites each silent pause to the format of the first spoken segment, keeping its length (`conform_silent_segments`), so a pause written before any engine output existed cannot change the chapter's speed or length. The XTTS engine also writes the 650 ms pause for a script entry with nothing to say, which covers its whole-script job handlers (bake, standard, segments). Engine-agnostic: no engine-id branch (#485) |
 | 1.1.2   | 2026-10-04 | Studio team | Stage 5: with a caller-owned `conn`, removed-segment audio is no longer deleted inside `sync_chapter_segments`; it returns `pending_cleanup` and the caller deletes after its commit succeeds (#248). `conn=None` path unchanged. I-10 reworded to match |
 | 1.1.1   | 2026-06-13 | Studio team | Staleness fix: refreshed the example "segment" count surface list (analysis strip, cast palette counts, script-view Numbers toggle) — the in-page character sidebar is removed by the site redesign (casting moves to a right-hand Cast palette); binding contract (counts derive from `build_chunk_groups`, not row cardinality) unchanged |
 | 1.1.0   | 2026-06-11 | Studio team | Stage 6 groups exposed read-only at `GET /projects/{pid}/chapters/{cid}/render_groups` (`build_chunk_groups` over ordered segments); UI "segment" counts and the script-view Numbers toggle MUST derive from this canonical computation, not sentence-row counts |

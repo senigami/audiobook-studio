@@ -15,7 +15,7 @@ import type {
 import { useProjectActions } from '@/hooks/useProjectActions';
 import { deriveChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
 import { resolveVoiceEngineStatus } from '@/utils/chapterEditorHelpers';
-import { buildVoiceOptions, getDefaultVoiceProfileName, getVoiceOptionLabel } from '@/utils/voiceProfiles';
+import { buildVoiceOptions, getDefaultVoiceProfileName, getVoiceOptionLabel, resolveBookDefaultVoice } from '@/utils/voiceProfiles';
 
 export interface UseBookDataOptions {
   bookId: string;
@@ -46,6 +46,8 @@ export interface BookDataContextValue {
   availableAudiobooks: Audiobook[];
   loading: boolean;
   selectedVoice: string;
+  /** The app-wide default speaker profile, used when the book has no voice of its own. */
+  globalDefaultVoice: string;
   setSelectedVoice: React.Dispatch<React.SetStateAction<string>>;
   speakerProfiles: SpeakerProfile[];
   speakers: Speaker[];
@@ -144,14 +146,11 @@ export function useBookData({
   );
 
   const effectiveProjectVoice = React.useMemo(() => {
-    return (
-      selectedVoice ||
-      project?.speaker_profile_name ||
-      settings?.default_speaker_profile ||
-      getDefaultVoiceProfileName(speakerProfiles, engines) ||
-      ''
+    return resolveBookDefaultVoice(
+      selectedVoice || project?.speaker_profile_name,
+      settings?.default_speaker_profile,
     );
-  }, [selectedVoice, project?.speaker_profile_name, settings?.default_speaker_profile, speakerProfiles, engines]);
+  }, [selectedVoice, project?.speaker_profile_name, settings?.default_speaker_profile]);
 
   const projectVoiceStatus = React.useMemo(() => {
     return resolveVoiceEngineStatus(effectiveProjectVoice, engines || [], speakerProfiles || []);
@@ -197,7 +196,7 @@ export function useBookData({
   );
 
   const totalPredicted = React.useMemo(() => {
-    const profile = speakerProfiles.find((speakerProfile) => speakerProfile.name === effectiveProjectVoice);
+    const profile = speakerProfiles.find((speakerProfile) => speakerProfile.name === (effectiveProjectVoice || getDefaultVoiceProfileName(speakerProfiles, engines)));
     const engineId = profile?.engine || settings?.default_engine || '';
     const targetEngine = engines.find((engine) => engine.engine_id === engineId);
     const calibratedCps = targetEngine?.calibrated_cps;
@@ -251,6 +250,7 @@ export function useBookData({
 
   return {
     bookId,
+    globalDefaultVoice: settings?.default_speaker_profile || '',
     jobs,
     segmentProgress,
     project,

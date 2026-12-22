@@ -80,6 +80,7 @@ const CastToolBody: React.FC = () => {
     engines,
     segmentProgress,
     selectedVoice,
+    globalDefaultVoice,
     segmentUpdate,
     chapterUpdate,
     projectVoiceStatus,
@@ -133,6 +134,7 @@ const CastToolBody: React.FC = () => {
     chapterJobs,
     segmentProgress,
     selectedVoice,
+    defaultSpeakerProfile: globalDefaultVoice,
     segmentUpdate,
     chapterUpdate,
   });

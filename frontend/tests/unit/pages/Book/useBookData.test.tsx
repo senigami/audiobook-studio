@@ -172,7 +172,7 @@ describe('useBookData', () => {
     });
   });
 
-  it('uses the default profile when project and settings voices are absent', async () => {
+  it('leaves the book voice unset when neither the project nor the settings name one', async () => {
     const { result } = renderHook(() =>
       useBookData({
         bookId: 'book-1',
@@ -184,8 +184,10 @@ describe('useBookData', () => {
     );
 
     await waitFor(() => {
-      expect(result.current.effectiveProjectVoice).toBe('Narrator');
+      expect(result.current.loading).toBe(false);
     });
+    expect(result.current.effectiveProjectVoice).toBe('');
+    expect(result.current.projectDefaultVoiceLabel).toBe('Default Speaker');
   });
 
   it('exposes derived runtime values and project actions', async () => {

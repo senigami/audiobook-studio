@@ -100,6 +100,13 @@ describe('Cast inspector list', () => {
     expect(screen.queryByText('Guard')).toBeNull();
   });
 
+  it('says Chapter voice on the narrator row when the chapter has its own voice', () => {
+    render(<Harness localVoice="Bella" />);
+    const row = screen.getByTestId('cast-row-narrator');
+    expect(within(row).getByText(/Chapter voice/)).toBeInTheDocument();
+    expect(within(row).queryByText(/Book default/)).toBeNull();
+  });
+
   it('keeps one cast tab stop and reaches row actions with arrows', () => {
     render(<Harness />);
     const list = screen.getByRole('list', { name: 'Cast' });

@@ -117,6 +117,8 @@ def stitch_segments(
         on_output("No segments to stitch.\n")
         return 1
 
+    conform_silent_segments(segment_wavs)
+
     list_file = _create_temp_manifest(f"{output_path.stem}_", ".list.txt")
     try:
         with open(list_file, "w") as lf:
@@ -142,6 +144,75 @@ def stitch_segments(
     finally:
         if list_file.exists():
             list_file.unlink()
+
+
+# A silent pause is never longer than this; longer all-zero files are left alone.
+_MAX_SILENT_PAUSE_SECONDS = 2.0
+
+
+def write_zero_wav(path: Path, *, channels: int, sample_width: int, rate: int, duration_ms: int) -> Path:
+    """Write a PCM WAV of silence in the given format, atomically (tmp then replace)."""
+    import wave  # noqa: PLC0415
+
+    frames = int(rate * duration_ms / 1000)
+    zero = b"\x80" if sample_width == 1 else b"\x00"  # 8-bit WAV is unsigned
+    tmp = path.with_name(path.name + ".part")
+    with wave.open(str(tmp), "wb") as wav:
+        wav.setnchannels(channels)
+        wav.setsampwidth(sample_width)
+        wav.setframerate(rate)
+        wav.writeframes(zero * frames * channels * sample_width)
+    tmp.replace(path)
+    return path
+
+
+def _wav_format(path: Path) -> tuple[int, int, int, int] | None:
+    """Channels, sample width, rate and frame count of a PCM WAV, or None when unreadable."""
+    import wave  # noqa: PLC0415
+
+    try:
+        with wave.open(str(path), "rb") as wav:
+            return wav.getnchannels(), wav.getsampwidth(), wav.getframerate(), wav.getnframes()
+    except (OSError, EOFError, wave.Error):
+        return None
+
+
+def _is_silent_pause(path: Path, fmt: tuple[int, int, int, int]) -> bool:
+    import wave  # noqa: PLC0415
+
+    channels, width, rate, frames = fmt
+    if rate <= 0 or frames <= 0 or frames / rate > _MAX_SILENT_PAUSE_SECONDS:
+        return False
+    zero = 0x80 if width == 1 else 0
+    try:
+        with wave.open(str(path), "rb") as wav:
+            data = wav.readframes(frames)
+    except (OSError, EOFError, wave.Error):
+        return False
+    return bool(data) and data.count(zero) == len(data)
+
+
+def conform_silent_segments(segment_wavs: list[Path]) -> None:
+    """Rewrite silent pauses to the format of the first spoken segment.
+
+    The stitch copies streams (``-c copy``) and the output takes the first
+    file's format, so a silent pause written before any engine output existed
+    (a parallel render, a chapter that opens with "…", an engine that is not
+    24 kHz mono) would otherwise shorten the pause or, when it comes first,
+    play every following line at the wrong speed. Spoken segments are never
+    touched; a silence keeps its duration.
+    """
+    formats = [(path, _wav_format(path)) for path in segment_wavs]
+    silent = {path for path, fmt in formats if fmt is not None and _is_silent_pause(path, fmt)}
+    reference = next((fmt for path, fmt in formats if fmt is not None and path not in silent), None)
+    if reference is None:
+        return
+    ref_channels, ref_width, ref_rate, _ = reference
+    for path, fmt in formats:
+        if path not in silent or fmt is None or fmt[:3] == (ref_channels, ref_width, ref_rate):
+            continue
+        duration_ms = int(round(fmt[3] * 1000 / fmt[2]))
+        write_zero_wav(path, channels=ref_channels, sample_width=ref_width, rate=ref_rate, duration_ms=duration_ms)
 
 
 def _ffmpeg_concat_entry(path: Path) -> str:
