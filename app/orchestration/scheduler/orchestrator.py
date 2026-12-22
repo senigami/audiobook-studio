@@ -985,9 +985,9 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
                 existing = _group_ready_audio_path(group, chapter_dir)
                 return str(existing) if existing else None
 
-            audio_filename = payload.get("chapter_file") or f"{chapter_id}.wav"
             from pathlib import Path
-            output_path = str(chapter_dir / f"{Path(str(audio_filename)).stem}.wav")
+            from app.utils.chapter_files import chapter_wav_filename
+            output_path = str(chapter_dir / chapter_wav_filename(payload.get("split_part")))
 
             chapter_task = ChapterSynthesisTask(
                 task_id=context.task_id,

@@ -44,7 +44,7 @@ def test_cancelled_tasks_bounded_by_ttl_sweep(monkeypatch):
     fake_now["t"] = 1000.0 + server._CANCELLED_TASK_TTL_SECONDS + 60.0
     server.cancel_task("trigger-sweep")
 
-    assert set(server._cancelled_tasks.keys()) == {"recent-task", "trigger-sweep"}, (
+    assert set(server._cancelled_tasks.keys()) == {("recent-task", ""), ("trigger-sweep", "")}, (
         f"expected only the two recent entries to survive the sweep, got: "
         f"{sorted(server._cancelled_tasks.keys())}"
     )
@@ -67,6 +67,6 @@ def test_normal_cancel_then_synthesize_flow_is_unaffected(monkeypatch, tmp_path)
     assert server._is_task_cancelled("normal-task") is True
 
     with server._state_lock:
-        server._cancelled_tasks.pop("normal-task", None)
+        server._cancelled_tasks.pop(("normal-task", ""), None)
 
     assert server._is_task_cancelled("normal-task") is False

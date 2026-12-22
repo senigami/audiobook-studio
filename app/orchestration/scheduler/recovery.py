@@ -126,11 +126,9 @@ def derive_output_path(context: TaskContext) -> str:
         return ""
     from app.core.config import get_chapter_dir  # noqa: PLC0415
 
-    try:
-        split_part = int(payload.get("split_part") or 0)
-    except (TypeError, ValueError):
-        split_part = 0
-    name = "chapter.wav" if split_part == 0 else f"chapter_{split_part}.wav"
+    from app.utils.chapter_files import chapter_wav_filename  # noqa: PLC0415
+
+    name = chapter_wav_filename(payload.get("split_part"))
     return str(Path(get_chapter_dir(project_id, context.chapter_id)) / name)
 
 

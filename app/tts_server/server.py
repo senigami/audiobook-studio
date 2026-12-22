@@ -166,7 +166,10 @@ _plugins_dir: Path = PLUGINS_DIR
 # while still queued) left a permanent entry with no eviction path. Storing a
 # timestamp lets `_sweep_cancelled_tasks` bound growth without changing
 # `_is_task_cancelled`'s semantics for any cancellation within the TTL window.
-_cancelled_tasks: dict[str, float] = {}
+# Keyed by (task_id, attempt_id) (#393): attempt_id "" is the whole-task
+# marker a user cancel sets; a timed-out attempt sets only its own key, so a
+# retry of the same task id (a new attempt id) is not cancelled by it.
+_cancelled_tasks: dict[tuple[str, str], float] = {}
 _CANCELLED_TASK_TTL_SECONDS = 300.0
 _ready_port: int | None = None
 # Syntheses currently inside an engine call. A plugin refresh shuts the old
@@ -174,10 +177,15 @@ _ready_port: int | None = None
 _active_syntheses = 0
 
 
-def _is_task_cancelled(task_id: str) -> bool:
-    """Thread-safe membership check; _cancelled_tasks is mutated under _state_lock."""
+def _is_task_cancelled(task_id: str, attempt_id: str = "") -> bool:
+    """Thread-safe membership check; _cancelled_tasks is mutated under _state_lock.
+
+    True for a whole-task marker or a marker for this exact attempt.
+    """
     with _state_lock:
-        return task_id in _cancelled_tasks
+        return (task_id, "") in _cancelled_tasks or (
+            bool(attempt_id) and (task_id, attempt_id) in _cancelled_tasks
+        )
 
 
 def _sweep_cancelled_tasks(now: float | None = None) -> None:
@@ -254,6 +262,8 @@ class SynthesizeRequest(BaseModel):
     language: str = "en"
     script: Optional[list[dict[str, Any]]] = None
     task_id: Optional[str] = None
+    # Per-attempt id (#393): lets a cancel target one attempt of a task id.
+    attempt_id: Optional[str] = None
 
 
 class PreviewRequest(BaseModel):
@@ -668,16 +678,21 @@ def reverify_engine(engine_id: str) -> dict[str, Any]:
     }
 
 
+class CancelRequest(BaseModel):
+    attempt_id: Optional[str] = None
+
+
 @app.post("/tasks/{task_id}/cancel")
-def cancel_task(task_id: str) -> dict[str, Any]:
-    """Mark a task as cancelled so the synthesis loop can terminate it."""
+def cancel_task(task_id: str, body: Optional[CancelRequest] = None) -> dict[str, Any]:
+    """Mark a task (or one attempt of it) as cancelled so synthesis can terminate it."""
+    attempt_id = (body.attempt_id if body and body.attempt_id else "")
     with _state_lock:
-        _cancelled_tasks[task_id] = time.monotonic()
+        _cancelled_tasks[(task_id, attempt_id)] = time.monotonic()
         # Bound growth (COR-B-4): sweep stale markers on every new cancellation
         # instead of only ever discarding on a matching /synthesize call.
         _sweep_cancelled_tasks()
     logger.info("Task %s marked for cancellation", task_id)
-    return {"ok": True, "task_id": task_id}
+    return {"ok": True, "task_id": task_id, "attempt_id": attempt_id or None}
 
 
 def _engine_readiness_status(plugin) -> str:
@@ -754,7 +769,7 @@ async def synthesize(body: SynthesizeRequest) -> dict[str, Any]:
         language=str(request_dict.get("language", body.language)),
         script=request_dict.get("script") or body.script,  # type: ignore[arg-type]
         task_id=body.task_id,
-        cancel_check=lambda: _is_task_cancelled(body.task_id) if body.task_id else False,
+        cancel_check=lambda: _is_task_cancelled(body.task_id, body.attempt_id or "") if body.task_id else False,
     )
 
     global _active_syntheses  # noqa: PLW0603
@@ -785,7 +800,9 @@ async def synthesize(body: SynthesizeRequest) -> dict[str, Any]:
             _active_syntheses -= 1
             # Cleanup cancellation flag after synthesis attempt
             if body.task_id:
-                _cancelled_tasks.pop(body.task_id, None)
+                _cancelled_tasks.pop((body.task_id, body.attempt_id or ""), None)
+                if body.attempt_id:
+                    _cancelled_tasks.pop((body.task_id, ""), None)
 
     if not result.ok:
         correlation_id = uuid.uuid4().hex[:12]
