@@ -29,6 +29,7 @@ const draftChapter: Chapter = {
   project_id: 'book-1',
   title: 'Draft Chapter',
   text_content: 'Original draft text',
+  text_revision: 'rev-0',
   speaker_profile_name: null,
   sort_order: 0,
   audio_status: 'unprocessed',
@@ -105,6 +106,7 @@ describe('ChapterTextPanel', () => {
 
     expect(api.updateChapter).toHaveBeenCalledWith('chapter-draft', {
       text_content: 'Updated draft text',
+      base_revision: 'rev-0',
     });
     expect(onSaved).toHaveBeenCalled();
     expect(screen.getByText(/autosaved/i)).toBeInTheDocument();
@@ -164,6 +166,24 @@ describe('ChapterTextPanel', () => {
     });
   });
 
+  it('reports dirty while a draft edit is refused as a conflict, so leaving is guarded', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(api.updateChapter).mockRejectedValue(Object.assign(new Error('conflict'), { status: 409 }));
+    const onDirtyChange = vi.fn();
+    render(<ChapterTextPanel chapter={draftChapter} onDirtyChange={onDirtyChange} />);
+    await act(async () => {});
+    fireEvent.change(screen.getByLabelText('Chapter manuscript text'), {
+      target: { value: 'Edit the server refused' },
+    });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(screen.getByText('Not saved: changed elsewhere')).toBeInTheDocument();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+  });
+
   async function openResyncDialog() {
     render(<ChapterTextPanel chapter={producedChapter} />);
     await waitFor(() => {
@@ -185,7 +205,7 @@ describe('ChapterTextPanel', () => {
     await waitFor(() => {
       expect(api.addProcessingQueue).toHaveBeenCalledTimes(1);
     });
-    expect(api.updateChapter).toHaveBeenCalledWith('chapter-rendered', { text_content: 'Updated rendered text' });
+    expect(api.updateChapter).toHaveBeenCalledWith('chapter-rendered', { text_content: 'Updated rendered text', base_revision: 'rev-0' });
     expect(api.addProcessingQueue).toHaveBeenCalledWith('book-1', 'chapter-rendered', 0, undefined, false);
     expect(vi.mocked(api.updateChapter).mock.invocationCallOrder[0])
       .toBeLessThan(vi.mocked(api.addProcessingQueue).mock.invocationCallOrder[0]);
@@ -198,7 +218,7 @@ describe('ChapterTextPanel', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Apply these changes?' })).not.toBeInTheDocument();
     });
-    expect(api.updateChapter).toHaveBeenCalledWith('chapter-rendered', { text_content: 'Updated rendered text' });
+    expect(api.updateChapter).toHaveBeenCalledWith('chapter-rendered', { text_content: 'Updated rendered text', base_revision: 'rev-0' });
     expect(api.addProcessingQueue).toHaveBeenCalledTimes(0);
   });
 

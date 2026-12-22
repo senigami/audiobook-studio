@@ -101,10 +101,13 @@ export function useSegmentInventory(job: Job | null | undefined): {
         };
       }
       const isDone = span.status === 'rendered';
+      // A line that failed in an earlier render is saved as failed; it stays
+      // listed once the live map has cleared.
+      const isFailed = span.status === 'failed';
       return {
         id: span.id,
         charCount: span.char_count,
-        phase: (isDone ? 'done' : 'preparing') as SegmentRenderPhase,
+        phase: (isFailed ? 'failed' : isDone ? 'done' : 'preparing') as SegmentRenderPhase,
         progress: isDone ? 1 : 0,
         engineId,
       };

@@ -76,7 +76,7 @@ def test_update_chapter_deletes_removed_segment_audio_after_commit(chapter_with_
     _pid, cid, segs, wavs = chapter_with_audio
     result = update_chapter(cid, text_content="One.")
 
-    assert set(result) == {"success", "lost_assignments_count"}
+    assert set(result) == {"success", "lost_assignments_count", "text_revision"}
     assert result["success"] is True
     assert wavs[segs[0]["id"]].exists()
     assert not wavs[segs[1]["id"]].exists()

@@ -198,6 +198,8 @@ export interface Chapter {
   project_id: string;
   title: string;
   text_content: string;
+  /** Revision of text_content as the server holds it; sent back as base_revision on a text save. */
+  text_revision?: string;
   speaker_profile_name: string | null;
   sort_order: number;
   audio_status: 'unprocessed' | 'processing' | 'done' | 'error' | 'failed' | 'cancelled';

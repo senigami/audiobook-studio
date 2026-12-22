@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-22
+
+### Chapter editor
+
+- **Autosave no longer overwrites newer text:** if a chapter changed in another tab or window, the editor keeps what you typed, says the chapter changed somewhere else, and offers Load server copy instead of silently replacing the newer text.
+- **Closing the tab keeps your last edits:** a pause under 1.5 seconds before closing no longer loses typing. Very long chapters (roughly 64 KB of text) can still miss that last save, because browsers cap what a closing page may send.
+- **Deleted chapters forget their remembered mode.**
+
+### Rendering and voices
+
+- **Chapters no longer stall on lines with only punctuation:** a line that is just "…" or a bullet is no longer sent to the voice engine (which made the render fail). It becomes a short silent pause (about 0.65 seconds) in the chapter audio, and the chapter finishes and stitches as normal.
+- **Failed lines stay listed:** when a line fails for good, it is remembered. After a reload the chapter editor still says how many lines failed and "Show failed lines" lists them.
+- **The book's default voice shows correctly:** the chapter editor and the Cast page now agree on the book default (the book's own voice, then your app-wide default speaker). The Cast page selects "Default Speaker" when the book has no voice of its own, and the narrator row says "Chapter voice" when the chapter has its own.
+- **Voice engine errors reach the log:** errors and warnings from the voice server are now written to the app log at their real level, with the error's details, so a failed render can be traced.
+
+## [Changed] - 2026-12-22
+
+### Chapters
+
+- **Drop files onto Add Chapter:** the Add Chapter sheet on a book's Contents page now has a drop zone. Drop several .txt files at once (or use "or browse"), see each one listed with a Ready, Reading or Not supported label, and add them all as chapters with one button. Files of the wrong type are skipped, not blocking.
+
+### Deletes
+
+- **Undo instead of confirm for more deletes:** deleting a character, a saved backup, a finished audiobook or a voice sample now hides it at once and shows an Undo for 10 seconds, instead of asking first. If the delete fails, the item comes back with a Try again.
+
 ## [Changed] - 2026-12-21
 
 ### Accessibility

@@ -35,7 +35,7 @@ interface VariantEditorProps {
     onTest: (name: string) => void;
     onDeleteVariant: (name: string) => void;
     onMoveVariant: (profile: SpeakerProfile) => void;
-    onRefresh: () => void;
+    onRefresh: () => void | Promise<unknown>;
     onBuildNow: (name: string, files: File[], speakerId?: string, variantName?: string) => Promise<boolean>;
     requestConfirm: (config: { title: string; message: string; onConfirm: () => void; isDestructive?: boolean; isAlert?: boolean }) => void;
     voiceName: string;
@@ -85,6 +85,7 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
         handlePlaySample,
         handleSpeedChange,
         handleDeleteSample,
+        hiddenSamples,
         uploadFiles
     } = useVariantActions(profile, onRefresh, onTest, requestConfirm);
 
@@ -426,6 +427,7 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
                 playingSample={playingSample}
                 handlePlaySample={handlePlaySample}
                 handleDeleteSample={handleDeleteSample}
+                hiddenSamples={hiddenSamples}
                 onRecordClick={() => setIsRecordModeOpen(v => !v)}
             />}
 

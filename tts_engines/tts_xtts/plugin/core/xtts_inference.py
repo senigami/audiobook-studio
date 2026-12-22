@@ -347,6 +347,17 @@ def _run_synthesis_loop(
                         segment_wav_chunks.append(silence)
                         pause_indices.add(len(all_wav_chunks) - 1)
 
+            if "save_path" in segment and not segment_wav_chunks:
+                # Nothing to say (only punctuation, e.g. "…" or a bullet): the
+                # segment is a paragraph pause, not a missing file. Studio
+                # writes this silence itself before dispatch; this covers the
+                # job handlers that send a whole script (bake, standard,
+                # segments) so one such line cannot fail the request.
+                silence = _torch.zeros(int(SAMPLE_RATE * PARAGRAPH_PAUSE_MS / 1000))
+                all_wav_chunks.append(silence)
+                segment_wav_chunks.append(silence)
+                pause_indices.add(len(all_wav_chunks) - 1)
+
             if "save_path" in segment and segment_wav_chunks:
                 seg_wav = _torch.cat(segment_wav_chunks, dim=0)
                 _save_wav(segment["save_path"], seg_wav, SAMPLE_RATE)

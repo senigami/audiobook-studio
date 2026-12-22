@@ -5,7 +5,7 @@ import { useDragDropHighlight } from '@/hooks/useDragDropHighlight';
 type ImportFilesHandler = (files: FileList | File[] | null | undefined) => void | Promise<void>;
 
 interface ChapterImportBarProps {
-  onImportFiles: ImportFilesHandler;
+  onImportFiles: (files: FileList | File[] | null | undefined) => unknown;
   submitting: boolean;
   compact?: boolean;
 }

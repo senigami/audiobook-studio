@@ -431,7 +431,11 @@ def make_dispatch_segment_bridge_call(orchestrator: Any) -> Callable[[SegmentSyn
     """
 
     def _bridge_call(child: SegmentSynthesisTask) -> TaskResult:
-        from app.domain.chunk_groups import build_script_entry_for_group  # noqa: PLC0415
+        from app.domain.chunk_groups import (  # noqa: PLC0415
+            build_script_entry_for_group,
+            group_has_speakable_text,
+            render_silent_group,
+        )
         from app.core.config import get_chapter_dir  # noqa: PLC0415
 
         parent_ctx = getattr(child, "_parent_context", None) or {}
@@ -443,6 +447,9 @@ def make_dispatch_segment_bridge_call(orchestrator: Any) -> Callable[[SegmentSyn
         on_segment_tick = parent_ctx.get("on_segment_tick")
 
         chapter_dir = get_chapter_dir(project_id, chapter_id) if project_id and chapter_id else None
+        if chapter_dir is not None and not group_has_speakable_text(child.group):
+            # Nothing to say (e.g. "…"): a silent pause, written here, never an engine call.
+            return TaskResult(status="completed", output_path=str(render_silent_group(child.group, chapter_dir)))
         script_entry = build_script_entry_for_group(
             child.group, chapter_dir, default_profile=voice_profile_id, safe_mode=safe_mode,
         )
@@ -1351,6 +1358,10 @@ class ChapterSynthesisTask(StudioTask):
                     if result.status != "completed":
                         had_failure = True
                         failure_message = result.message or failure_message
+                        # The live map clears when the render ends; the failed
+                        # lines must stay findable after a reload, so the
+                        # state is saved on the rows themselves.
+                        self._persist_failed_group(final_child)
                         continue
 
                     completed += 1
@@ -1404,6 +1415,16 @@ class ChapterSynthesisTask(StudioTask):
             done_chars=total_chars, total_chars=total_chars,
         )
         return TaskResult(status="completed", message="Chapter render completed.")
+
+    def _persist_failed_group(self, child: SegmentSynthesisTask) -> None:
+        """Mark a permanently failed group's rows ``failed`` in the database."""
+        ids = [seg["id"] for seg in ((child.group or {}).get("segments") or []) if seg.get("id")]
+        try:
+            from app.db.segments import update_segments_status_bulk  # noqa: PLC0415
+
+            update_segments_status_bulk(ids, self.chapter_id, "failed")
+        except Exception:
+            logger.warning("Could not save failed state for segments %s", ids, exc_info=True)
 
     def cancel(self) -> None:
         """Signal all children to stop via the shared ``stop_event``.

@@ -39,6 +39,9 @@ vi.mock('@/pages/Book/components/AddChapterModal', () => ({
         <button type="button" onClick={() => props.onStartBlank('Prologue')}>
           Start blank
         </button>
+        <button type="button" onClick={() => void props.onImportFiles([new File(['t'], 'One.txt'), new File(['t'], 'Two.txt')])}>
+          Import staged files
+        </button>
       </>
     ) : null,
 }));
@@ -152,6 +155,27 @@ describe('ContentsStage publish-readiness control', () => {
     await waitFor(() => {
       expect(handleCreateChapter).toHaveBeenNthCalledWith(1, 'First', '', first, 1);
       expect(handleCreateChapter).toHaveBeenNthCalledWith(2, 'Second', '', second, 2);
+    });
+  });
+
+  it.each([
+    { label: 'closes the Add Chapter sheet when every dropped file imports', results: [true, true], open: false },
+    { label: 'keeps the Add Chapter sheet open when a dropped file fails to import', results: [true, false], open: true },
+  ])('$label', async ({ results, open }) => {
+    const handleCreateChapter = vi.fn();
+    results.forEach((r) => handleCreateChapter.mockResolvedValueOnce(r));
+    vi.mocked(useBookDataContext).mockReturnValue({
+      ...vi.mocked(useBookDataContext)(),
+      actions: { ...vi.mocked(useBookDataContext)().actions, handleCreateChapter },
+      chapters: [makeChapter('ch-1', 'unprocessed')],
+    } as any);
+    renderInRouter(<ContentsStage />);
+    fireEvent.click(screen.getByRole('button', { name: '+ New chapter' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Import staged files' }));
+    await waitFor(() => expect(handleCreateChapter).toHaveBeenCalledTimes(2));
+    await waitFor(() => {
+      if (open) expect(screen.getByRole('button', { name: 'Import staged files' })).toBeInTheDocument();
+      else expect(screen.queryByRole('button', { name: 'Import staged files' })).not.toBeInTheDocument();
     });
   });
 

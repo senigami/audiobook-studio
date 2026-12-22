@@ -43,22 +43,47 @@ export function getVariantDisplayName(profile?: Pick<SpeakerProfile, 'name' | 'v
     return 'Default';
 }
 
-export function isDefaultVoiceProfile(profile?: Pick<SpeakerProfile, 'name' | 'variant_name' | 'is_default'> | null): boolean {
+/**
+ * Whether a profile is its own speaker's default variant (the base profile,
+ * named without " - <variant>"). This is per speaker: the API's `is_default`
+ * means "the app-wide default voice", a different question that
+ * getDefaultVoiceProfileName asks first.
+ */
+export function isDefaultVoiceProfile(profile?: Pick<SpeakerProfile, 'name' | 'variant_name'> | null): boolean {
     if (!profile) return false;
     const profileName = typeof profile.name === 'string' ? profile.name : '';
-    return profile.is_default || profile.variant_name === 'Default' || !profileName.includes(' - ');
+    return profile.variant_name === 'Default' || !profileName.includes(' - ');
+}
+
+function isAppDefaultVoiceProfile(profile: Pick<SpeakerProfile, 'is_default'>): boolean {
+    return Boolean(profile.is_default);
+}
+
+/**
+ * The voice a book speaks with when its own is unset: the book's stored voice,
+ * then the app-wide default speaker profile, else nothing (never a guess from
+ * the profile list). Every screen that shows or uses the book default goes
+ * through this one rule.
+ */
+export function resolveBookDefaultVoice(
+    projectVoice?: string | null,
+    globalDefault?: string | null,
+): string {
+    return (projectVoice || '').trim() || (globalDefault || '').trim() || '';
 }
 
 export function getDefaultVoiceProfileName(profiles: SpeakerProfile[], engines?: TtsEngine[]): string | null {
     if (engines && engines.length > 0) {
         const selectable = profiles.filter(p => isVoiceProfileSelectable(p, engines));
         return (
+            selectable.find(isAppDefaultVoiceProfile)?.name ||
             selectable.find(isDefaultVoiceProfile)?.name ||
             selectable[0]?.name ||
             null
         );
     }
     return (
+        profiles.find(isAppDefaultVoiceProfile)?.name ||
         profiles.find(isDefaultVoiceProfile)?.name ||
         profiles[0]?.name ||
         null

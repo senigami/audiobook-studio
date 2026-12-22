@@ -1,14 +1,14 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import type { Character, CharacterRollup, Speaker, SpeakerProfile, TtsEngine, VoiceMetadata } from '@/types';
 import { CharacterRollupSummary } from '@/components/CharacterRollupSummary';
 import { api } from '@/api';
 import { Plus, Trash2, User as UserIcon, Sparkles } from 'lucide-react';
 import { ColorSwatchPicker } from '@/components/forms/ColorSwatchPicker';
-import { ConfirmModal } from '@/components/overlays/ConfirmModal';
+import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 import { CastingSuggestionsModal } from '@/components/CastingSuggestionsModal';
 import { VoiceProfileSelect } from '@/pages/ChapterEditor/components/VoiceProfileSelect';
 import { buildVoiceOptions } from '@/utils/voiceProfiles';
-import { emitToast, TOAST_UNDO_MS } from '@/utils/toast';
+import { emitToast } from '@/utils/toast';
 
 interface CharactersTabProps {
   projectId: string;
@@ -29,22 +29,17 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
   const [newVoice, setNewVoice] = useState('');
   const [newColor, setNewColor] = useState('#8b5cf6');
 
-  const [confirmConfig, setConfirmConfig] = useState<{
-    title: string;
-    message: string;
-    onConfirm: () => void;
-    isDestructive?: boolean;
-    confirmText?: string;
-  } | null>(null);
-
   // AI casting — "Suggest voices for this character" (POST /api/voices/cast)
   const [voiceMetadataList, setVoiceMetadataList] = useState<VoiceMetadata[]>([]);
   const [castingCharacter, setCastingCharacter] = useState<Character | null>(null);
 
-  // Pending, undoable character deletes keyed by character id — the actual
-  // delete request (and its row removal) is deferred until the toast's undo
-  // window elapses.
-  const pendingDeletesRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  // Characters waiting out their undo window are hidden from the list.
+  const { hiddenIds: hiddenCharacterIds, schedule: scheduleDelete } = usePendingDeletes();
+
+  const visibleCharacters = useMemo(
+    () => characters.filter(c => !hiddenCharacterIds.has(c.id)),
+    [characters, hiddenCharacterIds]
+  );
 
   const loadCharacters = async () => {
     setLoading(true);
@@ -148,41 +143,16 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
     }
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    setConfirmConfig({
-      title: 'Delete Character',
-      message: `Delete character "${name}"? All assigned sentences will revert to the default speaker.`,
-      isDestructive: true,
-      onConfirm: () => {
-        // The confirm dialog already gates this, but the delete itself is
-        // still deferred so "Undo" on the toast can cancel it before the
-        // backend delete (and the row removal) ever happens.
-        const existingPending = pendingDeletesRef.current[id];
-        if (existingPending) clearTimeout(existingPending);
-
-        pendingDeletesRef.current[id] = setTimeout(async () => {
-          delete pendingDeletesRef.current[id];
-          try {
-            await api.deleteCharacter(id);
-            setCharacters(prev => prev.filter(c => c.id !== id));
-            api.fetchCharacterRollup(projectId).then(setRollup).catch(() => setRollup(null));
-          } catch (e) {
-            console.error("Failed to delete character", e);
-            emitToast('Failed to delete character.');
-          }
-        }, TOAST_UNDO_MS);
-
-        emitToast(`Deleted "${name}".`, {
-          label: 'Undo',
-          onClick: () => {
-            const pending = pendingDeletesRef.current[id];
-            if (pending) {
-              clearTimeout(pending);
-              delete pendingDeletesRef.current[id];
-            }
-          }
-        });
-      }
+  const handleDelete = (id: string, name: string) => {
+    // Hides the row now; the request waits for the undo window.
+    scheduleDelete(id, {
+      message: `Deleted "${name}"`,
+      failureMessage: `Couldn't delete "${name}"`,
+      run: async () => {
+        await api.deleteCharacter(id);
+        setCharacters(prev => prev.filter(c => c.id !== id));
+        api.fetchCharacterRollup(projectId).then(setRollup).catch(() => setRollup(null));
+      },
     });
   };
 
@@ -249,14 +219,14 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
       ) : (
         <div style={{ display: 'grid', gap: '0.8rem' }}>
           {typeof pinnedRow === 'function' ? pinnedRow(rollup) : pinnedRow}
-          {characters.length === 0 && (
+          {visibleCharacters.length === 0 && (
             <div style={{ textAlign: 'center', padding: '2rem', background: 'var(--surface)', borderRadius: '12px', border: '1px solid var(--border)', borderStyle: 'dashed' }}>
               <UserIcon size={28} color="var(--text-muted)" style={{ margin: '0 auto 0.75rem', opacity: 0.5 }} />
               <p style={{ color: 'var(--text-muted)' }}>No additional characters yet.</p>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', opacity: 0.8, marginTop: '0.5rem' }}>Add characters to assign specific speakers to lines of dialog.</p>
             </div>
           )}
-          {characters.map(char => (
+          {visibleCharacters.map(char => (
             <div key={char.id} style={{ display: 'flex', alignItems: 'center', gap: '1rem', background: 'var(--surface)', padding: '0.8rem 1rem', borderRadius: '12px', border: '1px solid var(--border)' }}>
 
               <ColorSwatchPicker value={char.color || '#8b5cf6'} onChange={(color) => handleUpdateColor(char.id, color)} size="md" />
@@ -350,19 +320,6 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
           ))}
         </div>
       )}
-
-      <ConfirmModal
-        isOpen={!!confirmConfig}
-        title={confirmConfig?.title || ''}
-        message={confirmConfig?.message || ''}
-        onConfirm={() => {
-          confirmConfig?.onConfirm();
-          setConfirmConfig(null);
-        }}
-        onCancel={() => setConfirmConfig(null)}
-        isDestructive={confirmConfig?.isDestructive}
-        confirmText={confirmConfig?.confirmText}
-      />
 
       <CastingSuggestionsModal
         isOpen={!!castingCharacter}

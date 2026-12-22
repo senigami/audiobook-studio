@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildVoiceOptions, getDefaultEngineId, getDefaultVoiceProfileName } from '@/utils/voiceProfiles';
+import { buildVoiceOptions, getDefaultEngineId, getDefaultVoiceProfileName, isDefaultVoiceProfile, resolveBookDefaultVoice } from '@/utils/voiceProfiles';
 import type { SpeakerProfile, Speaker, Character, TtsEngine } from '@/types';
 
 describe('voiceProfiles - buildVoiceOptions grouping', () => {
@@ -153,5 +153,36 @@ describe('getDefaultEngineId', () => {
     ];
 
     expect(getDefaultEngineId(engines)).toBe('');
+  });
+});
+
+describe('book default voice', () => {
+  // Real shapes from /api/speaker-profiles: Bella first in the list and not the default.
+  const profiles = [
+    { name: 'Bella', speaker_id: 's1', variant_name: null, is_default: false, engine: 'elevenlabs' },
+    { name: 'Dark Fantasy', speaker_id: 's2', variant_name: null, is_default: true, engine: 'xtts' },
+  ] as unknown as SpeakerProfile[];
+
+  it('picks the profile the API flags as default, not the first name without a dash', () => {
+    expect(getDefaultVoiceProfileName(profiles)).toBe('Dark Fantasy');
+  });
+
+  it("keeps a speaker's base profile as its default variant when it is not the app default", () => {
+    // Per-speaker variant lists (NarratorCard, CastPalette, AddVoiceSheet) and
+    // VariantEditor's rename branch ask "is this the speaker's own default",
+    // not "is this the app-wide default voice".
+    const variants = [
+      { name: 'Bella - Angry', speaker_id: 's1', variant_name: 'Angry', is_default: false, engine: 'xtts' },
+      { name: 'Bella', speaker_id: 's1', variant_name: null, is_default: false, engine: 'xtts' },
+    ] as unknown as SpeakerProfile[];
+    expect(isDefaultVoiceProfile(variants[1])).toBe(true);
+    expect(isDefaultVoiceProfile(variants[0])).toBe(false);
+    expect(getDefaultVoiceProfileName(variants)).toBe('Bella');
+  });
+
+  it('resolves the project voice, then the global setting, else nothing', () => {
+    expect(resolveBookDefaultVoice('Bella', 'Dark Fantasy')).toBe('Bella');
+    expect(resolveBookDefaultVoice('', 'Dark Fantasy')).toBe('Dark Fantasy');
+    expect(resolveBookDefaultVoice(null, null)).toBe('');
   });
 });
