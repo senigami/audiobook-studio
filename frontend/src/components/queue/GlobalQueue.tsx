@@ -258,10 +258,13 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
         }
         const next = [...pendingJobs];
         [next[from], next[to]] = [next[to], next[from]];
+        // Same guard as a drag: live queue updates must not snap the order
+        // back before the server commit lands (handleDragEnd releases it).
+        handleDragStart();
         handleReorder(next);
         keyboardCommitPending.current = true;
         setLiveAnnouncement(`Moved ${delta < 0 ? 'up' : 'down'} to position ${to + 1} of ${next.length}`);
-    }, [pendingJobs, handleReorder]);
+    }, [pendingJobs, handleReorder, handleDragStart]);
     React.useEffect(() => {
         if (!keyboardCommitPending.current) return;
         keyboardCommitPending.current = false;

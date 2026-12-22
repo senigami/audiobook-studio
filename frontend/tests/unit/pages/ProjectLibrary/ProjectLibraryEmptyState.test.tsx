@@ -88,4 +88,12 @@ describe('first-run checklist (U13)', () => {
     fireEvent.click(screen.getByRole('button', { name: /add a manuscript/i }))
     expect(setShowModal).toHaveBeenCalledWith(true)
   })
+
+  it('is gone once the library has a project', () => {
+    const project = { id: 'p1', name: 'Book', created_at: 0, updated_at: 0 }
+    mockHook.mockReturnValue(baseHookReturn({ projects: [project], sortedProjects: [project], filteredProjects: [project] }))
+    wrap(<ProjectLibrary />)
+    expect(screen.queryByRole('heading', { name: 'Get started' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /add a manuscript/i })).toBeNull()
+  })
 })
