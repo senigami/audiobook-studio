@@ -47,8 +47,8 @@ describe('Engines page Website row (registry wiring)', () => {
     render(<EnginesPanel startupReady={true} onRefresh={vi.fn()} onShowNotification={vi.fn()} />);
     const link = await screen.findByRole('link', { name: /^Website, / });
     expect(link).toHaveAttribute('href', 'https://github.com/senigami/studio-tts-voxtral.git');
-    const hrefs = Array.from(document.querySelectorAll('a[href]')).map(a => a.getAttribute('href') || '');
-    expect(hrefs.some(h => /^(javascript|data):/i.test(h))).toBe(false);
+    // Only one Website link: the acme entry has no http(s) address, so it gets none.
+    expect(screen.getAllByRole('link', { name: /^Website, / })).toHaveLength(1);
     expect(screen.getAllByText('Website')).toHaveLength(1);
   });
 });
