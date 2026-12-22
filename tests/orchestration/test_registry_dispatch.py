@@ -172,3 +172,63 @@ def test_failed_segment_retry_writes_failed_entries_with_closed_code(orchestrato
     assert set(maps[-1]) == {"seg-a", "seg-b"}
     assert all(e["phase"] == "failed" and e["reason_code"] == "timeout" for e in maps[-1].values())
     assert "Synthesis timed out" not in str(maps[-1])
+
+
+def _segment_task(segment_ids, chapter_id=None, ephemeral=False):
+    class SegTask(MockTask):
+        def describe(self):
+            return TaskContext(
+                task_id=self.task_id, task_type="mock", chapter_id=chapter_id, ephemeral=ephemeral,
+                payload={"engine_id": self.engine_id, "segment_ids": segment_ids},
+            )
+    return SegTask("retry_job", engine_id="registry_engine")
+
+
+def _run_with_handler(orchestrator, task, handler_result, segment_rows=None):
+    reg = JobHandlerRegistry()
+    reg.register_engine("registry_engine", MagicMock(return_value=handler_result))
+    writes = []
+    with patch("app.orchestration.scheduler.orchestrator_helpers.get_handler_registry", return_value=reg), \
+         patch("app.db.state.update_job", side_effect=lambda jid, **kw: writes.append((jid, kw))), \
+         patch("app.db.segments.get_chapter_segments", return_value=segment_rows or []):
+        result = orchestrator._dispatch(task=task, context=task.describe())
+    return result, [kw["active_segments_map"] for _, kw in writes if kw.get("active_segments_map")]
+
+
+def test_failed_segment_retry_skips_lines_that_rendered_before_the_failure(orchestrator):
+    """The mixed handler stops at the first failed group; groups before it are
+    done in the DB and must not be named as failed (or re-rendered on retry)."""
+    task = _segment_task(["seg-a", "seg-b"], chapter_id="ch1")
+    rows = [{"id": "seg-a", "audio_status": "done"}, {"id": "seg-b", "audio_status": "processing"}]
+    result, maps = _run_with_handler(
+        orchestrator, task, ("failed", "Synthesis timed out. (timeout, ref 0123abcd4567)"), rows,
+    )
+    assert result.status == "failed"
+    assert maps and set(maps[-1]) == {"seg-b"}
+
+
+def test_cancelled_unscoped_or_fanout_child_dispatch_writes_no_failed_entries(orchestrator):
+    cancelled, cancelled_maps = _run_with_handler(
+        orchestrator, _segment_task(["seg-a"]), ("cancelled", "Cancelled."),
+    )
+    assert cancelled.status == "cancelled"
+    assert not cancelled_maps
+    chapter, chapter_maps = _run_with_handler(
+        orchestrator, MockTask("chapter_job", engine_id="registry_engine"), ("failed", "Boom. (timeout, ref 0123abcd4567)"),
+    )
+    assert chapter.status == "failed"
+    assert not any(e.get("phase") == "failed" for m in chapter_maps for e in m.values())
+    # A fan-out child's parent owns the map.
+    child, child_maps = _run_with_handler(
+        orchestrator, _segment_task(["seg-a"], ephemeral=True), ("failed", "Boom. (timeout, ref 0123abcd4567)"),
+    )
+    assert child.status == "failed"
+    assert not any(e.get("phase") == "failed" for m in child_maps for e in m.values())
+
+
+def test_failure_code_takes_the_last_coded_suffix():
+    from app.orchestration.failure_message import failure_code_from_message  # noqa: PLC0415
+    assert failure_code_from_message(
+        "Voice (made_up, ref ab12) said no. (timeout, ref 0123abcd4567) [Engine: mixed | Kind: synthesis]"
+    ) == "timeout"
+    assert failure_code_from_message("Voice named timeout failed. [Engine: x]") is None

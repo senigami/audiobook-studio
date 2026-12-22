@@ -167,6 +167,12 @@ describe('Listen', () => {
     expect(screen.queryByTestId('now-playing')).not.toBeInTheDocument();
   });
 
+  it('each line carries data-span-id, so the failed-lines list can scroll to it in Listen', async () => {
+    renderListen();
+    await screen.findByText('Hello there.');
+    expect(document.querySelector('[data-span-id="s3"]')).toBe(line('s3'));
+  });
+
   it('clicking a line seeks the render to that line; a stage direction is not a seek target', async () => {
     renderListen();
     await screen.findByText('Hello there.');

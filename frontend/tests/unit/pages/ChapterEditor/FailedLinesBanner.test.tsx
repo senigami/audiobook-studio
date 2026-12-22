@@ -99,6 +99,27 @@ describe('FailedLinesBanner: failed lines list and retry fallback', () => {
     el.remove();
   });
 
+  it('numbers lines the way Listen does: a stage direction before them takes no number', async () => {
+    const withDirection = spans(6).map((span, i) => (i === 1 ? { ...span, performance_data: { kind: 'stage_direction' } } : span));
+    vi.mocked(api.fetchScriptView).mockResolvedValue({ chapter_id: 'c1', base_revision_id: null, paragraphs: [], spans: withDirection } as any);
+    renderBanner(jobWith({ s3: { phase: 'failed', progress: 1, eta_seconds: null, reason_code: 'timeout' } }));
+    await userEvent.click(await screen.findByTestId('failed-lines-toggle'));
+    expect(screen.getByRole('button', { name: /^Line \d/ }).textContent).toMatch(/^Line 3 · /);
+  });
+
+  it('the toggle is a disclosure: aria-expanded tracks the list it controls, and the list is not part of the alert', async () => {
+    renderBanner(jobWith({ s2: { phase: 'failed', progress: 1, eta_seconds: null, reason_code: 'timeout' } }));
+    const toggle = await screen.findByTestId('failed-lines-toggle');
+    const list = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+    expect(list).not.toBeNull();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(list).not.toBeVisible();
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(list).toBeVisible();
+    expect(screen.getByRole('alert')).not.toContainElement(list);
+  });
+
   it('without render_batches, Retry sends every failed line id', async () => {
     renderBanner(jobWith({
       s1: { phase: 'failed', progress: 1, eta_seconds: null, reason_code: 'timeout' },

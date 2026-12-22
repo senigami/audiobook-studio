@@ -410,6 +410,22 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
         segment_ids = [str(s) for s in ((context.payload or {}).get("segment_ids") or []) if s]
         if not segment_ids:
             return
+        # The mixed handler renders the target groups in order and stops at the
+        # first failure, so groups before it rendered fine. Only lines that are
+        # not ``done`` in the DB failed (or never ran); naming the rest would
+        # list rendered lines as failed and re-render them on retry.
+        if context.chapter_id:
+            try:
+                from app.db.segments import get_chapter_segments  # noqa: PLC0415
+                done_ids = {
+                    str(row.get("id")) for row in get_chapter_segments(context.chapter_id)
+                    if row.get("audio_status") == "done"
+                }
+                segment_ids = [sid for sid in segment_ids if sid not in done_ids]
+            except Exception:
+                logger.warning("Task %s: could not read segment status; naming every target.", context.task_id, exc_info=True)
+            if not segment_ids:
+                return
         from app.orchestration.failure_message import failure_code_from_message  # noqa: PLC0415
         code = failure_code_from_message(result.message)
         entry: dict[str, object] = {"phase": "failed", "progress": 1.0, "eta_seconds": None}

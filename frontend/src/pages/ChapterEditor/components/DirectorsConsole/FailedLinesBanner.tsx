@@ -1,9 +1,10 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useId, useMemo, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { api } from '@/api';
 import type { Job } from '@/types';
 import { useSegmentInventory } from '@/hooks/useSegmentInventory';
 import { emitToast } from '@/utils/toast';
+import { isSpokenLine } from '@/pages/ChapterEditor/audiobookRendering';
 import { dominantCode, explainFailure } from './failureRecovery';
 
 interface FailedLinesBannerProps {
@@ -25,9 +26,19 @@ function plural(count: number, one: string, many: string): string {
  * (retry only the failed lines, open the engine's settings, switch voice).
  */
 export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwitchVoice, onOpenEngineSettings }) => {
-  const { segments, batchSpanIds, lineNumbers } = useSegmentInventory(job);
+  const { segments, batchSpanIds, spans } = useSegmentInventory(job);
   const [retrying, setRetrying] = useState(false);
   const [showLines, setShowLines] = useState(false);
+  const listId = useId();
+
+  // Numbered the way Listen numbers its lines ("Line N"): spoken lines only,
+  // in reading order. Stage directions and other unspoken spans have no audio
+  // and no number, so order_index + 1 would drift past the first of them.
+  const lineNumbers = useMemo(() => {
+    const out: Record<string, number> = {};
+    spans.filter(isSpokenLine).forEach((span, index) => { out[span.id] = index + 1; });
+    return out;
+  }, [spans]);
 
   const failed = useMemo(() => segments.filter((s) => s.phase === 'failed'), [segments]);
   const failedLineIds = useMemo(() => failed.flatMap((s) => batchSpanIds[s.id] ?? [s.id]), [failed, batchSpanIds]);
@@ -82,9 +93,10 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
   );
 
   return (
-    <section className="failed-lines" role="alert" aria-label="Failed lines" data-testid="failed-lines-banner">
+    <section className="failed-lines" aria-label="Failed lines" data-testid="failed-lines-banner">
       <CircleAlert size={16} aria-hidden="true" className="failed-lines__icon" />
-      <div className="failed-lines__text">
+      {/* Only the summary is the alert: opening the list must not re-announce it. */}
+      <div className="failed-lines__text" role="alert">
         <strong>
           {totalLines > failedLineIds.length
             ? `${failedLineIds.length.toLocaleString()} of ${plural(totalLines, 'line', 'lines')} failed`
@@ -107,7 +119,7 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
           type="button"
           className="btn-secondary"
           aria-expanded={showLines}
-          aria-controls="failed-lines-list"
+          aria-controls={listId}
           onClick={() => setShowLines((v) => !v)}
           data-testid="failed-lines-toggle"
         >
@@ -115,18 +127,16 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
         </button>
         {retryButton}
       </div>
-      {showLines && (
-        <ul id="failed-lines-list" className="failed-lines__list" data-testid="failed-lines-list">
-          {failedRows.map((row) => (
-            <li key={row.id}>
-              <button type="button" className="failed-lines__row" onClick={() => revealLine(row.id)}>
-                {row.line ? `Line ${row.line}` : 'Line'} · {row.reason}
-                <span aria-hidden="true">›</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul id={listId} className="failed-lines__list" data-testid="failed-lines-list" hidden={!showLines}>
+        {showLines && failedRows.map((row) => (
+          <li key={row.id}>
+            <button type="button" className="failed-lines__row" onClick={() => revealLine(row.id)}>
+              {row.line ? `Line ${row.line}` : 'Line'} · {row.reason}
+              <span aria-hidden="true">›</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 };

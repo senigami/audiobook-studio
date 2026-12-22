@@ -123,6 +123,7 @@ export const ChapterLines: React.FC<ChapterLinesProps> = ({
         className={classes}
         style={style}
         data-testid={`line-${span.id}`}
+        data-span-id={span.id}
         {...(item ? {
           role: 'button',
           tabIndex: item.tabIndex,

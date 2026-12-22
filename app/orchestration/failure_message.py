@@ -24,14 +24,18 @@ _CODE_IN_MESSAGE = re.compile(r"\(([a-z_]+), ref [0-9a-f]+\)")
 def failure_code_from_message(message: str | None) -> str | None:
     """Return the TTS failure code a ``failure_message`` string carries, or None.
 
-    ``failure_message`` ends coded failures with ``(<code>, ref <id>)``. Only a
+    ``failure_message`` ends coded failures with ``(<code>, ref <id>)``; dispatch
+    may append a ``[Engine: ...]`` tag after it. Only a
     code from the closed ``FAILURE_CODES`` set is returned.
     """
     if not message:
         return None
-    match = _CODE_IN_MESSAGE.search(message)
-    if match and match.group(1) in FAILURE_CODES:
-        return match.group(1)
+    # The coded suffix is the last one in the message: dispatch may append a
+    # ``[Engine: ...]`` tag after it, and server text before it may contain a
+    # look-alike, so take the final match rather than the first.
+    matches = _CODE_IN_MESSAGE.findall(message)
+    if matches and matches[-1] in FAILURE_CODES:
+        return matches[-1]
     return None
 
 
