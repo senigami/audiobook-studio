@@ -363,6 +363,9 @@ def get_resync_preview(chapter_id: str, new_text: str) -> dict[str, Any]:
     lost_assignments_count = 0
     affected_character_names = set()
     surviving_rows = 0
+    lost_assignments: list[dict[str, str]] = []
+    changed_lines: list[dict[str, str]] = []
+    unchanged_lines_count = 0
     for outcome in alignment.outcomes:
         row = existing_by_id.get(outcome.row_id)
         if row is None:
@@ -371,7 +374,15 @@ def get_resync_preview(chapter_id: str, new_text: str) -> dict[str, Any]:
             if row.get("character_id"):
                 lost_assignments_count += 1
                 affected_character_names.add(row.get("character_name") or "Unknown")
+                lost_assignments.append(_lost_assignment(row))
             continue
+        # Unchanged and re-homed rows carry the same text hash, so their audio
+        # stays; a split invalidates every piece (no partial reuse), and those
+        # pieces are what the commit re-renders.
+        if outcome.kind == "split" and outcome.pieces:
+            changed_lines.extend({"text": piece.text_content, "kind": "edited"} for piece in outcome.pieces)
+        else:
+            unchanged_lines_count += 1
         surviving_rows += len(outcome.pieces) if outcome.kind == "split" and outcome.pieces else 1
         if row.get("character_id"):
             preserved_count += 1
@@ -384,6 +395,10 @@ def get_resync_preview(chapter_id: str, new_text: str) -> dict[str, Any]:
         if rid not in accounted and row.get("character_id"):
             lost_assignments_count += 1
             affected_character_names.add(row.get("character_name") or "Unknown")
+            lost_assignments.append(_lost_assignment(row))
+
+    # Fresh sentences no surviving row covers become new rows to render.
+    changed_lines.extend({"text": new_sentences[i], "kind": "new"} for i in sorted(alignment.new_sentence_indices))
 
     total_new = surviving_rows + _count_new_rows(alignment.new_sentence_indices, new_sentences, bool(existing))
 
@@ -402,7 +417,20 @@ def get_resync_preview(chapter_id: str, new_text: str) -> dict[str, Any]:
         "preserved_assignments_count": preserved_count,
         "lost_assignments_count": lost_assignments_count,
         "affected_character_names": sorted(list(affected_character_names)),
-        "is_destructive": lost_assignments_count > 0
+        "is_destructive": lost_assignments_count > 0,
+        "lost_assignments": lost_assignments,
+        "changed_lines": changed_lines,
+        "changed_lines_count": len(changed_lines),
+        "unchanged_lines_count": unchanged_lines_count,
+    }
+
+
+def _lost_assignment(row: dict[str, Any]) -> dict[str, str]:
+    """One line that loses its voice: its id, its text and its old character."""
+    return {
+        "segment_id": row["id"],
+        "text": (row.get("text_content") or "").strip(),
+        "character_name": row.get("character_name") or "Unknown",
     }
 
 

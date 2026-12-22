@@ -9,6 +9,7 @@ vi.mock('@/api', () => ({
     fetchChapter: vi.fn(),
     updateChapter: vi.fn(),
     previewSourceTextResync: vi.fn(),
+    addProcessingQueue: vi.fn(),
   },
 }));
 
@@ -73,6 +74,7 @@ describe('ChapterTextPanel', () => {
       affected_character_names: [],
       is_destructive: false,
     });
+    vi.mocked(api.addProcessingQueue).mockResolvedValue({ status: 'ok' });
   });
 
   afterEach(() => {
@@ -155,11 +157,49 @@ describe('ChapterTextPanel', () => {
       expect(api.previewSourceTextResync).toHaveBeenCalled();
     });
     const dialog = await screen.findByRole('dialog', { name: 'Apply these changes?' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply and render' }));
 
     await waitFor(() => {
       expect(onDirtyChange).toHaveBeenLastCalledWith(false);
     });
+  });
+
+  async function openResyncDialog() {
+    render(<ChapterTextPanel chapter={producedChapter} />);
+    await waitFor(() => {
+      expect(screen.getByText('Original rendered text')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Anyway' }));
+    fireEvent.change(screen.getByLabelText('Chapter manuscript text'), {
+      target: { value: 'Updated rendered text' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Commit Changes' }));
+    return screen.findByRole('dialog', { name: 'Apply these changes?' });
+  }
+
+  it('Apply and render saves the text, then queues the chapter without force so only changed lines render (#424)', async () => {
+    const dialog = await openResyncDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply and render' }));
+
+    await waitFor(() => {
+      expect(api.addProcessingQueue).toHaveBeenCalledTimes(1);
+    });
+    expect(api.updateChapter).toHaveBeenCalledWith('chapter-rendered', { text_content: 'Updated rendered text' });
+    expect(api.addProcessingQueue).toHaveBeenCalledWith('book-1', 'chapter-rendered', 0, undefined, false);
+    expect(vi.mocked(api.updateChapter).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(api.addProcessingQueue).mock.invocationCallOrder[0]);
+  });
+
+  it('Apply saves the text without queueing a render (#424)', async () => {
+    const dialog = await openResyncDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Apply these changes?' })).not.toBeInTheDocument();
+    });
+    expect(api.updateChapter).toHaveBeenCalledWith('chapter-rendered', { text_content: 'Updated rendered text' });
+    expect(api.addProcessingQueue).toHaveBeenCalledTimes(0);
   });
 
   it('discards an in-flight produced-chapter edit back to the original text and re-locks', async () => {

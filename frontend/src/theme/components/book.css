@@ -271,7 +271,7 @@
   border-radius: var(--radius-round);
   background: var(--action-primary);
   color: var(--on-action);
-  font-size: 9px;
+  font-size: 0.6875rem;
   font-weight: 700;
   line-height: 14px;
   text-align: center;
@@ -587,7 +587,7 @@
   display: block;
   margin-bottom: 0.2rem;
   color: var(--text-muted);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   font-weight: 800;
   text-transform: uppercase;
 }
@@ -722,7 +722,7 @@
 }
 
 .chapter-text-panel__analysis-label-text {
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -858,7 +858,7 @@
 
 .studio-analysis-strip__detail-meta {
   color: var(--error);
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
   font-weight: 600;
 }
 
@@ -1181,6 +1181,56 @@
   background: var(--error-tint-bg);
   color: var(--error);
   border-radius: 4px;
+}
+
+.resync-modal-line-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 11rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.resync-modal-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--type-caption);
+  color: var(--text-secondary);
+}
+
+.resync-modal-line-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resync-modal-line-kind {
+  flex-shrink: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.resync-modal-changed-box {
+  padding: var(--space-4);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.resync-modal-changed-heading {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text-primary);
 }
 
 .resync-modal-success-box {

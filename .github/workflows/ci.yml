@@ -260,7 +260,7 @@ jobs:
 
   # 5. Axe accessibility scan — serious/critical violations + color-contrast, both themes.
   # Owner decision 2026-06-11 (doc 07 §4.2): axe now, visual snapshots later.
-  # Test is marked fixme so violations are documented without blocking green CI.
+  # Blocking since #321: any serious/critical violation fails the build.
   a11y-axe:
     name: Accessibility (axe)
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
@@ -299,7 +299,7 @@ jobs:
             sleep 1
           done
           PLAYWRIGHT_NO_WEB_SERVER=1 npx playwright test tests/e2e/a11y/axe.spec.ts tests/e2e/a11y/mobile_mode_gate.spec.ts \
-            --project=chromium --reporter=list || true
+            --project=chromium --reporter=list
           kill $PREVIEW_PID || true
 
       - name: Run e2e specs (headless)
@@ -315,3 +315,50 @@ jobs:
           PLAYWRIGHT_NO_WEB_SERVER=1 npx playwright test tests/e2e/chapter-render.spec.ts tests/e2e/settings-navigation.spec.ts --project=chromium --reporter=list || EXIT_CODE=$?
           kill $PREVIEW_PID || true
           exit $EXIT_CODE
+
+  # 6. Real end-to-end: the real backend on a throwaway seeded data dir behind the
+  # Vite dev server, no mocked APIs (issue #78). Config and seed live in
+  # frontend/playwright.seeded.config.ts and frontend/tests/e2e/seeded/.
+  e2e-seeded:
+    name: E2E (seeded backend)
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Install backend dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: cd frontend && npm ci
+
+      - name: Install Playwright Chromium
+        run: cd frontend && npx playwright install chromium --with-deps
+
+      - name: Run seeded e2e specs
+        run: cd frontend && E2E_PYTHON=python npx playwright test -c playwright.seeded.config.ts --reporter=list
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-seeded-report
+          path: |
+            frontend/test-results
+            frontend/playwright-report
+          if-no-files-found: ignore

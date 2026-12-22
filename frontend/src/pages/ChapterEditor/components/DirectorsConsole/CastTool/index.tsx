@@ -576,7 +576,8 @@ const CastToolBody: React.FC = () => {
   if (!activeChapterId) {
     return (
       <section className="book-stage-placeholder" data-testid="stage-studio" aria-labelledby="book-stage-studio">
-        <h1 id="book-stage-studio">Studio</h1>
+        {/* h2: BookLayout owns the page h1 ("Chapter editor"). */}
+        <h2 id="book-stage-studio">Studio</h2>
         <p>Loading chapter...</p>
       </section>
     );
@@ -754,7 +755,8 @@ const CastToolBody: React.FC = () => {
         isOpen={isPreviewingResync}
         data={resyncPreviewData}
         loading={isResyncing || (isPreviewingResync && !resyncPreviewData)}
-        onConfirm={handleConfirmResync}
+        onConfirm={() => void handleConfirmResync(true)}
+        onApply={() => void handleConfirmResync(false)}
         onCancel={() => setIsPreviewingResync(false)}
       />
 

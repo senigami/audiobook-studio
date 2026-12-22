@@ -130,12 +130,12 @@ export const RecordingGuide: React.FC = () => {
                                     {expandedCategory === cat.name ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
                                         <span style={{ fontSize: '0.85rem' }}>{cat.name}</span>
-                                        <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 400 }}>{cat.prompts.length} scripts</span>
+                                        <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', fontWeight: 400 }}>{cat.prompts.length} scripts</span>
                                     </div>
                                 </div>
                                 {cat.prompts.some(p => p.isRecommended) && (
                                     <span style={{ 
-                                        fontSize: '0.65rem', 
+                                        fontSize: '0.6875rem', 
                                         padding: '2px 6px', 
                                         background: 'var(--accent-glow)', 
                                         color: 'var(--action-primary)',

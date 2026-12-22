@@ -609,16 +609,15 @@ export function useStudioChapter({
     }
   }, [chapter?.text_content, chapterId, text]);
 
-  const handleConfirmResync = useCallback(async () => {
+  const handleConfirmResync = useCallback(async (render: boolean = true) => {
     setIsResyncing(true);
     try {
       const success = await handleSave(title, text);
       if (success) {
         setIsPreviewingResync(false);
-        // Resyncing an already-produced chapter's text invalidates its
-        // existing render, so the confirm action also re-queues the
-        // chapter (force=true, mirroring the "Rebuild Audio" path) —
-        // matching useChapterQueue's established queue-submission call.
+        if (!render) return;
+        // Re-queue without force: only the segments the resync changed have no
+        // valid audio, so only those render (queue-jobs spec 3.7, #424).
         const onBlocked = (msg: string) => setConfirmConfig({
           title: 'Queue Blocked',
           message: msg,
@@ -626,7 +625,7 @@ export function useStudioChapter({
           confirmText: 'OK',
         });
         const onSuccess = (msg: string) => setQueueNotice(msg);
-        await executeQueue(effectiveSelectedVoice, onBlocked, onSuccess, true);
+        await executeQueue(effectiveSelectedVoice, onBlocked, onSuccess, false);
       }
     } finally {
       setIsResyncing(false);

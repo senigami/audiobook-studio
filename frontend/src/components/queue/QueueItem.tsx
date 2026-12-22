@@ -576,7 +576,7 @@ export const QueueItem: React.FC<QueueItemProps> = ({
                             {formatJobTitle(displayJob)}
                         </h4>
                         <div style={{ fontSize: compact ? '0.75rem' : '0.85rem', color: 'var(--text-secondary)', fontWeight: 500, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', rowGap: '2px' }}>
-                            <span style={{ ...(!job.project_name ? { color: 'var(--action-primary)', fontWeight: 700, fontSize: compact ? '0.65rem' : '0.75rem', textTransform: 'uppercase' as const } : {}), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
+                            <span style={{ ...(!job.project_name ? { color: 'var(--action-primary)', fontWeight: 700, fontSize: compact ? 'var(--type-micro)' : '0.75rem', textTransform: 'uppercase' as const } : {}), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
                                 {formatQueueContext(displayJob as any, engines)}
                             </span>
                             {started && (

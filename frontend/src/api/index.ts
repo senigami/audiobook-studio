@@ -287,6 +287,10 @@ export const api = {
     lost_assignments_count: number;
     affected_character_names: string[];
     is_destructive: boolean;
+    lost_assignments?: { segment_id: string; text: string; character_name: string }[];
+    changed_lines?: { text: string; kind: 'edited' | 'new' }[];
+    changed_lines_count?: number;
+    unchanged_lines_count?: number;
   }> => {
     const res = await fetch(`/api/chapters/${chapterId}/source-text/preview`, {
       method: 'POST',

@@ -137,7 +137,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     }
   };
 
-  const confirmResync = async () => {
+  const confirmResync = async (render: boolean = true) => {
     if (!loadedChapter) return false;
     setResyncing(true);
     try {
@@ -145,21 +145,22 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       setLoadedChapter(result.chapter);
       setPreviewData(null);
       setSaveState('saved');
-      // Resyncing an already-produced chapter's text invalidates its
-      // existing render, so committing also re-queues the chapter
-      // (force=true, mirroring the "Rebuild Audio" path), matching the
-      // established queue-submission call (see useProjectActions'
-      // handleQueueChapter / useChapterQueue's executeQueue).
-      try {
-        await api.addProcessingQueue(
-          result.chapter.project_id,
-          result.chapter.id,
-          0,
-          result.chapter.speaker_profile_name || undefined,
-          true,
-        );
-      } catch (queueError) {
-        console.error('Failed to queue chapter after resync', queueError);
+      // The sync keeps the rows (and audio) of unchanged lines and gives edited
+      // or new lines fresh unrendered rows, so a plain queue (force=false)
+      // renders only those: the render reuse gate validates each segment's
+      // artifact and skips the ones still good (queue-jobs spec 3.7, #424).
+      if (render) {
+        try {
+          await api.addProcessingQueue(
+            result.chapter.project_id,
+            result.chapter.id,
+            0,
+            result.chapter.speaker_profile_name || undefined,
+            false,
+          );
+        } catch (queueError) {
+          console.error('Failed to queue chapter after resync', queueError);
+        }
       }
       await onSaved?.();
       return true;

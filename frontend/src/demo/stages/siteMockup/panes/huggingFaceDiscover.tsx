@@ -204,7 +204,7 @@ const ImportWizardModal: React.FC<{
                   height: 3, borderRadius: 2, marginBottom: 4,
                   background: i <= stepIndex ? 'var(--action-primary)' : 'var(--border)',
                 }} />
-                <span style={{ fontSize: '0.6rem', color: i <= stepIndex ? 'var(--action-primary)' : 'var(--text-muted)', fontWeight: i === stepIndex ? 700 : 400 }}>
+                <span style={{ fontSize: '0.6875rem', color: i <= stepIndex ? 'var(--action-primary)' : 'var(--text-muted)', fontWeight: i === stepIndex ? 700 : 400 }}>
                   {label}
                 </span>
               </div>

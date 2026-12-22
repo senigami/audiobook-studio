@@ -1,7 +1,7 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.24.0
+spec_version: 1.25.0
 status: active
 updated: 2026-12-21
 created: 2026-06-10
@@ -29,6 +29,7 @@ sources: app/db/models.py, app/db/state_jobs.py, app/db/state_job_guards.py, app
 
 ## Changelog
 
+| 1.25.0  | 2026-12-21 | **Resync re-renders only the changed segments; bake no longer overrides `force_rerender` (#424, #462).** (1) The chapter text resync commit queues with `force_rerender=False`: the sync keeps the rows and audio of unchanged lines and gives edited or new lines fresh unrendered rows, so the reuse gate (§3.7, validated artifact plus a done row) renders only those. Before, the editor queued the whole chapter with `force=true`. The preview (`POST /chapters/{id}/source-text/preview`) now also returns `lost_assignments` (segment id, text, old character), `changed_lines` (text, `edited` or `new`) and the counts `changed_lines_count` and `unchanged_lines_count`. (2) `_build_chapter_synthesis_task` honors `force_rerender` for a bake too: `needs_render_fn` is wired unless `force_rerender` is set, matching §3.7 and I18 (it used to wire it for every bake, so bake plus force skipped finished groups). Tests: `tests/orchestration/test_resync_queues_only_changed_segments.py`, `test_nonbake_resume_skips_done.py`, `tests/domain/test_chapter_resync_preview.py` (R1 revert-checked). |
 | 1.24.0  | 2026-12-21 | **Queue panel front-end fixes (release I).** (1) A failed first queue load keeps retrying on the 60 s fallback poll even while the socket is connected (`useQueueSync`). (2) Removing a job hides the row at once and the remove still runs if the page is left; a refusal restores the row with a red toast. (3) Clear All closes its dialog and shows a red toast when the server refuses. (4) A job's `message` becomes its `error` only when its status is `failed`; a cancelled job shows muted "Stopped: ..." text instead of a red "Reason:". |
 | 1.23.0  | 2026-12-21 | **Recovered chapter fan-out and non-bake resume (issues #396, #388).** (1) Chapter text and WAV names come from one helper, `app/utils/chapter_files.py` (`chapter.txt`/`chapter_<n>.txt`, `chapter.wav`/`chapter_<n>.wav`), used by live enqueue, the recovered queue row and the recovered `ChapterSynthesisTask`, so a recovered render writes the same path a live one does (the fan-out used to fall back to `<chapter_id>.wav`). (2) A non-bake chapter render now wires `needs_render_fn`/`resolve_existing_output_fn` too, so a resume skips groups whose artifact validates (valid WAV plus done row pointing at it); `force_rerender` still renders every group. |
 | 1.22.0  | 2026-12-15 | **Re-queue keeps the old chapter audio until the new render completes (P2-5).** `add_to_queue` no longer deletes `chapter.*` audio at enqueue (§3.7). `_dispatch` calls `chapters_cleanup.remove_superseded_chapter_audio` once, when a whole chapter task (`scope == "chapter"`) returns `completed`, never per segment; it deletes only chapter-level audio older than that dispatch and only after the new output is a non-empty file written during it. A failed or cancelled render leaves the old audio available (the chapter returns to `done` on the next refresh via `reconcile_project_audio`), and a segment save does not trigger cleanup. `POST /processing_queue` removes its queue row when it answers 400 after enqueueing. Tests: `tests/orchestration/test_chapter_requeue_keeps_old_audio.py`, `tests/api/test_api_generation.py` (R1 revert-checked). |
@@ -385,6 +386,13 @@ The flag guards reuse in **all three render paths** — xtts standard
 (`tts_engines/tts_xtts/plugin/studio/bake.py`), and voxtral bake
 (`tts_engines/tts_voxtral/plugin/studio/bake.py`) — so rebuild behaves identically
 regardless of engine. See invariant I18.
+
+**Resync (#424).** Committing an edited chapter text is neither of the two
+above. It saves, then queues with `force_rerender=False`. The sync gave every
+unchanged line its row and audio back and every edited or new line a fresh
+unrendered row, so only those groups fail the reuse gate and render; the rest
+are stitched in from their existing validated audio. `force_rerender=True`
+applies to a bake as well as a standard render.
 
 ---
 

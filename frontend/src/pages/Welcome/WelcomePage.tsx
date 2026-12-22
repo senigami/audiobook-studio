@@ -26,7 +26,7 @@ const chipStyles: Record<ChipVariant, React.CSSProperties> = {
   success: {
     background: 'var(--success-tint-bg)',
     border: '1px solid var(--success-color)',
-    color: 'var(--success-text)',
+    color: 'var(--success-on-tint)',
   },
   accent: {
     background: 'var(--accent-tint-bg)',

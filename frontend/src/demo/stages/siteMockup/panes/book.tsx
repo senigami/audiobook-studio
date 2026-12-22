@@ -253,7 +253,7 @@ export const ContentsPane: React.FC<{
                 fontSize: 'var(--type-micro)', color: 'var(--text-secondary)',
                 display: 'inline-flex', alignItems: 'center', gap: 3,
               }}>
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.65rem' }}>▶</span>
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.6875rem' }}>▶</span>
                 6h 28m total
               </span>
             </Row>

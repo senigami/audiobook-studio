@@ -10,12 +10,19 @@ export interface ResyncPreviewData {
   lost_assignments_count: number;
   affected_character_names: string[];
   is_destructive: boolean;
+  lost_assignments?: { segment_id: string; text: string; character_name: string }[];
+  changed_lines?: { text: string; kind: 'edited' | 'new' }[];
+  changed_lines_count?: number;
+  unchanged_lines_count?: number;
 }
 
 interface ResyncPreviewModalProps {
   isOpen: boolean;
   data: ResyncPreviewData | null;
+  /** Apply and render: save the text, then render only the changed lines. */
   onConfirm: () => void;
+  /** Apply: save the text without rendering. Hidden when omitted. */
+  onApply?: () => void;
   onCancel: () => void;
   loading: boolean;
 }
@@ -24,6 +31,7 @@ export const ResyncPreviewModal: React.FC<ResyncPreviewModalProps> = ({
   isOpen,
   data,
   onConfirm,
+  onApply,
   onCancel,
   loading
 }) => {
@@ -122,6 +130,16 @@ export const ResyncPreviewModal: React.FC<ResyncPreviewModalProps> = ({
                     <p className="resync-modal-warning-text">
                       <strong>{data.lost_assignments_count}</strong> assignments will be lost because the source text has shifted or been modified.
                     </p>
+                    {data.lost_assignments && data.lost_assignments.length > 0 && (
+                      <ul className="resync-modal-line-list" aria-label="Lines that lose their voice">
+                        {data.lost_assignments.map(line => (
+                          <li key={line.segment_id} className="resync-modal-line">
+                            <span className="resync-modal-line-text">{line.text}</span>
+                            <span className="resync-modal-affected-chip">{line.character_name}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     {data.affected_character_names.length > 0 && (
                       <div className="resync-modal-affected-list">
                         <span className="resync-modal-affected-label">Affected:</span>
@@ -142,6 +160,23 @@ export const ResyncPreviewModal: React.FC<ResyncPreviewModalProps> = ({
                   </div>
                 )}
 
+                {data.changed_lines && data.changed_lines.length > 0 && (
+                  <div className="resync-modal-changed-box">
+                    <div className="resync-modal-changed-heading">
+                      {data.changed_lines.length === 1 ? '1 line gets a new render' : `${data.changed_lines.length} lines get a new render`}
+                      {typeof data.unchanged_lines_count === 'number' && ` · ${data.unchanged_lines_count} keep their audio`}
+                    </div>
+                    <ul className="resync-modal-line-list" aria-label="Changed lines">
+                      {data.changed_lines.map((line, index) => (
+                        <li key={`${index}-${line.text}`} className="resync-modal-line">
+                          <span className="resync-modal-line-text">{line.text.trim()}</span>
+                          <span className="resync-modal-line-kind">{line.kind === 'new' ? 'New' : 'Edited'}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
                 <div className="resync-modal-info-box">
                   <Info size={16} className="resync-modal-info-icon" />
                   <p className="resync-modal-info-text">
@@ -159,13 +194,23 @@ export const ResyncPreviewModal: React.FC<ResyncPreviewModalProps> = ({
               >
                 Cancel
               </button>
+              {onApply && (
+                <button
+                  onClick={onApply}
+                  disabled={loading || !data}
+                  className="btn-ghost resync-modal-btn"
+                  style={{ opacity: (loading || !data) ? 0.5 : 1 }}
+                >
+                  Apply
+                </button>
+              )}
               <button
                 onClick={onConfirm}
                 disabled={loading || !data}
                 className={`resync-modal-btn resync-modal-btn--confirm ${data?.is_destructive ? 'btn-danger' : 'btn-primary'}`}
                 style={{ opacity: (loading || !data) ? 0.5 : 1 }}
               >
-                {loading ? <RefreshCw size={18} className="animate-spin" /> : ('Apply')}
+                {loading ? <RefreshCw size={18} className="animate-spin" /> : 'Apply and render'}
               </button>
             </div>
           </motion.div>
