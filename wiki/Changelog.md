@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Voices
 
-- **Test voice and Rebuild make real audio for ElevenLabs voices:** for an ElevenLabs voice that already has a sample, Test voice and Rebuild now ask ElevenLabs for new audio. Before, they could say done without making any.
+- **Test voice and Rebuild make real audio for ElevenLabs voices:** for an ElevenLabs voice that already has a sample, Test voice and Rebuild now go through ElevenLabs instead of a handler that could report done without making any audio.
 
 ## [Fixed] - 2026-12-22
 
@@ -37,7 +37,7 @@ All notable changes to this project will be documented in this file.
 
 ### Chapter editor
 
-- **One chapter editor:** chapters open only in the chapter editor. The older editor inside a project's details page is gone, and the script view no longer has a voice menu on each line (use Cast to give lines a voice). Studio no longer makes an `uploads` folder.
+- **One way to voice lines:** the script view no longer has a voice menu on each line (use Cast to give lines a voice), and Studio no longer makes an `uploads` folder. Leftover code for an older editor that could no longer be opened is gone.
 
 ### Chapters
 
@@ -139,6 +139,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-12-17
 
+### Voxtral key hidden
+
+- **Voxtral key hidden:** the Voxtral API key is now masked in settings, like other engine keys.
+
 ### Voxtral error messages
 
 - **Clear Voxtral errors:** when Mistral refuses a request because billing is not set up, the key is wrong, or the key is rate limited, verify and rendering now say so plainly instead of showing "HTTP 422".
@@ -196,10 +200,8 @@ All notable changes to this project will be documented in this file.
 
 ### Licence and credits
 
-- **Apache License 2.0:** Audiobook Studio is open source under the Apache License 2.0. The terms are in `LICENSE.txt`, `NOTICE.txt` and `TRADEMARKS.md`, and the bundled Studio Narrator voice has its own Studio Voice Licence.
-- **Credits in Settings > About:** a Credits card links the licence, reminds you that each voice engine has its own terms (check them before using its audio commercially), and shows the maker credit.
-
-## [Changed] - 2026-12-14
+- **Apache License 2.0:** Audiobook Studio is open source under the Apache License 2.0. The terms are in `LICENSE.txt`, `NOTICE.txt` and `TRADEMARKS.md`. The Studio Narrator voice released with 2.0 has its own Studio Voice Licence.
+- **Credits in Settings > About:** a Credits card links the licence, reminds you that each voice engine has its own terms (check them before using its audio commercially), shows the Studio Narrator credit line with a Copy Credit button, and shows the maker credit.
 
 ### Writes from other machines need LAN access turned on
 
@@ -342,9 +344,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-09-02
 
-### Interrupted chapter renders resume
+### Interrupted chapter renders after a restart
 
-- A chapter render cut off by a crash or a closed app now resumes after a restart instead of failing.
+- Studio now remembers which book and chapter an interrupted render belongs to, so after a restart it is rebuilt as a chapter render instead of failing straight away.
 
 ## [Security] - 2026-09-01
 
@@ -353,13 +355,19 @@ All notable changes to this project will be documented in this file.
 - **Web dependencies updated:** React Router and several other packages were updated to close 18 known security alerts.
 - **Engine render limits accept only known engines:** saving a per-engine render limit now refuses a name that is not an installed engine, instead of saving a setting that would never apply.
 
-## [Changed] - 2026-08-31
+## [Fixed] - 2026-08-31
+
+### Database upgrades
+
+- **The backup holds your latest changes:** the copy Studio saves before an upgrade now includes changes made just before it, and a backup cut short is never left looking complete.
+- **Upgrades before recovery:** upgrades finish before any interrupted render is picked up again.
+
+## [Added] - 2026-08-28
 
 ### Safer database upgrades
 
-- **A backup first:** before Studio changes the database layout on startup, it saves a full copy next to the database, including your most recent changes.
-- **Stops instead of half-upgrading:** if an upgrade step fails, Studio stops and leaves the database as it was, rather than starting on a half-changed one.
-- **Upgrades before recovery:** upgrades finish before any interrupted render is picked up again.
+- **A backup first:** before Studio changes the database layout on startup, it saves a copy next to the database.
+- **Stops instead of half-upgrading:** if an upgrade step fails, Studio undoes that step and stops, rather than starting on a half-changed database.
 
 ## [Fixed] - 2026-08-28
 
@@ -387,6 +395,12 @@ All notable changes to this project will be documented in this file.
 
 - **The queue no longer jams after a setting change during a render:** changing how renders share the voice engine while a chapter was rendering could leave a render slot taken for good. Enough of these and no new render would start until Studio restarted.
 
+## [Fixed] - 2026-07-19
+
+### Resync preview
+
+- **No false warning on resync:** the preview no longer says a save will lose voice assignments when nothing would be lost.
+
 ## [Fixed] - 2026-07-17
 
 ### XTTS and the external API
@@ -399,7 +413,7 @@ All notable changes to this project will be documented in this file.
 ### Voice recording guide
 
 - **A passage written for your voice:** the recording guide builds a read-aloud passage from the class, tone, timbre, pace and age you pick, instead of one fixed paragraph for every voice.
-- **103 characters to start from:** the character list grew from 39 to 103 across eight genres. When you have picks selected, the best matches show first and the rest stay below.
+- **103 characters to start from:** the character list grew from 39 to 103, with 64 new characters across eight genres. When you have picks selected, the best matches show first and the rest stay below.
 - **Square portrait prompt:** the copied image prompt asks for a square head-and-shoulders portrait shaped by your picks.
 
 ### Read-along reader for the Book tab ("player-piano" sync)

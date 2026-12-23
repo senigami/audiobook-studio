@@ -97,7 +97,7 @@ Python packages from `requirements.txt` and, for the XTTS engine, from `tts_engi
 | `assets/` (logo, logo-fancy, logo-fancy2, logo-bw, app-icon, audiobook-studio) | Logos and app icon | Authorship UNVERIFIED | UNVERIFIED. Reserved by `TRADEMARKS.md` |
 | `assets/` (Promo, demo images, Pinokio screenshots) | Promo and screenshot images | UNVERIFIED. The Pinokio screenshots are third-party screenshots shown to describe the product | UNVERIFIED |
 | `frontend/public/demo-covers/` and `docs/demo/demo-covers/` (12 JPEG files, the same in both places) | Covers for the six sample books in the app tour | Added on 2026-06-20 (#125). No author, tool or licence is recorded in the repository | UNVERIFIED |
-| `frontend/public/` (31 files, including archetype portraits) | Static art | UNVERIFIED. The portraits are INFERRED to possibly be AI-generated (their README describes a generation workflow); the tool and its terms are not named | UNVERIFIED |
+| `frontend/public/` (23 files outside `demo-covers/`, including archetype portraits) | Static art | UNVERIFIED. The portraits are INFERRED to possibly be AI-generated (their README describes a generation workflow); the tool and its terms are not named | UNVERIFIED |
 | `docs/assets/` (images) and `docs/demo/` (non-asset files) | Public site images and demo shell | UNVERIFIED | UNVERIFIED |
 | `wiki/images/` | Wiki screenshots | UNVERIFIED | UNVERIFIED |
 | `frontend/tests/` images and `tts_engines/` plugin logos and images | Test fixtures and plugin logos | UNVERIFIED | UNVERIFIED |
