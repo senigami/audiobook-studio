@@ -486,11 +486,42 @@ describe('EngineCard settings save and verification (#568)', () => {
     vi.mocked(api.updateEngineSettings).mockResolvedValue({ ok: true, settings: {}, verification_cleared: true });
     vi.mocked(api.verifyEngine).mockResolvedValue({ ok: false, error: 'Invalid API key' });
 
-    render(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={vi.fn()} />);
+    render(<EngineCard engine={unverifiedAfterSave} onUpdate={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Output Format'), { target: { value: 'mp3' } });
     fireEvent.click(await screen.findByRole('button', { name: /save/i }));
 
     await waitFor(() => expect(screen.getByTestId('engine-verify-state')).toHaveTextContent('Verification failed: Invalid API key'));
+  });
+
+  it('keeps Save busy while the automatic verification runs', async () => {
+    vi.mocked(api.updateEngineSettings).mockResolvedValue({ ok: true, settings: {}, verification_cleared: true });
+    const verify = deferred<any>();
+    vi.mocked(api.verifyEngine).mockReturnValue(verify.promise);
+
+    render(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Output Format'), { target: { value: 'mp3' } });
+    fireEvent.click(await screen.findByRole('button', { name: /save/i }));
+
+    await waitFor(() => expect(api.verifyEngine).toHaveBeenCalled());
+    expect(await screen.findByRole('button', { name: /saving/i })).toBeDisabled();
+
+    verify.resolve({ ok: true });
+    await waitFor(() => expect(screen.getByTestId('engine-verify-state')).toHaveTextContent('is verified.'));
+  });
+
+  it('drops a failed result once the engine is verified from elsewhere', async () => {
+    vi.mocked(api.updateEngineSettings).mockResolvedValue({ ok: true, settings: {}, verification_cleared: true });
+    vi.mocked(api.verifyEngine).mockResolvedValue({ ok: false, error: 'Invalid API key' });
+
+    const { rerender } = render(<EngineCard engine={unverifiedAfterSave} onUpdate={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Output Format'), { target: { value: 'mp3' } });
+    fireEvent.click(await screen.findByRole('button', { name: /save/i }));
+    await waitFor(() => expect(screen.getByTestId('engine-verify-state')).toHaveTextContent('Verification failed: Invalid API key'));
+
+    // The page notice's Verify now succeeded and the engine list refreshed.
+    rerender(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={vi.fn()} />);
+
+    expect(screen.queryByTestId('engine-verify-state')).toBeNull();
   });
 
   it('does not verify after a save that kept verification', async () => {

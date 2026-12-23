@@ -163,3 +163,59 @@ def test_verification_saved_before_the_fix_survives_an_enabled_flag(tmp_path, mo
     # The saved metadata is rewritten in the current form, so the next load
     # matches directly.
     assert load_state(plugin_dir)["metadata"] == calculate_verification_metadata(plugin_dir, manifest)
+
+
+def _bare_plugin_dir(tmp_path, monkeypatch, engine_id):
+    monkeypatch.setattr("app.core.config.PLUGIN_DATA_DIR", tmp_path / "plugin_data")
+    plugin_dir = tmp_path / f"tts_{engine_id}"
+    plugin_dir.mkdir()
+    manifest = _manifest(engine_id)
+    (plugin_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (plugin_dir / "engine.py").write_text(textwrap.dedent(_ENGINE_SRC), encoding="utf-8")
+    (plugin_dir / "settings_schema.json").write_text(json.dumps(_SCHEMA), encoding="utf-8")
+    return plugin_dir, manifest
+
+
+def test_verified_before_any_settings_were_saved_then_enabled_stays_verified(tmp_path, monkeypatch):
+    """The fresh-install path: verify first (no settings.json yet), then switch on."""
+    plugin_dir, manifest = _bare_plugin_dir(tmp_path, monkeypatch, "freshmock")
+    save_state(
+        plugin_dir,
+        {"verified": True, "verification_error": None, "metadata": calculate_verification_metadata(plugin_dir, manifest)},
+    )
+    save_settings(plugin_dir, {"enabled": True})
+
+    assert _load_plugin(plugin_dir=plugin_dir, folder_name=plugin_dir.name).verified is True
+
+
+def test_verification_saved_before_the_fix_while_off_survives_being_switched_on(tmp_path, monkeypatch):
+    """Old-form hash taken with enabled false; the engine was switched on before upgrading."""
+    import hashlib
+
+    plugin_dir, manifest = _bare_plugin_dir(tmp_path, monkeypatch, "offthenon")
+    old_settings = {"enabled": False, "model": "a"}
+    save_settings(plugin_dir, old_settings)
+    metadata = calculate_verification_metadata(plugin_dir, manifest)
+    old_blob = json.dumps(old_settings, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    metadata["settings_hash"] = hashlib.sha256(old_blob.encode("utf-8")).hexdigest()
+    save_state(plugin_dir, {"verified": True, "verification_error": None, "metadata": metadata})
+    save_settings(plugin_dir, {"enabled": True, "model": "a"})
+
+    assert _load_plugin(plugin_dir=plugin_dir, folder_name=plugin_dir.name).verified is True
+
+
+def test_verification_saved_before_the_fix_is_still_lost_when_a_real_setting_changed(tmp_path, monkeypatch):
+    import hashlib
+
+    plugin_dir, manifest = _bare_plugin_dir(tmp_path, monkeypatch, "realchange")
+    old_settings = {"enabled": True, "model": "a"}
+    save_settings(plugin_dir, old_settings)
+    metadata = calculate_verification_metadata(plugin_dir, manifest)
+    old_blob = json.dumps(old_settings, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    metadata["settings_hash"] = hashlib.sha256(old_blob.encode("utf-8")).hexdigest()
+    save_state(plugin_dir, {"verified": True, "verification_error": None, "metadata": metadata})
+    save_settings(plugin_dir, {"enabled": True, "model": "b"})
+
+    plugin = _load_plugin(plugin_dir=plugin_dir, folder_name=plugin_dir.name)
+    assert plugin.verified is False
+    assert plugin.verification_error == "Engine settings changed since it was last verified. Please re-verify."

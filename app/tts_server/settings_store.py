@@ -209,30 +209,55 @@ def calculate_verification_metadata(plugin_dir: Path, manifest: dict[str, Any]) 
     # force a re-verify, and the on/off switch, which is not a setting the
     # verification tested (#568: enabling a verified engine used to cost its
     # verification at the next load).
-    metadata["settings_hash"] = _settings_hash(plugin_dir, include_enabled=False)
+    metadata["settings_hash"] = _settings_hash(plugin_dir)
 
     return metadata
 
 
-def legacy_settings_hash(plugin_dir: Path) -> str:
-    """Settings hash as saved before #568, when ``enabled`` was still hashed.
+def legacy_settings_hashes(plugin_dir: Path) -> set[str]:
+    """Settings hashes a verification saved before #568 may carry for these settings.
 
-    The plugin loader accepts a saved verification whose hash matches this so
-    an upgrade does not ask for a re-verify of every enabled engine.
+    The old hash included ``enabled`` with whatever value it had at verify
+    time (or none at all). Any of those describes the same tested settings, so
+    the plugin loader accepts a match instead of asking for a re-verify after
+    the upgrade. An old ``"none"`` (no settings file yet) already matches the
+    current hash when only the switch has been saved since.
     """
-    return _settings_hash(plugin_dir, include_enabled=True)
+    settings = _hashable_settings(plugin_dir)
+    if settings is None:
+        return set()
+    hashes = {_hash_settings(settings)}
+    base = {key: value for key, value in settings.items() if key != "enabled"}
+    hashes.add(_hash_settings(base))
+    hashes.add(_hash_settings({**base, "enabled": True}))
+    hashes.add(_hash_settings({**base, "enabled": False}))
+    return hashes
 
 
-def _settings_hash(plugin_dir: Path, *, include_enabled: bool) -> str:
+def _settings_hash(plugin_dir: Path) -> str:
+    settings = _hashable_settings(plugin_dir)
+    if settings is None:
+        return "none"
+    settings.pop("enabled", None)
+    # Only the switch (or only computed values) saved: the same as no
+    # settings, so verifying before the first save and then enabling still
+    # matches.
+    if not settings:
+        return "none"
+    return _hash_settings(settings)
+
+
+def _hashable_settings(plugin_dir: Path) -> dict[str, Any] | None:
     settings_file = _runtime_file(plugin_dir, "settings.json")
     if not settings_file.is_file():
-        return "none"
+        return None
     settings = load_settings(plugin_dir)
     schema = _load_settings_schema(plugin_dir)
-    normalized = _strip_read_only_settings(settings, schema)
-    if not include_enabled:
-        normalized.pop("enabled", None)
-    settings_blob = json.dumps(normalized, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return _strip_read_only_settings(settings, schema)
+
+
+def _hash_settings(settings: dict[str, Any]) -> str:
+    settings_blob = json.dumps(settings, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(settings_blob.encode("utf-8")).hexdigest()
 
 

@@ -335,7 +335,7 @@ def _load_plugin(*, plugin_dir: Path, folder_name: str) -> LoadedPlugin:
     # 5b. Check persisted verification state.
     from app.tts_server.settings_store import (  # noqa: PLC0415
         calculate_verification_metadata,
-        legacy_settings_hash,
+        legacy_settings_hashes,
         load_state,
         save_state,
     )
@@ -347,11 +347,14 @@ def _load_plugin(*, plugin_dir: Path, folder_name: str) -> LoadedPlugin:
         current_metadata = calculate_verification_metadata(plugin_dir, manifest)
         persisted_metadata = state.get("metadata", {})
         changed = [k for k in current_metadata if current_metadata.get(k) != persisted_metadata.get(k)]
-        if changed == ["settings_hash"] and persisted_metadata.get("settings_hash") == legacy_settings_hash(plugin_dir):
+        if changed == ["settings_hash"] and persisted_metadata.get("settings_hash") in legacy_settings_hashes(plugin_dir):
             # Saved before #568 hashed the on/off switch; same settings, so
             # keep the verification and store the hash in its current form.
             changed = []
-            save_state(plugin_dir, {**state, "metadata": current_metadata})
+            try:
+                save_state(plugin_dir, {**state, "metadata": current_metadata})
+            except OSError:
+                logger.warning("Could not rewrite verification state for %s.", folder_name, exc_info=True)
         if not changed:
             verified = True
             logger.info("Plugin %s has valid persisted verification.", folder_name)
