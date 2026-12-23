@@ -9,11 +9,11 @@ vi.mock('@/hooks/useProjectLibrary', () => ({
 }))
 
 // Stub sub-components that make API calls
-vi.mock('@/pages/ProjectDetail/components/ProjectCard', () => ({
-  ProjectCard: () => <div data-testid="project-card" />,
+vi.mock('@/pages/ProjectLibrary/components/LibraryBookCard', () => ({
+  LibraryBookCard: () => <div data-testid="project-card" />,
 }))
-vi.mock('@/pages/ProjectLibrary/components/LibraryControls', () => ({
-  LibraryControls: () => <div />,
+vi.mock('@/pages/ProjectLibrary/components/LibraryToolbar', () => ({
+  LibraryToolbar: () => <div />,
 }))
 vi.mock('@/pages/ProjectLibrary/components/ProjectListView', () => ({
   ProjectListView: () => <div />,
@@ -54,6 +54,8 @@ function baseHookReturn(overrides = {}) {
     setSortOption: vi.fn(),
     sortedProjects: [],
     statusFilter: 'all' as const,
+    searchQuery: '',
+    setSearchQuery: vi.fn(),
     setStatusFilter: vi.fn(),
     filteredProjects: [],
     ...overrides,
@@ -73,7 +75,7 @@ describe('ProjectLibrary empty-state branch (Q12)', () => {
     const setShowModal = vi.fn()
     mockHook.mockReturnValue(baseHookReturn({ projects: [], setShowModal }))
     wrap(<ProjectLibrary />)
-    fireEvent.click(screen.getByRole('button', { name: /new project/i }))
+    fireEvent.click(screen.getByRole('button', { name: /new book/i }))
     expect(setShowModal).toHaveBeenCalledWith(true)
   })
 })

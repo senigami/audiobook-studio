@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { ProjectLibrary } from '@/pages/ProjectLibrary/ProjectLibraryPage'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -45,21 +45,32 @@ describe('ProjectLibrary', () => {
         }) as any
     })
 
-    it('shows only the updated date in the default grid view (Created dropped, item 4 of the 2026-07-14 HIG review)', async () => {
+    it('grid shows the cover-first book: title, author and status under the cover, no card body (M2, #536)', async () => {
         render(
             <MemoryRouter>
                 <ProjectLibrary onSelectProject={vi.fn()} />
             </MemoryRouter>
         )
 
-        await screen.findByText('Test Project')
+        const title = await screen.findByRole('heading', { level: 3, name: 'Test Project' })
+        const card = title.closest('[data-testid="library-book"]') as HTMLElement
+        expect(within(card).getByText('Test Author')).toBeInTheDocument()
+        expect(within(card).getByRole('button', { name: 'Open Test Project' })).toBeInTheDocument()
+        // The old card body (dates, a Details button) is gone; Details lives in the menu.
+        expect(within(card).queryByText(/^Updated /)).toBeNull()
+        expect(within(card).queryByRole('button', { name: 'Details' })).toBeNull()
+    })
 
-        // Ties the displayed text to the actual formatted value of the fixture's
-        // updated_at unix timestamp, so a broken formatDate call (e.g. wrong
-        // field, missing *1000) would be caught rather than just checking the
-        // label exists. Grid cards show one date (Updated), not both.
-        expect(screen.getByText('Updated Apr 15, 2024')).toBeTruthy()
-        expect(screen.queryByText(/^Created /)).toBeNull()
+    it('opening a book from its cover calls onSelectProject', async () => {
+        const onSelect = vi.fn()
+        render(
+            <MemoryRouter>
+                <ProjectLibrary onSelectProject={onSelect} />
+            </MemoryRouter>
+        )
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Open Test Project' }))
+        expect(onSelect).toHaveBeenCalledWith('project-1')
     })
 
     it('opens create modal', async () => {
@@ -68,10 +79,11 @@ describe('ProjectLibrary', () => {
                 <ProjectLibrary onSelectProject={vi.fn()} />
             </MemoryRouter>
         )
-        const createBtn = await screen.findByText(/New Project/i)
+        const createBtn = await screen.findByRole('button', { name: /New book/i })
         fireEvent.click(createBtn)
 
-        expect(await screen.findByText('Title *')).toBeTruthy()
+        expect(await screen.findByRole('heading', { name: 'New book' })).toBeInTheDocument()
+        expect(screen.getByText('Title *')).toBeInTheDocument()
     })
 
     it('Escape closes the create dialog and returns focus to its button', async () => {
@@ -80,7 +92,7 @@ describe('ProjectLibrary', () => {
                 <ProjectLibrary onSelectProject={vi.fn()} />
             </MemoryRouter>
         )
-        const createBtn = (await screen.findByText(/New Project/i)).closest('button') as HTMLElement
+        const createBtn = await screen.findByRole('button', { name: /New book/i })
         createBtn.focus()
         fireEvent.click(createBtn)
         expect((await screen.findByRole('dialog')).contains(document.activeElement)).toBe(true)

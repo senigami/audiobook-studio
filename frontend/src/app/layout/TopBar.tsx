@@ -13,6 +13,8 @@ interface TopBarProps {
   title?: ReactNode;
   mobileNavButton?: ReactNode;
   shellState?: TopBarShellState;
+  /** Receives the trailing slot a page fills with its own controls (ToolbarActions). */
+  actionsRef?: (node: HTMLDivElement | null) => void;
 }
 
 type ConnectionTone = 'success' | 'warning' | 'muted';
@@ -61,7 +63,7 @@ function getConnectionState(status?: TopBarShellState['hydration']['status']): {
  * a bare dot. At phone width it also carries the navigation button and the
  * brand, which the hidden sidebar holds on desktop.
  */
-export function TopBar({ title, mobileNavButton, shellState }: TopBarProps) {
+export function TopBar({ title, mobileNavButton, shellState, actionsRef }: TopBarProps) {
   const navigate = useNavigate();
   // The sidebar holds the brand on desktop; render this one only when the
   // sidebar is hidden so assistive tech never meets two home links.
@@ -113,6 +115,8 @@ export function TopBar({ title, mobileNavButton, shellState }: TopBarProps) {
       {pageTitle ? <div className="top-bar__title">{pageTitle}</div> : null}
 
       <div className="top-bar__spacer" />
+
+      {actionsRef ? <div ref={actionsRef} className="top-bar__actions" /> : null}
 
       {connectionStatus}
     </header>
