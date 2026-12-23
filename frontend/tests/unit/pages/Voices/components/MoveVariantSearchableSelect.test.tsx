@@ -19,7 +19,7 @@ describe('MoveVariantModal — SearchableSelect (WIRE-3)', () => {
         { id: 'spk-3', name: 'Charlie' },
     ];
 
-    it('calls onSelectSpeaker with the speaker id when an option is selected', () => {
+    it('calls onSelectSpeaker with the speaker id when an option is selected', async () => {
         const onSelectSpeaker = vi.fn();
         render(
             <MoveVariantModal
@@ -37,7 +37,7 @@ describe('MoveVariantModal — SearchableSelect (WIRE-3)', () => {
         // Open dropdown
         fireEvent.click(screen.getByRole('button', { name: /Select a speaker/i }));
         // Select "Bob"
-        fireEvent.click(screen.getByRole('button', { name: 'Bob' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Bob' }));
 
         expect(onSelectSpeaker).toHaveBeenCalledWith('spk-2');
     });
@@ -58,7 +58,7 @@ describe('MoveVariantModal — SearchableSelect (WIRE-3)', () => {
 
         fireEvent.click(screen.getByRole('button', { name: /Select a speaker/i }));
 
-        const searchInput = screen.getByPlaceholderText('Search speakers...');
+        const searchInput = await screen.findByPlaceholderText('Search speakers...');
         fireEvent.change(searchInput, { target: { value: 'ali' } });
 
         expect(await screen.findByText('Alice')).toBeInTheDocument();

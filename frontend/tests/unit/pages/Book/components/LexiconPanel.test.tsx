@@ -86,10 +86,10 @@ describe('LexiconPanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Add entry/i }));
 
-    const form = screen.getByLabelText('Add pronunciation entry');
+    const form = await screen.findByLabelText('Add pronunciation entry');
     fireEvent.change(within(form).getByLabelText('New word'), { target: { value: 'loam' } });
-    fireEvent.change(within(form).getByLabelText('New respelling'), { target: { value: 'lohm' } });
-    fireEvent.click(within(form).getByRole('button', { name: /Add/i }));
+    fireEvent.change(await within(form).findByLabelText('New respelling'), { target: { value: 'lohm' } });
+    fireEvent.click(await within(form).findByRole('button', { name: /Add/i }));
 
     await waitFor(() => {
       expect(api.addLexiconEntry).toHaveBeenCalledWith('book-1', 'loam', 'lohm');
@@ -114,10 +114,10 @@ describe('LexiconPanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Add entry/i }));
 
-    const form = screen.getByLabelText('Add pronunciation entry');
+    const form = await screen.findByLabelText('Add pronunciation entry');
     // Leave "New word" blank, only fill the respelling.
     fireEvent.change(within(form).getByLabelText('New respelling'), { target: { value: 'lohm' } });
-    fireEvent.keyDown(within(form).getByLabelText('New respelling'), { key: 'Enter' });
+    fireEvent.keyDown(await within(form).findByLabelText('New respelling'), { key: 'Enter' });
 
     await waitFor(() => {
       expect(emitToastMock).toHaveBeenCalledWith(expect.stringMatching(/word/i));
@@ -136,10 +136,10 @@ describe('LexiconPanel', () => {
     await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: /Add entry/i }));
-    const form = screen.getByLabelText('Add pronunciation entry');
+    const form = await screen.findByLabelText('Add pronunciation entry');
     fireEvent.change(within(form).getByLabelText('New word'), { target: { value: 'loam' } });
-    fireEvent.change(within(form).getByLabelText('New respelling'), { target: { value: 'lohm' } });
-    fireEvent.click(within(form).getByRole('button', { name: /Add/i }));
+    fireEvent.change(await within(form).findByLabelText('New respelling'), { target: { value: 'lohm' } });
+    fireEvent.click(await within(form).findByRole('button', { name: /Add/i }));
 
     await waitFor(() => {
       expect(emitToastMock).toHaveBeenCalledWith('A lexicon entry for "loam" already exists.');
@@ -160,10 +160,10 @@ describe('LexiconPanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Edit pronunciation for Rowan/i }));
 
-    const editRegion = screen.getByLabelText(/Edit entry for Rowan/);
+    const editRegion = await screen.findByLabelText(/Edit entry for Rowan/);
     const replacementInput = within(editRegion).getByLabelText('Respelling');
     fireEvent.change(replacementInput, { target: { value: 'ROE-an' } });
-    fireEvent.click(within(editRegion).getByRole('button', { name: /Save entry/i }));
+    fireEvent.click(await within(editRegion).findByRole('button', { name: /Save entry/i }));
 
     await waitFor(() => {
       expect(api.updateLexiconEntry).toHaveBeenCalledWith('book-1', 'e1', 'Rowan', 'ROE-an');
@@ -181,9 +181,9 @@ describe('LexiconPanel', () => {
     await waitFor(() => expect(screen.getByText('Rowan')).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: /Edit pronunciation for Rowan/i }));
-    const editRegion = screen.getByLabelText(/Edit entry for Rowan/);
+    const editRegion = await screen.findByLabelText(/Edit entry for Rowan/);
     fireEvent.change(within(editRegion).getByLabelText('Respelling'), { target: { value: '  ' } });
-    fireEvent.click(within(editRegion).getByRole('button', { name: /Save entry/i }));
+    fireEvent.click(await within(editRegion).findByRole('button', { name: /Save entry/i }));
 
     await waitFor(() => {
       expect(emitToastMock).toHaveBeenCalledWith(expect.stringMatching(/word/i));

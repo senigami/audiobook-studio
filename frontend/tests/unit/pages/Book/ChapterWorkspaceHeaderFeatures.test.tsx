@@ -258,7 +258,7 @@ describe('Bookmarks', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Bookmark this chapter' }));
 
     // Open the bookmarks panel
-    fireEvent.click(screen.getByRole('button', { name: 'Show bookmarks' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Show bookmarks' }));
 
     await waitFor(() => {
       // The bookmark label appears inside the panel's nav button (rendered
@@ -283,7 +283,7 @@ describe('Bookmarks', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Bookmark this chapter' }));
 
     // Navigate to a different chapter
-    fireEvent.click(screen.getByRole('button', { name: 'Next chapter' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Next chapter' }));
     await waitFor(() => {
       expect(screen.getByTestId('pathname')).toHaveTextContent('/book/book-1/chapter/ch-partial');
     });
@@ -313,7 +313,7 @@ describe('Bookmarks', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Bookmark this chapter' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Show bookmarks' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Show bookmarks' }));
 
     await waitFor(() => {
       const menu = screen.getByRole('menu', { name: 'Bookmarks' });

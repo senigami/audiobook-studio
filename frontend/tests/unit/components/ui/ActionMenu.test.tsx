@@ -15,7 +15,7 @@ describe('ActionMenu', () => {
     it('gives each open menu its own id', async () => {
         render(<><ActionMenu onDelete={vi.fn()} entityLabel="A" /><ActionMenu onDelete={vi.fn()} entityLabel="B" /></>)
         fireEvent.click(screen.getByRole('button', { name: 'More actions for A' }))
-        fireEvent.click(screen.getByRole('button', { name: 'More actions for B' }))
+        fireEvent.click(await screen.findByRole('button', { name: 'More actions for B' }))
         const menus = await screen.findAllByText(/Delete Project/i)
         const ids = menus.map(m => m.closest('[id]')?.id)
         expect(new Set(ids).size).toBe(ids.length)
@@ -28,7 +28,7 @@ describe('ActionMenu', () => {
             <ActionMenu items={[{ label: 'Item B', onClick: vi.fn() }]} entityLabel="B" />
         </>)
         fireEvent.click(screen.getByRole('button', { name: 'More actions for A' }))
-        fireEvent.click(screen.getByRole('button', { name: 'More actions for B' }))
+        fireEvent.click(await screen.findByRole('button', { name: 'More actions for B' }))
         fireEvent.mouseDown(await screen.findByText('Item B'))
         await waitFor(() => expect(screen.queryByText('Item A')).toBeNull())
         expect(screen.getByText('Item B')).toBeTruthy()
@@ -76,12 +76,12 @@ describe('ActionMenu', () => {
         expect(mockFn2).toHaveBeenCalled()
     })
 
-    it('maintains backward compatibility with onDelete', () => {
+    it('maintains backward compatibility with onDelete', async () => {
         const onDelete = vi.fn()
         render(<ActionMenu onDelete={onDelete} />)
         
         fireEvent.click(screen.getByRole('button'))
-        const deleteBtn = screen.getByText(/Delete Project/i)
+        const deleteBtn = await screen.findByText(/Delete Project/i)
         
         fireEvent.click(deleteBtn)
         expect(onDelete).toHaveBeenCalled()

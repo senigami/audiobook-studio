@@ -65,7 +65,7 @@ describe('AddVoiceSheet', () => {
     const h = renderSheet();
     await screen.findByText('Rachel');
     fireEvent.change(search(), { target: { value: 'dov' } });
-    expect(screen.getAllByRole('option')).toHaveLength(1);
+    expect(await screen.findAllByRole('option')).toHaveLength(1);
     fireEvent.keyDown(search(), { key: 'Enter' });
     expect(h.onPickCharacter).toHaveBeenCalledWith(chars[0]);
   });
@@ -85,13 +85,13 @@ describe('AddVoiceSheet', () => {
     const h = renderSheet();
     await screen.findByText('Rachel');
     fireEvent.click(screen.getByText('Rachel'));
-    const name = screen.getByLabelText('Name');
+    const name = await screen.findByLabelText('Name');
     expect(name).toHaveValue('Rachel');
     expect(name).toHaveFocus();
     expect(screen.getByLabelText('Whole book')).toBeChecked();
     fireEvent.change(name, { target: { value: 'Innkeeper' } });
-    fireEvent.click(screen.getByLabelText('This chapter only'));
-    fireEvent.click(screen.getByTestId('add-to-cast'));
+    fireEvent.click(await screen.findByLabelText('This chapter only'));
+    fireEvent.click(await screen.findByTestId('add-to-cast'));
     expect(h.onCreate).toHaveBeenCalledWith({
       name: 'Innkeeper',
       scope: 'chapter',
@@ -104,7 +104,7 @@ describe('AddVoiceSheet', () => {
     await screen.findByText('Rachel');
     const guardRow = screen.getByText('Guard').closest('.add-voice-sheet__row') as HTMLElement;
     fireEvent.click(within(guardRow).getByRole('button', { name: 'Copy voice only' }));
-    expect(screen.getByLabelText('Name')).toHaveValue('');
+    expect(await screen.findByLabelText('Name')).toHaveValue('');
     expect(screen.getByText('Elena Marsh')).toBeInTheDocument();
     fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'Escape' });
     expect(search()).toBeInTheDocument();

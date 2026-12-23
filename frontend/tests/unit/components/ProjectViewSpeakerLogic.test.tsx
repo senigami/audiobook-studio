@@ -106,9 +106,9 @@ vi.mock('framer-motion', () => ({
 }));
 
 /** Opens the voice picker and chooses the option whose label starts with `label`. */
-function pickVoice(label: string) {
+async function pickVoice(label: string) {
   fireEvent.click(screen.getByRole('combobox'));
-  const option = screen.getAllByRole('option').find((node) => node.textContent?.startsWith(label));
+  const option = (await screen.findAllByRole('option')).find((node) => node.textContent?.startsWith(label));
   if (!option) throw new Error(`No voice option starting with ${label}`);
   fireEvent.click(option);
 }
@@ -152,7 +152,7 @@ describe('ProjectView - Speaker Logic', () => {
       expect(screen.getAllByRole('combobox').length).toBeGreaterThan(0);
     });
 
-    pickVoice('Default Speaker (Voice 1)');
+    await pickVoice('Default Speaker (Voice 1)');
     await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('Default Speaker (Voice 1)'));
 
     fireEvent.click(screen.getByText('Queue Remaining'));
@@ -233,7 +233,7 @@ describe('ProjectView - Speaker Logic', () => {
       expect(screen.getAllByRole('combobox').length).toBeGreaterThan(0);
     });
 
-    pickVoice('Dark Fantasy');
+    await pickVoice('Dark Fantasy');
     await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('Dark Fantasy'));
 
     fireEvent.click(screen.getByText('Queue Remaining'));
@@ -264,7 +264,7 @@ describe('ProjectView - Speaker Logic', () => {
       expect(screen.getAllByRole('combobox').length).toBeGreaterThan(0);
     });
 
-    pickVoice('Default Speaker');
+    await pickVoice('Default Speaker');
 
     await waitFor(() => {
       expect(api.updateProject).toHaveBeenCalledWith('proj-123', { speaker_profile_name: null });

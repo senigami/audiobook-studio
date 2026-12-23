@@ -1,7 +1,7 @@
 # Testing Standards
 
 ```
-spec_version: 1.0.7
+spec_version: 1.0.8
 status: active
 created: 2026-06-10
 updated: 2026-12-23
@@ -17,6 +17,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.0.8   | 2026-12-23 | R4: a synchronous `getBy*` straight after `fireEvent` is a timing defect; `local/no-sync-query-after-fire-event` is now an error and the existing sites are converted to `findBy*`. Named the two exceptions: transient in-flight state (hold the mock open) and fake timers (query first, or a disable comment with a reason) |
 | 1.0.7   | 2026-12-23 | Any test file, not only a database, goes under `tmp_path`; the root conftest fails a test that writes to a fixed `/tmp` path (active where the system temp dir is not `/tmp`; CI sets `TMPDIR`). Tests that scan `tts_engines/` cover the bundled engines only (`tests/engines/bundled_engines.py`), and a local install's tests are not collected |
 | 1.0.6   | 2026-12-23 | CI runs both on-demand sets as their own steps (backend and frontend jobs), so the import-boundary scans still gate merges |
 | 1.0.5   | 2026-12-22 | On-demand sweeps: frontend source/CSS scans live in `frontend/tests/ondemand/`, excluded from the default vitest run; run with `npm run test:ondemand` |
@@ -201,7 +202,11 @@ def test_job_timeout_recovery():
 
 **Async state after render or click:** A query such as `getByRole('slider')` succeeds on the first paint, before an awaited fetch, decode or rejected promise has set state. Asserting right after it passes on a fast machine and fails under load. Put the assertion that depends on async state inside `waitFor(...)` or use `findBy*`; never add a sleep or raise a timeout.
 
-The local lint rule `local/no-sync-query-after-fire-event` (`frontend/eslint-rules/`) warns when a `fireEvent` statement is followed directly by a synchronous `getBy*`/`getAllBy*` query. It is a warning, not an error, until the existing sites are converted.
+**Query after an event:** a `fireEvent` statement followed directly by a synchronous `getBy*`/`getAllBy*` query relies on timing, not synchronisation, the same defect class as a sleep. `fireEvent` runs inside `act()`, so state the handler sets before its first `await` is already flushed, but nothing on the page says which case a given line is, and the unsafe ones fail only on a loaded CI runner. Use `await screen.findBy*` (or `await within(el).findBy*`) or `waitFor`. The local lint rule `local/no-sync-query-after-fire-event` (`frontend/eslint-rules/`) enforces this as an error.
+
+Two cases need more than the swap:
+- **Transient in-flight state** (a "Saving..." label, a disabled button while a request runs): hold the mocked request open with a promise the test resolves after asserting, so `findBy*` cannot miss the state.
+- **Fake timers:** `findBy*` and `waitFor` stall under `vi.useFakeTimers()` (Testing Library's async wrapper waits on a real `setTimeout`). Query the element before the event when it already exists; otherwise keep the synchronous query with `// eslint-disable-next-line local/no-sync-query-after-fire-event -- <reason>`, naming why the state is synchronous.
 
 **Backend test files and databases:** a fixture builds every file path (databases included) from `tmp_path`, never a fixed path under `/tmp`, so parallel or repeated runs cannot share a file. The root `conftest.py` enforces this with an audit hook (`tests/fixed_tmp_guard.py`): a test fails, listing the paths, when it opens for writing, connects SQLite to, makes a directory in, removes, truncates, renames into, or links into a path under `/tmp` outside the system temp dir. A write during collection or in a wider-scoped fixture fails the next test. The hook only runs where the system temp dir is not `/tmp` itself (macOS, and CI, which sets `TMPDIR` to the runner temp dir). Child processes are not watched. A string like `"/tmp/out.wav"` handed to a mock is fine as long as nothing writes it.
 

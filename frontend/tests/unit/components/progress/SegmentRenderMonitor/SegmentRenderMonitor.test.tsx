@@ -135,7 +135,7 @@ describe('SegmentRenderMonitor — degrade-by-count', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('renders a compact "N of M done" summary bar for > 60 segments, with all N rows still in the accessible table', () => {
+  it('renders a compact "N of M done" summary bar for > 60 segments, with all N rows still in the accessible table', async () => {
     mockMatchMedia(false);
     const segments = makeSegments(75, Array.from({ length: 75 }, (_, i) => (i < 40 ? { phase: 'done' as const } : { phase: 'preparing' as const, progress: 0 })));
     render(<SegmentRenderMonitor segments={segments} cap={3} />);
@@ -149,7 +149,7 @@ describe('SegmentRenderMonitor — degrade-by-count', () => {
 
     // Accessible table still has all 75 rows, reachable via the toggle button.
     fireEvent.click(screen.getByRole('button', { name: /Batch detail \(75\)/i }));
-    const table = screen.getByRole('table', { hidden: true });
+    const table = await screen.findByRole('table', { hidden: true });
     const rows = within(table).getAllByRole('row', { hidden: true });
     // header row + 75 data rows
     expect(rows.length).toBe(76);
@@ -288,7 +288,7 @@ describe('SegmentRenderMonitor — §7A milestone aria-live region', () => {
 });
 
 describe('SegmentRenderMonitor — task 010 popover interaction (mouse)', () => {
-  it('opens a non-aria-hidden popover with segment detail when a block is clicked', () => {
+  it('opens a non-aria-hidden popover with segment detail when a block is clicked', async () => {
     mockMatchMedia(false);
     const segments = makeSegments(12, [{ phase: 'failed', progress: 0.4, engineId: 'xtts', reasonCode: 'engine_timeout' }]);
     const { container } = render(<SegmentRenderMonitor segments={segments} cap={3} />);
@@ -298,14 +298,14 @@ describe('SegmentRenderMonitor — task 010 popover interaction (mouse)', () => 
     expect(firstBlock).toBeTruthy();
     fireEvent.click(firstBlock);
 
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     expect(dialog).not.toHaveAttribute('aria-hidden');
     expect(within(dialog).getByText(/Failed/i)).toBeInTheDocument();
     expect(within(dialog).getByText(/xtts/i)).toBeInTheDocument();
     expect(within(dialog).getByText(/engine_timeout/i)).toBeInTheDocument();
   });
 
-  it('shows a Retry button in the popover only for a failed segment, and wires it to onRetry', () => {
+  it('shows a Retry button in the popover only for a failed segment, and wires it to onRetry', async () => {
     mockMatchMedia(false);
     const onRetry = vi.fn();
     const segments = makeSegments(12, [{ phase: 'failed', progress: 0.4 }]);
@@ -315,7 +315,7 @@ describe('SegmentRenderMonitor — task 010 popover interaction (mouse)', () => 
     const failedBlock = strip?.querySelectorAll('[aria-hidden="true"]')[0] as HTMLElement;
     fireEvent.click(failedBlock);
 
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     const retryBtn = within(dialog).getByRole('button', { name: /retry/i });
     fireEvent.click(retryBtn);
     expect(onRetry).toHaveBeenCalledWith('seg-0');

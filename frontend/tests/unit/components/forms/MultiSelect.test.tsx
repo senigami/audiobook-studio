@@ -10,19 +10,19 @@ describe('MultiSelect', () => {
     { id: '3', label: 'Option 3' },
   ];
 
-  it('toggles an option on via click', () => {
+  it('toggles an option on via click', async () => {
     const onChange = vi.fn();
     render(<MultiSelect options={options} value={[]} onChange={onChange} label="Pick" />);
     fireEvent.click(screen.getByRole('combobox', { name: 'Pick' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Option 1' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Option 1' }));
     expect(onChange).toHaveBeenCalledWith(['1']);
   });
 
-  it('toggles an option off via click', () => {
+  it('toggles an option off via click', async () => {
     const onChange = vi.fn();
     render(<MultiSelect options={options} value={['1']} onChange={onChange} />);
     fireEvent.click(screen.getByRole('combobox'));
-    fireEvent.click(screen.getByRole('option', { name: /Option 1/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Option 1/ }));
     expect(onChange).toHaveBeenCalledWith([]);
   });
 
@@ -30,7 +30,7 @@ describe('MultiSelect', () => {
     const onChange = vi.fn();
     render(<MultiSelect options={options} value={[]} onChange={onChange} label="Pick" />);
     fireEvent.click(screen.getByRole('combobox', { name: 'Pick' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Option 1' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Option 1' }));
     expect(await screen.findByRole('listbox')).toBeInTheDocument();
   });
 
@@ -131,11 +131,11 @@ describe('MultiSelect', () => {
     await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
   });
 
-  it('sets aria-multiselectable and role=option/aria-selected correctly', () => {
+  it('sets aria-multiselectable and role=option/aria-selected correctly', async () => {
     render(<MultiSelect options={options} value={['2']} onChange={vi.fn()} label="Pick" />);
     fireEvent.click(screen.getByRole('combobox', { name: 'Pick' }));
 
-    const listbox = screen.getByRole('listbox');
+    const listbox = await screen.findByRole('listbox');
     expect(listbox).toHaveAttribute('aria-multiselectable', 'true');
 
     const selectedOption = screen.getByRole('option', { name: /Option 2/ });

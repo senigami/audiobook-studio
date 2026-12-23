@@ -26,7 +26,7 @@ describe('ProjectModals', () => {
   };
 
   describe('AddChapterModal', () => {
-    it('calls onSubmit with title and text', () => {
+    it('calls onSubmit with title and text', async () => {
       const onSubmit = vi.fn();
       render(
         <AddChapterModal 
@@ -38,8 +38,8 @@ describe('ProjectModals', () => {
       );
 
       fireEvent.change(screen.getByPlaceholderText('e.g. Chapter 1'), { target: { value: 'New Chapter' } });
-      fireEvent.change(screen.getByPlaceholderText('Paste your chapter text here...'), { target: { value: 'Some text' } });
-      fireEvent.click(screen.getByText('Add Chapter'));
+      fireEvent.change(await screen.findByPlaceholderText('Paste your chapter text here...'), { target: { value: 'Some text' } });
+      fireEvent.click(await screen.findByText('Add Chapter'));
 
       expect(onSubmit).toHaveBeenCalledWith('New Chapter', 'Some text', null);
     });
@@ -107,7 +107,7 @@ describe('ProjectModals', () => {
       expect(screen.getByLabelText('Decrease series position')).toBeInTheDocument();
     });
 
-    it('rejects invalid series positions before submitting', () => {
+    it('rejects invalid series positions before submitting', async () => {
       const toastSpy = vi.spyOn(toast, 'emitToast').mockImplementation(() => undefined);
       const onSubmit = vi.fn();
 
@@ -123,7 +123,7 @@ describe('ProjectModals', () => {
 
       const input = container.querySelector('input[inputmode="numeric"]') as HTMLInputElement;
       fireEvent.change(input, { target: { value: '1.5' } });
-      fireEvent.click(screen.getByText('Save Changes'));
+      fireEvent.click(await screen.findByText('Save Changes'));
 
       expect(toastSpy).toHaveBeenCalledWith('Series position must be a whole number.');
       expect(onSubmit).not.toHaveBeenCalled();

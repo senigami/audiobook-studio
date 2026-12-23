@@ -598,42 +598,42 @@ describe('CastTool painting', () => {
     );
   }
 
-  it('a voice paint sends the armed character and its variation', () => {
+  it('a voice paint sends the armed character and its variation', async () => {
     renderPainting([line('s1', null)]);
     fireEvent.click(screen.getByTestId('arm-char-1'));
-    expect(screen.getByTestId('script-view')).toHaveAttribute('data-paint-armed', 'true');
+    expect(await screen.findByTestId('script-view')).toHaveAttribute('data-paint-armed', 'true');
     fireEvent.click(screen.getByTestId('paint-s1'));
     expect(latestStudioChapterState.handleScriptAssign).toHaveBeenCalledWith(['s1'], 'char-1', 'Profile 1', expect.any(Function));
   });
 
-  it('painting a voice over a stage direction turns it back into speech (performance_data null)', () => {
+  it('painting a voice over a stage direction turns it back into speech (performance_data null)', async () => {
     renderPainting([line('s1', null, { performance_data: STAGE })]);
     fireEvent.click(screen.getByTestId('arm-char-1'));
-    fireEvent.click(screen.getByTestId('paint-s1'));
+    fireEvent.click(await screen.findByTestId('paint-s1'));
     expect(latestStudioChapterState.handleScriptAssignEntries).toHaveBeenCalledWith(
       [{ span_ids: ['s1'], character_id: 'char-1', speaker_profile_name: 'Profile 1', performance_data: null }],
       expect.any(Function),
     );
   });
 
-  it('S loads the Stage Direction brush and a paint stores kind stage_direction', () => {
+  it('S loads the Stage Direction brush and a paint stores kind stage_direction', async () => {
     renderPainting([line('s1', 'char-1')]);
     fireEvent.keyDown(window, { key: 's' });
-    expect(screen.getByTestId('cast-palette')).toHaveAttribute('data-tool', 'stage');
+    expect(await screen.findByTestId('cast-palette')).toHaveAttribute('data-tool', 'stage');
     expect(screen.getByTestId('painting-hud')).toHaveTextContent('Stage direction · click a sentence');
     fireEvent.click(screen.getByTestId('paint-s1'));
     expect(latestStudioChapterState.handleScriptAssign).toHaveBeenCalledWith(['s1'], 'CLEAR_ASSIGNMENT', null, expect.any(Function), { performanceData: STAGE });
   });
 
-  it('P loads the Performance Cue brush; a paint opens the Cue Editor and saving writes the cue on the line, voice kept', () => {
+  it('P loads the Performance Cue brush; a paint opens the Cue Editor and saving writes the cue on the line, voice kept', async () => {
     renderPainting([line('s1', 'char-1')]);
     fireEvent.keyDown(window, { key: 'p' });
-    expect(screen.getByTestId('cast-palette')).toHaveAttribute('data-tool', 'cue');
+    expect(await screen.findByTestId('cast-palette')).toHaveAttribute('data-tool', 'cue');
     fireEvent.click(screen.getByTestId('paint-s1'));
-    const editor = screen.getByTestId('cue-editor');
+    const editor = await screen.findByTestId('cue-editor');
     fireEvent.click(within(editor).getAllByRole('radio', { name: 'Slow' })[0]);
-    fireEvent.change(within(editor).getByLabelText('Acting note'), { target: { value: 'voice catches' } });
-    expect(screen.getByTestId('cue-editor-preview')).toHaveTextContent('[slowly | voice catches]');
+    fireEvent.change(await within(editor).findByLabelText('Acting note'), { target: { value: 'voice catches' } });
+    expect(await screen.findByTestId('cue-editor-preview')).toHaveTextContent('[slowly | voice catches]');
     fireEvent.click(screen.getByTestId('cue-editor-save'));
     expect(screen.queryByTestId('cue-editor')).toBeNull();
     expect(latestStudioChapterState.handleScriptAssignEntries).toHaveBeenCalledWith([{
@@ -648,29 +648,29 @@ describe('CastTool painting', () => {
     }], expect.any(Function));
   });
 
-  it('clicking a cue glyph reopens the Cue Editor with that line’s cue', () => {
+  it('clicking a cue glyph reopens the Cue Editor with that line’s cue', async () => {
     const cue = { kind: 'narration', rendering: {}, performance: { acting_note: 'whispered', emotion: { primary: 'sad', secondary: [], intensity: 0.7 } } };
     renderPainting([line('s1', null, { performance_data: cue })]);
     fireEvent.click(screen.getByTestId('glyph-s1'));
-    const editor = screen.getByTestId('cue-editor');
+    const editor = await screen.findByTestId('cue-editor');
     expect(within(editor).getByLabelText('Acting note')).toHaveValue('whispered');
     expect(screen.getByTestId('cue-editor-preview')).toHaveTextContent('[sad, whispered]');
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('cue-editor')).toBeNull();
   });
 
-  it('Match Voice picks up a clicked line’s voice and arms that brush', () => {
+  it('Match Voice picks up a clicked line’s voice and arms that brush', async () => {
     renderPainting([line('s1', 'char-1')]);
     fireEvent.click(screen.getByTestId('match-s1'));
-    expect(screen.getByTestId('arm-char-1')).toHaveTextContent('char-1');
+    expect(await screen.findByTestId('arm-char-1')).toHaveTextContent('char-1');
     expect(screen.getByTestId('cast-palette')).toHaveAttribute('data-tool', 'voice');
     expect(screen.getByTestId('painting-hud')).toHaveTextContent('Painting Marcus');
   });
 
-  it('the brush size reaches the canvas', () => {
+  it('the brush size reaches the canvas', async () => {
     renderPainting([line('s1', null)]);
     fireEvent.click(screen.getByTestId('brush-paragraph'));
-    expect(screen.getByTestId('script-view')).toHaveAttribute('data-brush-size', 'paragraph');
+    expect(await screen.findByTestId('script-view')).toHaveAttribute('data-brush-size', 'paragraph');
   });
 
   describe('adding voices', () => {
@@ -694,6 +694,7 @@ describe('CastTool painting', () => {
         </MemoryRouter>,
       );
       fireEvent.click(screen.getByTestId('open-add-voice'));
+      // eslint-disable-next-line local/no-sync-query-after-fire-event -- fake timers stall findBy; the handler sets this state synchronously, so act() has flushed it
       return screen.getByTestId('add-voice-sheet');
     }
 
@@ -701,9 +702,9 @@ describe('CastTool painting', () => {
       const { api } = await import('@/api');
       const sheet = renderWithSheet();
       fireEvent.click(within(sheet).getAllByRole('option').find((option) => option.textContent?.startsWith('Elena'))!);
-      fireEvent.change(within(sheet).getByLabelText('Name'), { target: { value: 'Innkeeper' } });
-      fireEvent.click(within(sheet).getByLabelText('This chapter only'));
-      fireEvent.click(within(sheet).getByTestId('add-to-cast'));
+      fireEvent.change(await within(sheet).findByLabelText('Name'), { target: { value: 'Innkeeper' } });
+      fireEvent.click(await within(sheet).findByLabelText('This chapter only'));
+      fireEvent.click(await within(sheet).findByTestId('add-to-cast'));
       await waitFor(() => expect(api.createCharacter).toHaveBeenCalledWith('book-1', 'Innkeeper', 'Elena', undefined, expect.stringMatching(/^#[0-9a-f]{6}$/i), 'c1'));
       await waitFor(() => expect(latestStudioChapterState.loadChapter).toHaveBeenCalled());
       await waitFor(() => expect(screen.getByTestId('cast-palette')).toHaveAttribute('data-tool', 'voice'));

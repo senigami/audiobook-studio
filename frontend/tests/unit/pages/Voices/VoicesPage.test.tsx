@@ -69,9 +69,9 @@ describe('VoicesTab', () => {
         fireEvent.click((await screen.findAllByRole('button', { name: /more actions/i }))[0])
         fireEvent.click(await screen.findByText('Rename Voice'))
 
-        const input = screen.getByPlaceholderText('e.g. Victor the Vampire')
+        const input = await screen.findByPlaceholderText('e.g. Victor the Vampire')
         fireEvent.change(input, { target: { value: 'Narrator Renamed' } })
-        fireEvent.click(screen.getByText('Rename Voice'))
+        fireEvent.click(await screen.findByText('Rename Voice'))
 
         await waitFor(() => {
             expect(onRefresh).toHaveBeenCalled()
@@ -175,7 +175,7 @@ describe('VoicesTab', () => {
         const input = screen.getByDisplayValue('New Zealand')
         expect(input).not.toBeDisabled()
         fireEvent.change(input, { target: { value: 'Kiwi' } })
-        fireEvent.click(screen.getByText('Save Script'))
+        fireEvent.click(await screen.findByText('Save Script'))
 
         await waitFor(() => {
             expect(fetchMock).toHaveBeenCalledWith(

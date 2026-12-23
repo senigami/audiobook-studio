@@ -34,7 +34,7 @@ describe('NavRail', () => {
     expect(screen.getByRole('button', { name: 'Event stream' })).toBeTruthy();
   });
 
-  it('navigates to Voices when clicked', () => {
+  it('navigates to Voices when clicked', async () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <LocationProbe />
@@ -44,7 +44,7 @@ describe('NavRail', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Voices' }));
 
-    expect(screen.getByTestId('pathname')).toHaveTextContent('/voices');
+    expect(await screen.findByTestId('pathname')).toHaveTextContent('/voices');
   });
 
   it('collapses through the chevron and persists the collapse flag', () => {

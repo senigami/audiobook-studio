@@ -176,7 +176,7 @@ describe('VariantEditor', () => {
             render(<VariantEditor {...baseProps} onRefresh={onRefresh} profile={taggedProfile} />);
 
             fireEvent.click(screen.getByLabelText('Add tag'));
-            const input = screen.getByLabelText('Search tag');
+            const input = await screen.findByLabelText('Search tag');
             fireEvent.change(input, { target: { value: 'happy' } });
             fireEvent.keyDown(input, { key: 'Enter' });
 
@@ -212,7 +212,7 @@ describe('VariantEditor', () => {
             render(<VariantEditor {...baseProps} profile={taggedProfile} tagSuggestions={['gravelly']} />);
 
             fireEvent.click(screen.getByLabelText('Add tag'));
-            const input = screen.getByLabelText('Search tag');
+            const input = await screen.findByLabelText('Search tag');
             fireEvent.change(input, { target: { value: 'grav' } });
             expect(await screen.findByText('gravelly')).toBeInTheDocument();
 
@@ -236,7 +236,7 @@ describe('VariantEditor', () => {
             render(<VariantEditor {...baseProps} onRefresh={onRefresh} profile={profile} />);
 
             fireEvent.click(screen.getByLabelText('Add tone'));
-            const input = screen.getByLabelText('Search tone');
+            const input = await screen.findByLabelText('Search tone');
             fireEvent.change(input, { target: { value: 'calm' } });
             fireEvent.keyDown(input, { key: 'Enter' });
 
@@ -334,7 +334,7 @@ describe('VariantEditor', () => {
             openScriptPanel();
 
             fireEvent.change(screen.getByPlaceholderText('Variant name'), { target: { value: 'Whisper' } });
-            fireEvent.click(screen.getByRole('button', { name: 'Save Script' }));
+            fireEvent.click(await screen.findByRole('button', { name: 'Save Script' }));
 
             await vi.waitFor(() =>
                 expect(fetch).toHaveBeenCalledWith(
@@ -358,7 +358,7 @@ describe('VariantEditor', () => {
             openScriptPanel();
 
             fireEvent.change(screen.getByPlaceholderText('Variant name'), { target: { value: 'Narration' } });
-            fireEvent.click(screen.getByRole('button', { name: 'Save Script' }));
+            fireEvent.click(await screen.findByRole('button', { name: 'Save Script' }));
 
             await vi.waitFor(() =>
                 expect(fetch).toHaveBeenCalledWith(
@@ -406,7 +406,7 @@ describe('VariantEditor', () => {
             const onRefresh = vi.fn();
             render(<VariantEditor {...baseProps} onRefresh={onRefresh} profile={stockProfile} engines={[stockEngine]} showControlsInline />);
             fireEvent.click(screen.getByText('pick'));
-            fireEvent.click(screen.getByRole('button', { name: 'Save voice' }));
+            fireEvent.click(await screen.findByRole('button', { name: 'Save voice' }));
             const [url, init] = vi.mocked(fetch).mock.calls.find(([u]) => String(u).endsWith('/voice-asset-id')) as [string, any];
             expect(url).toBe(`/api/speaker-profiles/${encodeURIComponent(stockProfile.name)}/voice-asset-id`);
             expect(String(init.body)).toBe('voice_id=picked-voice');

@@ -56,7 +56,7 @@ describe('StockVoicePicker', () => {
 
         fireEvent.change(screen.getByLabelText('Search voices'), { target: { value: 'brit' } });
 
-        expect(screen.getByRole('option', { name: /Adam/ })).toBeInTheDocument();
+        expect(await screen.findByRole('option', { name: /Adam/ })).toBeInTheDocument();
         expect(screen.queryByRole('option', { name: /Rachel/ })).not.toBeInTheDocument();
     });
 
@@ -67,7 +67,7 @@ describe('StockVoicePicker', () => {
 
         fireEvent.change(screen.getByLabelText('Search voices'), { target: { value: 'zzz' } });
 
-        expect(screen.getByText('No voices match your search.')).toBeInTheDocument();
+        expect(await screen.findByText('No voices match your search.')).toBeInTheDocument();
     });
 
     it('saves the chosen voice id through onChange', async () => {

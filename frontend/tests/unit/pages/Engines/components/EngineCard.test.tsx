@@ -275,7 +275,9 @@ describe('EngineCard dependency installation', () => {
   it('shows "Uninstalling..." and disables the button during uninstall, then calls onUpdate and shows notification on success', async () => {
     const onUpdate = vi.fn();
     const onShowNotification = vi.fn();
-    vi.mocked(api.removeEnginePlugin).mockResolvedValue({ ok: true });
+    // Held open so the in-flight state can be awaited without racing the finish.
+    let finishUninstall!: (value: { ok: boolean }) => void;
+    vi.mocked(api.removeEnginePlugin).mockReturnValue(new Promise((resolve) => { finishUninstall = resolve; }) as any);
 
     render(<EngineCard engine={voxtralEngine} onUpdate={onUpdate} onShowNotification={onShowNotification} />);
 
@@ -283,12 +285,14 @@ describe('EngineCard dependency installation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
 
     // Click Confirm in modal
-    fireEvent.click(screen.getByRole('button', { name: 'Uninstall Plugin' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Uninstall Plugin' }));
 
-    const uninstallBtn = screen.getByRole('button', { name: 'Uninstalling...' });
+    const uninstallBtn = await screen.findByRole('button', { name: 'Uninstalling...' });
     expect(uninstallBtn).toBeInTheDocument();
     expect(uninstallBtn).toBeDisabled();
+    expect(onUpdate).not.toHaveBeenCalled();
 
+    finishUninstall({ ok: true });
     await waitFor(() => {
       expect(onShowNotification).toHaveBeenCalledWith('Plugin uninstalled successfully.');
       expect(onUpdate).toHaveBeenCalled();

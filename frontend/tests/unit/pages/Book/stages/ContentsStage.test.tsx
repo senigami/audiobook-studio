@@ -220,7 +220,7 @@ describe('ContentsStage publish-readiness control', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /new chapter/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Start blank' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start blank' }));
 
     expect(await screen.findByText('Workspace opened')).toBeInTheDocument();
     expect(handleCreateChapter).toHaveBeenCalledWith('Prologue', '', null, 0, expect.any(Function));

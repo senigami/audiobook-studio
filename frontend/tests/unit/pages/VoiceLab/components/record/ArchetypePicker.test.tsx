@@ -35,7 +35,7 @@ describe('ArchetypePicker', () => {
         render(<PickerWithCueCard />);
 
         fireEvent.click(screen.getByRole('button', { name: /Pick a voice archetype/i }));
-        fireEvent.click(screen.getByText('Warm Storyteller'));
+        fireEvent.click(await screen.findByText('Warm Storyteller'));
 
         expect(await screen.findByRole('button', { name: 'Human', pressed: true })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Feminine', pressed: true })).toBeInTheDocument();
