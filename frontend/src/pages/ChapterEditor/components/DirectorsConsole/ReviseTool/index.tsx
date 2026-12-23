@@ -284,6 +284,10 @@ const ReviseToolBody: React.FC = () => {
                   <span className="listen-now__subtitle">{selectedSpan.text.trim().length} characters</span>
                 </div>
               </div>
+              {/* The line itself, so the inspector shows what is selected (M3). */}
+              <blockquote className="revise-selected__text" data-testid="revise-selected-text">
+                {excerpt(selectedSpan.text, 40)}
+              </blockquote>
             </>
           )}
           {selectedSpan && !editingSpan && selectedSpan.text.length > ENGINE_CHAR_LIMIT && (

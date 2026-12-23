@@ -6,30 +6,76 @@
 .workspace {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-height: calc(100vh - var(--header-height) - var(--space-8));
+  flex: 1 0 auto;
+  min-height: 100%;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
+}
+
+/* The chapter editor fills the content column edge to edge (M3). */
+.shell-main--flush {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100%;
+  position: relative;
+}
+
+/* App.tsx wraps routes in plain divs; in the flush editor they pass the
+   height down so the inspector column and status bar reach the bottom. */
+.shell-main--flush div:has(> .route-transition),
+.shell-main--flush .route-transition {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.shell-main--flush .book-layout,
+.shell-main--flush .chapter-workspace {
+  flex: 1 0 auto;
+  gap: 0;
 }
 
 /* ── Toolbar ────────────────────────────────────────────────────────── */
 
+/* The window toolbar holds the editor's toolbar (TopBar's chapter slot). */
+.top-bar--chapter {
+  gap: var(--space-2);
+  padding-inline: var(--space-2) var(--space-3);
+}
+
+.top-bar__chapter {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+}
+
 .workspace-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
   /* Flex, not a three-equal-column grid: the chapter title takes the room
      the trailing icons do not need, and the mode switch centers in what is
      left (the approved mockup's layout). */
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-1) var(--space-3);
+  min-width: 0;
   min-height: 48px;
+}
+
+/* Rendered on its own (no shell), it is a bar of its own. */
+.workspace > .workspace-toolbar {
+  padding: var(--space-1) var(--space-3);
   background: var(--surface-alt);
   border-bottom: 1px solid var(--hairline);
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.workspace-toolbar__title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .workspace-toolbar__leading {
@@ -45,9 +91,16 @@
   gap: var(--space-1);
 }
 
+.workspace-toolbar__rename-btn {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  font-size: var(--type-caption);
+}
+
 .workspace-toolbar__rename-input {
   min-width: 0;
-  width: 12rem;
+  width: 16rem;
+  min-height: 32px;
   padding: var(--space-1);
   color: var(--text-primary);
   background: var(--surface);
@@ -59,6 +112,10 @@
   display: flex;
   flex: 1 0 auto;
   justify-content: center;
+}
+
+.workspace-toolbar__leading .chapter-workspace-header {
+  flex: 1 1 auto;
 }
 
 .workspace-toolbar__trailing {
@@ -249,7 +306,7 @@
 /* Floating capsule slot at the top of the canvas (painting HUD). */
 .workspace-canvas__hud {
   position: sticky;
-  top: 56px;
+  top: var(--space-6);
   z-index: 10;
   display: flex;
   justify-content: center;
@@ -280,22 +337,31 @@
   flex-shrink: 0;
 }
 
+/* Full-height column (M3): the grey runs the whole height beside the text,
+   and its content stays in view while the text scrolls. */
 .workspace-inspector {
-  position: sticky;
-  top: 49px;
-  align-self: flex-start;
+  align-self: stretch;
   width: 300px;
   flex-shrink: 0;
-  max-height: calc(100vh - var(--header-height) - 49px);
-  overflow-y: auto;
-  padding: var(--space-3);
   border-left: 1px solid var(--hairline);
   background: var(--surface-alt);
   font-size: var(--type-callout);
 }
 
+.workspace-inspector__inner {
+  position: sticky;
+  top: 0;
+  max-height: calc(100dvh - var(--header-height) - 44px);
+  overflow-y: auto;
+  padding: var(--space-3);
+}
+
 .workspace-inspector[hidden],
 .workspace-inspector__slot[hidden] {
+  display: none;
+}
+
+.workspace-inspector__grabber {
   display: none;
 }
 
@@ -386,13 +452,108 @@
   color: var(--text-secondary);
 }
 
-/* ── Write: Focus hides the inspector; the canvas gets the room ────── */
+/* ── Blocked render: the reason and the fix (M3) ───────────────────── */
+
+.render-blocked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) var(--space-3) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--warning-tint-border);
+  border-radius: var(--radius-card);
+  background: var(--warning-tint-bg);
+  color: var(--text-primary);
+  font-size: var(--type-caption);
+}
+
+.render-blocked__icon {
+  flex: none;
+  color: var(--warning-text);
+}
+
+.render-blocked__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.render-blocked__text strong {
+  font-size: var(--type-callout);
+}
+
+.render-blocked__text span {
+  color: var(--text-secondary);
+}
+
+.render-blocked__fix {
+  flex: none;
+}
+
+/* ── Write: the same reading face as the other modes, no card in card ─ */
+
+.write-tool .chapter-text-panel {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.write-tool .chapter-text-panel__header {
+  padding: 0 0 var(--space-2);
+  border-bottom: 0;
+  font-family: var(--font-ui, inherit);
+}
+
+.write-tool .chapter-text-panel__eyebrow {
+  margin: 0;
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  text-transform: none;
+}
+
+.write-tool .chapter-text-panel__chip {
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-weight: 600;
+}
 
 .write-tool .chapter-text-panel__textarea,
 .write-tool .chapter-text-panel__preview {
-  font-family: var(--font-mono);
-  font-size: var(--type-callout);
+  min-height: 60vh;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-reading);
+  font-size: var(--type-reading);
   line-height: var(--leading-reading);
+}
+
+.write-tool .chapter-text-panel__analysis {
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--hairline);
+  font-family: var(--font-ui, system-ui, sans-serif);
+}
+
+.write-tool .chapter-text-panel__analysis-label,
+.write-tool .chapter-text-panel__analysis-label-text {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.write-tool .chapter-text-panel__warning,
+.write-tool .chapter-text-panel__info-banner,
+.write-tool .chapter-text-panel__unlock-strip,
+.write-tool .chapter-text-panel__footer {
+  font-family: var(--font-ui, system-ui, sans-serif);
+  border-radius: var(--radius-card);
+}
+
+.write-tool .chapter-text-panel__footer {
+  padding-inline: 0;
 }
 
 .write-tool__focus-toggle {
@@ -418,10 +579,6 @@
     gap: var(--space-2);
   }
 
-  .workspace-toolbar .chapter-workspace-header__back span {
-    display: none;
-  }
-
   .workspace-segmented__item {
     min-width: 52px;
     padding-inline: var(--space-2);
@@ -430,7 +587,12 @@
 
 @media (max-width: 640px) {
   .workspace-canvas {
+    flex: 1 0 auto;
     padding: var(--space-4);
+  }
+
+  .workspace-toolbar {
+    gap: var(--space-1);
   }
 
   .workspace-toolbar__icon-btn {
@@ -445,6 +607,165 @@
   .workspace-toolbar__center {
     display: none;
   }
+
+  .top-bar--chapter {
+    padding-inline: var(--space-1);
+  }
+
+  /* Phone (M3): text, then the inspector as a sheet above the mode bar. */
+  .workspace--phone .workspace__body {
+    flex-direction: column;
+  }
+
+  .workspace--phone .render-blocked {
+    flex-wrap: wrap;
+  }
+
+  .workspace-inspector--sheet {
+    position: sticky;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    z-index: 25;
+    width: 100%;
+    border-left: 0;
+    border-radius: 14px 14px 0 0;
+    background: var(--surface);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .workspace-inspector--sheet .workspace-inspector__grabber {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: 28px;
+    padding: var(--space-1) 0 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .workspace-inspector__grabber-bar {
+    width: 36px;
+    height: 5px;
+    border-radius: var(--radius-round);
+    background: var(--border);
+  }
+
+  .workspace-inspector--sheet .workspace-inspector__inner {
+    position: static;
+    max-height: 28vh;
+    padding: var(--space-1) var(--space-3) var(--space-3);
+  }
+
+  .workspace-inspector--sheet.workspace-inspector--expanded .workspace-inspector__inner {
+    max-height: 62vh;
+  }
+
+  .workspace--phone .mobile-mode-switcher {
+    z-index: 26;
+  }
+
+  .workspace-phone-status:empty {
+    display: none;
+  }
+
+  .workspace-phone-status {
+    display: flex;
+    justify-content: center;
+    padding: var(--space-1);
+    font-size: var(--type-caption);
+  }
+}
+
+/* Cast on a phone: the collapsed sheet shows the voices as capsules. */
+.cast-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.cast-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-round);
+  background: var(--surface-alt);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--type-caption);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cast-chip__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-round);
+  background: var(--chip-color, var(--text-muted));
+}
+
+.cast-chip--armed {
+  border-color: var(--action-primary);
+  background: var(--accent-glow);
+  color: var(--action-primary);
+}
+
+.cast-chip--add {
+  border-color: transparent;
+  background: var(--accent-tint-bg, var(--accent-glow));
+  color: var(--action-primary);
+}
+
+/* Cast's brush size: a pop-up menu under the cast list (M3). */
+.cast-inspector__brush {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-2) var(--space-1) 0;
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+}
+
+.cast-inspector__brush .workspace-menu__list {
+  bottom: calc(100% + var(--space-1));
+  top: auto;
+}
+
+.cast-inspector__brush-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-compact);
+  background: transparent;
+  color: var(--action-primary);
+  font-family: inherit;
+  font-size: var(--type-caption);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cast-inspector__brush-trigger:hover,
+.cast-inspector__brush-trigger[aria-expanded="true"] {
+  background: var(--glass-hover);
+}
+
+/* Revise: the selected line, quoted. */
+.revise-selected__text {
+  margin: var(--space-2) var(--space-1) 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--hairline);
+  color: var(--text-secondary);
+  font-family: var(--font-reading);
+  font-size: var(--type-callout);
+  line-height: 1.5;
 }
 
 /* Cast: render controls sit under the cast list in the inspector. */

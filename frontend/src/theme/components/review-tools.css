@@ -8,8 +8,8 @@
    ========================================================================== */
 
 /* ── DirectorsConsole mobile mode switcher: persistent bottom tab bar ────
-   Mobile-only alternative to the desktop rail above, switching between
-   ChapterEditor's mobile-eligible modes (Booth, Book view). A persistent
+   Phone-only alternative to the toolbar's mode switch: Cast, Listen, Revise
+   and Write (M3). A persistent
    bar, not a modal overlay — no focus trap, unlike MobileNavDrawer.
    `env(safe-area-inset-bottom)` keeps it clear of the iOS home indicator. */
 .mobile-mode-switcher {
@@ -108,20 +108,14 @@
   transition: background var(--dur-fast) var(--ease-standard);
 }
 
-.chapter-lines__line--character .chapter-lines__text,
-.chapter-lines__line--narrator .chapter-lines__text {
+/* Only lines that carry a voice colour are underlined, in that colour; the
+   narrator's lines are plain text (M3). */
+.chapter-lines__line--voiced .chapter-lines__text {
   text-decoration-line: underline;
   text-decoration-thickness: 0.12em;
   text-underline-offset: 0.25em;
   text-decoration-skip-ink: auto;
-}
-
-.chapter-lines__line--character .chapter-lines__text {
-  text-decoration-color: var(--line-accent, var(--border-strong));
-}
-
-.chapter-lines__line--narrator .chapter-lines__text {
-  text-decoration-color: var(--border-strong);
+  text-decoration-color: var(--line-accent);
 }
 
 .chapter-lines__line--stage {

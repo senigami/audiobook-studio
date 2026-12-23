@@ -171,6 +171,11 @@ interface ScriptViewProps {
   onShowNumbersChange?: (next: boolean) => void;
   hideToolbarControls?: boolean;
   /**
+   * Stage view opens with the chapter's voices and their samples. A host
+   * whose inspector already lists them (Cast) turns this off (M3).
+   */
+  showStageVoices?: boolean;
+  /**
    * 'canvas' drops the panel chrome so the text sits directly on the
    * workspace page; 'panel' (default) keeps the card for older hosts.
    */
@@ -438,6 +443,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
   showNumbers: controlledShowNumbers,
   onShowNumbersChange,
   hideToolbarControls = false,
+  showStageVoices = true,
   surface = 'panel',
   brushSize = 'sentence',
   paintArmed,
@@ -1115,7 +1121,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
       )}
 
       <div className="script-content-scroll" role={keyboardNav ? 'group' : undefined} aria-label={keyboardNav ? 'Chapter lines. Arrow keys move between lines; Enter paints the loaded brush.' : undefined}>
-        {viewMode === 'stage' && renderStageVoices()}
+        {viewMode === 'stage' && showStageVoices && renderStageVoices()}
         {viewMode === 'book' ? renderBook() : renderLineRows(viewMode)}
       </div>
 

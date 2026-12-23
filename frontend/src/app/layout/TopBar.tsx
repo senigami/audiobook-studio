@@ -58,7 +58,8 @@ function getConnectionState(status?: TopBarShellState['hydration']['status']): {
 
 /**
  * The window toolbar at the top of the content column. Inside a book it is
- * the book toolbar (title and stages); elsewhere it carries the page title.
+ * the book toolbar (title and stages), in the chapter editor it holds the
+ * editor's own toolbar, and elsewhere it carries the page title.
  * The connection state shows only when something is wrong, with a word, not
  * a bare dot. At phone width it also carries the navigation button and the
  * brand, which the hidden sidebar holds on desktop.
@@ -70,6 +71,7 @@ export function TopBar({ title, mobileNavButton, shellState, actionsRef }: TopBa
   const isPhone = useMediaQuery('(max-width: 768px)');
   const { pathname } = useLocation();
   const inBook = Boolean(useMatch('/book/:bookId/*'));
+  const inChapterEditor = Boolean(useMatch('/book/:bookId/chapter/:chapterId'));
   const defaultTitle = getDefaultTitle(pathname);
   const connection = getConnectionState(shellState?.hydration.status);
 
@@ -85,6 +87,18 @@ export function TopBar({ title, mobileNavButton, shellState, actionsRef }: TopBa
       )}
     </span>
   );
+
+  // The chapter editor's toolbar is the window toolbar (M3): it portals into
+  // this slot (ToolbarPortal), so there is one row, not two.
+  if (inChapterEditor) {
+    return (
+      <header className="top-bar top-bar--chapter">
+        {mobileNavButton}
+        <div ref={actionsRef} className="top-bar__chapter" data-testid="chapter-toolbar-slot" />
+        {connectionStatus}
+      </header>
+    );
+  }
 
   if (inBook) {
     return (

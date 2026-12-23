@@ -93,7 +93,7 @@ afterEach(() => {
 });
 
 async function openDropdown() {
-  const trigger = await screen.findByRole('button', { name: 'Switch chapter' });
+  const trigger = await screen.findByRole('button', { name: /^Chapter menu/ });
   fireEvent.click(trigger);
   const listbox = await screen.findByRole('listbox', { name: 'Switch chapter' });
   return { trigger, listbox };
@@ -115,11 +115,15 @@ describe('ChapterDropdown listbox semantics', () => {
     expect(inactive).toHaveAttribute('aria-selected', 'false');
   });
 
-  it('has aria-haspopup="listbox" on the trigger (not "menu")', async () => {
+  it('opens the chapter menu as a dialog that holds the commands and the chapter listbox', async () => {
     renderHeader({ chapters: CHAPTERS_MIXED, activeChapterId: 'ch-done' });
 
-    const trigger = await screen.findByRole('button', { name: 'Switch chapter' });
-    expect(trigger).toHaveAttribute('aria-haspopup', 'listbox');
+    const trigger = await screen.findByRole('button', { name: /^Chapter menu/ });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+    fireEvent.click(trigger);
+    const menu = await screen.findByRole('dialog', { name: 'Chapter menu' });
+    expect(within(menu).getByRole('listbox', { name: 'Switch chapter' })).toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: /^Next chapter/ })).toBeInTheDocument();
   });
 });
 
@@ -426,10 +430,14 @@ describe('Chapters-identity change reset', () => {
     }).not.toThrow();
   });
 
-  it('does not render (or throw) the switcher for a single-chapter list', async () => {
+  it('keeps the chapter menu for a single chapter but shows no chapter list', async () => {
     const ONE = [makeChapter({ id: 'only', title: 'Only Chapter' })];
     renderHeader({ chapters: ONE, activeChapterId: 'only' });
 
-    expect(screen.queryByRole('button', { name: 'Switch chapter' })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Chapter menu: Only Chapter' }));
+    const menu = await screen.findByRole('dialog', { name: 'Chapter menu' });
+    expect(within(menu).queryByRole('listbox')).not.toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: /^Previous chapter/ })).toBeDisabled();
+    expect(within(menu).getByRole('button', { name: /^Next chapter/ })).toBeDisabled();
   });
 });

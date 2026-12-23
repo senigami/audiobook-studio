@@ -146,4 +146,27 @@ describe('TopBar', () => {
     );
     expect(bookRef.mock.calls.some(([node]) => node !== null)).toBe(false);
   });
+
+  it('gives the chapter editor the whole window toolbar as its slot, with no page title', () => {
+    const slot = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/book/b1/chapter/c1']}>
+        <TopBar title="Chapter editor" actionsRef={slot} />
+      </MemoryRouter>,
+    );
+    const chapterSlot = screen.getByTestId('chapter-toolbar-slot');
+    expect(slot).toHaveBeenCalledWith(chapterSlot);
+    expect(screen.queryByText('Chapter editor')).toBeNull();
+    expect(chapterSlot.closest('header')).toHaveClass('top-bar--chapter');
+  });
+
+  it('keeps the title and the trailing slot on other pages', () => {
+    render(
+      <MemoryRouter initialEntries={['/voices']}>
+        <TopBar title="Voices" actionsRef={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByTestId('chapter-toolbar-slot')).toBeNull();
+    expect(screen.getByText('Voices')).toBeInTheDocument();
+  });
 });

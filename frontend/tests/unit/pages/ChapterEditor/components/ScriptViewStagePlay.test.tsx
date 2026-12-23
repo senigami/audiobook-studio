@@ -76,6 +76,15 @@ describe('ScriptView Stage view voice list', () => {
     expect(within(rows[1]).getByRole('button', { name: 'Play Dorian sample' })).toBeInTheDocument();
   });
 
+  it('leaves the voice list out when the host shows the voices itself (Cast)', () => {
+    render(
+      <ScriptView
+        {...({ data, characters: [hero], pendingSpanIds: new Set(), speakerProfiles: profiles, viewMode: 'stage', hideToolbarControls: true, showStageVoices: false } as any)}
+      />,
+    );
+    expect(screen.queryByRole('region', { name: 'Voices in this chapter' })).toBeNull();
+  });
+
   it('shows no voice list outside the Stage view', () => {
     render(
       <ScriptView

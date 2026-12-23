@@ -250,8 +250,17 @@ describe('RST-7 — CastTool engine-unavailable banner', () => {
     });
 
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Project Default Voice Engine Unavailable');
+    expect(alert).toHaveTextContent('The book’s default voice can’t render');
     expect(alert).toHaveTextContent('XTTS is disabled.');
+  });
+
+  it('leaves the reason to the workspace banner when the render itself is blocked', () => {
+    renderCastTool(
+      { projectVoiceStatus: { enabled: false, message: 'XTTS is disabled.' } },
+      { queueButtonLabel: 'Unavailable', queueButtonTitle: 'XTTS is disabled.' },
+    );
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('hides the alert when the engine is enabled', () => {

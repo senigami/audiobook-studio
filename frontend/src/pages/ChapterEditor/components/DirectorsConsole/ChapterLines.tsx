@@ -30,7 +30,8 @@ export interface ChapterLinesProps {
 
 /**
  * The chapter as reading text for Listen and Revise: paragraphs in the serif
- * column, each line underlined in its speaker's color (ADR-0015), stage
+ * column, each character line underlined in its speaker's color (ADR-0015;
+ * narrator lines plain), stage
  * directions small and italic, a cue as a quiet capsule before its line, and
  * the annotation gutter at the left edge.
  *
@@ -112,6 +113,9 @@ export const ChapterLines: React.FC<ChapterLinesProps> = ({
     const classes = [
       'chapter-lines__line',
       stage ? 'chapter-lines__line--stage' : char ? 'chapter-lines__line--character' : 'chapter-lines__line--narrator',
+      // Only a line that carries a voice colour is underlined (M3); the
+      // narrator's lines read as plain text.
+      !stage && char?.color ? 'chapter-lines__line--voiced' : '',
       item ? 'chapter-lines__line--navigable' : '',
       playing ? 'chapter-lines__line--playing' : '',
     ].filter(Boolean).join(' ');

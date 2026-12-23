@@ -7,17 +7,10 @@ interface MobileModeSwitcherProps {
 }
 
 /**
- * Persistent bottom tab bar for switching between ChapterEditor's
- * mobile-eligible modes (Booth, Book view). Presentational only — the
- * caller (DirectorsConsole) decides which tools are mobile-eligible and
- * owns the active-tool state; this component just renders the bar and
- * reports selections.
- *
- * Mirrors `MobileNavDrawer`'s active-state signaling convention
- * (`aria-current` on the active item, icon+label button structure), but
- * this is a persistent bar rather than a modal overlay, so it does not use
- * `useFocusTrap`. Uses `role="tablist"`/`role="tab"` to match the desktop
- * rail in `DirectorsConsole/index.tsx`.
+ * The phone's bottom mode bar (M3): Cast, Listen, Revise and Write, icon over
+ * label like an iOS tab bar. Presentational only; DirectorsConsole owns the
+ * active mode and reports selections. A persistent bar, not a modal, so no
+ * focus trap. Uses `role="tablist"`/`role="tab"` like the desktop switch.
  */
 export function MobileModeSwitcher({ tools, activeToolId, onSelect }: MobileModeSwitcherProps) {
   return (

@@ -26,6 +26,7 @@ On a narrow screen (about 768 pixels wide or less, such as a phone):
 - The left rail is hidden. A menu button appears in the top bar, and it opens the same navigation as a slide-out menu.
 - On very narrow screens (about 480 pixels or less), the top bar shows only the Studio icon, without the name, to save room.
 - Some pages that sit side by side on a wide screen stack into a single column.
+- In the chapter workspace (about 640 pixels or less), the modes move to a bar at the bottom, the side panel becomes a sheet above it, and Render chapter moves into the **...** menu.
 
 ---
 

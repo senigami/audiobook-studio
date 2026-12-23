@@ -5,8 +5,8 @@
  * `tests/e2e/a11y/axe.spec.ts`; both are blocking in CI since #321.
  *
  * Pages chosen (most representative of this plan's actual edits):
- *   - ChapterEditor mobile Booth mode (tasks 006-008: MobileModeSwitcher,
- *     DirectorsConsole mobile filtering, BoothTool responsive pass) — scanned
+ *   - ChapterEditor on a phone in Listen (MobileModeSwitcher, the inspector
+ *     sheet, BoothTool responsive pass) — scanned
  *     at a 390px viewport so `useMediaQuery('(max-width: 640px)')` in
  *     `DirectorsConsole/index.tsx` actually engages mobile routing.
  *   - Queue page (tasks 009/011/013: undo toasts, queue-ux-cluster) at
@@ -54,10 +54,11 @@ const mockEmptyJobsWebSocket = async (page: Page) => {
   });
 };
 
-// ChapterEditor mobile Booth mode — mock recipe copied from axe.spec.ts's
-// "chapter workspace" target (itself copied from chapter-render.spec.ts),
-// scanned at a 390px viewport so DirectorsConsole's mobile filtering (task
-// 007) routes to Booth by default (task 008's responsive pass target).
+// ChapterEditor on a phone in Listen (Booth) — mock recipe copied from
+// axe.spec.ts's "chapter workspace" target (itself copied from
+// chapter-render.spec.ts), scanned at a 390px viewport so DirectorsConsole's
+// phone layout (bottom mode bar, inspector sheet) engages. Every mode works on
+// a phone since M3 (#544); the chapter's remembered mode is set to Listen.
 const setupChapterWorkspacePage = async (page: Page) => {
   const chapterId = 'mobile-gate-chapter-1';
   const projectId = 'mobile-gate-project-1';
@@ -180,6 +181,7 @@ const SCAN_TARGETS: ScanTarget[] = [
     viewport: { width: 390, height: 844 },
     goto: async (page) => {
       const { chapterId } = await setupChapterWorkspacePage(page);
+      await page.addInitScript((id) => localStorage.setItem(`studio.chapter.${id}.lastTab`, 'booth'), chapterId);
       await page.goto(`/chapter/${chapterId}`);
       await page.locator('[data-testid="directors-console"]').waitFor({ state: 'visible', timeout: 15000 });
       // Scan the loaded script, not the empty shell.

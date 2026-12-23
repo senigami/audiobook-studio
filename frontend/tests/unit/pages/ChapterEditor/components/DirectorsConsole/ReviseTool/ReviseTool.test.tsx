@@ -225,6 +225,20 @@ describe('Revise', () => {
     expect(mockGenerateSegments).toHaveBeenLastCalledWith(['s1', 's1b']);
   });
 
+  it('underlines only lines that carry a voice colour; narrator lines read plain', async () => {
+    renderRevise();
+    await screen.findByText(FIRST);
+    expect(line('s1')).not.toHaveClass('chapter-lines__line--voiced');
+    expect(line('s2')).toHaveClass('chapter-lines__line--voiced');
+  });
+
+  it('the inspector quotes the selected line', async () => {
+    renderRevise();
+    await screen.findByText(FIRST);
+    act(() => line('s2').focus());
+    expect(screen.getByTestId('revise-selected-text')).toHaveTextContent(SECOND);
+  });
+
   it('the inspector splits a long line picked with the keyboard', async () => {
     mockFetchScriptView = vi.fn().mockResolvedValue(script([span('s1', FIRST), span('s2', LONG_WITH_BREAK, { character_id: 'marcus' })]));
     mockSplitSegment = vi.fn().mockResolvedValue({ segments: [{ id: 's2' }, { id: 's2b' }] });

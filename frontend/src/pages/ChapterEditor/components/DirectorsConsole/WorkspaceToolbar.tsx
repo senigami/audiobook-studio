@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Ellipsis, Pause, PanelRight, Play, SlidersHorizontal } from 'lucide-react';
+import { Ellipsis, Pause, PanelRight, PencilLine, Play } from 'lucide-react';
 import { ToolbarMenu, type ToolbarMenuEntry } from './ToolbarMenu';
-import type { WorkspaceView } from './WorkspaceContext';
 
 export interface ModeTab {
   id: string;
@@ -9,9 +8,16 @@ export interface ModeTab {
   shortcut?: string;
 }
 
+/** What the toolbar hands its leading content: a way to start renaming. */
+export interface ToolbarLeadingContext {
+  onRename?: () => void;
+}
+
+export type ToolbarLeading = React.ReactNode | ((context: ToolbarLeadingContext) => React.ReactNode);
+
 interface WorkspaceToolbarProps {
-  /** Chapter wayfinding: back, title with chapter menu, prev/next. */
-  leading?: React.ReactNode;
+  /** Chapter wayfinding: back and the title with its chapter menu. */
+  leading?: ToolbarLeading;
   chapterTitle: string;
   chapterId?: string;
   onRenameChapter?: (title: string) => Promise<void>;
@@ -19,7 +25,6 @@ interface WorkspaceToolbarProps {
   activeModeId: string;
   onSelectMode: (id: string) => void;
   showModeSwitch?: boolean;
-  view: WorkspaceView;
   canPlay: boolean;
   isPlaying: boolean;
   onTogglePlay: () => void;
@@ -30,9 +35,10 @@ interface WorkspaceToolbarProps {
 }
 
 /**
- * The chapter workspace's single toolbar row: wayfinding on the left, the
- * Cast / Listen / Revise / Write switch in the middle, then View, Play, the
- * overflow menu and the inspector toggle on the right.
+ * The chapter workspace's single toolbar row (M3): the title with its
+ * chapter menu on the left, the Cast / Listen / Revise / Write switch in the
+ * middle, then Play, one More menu and the inspector toggle on the right.
+ * Rename replaces the title with a field until it is saved or cancelled.
  */
 export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
   leading,
@@ -43,7 +49,6 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
   activeModeId,
   onSelectMode,
   showModeSwitch = true,
-  view,
   canPlay,
   isPlaying,
   onTogglePlay,
@@ -71,37 +76,41 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
       setSavingTitle(false);
     }
   };
-  const viewEntries: ToolbarMenuEntry[] = [
-    { kind: 'heading', id: 'view-heading', label: 'View' },
-    { kind: 'check', id: 'view-book', role: 'menuitemradio', label: 'Book', checked: view.viewMode === 'book', onSelect: () => view.setViewMode('book') },
-    { kind: 'check', id: 'view-script', role: 'menuitemradio', label: 'Screenplay', checked: view.viewMode === 'script', onSelect: () => view.setViewMode('script') },
-    { kind: 'check', id: 'view-stage', role: 'menuitemradio', label: 'Stage', checked: view.viewMode === 'stage', onSelect: () => view.setViewMode('stage') },
-    { kind: 'separator', id: 'view-sep' },
-    { kind: 'check', id: 'view-safe', label: 'Safe text', checked: view.showSafeText, onSelect: () => view.setShowSafeText(!view.showSafeText) },
-    { kind: 'check', id: 'view-numbers', label: 'Section numbers', checked: view.showNumbers, onSelect: () => view.setShowNumbers(!view.showNumbers) },
-  ];
+  const startRename = onRenameChapter ? () => {
+    setTitleDraft(chapterTitle);
+    setRenameError('');
+    setRenaming(true);
+  } : undefined;
+  // With no wayfinding from the host (a tool tested on its own), the title
+  // and a Rename button stand in for the chapter menu.
+  const leadingContent = typeof leading === 'function'
+    ? leading({ onRename: startRename })
+    : leading ?? (
+      <>
+        <span className="workspace-toolbar__title">{chapterTitle}</span>
+        {startRename && (
+          <button type="button" className="workspace-toolbar__icon-btn" onClick={startRename} aria-label="Rename chapter" title="Rename chapter">
+            <PencilLine size={15} aria-hidden="true" />
+          </button>
+        )}
+      </>
+    );
 
   return (
     <div className="workspace-toolbar" role="toolbar" aria-label="Chapter workspace" data-testid="workspace-toolbar">
       <div className="workspace-toolbar__leading">
-        {leading}
-        {onRenameChapter && (renaming ? (
+        {renaming && onRenameChapter ? (
           <form className="workspace-toolbar__rename" onSubmit={(event) => { event.preventDefault(); void saveTitle(); }}>
             <input autoFocus className="workspace-toolbar__rename-input" aria-label="Chapter title" value={titleDraft} disabled={savingTitle}
               onChange={(event) => setTitleDraft(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setRenaming(false); }
               }} />
-            <button type="submit" disabled={savingTitle || !titleDraft.trim()}>Save</button>
-            <button type="button" disabled={savingTitle} onClick={() => setRenaming(false)}>Cancel</button>
+            <button type="submit" className="btn-primary workspace-toolbar__rename-btn" disabled={savingTitle || !titleDraft.trim()}>Save</button>
+            <button type="button" className="btn-ghost workspace-toolbar__rename-btn" disabled={savingTitle} onClick={() => setRenaming(false)}>Cancel</button>
             {renameError && <span role="alert">{renameError}</span>}
           </form>
-        ) : (
-          <ToolbarMenu label={chapterTitle ? `Chapter actions: ${chapterTitle}` : 'Chapter actions'} trigger={<Ellipsis size={16} aria-hidden="true" />} align="start"
-            entries={[{ kind: 'item', id: 'rename-chapter', label: 'Rename chapter', onSelect: () => {
-              setTitleDraft(chapterTitle); setRenameError(''); setRenaming(true);
-            } }]} />
-        ))}
+        ) : leadingContent}
       </div>
 
       <div className="workspace-toolbar__center">
@@ -129,9 +138,6 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
       </div>
 
       <div className="workspace-toolbar__trailing">
-        {showDesktopControls && (
-          <ToolbarMenu label="View options" trigger={<SlidersHorizontal size={16} aria-hidden="true" />} entries={viewEntries} />
-        )}
         <button
           type="button"
           className="workspace-toolbar__icon-btn"
