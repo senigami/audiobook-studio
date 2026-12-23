@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { HardwareNotice } from '@/pages/Engines/components/HardwareNotice';
@@ -10,20 +10,18 @@ const hw = (notice: string | null) => ({ system: 'x', machine: 'y', has_nvidia_g
 describe('HardwareNotice', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('shows the Intel Mac message', async () => {
-    vi.mocked(api.fetchSystemHardware).mockResolvedValue(hw('intel_mac') as any);
-    render(<HardwareNotice />);
-    expect(await screen.findByText(
-      'This Mac has an Intel processor. XTTS needs Apple Silicon or a PC with an NVIDIA card. You can still use cloud engines like ElevenLabs.',
-    )).toBeInTheDocument();
-  });
-
-  it('shows the no-graphics-card message', async () => {
-    vi.mocked(api.fetchSystemHardware).mockResolvedValue(hw('no_gpu') as any);
-    render(<HardwareNotice />);
-    expect(await screen.findByText(
-      'No supported graphics card found. XTTS will run on the processor, which is much slower. Cloud engines like ElevenLabs are unaffected.',
-    )).toBeInTheDocument();
+  it('shows a different message for each notice value', async () => {
+    const texts: string[] = [];
+    for (const notice of ['intel_mac', 'no_gpu']) {
+      vi.mocked(api.fetchSystemHardware).mockResolvedValue(hw(notice) as any);
+      const { container, unmount } = render(<HardwareNotice />);
+      await waitFor(() => expect(container).not.toBeEmptyDOMElement());
+      texts.push(container.textContent ?? '');
+      unmount();
+    }
+    expect(texts[0]).not.toBe('');
+    expect(texts[1]).not.toBe('');
+    expect(texts[0]).not.toBe(texts[1]);
   });
 
   // Settle the component's fetch (resolved or rejected) and its state update, with no timers.

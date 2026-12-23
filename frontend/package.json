@@ -13,6 +13,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest",
+    "test:ondemand": "vitest run --maxWorkers=1 --config vitest.ondemand.config.ts",
     "export:archetype-portraits": "vite-node scripts/exportArchetypePortraitPrompts.ts",
     "dev:demo": "vite --config vite.demo.config.ts --mode full",
     "build:demo": "vite build --config vite.demo.config.ts",

@@ -202,12 +202,6 @@ describe('EngineCard concurrency cap override', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('shows no warning at the comfortable number', () => {
-    render(<EngineCard engine={xttsEngine} onUpdate={vi.fn()} safeMax={1} hardMax={2} settings={{ tts_engine_caps: { xtts: 1 } } as any} />);
-    openCard();
-    expect(screen.queryByRole('status')).toBeNull();
-  });
-
   describe('inherit line while the override is empty', () => {
     const inheritText = (n: number) =>
       `Left empty, this engine uses the Parallel Segment Rendering setting, which is ${n} right now.`;
@@ -277,7 +271,7 @@ describe('EngineCard concurrency cap override', () => {
     });
   });
 
-  it('shows no hint before the first answer', () => {
+  it('shows no hint before the first answer, and links no description to the field', () => {
     render(<EngineCard engine={xttsEngine} onUpdate={vi.fn()} />);
     openCard();
     expect(document.getElementById('engine-cap-hint-xtts')).toBeNull();

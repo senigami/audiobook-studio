@@ -22,9 +22,9 @@ describe('NewVoiceModal — VoiceDropzone wired (WIRE-1)', () => {
         // Default: 8-second file (within 3–15s range — should be valid)
         global.Audio = vi.fn().mockImplementation(function (this: any) {
             this.duration = 8;
-            setTimeout(() => {
+            queueMicrotask(() => {
                 if (this.onloadedmetadata) this.onloadedmetadata();
-            }, 5);
+            });
             return this;
         }) as any;
         global.alert = vi.fn();
@@ -60,9 +60,9 @@ describe('NewVoiceModal — VoiceDropzone wired (WIRE-1)', () => {
     it('shows a warning indicator for a file shorter than 3 seconds', async () => {
         (global.Audio as any).mockImplementation(function (this: any) {
             this.duration = 1.5; // too short
-            setTimeout(() => {
+            queueMicrotask(() => {
                 if (this.onloadedmetadata) this.onloadedmetadata();
-            }, 5);
+            });
             return this;
         });
 

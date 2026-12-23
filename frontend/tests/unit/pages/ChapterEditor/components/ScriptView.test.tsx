@@ -733,6 +733,44 @@ describe('ScriptView', () => {
     expect(litLetters1.length).toBe(Math.floor('Sentence one.'.length * 0.3));
     expect(litLetters3.length).toBe(Math.floor('Different paragraph.'.length * 0.6));
   });
+
+  // Moved from the chapter-render Playwright spec: when the active segment
+  // moves to the next batch, the earlier spans must lose their highlight and
+  // the untouched span in between stays queued, not rendering.
+  it('drops the rendering highlight when the active batch moves on', () => {
+    const batched: ScriptViewResponse = {
+      ...mockData,
+      render_batches: [
+        { id: 'b1', span_ids: ['s1', 's2'], status: 'draft', estimated_work_weight: 1 },
+        { id: 'b2', span_ids: ['s3'], status: 'draft', estimated_work_weight: 1 },
+      ],
+    };
+    const props = {
+      data: batched,
+      characters: mockCharacters,
+      onGenerateBatch,
+      onPlaySpan,
+      pendingSpanIds: new Set<string>(),
+    };
+
+    const { rerender } = render(
+      <ScriptView {...props} renderingSpanIds={new Set(['s1', 's2'])} queuedSpanIds={new Set(['s3'])} renderingBatchProgressById={{ b1: 0.1 }} />
+    );
+    expect(screen.getByTestId('script-span-s2')).toHaveAttribute('data-render-status', 'rendering');
+    expect(screen.getByTestId('script-span-s3')).toHaveAttribute('data-render-status', 'queued');
+    expect(screen.getByTestId('script-span-s1')).toHaveClass('is-book-rendering');
+    expect(screen.getByTestId('script-span-s3')).not.toHaveClass('is-book-rendering');
+
+    rerender(
+      <ScriptView {...props} renderingSpanIds={new Set(['s3'])} renderingBatchProgressById={{ b2: 0.1 }} />
+    );
+    expect(screen.getByTestId('script-span-s1')).not.toHaveAttribute('data-render-status', 'rendering');
+    expect(screen.getByTestId('script-span-s2')).not.toHaveAttribute('data-render-status', 'rendering');
+    expect(screen.getByTestId('script-span-s3')).toHaveAttribute('data-render-status', 'rendering');
+    // The visible highlight is a class ScriptView picks separately from the attribute (#385).
+    expect(screen.getByTestId('script-span-s1')).not.toHaveClass('is-book-rendering');
+    expect(screen.getByTestId('script-span-s3')).toHaveClass('is-book-rendering');
+  });
 });
 
 describe('ScriptView Stage mode', () => {

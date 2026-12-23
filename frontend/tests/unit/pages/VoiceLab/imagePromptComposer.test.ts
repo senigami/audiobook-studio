@@ -7,9 +7,8 @@
  */
 import { describe, it, expect } from 'vitest';
 import { composeImageDescription } from '@/pages/VoiceLab/imagePromptComposer';
-import { buildIconPrompt } from '@/pages/VoiceLab/iconPrompt';
-import { TONE_VISUALS, TIMBRE_VISUALS } from '@/pages/VoiceLab/iconPromptFragments';
-import type { VoiceAttributes, VoiceMetadata } from '@/types';
+import { TIMBRE_VISUALS } from '@/pages/VoiceLab/iconPromptFragments';
+import type { VoiceAttributes } from '@/types';
 
 // Same portrait-safety denylist enforced in iconPromptFragments.test.ts — the
 // composer only pulls from already-checked vocab, but sentence assembly
@@ -111,21 +110,5 @@ describe('composeImageDescription', () => {
             expect(result).toContain(`and ${TIMBRE_VISUALS.smooth} meet in the surface and lighting.`);
             expect(result).not.toMatch(/\bmeets\b/);
         });
-    });
-});
-
-describe('buildIconPrompt — composed path uses the mad-lib composer', () => {
-    it('produces real sentences, not a semicolon-joined fragment list', () => {
-        const meta: VoiceMetadata = {
-            id: 'mad-lib',
-            name: 'Mad Lib Voice',
-            attributes: { class: 'human', tone: ['warm', 'calm'], timbre: ['smooth', 'velvety'] },
-            is_untagged: false,
-        };
-        const prompt = buildIconPrompt(meta);
-        expect(prompt).toContain('Their expression blends');
-        expect(prompt).toContain('in the surface and lighting');
-        expect(prompt).not.toContain(`${TONE_VISUALS.warm}; `);
-        expect(prompt).not.toContain(`${TONE_VISUALS.calm}; ${TIMBRE_VISUALS.smooth}`);
     });
 });

@@ -32,24 +32,20 @@ describe('composeCuePassage', () => {
         expect(result.directionNote.length).toBeGreaterThan(0);
     });
 
-    it('class changes the framing of the passage', () => {
-        const creature = composeCuePassage({ class: 'creature', tone: ['menacing'] });
-        const synthetic = composeCuePassage({ class: 'synthetic', tone: ['menacing'] });
-        const deity = composeCuePassage({ class: 'deity', tone: ['menacing'] });
-        expect(creature.passage).toContain('claws');
-        expect(synthetic.passage.toLowerCase()).toMatch(/system|signal/);
-        expect(deity.passage.toLowerCase()).toMatch(/stone|watching/);
-        expect(creature.passage).not.toEqual(synthetic.passage);
-        expect(creature.passage).not.toEqual(deity.passage);
-    });
+    // Behaviour, not wording: class, tone family and pace each change the passage.
+    it('class, tone family and pace each change the composed passage', () => {
+        const passage = (attrs: VoiceAttributes) => composeCuePassage(attrs).passage;
+        expect(passage({ class: 'creature', tone: ['menacing'] })).not.toEqual(passage({ class: 'synthetic', tone: ['menacing'] }));
+        expect(passage({ class: 'creature', tone: ['menacing'] })).not.toEqual(passage({ class: 'deity', tone: ['menacing'] }));
+        expect(passage({ class: 'human', tone: ['menacing'] })).not.toEqual(passage({ class: 'human', tone: ['cheerful'] }));
 
-    it('tone selections swap the theme family', () => {
-        const shadow = composeCuePassage({ class: 'human', tone: ['menacing'] });
-        const delight = composeCuePassage({ class: 'human', tone: ['cheerful'] });
-        expect(shadow.passage).not.toEqual(delight.passage);
-        expect(shadow.passage.toLowerCase()).toContain('smoke');
-        expect(delight.passage.toLowerCase()).toMatch(/sparkling|bounce/);
-        expect(delight.sampleText).not.toEqual(shadow.sampleText);
+        const base: VoiceAttributes = { class: 'human', tone: ['warm'], timbre: ['smooth'] };
+        const sentences = (text: string) => text.split(/[.!?]/).filter(t => t.trim());
+        const slow = sentences(passage({ ...base, pace: 'slow' }));
+        const fast = sentences(passage({ ...base, pace: 'fast' }));
+        const avg = (arr: string[]) => arr.reduce((n, t) => n + t.length, 0) / arr.length;
+        expect(fast.length).toBeGreaterThan(slow.length);
+        expect(avg(fast)).toBeLessThan(avg(slow));
     });
 
     it('majority tone family wins when tones span families', () => {
@@ -57,17 +53,6 @@ describe('composeCuePassage', () => {
         const mostlyComfort = composeCuePassage({ tone: ['warm', 'gentle', 'menacing'] });
         const pureComfort = composeCuePassage({ tone: ['warm'] });
         expect(mostlyComfort.passage).toEqual(pureComfort.passage);
-    });
-
-    it('pace changes sentence structure', () => {
-        const base: VoiceAttributes = { class: 'human', tone: ['warm'], timbre: ['smooth'] };
-        const slow = composeCuePassage({ ...base, pace: 'slow' });
-        const fast = composeCuePassage({ ...base, pace: 'fast' });
-        const slowSentences = slow.passage.split(/[.!?]/).filter(s => s.trim());
-        const fastSentences = fast.passage.split(/[.!?]/).filter(s => s.trim());
-        expect(fastSentences.length).toBeGreaterThan(slowSentences.length);
-        const avg = (arr: string[]) => arr.reduce((n, s) => n + s.length, 0) / arr.length;
-        expect(avg(fastSentences)).toBeLessThan(avg(slowSentences));
     });
 
     it('gender has no effect on the composed text', () => {

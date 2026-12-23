@@ -46,12 +46,12 @@ describe('visualFragmentsForAttributes', () => {
 const OUT_OF_FRAME = /\b(hands?|knuckles?|fingers?|fingernails?|fists?|palms?|wrists?|forearms?|arms?|elbows?|chest(ed)?|torso|waist|hips?|legs?|knees?|shins?|ankles?|feet|foot|toes?|boots?|shoes?|heels?|posture|standing|stands|kneeling|crouch(ed|ing)?|sitting|seated|perched|strid(e|ing)|gait|handshake|full[- ]body)\b/i;
 
 describe('portrait safety — appearance_description denylist', () => {
-    it.each(recordingArchetypes.map(a => [a.archetype_name, a.appearance_description] as const))(
-        '%s appearance_description stays within head-and-shoulders framing',
-        (_name, description) => {
-            expect(description).not.toMatch(OUT_OF_FRAME);
-        },
-    );
+    it('no archetype appearance_description references out-of-frame anatomy', () => {
+        const offenders = recordingArchetypes
+            .filter(a => OUT_OF_FRAME.test(a.appearance_description))
+            .map(a => a.archetype_name);
+        expect(offenders).toEqual([]);
+    });
 
     it('fragment map values are also portrait-safe', () => {
         const allFragments = [
