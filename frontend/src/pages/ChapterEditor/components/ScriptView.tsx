@@ -927,6 +927,57 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
     return variant;
   };
 
+  // Stage view: one row per voice heard in this chapter, narrator first, then
+  // characters in order of first line, each with its saved sample.
+  const stageVoices = useMemo(() => {
+    if (viewMode !== 'stage' || !data?.spans) return [];
+    const rows: { key: string; name: string; color?: string; voice: string | null }[] = [];
+    const seen = new Set<string>();
+    for (const span of data.spans) {
+      if (isStageDirection(span)) continue;
+      const char = span.character_id ? charMap.get(span.character_id) : null;
+      if (span.character_id && !char) continue;
+      const key = char ? char.id : 'narrator';
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const row = char
+        ? { key, name: char.name, color: char.color, voice: char.speaker_profile_name || fallbackVoiceName || null }
+        : { key, name: 'Narrator', voice: fallbackVoiceName || null };
+      if (key === 'narrator') rows.unshift(row);
+      else rows.push(row);
+    }
+    return rows;
+  }, [viewMode, data?.spans, charMap, fallbackVoiceName]);
+
+  const renderStageVoices = () => {
+    if (stageVoices.length === 0) return null;
+    return (
+      <section className="stage-voices" aria-label="Voices in this chapter">
+        <h3 className="stage-voices__caption">Voices in this chapter</h3>
+        <ul className="stage-voices__list">
+          {stageVoices.map((row) => {
+            const sample = row.voice ? profileByName.get(row.voice)?.preview_url ?? null : null;
+            const subtitle = [row.voice || 'Book default', sample ? null : 'No sample'].filter(Boolean).join(' · ');
+            return (
+              <li key={row.key} className="stage-voices__row" data-testid={`stage-voice-${row.key}`}>
+                <span
+                  className="stage-voices__dot"
+                  aria-hidden="true"
+                  style={row.color ? { background: row.color } : undefined}
+                />
+                <span className="stage-voices__text">
+                  <span className="stage-voices__title">{row.name}</span>
+                  <span className="stage-voices__subtitle">{subtitle}</span>
+                </span>
+                <VoicePreviewButton url={sample} name={row.name} />
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    );
+  };
+
   const renderLineRows = (layout: 'script' | 'stage') => {
     // Same defensive guard as renderBook (F14) — data.spans is typed as required.
     if (!data?.spans) return null;
@@ -979,10 +1030,6 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
                 {variationLabel && (
                   <span className="script-line-variation">{variationLabel}</span>
                 )}
-                <VoicePreviewButton
-                  url={profileByName.get(span.speaker_profile_name || char?.speaker_profile_name || fallbackVoiceName || '')?.preview_url}
-                  name={char?.name ?? 'Narrator'}
-                />
               </div>
             )
           ) : (
@@ -1068,6 +1115,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
       )}
 
       <div className="script-content-scroll" role={keyboardNav ? 'group' : undefined} aria-label={keyboardNav ? 'Chapter lines. Arrow keys move between lines; Enter paints the loaded brush.' : undefined}>
+        {viewMode === 'stage' && renderStageVoices()}
         {viewMode === 'book' ? renderBook() : renderLineRows(viewMode)}
       </div>
 

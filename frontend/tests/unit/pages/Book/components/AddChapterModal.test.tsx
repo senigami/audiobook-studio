@@ -2,62 +2,86 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { AddChapterModal } from '@/pages/Book/components/AddChapterModal';
 
+const pickStart = (name: 'Start blank' | 'Upload' | 'Paste') =>
+  fireEvent.click(screen.getByRole('radio', { name }));
+
 describe('AddChapterModal', () => {
-  it('rejects a whitespace-only title', async () => {
+  it('opens on Start blank with the suggested title, and Create starts a blank chapter', async () => {
+    const onStartBlank = vi.fn();
     const onSubmit = vi.fn();
-    render(
-      <AddChapterModal
-        isOpen={true}
-        onClose={vi.fn()}
-        onSubmit={onSubmit}
-        submitting={false}
-      />
-    );
+    render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={onSubmit} onStartBlank={onStartBlank} submitting={false} defaultTitle="Chapter 12" />);
 
-    fireEvent.change(screen.getByPlaceholderText('e.g. Chapter 1'), { target: { value: '   ' } });
+    expect(screen.getByRole('heading', { name: 'New chapter' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Start blank' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByLabelText('Chapter title')).toHaveValue('Chapter 12');
+    expect(screen.getByText('Opens in Write so you can start typing.')).toBeInTheDocument();
 
-    const submitButton = await screen.findByText('Add Chapter');
-    expect(submitButton).toBeDisabled();
-
-    fireEvent.click(submitButton);
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    expect(onStartBlank).toHaveBeenCalledWith('Chapter 12');
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('trims leading/trailing whitespace from the title before submitting', async () => {
-    const onSubmit = vi.fn();
-    render(
-      <AddChapterModal
-        isOpen={true}
-        onClose={vi.fn()}
-        onSubmit={onSubmit}
-        submitting={false}
-      />
-    );
+  it('follows a late chapter count while the suggested title is untouched, never over typing', async () => {
+    const props = { isOpen: true, onClose: vi.fn(), onSubmit: vi.fn(), submitting: false };
+    const { rerender } = render(<AddChapterModal {...props} defaultTitle="Chapter 1" />);
+    rerender(<AddChapterModal {...props} defaultTitle="Chapter 5" />);
+    expect(await screen.findByDisplayValue('Chapter 5')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByPlaceholderText('e.g. Chapter 1'), { target: { value: '  New Chapter  ' } });
-    fireEvent.change(await screen.findByPlaceholderText('Paste your chapter text here...'), { target: { value: 'Some text' } });
-    fireEvent.click(await screen.findByText('Add Chapter'));
+    fireEvent.change(screen.getByLabelText('Chapter title'), { target: { value: 'Prologue' } });
+    rerender(<AddChapterModal {...props} defaultTitle="Chapter 6" />);
+    expect(await screen.findByDisplayValue('Prologue')).toBeInTheDocument();
+  });
+
+  it('rejects a whitespace-only title', async () => {
+    const onSubmit = vi.fn();
+    const onStartBlank = vi.fn();
+    render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={onSubmit} onStartBlank={onStartBlank} submitting={false} />);
+
+    fireEvent.change(screen.getByLabelText('Chapter title'), { target: { value: '   ' } });
+    const create = await screen.findByRole('button', { name: 'Create' });
+    expect(create).toBeDisabled();
+    expect(screen.getByText('Give the chapter a title.')).toBeInTheDocument();
+
+    fireEvent.click(create);
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onStartBlank).not.toHaveBeenCalled();
+  });
+
+  it('Paste keeps Create disabled until there is text, then submits the trimmed title and text', async () => {
+    const onSubmit = vi.fn();
+    render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={onSubmit} onStartBlank={vi.fn()} submitting={false} />);
+
+    fireEvent.change(screen.getByLabelText('Chapter title'), { target: { value: '  New Chapter  ' } });
+    pickStart('Paste');
+    expect(await screen.findByRole('button', { name: 'Create' })).toBeDisabled();
+    fireEvent.change(await screen.findByLabelText('Chapter text'), { target: { value: 'Some text' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Create' }));
 
     expect(onSubmit).toHaveBeenCalledWith('New Chapter', 'Some text', null);
   });
 
-  it('Start blank creates an empty chapter with the trimmed title', () => {
-    const onStartBlank = vi.fn();
+  it('without a Start blank handler, a blank start submits an empty chapter', async () => {
     const onSubmit = vi.fn();
-    render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={onSubmit} onStartBlank={onStartBlank} submitting={false} />);
+    render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={onSubmit} submitting={false} defaultTitle="Prologue" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    expect(onSubmit).toHaveBeenCalledWith('Prologue', '', null);
+  });
 
-    const blank = screen.getByRole('button', { name: 'Start blank' });
-    expect(blank).toBeDisabled();
-    fireEvent.change(screen.getByPlaceholderText('e.g. Chapter 1'), { target: { value: '  Prologue ' } });
-    fireEvent.click(blank);
-
-    expect(onStartBlank).toHaveBeenCalledWith('Prologue');
-    expect(onSubmit).not.toHaveBeenCalled();
+  it('arrow keys move between Start blank, Upload and Paste', async () => {
+    render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} onImportFiles={vi.fn()} submitting={false} />);
+    const blank = screen.getByRole('radio', { name: 'Start blank' });
+    blank.focus();
+    fireEvent.keyDown(blank, { key: 'ArrowRight' });
+    expect(await screen.findByRole('radio', { name: 'Upload' })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Upload' }), { key: 'Enter' });
+    expect(await screen.findByTestId('chapter-drop-zone')).toBeInTheDocument();
   });
 });
 
 describe('AddChapterModal drop zone', () => {
+  // The drop zone lives under Upload: switch to it first.
   const dropFiles = (files: File[]) => {
+    if (!screen.queryByTestId('chapter-drop-zone')) pickStart('Upload');
     fireEvent.drop(screen.getByTestId('chapter-drop-zone'), { dataTransfer: { types: ['Files'], files } });
   };
 
@@ -142,10 +166,16 @@ describe('AddChapterModal drop zone', () => {
   describe('.docx and .md files', () => {
     afterEach(() => { vi.unstubAllGlobals(); });
 
-    it('shows the drop zone types and accepts them in the browse picker', () => {
+    it('Upload shows the drop zone types and accepts them in the browse picker', () => {
       const { container } = render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} onImportFiles={vi.fn()} submitting={false} />);
-      expect(screen.getByRole('heading', { name: 'Add chapters' })).toBeInTheDocument();
-      expect(screen.getByText('.docx, .txt or .md, several at once')).toBeInTheDocument();
+      expect(container.querySelector('input[type="file"]')).toBeNull();
+      pickStart('Upload');
+      expect(container.querySelector('input[type="file"]')).not.toBeNull();
+      expect(screen.queryByText('.docx, .txt or .md, several at once')).toBeInTheDocument();
+      // Each file is titled from its name, so the title field steps aside.
+      expect(screen.queryByLabelText('Chapter title')).toBeNull();
+      expect(screen.queryByText('Each file becomes a chapter named after the file.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Create' })).toBeDisabled();
       expect((container.querySelector('input[type="file"]') as HTMLInputElement).accept).toBe('.docx,.txt,.md');
     });
 

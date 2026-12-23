@@ -1,11 +1,12 @@
 import React from 'react';
 
-export type StatusCapsuleTone = 'neutral' | 'success' | 'error';
+export type StatusCapsuleTone = 'neutral' | 'success' | 'warning' | 'error';
 
 /** Tinted background plus readable text for each tone; semantic tokens only, so light and dark both work. */
 const TONE_STYLE: Record<StatusCapsuleTone, React.CSSProperties> = {
   neutral: { background: 'var(--surface-alt)', color: 'var(--text-muted)' },
   success: { background: 'var(--success-tint-bg)', color: 'var(--success-on-tint)' },
+  warning: { background: 'var(--warning-tint-bg)', color: 'var(--warning-text)' },
   error: { background: 'var(--error-tint-bg)', color: 'var(--error-text)' },
 };
 

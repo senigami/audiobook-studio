@@ -1,8 +1,10 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import type { Character, CharacterRollup, Speaker, SpeakerProfile, TtsEngine, VoiceMetadata } from '@/types';
-import { CharacterRollupSummary } from '@/components/CharacterRollupSummary';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import type { Character, CharacterRollup, CharacterRollupRow, Speaker, SpeakerProfile, TtsEngine, VoiceMetadata } from '@/types';
 import { api } from '@/api';
-import { Plus, Trash2, User as UserIcon, Sparkles } from 'lucide-react';
+import { ArrowUpCircle, ChevronRight, Pencil, Plus, Trash2, User as UserIcon, Sparkles } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import { StatusCapsule, type StatusCapsuleTone } from '@/components/ui/StatusCapsule';
+import { formatChapterRange } from '@/utils/chapterRange';
 import { ColorSwatchPicker } from '@/components/forms/ColorSwatchPicker';
 import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 import { CastingSuggestionsModal } from '@/components/CastingSuggestionsModal';
@@ -15,11 +17,30 @@ interface CharactersTabProps {
   speakers: Speaker[];
   speakerProfiles: SpeakerProfile[];
   engines?: TtsEngine[];
-  /** Optional non-deletable row rendered as the first entry of the list (e.g. the Narrator default). */
+  /**
+   * Optional non-deletable row (an `<li>`) listed alone under "Book default"
+   * above the characters (the Narrator).
+   */
   pinnedRow?: React.ReactNode | ((rollup: CharacterRollup | null) => React.ReactNode);
+  /** Name of the voice a character with no voice of its own inherits (the book voice). */
+  inheritedVoiceLabel?: string;
 }
 
-export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speakers, speakerProfiles, engines = [], pinnedRow }) => {
+const plural = (count: number, word: string) => `${count.toLocaleString()} ${word}${count === 1 ? '' : 's'}`;
+
+/** Where a cast row's voice comes from, as its trailing capsule. */
+function voiceSourceCapsule(char: Character): { label: string; tone: StatusCapsuleTone } {
+  if (char.chapter_id) return { label: 'Temp', tone: 'warning' };
+  if (char.speaker_profile_name) return { label: 'Own voice', tone: 'success' };
+  return { label: 'Inherited', tone: 'neutral' };
+}
+
+function inheritedVoiceName(row: CharacterRollupRow | undefined, bookVoice: string | undefined): string {
+  if (row?.voice_source === 'chapter' || row?.voice_source === 'mixed') return 'Chapter voice';
+  return bookVoice || 'Book default';
+}
+
+export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speakers, speakerProfiles, engines = [], pinnedRow, inheritedVoiceLabel }) => {
   const [characters, setCharacters] = useState<Character[]>([]);
   const [loading, setLoading] = useState(true);
   const [rollup, setRollup] = useState<CharacterRollup | null>(null);
@@ -33,12 +54,37 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
   const [voiceMetadataList, setVoiceMetadataList] = useState<VoiceMetadata[]>([]);
   const [castingCharacter, setCastingCharacter] = useState<Character | null>(null);
 
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  // Escape cancels a rename: the blur that follows must not save it.
+  const renameCancelled = useRef(false);
+  // Enter or Escape ends a rename from the keyboard: focus goes back to that row, not the page.
+  const refocusRowId = useRef<string | null>(null);
+  const rowRefs = useRef(new Map<string, HTMLLIElement>());
+  useEffect(() => {
+    if (renamingId !== null || !refocusRowId.current) return;
+    const id = refocusRowId.current;
+    refocusRowId.current = null;
+    rowRefs.current.get(id)?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+  }, [renamingId]);
+
   // Characters waiting out their undo window are hidden from the list.
   const { hiddenIds: hiddenCharacterIds, schedule: scheduleDelete } = usePendingDeletes();
 
-  const visibleCharacters = useMemo(
-    () => characters.filter(c => !hiddenCharacterIds.has(c.id)),
-    [characters, hiddenCharacterIds]
+  const rollupById = useMemo(
+    () => new Map((rollup?.characters ?? []).map((row) => [row.character_id, row])),
+    [rollup]
+  );
+
+  // Leads stay on top: most lines first once the counts are in.
+  const visibleCharacters = useMemo(() => {
+    const list = characters.filter(c => !hiddenCharacterIds.has(c.id));
+    if (!rollup) return list;
+    return [...list].sort((a, b) => (rollupById.get(b.id)?.line_count ?? 0) - (rollupById.get(a.id)?.line_count ?? 0));
+  }, [characters, hiddenCharacterIds, rollup, rollupById]);
+
+  const overriddenLines = useMemo(
+    () => (rollup?.characters ?? []).reduce((sum, row) => sum + row.overridden_line_count, 0),
+    [rollup]
   );
 
   const loadCharacters = async () => {
@@ -71,6 +117,12 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
   const availableVoices = useMemo(() => {
     return buildVoiceOptions(speakerProfiles || [], speakers || [], engines, characters);
   }, [speakerProfiles, speakers, engines, characters]);
+
+  // A voice's own display name, whoever uses it (the merged list renames cast voices).
+  const voiceLabels = useMemo(() => new Map(
+    buildVoiceOptions(speakerProfiles || [], speakers || [], engines)
+      .map((opt) => [opt.value, opt.name] as const)
+  ), [speakerProfiles, speakers, engines]);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -217,108 +269,115 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
       {loading ? (
         <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '2rem' }}>Loading characters...</div>
       ) : (
-        <div style={{ display: 'grid', gap: '0.8rem' }}>
-          {typeof pinnedRow === 'function' ? pinnedRow(rollup) : pinnedRow}
-          {visibleCharacters.length === 0 && (
-            <div style={{ textAlign: 'center', padding: '2rem', background: 'var(--surface)', borderRadius: '12px', border: '1px solid var(--border)', borderStyle: 'dashed' }}>
-              <UserIcon size={28} color="var(--text-muted)" style={{ margin: '0 auto 0.75rem', opacity: 0.5 }} />
-              <p style={{ color: 'var(--text-muted)' }}>No additional characters yet.</p>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', opacity: 0.8, marginTop: '0.5rem' }}>Add characters to assign specific speakers to lines of dialog.</p>
-            </div>
+        <>
+          {pinnedRow && (
+            <>
+              <h3 className="cast-stage__caption">Book default</h3>
+              <ul className="cast-stage__list" aria-label="Book default">
+                {typeof pinnedRow === 'function' ? pinnedRow(rollup) : pinnedRow}
+              </ul>
+            </>
           )}
-          {visibleCharacters.map(char => (
-            <div key={char.id} style={{ display: 'flex', alignItems: 'center', gap: '1rem', background: 'var(--surface)', padding: '0.8rem 1rem', borderRadius: '12px', border: '1px solid var(--border)' }}>
-
-              <ColorSwatchPicker value={char.color || '#8b5cf6'} onChange={(color) => handleUpdateColor(char.id, color)} size="md" />
-
-              {char.chapter_id && (
-                <>
-                  <span title="Chapter-scoped temporary character" style={{
-                    fontSize: '0.6875rem',
-                    fontWeight: 600,
-                    padding: '1px 6px',
-                    borderRadius: 999,
-                    background: 'var(--warning-tint-bg)',
-                    border: '1px solid var(--warning-tint-border)',
-                    color: 'var(--warning-text)',
-                    whiteSpace: 'nowrap',
-                    flexShrink: 0,
-                  }}>
-                    temp
-                  </span>
-                  <button
-                    onClick={() => handlePromote(char.id)}
-                    className="btn-ghost"
-                    style={{ fontSize: '0.7rem', padding: '2px 8px', color: 'var(--text-muted)', whiteSpace: 'nowrap', flexShrink: 0 }}
-                    title="Promote to a permanent book-level character"
+          <h3 className="cast-stage__caption">Characters</h3>
+          {visibleCharacters.length === 0 ? (
+            <p className="cast-stage__empty">No characters yet. Add one above, or in the chapter editor with Add voice.</p>
+          ) : (
+            <ul className="cast-stage__list" aria-label="Characters">
+              {visibleCharacters.map(char => {
+                const row = rollupById.get(char.id);
+                const capsule = voiceSourceCapsule(char);
+                const voiceName = char.speaker_profile_name
+                  ? (voiceLabels.get(char.speaker_profile_name) ?? char.speaker_profile_name)
+                  : inheritedVoiceName(row, inheritedVoiceLabel);
+                // While counts load the subtitle is the voice alone; counts fill in without moving the row.
+                const counts = !rollup ? [] : !row || row.line_count === 0
+                  ? ['No lines yet']
+                  : [plural(row.line_count, 'line'), formatChapterRange(row.chapters)].filter(Boolean);
+                const subtitle = [voiceName, ...counts].join(' · ');
+                return (
+                  <li
+                    key={char.id}
+                    className="cast-stage-row"
+                    data-testid={`cast-stage-row-${char.id}`}
+                    ref={(node) => { if (node) rowRefs.current.set(char.id, node); else rowRefs.current.delete(char.id); }}
                   >
-                    Promote
-                  </button>
-                </>
-              )}
-
-              <div style={{ flex: 3 }}>
-                  <input
-                      key={`${char.id}-${char.name}`}
-                      type="text"
-                      defaultValue={char.name}
-                      onBlur={(e) => { if (e.target.value !== char.name) handleUpdateName(char.id, e.target.value); }}
-                      className="form-input"
-                      aria-label={`Character name: ${char.name}`}
-                      style={{ background: 'transparent', border: 'none', padding: 0, fontWeight: 600, fontSize: '1rem', color: 'var(--text-primary)', boxShadow: 'none', width: '100%' }}
-                  />
-                  {(() => {
-                    const row = rollup?.characters.find((r) => r.character_id === char.id);
-                    return <CharacterRollupSummary counts={row} voiceSource={row?.voice_source} />;
-                  })()}
-              </div>
-
-              <div style={{ flex: 2 }} className="select-wrapper">
-                <VoiceProfileSelect
-                  value={char.speaker_profile_name || ''}
-                  onChange={val => handleUpdateVoice(char.id, val)}
-                  options={availableVoices}
-                  defaultLabel="Default Speaker"
-                  style={{ width: '100%' }}
-                />
-              </div>
-
-              <button
-                onClick={() => setCastingCharacter(char)}
-                className="btn-ghost"
-                style={{ padding: '0.4rem', color: 'var(--text-muted)' }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.color = 'var(--action-primary)';
-                  e.currentTarget.style.background = 'var(--accent-tint-bg)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.color = 'var(--text-muted)';
-                  e.currentTarget.style.background = 'transparent';
-                }}
-                title="Suggest voices for this character"
-              >
-                <Sparkles size={16} />
-              </button>
-
-              <button
-                onClick={() => handleDelete(char.id, char.name)}
-                className="btn-ghost"
-                style={{ padding: '0.4rem', color: 'var(--text-muted)' }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.color = 'var(--error)';
-                  e.currentTarget.style.background = 'var(--error-glow)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.color = 'var(--text-muted)';
-                  e.currentTarget.style.background = 'transparent';
-                }}
-                title="Delete Character"
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
-          ))}
-        </div>
+                    <ColorSwatchPicker
+                      value={char.color || '#8b5cf6'}
+                      onChange={(color) => handleUpdateColor(char.id, color)}
+                      shape="dot"
+                      label={`Change ${char.name}'s color`}
+                    />
+                    {renamingId === char.id ? (
+                      <input
+                        autoFocus
+                        type="text"
+                        className="form-input cast-stage-row__rename"
+                        defaultValue={char.name}
+                        aria-label={`Character name: ${char.name}`}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            refocusRowId.current = char.id;
+                            e.currentTarget.blur();
+                          }
+                          if (e.key === 'Escape') {
+                            e.preventDefault();
+                            refocusRowId.current = char.id;
+                            renameCancelled.current = true;
+                            setRenamingId(null);
+                          }
+                        }}
+                        onBlur={(e) => {
+                          setRenamingId(null);
+                          if (renameCancelled.current) {
+                            renameCancelled.current = false;
+                            return;
+                          }
+                          if (e.target.value.trim() && e.target.value.trim() !== char.name) void handleUpdateName(char.id, e.target.value);
+                        }}
+                      />
+                    ) : (
+                      <VoiceProfileSelect
+                        className="cast-stage-row__picker"
+                        value={char.speaker_profile_name || ''}
+                        onChange={val => handleUpdateVoice(char.id, val)}
+                        options={availableVoices}
+                        defaultLabel={`Inherit (${inheritedVoiceLabel || 'Book default'})`}
+                        rowTrigger={{
+                          className: 'cast-stage-row__button',
+                          ariaLabel: [char.name, voiceName, ...counts, capsule.label].join(', '),
+                          content: (
+                            <>
+                              <span className="cast-stage-row__text">
+                                <span className="cast-stage-row__title">{char.name}</span>
+                                <span className="cast-stage-row__subtitle">{subtitle}</span>
+                              </span>
+                              <StatusCapsule tone={capsule.tone}>{capsule.label}</StatusCapsule>
+                              <ChevronRight size={16} aria-hidden="true" className="cast-stage-row__chevron" />
+                            </>
+                          ),
+                        }}
+                      />
+                    )}
+                    <ActionMenu
+                      entityLabel={char.name}
+                      items={[
+                        { label: 'Rename', icon: Pencil, onClick: () => { renameCancelled.current = false; setRenamingId(char.id); } },
+                        { label: 'Suggest voices', icon: Sparkles, onClick: () => setCastingCharacter(char) },
+                        ...(char.chapter_id ? [{ label: 'Promote to book cast', icon: ArrowUpCircle, onClick: () => void handlePromote(char.id) }] : []),
+                        { label: 'Delete character', icon: Trash2, isDestructive: true, onClick: () => handleDelete(char.id, char.name) },
+                      ]}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {overriddenLines > 0 && (
+            <p className="cast-stage__note">
+              {plural(overriddenLines, 'line')} {overriddenLines === 1 ? 'uses' : 'use'} a one-line voice override.
+            </p>
+          )}
+        </>
       )}
 
       <CastingSuggestionsModal

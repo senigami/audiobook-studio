@@ -53,9 +53,9 @@ describe('AddVoiceSheet', () => {
     expect(fetchEngineVoices).toHaveBeenCalledTimes(1);
     const options = screen.getAllByRole('option').map((o) => o.querySelector('.add-voice-sheet__name')?.textContent);
     expect(options).toEqual(['Dov', 'Guard', 'Elena Marsh', 'Rachel']);
-    expect(screen.getByText('Characters in this book')).toBeInTheDocument();
+    expect(screen.getByText('In this book')).toBeInTheDocument();
     expect(screen.getByText('From other chapters')).toBeInTheDocument();
-    expect(screen.getByText('Voices in your library')).toBeInTheDocument();
+    expect(screen.getByText('Library')).toBeInTheDocument();
     expect(screen.getByText('Ch 9 only')).toBeInTheDocument();
     // This chapter's own characters are already in the cast list.
     expect(screen.queryByText('Maren')).toBeNull();
@@ -128,6 +128,62 @@ describe('AddVoiceSheet', () => {
     renderSheet('cast', new Set(['dov']));
     await screen.findByText('Rachel');
     expect(screen.queryByText('Dov')).toBeNull();
-    expect(screen.queryByText('Characters in this book')).toBeNull();
+    expect(screen.queryByText('In this book')).toBeNull();
+  });
+
+  it('lists the first 20 library voices, then Show all voices; typing searches every voice', async () => {
+    fetchEngineVoices.mockResolvedValue({
+      engine_id: 'elevenlabs',
+      voices: Array.from({ length: 24 }, (_, i) => ({ id: `v${i}`, name: `Stock ${String(i + 1).padStart(2, '0')}`, preview_url: null })),
+    });
+    const handlers = { onPickCharacter: vi.fn(), onPromote: vi.fn(), onCreate: vi.fn(), onPickNarratorVoice: vi.fn(), onClose: vi.fn() };
+    render(
+      <AddVoiceSheet mode="narrator" anchor={null} characters={[]} currentChapterId={CHAPTER} chapterNumberById={new Map()}
+        speakers={speakers} speakerProfiles={profiles} engines={engines} {...handlers} />,
+    );
+    const showAll = await screen.findByRole('button', { name: 'Show all voices (25)' });
+    // The book default row plus 20 library rows.
+    expect(screen.getAllByRole('option')).toHaveLength(21);
+    expect(screen.queryByText('Stock 24')).toBeNull();
+
+    fireEvent.change(search(), { target: { value: 'Stock 24' } });
+    expect(await screen.findByText('Stock 24')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Show all voices/ })).toBeNull();
+
+    fireEvent.change(search(), { target: { value: '' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Show all voices (25)' }));
+    expect(await screen.findAllByRole('option')).toHaveLength(26);
+    expect(showAll).not.toBeInTheDocument();
+  });
+
+  it('choosing the Narrator voice lists voices this chapter and this book already use first, saying who uses them', async () => {
+    fetchEngineVoices.mockResolvedValue({ engine_id: 'elevenlabs', voices: [{ id: 'v-rachel', name: 'Rachel', preview_url: null }] });
+    const threeSpeakers = [
+      ...speakers,
+      { id: 'sp-2', name: 'Marcus Reed', default_profile_name: 'Marcus Reed' },
+      { id: 'sp-3', name: 'Solo', default_profile_name: 'Solo' },
+    ] as Speaker[];
+    const threeProfiles = [
+      ...profiles,
+      { name: 'Marcus Reed', speaker_id: 'sp-2', variant_name: null, engine: 'xtts', preview_url: null },
+      { name: 'Solo', speaker_id: 'sp-3', variant_name: null, engine: 'xtts', preview_url: null },
+    ] as SpeakerProfile[];
+    const handlers = { onPickCharacter: vi.fn(), onPromote: vi.fn(), onCreate: vi.fn(), onPickNarratorVoice: vi.fn(), onClose: vi.fn() };
+    render(
+      <AddVoiceSheet mode="narrator" anchor={null} characters={chars} currentChapterId={CHAPTER} chapterNumberById={new Map()}
+        speakers={threeSpeakers} speakerProfiles={threeProfiles} engines={engines} {...handlers} />,
+    );
+    await screen.findByText('Rachel');
+    const sections = Array.from(document.querySelectorAll('.add-voice-sheet__section')).map((node) => node.textContent);
+    expect(sections).toEqual(['Narrator', 'In this chapter', 'In this book', 'Library']);
+    const rows = screen.getAllByRole('option').map((o) => [o.querySelector('.add-voice-sheet__name')?.textContent, o.querySelector('.add-voice-sheet__sub')?.textContent]);
+    expect(rows).toEqual([
+      ['Book default', 'Use the project voice'],
+      ['Elena Marsh', 'Used by Maren'],
+      ['Marcus Reed', 'Used by Dov'],
+      ['Solo', 'XTTS'],
+      ['Rachel', 'ElevenLabs'],
+    ]);
   });
 });
+

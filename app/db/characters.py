@@ -90,7 +90,8 @@ def get_character_rollup(project_id: str) -> Dict[str, Any]:
     its own voice, otherwise ``chapter``, ``book`` or ``default``, or ``mixed``
     when its lines fall to different levels in different chapters.
     ``overridden_line_count`` is how many lines carry their own voice and so
-    ignore the cascade.
+    ignore the cascade. ``chapters`` lists the 1-based positions (in Contents
+    order) of the chapters the character speaks in, ascending.
     """
     with _db_lock:
         with get_connection() as conn:
@@ -102,7 +103,7 @@ def get_character_rollup(project_id: str) -> Dict[str, Any]:
             characters = [dict(row) for row in cursor.fetchall()]
             cursor.execute(
                 """
-                SELECT s.character_id, s.text_content, s.speaker_profile_name,
+                SELECT s.character_id, s.chapter_id, s.text_content, s.speaker_profile_name,
                        c.speaker_profile_name AS chapter_voice
                 FROM chapter_segments s
                 JOIN chapters c ON s.chapter_id = c.id
@@ -111,12 +112,19 @@ def get_character_rollup(project_id: str) -> Dict[str, Any]:
                 (project_id,),
             )
             segments = cursor.fetchall()
+            cursor.execute(
+                "SELECT id FROM chapters WHERE project_id = ? ORDER BY sort_order ASC",
+                (project_id,),
+            )
+            position = {row["id"]: index + 1 for index, row in enumerate(cursor.fetchall())}
 
     fallback_level = "book" if book_voice else "default"
     totals: Dict[Optional[str], Dict[str, Any]] = {}
     for row in segments:
-        bucket = totals.setdefault(row["character_id"], {"lines": 0, "words": 0, "overridden": 0, "levels": set()})
+        bucket = totals.setdefault(row["character_id"], {"lines": 0, "words": 0, "overridden": 0, "levels": set(), "chapters": set()})
         bucket["lines"] += 1
+        if row["chapter_id"] in position:
+            bucket["chapters"].add(position[row["chapter_id"]])
         bucket["words"] += len((row["text_content"] or "").split())
         if (row["speaker_profile_name"] or "").strip():
             bucket["overridden"] += 1
@@ -143,5 +151,6 @@ def get_character_rollup(project_id: str) -> Dict[str, Any]:
             source = "character"
         else:
             source = fallback_source(character["id"])
-        rollup.append({"character_id": character["id"], "voice_source": source, **counts(character["id"])})
+        chapters = sorted(totals.get(character["id"], {}).get("chapters") or ())
+        rollup.append({"character_id": character["id"], "voice_source": source, "chapters": chapters, **counts(character["id"])})
     return {"characters": rollup, "narrator": {"voice_source": fallback_source(None), **counts(None)}}

@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Changed] - 2026-12-23
 
+- **Cast rows say where each voice comes from:** on the Cast tab each character is one row with its real voice, how many lines it has, which chapters it speaks in, and a label: Inherited, Own voice or Temp. Click a row to change its voice; rename, suggest voices and delete are in the row's menu.
+- **Voice picker groups:** the voice lists show the voices your cast already uses first (when choosing the narrator's voice in a chapter, the ones used in that chapter come first), then your library. Long libraries show 20 voices and a Show all voices row.
+- **Hear voices from the Stage view:** Stage view opens with a list of the voices in the chapter, each with a play button for its sample.
+- **New chapter: Start blank, Upload or Paste:** the New chapter sheet suggests the next chapter number and lets you start blank (it opens in Write), upload files, or paste text.
 - **Add chapters from Word and Markdown files:** the Add chapters sheet and the import bar take .docx, .txt and .md files. Word files are read as plain paragraphs; Markdown marks such as # and ** are left out so they are not read aloud. Any other file type is skipped with "Use .docx, .txt or .md".
 - **Cancelled renders say where they stopped:** in the Queue history, a cancelled chapter shows a grey Cancelled label and a line such as "Stopped at 12 of 40 segments", instead of the last progress message in red. Done and Failed are labelled the same way, in green and red.
 - **See what the outside API answers:** Integrations has a "Try it" row under Allow outside apps. It shows "Off · 403" while the switch is off and "On · key needed" when it is on, by asking the server without your key.

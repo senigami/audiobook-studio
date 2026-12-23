@@ -233,6 +233,7 @@ export function ContentsStage() {
           return failed;
         }}
         submitting={actions.submitting}
+        defaultTitle={`Chapter ${chapters.length + 1}`}
       />
     </section>
   );

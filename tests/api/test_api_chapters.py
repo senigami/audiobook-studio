@@ -345,6 +345,34 @@ def test_character_rollup_voice_source_follows_the_render_cascade(clean_db, clie
     assert sources()[unused] == "book"
 
 
+def test_character_rollup_lists_the_chapters_each_character_speaks_in(clean_db, client):
+    """#502: each rollup row names the chapters (1-based, Contents order) the
+    character has lines in, so the cast row can say "Ch 1 to 3"."""
+    from app.db.projects import create_project
+    from app.db.chapters import create_chapter
+    from app.db.segments import sync_chapter_segments, get_chapter_segments
+    from app.db.characters import create_character
+    from app.db import update_segment
+
+    pid = create_project("Ranges")
+    # Created out of order: positions follow sort_order, not creation.
+    third = create_chapter(pid, "Three", "Line three.", sort_order=2)
+    first = create_chapter(pid, "One", "Line one.", sort_order=0)
+    second = create_chapter(pid, "Two", "Line two.", sort_order=1)
+    for cid, text in ((first, "Line one."), (second, "Line two."), (third, "Line three.")):
+        sync_chapter_segments(cid, text)
+
+    hero = create_character(pid, "Hero")
+    silent = create_character(pid, "Silent")
+    update_segment(get_chapter_segments(third)[0]["id"], character_id=hero)
+    update_segment(get_chapter_segments(first)[0]["id"], character_id=hero)
+
+    rows = client.get(f"/api/projects/{pid}/characters/rollup").json()["characters"]
+    by_id = {r["character_id"]: r for r in rows}
+    assert by_id[hero]["chapters"] == [1, 3]
+    assert by_id[silent]["chapters"] == []
+
+
 def _make_chapter(client, text="Original text."):
     from app.db.projects import create_project
     pid = create_project("RevProj")

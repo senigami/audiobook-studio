@@ -33,6 +33,7 @@ vi.mock('@/pages/Book/components/AddChapterModal', () => ({
   AddChapterModal: (props: any) =>
     props.isOpen ? (
       <>
+        <p>Suggested title: {props.defaultTitle}</p>
         <button type="button" onClick={() => props.onSubmit('Title', 'Text', null)}>
           Submit chapter
         </button>
@@ -220,6 +221,8 @@ describe('ContentsStage publish-readiness control', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /new chapter/i }));
+    // With no chapters yet, the sheet suggests the first number.
+    expect(await screen.findByText('Suggested title: Chapter 1')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Start blank' }));
 
     expect(await screen.findByText('Workspace opened')).toBeInTheDocument();

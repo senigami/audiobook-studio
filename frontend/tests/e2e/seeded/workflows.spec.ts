@@ -71,7 +71,8 @@ async function chooseBookVoice(page: Page, name: string) {
   await appReady(page);
   const saved = waitForPut(page, /^\/api\/projects\//);
   await bookVoicePicker(page).click();
-  await page.getByRole('option', { name, exact: true }).click();
+  // An option's name is its title, then its subtitle when it has one.
+  await page.getByRole('option', { name: new RegExp(`^${name}(,|$)`) }).click();
   expect((await saved).ok()).toBe(true);
 }
 
