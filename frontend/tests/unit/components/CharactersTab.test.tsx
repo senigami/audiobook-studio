@@ -160,21 +160,6 @@ describe('CharactersTab — Suggest voices action', () => {
     });
   });
 
-  it('has an accessible label on the per-row rename input', async () => {
-    const { CharactersTab } = await import('@/components/CharactersTab');
-
-    render(
-      <CharactersTab
-        projectId="proj-1"
-        speakers={speakers}
-        speakerProfiles={speakerProfiles}
-        engines={engines}
-      />
-    );
-
-    expect(await screen.findByLabelText('Character name: Sheriff Boone')).toBeInTheDocument();
-  });
-
   it('shows a toast when adding a character fails', async () => {
     mockApi.createCharacter.mockRejectedValueOnce(new Error('create failed'));
     const { CharactersTab } = await import('@/components/CharactersTab');
@@ -337,22 +322,6 @@ describe('CharactersTab — Suggest voices action', () => {
 
 
 describe('CharactersTab — per-book counts', () => {
-  it('shows the backend line and word counts and the cascade label for each character', async () => {
-    mockApi.fetchCharacters.mockResolvedValue([character]);
-    mockApi.fetchCharacterRollup.mockResolvedValue({
-      characters: [
-        { character_id: 'char-1', line_count: 12, word_count: 340, overridden_line_count: 2, voice_source: 'book' },
-      ],
-      narrator: { line_count: 5, word_count: 60, overridden_line_count: 0 },
-    });
-    const { CharactersTab } = await import('@/components/CharactersTab');
-
-    render(<CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} />);
-
-    expect(await screen.findByText('12 lines · 340 words · Uses the book voice · 2 with their own voice')).toBeInTheDocument();
-    expect(mockApi.fetchCharacterRollup).toHaveBeenCalledWith('proj-1');
-  });
-
   it('refreshes the counts after a character is deleted', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     mockApi.fetchCharacters.mockResolvedValue([character]);

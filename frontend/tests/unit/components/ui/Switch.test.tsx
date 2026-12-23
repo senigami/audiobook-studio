@@ -3,30 +3,17 @@ import { Switch } from '@/components/ui/Switch'
 import { describe, it, expect, vi } from 'vitest'
 
 describe('Switch', () => {
-  it('renders with role="switch" and correct aria-checked when off', () => {
-    render(<Switch checked={false} onChange={vi.fn()} label="Dark mode" />)
+  it.each([false, true])('renders with role="switch" and aria-checked=%s', (checked) => {
+    render(<Switch checked={checked} onChange={vi.fn()} label="Dark mode" />)
     const btn = screen.getByRole('switch', { name: 'Dark mode' })
-    expect(btn.getAttribute('aria-checked')).toBe('false')
+    expect(btn.getAttribute('aria-checked')).toBe(String(checked))
   })
 
-  it('renders with aria-checked="true" when checked', () => {
-    render(<Switch checked={true} onChange={vi.fn()} label="Dark mode" />)
-    const btn = screen.getByRole('switch', { name: 'Dark mode' })
-    expect(btn.getAttribute('aria-checked')).toBe('true')
-  })
-
-  it('calls onChange with toggled value on click', () => {
+  it.each([false, true])('calls onChange with the toggled value when checked=%s', (checked) => {
     const onChange = vi.fn()
-    render(<Switch checked={false} onChange={onChange} label="Feature" />)
+    render(<Switch checked={checked} onChange={onChange} label="Feature" />)
     fireEvent.click(screen.getByRole('switch'))
-    expect(onChange).toHaveBeenCalledWith(true)
-  })
-
-  it('calls onChange with false when currently checked', () => {
-    const onChange = vi.fn()
-    render(<Switch checked={true} onChange={onChange} label="Feature" />)
-    fireEvent.click(screen.getByRole('switch'))
-    expect(onChange).toHaveBeenCalledWith(false)
+    expect(onChange).toHaveBeenCalledWith(!checked)
   })
 
   it('does not call onChange when disabled', () => {

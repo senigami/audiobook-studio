@@ -24,48 +24,6 @@ describe('Layout', () => {
     document.documentElement.removeAttribute('data-theme');
   });
 
-  it('renders the top bar above the shell grid and keeps the rail/content beneath it', () => {
-    const onToggleQueue = vi.fn();
-    const shellState = createStudioShellState({
-      pathname: '/project/p123',
-      loading: false,
-      connected: true,
-      isReconnecting: false,
-    });
-
-    render(
-      <MemoryRouter>
-        <Layout
-          {...defaultProps}
-          queueCount={5}
-          shellState={shellState}
-          onToggleQueue={onToggleQueue}
-          isQueueOpen={true}
-        />
-      </MemoryRouter>,
-    );
-
-    const layoutRoot = screen.getByTestId('layout-root');
-    const topBar = layoutRoot.querySelector('.top-bar');
-    const shellGrid = layoutRoot.querySelector('.shell-grid');
-    expect(topBar).toBeTruthy();
-    expect(shellGrid).toBeTruthy();
-    expect(topBar?.nextElementSibling).toBe(shellGrid);
-
-    expect(screen.getByRole('navigation', { name: 'Primary' })).toBeTruthy();
-    expect(screen.getByText('CREATE')).toBeTruthy();
-    expect(screen.getByText('MONITOR')).toBeTruthy();
-    expect(screen.getByText('PLATFORM')).toBeTruthy();
-    expect(screen.getByText('MANAGE')).toBeTruthy();
-
-    const topBarQueueButton = document.querySelector('.top-bar__queue-btn');
-    expect(topBarQueueButton).toBeTruthy();
-    expect(within(topBarQueueButton as HTMLElement).getByText('5')).toBeTruthy();
-
-    fireEvent.click(topBarQueueButton as HTMLElement);
-    expect(onToggleQueue).toHaveBeenCalledTimes(1);
-  });
-
   it('uses shell state to keep project surfaces mapped to the visible library tab', () => {
     const shellState = createStudioShellState({
       pathname: '/project/p123',

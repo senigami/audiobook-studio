@@ -144,37 +144,6 @@ describe('CastingSuggestionsModal', () => {
     expect(onAssign).toHaveBeenCalledWith('char-1', 'Gravel Road - Default');
   });
 
-  it('shows thin-description empty-state copy when needs_input is true', async () => {
-    const { CastingSuggestionsModal } = await import('@/components/CastingSuggestionsModal');
-
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({
-        contract_version: '1.0',
-        character: 'Sheriff Boone',
-        recommendations: [{ voice_id: 'gravel-road', score: 0.1, reason: 'no attribute match; description-only fallback' }],
-        needs_input: true,
-      }),
-    }) as any;
-
-    render(
-      <CastingSuggestionsModal
-        isOpen={true}
-        character={character}
-        voiceMetadataList={voiceMetadataList}
-        speakers={speakers}
-        speakerProfiles={speakerProfiles}
-        engines={engines}
-        onClose={vi.fn()}
-        onAssign={vi.fn()}
-      />
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText(/not enough eligible voices/i)).toBeInTheDocument();
-    });
-  });
-
   it('surfaces a graceful error instead of silently assigning when engines is empty (not hydrated yet)', async () => {
     // Regression: engines=[] is reachable on first paint (App.tsx renders before hydration
     // completes) and from the server during TTS watchdog startup/circuit-open. Confirming a

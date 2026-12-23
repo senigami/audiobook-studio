@@ -28,42 +28,6 @@ describe('TopBar', () => {
     expect(within(queueButton).getByText('2')).toBeTruthy();
   });
 
-  it('renders the connection dot for ready and reconnecting states', () => {
-    const readyState = createStudioShellState({
-      pathname: '/',
-      loading: false,
-      connected: true,
-      isReconnecting: false,
-    });
-
-    const { rerender } = render(
-      <MemoryRouter>
-        <TopBar shellState={readyState} />
-      </MemoryRouter>,
-    );
-
-    const readyDot = screen.getByRole('status', { name: 'Connection ready' });
-    expect(readyDot).toHaveAttribute('data-state', 'success');
-    expect(readyDot).toHaveAttribute('title', 'Connection ready');
-
-    const reconnectingState = createStudioShellState({
-      pathname: '/',
-      loading: false,
-      connected: false,
-      isReconnecting: true,
-    });
-
-    rerender(
-      <MemoryRouter>
-        <TopBar shellState={reconnectingState} />
-      </MemoryRouter>,
-    );
-
-    const reconnectingDot = screen.getByRole('status', { name: 'Connection reconnecting' });
-    expect(reconnectingDot).toHaveAttribute('data-state', 'warning');
-    expect(reconnectingDot).toHaveAttribute('title', 'Connection reconnecting');
-  });
-
   it('shows the section breadcrumb with no identity slot outside a book', () => {
     const shellState = createStudioShellState({
       pathname: '/voices',

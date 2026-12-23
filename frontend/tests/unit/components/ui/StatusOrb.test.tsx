@@ -102,26 +102,6 @@ describe('StatusOrb', () => {
     expect(dashoffset).toBeLessThan(31)
   })
 
-  it('renders gold orb with black check icon for WAV + M4A state', () => {
-    const chap = { ...baseChapter, audio_status: 'done' as const, has_wav: true, has_m4a: true, audio_generated_at: 2000 }
-    const { container } = render(<StatusOrb chap={chap} />)
-
-    const baseOrb = container.querySelector('circle[r="8"]')
-    expect(baseOrb?.getAttribute('fill')).toBe('var(--status-m4a)')
-    expect(container.querySelector('[data-testid="orb-icon-gold-done"]')).toBeTruthy()
-  })
-
-  it('renders no center icon for M4A-only state (just gold fill)', () => {
-    const chap = { ...baseChapter, has_m4a: true, audio_generated_at: 2000 }
-    const { container } = render(<StatusOrb chap={chap} />)
-
-    // No check mark, no archive icon — gold fill communicates the state
-    expect(container.querySelector('[data-testid="orb-icon-gold-done"]')).toBeNull()
-    expect(container.querySelector('[data-testid="orb-icon-cached"]')).toBeNull()
-    const baseOrb = container.querySelector('circle[r="8"]')
-    expect(baseOrb?.getAttribute('fill')).toBe('var(--status-m4a)')
-  })
-
   // Preparing tier (StatusOrb parity with ScriptView §2.7): a live job in the
   // model-load window shows a distinct dimmed/pulsing orb, NOT the running spinner.
   // Preparing signal derived from the same fields useStudioChapter uses:

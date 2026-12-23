@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { tourRedirectTarget, TOUR_STAGE_ID } from '@/demo/tourRoutes';
+import { tourRedirectTarget } from '@/demo/tourRoutes';
 import { demoStages as tourStages, demoTimeline as tourTimeline, StyleguidePage as tourStyleguide, StageIndex as tourIndex } from '@/demo/demoExtras.tour';
 import { DemoApp } from '@/demo/DemoApp';
 
@@ -15,9 +15,6 @@ describe('tourRedirectTarget', () => {
     expect(tourRedirectTarget('#/stage/queue')).toBe('#/stage/site-mockup');
     expect(tourRedirectTarget('#/stage/queue?embed=1')).toBe('#/stage/site-mockup?embed=1');
     expect(tourRedirectTarget('#/i')).toBe('#/stage/site-mockup');
-  });
-  it('names the tour stage', () => {
-    expect(TOUR_STAGE_ID).toBe('site-mockup');
   });
 });
 

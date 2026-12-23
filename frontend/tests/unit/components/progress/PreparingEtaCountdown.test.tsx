@@ -34,14 +34,18 @@ describe('PredictiveProgressBar — preparing/running+indeterminate ETA countdow
     });
 
     /**
-     * T2: preparing + NO eta → indeterminate / "Preparing…", no countdown (unchanged)
+     * T2: preparing or running+indeterminate, NO eta → "Preparing…", no countdown (unchanged)
      * Should pass both before and after the fix.
      */
-    it('T2: preparing with no eta renders indeterminate "Preparing…", no countdown', () => {
+    it.each([
+        ['preparing', false],
+        ['running', true],
+    ] as const)('T2: %s with no eta renders "Preparing…", no countdown', (status, indeterminate) => {
         const { container } = render(
             <PredictiveProgressBar
                 progress={0}
-                status="preparing"
+                status={status}
+                indeterminate={indeterminate || undefined}
                 etaSeconds={undefined}
                 showEta={true}
                 label="Loading"
@@ -80,26 +84,7 @@ describe('PredictiveProgressBar — preparing/running+indeterminate ETA countdow
         // Positive ETA wins: countdown must be present, busy label suppressed.
         expect(/ETA/.test(text)).toBe(true);
         expect(/\d:\d\d/.test(text)).toBe(true);
-    });
-
-    /**
-     * T5: running + indeterminate + NO eta → "Preparing…", no countdown (unchanged)
-     * Should pass both before and after.
-     */
-    it('T5: running + indeterminate + no eta renders "Preparing…", no countdown', () => {
-        const { container } = render(
-            <PredictiveProgressBar
-                progress={0}
-                status="running"
-                indeterminate={true}
-                etaSeconds={undefined}
-                showEta={true}
-                label="Loading model"
-                allowBackwardProgress={false}
-            />
-        );
-        const text = container.textContent ?? '';
-        expect(/Preparing/.test(text)).toBe(true);
-        expect(/ETA/.test(text)).toBe(false);
+        // Indeterminate still pulses (progress-bar-pending), not the running lane.
+        expect(container.querySelector('.progress-bar-pending')).toBeTruthy();
     });
 });
