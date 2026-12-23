@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { appReady, bootSeededBook, storedProjectVoice } from './seed';
+import { appReady, bootSeededBook, setProjectVoice, storedProjectVoice } from './seed';
 
 // Real backend, seeded by seeded_backend.py. No API mocking.
 // Story 1: a voice saves. Story 2: a saved voice survives a reload.
@@ -14,6 +14,9 @@ test.beforeAll(async ({ request }) => {
   test.setTimeout(120_000);
   bookId = (await bootSeededBook(request)).id;
   detailsUrl = `/project/${bookId}/details`;
+  // A CI retry reruns the whole file on the same backend, so start from no voice
+  // even if a failed attempt left one set.
+  await setProjectVoice(request, bookId, null);
 });
 
 const picker = (page: Page) => page.getByRole('combobox').first();

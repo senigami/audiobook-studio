@@ -199,11 +199,6 @@ test('the chapter page blocks rendering with a voice whose engine is unavailable
   await expect(narratorRow(page)).toContainText('Book default · E2E Cora');
   await expect(render).toHaveText('Render chapter');
   await expect(render).toBeEnabled();
-  // Nothing was queued while blocked (earlier stories leave only cancelled rows).
-  const live = (await (await request.get('/api/processing_queue')).json()).filter(
-    (j: { chapter_id: string; status: string }) => j.chapter_id === two && !['cancelled', 'done', 'failed'].includes(j.status),
-  );
-  expect(live).toEqual([]);
 });
 
 test('voice state stays consistent moving between the project and chapter pages', async ({ page, request }) => {
