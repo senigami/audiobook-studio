@@ -65,10 +65,13 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
   const parallelCapWarning = capWarning({ value: parallelCapValue, safeMax: globalSafeMax, memoryMeasurable });
   // A saved cap is clamped to the hard limit when a render is admitted; say so instead of
   // letting the shown number and the running number disagree silently.
+  // A number saved above the fixed ceiling (before it was refused) is held there, not by memory.
   const parallelCapRunning =
-    parallelCapSaved && globalRunningCap != null && globalRunningCap < parallelCapValue
-      ? PARALLEL_CAP_COPY.runningBelowSaved(parallelCapValue, globalRunningCap)
-      : null;
+    !parallelCapSaved || globalRunningCap == null || globalRunningCap >= parallelCapValue
+      ? null
+      : globalRunningCap < Math.min(parallelCapValue, MAX_GLOBAL_PARALLEL_CAP)
+        ? PARALLEL_CAP_COPY.runningBelowSaved(parallelCapValue, globalRunningCap)
+        : PARALLEL_CAP_COPY.runningAtCeiling(parallelCapValue, globalRunningCap);
   const parallelCapDescribedBy =
     [showAutomatic ? 'parallel-cap-automatic' : null, parallelCapRunning ? 'parallel-cap-running' : null, parallelCapHint ? 'parallel-cap-hint' : null, parallelCapWarning ? 'parallel-cap-warning' : null, capRefusal ? 'parallel-cap-error' : null]
       .filter(Boolean)

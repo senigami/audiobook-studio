@@ -294,3 +294,19 @@ def test_the_env_engine_caps_apply_when_no_map_is_stored(monkeypatch):
 
     monkeypatch.setenv("TTS_ENGINE_CAPS", '{"xtts": 4}')
     assert get_engine_caps({}) == {"xtts": 4}
+
+
+def test_the_chapter_clamp_ignores_engines_with_their_own_override(current, monkeypatch):
+    """An engine held to its own override never inherits the global cap, so its memory
+    must not throttle the chapter pool (the save guard accepts this setup)."""
+    from app.orchestration.scheduler.cap_safety import EngineLimits
+
+    monkeypatch.setattr(
+        "app.orchestration.scheduler.cap_limits.collect_limits",
+        lambda: [
+            EngineLimits(engine_id="xtts", manifest_max=8, footprint_mb=6000),
+            EngineLimits(engine_id="cloud", manifest_max=4, footprint_mb=0),
+        ],
+    )
+    current["settings"] = {"tts_parallel_cap": 4, "tts_engine_caps": {"xtts": 1}}
+    assert _chapter(Sampler(MAC)) == 4

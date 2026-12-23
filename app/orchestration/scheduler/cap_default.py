@@ -84,7 +84,7 @@ def resolve_live_effective_cap(
         requested = resolve_effective_cap(engine_id=engine_id, manifest_max=manifest_max, settings=settings)
         if requested <= 1 or not is_cap_saved(engine_id, settings):
             return requested
-        hard = _cached_auto(f"hard:{engine_id}", clock, lambda: _hard_limit(engine_id, manifest_max, sampler))
+        hard = _cached_auto(f"hard:{engine_id}", clock, lambda: _hard_limit(engine_id, manifest_max, settings, sampler))
         return requested if hard is None else max(1, min(requested, hard))
 
     def compute() -> int:
@@ -125,13 +125,17 @@ def resolve_live_effective_cap(
 
 
 def _hard_limit(
-    engine_id: str, manifest_max: int, sampler: Optional[Callable[[], Mapping[str, Any]]]
+    engine_id: str,
+    manifest_max: int,
+    settings: Mapping[str, Any],
+    sampler: Optional[Callable[[], Mapping[str, Any]]],
 ) -> Optional[int]:
     """The hard limit (no reserve) a saved cap is clamped to, or None to leave it as saved.
 
     Only the memory term matters here: the caller's ``manifest_max`` is already applied
     by ``resolve_effective_cap``, so it is the ceiling (an engine with no footprint is
-    never lowered).
+    never lowered). The chapter pool follows the global cap, so only engines without
+    their own override (which never inherit it) constrain it.
 
     None when memory cannot be measured or the measurement fails: the saved number
     still applies then (the Settings copy says so), as it did before #286.
@@ -149,7 +153,9 @@ def _hard_limit(
             sample = (sampler or _default_sampler)()
             if not is_memory_measurable(sample):
                 return None
-            return global_hard_max(cap_limits.collect_limits(), sample, MAX_GLOBAL_CONCURRENT_SYNTHESIS)
+            overrides = get_engine_caps(settings)
+            inheriting = [lim for lim in cap_limits.collect_limits() if lim.engine_id not in overrides]
+            return global_hard_max(inheriting, sample, MAX_GLOBAL_CONCURRENT_SYNTHESIS)
 
         claim = _manifest_resource_claim(engine_id)
         # Sample first, then count: a worker that releases mid-sample must not be added back.

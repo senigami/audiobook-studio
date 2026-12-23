@@ -46,6 +46,11 @@ describe('GeneralSettingsPanel parallel rendering stepper', () => {
     expect(getParallelCapInput().getAttribute('aria-describedby')).toContain('parallel-cap-running');
   });
 
+  it('names the fixed ceiling, not memory, for an old saved number above 8', () => {
+    render(<GeneralSettingsPanel {...baseProps} settings={{ safe_mode: false, tts_parallel_cap: 12 } as any} globalRunningCap={8} />);
+    expect(document.getElementById('parallel-cap-running')).toHaveTextContent(PARALLEL_CAP_COPY.runningAtCeiling(12, 8));
+  });
+
   it('says nothing extra when the saved cap runs as saved, or when no cap is saved', () => {
     const { unmount } = render(
       <GeneralSettingsPanel {...baseProps} settings={{ safe_mode: false, tts_parallel_cap: 2 } as any} globalRunningCap={2} />

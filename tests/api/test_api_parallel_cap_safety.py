@@ -665,3 +665,12 @@ def test_post_engine_override_above_its_manifest_ceiling_is_refused_as_out_of_ra
     assert detail["message"] == "voxtral cap must be between 1 and 1"
     assert get_settings()["tts_engine_caps"] == {}
     assert get_settings()["safe_mode"] is False
+
+
+def test_an_unchanged_stale_override_sent_back_does_not_block_another_engines_change(client, machine):
+    """Only the values a request changes are range-checked; an old stored value is never rewritten."""
+    machine["sample"] = AMPLE
+    update_settings({"tts_engine_caps": {"voxtral": 3}})  # stored before the range check existed
+    resp = client.post("/api/settings", json={"tts_engine_caps": {"voxtral": 3, "xtts": 1}})
+    assert resp.status_code == 200
+    assert get_settings()["tts_engine_caps"] == {"voxtral": 3, "xtts": 1}

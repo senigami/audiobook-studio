@@ -733,7 +733,7 @@ def reserve_task_resources(
       (task 014). When present together with ``engine_id``, the *live*
       admission limit is resolved fresh on every call via
       ``resolve_live_effective_cap(engine_id, manifest_max)`` (``cap_default``, which
-      defers to ``resolve_effective_cap`` for an explicit cap) and passed as
+      clamps a saved cap to the hard limit, #286) and passed as
       ``limit`` to the per-engine-id semaphore's ``try_acquire`` (never the shared class
       semaphore), which is what makes a settings change to
       ``tts_parallel_cap``/``tts_engine_caps`` take effect on already-queued

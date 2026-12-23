@@ -221,6 +221,15 @@ describe('EngineCard concurrency cap override', () => {
       expect(document.getElementById('engine-cap-limit-xtts')).toHaveTextContent(PARALLEL_CAP_COPY.engineCeiling(1));
     });
 
+    it('names the setting itself in the inherit line, not the lowered running number', () => {
+      render(
+        <EngineCard engine={xttsEngine} onUpdate={vi.fn()} effectiveCap={2} requestedCap={4} limitedBy="memory" settings={{ tts_engine_caps: {} } as any} />
+      );
+      openCard();
+      expect(document.getElementById('engine-cap-inherit-xtts')).toHaveTextContent(PARALLEL_CAP_COPY.inheritsGlobal(4));
+      expect(document.getElementById('engine-cap-limit-xtts')).toHaveTextContent(PARALLEL_CAP_COPY.runningBelowSaved(4, 2));
+    });
+
     it('shows no limit line when the engine runs as requested', () => {
       render(<EngineCard engine={xttsEngine} onUpdate={vi.fn()} effectiveCap={2} requestedCap={2} settings={{ tts_engine_caps: {} } as any} />);
       openCard();

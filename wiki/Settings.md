@@ -32,7 +32,7 @@ How it behaves:
 - **Use automatic** appears once you've saved a number. It hands the choice back to Studio.
 - If Studio can't check free memory, it holds every engine to one at a time and keeps the number you saved.
 - Studio never changes a number you saved. If free memory drops below what that number needs, new renders start at the most your computer can take right now, and the setting says so. Renders already going are not stopped.
-- A number higher than an engine can ever run (8 overall, or an engine's own limit) is not saved; Studio tells you the highest one.
+- The controls stop at the highest number that can ever apply: 8 overall, or an engine's own limit.
 
 ### About
 

@@ -75,7 +75,9 @@ export const EngineCard: React.FC<{
   );
   const warnedCap = engineCapInput === '' ? effectiveCap ?? 0 : Number(engineCapInput) || 0;
   const capWarningText = capWarning({ value: warnedCap, safeMax, memoryMeasurable });
-  const inheritText = engineCapInput === '' && effectiveCap != null ? PARALLEL_CAP_COPY.inheritsGlobal(effectiveCap) : null;
+  // The setting this engine inherits; the limit line below explains a lower running number.
+  const inheritedCap = limitedBy ? requestedCap ?? effectiveCap : effectiveCap;
+  const inheritText = engineCapInput === '' && inheritedCap != null ? PARALLEL_CAP_COPY.inheritsGlobal(inheritedCap) : null;
   const limitText =
     limitedBy && effectiveCap != null && requestedCap != null && effectiveCap < requestedCap
       ? limitedBy === 'memory'

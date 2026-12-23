@@ -135,20 +135,30 @@ def refuse_if_out_of_range(updates: Mapping[str, Any]) -> None:
 
     The global cap cannot exceed the global backstop (``MAX_GLOBAL_CONCURRENT_SYNTHESIS``)
     and an engine override cannot exceed that engine's manifest ceiling, the same rule
-    ``PUT /api/engines/{id}/concurrency`` already applies.
+    ``PUT /api/engines/{id}/concurrency`` already applies. Only values the request
+    changes are checked, so an old stored value sent back unchanged never blocks a save.
     """
     # Lazy: the scheduler and task stack are heavy, and only cap saves need them.
     from ...orchestration.scheduler.resources import MAX_GLOBAL_CONCURRENT_SYNTHESIS  # noqa: PLC0415
     from ...orchestration.tasks.synthesis import _manifest_resource_claim  # noqa: PLC0415
 
+    current = get_settings() or {}
     global_cap = updates.get("tts_parallel_cap")
-    if global_cap is not None and int(global_cap) > MAX_GLOBAL_CONCURRENT_SYNTHESIS:
+    if (
+        global_cap is not None
+        and int(global_cap) != current.get("tts_parallel_cap")
+        and int(global_cap) > MAX_GLOBAL_CONCURRENT_SYNTHESIS
+    ):
         raise _out_of_range_error(
             f"cap must be between 1 and {MAX_GLOBAL_CONCURRENT_SYNTHESIS}", MAX_GLOBAL_CONCURRENT_SYNTHESIS
         )
     engine_caps = updates.get("tts_engine_caps")
     if isinstance(engine_caps, dict):
+        stored = current.get("tts_engine_caps")
+        stored = stored if isinstance(stored, dict) else {}
         for engine_id in sorted(engine_caps):
+            if stored.get(str(engine_id)) == int(engine_caps[engine_id]):
+                continue  # unchanged: a stored value is never rewritten or re-judged
             manifest_max = int(_manifest_resource_claim(str(engine_id)).manifest_max)
             if int(engine_caps[engine_id]) > manifest_max:
                 raise _out_of_range_error(f"{engine_id} cap must be between 1 and {manifest_max}", manifest_max)
