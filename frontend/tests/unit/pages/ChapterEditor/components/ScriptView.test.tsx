@@ -184,7 +184,7 @@ describe('ScriptView', () => {
     expect(screen.getByText('Sentence one.').closest('.script-span')).toHaveClass('script-span');
   });
 
-  it('marks pending script lines at the block level in script mode', () => {
+  it('marks pending script lines at the block level in script mode', async () => {
     render(
       <ScriptView
         data={mockData}
@@ -196,7 +196,7 @@ describe('ScriptView', () => {
     );
 
     fireEvent.click(screen.getByText('Script'));
-    expect(screen.getByText('Sentence two.').closest('.script-line')).toHaveClass('is-pending');
+    expect((await screen.findByText('Sentence two.')).closest('.script-line')).toHaveClass('is-pending');
   });
 
   it('renders active batch progress as lit letters with a cursor across the whole batch', () => {
@@ -430,7 +430,7 @@ describe('ScriptView', () => {
     expect(assigned.style.getPropertyValue('--script-span-accent')).toBe('#ff0000');
   });
 
-  it('renders non-leader spans in a completed group as ready, rebuildable, and playable', () => {
+  it('renders non-leader spans in a completed group as ready, rebuildable, and playable', async () => {
     const completedGroupData: ScriptViewResponse = {
       chapter_id: 'chap-1',
       base_revision_id: 'rev-1',
@@ -488,7 +488,7 @@ describe('ScriptView', () => {
     fireEvent.click(screen.getByText('Script'));
 
     // Check sentence one (leader)
-    const s1Text = screen.getByText('Sentence one.');
+    const s1Text = await screen.findByText('Sentence one.');
     expect(s1Text).toHaveClass('script-span-text-ready');
 
     // Check sentence two (non-leader)
@@ -505,7 +505,7 @@ describe('ScriptView', () => {
     expect(rebuildButtons?.length).toBe(1);
   });
 
-  it('keeps a just-completed segment lit via liveDoneSpanIds even before the DB refetch catches up', () => {
+  it('keeps a just-completed segment lit via liveDoneSpanIds even before the DB refetch catches up', async () => {
     // Owner report, 2026-07-07: a segment's text went gray right after it
     // finished rendering, instead of staying black — root cause was that
     // ChapterSynthesisTask._on_child_segment_tick popped the segment from
@@ -530,7 +530,7 @@ describe('ScriptView', () => {
 
     fireEvent.click(screen.getByText('Script'));
 
-    const s2Text = screen.getByText('Sentence two.');
+    const s2Text = await screen.findByText('Sentence two.');
     expect(s2Text).toHaveClass('script-span-text-ready');
     expect(s2Text).not.toHaveClass('script-span-text-muted');
     // Class presence alone is not enough: the pending/queued text classes sit
@@ -545,7 +545,7 @@ describe('ScriptView', () => {
     expect(s2Text).not.toHaveClass('script-span-text-book-queued');
   });
 
-  it('shows Narrator label for all-null character_id spans in script mode', () => {
+  it('shows Narrator label for all-null character_id spans in script mode', async () => {
     const allNullData: ScriptViewResponse = {
       chapter_id: 'chap-null',
       base_revision_id: 'rev-null',
@@ -597,7 +597,7 @@ describe('ScriptView', () => {
 
     fireEvent.click(screen.getByText('Script'));
     // The first span must show 'Narrator' even though lastCharId starts as null
-    expect(screen.getAllByText('Narrator').length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Narrator')).length).toBeGreaterThan(0);
   });
 
   it('renders a preparing span with data-render-status="preparing", preparing class, and no rendering cursor', () => {

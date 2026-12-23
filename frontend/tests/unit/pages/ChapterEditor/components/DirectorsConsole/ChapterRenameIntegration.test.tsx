@@ -41,8 +41,8 @@ describe('chapter rename through the workspace', () => {
     </Routes></MemoryRouter>);
     await screen.findByText('Old title');
     fireEvent.click(screen.getByRole('button', { name: 'Chapter actions: Old title' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Rename chapter' }));
-    const input = screen.getByRole('textbox', { name: 'Chapter title' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename chapter' }));
+    const input = await screen.findByRole('textbox', { name: 'Chapter title' });
     fireEvent.change(input, { target: { value: 'New title' } });
     fireEvent.submit(input.closest('form')!);
     await waitFor(() => expect(api.updateChapter).toHaveBeenCalledWith('c1', { title: 'New title' }));

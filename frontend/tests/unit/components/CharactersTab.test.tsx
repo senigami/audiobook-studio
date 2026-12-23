@@ -191,7 +191,7 @@ describe('CharactersTab — Suggest voices action', () => {
     await waitFor(() => expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument());
 
     fireEvent.change(screen.getByPlaceholderText('e.g. Wizard, Captain...'), { target: { value: 'New Guy' } });
-    fireEvent.click(screen.getByTitle('Create Character'));
+    fireEvent.click(await screen.findByTitle('Create Character'));
 
     await waitFor(() => expect(emitToastMock).toHaveBeenCalled());
   });

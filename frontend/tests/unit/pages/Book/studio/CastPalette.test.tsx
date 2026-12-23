@@ -107,24 +107,24 @@ describe('Cast inspector list', () => {
     expect(within(row).queryByText(/Book default/)).toBeNull();
   });
 
-  it('keeps one cast tab stop and reaches row actions with arrows', () => {
+  it('keeps one cast tab stop and reaches row actions with arrows', async () => {
     render(<Harness />);
     const list = screen.getByRole('list', { name: 'Cast' });
     expect(within(list).getAllByRole('button').filter((b) => b.tabIndex === 0 && !b.hasAttribute('disabled'))).toHaveLength(1);
     const main = rowButton('cast-row-marcus');
     main.focus();
     fireEvent.keyDown(main, { key: 'ArrowRight' });
-    expect(screen.getByRole('button', { name: "Change Marcus's color" })).toHaveFocus();
+    expect(await screen.findByRole('button', { name: "Change Marcus's color" })).toHaveFocus();
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
-    expect(screen.getByRole('button', { name: 'Play Marcus preview' })).toHaveFocus();
+    expect(await screen.findByRole('button', { name: 'Play Marcus preview' })).toHaveFocus();
   });
 
-  it('reaches the Narrator preview with an arrow from its row', () => {
+  it('reaches the Narrator preview with an arrow from its row', async () => {
     render(<Harness chapterDefaultVoiceName="Marcus Reed" narratorPreviewUrl="/preview/marcus.mp3" />);
     const main = rowButton('cast-row-narrator');
     main.focus();
     fireEvent.keyDown(main, { key: 'ArrowRight' });
-    expect(screen.getByRole('button', { name: 'Play Narrator preview' })).toHaveFocus();
+    expect(await screen.findByRole('button', { name: 'Play Narrator preview' })).toHaveFocus();
   });
 
   it('clicking a row arms the brush (Voice tool) and clicking again disarms it', () => {
@@ -146,10 +146,10 @@ describe('Cast inspector list', () => {
     expect(shell.tool).toBe('voice');
   });
 
-  it('the variation switch offers the voice’s own variants by name and sets the voice for the next paint', () => {
+  it('the variation switch offers the voice’s own variants by name and sets the voice for the next paint', async () => {
     render(<Harness />);
     fireEvent.click(rowButton('cast-row-marcus'));
-    const variation = screen.getByTestId('variation-switch');
+    const variation = await screen.findByTestId('variation-switch');
     const names = within(variation).getAllByRole('radio').map((radio) => radio.textContent);
     // The voice's real variants, default first; no stock Natural/Whisper/Urgent set.
     expect(names).toEqual(['Default', 'Whisper', 'Commanding']);
@@ -167,13 +167,13 @@ describe('Cast inspector list', () => {
     expect(screen.queryByTestId('variation-switch')).toBeNull();
   });
 
-  it('a voice with more than three variants offers them in a pop-up menu', () => {
+  it('a voice with more than three variants offers them in a pop-up menu', async () => {
     const extra = [
       { name: 'Marcus Reed - Urgent', speaker_id: 'sp-marcus', variant_name: 'Urgent', engine: 'xtts', preview_url: null } as SpeakerProfile,
     ];
     render(<Harness speakerProfiles={[...profiles, ...extra]} />);
     fireEvent.click(rowButton('cast-row-marcus'));
-    const select = screen.getByTestId('variation-switch') as HTMLSelectElement;
+    const select = await screen.findByTestId('variation-switch') as HTMLSelectElement;
     expect(select.tagName).toBe('SELECT');
     expect(Array.from(select.options).map((option) => option.textContent)).toEqual(['Default', 'Whisper', 'Commanding', 'Urgent']);
     fireEvent.change(select, { target: { value: 'Marcus Reed - Urgent' } });
@@ -216,7 +216,7 @@ describe('Cast inspector list', () => {
     expect(rowButton('cast-row-stage')).toHaveAttribute('tabindex', '0');
   });
 
-  it('the Add voice row opens the sheet; the armed Narrator offers its voice through the same sheet', () => {
+  it('the Add voice row opens the sheet; the armed Narrator offers its voice through the same sheet', async () => {
     const onOpenAddVoice = vi.fn();
     const onOpenNarratorVoice = vi.fn();
     render(<Harness onOpenAddVoice={onOpenAddVoice} onOpenNarratorVoice={onOpenNarratorVoice} />);
@@ -224,7 +224,7 @@ describe('Cast inspector list', () => {
     expect(onOpenAddVoice).toHaveBeenCalledWith(expect.objectContaining({ top: expect.any(Number) }));
     expect(screen.queryByRole('combobox')).toBeNull();
     fireEvent.click(rowButton('cast-row-narrator'));
-    fireEvent.click(screen.getByTestId('narrator-voice'));
+    fireEvent.click(await screen.findByTestId('narrator-voice'));
     expect(onOpenNarratorVoice).toHaveBeenCalledTimes(1);
   });
 
@@ -236,12 +236,12 @@ describe('Cast inspector list', () => {
     expect(screen.queryByText(/Also in this book/)).toBeNull();
   });
 
-  it('promote and delete stay on chapter-only rows only', () => {
+  it('promote and delete stay on chapter-only rows only', async () => {
     const onPromoteCharacter = vi.fn();
     render(<Harness onPromoteCharacter={onPromoteCharacter} onDeleteCharacter={vi.fn()} />);
     expect(within(screen.getByTestId('cast-row-marcus')).queryByRole('button', { name: /^More actions/ })).toBeNull();
     fireEvent.click(within(screen.getByTestId('cast-row-maren')).getByRole('button', { name: 'More actions for Maren' }));
-    fireEvent.click(screen.getByText('Promote to book cast'));
+    fireEvent.click(await screen.findByText('Promote to book cast'));
     expect(onPromoteCharacter).toHaveBeenCalledWith('maren');
   });
 });

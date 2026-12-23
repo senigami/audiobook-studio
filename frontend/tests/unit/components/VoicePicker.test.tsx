@@ -24,35 +24,35 @@ describe('shared voice picker', () => {
     ] as never);
   });
 
-  it('lists this book\'s cast first and hides the separator row', () => {
+  it('lists this book\'s cast first and hides the separator row', async () => {
     render(<VoiceProfileSelect value="" onChange={vi.fn()} options={options} defaultLabel="Book default" />);
     fireEvent.click(screen.getByRole('combobox'));
 
-    const names = screen.getAllByRole('option').map((node) => node.textContent);
+    const names = (await screen.findAllByRole('option')).map((node) => node.textContent);
     expect(names).toEqual(['Book default', 'Captain Reyes', 'Bartholomew', 'Cassidy 🚫']);
     expect(screen.getByText("This book's cast")).toBeInTheDocument();
     expect(screen.getByText('Other voices')).toBeInTheDocument();
   });
 
-  it('filters by search and reports an empty result', () => {
+  it('filters by search and reports an empty result', async () => {
     render(<VoiceProfileSelect value="" onChange={vi.fn()} options={options} />);
     fireEvent.click(screen.getByRole('combobox'));
-    const search = screen.getByRole('searchbox', { name: 'Search voices' });
+    const search = await screen.findByRole('searchbox', { name: 'Search voices' });
 
     fireEvent.change(search, { target: { value: 'bart' } });
-    expect(screen.getAllByRole('option').map((node) => node.textContent)).toEqual(['Bartholomew']);
+    expect((await screen.findAllByRole('option')).map((node) => node.textContent)).toEqual(['Bartholomew']);
 
     fireEvent.change(search, { target: { value: 'zzz' } });
     expect(screen.queryAllByRole('option')).toHaveLength(0);
     expect(screen.getByText('No voices match.')).toBeInTheDocument();
   });
 
-  it('chooses a voice, closes, and cannot choose a disabled one', () => {
+  it('chooses a voice, closes, and cannot choose a disabled one', async () => {
     const onChange = vi.fn();
     render(<VoiceProfileSelect value="" onChange={onChange} options={options} />);
     fireEvent.click(screen.getByRole('combobox'));
 
-    fireEvent.click(screen.getByRole('option', { name: 'Cassidy 🚫' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Cassidy 🚫' }));
     expect(onChange).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('option', { name: 'Bartholomew' }));
@@ -60,22 +60,22 @@ describe('shared voice picker', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 
-  it('plays a voice sample without choosing the voice, and stops on a second press', () => {
+  it('plays a voice sample without choosing the voice, and stops on a second press', async () => {
     const onChange = vi.fn();
     render(<VoiceProfileSelect value="" onChange={onChange} options={options} />);
     fireEvent.click(screen.getByRole('combobox'));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Play Bartholomew sample' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Play Bartholomew sample' }));
     expect(onChange).not.toHaveBeenCalled();
     expect(getSnapshot().audioUrl).toBe('/bart.mp3');
     expect(getSnapshot().scope).toBe('preview');
     expect(screen.queryByRole('button', { name: /Cassidy.*sample/ })).not.toBeInTheDocument();
   });
 
-  it('stops the sample it started when the list closes', () => {
+  it('stops the sample it started when the list closes', async () => {
     render(<VoiceProfileSelect value="" onChange={vi.fn()} options={options} />);
     fireEvent.click(screen.getByRole('combobox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Play Bartholomew sample' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Play Bartholomew sample' }));
     expect(getSnapshot().playing).toBe(true);
 
     fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Search voices' }), { key: 'Escape' });
@@ -83,20 +83,20 @@ describe('shared voice picker', () => {
     expect(getSnapshot().playing).toBe(false);
   });
 
-  it('stops the sample when the picker unmounts while open', () => {
+  it('stops the sample when the picker unmounts while open', async () => {
     const { unmount } = render(<VoiceProfileSelect value="" onChange={vi.fn()} options={options} />);
     fireEvent.click(screen.getByRole('combobox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Play Bartholomew sample' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Play Bartholomew sample' }));
     unmount();
     expect(getSnapshot().playing).toBe(false);
   });
 
-  it('announces the highlighted voice to screen readers and returns focus on Enter', () => {
+  it('announces the highlighted voice to screen readers and returns focus on Enter', async () => {
     const onChange = vi.fn();
     render(<VoiceProfileSelect value="" onChange={onChange} options={options} defaultLabel="Book default" />);
     const trigger = screen.getByRole('combobox');
     fireEvent.click(trigger);
-    const search = screen.getByRole('searchbox', { name: 'Search voices' });
+    const search = await screen.findByRole('searchbox', { name: 'Search voices' });
 
     fireEvent.keyDown(search, { key: 'ArrowDown' });
     const active = search.getAttribute('aria-activedescendant');
@@ -109,7 +109,7 @@ describe('shared voice picker', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('closes when the pointer goes down inside another picker', () => {
+  it('closes when the pointer goes down inside another picker', async () => {
     render(
       <>
         <VoiceProfileSelect value="" onChange={vi.fn()} options={options} title="first" />
@@ -117,7 +117,7 @@ describe('shared voice picker', () => {
       </>,
     );
     fireEvent.click(screen.getByTitle('first'));
-    expect(screen.getAllByRole('listbox')).toHaveLength(1);
+    expect(await screen.findAllByRole('listbox')).toHaveLength(1);
     fireEvent.pointerDown(screen.getByTitle('second'));
     expect(screen.queryAllByRole('listbox')).toHaveLength(0);
   });
@@ -155,8 +155,8 @@ describe('shared voice picker', () => {
     render(<VoiceProfileSelect value="" onChange={vi.fn()} options={options} />);
     fireEvent.click(screen.getByRole('combobox'));
     fireEvent.click(await screen.findByRole('button', { name: 'narration' }));
-    expect(screen.getAllByRole('option').map((n) => n.textContent)).toEqual(['Captain Reyes', 'Bartholomew']);
+    expect((await screen.findAllByRole('option')).map((n) => n.textContent)).toEqual(['Captain Reyes', 'Bartholomew']);
     fireEvent.click(screen.getByRole('button', { name: 'young' }));
-    expect(screen.getAllByRole('option').map((n) => n.textContent)).toEqual(['Captain Reyes']);
+    expect((await screen.findAllByRole('option')).map((n) => n.textContent)).toEqual(['Captain Reyes']);
   });
 });

@@ -22,7 +22,7 @@ describe('RecordingGuide', () => {
         vi.useFakeTimers();
     });
 
-    it('expands a category on click', () => {
+    it('expands a category on click', async () => {
         render(<RecordingGuide />);
         // Neutral / Calm is expanded by default (line 57)
         expect(screen.getByText(/Audio check\. I’m speaking clearly/i)).toBeInTheDocument();
@@ -33,6 +33,7 @@ describe('RecordingGuide', () => {
 
         // Open another
         fireEvent.click(screen.getByText('Happy / Upbeat'));
+        // eslint-disable-next-line local/no-sync-query-after-fire-event -- fake timers stall findBy; the handler sets this state synchronously, so act() has flushed it
         expect(screen.getByText(/Okay, yes! This is going to be fun/i)).toBeInTheDocument();
     });
 

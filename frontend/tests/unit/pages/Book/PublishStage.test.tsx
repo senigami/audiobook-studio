@@ -108,12 +108,12 @@ describe('PublishStage', () => {
     } as any);
   });
 
-  it('switches AssemblyPanel into rendered-only selection mode and confirms selected chapters', () => {
+  it('switches AssemblyPanel into rendered-only selection mode and confirms selected chapters', async () => {
     render(<PublishStage />);
 
     fireEvent.click(screen.getByRole('button', { name: /Assemble Project/i }));
 
-    const picker = screen.getByRole('region', { name: 'Assembly chapter selection' });
+    const picker = await screen.findByRole('region', { name: 'Assembly chapter selection' });
     const checkboxes = within(picker).getAllByRole('checkbox');
     expect(checkboxes[0]).toBeChecked();
     expect(checkboxes[1]).toBeDisabled();

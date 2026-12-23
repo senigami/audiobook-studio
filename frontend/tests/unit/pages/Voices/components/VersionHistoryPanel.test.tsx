@@ -124,7 +124,7 @@ describe('VersionHistoryPanel', () => {
             expect(screen.getByText('Version history (2)')).toBeInTheDocument();
         });
         fireEvent.click(screen.getByText('Version history (2)'));
-        fireEvent.click(screen.getByRole('button', { name: /promote/i }));
+        fireEvent.click(await screen.findByRole('button', { name: /promote/i }));
 
         const config = requestConfirm.mock.calls[0][0];
         await act(async () => {
@@ -158,7 +158,7 @@ describe('VersionHistoryPanel', () => {
             expect(screen.getByText('Version history (2)')).toBeInTheDocument();
         });
         fireEvent.click(screen.getByText('Version history (2)'));
-        fireEvent.click(screen.getByRole('button', { name: /promote/i }));
+        fireEvent.click(await screen.findByRole('button', { name: /promote/i }));
 
         const config = requestConfirm.mock.calls[0][0];
         await act(async () => {
@@ -201,8 +201,8 @@ describe('VersionHistoryPanel', () => {
             });
             fireEvent.click(screen.getByText('Version history (3)'));
 
-            fireEvent.click(screen.getByLabelText('Compare version v0'));
-            fireEvent.click(screen.getByLabelText('Compare version v1'));
+            fireEvent.click(await screen.findByLabelText('Compare version v0'));
+            fireEvent.click(await screen.findByLabelText('Compare version v1'));
 
             expect(await screen.findByText('Run comparison')).toBeInTheDocument();
             // Default test-passage text comes from versionA (v0, the first selected).
@@ -218,9 +218,9 @@ describe('VersionHistoryPanel', () => {
             });
             fireEvent.click(screen.getByText('Version history (3)'));
 
-            fireEvent.click(screen.getByLabelText('Compare version v0'));
-            fireEvent.click(screen.getByLabelText('Compare version v1'));
-            fireEvent.click(screen.getByLabelText('Compare version v2'));
+            fireEvent.click(await screen.findByLabelText('Compare version v0'));
+            fireEvent.click(await screen.findByLabelText('Compare version v1'));
+            fireEvent.click(await screen.findByLabelText('Compare version v2'));
 
             // v0 was the oldest-selected (first clicked), so it should now be
             // deselected while v1/v2 remain checked and the panel still shows.

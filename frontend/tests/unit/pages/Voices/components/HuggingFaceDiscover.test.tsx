@@ -104,7 +104,7 @@ describe('HuggingFaceDiscover', () => {
 
         // Consent step — Import is disabled until the checkbox is checked.
         // Scoped to the dialog: the list behind the modal still has its own "Import" button.
-        const dialog = screen.getByRole('dialog');
+        const dialog = await screen.findByRole('dialog');
         const importButton = await within(dialog).findByRole('button', { name: 'Import' });
         expect(importButton).toBeDisabled();
         fireEvent.click(screen.getByRole('checkbox'));

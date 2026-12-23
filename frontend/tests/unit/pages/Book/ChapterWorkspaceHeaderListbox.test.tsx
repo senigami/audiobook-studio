@@ -164,7 +164,7 @@ describe('Arrow-key navigation', () => {
 
     fireEvent.keyDown(listbox, { key: 'ArrowDown' });
 
-    const partialOption = within(listbox).getByRole('option', { name: /Partial Chapter/ });
+    const partialOption = await within(listbox).findByRole('option', { name: /Partial Chapter/ });
     await waitFor(() => expect(document.activeElement).toBe(partialOption));
     expect(scrollSpy).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' }));
   });
@@ -178,7 +178,7 @@ describe('Arrow-key navigation', () => {
 
     fireEvent.keyDown(listbox, { key: 'ArrowUp' });
 
-    const lastOption = within(listbox).getByRole('option', { name: /Unrendered Chapter/ });
+    const lastOption = await within(listbox).findByRole('option', { name: /Unrendered Chapter/ });
     await waitFor(() => expect(document.activeElement).toBe(lastOption));
   });
 

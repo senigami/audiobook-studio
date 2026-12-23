@@ -12,36 +12,36 @@ describe('SearchableSelect', () => {
     render(<SearchableSelect options={options} value="" onChange={vi.fn()} placeholder="Select test" />);
     fireEvent.click(screen.getByRole('button', { name: 'Select test' }));
     
-    const input = screen.getByPlaceholderText('Search speakers...');
+    const input = await screen.findByPlaceholderText('Search speakers...');
     fireEvent.change(input, { target: { value: 'Option 1' } });
     
     expect(await screen.findByText('Option 1')).toBeInTheDocument();
     expect(screen.queryByText('Option 2')).not.toBeInTheDocument();
   });
 
-  it('calls onChange when an option is selected', () => {
+  it('calls onChange when an option is selected', async () => {
     const onChange = vi.fn();
     render(<SearchableSelect options={options} value="" onChange={onChange} />);
     fireEvent.click(screen.getByRole('button', { name: /Select an option/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Option 1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Option 1' }));
     
     expect(onChange).toHaveBeenCalledWith('1');
   });
 
-  it('handles "None" option', () => {
+  it('handles "None" option', async () => {
     const onChange = vi.fn();
     render(<SearchableSelect options={options} value="1" onChange={onChange} noneLabel="Clear" />);
     fireEvent.click(screen.getByRole('button', { name: 'Option 1' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear' }));
     
     expect(onChange).toHaveBeenCalledWith('none');
   });
 
-  it('calls onCreateNew when create button clicked', () => {
+  it('calls onCreateNew when create button clicked', async () => {
     const onCreateNew = vi.fn();
     render(<SearchableSelect options={options} value="" onChange={vi.fn()} onCreateNew={onCreateNew} placeholder="Select test" />);
     fireEvent.click(screen.getByRole('button', { name: 'Select test' }));
-    fireEvent.click(screen.getByRole('button', { name: /Create New Speaker/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Create New Speaker/i }));
     
     expect(onCreateNew).toHaveBeenCalled();
   });

@@ -13,7 +13,7 @@ vi.mock('framer-motion', () => ({
 
 describe('ProjectModals', () => {
   describe('AddChapterModal', () => {
-    it('calls onSubmit with title and text', () => {
+    it('calls onSubmit with title and text', async () => {
       const onSubmit = vi.fn();
       render(
         <AddChapterModal 
@@ -25,8 +25,8 @@ describe('ProjectModals', () => {
       );
 
       fireEvent.change(screen.getByPlaceholderText('e.g. Chapter 1'), { target: { value: 'New Chapter' } });
-      fireEvent.change(screen.getByPlaceholderText('Paste your chapter text here...'), { target: { value: 'Some text' } });
-      fireEvent.click(screen.getByText('Add Chapter'));
+      fireEvent.change(await screen.findByPlaceholderText('Paste your chapter text here...'), { target: { value: 'Some text' } });
+      fireEvent.click(await screen.findByText('Add Chapter'));
 
       expect(onSubmit).toHaveBeenCalledWith('New Chapter', 'Some text', null);
     });

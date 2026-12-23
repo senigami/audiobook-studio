@@ -91,7 +91,7 @@ describe('VoicesTabHeader', () => {
     // Facet MultiSelects — array-based state, OR-within-facet (task 005)
     // ---------------------------------------------------------------------------
 
-    it('selecting a class option calls setClassFilter with the option id appended (OR-within-facet)', () => {
+    it('selecting a class option calls setClassFilter with the option id appended (OR-within-facet)', async () => {
         const setClassFilter = vi.fn();
         render(
             <VoicesTabHeader
@@ -106,7 +106,7 @@ describe('VoicesTabHeader', () => {
         // identifies the trigger regardless of the current selection label.
         const trigger = screen.getByTestId('class-facet-filter').querySelector('[role="combobox"]');
         fireEvent.click(trigger as HTMLElement);
-        fireEvent.click(screen.getByRole('option', { name: 'Human' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Human' }));
         expect(setClassFilter).toHaveBeenCalledWith(['synthetic', 'human']);
     });
 
@@ -125,7 +125,7 @@ describe('VoicesTabHeader', () => {
         expect(setClassFilter).toHaveBeenCalledWith([]);
     });
 
-    it('selecting a gender option calls setGenderFilter', () => {
+    it('selecting a gender option calls setGenderFilter', async () => {
         const setGenderFilter = vi.fn();
         render(
             <VoicesTabHeader
@@ -135,11 +135,11 @@ describe('VoicesTabHeader', () => {
             />,
         );
         fireEvent.click(screen.getByRole('combobox', { name: 'GENDER' }));
-        fireEvent.click(screen.getByRole('option', { name: 'Feminine' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Feminine' }));
         expect(setGenderFilter).toHaveBeenCalledWith(['feminine']);
     });
 
-    it('selecting an age option calls setAgeFilter', () => {
+    it('selecting an age option calls setAgeFilter', async () => {
         const setAgeFilter = vi.fn();
         render(
             <VoicesTabHeader
@@ -149,7 +149,7 @@ describe('VoicesTabHeader', () => {
             />,
         );
         fireEvent.click(screen.getByRole('combobox', { name: 'AGE' }));
-        fireEvent.click(screen.getByRole('option', { name: 'Adult' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Adult' }));
         expect(setAgeFilter).toHaveBeenCalledWith(['adult']);
     });
 
@@ -158,7 +158,7 @@ describe('VoicesTabHeader', () => {
     // divider from the three fixed-vocabulary facets (task 005)
     // ---------------------------------------------------------------------------
 
-    it('selecting a tag option calls setTagFilter', () => {
+    it('selecting a tag option calls setTagFilter', async () => {
         const setTagFilter = vi.fn();
         render(
             <VoicesTabHeader
@@ -168,7 +168,7 @@ describe('VoicesTabHeader', () => {
             />,
         );
         fireEvent.click(screen.getByRole('combobox', { name: 'TAGS' }));
-        fireEvent.click(screen.getByRole('option', { name: 'raspy' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'raspy' }));
         expect(setTagFilter).toHaveBeenCalledWith(['raspy']);
     });
 

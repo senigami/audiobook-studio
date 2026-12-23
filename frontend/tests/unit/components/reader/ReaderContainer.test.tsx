@@ -92,38 +92,38 @@ describe('ReaderContainer', () => {
     expect(screen.getByLabelText(/expand/i)).toBeTruthy();
   });
 
-  it('clicking expand moves to the expanded state, exposes a dialog, and moves focus into it', () => {
+  it('clicking expand moves to the expanded state, exposes a dialog, and moves focus into it', async () => {
     render(<ReaderContainer {...baseProps()} />);
     const expandBtn = screen.getByLabelText(/expand/i);
     (expandBtn as HTMLElement).focus();
 
     fireEvent.click(expandBtn);
 
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(dialog.getAttribute('data-display-state')).toBe('expanded');
     expect(dialog.contains(document.activeElement)).toBe(true);
   });
 
-  it('clicking fullscreen (mocked requestFullscreen) reaches the fullscreen state', () => {
+  it('clicking fullscreen (mocked requestFullscreen) reaches the fullscreen state', async () => {
     stubFullscreenApiSupported();
     render(<ReaderContainer {...baseProps()} />);
     fireEvent.click(screen.getByLabelText(/expand/i));
 
-    const fullscreenBtn = screen.getByLabelText(/enter fullscreen/i);
+    const fullscreenBtn = await screen.findByLabelText(/enter fullscreen/i);
     fireEvent.click(fullscreenBtn);
 
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     expect(dialog.requestFullscreen).toHaveBeenCalledTimes(1);
     expect(dialog.getAttribute('data-display-state')).toBe('fullscreen');
   });
 
-  it('a native fullscreenchange clearing fullscreenElement returns to "expanded", not "embedded"', () => {
+  it('a native fullscreenchange clearing fullscreenElement returns to "expanded", not "embedded"', async () => {
     stubFullscreenApiSupported();
     render(<ReaderContainer {...baseProps()} />);
     fireEvent.click(screen.getByLabelText(/expand/i));
-    fireEvent.click(screen.getByLabelText(/enter fullscreen/i));
-    expect(screen.getByRole('dialog').getAttribute('data-display-state')).toBe('fullscreen');
+    fireEvent.click(await screen.findByLabelText(/enter fullscreen/i));
+    expect((await screen.findByRole('dialog')).getAttribute('data-display-state')).toBe('fullscreen');
 
     // Simulate the browser's own native Escape exiting OS fullscreen: it
     // clears fullscreenElement and fires fullscreenchange without ever
@@ -138,13 +138,13 @@ describe('ReaderContainer', () => {
     expect(dialog.getAttribute('data-display-state')).toBe('expanded');
   });
 
-  it('pressing Escape while expanded (not fullscreen) returns to embedded and restores focus to the trigger', () => {
+  it('pressing Escape while expanded (not fullscreen) returns to embedded and restores focus to the trigger', async () => {
     render(<ReaderContainer {...baseProps()} />);
     const expandBtn = screen.getByLabelText(/expand/i);
     (expandBtn as HTMLElement).focus();
     fireEvent.click(expandBtn);
 
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     fireEvent.keyDown(dialog, { key: 'Escape' });
 
     expect(screen.queryByRole('dialog')).toBeNull();

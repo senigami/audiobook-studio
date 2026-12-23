@@ -33,21 +33,21 @@ const baseProps = {
 };
 
 describe('ScriptView render group numbering', () => {
-  it('without groupNumberForSpan: numbers every span when showNumbers is toggled', () => {
+  it('without groupNumberForSpan: numbers every span when showNumbers is toggled', async () => {
     render(<ScriptView {...baseProps} />);
 
     // Toggle the numbers button (aria-pressed)
     const numbersToggle = screen.getByRole('button', { pressed: false, name: /numbers/i });
     fireEvent.click(numbersToggle);
 
-    const numbers = screen.getAllByTestId('span-number');
+    const numbers = await screen.findAllByTestId('span-number');
     expect(numbers).toHaveLength(3);
     expect(numbers[0].textContent).toBe('1');
     expect(numbers[1].textContent).toBe('2');
     expect(numbers[2].textContent).toBe('3');
   });
 
-  it('with groupNumberForSpan: shows number only on first span of each group, using group number', () => {
+  it('with groupNumberForSpan: shows number only on first span of each group, using group number', async () => {
     // spanA → group 1, spanB → no label, spanC → group 2
     const firstSpanGroupNumber = new Map<string, number>([
       ['spanA', 1],
@@ -59,7 +59,7 @@ describe('ScriptView render group numbering', () => {
     const numbersToggle = screen.getByRole('button', { pressed: false, name: /numbers/i });
     fireEvent.click(numbersToggle);
 
-    const numbers = screen.getAllByTestId('span-number');
+    const numbers = await screen.findAllByTestId('span-number');
     expect(numbers).toHaveLength(2);
     expect(numbers[0].textContent).toBe('1');
     expect(numbers[1].textContent).toBe('2');
@@ -69,7 +69,7 @@ describe('ScriptView render group numbering', () => {
     expect(spanB.querySelector('[data-testid="span-number"]')).toBeNull();
   });
 
-  it('with empty groupNumberForSpan map: falls back to per-span numbering', () => {
+  it('with empty groupNumberForSpan map: falls back to per-span numbering', async () => {
     const emptyMap = new Map<string, number>();
 
     render(<ScriptView {...baseProps} groupNumberForSpan={emptyMap} />);
@@ -77,7 +77,7 @@ describe('ScriptView render group numbering', () => {
     const numbersToggle = screen.getByRole('button', { pressed: false, name: /numbers/i });
     fireEvent.click(numbersToggle);
 
-    const numbers = screen.getAllByTestId('span-number');
+    const numbers = await screen.findAllByTestId('span-number');
     expect(numbers).toHaveLength(3);
   });
 });

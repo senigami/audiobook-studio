@@ -387,7 +387,7 @@ describe('Voices Tab Components', () => {
 
             // Trigger export via VoiceCatalogCard ActionMenu (replaced NarratorCard in R5-T3)
             fireEvent.click(screen.getByLabelText(/^More actions/));
-            fireEvent.click(screen.getByText('Export Voice Bundle'));
+            fireEvent.click(await screen.findByText('Export Voice Bundle'));
 
             // Modal should appear
             expect(await screen.findByText('Export Voice Bundle')).toBeInTheDocument();

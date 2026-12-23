@@ -107,7 +107,7 @@ describe('Revise', () => {
     renderRevise();
     await screen.findByText(FIRST);
     fireEvent.click(line('s1'));
-    const editor = screen.getByTestId('line-editor-s1');
+    const editor = await screen.findByTestId('line-editor-s1');
     expect(within(editor).getByRole('textbox', { name: 'Edit line text' })).toHaveValue(FIRST);
     expect(within(editor).getByRole('button', { name: 'Done' })).toBeInTheDocument();
     expect(within(editor).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
@@ -120,8 +120,8 @@ describe('Revise', () => {
     renderRevise();
     await screen.findByText(FIRST);
     fireEvent.click(line('s1'));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: 'The fixed line.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Edit line text' }), { target: { value: 'The fixed line.' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
 
     await screen.findByText('The fixed line.');
     expect(mockUpdateSegment).toHaveBeenCalledTimes(1);
@@ -138,13 +138,13 @@ describe('Revise', () => {
     renderRevise();
     await screen.findByText(FIRST);
     fireEvent.click(line('s1'));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: 'Changed.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Edit line text' }), { target: { value: 'Changed.' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(screen.queryByTestId('line-editor-s1')).toBeNull();
     expect(line('s1')).toHaveTextContent(FIRST);
 
     fireEvent.click(line('s2'));
-    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Edit line text' }), { key: 'Escape' });
+    fireEvent.keyDown(await screen.findByRole('textbox', { name: 'Edit line text' }), { key: 'Escape' });
     expect(screen.queryByTestId('line-editor-s2')).toBeNull();
     expect(mockUpdateSegment).not.toHaveBeenCalled();
     expect(mockGenerateSegments).not.toHaveBeenCalled();
@@ -162,8 +162,8 @@ describe('Revise', () => {
     ]));
 
     fireEvent.click(line('s2'));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: LONG_WITH_BREAK } });
-    expect(screen.getByText(/Done splits it in two/)).toBeInTheDocument();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Edit line text' }), { target: { value: LONG_WITH_BREAK } });
+    expect(await screen.findByText(/Done splits it in two/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     await waitFor(() => expect(screen.getByTestId('line-s2b')).toBeInTheDocument());
@@ -178,8 +178,8 @@ describe('Revise', () => {
     renderRevise();
     await screen.findByText(FIRST);
     fireEvent.click(line('s1'));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: LONG_NO_BREAK } });
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Edit line text' }), { target: { value: LONG_NO_BREAK } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
 
     await waitFor(() => expect(screen.queryByTestId('line-editor-s1')).toBeNull());
     expect(mockSplitSegment).not.toHaveBeenCalled();
@@ -192,8 +192,8 @@ describe('Revise', () => {
     renderRevise();
     await screen.findByText(FIRST);
     fireEvent.click(line('s1'));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: 'Changed words' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Edit line text' }), { target: { value: 'Changed words' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Save failed');
     expect(screen.getByRole('textbox', { name: 'Edit line text' })).toHaveValue('Changed words');
     expect(mockGenerateSegments).not.toHaveBeenCalled();
@@ -204,8 +204,8 @@ describe('Revise', () => {
     renderRevise();
     await screen.findByText(FIRST);
     fireEvent.click(line('s1'));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: LONG_WITH_BREAK } });
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Edit line text' }), { target: { value: LONG_WITH_BREAK } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Save failed');
     expect(screen.getByRole('button', { name: 'Done' })).not.toBeDisabled();
   });
@@ -216,8 +216,8 @@ describe('Revise', () => {
     renderRevise();
     await screen.findByText(FIRST);
     fireEvent.click(line('s1'));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: LONG_WITH_BREAK } });
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Edit line text' }), { target: { value: LONG_WITH_BREAK } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
     await screen.findByRole('alert');
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(mockGenerateSegments).toHaveBeenCalledTimes(2));
@@ -292,7 +292,7 @@ describe('Revise', () => {
     fireEvent.keyDown(line('s1'), { key: 'ArrowDown' });
     expect(document.activeElement).toBe(line('s2'));
     fireEvent.keyDown(line('s2'), { key: 'Enter' });
-    expect(screen.getByTestId('line-editor-s2')).toBeInTheDocument();
+    expect(await screen.findByTestId('line-editor-s2')).toBeInTheDocument();
   });
 
   it('edits the words only and keeps the line’s trailing paragraph break on save', async () => {
@@ -300,10 +300,10 @@ describe('Revise', () => {
     renderRevise();
     await screen.findByText(/Ends a paragraph\./);
     fireEvent.click(line('s1'));
-    const field = screen.getByRole('textbox', { name: 'Edit line text' });
+    const field = await screen.findByRole('textbox', { name: 'Edit line text' });
     expect(field).toHaveValue('Ends a paragraph.');
     fireEvent.change(field, { target: { value: 'Ends the paragraph.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
     await waitFor(() => expect(mockUpdateSegment).toHaveBeenCalledWith('s1', { text_content: 'Ends the paragraph.\r\n\r\n', audio_status: 'unprocessed' }));
   });
 
@@ -311,7 +311,7 @@ describe('Revise', () => {
     renderRevise();
     await screen.findByText(FIRST);
     fireEvent.click(line('s1'));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: 'Different.' } });
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Edit line text' }), { target: { value: 'Different.' } });
     expect(mockSetDirty).toHaveBeenLastCalledWith(true, 'Unsaved line edit');
   });
 });

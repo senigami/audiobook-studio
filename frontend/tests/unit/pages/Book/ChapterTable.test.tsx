@@ -122,7 +122,7 @@ describe('ChapterTable', () => {
     expect(onSelectChapter).toHaveBeenCalledWith('chapter-b');
 
     fireEvent.click(screen.getByText('Beta'));
-    const input = screen.getByDisplayValue('Beta');
+    const input = await screen.findByDisplayValue('Beta');
     fireEvent.change(input, { target: { value: 'Beta Updated' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onRenameChapter).toHaveBeenCalledWith('chapter-b', 'Beta Updated');
