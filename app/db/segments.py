@@ -157,10 +157,16 @@ def get_chapter_segments(chapter_id: str) -> List[Dict[str, Any]]:
     chapter_dir = config.get_chapter_dir(project_id, chapter_id) if project_id else None
     seg_dir = config.secure_join_flat(chapter_dir, "segments") if chapter_dir else None
 
+    # The self-heal below runs only when the folder could be listed. A
+    # missing or unreadable folder (an unmounted drive, another base folder)
+    # says nothing about which files exist, and treating it as "every file
+    # is gone" reset every finished line on a plain read (#526).
     existing_segment_files: set[str] = set()
+    segment_listing_ok = False
     if seg_dir and seg_dir.exists():
         try:
             existing_segment_files = {entry.name for entry in os.scandir(seg_dir) if entry.is_file()}
+            segment_listing_ok = True
         except OSError:
             existing_segment_files = set()
 
@@ -174,7 +180,7 @@ def get_chapter_segments(chapter_id: str) -> List[Dict[str, Any]]:
         if not s.get('speaker_profile_name') and s.get('character_speaker_profile_name'):
             s['speaker_profile_name'] = s['character_speaker_profile_name']
 
-        if s['audio_status'] == 'done':
+        if s['audio_status'] == 'done' and segment_listing_ok:
             path = s['audio_file_path']
             file_exists = path in existing_segment_files if (path and seg_dir) else False
 
