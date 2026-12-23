@@ -188,7 +188,7 @@ export const QueueItem: React.FC<QueueItemProps> = ({
     const [visualProgress, setVisualProgress] = React.useState(progress);
     const [isVisuallyPending, setIsVisuallyPending] = React.useState(status === 'done' && progress < 1.0);
     const hasReachedOneRef = React.useRef(false);
-    const timeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+    const timeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
     const [prevStatus, setPrevStatus] = React.useState<string | null>(status);
     const [currentStatus, setCurrentStatus] = React.useState(status);
 

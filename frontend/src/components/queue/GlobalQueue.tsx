@@ -138,7 +138,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
     }, []);
 
     const prevQueueRef = React.useRef<ProcessingQueueItem[]>([]);
-    const timeoutsRef = React.useRef<Record<string, NodeJS.Timeout>>({});
+    const timeoutsRef = React.useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
     React.useEffect(() => {
         return () => {

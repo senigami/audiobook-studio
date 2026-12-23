@@ -1146,7 +1146,7 @@ export const StudioPane: React.FC<{
   const [renderProgress, setRenderProgress] = useState(0.45);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setTimeout>;
     if (isRenderingRemaining) {
       interval = setInterval(() => {
         setRenderProgress(p => {
