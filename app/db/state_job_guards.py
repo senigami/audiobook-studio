@@ -38,16 +38,22 @@ def should_drop_terminal_update(current_status: Optional[str], updates: Dict[str
     """Return True when the update should be silently dropped.
 
     Updates to jobs already in a terminal state are dropped unless:
-    - ``force_broadcast`` is True, or
-    - the incoming status is a reset to an active state (queued/preparing).
+    - the incoming status is a reset to an active state (queued/preparing), or
+    - ``force_broadcast`` is True and the update carries no status or a
+      terminal one.
+
+    ``force_broadcast`` never lifts a terminal job back to running: in-dispatch
+    telemetry is forced, and a late frame of it (a log listener still
+    registered after the stitch step wrote ``done``) would otherwise put a
+    finished chapter back in progress until a restart.
     """
-    if force_broadcast:
-        return False
     if current_status not in TERMINAL_STATUSES:
         return False
     incoming_status = updates.get("status")
     if incoming_status in ACTIVE_STATUSES:
         return False
+    if force_broadcast:
+        return incoming_status is not None and incoming_status not in TERMINAL_STATUSES
     return True
 
 

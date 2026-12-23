@@ -12,6 +12,20 @@ holding ``self._lock``) is preserved verbatim.
 
 from __future__ import annotations
 
+_TERMINAL = frozenset({"done", "failed", "cancelled"})
+# "completed" is the status ChapterSynthesisTask sends straight to the service.
+# It ends a frame stream, but may not follow another terminal frame (a late
+# completed after a cancel must not publish).
+_ENDS_STREAM = _TERMINAL | {"completed"}
+_MAY_FOLLOW_TERMINAL = _TERMINAL | {"queued", "preparing"}
+
+
+def _revives_terminal(previous: dict[str, object] | None, payload: dict[str, object]) -> bool:
+    """Only a reset leaves a terminal state; ``force`` does not change that."""
+    if previous is None or previous.get("status") not in _ENDS_STREAM:
+        return False
+    return payload.get("status") not in _MAY_FOLLOW_TERMINAL
+
 
 class EmitGateMixin:
     """Atomic emit-gate: decide whether to emit AND reserve throttle state."""
@@ -59,6 +73,9 @@ class EmitGateMixin:
             previous = self._last_payload_by_job.get(job_id)
             last_emit_tick = self._last_emit_tick_by_job.get(job_id)
 
+            if _revives_terminal(previous, payload):
+                return False, previous
+
             if force:
                 # Reserve both tick and payload atomically.
                 self._last_emit_tick_by_job[job_id] = float(self.monotonic_clock())
@@ -104,9 +121,7 @@ class EmitGateMixin:
             allow_progress_regression=allow_progress_regression,
         )
 
-        prev_status = previous.get("status")
-        curr_status = payload.get("status")
-        if prev_status in {"done", "failed", "cancelled"} and curr_status not in {"done", "failed", "cancelled", "queued", "preparing"}:
+        if _revives_terminal(previous, payload):
             return False
 
         if payload.get("status") != previous.get("status"):

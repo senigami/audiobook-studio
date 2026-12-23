@@ -132,10 +132,17 @@ def test_force_broadcast_overrides_protection():
     state = load_state()
     assert state["jobs"]["test_force"]["status"] == "done"
 
-    # Force broadcast allows it
+    # Force never lifts a terminal job back to running (#249)...
     update_job("test_force", status="running", progress=0.5, force_broadcast=True)
     state = load_state()
-    assert state["jobs"]["test_force"]["status"] == "running"
+    assert state["jobs"]["test_force"]["status"] == "done"
+    assert state["jobs"]["test_force"]["progress"] == 1.0
+
+    # ...but it still applies terminal-to-terminal and status-less updates.
+    update_job("test_force", status="cancelled", force_broadcast=True)
+    update_job("test_force", progress=0.5, force_broadcast=True)
+    state = load_state()
+    assert state["jobs"]["test_force"]["status"] == "cancelled"
     assert state["jobs"]["test_force"]["progress"] == 0.5
 
 def test_requeue_clean_slate():
