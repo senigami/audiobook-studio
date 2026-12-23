@@ -282,6 +282,47 @@ describe('useStudioChapter', () => {
       expect(result.current.chapterRenderPreparingSegmentIds.has('S')).toBe(true);
       expect(result.current.chapterRenderRenderingSegmentIds.has('S')).toBe(false);
     });
+
+    // A finished job stored before the backend cleanup can still carry a
+    // `preparing` entry. It must not keep a rendered line pulsing.
+    it('pulses nothing for a finished job that still carries a preparing map entry', () => {
+      const finishedJob = makeJob({
+        status: 'done',
+        progress: 1,
+        active_segments_map: { S: { phase: 'preparing', progress: 0, eta_seconds: null } },
+      });
+
+      const { result } = renderHook(() =>
+        useStudioChapter({
+          chapterId: 'chapter-1',
+          projectId: 'project-1',
+          speakerProfiles: [],
+          speakers: [],
+          job: finishedJob,
+        }),
+      );
+
+      expect(result.current.chapterRenderPreparingSegmentIds.size).toBe(0);
+    });
+
+    it('still pulses a preparing map entry while the render is live', () => {
+      const liveJob = makeJob({
+        status: 'running',
+        active_segments_map: { S: { phase: 'preparing', progress: 0, eta_seconds: null } },
+      });
+
+      const { result } = renderHook(() =>
+        useStudioChapter({
+          chapterId: 'chapter-1',
+          projectId: 'project-1',
+          speakerProfiles: [],
+          speakers: [],
+          job: liveJob,
+        }),
+      );
+
+      expect(result.current.chapterRenderPreparingSegmentIds.has('S')).toBe(true);
+    });
   });
 
   describe('chapterRenderActiveSegmentsMap (W-PAR 006)', () => {

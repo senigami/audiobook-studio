@@ -1,51 +1,60 @@
-import { act, render } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ProcessingQueueItem } from '@/types';
+import { AppShell } from '@/app/layout/AppShell';
+import { closeQueuePopover } from '@/app/layout/queuePopoverStore';
+import { resetRecentBooksCacheForTests } from '@/app/layout/recentBooks';
 import { setPendingQueueRemovals } from '@/store/queueRemovals';
 
-const navRailProps = vi.fn();
-const mobileNavProps = vi.fn();
-
-vi.mock('@/app/layout/NavRail', () => ({
-  NavRail: (props: { queueCount?: number; queue?: ProcessingQueueItem[] }) => {
-    navRailProps(props);
-    return null;
-  },
-}));
-vi.mock('@/app/layout/MobileNavDrawer', () => ({
-  MobileNavDrawer: (props: { queueCount?: number }) => {
-    mobileNavProps(props);
-    return null;
-  },
-}));
-vi.mock('@/app/layout/TopBar', () => ({ TopBar: () => null }));
-vi.mock('@/app/layout/PlayerBar', () => ({ PlayerBar: () => null }));
-
-import { AppShell } from '@/app/layout/AppShell';
-
 const queue = [
-  { id: 'job1', status: 'running', chapter_title: 'Chapter 1' },
+  { id: 'job1', status: 'running', chapter_title: 'Chapter 1', progress: 0.2 },
   { id: 'job2', status: 'queued', chapter_title: 'Chapter 2' },
 ] as ProcessingQueueItem[];
 
-// #564: a render removed on the Queue page left that page at once but stayed
-// in the sidebar Queue count and popover until the cancel was sent.
+// A render removed on the Queue page left that page at once but stayed in the
+// sidebar Queue count and popover until the cancel was sent.
 describe('AppShell queue while a row is being removed', () => {
-  afterEach(() => {
-    setPendingQueueRemovals(new Set());
-    navRailProps.mockClear();
-    mobileNavProps.mockClear();
+  beforeEach(() => {
+    localStorage.clear();
+    resetRecentBooksCacheForTests();
+    closeQueuePopover();
   });
 
-  it('drops the row from the sidebar queue, its count and the phone menu count', () => {
-    render(<AppShell queue={queue} queueCount={2}><div /></AppShell>);
-    expect(navRailProps.mock.lastCall?.[0].queueCount).toBe(2);
+  afterEach(() => {
+    act(() => setPendingQueueRemovals(new Set()));
+    closeQueuePopover();
+    localStorage.clear();
+  });
+
+  it('drops the row from the sidebar Queue count and its popover', async () => {
+    render(
+      <MemoryRouter initialEntries={['/library']}>
+        <AppShell queue={queue} queueCount={2}><div /></AppShell>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Queue, 2 active' }));
+    const popover = await screen.findByRole('dialog', { name: 'Queue' });
+    expect(within(popover).getByText('Chapter 1')).toBeTruthy();
 
     act(() => setPendingQueueRemovals(new Set(['job1'])));
 
-    const props = navRailProps.mock.lastCall?.[0];
-    expect(props.queue.map((item: ProcessingQueueItem) => item.id)).toEqual(['job2']);
-    expect(props.queueCount).toBe(1);
-    expect(mobileNavProps.mock.lastCall?.[0].queueCount).toBe(1);
+    expect(screen.getByRole('button', { name: 'Queue, 1 active' })).toBeTruthy();
+    expect(within(popover).queryByText('Chapter 1')).toBeNull();
+    expect(within(popover).getByText('Chapter 2')).toBeTruthy();
+  });
+
+  it('shows the row again when the removal is undone', () => {
+    render(
+      <MemoryRouter initialEntries={['/library']}>
+        <AppShell queue={queue} queueCount={2}><div /></AppShell>
+      </MemoryRouter>,
+    );
+    act(() => setPendingQueueRemovals(new Set(['job1'])));
+    expect(screen.getByRole('button', { name: 'Queue, 1 active' })).toBeTruthy();
+
+    act(() => setPendingQueueRemovals(new Set()));
+
+    expect(screen.getByRole('button', { name: 'Queue, 2 active' })).toBeTruthy();
   });
 });
