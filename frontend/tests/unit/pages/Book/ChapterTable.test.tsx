@@ -557,6 +557,9 @@ describe('ChapterTable', () => {
     expect(onDeleteChapter).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Delete Chapter?')).toBeInTheDocument();
+    // The delete waits out an Undo window, so the copy must not say it is final (#521).
+    expect(within(dialog).getByText(/You can undo for a few seconds\./)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/cannot be undone/i)).not.toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(onDeleteChapter).not.toHaveBeenCalled();

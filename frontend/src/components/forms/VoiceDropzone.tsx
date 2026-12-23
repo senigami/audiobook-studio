@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { Upload, X, FileAudio, CheckCircle2, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -10,6 +10,11 @@ interface SelectedFile {
     duration?: string;
 }
 
+// The backend reads WAV samples only; anything else would be stored and then
+// silently ignored (#520), so the dropzone takes WAV alone.
+const SAMPLE_ACCEPT = '.wav,audio/wav,audio/x-wav';
+const isWavFile = (file: File) => file.name.toLowerCase().endsWith('.wav');
+
 interface VoiceDropzoneProps {
     files?: File[];
     onFilesChange: (files: File[]) => void;
@@ -18,13 +23,27 @@ interface VoiceDropzoneProps {
 export const VoiceDropzone: React.FC<VoiceDropzoneProps> = ({ files = [], onFilesChange }) => {
     const [selectedFiles, setSelectedFiles] = useState<SelectedFile[]>([]);
     const [isDragging, setIsDragging] = useState(false);
+    const [skippedMessage, setSkippedMessage] = useState<string | null>(null);
+    // The list as last committed. The parent is told outside a state updater:
+    // React may run an updater more than once, which could replay an old list.
+    const selectedRef = useRef<SelectedFile[]>([]);
+    const commitSelected = useCallback((updated: SelectedFile[]) => {
+        selectedRef.current = updated;
+        setSelectedFiles(updated);
+        onFilesChange(updated.map(sf => sf.file));
+    }, [onFilesChange]);
 
-    // Sync with parent state (especially for clearing)
+    // Clear the list when the parent clears its files. Only a change from some
+    // files to none counts: a parent that never passes files (the default is a
+    // fresh empty array each render) must not wipe each pick as it lands.
+    const parentFileCount = useRef(files.length);
     useEffect(() => {
-        if (files.length === 0 && selectedFiles.length > 0) {
+        if (parentFileCount.current > 0 && files.length === 0) {
+            selectedRef.current = [];
             setSelectedFiles([]);
         }
-    }, [files, selectedFiles.length]);
+        parentFileCount.current = files.length;
+    }, [files.length]);
 
     const formatDuration = (seconds: number) => {
         const mins = Math.floor(seconds / 60);
@@ -56,11 +75,6 @@ export const VoiceDropzone: React.FC<VoiceDropzoneProps> = ({ files = [], onFile
         }
 
         if (file.size > 10 * 1024 * 1024) warnings.push('Large file size');
-        
-        const isWav = file.name.toLowerCase().endsWith('.wav');
-        if (!isWav) {
-            warnings.push('Will be converted to WAV');
-        }
 
         return {
             file,
@@ -74,32 +88,20 @@ export const VoiceDropzone: React.FC<VoiceDropzoneProps> = ({ files = [], onFile
     const handleFiles = useCallback(async (files: FileList | null) => {
         if (!files) return;
         
-        const validExtensions = ['.wav', '.mp3', '.m4a', '.ogg', '.flac', '.aac'];
         const allFiles = Array.from(files);
-        const audioFiles = allFiles.filter(f => 
-            validExtensions.some(ext => f.name.toLowerCase().endsWith(ext))
-        );
-        
-        if (audioFiles.length < allFiles.length) {
-            const rejected = allFiles.length - audioFiles.length;
-            alert(`${rejected} ${rejected === 1 ? 'file was' : 'files were'} ignored. Supported formats: .wav, .mp3, .m4a, .flac`);
-        }
+        const audioFiles = allFiles.filter(isWavFile);
+        const skipped = allFiles.filter(f => !isWavFile(f));
+        setSkippedMessage(skipped.length > 0
+            ? `Only WAV files work as voice samples. Skipped: ${skipped.map(f => f.name).join(', ')}`
+            : null);
 
         const newFiles = await Promise.all(audioFiles.map(validateFile));
-        
-        setSelectedFiles(prev => {
-            const updated = [...prev, ...newFiles];
-            onFilesChange(updated.map(sf => sf.file));
-            return updated;
-        });
-    }, [onFilesChange]);
+        if (newFiles.length === 0) return;
+        commitSelected([...selectedRef.current, ...newFiles]);
+    }, [commitSelected]);
 
     const removeFile = (id: string) => {
-        setSelectedFiles(prev => {
-            const updated = prev.filter(f => f.id !== id);
-            onFilesChange(updated.map(sf => sf.file));
-            return updated;
-        });
+        commitSelected(selectedRef.current.filter(f => f.id !== id));
     };
 
     const onDrop = (e: React.DragEvent) => {
@@ -127,7 +129,7 @@ export const VoiceDropzone: React.FC<VoiceDropzoneProps> = ({ files = [], onFile
                     id="voice-upload-input"
                     type="file"
                     multiple
-                    accept=".wav,.mp3,.m4a,.ogg,.flac,.aac"
+                    accept={SAMPLE_ACCEPT}
                     onChange={(e) => handleFiles(e.target.files)}
                     style={{ display: 'none' }}
                 />
@@ -136,7 +138,7 @@ export const VoiceDropzone: React.FC<VoiceDropzoneProps> = ({ files = [], onFile
                 </div>
                 <div>
                     <p style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Drop audio samples here, or <span style={{ color: 'var(--action-primary)' }}>Browse</span></p>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '4px' }}>Supports .wav, .mp3, .m4a, .flac (auto-converts to WAV)</p>
+                    <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '4px' }}>WAV files only</p>
                 </div>
 
                 <AnimatePresence>
@@ -180,6 +182,12 @@ export const VoiceDropzone: React.FC<VoiceDropzoneProps> = ({ files = [], onFile
                     )}
                 </AnimatePresence>
             </div>
+
+            {skippedMessage && (
+                <p role="alert" style={{ marginTop: '8px', fontSize: '0.8rem', color: 'var(--warning-text)' }}>
+                    {skippedMessage}
+                </p>
+            )}
 
             <AnimatePresence>
                 {selectedFiles.length > 0 && (

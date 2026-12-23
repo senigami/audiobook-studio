@@ -1,8 +1,7 @@
 """Effective per-engine concurrency cap resolution (W-PAR task 007).
 
 Surfaces the parallel-cap toggle as a real Studio setting rather than a
-manifest-only field. Follows the same settings-then-env fallback pattern as
-``app.orchestration.scheduler.policies.get_priority_mode``.
+manifest-only field, with an environment fallback for operators.
 
 Parallel rendering is the shipped default (2026-07-05): sequential
 single-stream behavior is just the cap=1 case of the same code path, not a
@@ -27,8 +26,7 @@ Settings
 Environment fallback
 ---------------------
 ``TTS_PARALLEL_CAP`` and ``TTS_ENGINE_CAPS`` (JSON dict) are read when the
-corresponding setting is absent from the settings store — the same
-settings-then-env precedence used by ``TTS_API_PRIORITY`` / ``api_priority_mode``.
+corresponding setting is absent from the settings store.
 A stored ``tts_engine_caps`` map wins even when it is empty (#387 F5): clearing
 every override in Settings means "no overrides", not "fall back to the env". The
 settings store always materializes the map, so ``TTS_ENGINE_CAPS`` only applies

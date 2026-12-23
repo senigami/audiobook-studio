@@ -1,7 +1,7 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.34.0
+spec_version: 1.35.0
 status: active
 updated: 2026-12-23
 created: 2026-06-10
@@ -31,6 +31,7 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
 
 ## Changelog
 
+| 1.35.0  | 2026-12-23 | **§6: the `TTS_API_PRIORITY` env fallback is gone (#519).** The settings store always seeds `api_priority_mode`, so the env var could only apply when the store failed to load. `get_priority_mode` now reads the setting alone; an unreadable store or unknown value means `studio_first`. Tests: `tests/orchestration/test_priority_mode.py` (revert-checked). |
 | 1.34.0  | 2026-12-23 | **Chapter renders read their lines at start; cancel stops lines in flight; queue rows never lack a job; recovery terminals write their rows (#522, #525, #524, #509, #515, #556).** (1) #522 (§3.10): `ChapterSynthesisTask` takes a `script_loader` and rebuilds its groups from the live rows when `run()` starts, so an edit made while the chapter was queued is what renders. Each child's result is written back through `write_back_segment_audio_guarded` synchronously in the bridge call; a stale line makes the child `stale`, which is not retried, and the parent fails with "The chapter changed while it was rendering. Render it again to include the changes." The stitch (`check_stitch_matches_live_rows`, also on the recovery stitch) refuses unless every spoken row is `done` with exactly the file being stitched, and marks only unspoken rows done. The mixed `render_one_group` takes `persist_done=False` on this path so it does not mark rows done itself. (2) #525: `ChapterSynthesisTask.on_cancel` cancels every started, unfinished child through the voice bridge; `cancel()` keeps a fan-out parent's slot until `_dispatch_admitted` returns; a completed child whose stop event is set returns `cancelled`; the SEGMENT_SAVED and engine-sample paths and the registry cancel check read the synthetic task's own cancelled flag (`_task_cancelled`). (3) #524: `POST /api/processing_queue` writes a silent placeholder job (`put_job(..., announce=False)`) under the queue id before inserting the row, so the queue GET's orphan sweep never cancels a chapter that is still being queued; the full job later replaces it and is announced as new. (4) #509 (§5.2): `update_queue_item("cancelled")` moves a chapter in `processing` to `unprocessed`; with the row gone, `force_chapter_id` is used for `failed` and `cancelled`. `DELETE /api/processing_queue` cancels active jobs through the orchestrator before clearing rows. (5) #515: the job records `force_rerender`; a cancelled forced re-render's stop count counts only lines with `audio_generated_at >= started_at`. The flag is read from `state.json` (newest 50 finished jobs kept) before `get_queue` takes `_db_lock`, since `update_job` takes the two locks in the other order; older rows fall back to counting every done line. No queue column was added (ask-first). (6) #556 (§5.3): every recovery terminal (reused, submission failed, could not reconstruct, interrupted assembly) goes through `_settle_recovered_terminal`, which writes the queue row and publishes through `_publish`, so the job row, the row and the latched frame agree. A task that cannot be reconstructed now ends `failed` instead of staying re-queued. Tests: `tests/orchestration/test_chapter_render_reads_fresh_rows.py`, `test_chapter_cancel_stops_lines_in_flight.py`, `test_cancel_no_segment_resurrection.py`, `test_recovery_terminal_rows.py`, `tests/api/test_queue_get_during_enqueue.py`, `tests/api/test_cancel_all_resets_chapters.py`, `tests/db/test_queue_cancel_stop_point.py` (each revert-checked). |
 | 1.33.0  | 2026-12-23 | **Chapter renders send each group's own voice settings; finished jobs keep no in-flight segment entries; a removed row leaves every queue view at once (#561, #562, #564).** (1) #561 (§3.10): `make_dispatch_segment_bridge_call` resolves the group's own voice profile (`group["profile_name"]`, the chapter default only as a fallback) and its synthesis settings through `profile_synthesis_settings` (`segment_voice_settings.py`: `get_speaker_settings` then the manifest-driven `extract_engine_settings`, the same reading the mixed handler's single-segment generate uses). `_SyntheticSegmentTask.to_bridge_request` sends those settings (the stock voice id `voice_asset_id`, `model`, `speed`) and the group's profile as `voice_profile_id`; the request's core fields still win. Before this a batch sent only the chapter default profile and no voice settings, so a stock-voice engine refused the request ("Choose an ElevenLabs voice for this voice profile in Voice Lab.") while the same line generated fine on its own. A side effect to know: a chapter render now also honors the group profile's `speed`, as a single generate already did. (2) #562: `update_job` applies `apply_terminal_segment_map_cleanup` (`state_job_guards.py`): when a job ends, or when a write lands on a job that has ended, its `active_segments_map` keeps only `failed` entries. A single-segment generate used to finish `done` with `{seg: preparing, SEGMENT_PENDING}` stored, which the editor read as a line still preparing. (3) #564 (§10.3): rows the user removed on the Queue page and that are still in the undo window live in a shared set (`queueRemovals.ts`, mirrored by `useGlobalQueue`); `AppShell` drops them from the sidebar Queue count, the popover and the phone menu count, so every view agrees the moment the user removes a row. A failed remove puts the row back everywhere. The cancel itself still goes out when the 10 s undo window ends. The `cancel(...): task not found in active or waiting registry` warning in the owner's log is the second of two cancels in one removal: `cancelChapterGeneration` cancels the task, then `DELETE /api/processing_queue/{id}` calls `cancel` again and finds nothing; it is benign. |
 | 1.32.0  | 2026-12-23 | **§10 presentation surfaces follow the M1 app shell (#534).** The queue drawer is gone. The glance surface is the sidebar Queue popover (current job and its reported progress, Pause or Resume, Finished today, Show all); the depth surface is the Queue page at `/queue`, which the Activity page folded into (`/activity` redirects). `/queue` is a real page now, not a drawer bounce. One name, "Queue", on every surface. Job data and row authority are unchanged. |
@@ -731,8 +732,9 @@ Reconciliation steps:
 
 ## 6. Priority and Fairness Modes
 
-Controlled by `TTS_API_PRIORITY` env var or the `api_priority_mode` setting
-(settings key takes precedence over env).
+Controlled by the `api_priority_mode` setting alone. An unreadable settings
+store or an unknown value means `studio_first`. There is no environment
+fallback (the `TTS_API_PRIORITY` env var was removed in #519).
 
 | Mode | Constant | Behavior |
 |---|---|---|
@@ -870,9 +872,7 @@ concern for a running install:
 | `tts_engine_caps` | dict[str, int] | `{}` | Per-`engine_id` cap overrides; takes precedence over `tts_parallel_cap` for that engine. |
 
 Both settings fall back to the environment (`TTS_PARALLEL_CAP`,
-`TTS_ENGINE_CAPS` as a JSON dict) when absent from the settings store — the
-same settings-then-env precedence `policies.get_priority_mode` uses for
-`api_priority_mode` / `TTS_API_PRIORITY`. The store does not seed
+`TTS_ENGINE_CAPS` as a JSON dict) when absent from the settings store. The store does not seed
 `tts_parallel_cap`, so the env var is a real fallback on any install that has
 not saved a cap. A stored `tts_engine_caps` map wins even when it is empty
 (#387 F5): clearing every override means no overrides. The store always

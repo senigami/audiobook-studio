@@ -116,3 +116,58 @@ def test_empty_remote_still_cached():
         load_engine_registry()
 
     assert call_count == 1, f"Expected empty remote to be cached; got {call_count} fetches"
+
+
+def test_a_fetch_started_before_a_clear_does_not_refill_the_cache():
+    """#508: a stale in-flight fetch must not land after the save cleared the cache."""
+    stale = {"stale": MagicMock()}
+    fresh = {"fresh": MagicMock()}
+    calls = []
+
+    def fake_fetch():
+        calls.append(1)
+        if len(calls) == 1:
+            # The settings save lands while the first fetch is still in flight.
+            load_engine_registry.cache_clear()
+            return stale
+        return fresh
+
+    with patch.object(registry_module, "_load_tts_server_registry", side_effect=fake_fetch):
+        assert load_engine_registry() is stale
+        assert load_engine_registry() is fresh
+
+    assert len(calls) == 2
+
+
+def _registration(*, verified: bool):
+    manifest = MagicMock()
+    manifest.verified = verified
+    reg = MagicMock()
+    reg.manifest = manifest
+    return {"plug": reg}
+
+
+@pytest.mark.parametrize("path, method, body", [
+    ("/api/engines/plug/settings", "put", {"enabled": True}),
+    ("/api/engines/plug/verify", "post", None),
+])
+def test_engine_changes_reach_the_enable_check_at_once(path, method, body):
+    """#508: verifying or enabling an engine and queueing straight away must
+    not read the engine as disabled from a registry cached before the change."""
+    from fastapi.testclient import TestClient
+    from app.api.web import app as fastapi_app
+    from app.engines.bridge import create_voice_bridge
+    from app.engines.bridge_remote import RemoteBridgeHandler
+
+    snapshots = iter([_registration(verified=False), _registration(verified=True)])
+    with patch.object(registry_module, "_load_tts_server_registry", side_effect=lambda: next(snapshots)), \
+         patch("app.db.state.get_settings", return_value={"enabled_plugins": {}}), \
+         patch.object(RemoteBridgeHandler, "update_settings", return_value={"status": "ok"}), \
+         patch.object(RemoteBridgeHandler, "verify_engine", return_value={"ok": True}):
+        assert create_voice_bridge().is_engine_enabled("plug") is False
+
+        client = TestClient(fastapi_app)
+        response = getattr(client, method)(path, json=body) if body is not None else getattr(client, method)(path)
+        assert response.status_code == 200
+
+        assert create_voice_bridge().is_engine_enabled("plug") is True

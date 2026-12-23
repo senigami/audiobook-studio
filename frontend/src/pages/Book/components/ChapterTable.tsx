@@ -351,7 +351,7 @@ export function ChapterTable({
       <ConfirmModal
         isOpen={confirmOpen && confirmState.kind === 'delete'}
         title="Delete Chapter?"
-        message="This will permanently delete the chapter and all its rendered audio. This action cannot be undone."
+        message="This will delete the chapter and all its rendered audio. You can undo for a few seconds."
         confirmText="Delete"
         onConfirm={() => {
           if (confirmState.kind === 'delete') onDeleteChapter(confirmState.chapterId);

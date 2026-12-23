@@ -20,6 +20,7 @@ All notable changes to this project will be documented in this file.
 
 ### Engines
 
+- **A just-enabled engine can be used at once:** turning an engine on (or verifying it) and then queueing a chapter straight away no longer says the engine is disabled for a few seconds.
 - **Saving engine settings verifies the engine again:** when a saved change needs a new verification (for example a different ElevenLabs model), the engine card now verifies right away and shows its progress and the result. The settings stay on screen while it is unverified, so you can still see and change them.
 - **The Engines page says when an engine needs verifying:** the same notice the rest of Studio shows now appears on the Engines page too, with the reason, and each unverified engine's card says "Needs verification".
 - **Turning an engine on no longer costs its verification:** an engine that was verified and then turned on stayed verified only until Studio restarted; after that it showed as unverified (this is why XTTS asked to be verified again). Turning an engine on or off now keeps its verification.
@@ -38,6 +39,9 @@ All notable changes to this project will be documented in this file.
 
 ### Rendering and voices
 
+- **Queueing from the book page says when it is refused:** if Studio refuses to queue a chapter from the Contents page (for example its voice's engine is off), you now see the reason, as on the chapter page, instead of nothing.
+- **Queue remaining keeps each chapter's own voice:** a chapter that has its own voice is queued with that voice, not the book's.
+- **API priority is the setting alone:** the old `TTS_API_PRIORITY` environment variable only applied when the settings could not be read, so it is gone; `api_priority_mode` decides who goes first.
 - **Stock voices render in a whole chapter too:** a line voiced by an ElevenLabs stock voice no longer fails in a chapter render with "Choose an ElevenLabs voice for this voice profile in Voice Lab." when the same line generates fine on its own. A chapter render now uses each voice's own settings, including its speed.
 - **A finished line stops pulsing:** after a render ends, a line that rendered fine no longer keeps pulsing as if it were still being prepared, and it stays still after a reload.
 - **Queue progress holds when you reopen it:** closing and reopening the Queue in the sidebar, or going back to the Queue page, shows the render where it was instead of starting again at 0%.
@@ -70,11 +74,13 @@ All notable changes to this project will be documented in this file.
 
 ### Voices
 
+- **New Voice takes WAV samples only:** Studio builds a voice from WAV samples, so the New Voice drop area now takes WAV files and says which other files it skipped. Before, MP3 and other files were accepted and then quietly ignored.
 - **Test voice and Rebuild make real audio for ElevenLabs voices:** for an ElevenLabs voice that already has a sample, Test voice and Rebuild now go through ElevenLabs instead of a handler that could report done without making any audio.
 - **A clearer copy error in the voice details:** when a prompt can't be copied, the message is easier to read and says what to do: "Could not copy. Allow clipboard access and try again."
 
 ### Library and books
 
+- **Deleting a chapter says you can undo it:** the delete confirmation now says "You can undo for a few seconds." to match the Undo button that follows, instead of "This action cannot be undone."
 - **The old project details screen is gone:** Details in the library now opens the book's Book page (title, author, cover). An old bookmark to `/project/<id>/details` opens the same Book page.
 
 ### Accessibility
