@@ -377,9 +377,12 @@ def test_peaks_lock_entry_survives_while_a_waiter_remains(clean_db):
 
     entry.lock = _SignalingLock()
 
+    leave = threading.Event()
+
     def waiter():
         with chapters_assets_module._peaks_lock(key):
             entered.set()
+            leave.wait(timeout=5)
 
     t = threading.Thread(target=waiter)
     t.start()
@@ -390,6 +393,14 @@ def test_peaks_lock_entry_survives_while_a_waiter_remains(clean_db):
         assert not entered.is_set()
     finally:
         outer.__exit__(None, None, None)
+    try:
+        # The first holder has left but the waiter now holds the lock: a third
+        # request must still find this entry, not mint a second lock.
+        assert entered.wait(timeout=5)
+        assert chapters_assets_module._peaks_locks.get(key) is entry
+        assert entry.users == 1
+    finally:
+        leave.set()
     t.join(timeout=5)
-    assert entered.is_set()
+    assert not t.is_alive()
     assert chapters_assets_module._peaks_locks == {}
