@@ -30,7 +30,7 @@ All notable changes to this project will be documented in this file.
 
 ### Chapter editor
 
-- **Render chapter says why it can't run:** when no voice engine is on, or the chapter's voice engine is off, the button keeps its name and is greyed out, and a note above the text gives the reason with an **Open Engines** button. It used to read "Disabled" with no reason.
+- **Render chapter says why it can't run:** when no voice engine is on and ready, or the engine for the chapter's voice is off, the button keeps its name and is greyed out, and a note above the text gives the reason with an **Open Engines** button. It used to read "Disabled" with no reason.
 
 - **Assigning a voice to selected words after an emoji picks the right words:** selecting words in the book view, or painting a word with the word brush, no longer lands one word off for each emoji or rare CJK character earlier in the line.
 - **No mis-assigned selections in safe text:** while safe text is shown and a line reads differently from its source, selecting part of that line no longer offers Assign (it could assign the wrong words). Turn safe text off to assign part of the line, or use the word brush, which still maps words correctly.

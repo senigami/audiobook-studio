@@ -270,6 +270,18 @@ describe('DirectorsConsole workspace', () => {
       expect(screen.queryByTestId('lexicon-stub')).not.toBeInTheDocument();
     });
 
+    it('offers the View section only in Cast, the mode that reads it', async () => {
+      const user = userEvent.setup();
+      renderConsole();
+      let menu = await openMenu(user, 'More');
+      expect(within(menu).getByRole('menuitemradio', { name: 'Screenplay' })).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      await user.click(modeTab('Listen'));
+      menu = await openMenu(user, 'More');
+      expect(within(menu).queryByRole('menuitemradio', { name: 'Screenplay' })).not.toBeInTheDocument();
+      expect(within(menu).getByRole('menuitemcheckbox', { name: 'Pronunciation' })).toBeInTheDocument();
+    });
+
     it('lists the placeholder tools in More only in developer mode', async () => {
       setDevModeEnabled(true);
       const user = userEvent.setup();

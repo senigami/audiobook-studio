@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { DirectorsConsole } from '@/pages/ChapterEditor/components/DirectorsConsole';
+import { setDevModeEnabled } from '@/utils/devMode';
 
 // The real tool bodies need Router and BookDataProvider context this suite
 // does not set up; the stand-ins report through the real workspace channels.
@@ -11,7 +12,7 @@ vi.mock('@/pages/ChapterEditor/components/DirectorsConsole/CastTool', async () =
   const { useCompactInspector } = await import('@/pages/ChapterEditor/components/DirectorsConsole/WorkspaceContext');
   function CastBody() {
     const compact = useCompactInspector();
-    useWorkspaceActions({ onRender: castRender, renderLabel: 'Render chapter' });
+    useWorkspaceActions({ onRender: castRender, renderLabel: castActions.complete ? 'Complete render' : 'Render chapter', onComplete: castActions.complete ? castRender : undefined });
     return (
       <div data-testid="cast-tool-mock">
         Cast tool body
@@ -52,6 +53,7 @@ vi.mock('@/pages/ChapterEditor/components/DirectorsConsole/WriteTool', () => ({
 }));
 
 const castRender = vi.fn();
+const castActions: { complete?: boolean } = {};
 
 // Controls the mocked media query result per-test.
 const matchMedia = vi.fn();
@@ -66,6 +68,7 @@ describe('DirectorsConsole on a phone (M3)', () => {
   beforeEach(() => {
     matchMedia.mockReset();
     castRender.mockReset();
+    castActions.complete = false;
     localStorage.clear();
   });
 
@@ -121,6 +124,44 @@ describe('DirectorsConsole on a phone (M3)', () => {
     await user.click(screen.getByRole('button', { name: 'More' }));
     await user.click(within(screen.getByRole('menu', { name: 'More' })).getByRole('menuitem', { name: 'Render chapter' }));
     expect(castRender).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists Complete render once in More when the render action is Complete render', async () => {
+    matchMedia.mockReturnValue(true);
+    castActions.complete = true;
+    const user = userEvent.setup();
+    renderConsole();
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    expect(within(screen.getByRole('menu', { name: 'More' })).getAllByRole('menuitem', { name: 'Complete render' })).toHaveLength(1);
+  });
+
+  it('collapses the sheet from its grabber while Pronunciation is open, closing the panel', async () => {
+    matchMedia.mockReturnValue(true);
+    const user = userEvent.setup();
+    render(<MemoryRouter><DirectorsConsole lexicon={<div data-testid="lexicon-stub">Entries</div>} /></MemoryRouter>);
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    await user.click(within(screen.getByRole('menu', { name: 'More' })).getByRole('menuitemcheckbox', { name: 'Pronunciation' }));
+    const grabber = screen.getByTestId('inspector-grabber');
+    expect(grabber).toHaveAttribute('aria-expanded', 'true');
+    await user.click(grabber);
+    expect(screen.getByTestId('inspector-grabber')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByTestId('lexicon-stub')).not.toBeInTheDocument();
+  });
+
+  it('falls back to Cast when a placeholder tool is open and the window narrows to a phone', async () => {
+    setDevModeEnabled(true);
+    matchMedia.mockReturnValue(false);
+    const user = userEvent.setup();
+    const { rerender } = renderConsole();
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    await user.click(within(screen.getByRole('menu', { name: 'More' })).getByRole('menuitem', { name: 'Casting Call' }));
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('Coming soon');
+
+    matchMedia.mockReturnValue(true);
+    rerender(<MemoryRouter><DirectorsConsole /></MemoryRouter>);
+    expect(screen.getByTestId('cast-tool-mock')).toBeInTheDocument();
+    expect(within(bottomBar()).getByRole('tab', { name: 'Cast' })).toHaveAttribute('aria-selected', 'true');
+    setDevModeEnabled(false);
   });
 
   it('renders the full mode switch and status bar at desktop width', () => {

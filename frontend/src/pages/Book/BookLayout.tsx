@@ -29,7 +29,7 @@ import {
 } from '@/pages/Book/lib/stages';
 import { getLastChapterTab, setLastChapterTab } from '@/pages/Book/lib/chapterTab';
 import { directorsConsoleTools } from '@/pages/ChapterEditor/components/DirectorsConsole/registry';
-import { ALL_ENGINES_OFF_REASON } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
+import { hostRenderBlockedReason } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
 
 const CHAPTER_TAB_IDS = directorsConsoleTools.map((tool) => tool.id);
 
@@ -130,7 +130,7 @@ function BookIdentityPublisher() {
 
 /** Chapter Workspace — renders when a chapter is opened from Contents. */
 function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: string }) {
-  const { actions, chapters, jobs, reload, project, engines, projectVoiceStatus } = useBookDataContext();
+  const { actions, chapters, jobs, reload, project, engines, projectVoiceStatus, speakerProfiles } = useBookDataContext();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -179,13 +179,10 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
 
   // Why Render chapter cannot run, for modes that do not work it out
   // themselves (Cast checks the chapter's own voice).
-  const renderBlockedReason = useMemo(() => {
-    if (engines.length > 0 && !engines.some((engine) => engine.enabled && engine.status === 'ready')) {
-      return ALL_ENGINES_OFF_REASON;
-    }
-    if (!projectVoiceStatus.enabled && !chapter?.speaker_profile_name) return projectVoiceStatus.message ?? undefined;
-    return undefined;
-  }, [engines, projectVoiceStatus, chapter?.speaker_profile_name]);
+  const renderBlockedReason = useMemo(
+    () => hostRenderBlockedReason({ engines, speakerProfiles, projectVoiceStatus, chapterVoice: chapter?.speaker_profile_name }),
+    [engines, speakerProfiles, projectVoiceStatus, chapter?.speaker_profile_name],
+  );
 
   const chapterAudioUrl = chapter?.audio_file_path
     ? `/api/projects/${bookId}/chapters/${chapterId}/assets/audio?filename=${encodeURIComponent(chapter.audio_file_path)}`

@@ -275,7 +275,8 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   if (actions?.onCommitText) {
     overflowEntries.push({ kind: 'item', id: 'commit-text', label: 'Commit text changes', icon: Zap, onSelect: () => actions.onCommitText?.() });
   }
-  if (actions?.onComplete) {
+  // On a phone the Render entry above already reads "Complete render" then.
+  if (actions?.onComplete && !(isMobile && renderLabel === 'Complete render')) {
     overflowEntries.push({ kind: 'item', id: 'complete', label: 'Complete render', icon: CheckCheck, onSelect: () => actions.onComplete?.() });
   }
   if (actions?.onStopRender) {
@@ -283,7 +284,8 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   }
   if (overflowEntries.length > 0) overflowEntries.push({ kind: 'separator', id: 'sep-chapter' });
   // View: how Cast shows the text (the toolbar has no separate View button).
-  overflowEntries.push(
+  // Only Cast reads it, so the other modes leave it out.
+  if (activeToolId === HOME_TOOL_ID) overflowEntries.push(
     { kind: 'heading', id: 'view-heading', label: 'View' },
     { kind: 'check', id: 'view-book', role: 'menuitemradio', label: 'Book', checked: viewMode === 'book', onSelect: () => setViewMode('book') },
     { kind: 'check', id: 'view-script', role: 'menuitemradio', label: 'Screenplay', checked: viewMode === 'script', onSelect: () => setViewMode('script') },
@@ -372,7 +374,11 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
             label={lexiconOpen ? 'Pronunciation' : `${activeTool?.label ?? ''} inspector`}
             presentation={isMobile ? 'sheet' : 'column'}
             expanded={sheetExpanded || Boolean(lexiconOverlay)}
-            onExpandedChange={setSheetExpanded}
+            onExpandedChange={(next) => {
+              // Pronunciation holds the sheet open; collapsing it closes the panel.
+              if (!next && lexiconOverlay) setLexiconOpen(false);
+              setSheetExpanded(next);
+            }}
           />
         </div>
 
