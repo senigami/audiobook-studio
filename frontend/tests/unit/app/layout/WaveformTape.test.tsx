@@ -45,10 +45,12 @@ function installAudioContextMock(audioBuffer: AudioBuffer | null, shouldReject =
     if (shouldReject) return Promise.reject(new Error('decode failed'));
     return Promise.resolve(audioBuffer);
   });
-  mockAudioContextCtor = vi.fn().mockImplementation(() => ({
-    decodeAudioData: decodeAudioDataMock,
-    close: vi.fn(),
-  }));
+  mockAudioContextCtor = vi.fn().mockImplementation(function () {
+    return {
+      decodeAudioData: decodeAudioDataMock,
+      close: vi.fn(),
+    };
+  });
   vi.stubGlobal('AudioContext', mockAudioContextCtor);
 }
 
@@ -148,11 +150,13 @@ describe('usePeaks', () => {
     installAudioContextMock(makeMockAudioBuffer(samples));
 
     const createMediaElementSource = vi.fn();
-    mockAudioContextCtor.mockImplementation(() => ({
-      decodeAudioData: decodeAudioDataMock,
-      close: vi.fn(),
-      createMediaElementSource,
-    }));
+    mockAudioContextCtor.mockImplementation(function () {
+      return {
+        decodeAudioData: decodeAudioDataMock,
+        close: vi.fn(),
+        createMediaElementSource,
+      };
+    });
 
     const Harness: React.FC = () => {
       usePeaks('https://example.com/a.mp3', makeAudioEl());

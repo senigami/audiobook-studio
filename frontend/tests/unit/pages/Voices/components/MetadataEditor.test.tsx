@@ -10,7 +10,7 @@
 
 import React from 'react';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // ---------------------------------------------------------------------------
 // 1 — Untagged badge on NarratorCard
@@ -264,6 +264,21 @@ describe('useVoicesData facet filtering', () => {
 describe('MetadataEditorModal icon upload', () => {
     beforeEach(() => {
         vi.restoreAllMocks();
+        // jsdom never decodes images, so the dimension probe in IconUpload
+        // would wait forever on a real Image. Report a square image.
+        vi.stubGlobal('Image', class {
+            onload: (() => void) | null = null;
+            onerror: (() => void) | null = null;
+            naturalWidth = 400;
+            naturalHeight = 400;
+            set src(_value: string) {
+                queueMicrotask(() => this.onload?.());
+            }
+        });
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
     });
 
     it('sends multipart POST to icon endpoint', async () => {

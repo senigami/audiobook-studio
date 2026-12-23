@@ -19,7 +19,7 @@ describe('useWebSocket', () => {
       onerror: null as any,
     };
 
-    global.WebSocket = vi.fn().mockImplementation(() => {
+    global.WebSocket = vi.fn().mockImplementation(function () {
       setTimeout(() => {
         if (mockSocket.onopen) {
           mockSocket.onopen();

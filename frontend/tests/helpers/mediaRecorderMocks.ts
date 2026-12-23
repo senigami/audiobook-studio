@@ -108,16 +108,11 @@ export function installMediaRecorderMocks({
     (globalThis as any).AudioContext = MockAudioContext;
     (window as any).AudioContext = MockAudioContext;
 
-    // jsdom implements neither `URL.createObjectURL`/`revokeObjectURL` — used
-    // by RecordControls'/TakeManager's captured-state playback UI (task 009).
-    // Each call returns a distinct URL so tests can tell separate takes apart.
-    if (!global.URL.createObjectURL) {
-        let counter = 0;
-        global.URL.createObjectURL = vi.fn(() => `blob:fake-take-url-${++counter}`);
-    }
-    if (!global.URL.revokeObjectURL) {
-        global.URL.revokeObjectURL = vi.fn();
-    }
+    // Always install the fakes: some jsdom setups now ship a real
+    // createObjectURL, and these tests need a distinct URL per take.
+    let counter = 0;
+    global.URL.createObjectURL = vi.fn(() => `blob:fake-take-url-${++counter}`);
+    global.URL.revokeObjectURL = vi.fn();
 
     Object.defineProperty(global.navigator, 'mediaDevices', {
         value: {

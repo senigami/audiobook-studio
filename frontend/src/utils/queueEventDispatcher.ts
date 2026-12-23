@@ -88,7 +88,7 @@ export function dispatchQueueEvent(
       // Non-queue.items topics are overlay-only: skip if the job is unknown.
       const known = isKnownInSnapshot(event.jobId) || isKnownInStore(event.jobId);
       if (!known) {
-        if (import.meta.env.MODE === 'development') {
+        if (import.meta.env.DEV && import.meta.env.MODE !== 'test') {
           console.debug(
             `[queueEventDispatcher] overlay-only topic "${event.topic}" skipped for unknown job "${event.jobId}" — queue.items is row authority`,
           );
