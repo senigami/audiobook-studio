@@ -370,6 +370,7 @@ def submit_sample_test_job(name: str, background_tasks) -> dict:
     j = models.Job(
         id=jid,
         engine="voice_test",
+        kind="voice_test",
         chapter_file="",
         status="queued",
         created_at=time.time(),

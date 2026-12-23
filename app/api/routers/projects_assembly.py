@@ -234,6 +234,7 @@ def assemble_project(
         id=jid,
         project_id=project_id,
         engine="audiobook",
+        kind="assembly",
         chapter_file=unique_filename,
         custom_title=book_title,
         status="queued",

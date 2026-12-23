@@ -91,6 +91,8 @@ export interface QueueItemPayload {
   completedAt?: number | null;
   customTitle?: string | null;
   engine?: string | null;
+  /** What the job does (#337, live-events 1.10.0); `engine` is display only. */
+  kind?: string | null;
   producedAudioLength?: number | null;
   producedChars?: number | null;
   producedSegmentCount?: number | null;

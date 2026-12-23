@@ -20,6 +20,7 @@ _LIVE_QUEUE_JOB_FIELDS = (
     "eta_seconds",
     "segment_ids",
     "engine",
+    "kind",
     "custom_title",
     "active_segment_id",
     "active_segment_progress",

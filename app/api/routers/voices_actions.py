@@ -283,6 +283,7 @@ async def build_speaker_profile(
     j = models.Job(
         id=jid,
         engine="voice_build",
+        kind="voice_build",
         chapter_file="", # Required by model
         status="queued",
         created_at=time.time(),

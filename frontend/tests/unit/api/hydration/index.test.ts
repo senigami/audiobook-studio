@@ -206,6 +206,7 @@ describe('HydrationCoordinator', () => {
         id: 'job-cloud',
         status: 'done',
         engine: 'mixed',
+        kind: 'mixed',
         chapter_id: 'chap1',
         completed_at: now - 5,
         chapter_audio_status: 'processing'
@@ -215,6 +216,19 @@ describe('HydrationCoordinator', () => {
     const merged = coordinator.mergeQueueWithOverlays(snapshot, { eventsById: {} }, now * 1000);
     expect(merged[0].status).toBe('finalizing');
     expect(merged[0].progress).toBe(1.0);
+  });
+
+  it('keys the finalizing hold on kind, not on the engine id (#337)', () => {
+    const now = 1713210000;
+    const row = { status: 'done', chapter_id: 'chap1', completed_at: now - 5, chapter_audio_status: 'processing' };
+    const snapshot = coordinator.createSnapshot([
+      { ...row, id: 'held', kind: 'mixed', engine: null } as any,
+      { ...row, id: 'not-held', kind: 'synthesis', engine: 'mixed', chapter_id: 'chap2' } as any,
+    ]);
+
+    const merged = coordinator.mergeQueueWithOverlays(snapshot, { eventsById: {} }, now * 1000);
+    expect(merged.find(i => i.id === 'held')?.status).toBe('finalizing');
+    expect(merged.find(i => i.id === 'not-held')?.status).toBe('done');
   });
 
   it('counts active jobs correctly', () => {

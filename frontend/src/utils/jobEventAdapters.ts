@@ -76,6 +76,7 @@ export const adaptEventToJobUpdates = (event: any) => {
     parent_job_id: getPayloadValue(payload, 'parentJobId', 'parent_job_id'),
     segment_ids: getPayloadValue(payload, 'segmentIds', 'segment_ids'),
     engine: getPayloadValue(payload, 'engine', 'engine'),
+    kind: getPayloadValue(payload, 'kind', 'kind'),
     custom_title: getPayloadValue(payload, 'customTitle', 'custom_title'),
     status: getPayloadValue(payload, 'status', 'status'),
     progress: getPayloadValue(payload, 'progress', 'progress'),

@@ -22,6 +22,8 @@ All notable changes to this project will be documented in this file.
 
 ### Rendering and voices
 
+- **A finished job stays finished:** once a render is done, failed or cancelled, a late message can no longer flip it to another state (a cancelled render can't turn into a red failure afterwards), and a job you removed from the queue can't reappear. If you cancel a chapter in the moment after it finished, it shows Done instead of staying stuck as running.
+- **Outside API jobs name their engine:** in the Queue history, jobs sent through the outside API show the engine that rendered them (for example "XTTS Synthesis") and still sit under the API filter.
 - **A saved parallel-render number can't overload a short-on-memory computer:** new renders start at the most your computer can take right now, even when the saved number is higher (for example one saved before the limit existed). Settings and the engine card say when that happens. Renders already going are not stopped, and the saved number is kept.
 - **Lowering the parallel-render number frees XTTS memory without a restart:** XTTS now closes the extra voice workers it no longer needs about a minute after you lower the number, instead of keeping them loaded until the whole render ends.
 - **Clearing every per-engine number really clears it:** an empty per-engine list now means no per-engine numbers, even when the server was started with `TTS_ENGINE_CAPS`.

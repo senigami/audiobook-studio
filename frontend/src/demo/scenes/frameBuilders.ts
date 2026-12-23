@@ -44,6 +44,8 @@ export interface QueueItemStatusParams {
   etaSeconds?: number | null;
   customTitle?: string | null;
   engine?: string | null;
+  /** Job kind (#337); the backend always sends one. */
+  kind?: string | null;
   message?: string | null;
   reasonCode?: string | null;
   hasSegmentSupport?: boolean;
@@ -64,6 +66,7 @@ export const queueItemStatus = (p: QueueItemStatusParams) =>
       reasonCode: p.reasonCode ?? null,
       customTitle: p.customTitle ?? null,
       engine: p.engine ?? null,
+      kind: p.kind ?? 'synthesis',
       hasSegmentSupport: p.hasSegmentSupport ?? true,
       startedAt: p.startedAt ?? null,
       completedAt: p.completedAt ?? null,

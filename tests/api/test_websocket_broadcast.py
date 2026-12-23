@@ -643,6 +643,9 @@ def test_build_core_topic_helpers():
         "completedAt": None,
         "customTitle": None,
         "engine": None,
+        # #337: every queue.items frame carries a kind; no engine and no kind
+        # resolves to plain synthesis.
+        "kind": "synthesis",
         "producedAudioLength": None,
         "producedChars": None,
         "producedSegmentCount": None,

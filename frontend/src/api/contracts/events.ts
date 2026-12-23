@@ -65,6 +65,7 @@ export interface StudioJobEvent {
   active_render_group_weight?: number | null;
   grouped_progress?: number | null;
   engine?: string | null;
+  kind?: string | null;
   custom_title?: string | null;
   completed_at?: number | null;
   finished_at?: number | null;

@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
+from app.db.job_kind import kind_for_task_type
 from app.db.models import Job
 from app.utils.render_trace import trace
 
@@ -293,6 +294,7 @@ class OrchestratorPublishMixin:
                 # cap=1, when the job/context payload carries no engine_id —
                 # e.g. voice-test/sample tasks — matching today's behavior).
                 engine_id=engine_id or None,
+                job_kind=kind_for_task_type(getattr(context, "task_type", None)),
             )
 
             if ephemeral:
@@ -329,9 +331,13 @@ class OrchestratorPublishMixin:
 
             # Initialize job state if this is the first event (usually 'queued')
             if not existing_job:
+                # #337: the row carries the real engine id from the payload and
+                # the task's kind; the task type stays the engine only when the
+                # payload names no engine.
                 job = Job(
                     id=context.task_id,
-                    engine=getattr(context, "task_type", "synthesis"),  # type: ignore[arg-type]
+                    engine=engine_id or getattr(context, "task_type", "synthesis"),  # type: ignore[arg-type]
+                    kind=kind_for_task_type(getattr(context, "task_type", None)),  # type: ignore[arg-type]
                     status=state_status,  # type: ignore[arg-type]
                     created_at=time.time(),
                     updated_at=updated_at,

@@ -2,7 +2,8 @@ from dataclasses import dataclass, field
 from typing import Optional, Literal, List, Dict, Any
 
 JobEngineId = str
-JobKind = Literal["synthesis", "assembly", "voice_build", "voice_test", "mixed", "generic"]
+# Closed vocabulary; app/db/job_kind.py JOB_KINDS is the runtime copy (#337).
+JobKind = Literal["synthesis", "mixed", "assembly", "voice_build", "voice_test", "voice_ab_test", "api_synthesis"]
 Status = Literal["queued", "waiting_for_resources", "preparing", "running", "finalizing", "done", "failed", "cancelled"]
 
 @dataclass
