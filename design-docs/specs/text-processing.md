@@ -73,11 +73,11 @@ Runs only when a chapter is created from an uploaded file (`POST /api/projects/{
 | Type | Reading |
 |------|---------|
 | `.txt` | UTF-8, undecodable bytes replaced. Text kept as is (a `#` stays a `#`). |
-| `.md` | Decoded as `.txt`, then `markdown_to_plain_text`: drops heading marks, `**`/`__`/`*`/`_` emphasis around words, link and image targets (their text is kept), block-quote and bullet marks, horizontal rules, setext underlines, inline HTML tags and code-fence lines (code inside a fence is kept). Underscores inside words and a lone `*` are kept. |
-| `.docx` | `word/document.xml` from the zip, read with `xml.etree`. Each `w:p` in the body is one paragraph (its `w:t` runs joined, `w:tab` as a tab, `w:br`/`w:cr` as a newline); empty paragraphs are skipped; paragraphs are joined by a blank line. No package beyond the standard library. |
+| `.md` | Decoded as `.txt`, then `markdown_to_plain_text`: drops heading marks, `**`/`__`/`*`/`_` emphasis around words, link and image targets (their text is kept), block-quote and bullet marks, horizontal rules, setext underlines, inline HTML tags (only tag-shaped text: a letter or `/` right after `<`, so `3 < 4 and 5 > 2` is kept) and code-fence lines (code inside a fence is kept). Underscores inside words and a lone `*` are kept. |
+| `.docx` | `word/document.xml` from the zip, read with `xml.etree`. Each `w:p` in the body is one paragraph (its `w:t` runs joined, `w:tab` as a tab, `w:br`/`w:cr` as a newline); a paragraph nested in another (a text box) is its own paragraph, after its anchor, and is not also read as part of the anchor; the `mc:Fallback` copy of a shape is skipped, so a text box is read once; empty paragraphs are skipped; paragraphs are joined by a blank line. No package beyond the standard library. |
 
 - The type comes from the file name's extension, case-insensitive. Anything else raises `UnsupportedManuscriptError` ("Studio can't import NAME. Use .docx, .txt or .md."); the route answers 400 and stores nothing.
-- A `.docx` that is not a zip, has no `word/document.xml`, whose body is over `MAX_DOCX_DOCUMENT_BYTES` (64 MB unzipped), declares a DTD or entity, or does not parse raises `UnreadableManuscriptError`; the route answers 400 and stores nothing.
+- A `.docx` that is not a zip, has no `word/document.xml`, whose body is over `MAX_DOCX_DOCUMENT_BYTES` (64 MB unzipped), is not UTF-8 (a NUL byte in its first four bytes, as in UTF-16, which would hide a DTD from the byte check), declares a DTD or entity, or does not parse raises `UnreadableManuscriptError`; the route answers 400 and stores nothing.
 
 ---
 

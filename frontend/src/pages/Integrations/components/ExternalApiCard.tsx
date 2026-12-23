@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Plug, KeyRound, Copy, Eye, EyeOff, RefreshCw, Activity } from 'lucide-react';
 import { api } from '@/api';
 import { SettingCard, ToggleButton } from '@/pages/Settings/components/SettingsComponents';
@@ -37,14 +37,20 @@ export const ExternalApiCard: React.FC<ExternalApiCardProps> = ({ onShowNotifica
   const notify = onShowNotification ?? (() => undefined);
 
   // The Try it row reports what the server answers right now, so it can never
-  // disagree with the switch. The probe carries no key.
+  // disagree with the switch. The probe carries no key. Only the newest probe
+  // may set the capsule: an older answer landing late (from before a switch
+  // flip) is dropped.
+  const probeSeq = useRef(0);
   const runProbe = useCallback(async () => {
+    const seq = ++probeSeq.current;
     setProbe('checking');
+    let result: ProbeResult;
     try {
-      setProbe(await api.probeTtsApi());
+      result = await api.probeTtsApi();
     } catch {
-      setProbe('no-answer');
+      result = 'no-answer';
     }
+    if (seq === probeSeq.current) setProbe(result);
   }, []);
 
   const loadKey = useCallback(async () => {
@@ -66,7 +72,7 @@ export const ExternalApiCard: React.FC<ExternalApiCardProps> = ({ onShowNotifica
       })
       .catch(() => { if (live) setLoaded(true); });
     void runProbe();
-    return () => { live = false; };
+    return () => { live = false; probeSeq.current += 1; };
   }, [loadKey, runProbe]);
 
   const toggle = async () => {

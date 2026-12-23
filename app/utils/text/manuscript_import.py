@@ -23,6 +23,9 @@ SUPPORTED_MANUSCRIPT_LABEL = ".docx, .txt or .md"
 MAX_DOCX_DOCUMENT_BYTES = 64 * 1024 * 1024
 
 _W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+# Markup compatibility: a text box or shape is stored twice, as mc:Choice and a
+# legacy mc:Fallback copy; only the Choice is read.
+_MC_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
 
 
 class UnsupportedManuscriptError(ValueError):
@@ -69,7 +72,9 @@ _MD_LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
 _MD_CODE = re.compile(r"`([^`]*)`")
 _MD_STRONG = re.compile(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1")
 _MD_EM = re.compile(r"(?<![\w*])([*_])(?=\S)(.+?)(?<=\S)\1(?![\w*])")
-_MD_HTML = re.compile(r"<[^>\n]+>")
+# Only tag-shaped text (a letter or "/" right after "<"): prose such as
+# "if 3 < 4 and 5 > 2" is kept.
+_MD_HTML = re.compile(r"</?[A-Za-z][A-Za-z0-9:-]*(?:\s[^<>\n]*)?/?>")
 
 
 def markdown_to_plain_text(source: str) -> str:
@@ -117,8 +122,10 @@ def docx_to_plain_text(data: bytes) -> str:
         raise UnreadableManuscriptError("This .docx file could not be opened.") from exc
     if len(xml_bytes) > MAX_DOCX_DOCUMENT_BYTES:
         raise UnreadableManuscriptError("This .docx file is too large to import.")
-    # A Word body never declares a DTD; refusing one keeps entity expansion out.
-    if b"<!DOCTYPE" in xml_bytes or b"<!ENTITY" in xml_bytes:
+    # A Word body is UTF-8 and never declares a DTD; refusing one keeps entity
+    # expansion out. A UTF-16 body (NUL bytes at the start) would hide a DTD
+    # from the byte check, so it is refused too.
+    if b"\x00" in xml_bytes[:4] or b"<!DOCTYPE" in xml_bytes or b"<!ENTITY" in xml_bytes:
         raise UnreadableManuscriptError("This .docx file could not be read.")
     try:
         root = ElementTree.fromstring(xml_bytes)
@@ -129,16 +136,53 @@ def docx_to_plain_text(data: bytes) -> str:
     if body is None:
         return ""
     paragraphs: list[str] = []
-    for para in body.iter(f"{_W_NS}p"):
+    for para in _iter_paragraphs(body):
         parts: list[str] = []
-        for node in para.iter():
-            if node.tag == f"{_W_NS}t":
-                parts.append(node.text or "")
-            elif node.tag == f"{_W_NS}tab":
-                parts.append("\t")
-            elif node.tag in (f"{_W_NS}br", f"{_W_NS}cr"):
-                parts.append("\n")
+        _collect_paragraph_text(para, parts)
         text = "".join(parts).strip()
         if text:
             paragraphs.append(text)
     return "\n\n".join(paragraphs)
+
+
+def _iter_paragraphs(node):
+    """Every ``w:p`` under ``node`` in document order, nested ones included,
+    skipping the ``mc:Fallback`` copy of a shape. Iterative, so a deeply nested
+    file cannot exhaust the recursion limit."""
+    stack = [iter(node)]
+    while stack:
+        child = next(stack[-1], None)
+        if child is None:
+            stack.pop()
+            continue
+        if child.tag == _MC_FALLBACK:
+            continue
+        if child.tag == f"{_W_NS}p":
+            yield child
+        stack.append(iter(child))
+
+
+def _collect_paragraph_text(para, parts: list[str]) -> None:
+    """Append the text of one paragraph, leaving out paragraphs nested in it.
+
+    A text box's paragraphs sit inside a run of the paragraph that anchors it;
+    ``_iter_paragraphs`` yields them as paragraphs of their own, so reading them
+    here too would say them twice. The ``mc:Fallback`` copy of a shape is skipped.
+    """
+    stack = [iter(para)]
+    while stack:
+        child = next(stack[-1], None)
+        if child is None:
+            stack.pop()
+            continue
+        tag = child.tag
+        if tag == f"{_W_NS}p" or tag == _MC_FALLBACK:
+            continue
+        if tag == f"{_W_NS}t":
+            parts.append(child.text or "")
+        elif tag == f"{_W_NS}tab":
+            parts.append("\t")
+        elif tag in (f"{_W_NS}br", f"{_W_NS}cr"):
+            parts.append("\n")
+        else:
+            stack.append(iter(child))

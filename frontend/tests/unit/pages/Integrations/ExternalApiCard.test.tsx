@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ExternalApiCard } from '@/pages/Integrations/components/ExternalApiCard';
 import { describeProbe } from '@/pages/Integrations/components/externalApiProbe';
@@ -135,6 +135,22 @@ describe('ExternalApiCard', () => {
       await waitFor(() => expect(sw).not.toBeDisabled());
       await userEvent.click(sw);
       await waitFor(() => expect(screen.getByTestId('api-try-it-status').textContent).toBe('On \u00b7 key needed'));
+    });
+
+    it('a late answer from before a switch flip never overwrites the newer one', async () => {
+      m.fetchTtsApiStatus.mockResolvedValue({ enabled: false, has_key: false });
+      m.setTtsApiEnabled.mockResolvedValue(undefined);
+      let answerFirst: (status: number) => void = () => undefined;
+      m.probeTtsApi
+        .mockImplementationOnce(() => new Promise<number>((resolve) => { answerFirst = resolve; }))
+        .mockResolvedValueOnce(401);
+      render(<ExternalApiCard />);
+      const sw = await screen.findByRole('switch');
+      await waitFor(() => expect(sw).not.toBeDisabled());
+      await userEvent.click(sw);
+      await waitFor(() => expect(screen.getByTestId('api-try-it-status').textContent).toBe('On \u00b7 key needed'));
+      await act(async () => { answerFirst(403); });
+      expect(screen.getByTestId('api-try-it-status').textContent).toBe('On \u00b7 key needed');
     });
 
     it('says No answer when the server cannot be reached', async () => {

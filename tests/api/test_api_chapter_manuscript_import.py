@@ -94,6 +94,33 @@ def test_docx_with_a_dtd_is_refused_before_parsing():
         docx_to_plain_text(buf.getvalue())
 
 
+def test_docx_in_utf16_cannot_hide_a_dtd_from_the_check():
+    """The DTD byte check reads UTF-8; a UTF-16 body would slip a DTD past it."""
+    xml = (
+        '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE d [<!ENTITY a "aaaa">]>'
+        f'<w:document xmlns:w="{W}"><w:body><w:p><w:r><w:t>&a;</w:t></w:r></w:p></w:body></w:document>'
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("word/document.xml", xml.encode("utf-16"))
+    with pytest.raises(UnreadableManuscriptError):
+        docx_to_plain_text(buf.getvalue())
+
+
+def test_docx_text_box_is_read_once():
+    """A text box sits inside its anchor paragraph and is stored twice (Choice and
+    Fallback); its words must come out once, as their own paragraph."""
+    mc = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+    box = '<w:txbxContent><w:p><w:r><w:t>Boxed words.</w:t></w:r></w:p></w:txbxContent>'
+    extra = (
+        f'<w:p xmlns:mc="{mc}"><w:r><w:t>Anchor line.</w:t></w:r><w:r><mc:AlternateContent>'
+        f'<mc:Choice Requires="wps"><w:drawing>{box}</w:drawing></mc:Choice>'
+        f'<mc:Fallback><w:pict>{box}</w:pict></mc:Fallback>'
+        '</mc:AlternateContent></w:r></w:p>'
+    )
+    assert docx_to_plain_text(make_docx([], extra)) == "Anchor line.\n\nBoxed words."
+
+
 def test_docx_body_over_the_size_cap_is_refused(monkeypatch):
     import app.utils.text.manuscript_import as mi
     monkeypatch.setattr(mi, "MAX_DOCX_DOCUMENT_BYTES", 100)
@@ -126,6 +153,10 @@ def test_markdown_marks_are_removed_and_words_kept():
 
 def test_markdown_keeps_inner_word_underscores_and_lone_asterisks():
     assert markdown_to_plain_text("snake_case_name costs 5 * 3") == "snake_case_name costs 5 * 3"
+
+
+def test_markdown_keeps_angle_brackets_in_prose():
+    assert markdown_to_plain_text("If 3 < 4 and 5 > 2, we <em>win</em>.") == "If 3 < 4 and 5 > 2, we win."
 
 
 def test_txt_is_decoded_unchanged():
