@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { bootSeededBook, storedProjectVoice } from './seed';
+import { appReady, bootSeededBook, storedProjectVoice } from './seed';
 
 // Real backend, seeded by seeded_backend.py. No API mocking.
 // Story 1: a voice saves. Story 2: a saved voice survives a reload.
@@ -28,6 +28,7 @@ test.describe.configure({ mode: 'serial' });
 test('a project voice saves to the backend', async ({ page, request }) => {
   expect(await storedVoice(request)).toBeNull();
   await page.goto(detailsUrl);
+  await appReady(page);
   await expect(picker(page)).toBeVisible();
 
   const saved = page.waitForResponse(
@@ -41,9 +42,12 @@ test('a project voice saves to the backend', async ({ page, request }) => {
 
 test('a saved project voice survives a reload, and so does going back to default', async ({ page, request }) => {
   await page.goto(detailsUrl);
+  await appReady(page);
   await expect(picker(page)).toContainText('E2E Bram');
 
   await page.reload();
+
+  await appReady(page);
   await expect(picker(page)).toContainText('E2E Bram');
 
   const cleared = page.waitForResponse(
@@ -55,6 +59,8 @@ test('a saved project voice survives a reload, and so does going back to default
   expect(await storedVoice(request)).toBeNull();
 
   await page.reload();
+
+  await appReady(page);
   await expect(picker(page)).toContainText(/^Default Speaker/);
   await expect(picker(page)).not.toContainText('E2E Bram');
 });

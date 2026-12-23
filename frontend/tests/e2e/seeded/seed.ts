@@ -91,3 +91,12 @@ export async function waitUntilQueueable(request: APIRequestContext, book: Seede
     )
     .toBe(true);
 }
+
+/**
+ * Waits for the startup overlay to clear. It covers the shell while /api/home
+ * loads, and the page under it re-renders when that data lands, so a click made
+ * before then can hit a control that is about to be replaced.
+ */
+export async function appReady(page: Page) {
+  await expect(page.getByTestId('startup-skeleton')).toHaveCount(0);
+}

@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import {
+  appReady,
   bootSeededBook,
   formFields,
   setChapterVoice,
@@ -82,6 +83,7 @@ const queuePost = (page: Page) =>
 test('a chapter voice override survives a reload, and so does going back to the book default', async ({ page, request }) => {
   await setProjectVoice(request, book.id, 'E2E Cora');
   await page.goto(chapterUrl(two));
+  await appReady(page);
   await castMode(page);
   await expect(narratorRow(page)).toContainText('Book default · E2E Cora');
 
@@ -92,6 +94,8 @@ test('a chapter voice override survives a reload, and so does going back to the 
   expect((await storedChapter(request, book.id, two)).speaker_profile_name).toBe('E2E Aria');
 
   await page.reload();
+
+  await appReady(page);
   await expect(narratorRow(page)).toContainText('Chapter voice · E2E Aria');
 
   sheet = await openNarratorSheet(page);
@@ -101,6 +105,8 @@ test('a chapter voice override survives a reload, and so does going back to the 
   expect((await storedChapter(request, book.id, two)).speaker_profile_name).toBeNull();
 
   await page.reload();
+
+  await appReady(page);
   await expect(narratorRow(page)).toContainText('Book default · E2E Cora');
   await expect(narratorRow(page)).not.toContainText('E2E Aria');
   // The override never leaked into the project voice.
@@ -109,6 +115,7 @@ test('a chapter voice override survives a reload, and so does going back to the 
 
 test('queueing from the project page sends the chosen voice and shows Queued without a reload', async ({ page, request }) => {
   await page.goto(detailsUrl());
+  await appReady(page);
   const picker = page.getByRole('combobox').first();
   const saved = waitForPut(page, /^\/api\/projects\//);
   await picker.click();
@@ -136,6 +143,7 @@ test('queueing from the project page sends the chosen voice and shows Queued wit
 test('queueing from the chapter page uses the effective voice: the override, else the book voice', async ({ page, request }) => {
   await setProjectVoice(request, book.id, 'E2E Cora');
   await page.goto(chapterUrl(two));
+  await appReady(page);
   await castMode(page);
   await expect(narratorRow(page)).toContainText('Book default · E2E Cora');
   const render = page.getByTestId('render-chapter');
@@ -154,6 +162,7 @@ test('queueing from the chapter page uses the effective voice: the override, els
   await setProjectVoice(request, book.id, null);
   await setChapterVoice(request, two, 'E2E Cora');
   await page.reload();
+  await appReady(page);
   await expect(narratorRow(page)).toContainText('Chapter voice · E2E Cora');
   sent = queuePost(page);
   await render.click();
@@ -166,6 +175,7 @@ test('the chapter page blocks rendering with a voice whose engine is unavailable
   // Bram names no engine. As the book voice he raises the alert and blocks render.
   await setProjectVoice(request, book.id, 'E2E Bram');
   await page.goto(chapterUrl(two));
+  await appReady(page);
   await castMode(page);
   await expect(narratorRow(page)).toContainText('Book default · E2E Bram');
   await expect(page.getByRole('alert').filter({ hasText: 'Project Default Voice Engine Unavailable' })).toBeVisible();
@@ -177,6 +187,7 @@ test('the chapter page blocks rendering with a voice whose engine is unavailable
   await setProjectVoice(request, book.id, 'E2E Cora');
   await setChapterVoice(request, two, 'E2E Bram');
   await page.reload();
+  await appReady(page);
   await expect(narratorRow(page)).toContainText('Chapter voice · E2E Bram');
   await expect(render).toHaveText('Unavailable');
   await expect(render).toBeDisabled();
@@ -184,6 +195,7 @@ test('the chapter page blocks rendering with a voice whose engine is unavailable
   // Back on the ready book voice, render is offered again.
   await setChapterVoice(request, two, null);
   await page.reload();
+  await appReady(page);
   await expect(narratorRow(page)).toContainText('Book default · E2E Cora');
   await expect(render).toHaveText('Render chapter');
   await expect(render).toBeEnabled();
@@ -196,6 +208,7 @@ test('the chapter page blocks rendering with a voice whose engine is unavailable
 
 test('voice state stays consistent moving between the project and chapter pages', async ({ page, request }) => {
   await page.goto(detailsUrl());
+  await appReady(page);
   const picker = page.getByRole('combobox').first();
   const saved = waitForPut(page, /^\/api\/projects\//);
   await picker.click();
@@ -203,6 +216,7 @@ test('voice state stays consistent moving between the project and chapter pages'
   expect((await saved).ok()).toBe(true);
 
   await chapterRow(page, 'Chapter Two').getByRole('button', { name: 'Open chapter editor' }).click();
+  await appReady(page);
   await castMode(page);
   await expect(page).toHaveURL(new RegExp(`/book/${book.id}/chapter/${two}`));
   await expect(narratorRow(page)).toContainText('Book default · E2E Cora');
@@ -213,15 +227,20 @@ test('voice state stays consistent moving between the project and chapter pages'
   await sheet.getByRole('option', { name: /^E2E Aria/ }).click();
   expect((await overridden).ok()).toBe(true);
   await page.reload();
+  await appReady(page);
   await expect(narratorRow(page)).toContainText('Chapter voice · E2E Aria');
 
   await page.goto(detailsUrl());
+
+  await appReady(page);
   await expect(page.getByRole('combobox').first()).toContainText('E2E Cora');
   await page.reload();
+  await appReady(page);
   await expect(page.getByRole('combobox').first()).toContainText('E2E Cora');
 
   // And Chapter One, never overridden, still follows the book voice.
   await chapterRow(page, 'Chapter One').getByRole('button', { name: 'Open chapter editor' }).click();
+  await appReady(page);
   await castMode(page);
   await expect(narratorRow(page)).toContainText('Book default · E2E Cora');
 });
