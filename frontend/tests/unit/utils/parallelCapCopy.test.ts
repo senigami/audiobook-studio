@@ -18,15 +18,12 @@ describe('capHint', () => {
     expect(capHint({ safeMax: 9, hardMax: 9, ceiling: 8, memoryMeasurable: true })).toBeNull();
   });
 
-  it('gives a distinct hint for each measurable branch', () => {
-    const hints = [
-      capHint({ safeMax: 1, hardMax: 2, ceiling: 8, memoryMeasurable: true }),
-      capHint({ safeMax: 2, hardMax: 4, ceiling: 8, memoryMeasurable: true }),
-      capHint({ safeMax: 1, hardMax: 1, ceiling: 8, memoryMeasurable: true }),
-      capHint({ safeMax: 3, hardMax: 3, ceiling: 8, memoryMeasurable: true }),
-    ];
-    hints.forEach((hint) => expect(hint).toEqual(expect.any(String)));
-    expect(new Set(hints).size).toBe(hints.length);
+  // Branch selection, checked against the copy table rather than restated sentences.
+  it('picks the hint branch from the comfortable and hard numbers', () => {
+    expect(capHint({ safeMax: 1, hardMax: 2, ceiling: 8, memoryMeasurable: true })).toBe(PARALLEL_CAP_COPY.hintOneComfortable(2));
+    expect(capHint({ safeMax: 2, hardMax: 4, ceiling: 8, memoryMeasurable: true })).toBe(PARALLEL_CAP_COPY.hintComfortable(2, 4));
+    expect(capHint({ safeMax: 1, hardMax: 1, ceiling: 8, memoryMeasurable: true })).toBe(PARALLEL_CAP_COPY.hintOne);
+    expect(capHint({ safeMax: 3, hardMax: 3, ceiling: 8, memoryMeasurable: true })).toBe(PARALLEL_CAP_COPY.hintUpTo(3));
   });
 });
 

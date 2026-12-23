@@ -758,6 +758,8 @@ describe('ScriptView', () => {
     );
     expect(screen.getByTestId('script-span-s2')).toHaveAttribute('data-render-status', 'rendering');
     expect(screen.getByTestId('script-span-s3')).toHaveAttribute('data-render-status', 'queued');
+    expect(screen.getByTestId('script-span-s1')).toHaveClass('is-book-rendering');
+    expect(screen.getByTestId('script-span-s3')).not.toHaveClass('is-book-rendering');
 
     rerender(
       <ScriptView {...props} renderingSpanIds={new Set(['s3'])} renderingBatchProgressById={{ b2: 0.1 }} />
@@ -765,6 +767,9 @@ describe('ScriptView', () => {
     expect(screen.getByTestId('script-span-s1')).not.toHaveAttribute('data-render-status', 'rendering');
     expect(screen.getByTestId('script-span-s2')).not.toHaveAttribute('data-render-status', 'rendering');
     expect(screen.getByTestId('script-span-s3')).toHaveAttribute('data-render-status', 'rendering');
+    // The visible highlight is a class ScriptView picks separately from the attribute (#385).
+    expect(screen.getByTestId('script-span-s1')).not.toHaveClass('is-book-rendering');
+    expect(screen.getByTestId('script-span-s3')).toHaveClass('is-book-rendering');
   });
 });
 

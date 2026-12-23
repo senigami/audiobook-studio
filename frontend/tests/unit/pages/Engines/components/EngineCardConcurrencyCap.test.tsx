@@ -271,6 +271,13 @@ describe('EngineCard concurrency cap override', () => {
     });
   });
 
+  it('shows no hint before the first answer, and links no description to the field', () => {
+    render(<EngineCard engine={xttsEngine} onUpdate={vi.fn()} />);
+    openCard();
+    expect(document.getElementById('engine-cap-hint-xtts')).toBeNull();
+    expect(screen.getByLabelText('XTTS concurrent render cap')).not.toHaveAttribute('aria-describedby');
+  });
+
   it('shows a refusal inline, snaps the field back to the stored value, and shows no toast', async () => {
     (api.saveEngineCap as any).mockRejectedValue(new ParallelCapRefusedError(refusalFixture()));
     const onShowNotification = vi.fn();

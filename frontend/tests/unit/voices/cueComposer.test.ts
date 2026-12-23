@@ -32,6 +32,22 @@ describe('composeCuePassage', () => {
         expect(result.directionNote.length).toBeGreaterThan(0);
     });
 
+    // Behaviour, not wording: class, tone family and pace each change the passage.
+    it('class, tone family and pace each change the composed passage', () => {
+        const passage = (attrs: VoiceAttributes) => composeCuePassage(attrs).passage;
+        expect(passage({ class: 'creature', tone: ['menacing'] })).not.toEqual(passage({ class: 'synthetic', tone: ['menacing'] }));
+        expect(passage({ class: 'creature', tone: ['menacing'] })).not.toEqual(passage({ class: 'deity', tone: ['menacing'] }));
+        expect(passage({ class: 'human', tone: ['menacing'] })).not.toEqual(passage({ class: 'human', tone: ['cheerful'] }));
+
+        const base: VoiceAttributes = { class: 'human', tone: ['warm'], timbre: ['smooth'] };
+        const sentences = (text: string) => text.split(/[.!?]/).filter(t => t.trim());
+        const slow = sentences(passage({ ...base, pace: 'slow' }));
+        const fast = sentences(passage({ ...base, pace: 'fast' }));
+        const avg = (arr: string[]) => arr.reduce((n, t) => n + t.length, 0) / arr.length;
+        expect(fast.length).toBeGreaterThan(slow.length);
+        expect(avg(fast)).toBeLessThan(avg(slow));
+    });
+
     it('majority tone family wins when tones span families', () => {
         // two comfort tones vs one shadow tone -> comfort wins
         const mostlyComfort = composeCuePassage({ tone: ['warm', 'gentle', 'menacing'] });
