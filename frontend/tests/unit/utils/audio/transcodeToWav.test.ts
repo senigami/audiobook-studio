@@ -29,7 +29,7 @@ function makeMockAudioBuffer(channelSamples: number[][], sampleRate = 44100): Au
 
 function installOfflineAudioContextMock(audioBuffer: AudioBuffer) {
     const decodeAudioData = vi.fn().mockResolvedValue(audioBuffer);
-    const ctor = vi.fn().mockImplementation(() => ({ decodeAudioData }));
+    const ctor = vi.fn().mockImplementation(function () { return { decodeAudioData }; });
     vi.stubGlobal('OfflineAudioContext', ctor);
     return { decodeAudioData, ctor };
 }

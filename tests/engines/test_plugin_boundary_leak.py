@@ -16,12 +16,11 @@ def test_plugin_core_is_portable():
     application modules. Plugin core logic should be portable and only
     depend on the plugin contract, common utilities, or external libraries.
     """
-    root = Path(__file__).parents[2]
-    plugins_dir = root / "tts_engines"
+    from tests.engines.bundled_engines import REPO_ROOT as root, bundled_engine_dirs
 
     violations = []
 
-    for plugin_dir in plugins_dir.iterdir():
+    for plugin_dir in bundled_engine_dirs():
         if not plugin_dir.is_dir():
             continue
 

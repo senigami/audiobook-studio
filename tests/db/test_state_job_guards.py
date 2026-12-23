@@ -31,8 +31,13 @@ class TestShouldDropTerminalUpdate:
     def test_terminal_reset_to_active_not_dropped(self, current_status, incoming_status):
         assert should_drop_terminal_update(current_status, {"status": incoming_status}, False) is False
 
-    def test_force_broadcast_bypasses_drop(self):
-        assert should_drop_terminal_update("cancelled", {"status": "running"}, True) is False
+    @pytest.mark.parametrize("updates", [{"status": "done"}, {"progress": 0.5}])
+    def test_force_broadcast_bypasses_drop(self, updates):
+        assert should_drop_terminal_update("cancelled", updates, True) is False
+
+    @pytest.mark.parametrize("incoming", ["running", "waiting_for_resources"])
+    def test_force_broadcast_never_revives_terminal(self, incoming):
+        assert should_drop_terminal_update("done", {"status": incoming}, True) is True
 
     def test_cancelled_no_incoming_status_dropped(self):
         assert should_drop_terminal_update("cancelled", {"progress": 0.5}, False) is True

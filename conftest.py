@@ -68,6 +68,44 @@ _DEFAULT_TEST_TIMEOUT_SECONDS = _TEST_TIMEOUT_SECONDS
 _PYTEST_LOCK_FILE = None
 
 
+from tests import fixed_tmp_guard  # noqa: E402
+
+fixed_tmp_guard.install()
+
+
+@pytest.fixture(autouse=True)
+def no_fixed_tmp_writes():
+    """Fail a test that wrote to a fixed /tmp path; use tmp_path instead."""
+    writes = fixed_tmp_guard.fixed_tmp_writes
+    if writes:
+        found = sorted(set(writes))
+        writes.clear()
+        pytest.fail(
+            "Something wrote to a fixed path under /tmp outside a test (collection, import "
+            f"or a wider-scoped fixture); use tmp_path: {found}",
+            pytrace=False,
+        )
+    yield
+    if writes:
+        found = sorted(set(writes))
+        writes.clear()
+        pytest.fail(
+            "Test wrote to a fixed path under /tmp, which collides across checkouts; "
+            f"use tmp_path: {found}",
+            pytrace=False,
+        )
+
+
+def pytest_ignore_collect(collection_path, config):
+    """Skip the tests of engines installed locally from the Engines page."""
+    from tests.engines.bundled_engines import ENGINES_ROOT, bundled_engine_names
+
+    if collection_path.parent == ENGINES_ROOT and collection_path.name.startswith("tts_"):
+        if collection_path.name not in bundled_engine_names():
+            return True
+    return None
+
+
 @pytest.fixture
 def isolated_storage(tmp_path, monkeypatch):
     """Configure the four trusted roots for tests that write their own artifacts."""

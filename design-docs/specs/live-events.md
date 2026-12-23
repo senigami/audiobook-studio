@@ -1,7 +1,7 @@
 # Live Event Stream Contract
 
 ```
-spec_version: 1.9.13
+spec_version: 1.9.14
 status: active
 updated: 2026-12-22
 sources:
@@ -24,6 +24,7 @@ sources:
 
 | Version | Date       | Change                      |
 |---------|------------|-----------------------------|
+| 1.9.14  | 2026-12-22 | **`force` no longer lets a frame lift a terminal job out of its terminal state (#249 hardening).** `update_job` drops a forced update for a `done`/`failed`/`cancelled` job unless its status is terminal, a `queued`/`preparing` reset, or absent; the ProgressService emit gate refuses the same forced frames, and treats `completed` (the status `ChapterSynthesisTask` sends straight to the service) as terminal too. Forced status-less and terminal updates, and resets, are unchanged. See queue-jobs.md 1.27.0. |
 | 1.9.13  | 2026-12-22 | **Failed `active_segments_map` entries carry a closed `reason_code` and survive the terminal clear (s322 U6, guided failure recovery).** A `phase: "failed"` entry now includes `reason_code` set to one of `timeout`, `engine_unavailable`, `invalid_request`, `synthesis_failed` (the TTS Server codes, security.md 1.4.4; extracted from the job message by `failure_code_from_message`, anything else is omitted, never free text). The parent's terminal `active_segments_map` write keeps permanently failed entries instead of sending `{}`, so the chapter editor can name the failed lines and offer retry, engine settings or switch voice after the render ends. In-flight entries are still cleared. A failed segment-scoped retry (`api.generateSegments`, `_record_failed_segment_retry` in `orchestrator_helpers.py`) writes the same failed entries for its target segments that are not `done` in the DB (the handler stops at the first failed group, so groups before it rendered). The code is the last `(<code>, ref <id>)` in the message, which may be followed by a `[Engine: ...]` tag. Additive; the frontend contract types gain `'failed'`. |
 | 1.9.12  | 2026-12-09 | **First-snapshot completion seeding in `useJobs`:** historical `done` jobs present in the first `jobs_snapshot` are seeded into `initialHistory` without firing `onJobComplete`, while live completions (including those arriving before the first snapshot) and reconnect catch-up completions fire `onJobComplete` once per observed batch. |
 | 1.9.11  | 2026-10-04 | Wording fix (no behavior change): "never emits `done`/`failed` after `cancelled`" is scoped to a task whose terminal `cancel()` owns; the route fallbacks and a re-entry are outside it (`queue-jobs.md` 3.4a) (#258). |
@@ -326,7 +327,7 @@ Defined by `update_job` in `app/db/state_jobs.py` (B13 docstring) and
 
 | Flag                  | Effect                                                                      |
 |-----------------------|-----------------------------------------------------------------------------|
-| `force_broadcast`     | Bypasses terminal-state early-return, regression protection, and the "no changed fields" guard. Propagated downstream so `broadcast_job_updated` can detect it. |
+| `force_broadcast`     | Bypasses terminal-state early-return (except a move from terminal to any status that is neither terminal nor a `queued`/`preparing` reset), regression protection, and the "no changed fields" guard. Propagated downstream so `broadcast_job_updated` can detect it. |
 | `skip_job_updated`    | Suppresses the `queue_item_status` WebSocket event for `classification=job` rows. SQLite sync and chapter/queue invalidation broadcasts are unaffected. |
 | `skip_studio_job_event` | Suppresses all studio_event emissions inside `broadcast_job_updated`. Other broadcasts fire normally. |
 

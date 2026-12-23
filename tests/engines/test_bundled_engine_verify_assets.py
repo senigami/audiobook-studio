@@ -16,9 +16,9 @@ import pytest
 
 from studio_plugin_sdk import StudioTTSEngine
 from studio_plugin_sdk.types import VerificationResult
+from tests.engines.bundled_engines import bundled_manifests
 
-_ENGINES_ROOT = Path(__file__).resolve().parents[2] / "tts_engines"
-_MANIFESTS = sorted(_ENGINES_ROOT.glob("*/manifest.json"))
+_MANIFESTS = bundled_manifests()
 
 NO_ASSET_ENGINES = {
     "tts_mixed": "delegates to the engines it mixes and has no test of its own",
@@ -51,6 +51,17 @@ def _search_order_for(manifest_path: Path):
 def test_manifests_are_discovered():
     names = {m.parent.name for m in _MANIFESTS}
     assert names == {"tts_xtts", "tts_mixed"}
+    assert all(m.is_file() for m in _MANIFESTS)
+
+
+def test_every_engine_allow_line_parses():
+    """An allow-list line the parser skips would drop that engine from every scan."""
+    from tests.engines.bundled_engines import REPO_ROOT, _ALLOW_LINE
+
+    lines = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    engine_lines = [ln.strip() for ln in lines if ln.strip().startswith("!") and "tts_engines/tts_" in ln]
+    assert engine_lines
+    assert [ln for ln in engine_lines if not _ALLOW_LINE.match(ln)] == []
 
 
 @pytest.mark.parametrize("manifest_path", _MANIFESTS, ids=lambda p: p.parent.name)

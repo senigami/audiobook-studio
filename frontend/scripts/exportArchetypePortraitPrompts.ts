@@ -10,7 +10,8 @@
  * script can never drift from what the app actually looks up at
  * `frontend/public/archetype-portraits/<slug>.png`).
  *
- * Run with: npm run export:archetype-portraits (from frontend/)
+ * Run with: npm run export:archetype-portraits (from frontend/), which loads it
+ * through Vite's runnerImport so the extensionless src imports resolve.
  * Re-run any time archetypes are added to voice_archetypes.json — the sheet
  * always reflects the full current list, so keeping new characters styled
  * consistently with the rest is a one-command operation.

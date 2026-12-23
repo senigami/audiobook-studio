@@ -1,19 +1,15 @@
 """#270: the external TTS API is off until switched on; switching on makes a key."""
 import importlib
-import os
 
 import pytest
 from fastapi.testclient import TestClient
 
-DB_PATH = "/tmp/test_tts_api_switch.db"
 LAN = ("192.168.1.50", 50000)
 
 
 @pytest.fixture(autouse=True)
-def isolated_db():
-    if os.path.exists(DB_PATH):
-        os.unlink(DB_PATH)
-    os.environ["DB_PATH"] = DB_PATH
+def isolated_db(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "test_tts_api_switch.db"))
     import app.db.core as db_core
     importlib.reload(db_core)
     db_core.init_db()
@@ -21,8 +17,6 @@ def isolated_db():
     update_settings({"tts_api_enabled": False, "tts_api_key": "", "lan_binding_enabled": False})
     yield
     update_settings({"tts_api_enabled": False, "tts_api_key": "", "lan_binding_enabled": False})
-    if os.path.exists(DB_PATH):
-        os.unlink(DB_PATH)
 
 
 @pytest.fixture

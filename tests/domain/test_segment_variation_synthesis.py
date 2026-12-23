@@ -26,7 +26,7 @@ from unittest.mock import call, patch
 # Mixed-handler variant path (B4 regression guard)
 # ---------------------------------------------------------------------------
 
-def test_render_segment_uses_variant_profile_name_for_resolution():
+def test_render_segment_uses_variant_profile_name_for_resolution(tmp_path):
     """_render_segment must call get_speaker_settings and get_voice_profile_dir
     with the FULL compound profile name "Aria - Whisper", NOT the base "Aria".
 
@@ -63,7 +63,7 @@ def test_render_segment_uses_variant_profile_name_for_resolution():
             "xtts",
             "Hello, whispered voice.",
             "Aria - Whisper",
-            Path("/tmp/seg.wav"),
+            tmp_path / "seg.wav",
             safe_mode=False,
             on_output=lambda _: None,
             cancel_check=lambda: False,
