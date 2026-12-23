@@ -11,7 +11,8 @@ import { useDirtyGuard } from '../DirtyGuardContext';
 import { InspectorContent, useWorkspaceStatus } from '../WorkspaceContext';
 import { ChapterLines } from '../ChapterLines';
 import { useChapterScript } from '../useChapterScript';
-import { findSplitOffset, toCodePointOffset } from './SegmentSplitter';
+import { findSplitOffset } from './SegmentSplitter';
+import { toCodePointOffset } from '@/utils/codePoints';
 
 // The engine's synthesis buffer (chapter-editor-modes.md §7, ~500 chars for
 // XTTS). The server derives a per-engine limit from the plugin manifest, but

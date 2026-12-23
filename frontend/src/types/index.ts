@@ -178,6 +178,7 @@ export interface ScriptAssignment {
 
 export interface ScriptRangeAssignment {
   start_span_id: string;
+  /** Offsets count Unicode code points, as the server slices them, not UTF-16 units. */
   start_offset: number;
   end_span_id: string;
   end_offset: number;

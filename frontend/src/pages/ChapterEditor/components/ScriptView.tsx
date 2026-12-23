@@ -23,6 +23,7 @@ import { computeSpanRenderProgress, batchEngineStatus as computeBatchEngineStatu
 import { AnnotationGutter } from '@/pages/ChapterEditor/components/AnnotationGutter';
 import { castGlyphsForSpan } from '@/pages/ChapterEditor/components/AnnotationGutter/castGlyphs';
 import { isStageDirection, spanCue, wordBoundsAtOffset, type BrushSize, type PaintTarget } from '@/pages/ChapterEditor/castBrush';
+import { toCodePointOffset } from '@/utils/codePoints';
 import { formatCueDisplay } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/cueFormat';
 import { VoicePreviewButton } from '@/components/VoicePreviewButton';
 import { useRovingTabindex } from '@/hooks/useRovingTabindex';
@@ -107,9 +108,14 @@ function sourceWordBounds(source: string, displayed: string, offset: number): { 
  * Whitespace here is JS `/\s/`; the backend twin uses Python `str.isspace()`.
  * The definitions differ only at exotic codepoints (U+FEFF is JS-only whitespace;
  * U+0085 / U+001C-1F are Python-only). Because the backend snaps last and is
- * authoritative, any disagreement can at most over-expand a selection or briefly
- * mis-draw this preview — never a mid-word split. Don't "fix" the divergence
- * without changing the design-doc spec, which defines both classes literally.
+ * authoritative, a disagreement can never produce a mid-word split; the
+ * guarantee is word-level integrity only. It can shift which words a
+ * selection covers (dropping one as well as adding one), and so can an
+ * offset in the wrong unit. Offsets here are UTF-16 units; post them through
+ * `snapOffsetForServer`, which converts to the code points the server counts.
+ * `tests/fixtures/snap_parity.json` pins both twins, divergence included.
+ * Don't "fix" the divergence without changing the design-doc spec, which
+ * defines both classes literally.
  */
 export function snapOffsetToWordBoundary(
   text: string,
@@ -124,6 +130,11 @@ export function snapOffsetToWordBoundary(
   let end = offset;
   while (end < text.length && !isWhitespace(text[end])) end++;
   return boundary === 'start' ? start : end;
+}
+
+/** Snap a DOM (UTF-16) offset and return it in code points, ready to post. */
+export function snapOffsetForServer(text: string, offset: number, boundary: 'start' | 'end'): number {
+  return toCodePointOffset(text, snapOffsetToWordBoundary(text, offset, boundary));
 }
 
 interface ScriptViewProps {
@@ -548,7 +559,12 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
       return {
         kind: 'range',
         anchorSpanId: spanId,
-        range: { start_span_id: spanId, start_offset: bounds.start, end_span_id: spanId, end_offset: bounds.end },
+        range: {
+          start_span_id: spanId,
+          start_offset: toCodePointOffset(span.text, bounds.start),
+          end_span_id: spanId,
+          end_offset: toCodePointOffset(span.text, bounds.end),
+        },
       };
     }
     return { kind: 'spans', spanIds: [spanId], anchorSpanId: spanId };
@@ -666,10 +682,21 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
     // *rendering* span draws per-character nodes (SegmentProgressText), so the
     // raw offset may not map to full-span text — that pre-existing edge case is
     // out of scope for this task and intentionally not handled here.
-    const startText = spanMap.get(startSpanId)?.text ?? '';
-    const endText = spanMap.get(endSpanId)?.text ?? '';
-    const startOffset = snapOffsetToWordBoundary(startText, range.startOffset, 'start');
-    const endOffset = snapOffsetToWordBoundary(endText, range.endOffset, 'end');
+    const startSpan = spanMap.get(startSpanId);
+    const endSpan = spanMap.get(endSpanId);
+    // DOM offsets index the text on screen. With safe text shown and differing
+    // from the source there is no reliable map back to a source offset, so
+    // range selection is off for that line; the word brush still maps words.
+    const showsChangedText = (s: ScriptSpan | undefined) => !!s && showSafeText && getDisplayText(s) !== s.text;
+    if (showsChangedText(startSpan) || showsChangedText(endSpan)) {
+      setPendingSelection(null);
+      setPopoverPos(null);
+      return;
+    }
+    const startText = startSpan?.text ?? '';
+    const endText = endSpan?.text ?? '';
+    const startOffset = snapOffsetForServer(startText, range.startOffset, 'start');
+    const endOffset = snapOffsetForServer(endText, range.endOffset, 'end');
 
     setPendingSelection({
       start_span_id: startSpanId,

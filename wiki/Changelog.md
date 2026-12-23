@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-23
+
+### Chapter editor
+
+- **Assigning a voice to selected words after an emoji picks the right words:** selecting words in the book view, or painting a word with the word brush, no longer lands one word off for each emoji or rare CJK character earlier in the line.
+- **No mis-assigned selections in safe text:** while safe text is shown and a line reads differently from its source, selecting part of that line no longer offers Assign (it could assign the wrong words). Turn safe text off to assign part of the line, or use the word brush, which still maps words correctly.
+
+### Engines
+
+- **Engine settings can show more than one link:** a plugin's settings panel can now show extra links beside its help link, so Voxtral can offer "Open Mistral console" next to its key instructions once its plugin ships the link.
+
 ## [Fixed] - 2026-12-22
 
 ### Chapter editor

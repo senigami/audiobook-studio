@@ -1,8 +1,8 @@
 # Plugin Contract
 
 ```
-spec_version: 1.19.0
-updated: 2026-12-21
+spec_version: 1.21.0
+updated: 2026-12-23
 status: active
 sources:
   - app/engines/voice/sdk.py
@@ -31,6 +31,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.21.0  | 2026-12-23 | **Optional `x-ui.links` in a settings schema (senigami/studio-tts-voxtral#1).** Additive, no version field moves: a schema's top-level `x-ui` MAY carry `links`, a list of `{label, url}`, shown on the Engines page as buttons beside the `help_url` button, each opening in a new tab. An item without a non-empty string `label` or with a URL that is not `http(s)` is dropped. Lets Voxtral add "Open Mistral console" next to its key instructions. See §Settings schema — panel links. Test: `EngineMetadataPanel.test.tsx`. |
 | 1.19.0  | 2026-12-21 | **`ctx.get_plugin_data_dir(engine_id)` validates the id.** A plugin could pass `../x` and create a directory outside `plugin_data/`; the id now goes through `validate_engine_id` (`ENGINE_ID_RE`) and raises `ValueError` first, so a plugin writes only under `plugin_data/<engine_id>/`. `tests/engines/test_plugin_data_containment.py` pins it with the settings-store containment. The template (`docs/plugin-sdk/plugin-template/`) is covered by `tests/engines/test_plugin_template_lifecycle.py`: it installs, synthesizes, and is absent from production discovery. |
 | 1.18.0  | 2026-12-21 | **Cancel is scoped to one attempt (issue #393).** `POST /synthesize` accepts an optional `attempt_id`; `POST /tasks/{task_id}/cancel` accepts an optional JSON body `{"attempt_id": ...}`. The server keys its cancel marker by (task id, attempt id): a cancel with an attempt id cancels only that attempt, a cancel with none cancels every attempt of the task (the user-cancel path, unchanged). `TtsClient.synthesize` generates a fresh attempt id per call when a task id is given, and on a client timeout it cancels that attempt on the server, so a retry with the same task id renders instead of being cancelled by the stale marker. Both fields are optional, so older callers and plugins are unaffected; plugins still only see `req.cancel_check()`. |
 | 1.17.0  | 2026-12-21 | **Studio enforces the contract in one place (Release H).** (1) `min_studio` is checked by `_validate_manifest`: a manifest that needs a newer Studio than `app.version.STUDIO_VERSION` is refused with a `PluginLoadError` naming both versions; the field stays optional and accepts numeric `MAJOR[.MINOR[.PATCH]]` only (pre-release suffixes such as `-beta` are refused). (2) One engine-id rule, `app/engines/engine_ids.py`: `ENGINE_ID_RE = ^[a-z][a-z0-9]{1,14}$`, folder rule `^tts_[a-z][a-z0-9]{1,14}$`. The zip import and preview paths used `[a-z0-9_]` and installed an id the loader then skipped; they now share the rule, and also run the full `_validate_manifest` (all four version fields, `min_studio`, id) before anything is extracted. (3) Built-in status is Studio's, not the manifest's: `engine_ids.BUILT_IN_ENGINE_IDS = {"mixed"}` feeds health, the uninstall guard, the registry and the bridge; a manifest that declares `built_in` for another id is loaded as not built-in with a warning. (4) pip entry-point discovery (`studio.tts` group) is removed; plugins are folders. (5) `studio_plugin_sdk.testing.FakeStudioPluginContext` is a no-`app.*` test double for `StudioPluginContext` (see the plugin guide, "Test without Studio"). (6) `POST /plugins/refresh` loads only folders added since the last scan and unloads only removed ones; a plugin that stays loaded is never shut down or re-instantiated, so a folder changed in place is not reloaded (restart the TTS Server, or reinstall through the Engines page, which reloads) (still refused with 409 while a synthesis runs). (7) Engine `settings.json`/`state.json` are written atomically (temp file plus `os.replace` under a lock), a corrupt file is copied to `.bak` and logged as an error before defaults are used, and `settings.json` is mode 0600. (8) The TTS Server announces `READY` from the ASGI lifespan, uvicorn's graceful-shutdown deadline is shorter than the watchdog's SIGTERM grace, and the watchdog never leaves a child running after `stop()`. |
@@ -436,6 +437,25 @@ report ready; `tts_xtts`'s `xtts_env_ready()` mitigates the common case (a
 mid-install/interrupted state) by requiring the completion marker
 (`coqui_tts-*.dist-info`) pip writes only once an install finishes, rather
 than the package directory alone (which exists well before that point).
+
+---
+
+## Settings schema — panel links
+
+The schema's top-level `x-ui` object styles the engine's settings panel on the
+Engines page. Besides `help_url` and `help_label` (one help button), it MAY carry
+`links`, extra buttons shown beside the help button:
+
+```json
+"x-ui": {
+  "help_label": "Open Mistral API key instructions",
+  "help_url": "https://docs.mistral.ai/getting-started/quickstart/",
+  "links": [{ "label": "Open Mistral console", "url": "https://console.mistral.ai/api-keys" }]
+}
+```
+
+Each item needs a non-empty string `label` and an `http(s)` `url`; anything else is
+dropped. Links open in a new tab.
 
 ---
 
