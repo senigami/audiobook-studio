@@ -207,7 +207,7 @@ The local lint rule `local/no-sync-query-after-fire-event` (`frontend/eslint-rul
 
 ## On-demand sweeps
 
-Build-time verification sweeps (scan the source tree, check installed engines or manifests) are not regression tests. They carry `@pytest.mark.ondemand` and are deselected by default.
+Build-time verification sweeps (a real-tool end-to-end run that a mocked test already proves, a scan of the source tree or installed engines) are not regression tests. They carry `@pytest.mark.ondemand` and are deselected by default. A test that guards a fixed bug or a contract stays in the default run, including the one real-ffmpeg assembly smoke test and the bundled-manifest footprint guard (#251).
 
 | Marker | Deselected by | How to run |
 |--------|---------------|------------|

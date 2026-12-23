@@ -662,7 +662,6 @@ def test_run_waiting_on_another_assembly_says_so(isolated_storage):
     assert results[0].status == "cancelled"
 
 
-@pytest.mark.ondemand
 @needs_ffmpeg
 def test_mixed_sample_rates_produce_one_correct_book(tmp_path):
     from app.engines.audiobook_utils import assemble_audiobook

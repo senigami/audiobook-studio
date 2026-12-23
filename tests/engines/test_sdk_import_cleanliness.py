@@ -10,6 +10,8 @@ Confirmed boundary:
 from __future__ import annotations
 
 import ast
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -87,3 +89,19 @@ def test_sdk_no_app_imports_anywhere_outside_context(path: Path) -> None:
         f"studio_plugin_sdk/{path.name} has app.* imports (only context.py "
         f"function bodies are sanctioned):\n" + "\n".join(hits)
     )
+
+
+def test_importing_every_sdk_module_loads_no_app_module() -> None:
+    """Runtime check the AST gates cannot make: importlib/__import__ calls and
+    module-level calls into context.py's lazy imports both pull app.* in."""
+    modules = ["studio_plugin_sdk", *(f"studio_plugin_sdk.{p.stem}" for p in _SDK_FILES if p.stem != "__init__")]
+    code = (
+        "import importlib, sys\n"
+        f"for name in {modules!r}: importlib.import_module(name)\n"
+        "bad = sorted(m for m in sys.modules if m == 'app' or m.startswith('app.'))\n"
+        "assert not bad, bad\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], cwd=_SDK_DIR.parent, capture_output=True, text=True, timeout=60
+    )
+    assert result.returncode == 0, result.stderr
