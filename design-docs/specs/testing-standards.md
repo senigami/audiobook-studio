@@ -1,7 +1,7 @@
 # Testing Standards
 
 ```
-spec_version: 1.0.4
+spec_version: 1.0.5
 status: active
 created: 2026-06-10
 updated: 2026-12-22
@@ -17,6 +17,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.0.5   | 2026-12-22 | On-demand sweeps: frontend source/CSS scans live in `frontend/tests/ondemand/`, excluded from the default vitest run; run with `npm run test:ondemand` |
 | 1.0.4   | 2026-12-22 | On-demand sweeps: pytest marker `ondemand` is deselected by default (`addopts -m "not ondemand"`); run with `pytest -m ondemand` |
 | 1.0.3   | 2026-12-21 | R4: local lint rule `local/no-sync-query-after-fire-event` (frontend/eslint-rules/) warns on a `fireEvent` statement followed directly by a synchronous `getBy*`; existing sites are not yet fixed. Backend tests build DB paths from `tmp_path`, never a fixed `/tmp` file |
 | 1.0.2   | 2026-12-08 | R4: note that a first-paint query (`getByRole`) does not wait for async state; assert inside `waitFor`/`findBy*` |
@@ -212,6 +213,7 @@ Build-time verification sweeps (a real-tool end-to-end run that a mocked test al
 | Marker | Deselected by | How to run |
 |--------|---------------|------------|
 | `ondemand` | `addopts = -m "not ondemand"` in `pytest.ini` | `pytest -m ondemand` |
+| `frontend/tests/ondemand/` | `exclude` in `frontend/vitest.config.ts` | `npm run test:ondemand` (from `frontend/`) |
 
 ## Classification Rubric
 

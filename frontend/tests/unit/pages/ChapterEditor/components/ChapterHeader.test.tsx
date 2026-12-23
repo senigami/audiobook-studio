@@ -519,97 +519,31 @@ describe('ChapterHeader', () => {
     expect(capturedStatus.segmentProgressBarSelection.evidenceWeightFraction).toBe(1.0);
   });
 
-  it('proves evidenceWeightFraction decreases as progress decreases for the same block size', () => {
+  // evidenceWeightFraction = coverage (block weight / 500, clamped) x clamp01(progress);
+  // zero progress is not special-cased, so it stays 0 rather than a fabricated 1.0.
+  it.each([
+    { progress: 0.5, reasonCode: undefined, expected: 0.4 },
+    { progress: 0.25, reasonCode: undefined, expected: 0.2 },
+    { progress: 0, reasonCode: 'segment_start', expected: 0 },
+    { progress: 0, reasonCode: 'START_SYNTHESIS', expected: 0 },
+  ])('derives evidenceWeightFraction $expected from progress $progress (reason $reasonCode)', ({ progress, reasonCode, expected }) => {
     let capturedStatus: any = null;
-    const TestComponent = ({ progress, activeRenderBatchWeight }: { progress: number, activeRenderBatchWeight: number }) => {
+    const TestComponent = () => {
       const mockJob = React.useMemo(() => ({
         id: 'job-confidence-progress-test',
         status: 'running' as const,
-        progress: progress,
+        progress,
         active_segment_id: 'seg-1',
         active_segment_progress: progress,
-        hasSegmentSupport: true,
-      }), [progress]);
-      capturedStatus = useChapterStatus(
-        mockChapter as any,
-        undefined,
-        mockJob as any,
-        false,
-        1,
-        false,
-        null,
-        activeRenderBatchWeight
-      );
-      return null;
-    };
-
-    // Case 1: activeRenderBatchWeight = 400 (coverage = 0.8), progress = 0.5 => weight = 0.8 * 0.5 = 0.4
-    const { rerender } = render(<TestComponent progress={0.5} activeRenderBatchWeight={400} />);
-    expect(capturedStatus.segmentProgressBarSelection.evidenceWeightFraction).toBeCloseTo(0.4);
-
-    // Case 2: progress = 0.25 => weight = 0.8 * 0.25 = 0.2
-    rerender(<TestComponent progress={0.25} activeRenderBatchWeight={400} />);
-    expect(capturedStatus.segmentProgressBarSelection.evidenceWeightFraction).toBeCloseTo(0.2);
-  });
-
-  it('does NOT inflate evidenceWeightFraction at segment_start 0.0 progress (no zero-special hack)', () => {
-    let capturedStatus: any = null;
-    const TestComponent = () => {
-      const mockJob = React.useMemo(() => ({
-        id: 'job-seg-start',
-        status: 'running' as const,
-        progress: 0.0,
-        active_segment_id: 'seg-1',
-        active_segment_progress: 0.0,
-        reason_code: 'segment_start',
+        reason_code: reasonCode,
         hasSegmentSupport: true,
       }), []);
-      capturedStatus = useChapterStatus(
-        mockChapter as any,
-        undefined,
-        mockJob as any,
-        false,
-        1,
-        false,
-        null,
-        400
-      );
+      capturedStatus = useChapterStatus(mockChapter as any, undefined, mockJob as any, false, 1, false, null, 400);
       return null;
     };
 
     render(<TestComponent />);
-    // Zero progress is no longer treated as special: evidence weight is derived from
-    // real progress (coverage × clamp01(progress)), so at 0% it is 0 — not a fabricated 1.0.
-    expect(capturedStatus.segmentProgressBarSelection.evidenceWeightFraction).toBe(0);
-  });
-
-  it('does NOT inflate evidenceWeightFraction at START_SYNTHESIS 0.0 progress (no zero-special hack)', () => {
-    let capturedStatus: any = null;
-    const TestComponent = () => {
-      const mockJob = React.useMemo(() => ({
-        id: 'job-synth-start',
-        status: 'running' as const,
-        progress: 0.0,
-        active_segment_id: 'seg-1',
-        active_segment_progress: 0.0,
-        reason_code: 'START_SYNTHESIS',
-        hasSegmentSupport: true,
-      }), []);
-      capturedStatus = useChapterStatus(
-        mockChapter as any,
-        undefined,
-        mockJob as any,
-        false,
-        1,
-        false,
-        null,
-        400
-      );
-      return null;
-    };
-
-    render(<TestComponent />);
-    expect(capturedStatus.segmentProgressBarSelection.evidenceWeightFraction).toBe(0);
+    expect(capturedStatus.segmentProgressBarSelection.evidenceWeightFraction).toBeCloseTo(expected);
   });
 
   it('proves the segment bar still uses deriveActiveBatchProgress only when there is no active segment', () => {

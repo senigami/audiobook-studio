@@ -125,7 +125,8 @@ describe('App', () => {
     }) as any
   })
 
-  it('surfaces a retryable error banner with accurate copy when the initial data fetch fails (F15)', async () => {
+  it('surfaces a retryable error banner with accurate copy and recovers on the auto-poll (F15)', async () => {
+    vi.useFakeTimers()
     let homeCallCount = 0
     global.fetch = vi.fn((url) => {
       if (url === '/api/home') {
@@ -151,20 +152,25 @@ describe('App', () => {
       </MemoryRouter>
     )
 
-    await waitFor(() => {
-      expect(screen.getByTestId('startup-error-indicator')).toBeTruthy()
+    // Flush the initial (rejected) fetch with no real timers.
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
     })
+    expect(screen.getByTestId('startup-error-indicator')).toBeTruthy()
     expect(screen.getByText(/Couldn't reach Audiobook Studio/)).toBeTruthy()
     // Exact string, not a substring match — pins the dash rendering as a real
     // "—" character rather than a literal "—" escape sequence (JSX text
     // children do not process JS string escapes the way a JS string literal does).
     expect(screen.getByText('network down — retrying automatically…')).toBeTruthy()
 
-    fireEvent.click(screen.getByTestId('startup-retry-button'))
-
-    await waitFor(() => {
-      expect(screen.queryByTestId('startup-error-indicator')).toBeFalsy()
-    }, { timeout: 2000 })
+    // The 1s auto-poll recovers without any button press.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1100)
+    })
+    expect(homeCallCount).toBe(2)
+    expect(screen.queryByTestId('startup-error-indicator')).toBeFalsy()
   })
 
   it('recovers from the manual retry button alone, before the 1s auto-poll would fire (F15)', async () => {

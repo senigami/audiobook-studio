@@ -1,6 +1,6 @@
 /**
  * Stage-5 gate coverage for the backlog-batch-mobile-mode-and-cleanup plan
- * (task 016) — Playwright snapshot + axe scans for 3 pages this plan actually
+ * (task 016) — axe scans for 2 pages this plan actually
  * touched, at light+dark theme. Mirrors the setup/teardown of
  * `tests/e2e/a11y/axe.spec.ts`; both are blocking in CI since #321.
  *
@@ -13,14 +13,10 @@
  *     QueueDrawerHost split out of App.tsx) — reached via the `/queue` route,
  *     which `useQueueDrawer` (QueueDrawerHost.tsx) opens as an overlay over
  *     whatever page was already showing, then redirects away from `/queue`.
- *   - Voices page (empty state) — reused from the same fixture/route recipe
- *     as `axe.spec.ts`'s "voices page (empty state)" target; called out
- *     alongside Library/Book as a plan-relevant candidate and is the
- *     lowest-risk of the four candidates against upstream shape drift.
  *
- * Both a Playwright snapshot (`toHaveScreenshot`, 2% diff tolerance per doc
- * 07 §4.1's own snapshot precedent) and an axe scan (serious/critical +
- * color-contrast, per doc 07 §4.2 / the a11y-axe CI job) run per page/theme.
+ * An axe scan (serious/critical + color-contrast, per doc 07 §4.2 / the a11y-axe
+ * CI job) runs per page/theme. The voices page empty state is scanned in
+ * axe.spec.ts.
  *
  * Known violations: none (emptied 2026-12-21, #321); every scan is a plain `test`.
  *
@@ -172,27 +168,6 @@ const setupQueueDrawerPage = async (page: Page) => {
   ]));
 };
 
-// Voices page — deliberately scanned in its empty-data state, matching
-// axe.spec.ts's own "voices page (empty state)" target verbatim.
-const setupVoicesPage = async (page: Page) => {
-  await mockEmptyJobsWebSocket(page);
-  await page.route('**/api/home', route => fulfillJson(route, {
-    jobs: {},
-    settings: {},
-    engines: [],
-    paused: false,
-    chapters: [],
-    narrator_ok: true,
-    speaker_profiles: [],
-    speakers: [],
-    projects: [],
-    system_info: { startup_ready: true },
-  }));
-  await page.route('**/api/speakers', route => fulfillJson(route, []));
-  await page.route('**/api/voices/', route => fulfillJson(route, []));
-  await page.route('**/api/processing_queue', route => fulfillJson(route, []));
-};
-
 type ScanTarget = {
   name: string;
   viewport?: { width: number; height: number };
@@ -217,13 +192,6 @@ const SCAN_TARGETS: ScanTarget[] = [
       await setupQueueDrawerPage(page);
       await page.goto('/queue');
       await page.getByLabel('Processing Queue').getByText('Mobile Gate Chapter').waitFor({ state: 'visible', timeout: 15000 });
-    },
-  },
-  {
-    name: 'voices page (empty state)',
-    goto: async (page) => {
-      await setupVoicesPage(page);
-      await page.goto('/voices');
     },
   },
 ];

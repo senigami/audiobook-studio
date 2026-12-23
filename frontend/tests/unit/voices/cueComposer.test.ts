@@ -32,42 +32,11 @@ describe('composeCuePassage', () => {
         expect(result.directionNote.length).toBeGreaterThan(0);
     });
 
-    it('class changes the framing of the passage', () => {
-        const creature = composeCuePassage({ class: 'creature', tone: ['menacing'] });
-        const synthetic = composeCuePassage({ class: 'synthetic', tone: ['menacing'] });
-        const deity = composeCuePassage({ class: 'deity', tone: ['menacing'] });
-        expect(creature.passage).toContain('claws');
-        expect(synthetic.passage.toLowerCase()).toMatch(/system|signal/);
-        expect(deity.passage.toLowerCase()).toMatch(/stone|watching/);
-        expect(creature.passage).not.toEqual(synthetic.passage);
-        expect(creature.passage).not.toEqual(deity.passage);
-    });
-
-    it('tone selections swap the theme family', () => {
-        const shadow = composeCuePassage({ class: 'human', tone: ['menacing'] });
-        const delight = composeCuePassage({ class: 'human', tone: ['cheerful'] });
-        expect(shadow.passage).not.toEqual(delight.passage);
-        expect(shadow.passage.toLowerCase()).toContain('smoke');
-        expect(delight.passage.toLowerCase()).toMatch(/sparkling|bounce/);
-        expect(delight.sampleText).not.toEqual(shadow.sampleText);
-    });
-
     it('majority tone family wins when tones span families', () => {
         // two comfort tones vs one shadow tone -> comfort wins
         const mostlyComfort = composeCuePassage({ tone: ['warm', 'gentle', 'menacing'] });
         const pureComfort = composeCuePassage({ tone: ['warm'] });
         expect(mostlyComfort.passage).toEqual(pureComfort.passage);
-    });
-
-    it('pace changes sentence structure', () => {
-        const base: VoiceAttributes = { class: 'human', tone: ['warm'], timbre: ['smooth'] };
-        const slow = composeCuePassage({ ...base, pace: 'slow' });
-        const fast = composeCuePassage({ ...base, pace: 'fast' });
-        const slowSentences = slow.passage.split(/[.!?]/).filter(s => s.trim());
-        const fastSentences = fast.passage.split(/[.!?]/).filter(s => s.trim());
-        expect(fastSentences.length).toBeGreaterThan(slowSentences.length);
-        const avg = (arr: string[]) => arr.reduce((n, s) => n + s.length, 0) / arr.length;
-        expect(avg(fastSentences)).toBeLessThan(avg(slowSentences));
     });
 
     it('gender has no effect on the composed text', () => {

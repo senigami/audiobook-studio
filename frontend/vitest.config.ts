@@ -18,6 +18,8 @@ export default mergeConfig(viteConfig, defineConfig({
       'node_modules/**',
       '**/node_modules/**',
       'tests/e2e/**',
+      // Build-time source scans; run with `npm run test:ondemand`.
+      'tests/ondemand/**',
     ],
     coverage: {
       provider: 'v8',

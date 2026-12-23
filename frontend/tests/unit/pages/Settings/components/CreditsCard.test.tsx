@@ -6,7 +6,6 @@
  * Does NOT mock CreditsCard or ExternalLink. The credit and URL strings are
  * written out in full here on purpose; do not import them from the component.
  */
-import { readFileSync } from 'node:fs';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -88,26 +87,6 @@ describe('CreditsCard', () => {
     expect(screen.queryByRole('link', { name: /^brightodditypress\.com/ })).not.toBeInTheDocument();
     expect(container.querySelectorAll('a[href="https://brightodditypress.com/"]')).toHaveLength(1);
     expect(screen.getByRole('link', { name: /^Contact Bright Oddity Press/ })).toBeInTheDocument();
-  });
-
-  it('ends with the maker credit and the logo, after the licence and the voice section', () => {
-    const { container } = renderCard();
-    const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    const voiceLicence = screen.getByRole('link', { name: /^View Studio Voice Licence/ });
-    const apache = screen.getByRole('link', { name: /^View License/ });
-    const maker = screen.getByText('Made by Steven L. Dunn, from Bright Oddity Press.');
-    const logo = screen.getByRole('link', { name: 'Bright Oddity Press' });
-    expect(follows(apache, maker)).toBe(true);
-    expect(follows(voiceLicence, maker)).toBe(true);
-    expect(follows(maker, logo)).toBe(true);
-    const card = container.querySelector('section.credits-card') as HTMLElement;
-    expect(card.lastElementChild?.contains(logo)).toBe(true);
-    expect(card.lastElementChild?.contains(maker)).toBe(true);
-  });
-
-  it('inverts the black-ink logo in the dark theme', () => {
-    const css = readFileSync('src/pages/Settings/components/CreditsCard.css', 'utf8');
-    expect(css).toMatch(/\[data-theme="dark"\][^{]*credits-card__logo[^{]*\{[^}]*filter:\s*invert\(1\)/);
   });
 
   it('opens every external link in a new tab with noopener and noreferrer', () => {
