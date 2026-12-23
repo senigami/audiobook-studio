@@ -8,7 +8,7 @@ import pytest
 from app.db.chapters import create_chapter
 from app.db.core import get_connection
 from app.db.projects import create_project
-from app.db.segments import get_chapter_segments
+from app.db.segments import get_chapter_segments, segment_text_hash
 from app.orchestration.tasks.base import TaskResult
 
 
@@ -37,9 +37,9 @@ def test_punctuation_rows_become_silence_never_reach_the_engine_and_stitch_in_or
         conn.execute("DELETE FROM chapter_segments WHERE chapter_id = ?", (cid,))
         for order, text in enumerate(texts):
             conn.execute(
-                """INSERT INTO chapter_segments (id, chapter_id, segment_order, text_content, character_id,
-                   speaker_profile_name, audio_status) VALUES (?, ?, ?, ?, 'char_a', 'Voice A', 'unprocessed')""",
-                (f"s{order}", cid, order, text),
+                """INSERT INTO chapter_segments (id, chapter_id, segment_order, text_content, text_hash, character_id,
+                   speaker_profile_name, audio_status) VALUES (?, ?, ?, ?, ?, 'char_a', 'Voice A', 'unprocessed')""",
+                (f"s{order}", cid, order, text, segment_text_hash(text)),
             )
         conn.commit()
     rows = get_chapter_segments(cid)

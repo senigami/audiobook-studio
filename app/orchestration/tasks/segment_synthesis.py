@@ -51,6 +51,24 @@ SEGMENT_STALL_TIMEOUT_SECONDS = 60.0
 # permanent — it must not block sibling segments or retry a third time.
 MAX_SEGMENT_ATTEMPTS = 2
 
+# A child whose rendered line no longer matches its row (the write-back guard
+# discarded it). Internal to the fan-out: the parent turns it into a failed
+# chapter with a plain message, never a failed line (#522).
+STALE_STATUS = "stale"
+
+
+def _stitch_failure_message(exc: Exception, *, where: str) -> str:
+    """The job message for a stitch that raised.
+
+    A chapter that changed during the render keeps its own fixed, client-safe
+    message; anything else gets the generic stitch failure.
+    """
+    from app.domain.chunk_groups import ChapterChangedDuringRender  # noqa: PLC0415
+
+    if isinstance(exc, ChapterChangedDuringRender):
+        return str(exc)
+    return safe_failure_message(exc, where=where, generic="Stitching failed.")
+
 
 class SegmentSynthesisTask:
     """Ephemeral child unit: one chunk group's synthesis bridge call.
@@ -356,6 +374,8 @@ class _SyntheticSegmentTask(StudioTask):
             self.safe_mode,
             chapter_id=self.chapter_id,
             lexicon_entries=self.lexicon_entries,
+            # The fan-out writes the line through the guard instead (#522).
+            persist_done=False,
         )
         if result.status == "completed":
             return TaskResult(
@@ -484,6 +504,22 @@ def make_dispatch_segment_bridge_call(orchestrator: Any) -> Callable[[SegmentSyn
 
         segment_result = orchestrator._dispatch_segment(task=synthetic, context=synthetic.describe())
         result = segment_result.task_result
+        if result.status == "completed" and child.stop_event.is_set():
+            # Cancelled while the engine finished: the result never lands (#525).
+            return TaskResult(status="cancelled", message="Cancelled during render.")
+        if result.status == "completed" and chapter_id:
+            # The line's state is written here, through the guard, before the
+            # child returns (#522): the [SEGMENT_SAVED] marker write runs on
+            # the engine log thread and can land after this call, so the
+            # parent could not tell a stale line from a finished one.
+            from app.db.segments import write_back_segment_audio_guarded  # noqa: PLC0415
+
+            saved = result.output_path or script_entry.get("save_path")
+            fingerprints = script_entry.get("fingerprints") or {}
+            if saved and fingerprints:
+                writeback = write_back_segment_audio_guarded(fingerprints, saved, chapter_id)
+                if writeback["stale"]:
+                    return TaskResult(status=STALE_STATUS, message="The line changed while it was rendering.")
         if result.status == "completed" and not result.output_path:
             # _dispatch_segment's bridge-routed path (non-mixed engines)
             # doesn't set output_path on the returned TaskResult — the
@@ -540,6 +576,7 @@ class ChapterSynthesisTask(StudioTask):
         needs_render_fn: Callable[[dict[str, Any]], bool] | None = None,
         resolve_existing_output_fn: Callable[[dict[str, Any]], str | None] | None = None,
         stitch_fn: Callable[[list[str]], None] | None = None,
+        script_loader: Callable[[], list[dict[str, Any]]] | None = None,
     ) -> None:
         self.task_id = task_id
         self.engine_id = engine_id
@@ -547,6 +584,10 @@ class ChapterSynthesisTask(StudioTask):
         self.project_id = project_id
         self.output_path = output_path
         self.script = script or []
+        # Reads the chapter's rows again when run() starts (#522). The rows
+        # passed as ``script`` are the ones that existed at enqueue; a chapter
+        # can wait in the queue while its lines are edited.
+        self._script_loader = script_loader
         self.voice_profile_id = voice_profile_id
         self.max_concurrent_workers = max(1, int(max_concurrent_workers))
         self.safe_mode = safe_mode
@@ -1177,7 +1218,9 @@ class ChapterSynthesisTask(StudioTask):
         if result.status == "cancelled" or self.stop_event.is_set():
             return child, result
 
-        if result.status == "completed":
+        # A stale line changed under the render: rendering it again from the
+        # same group would only repeat the old text or voice.
+        if result.status in ("completed", STALE_STATUS):
             return child, result
 
         # Failed (bridge error or, once wired, artifact-validation failure).
@@ -1252,6 +1295,8 @@ class ChapterSynthesisTask(StudioTask):
         other child has resolved; stitch is skipped when any segment is
         permanently failed.
         """
+        if self._script_loader is not None:
+            self.script = self._script_loader() or []
         children, stitch_entries = self._fan_out_chapter()
         self._children = list(children)
         total = len(children)
@@ -1267,19 +1312,15 @@ class ChapterSynthesisTask(StudioTask):
                 try:
                     self._stitch_fn(ordered_paths)
                 except Exception as exc:
-                    return TaskResult(
-                        status="failed",
-                        message=safe_failure_message(
-                            exc,
-                            where=f"ChapterSynthesisTask {self.task_id}: stitch failed on full-reuse path",
-                            generic="Stitching failed.",
-                        ),
-                    )
+                    return TaskResult(status="failed", message=_stitch_failure_message(
+                        exc, where=f"ChapterSynthesisTask {self.task_id}: stitch failed on full-reuse path",
+                    ))
             self._clear_active_segments_map()
             return TaskResult(status="completed", message="No segment groups to render.")
 
         completed = 0
         had_failure = False
+        chapter_changed = False
         failure_message: str | None = None
 
         # Size-weighted, order-independent completion (W-PAR enable-gate):
@@ -1358,9 +1399,20 @@ class ChapterSynthesisTask(StudioTask):
                     # "failed" status here is genuinely permanent, not a
                     # premature first-attempt failure.
                     self._on_child_segment_tick(
-                        segment_id=_leader_id(final_child), status=result.status, progress=1.0, eta_seconds=None,
+                        segment_id=_leader_id(final_child),
+                        # A stale line did not finish as rendered audio; it
+                        # leaves the live map like a cancelled one.
+                        status="cancelled" if result.status == STALE_STATUS else result.status,
+                        progress=1.0, eta_seconds=None,
                         final=True, reason_code=failure_code_from_message(result.message),
                     )
+
+                    if result.status == STALE_STATUS:
+                        # The guard discarded this line's write-back (#522): the
+                        # chapter changed while rendering. Its row is not failed,
+                        # so nothing is persisted; the chapter is not stitched.
+                        chapter_changed = True
+                        continue
 
                     if result.status == "cancelled" or self.stop_event.is_set():
                         # Cancellation observed — do not count this child as
@@ -1399,6 +1451,10 @@ class ChapterSynthesisTask(StudioTask):
         if self.stop_event.is_set():
             return TaskResult(status="cancelled", message="Chapter render cancelled.")
 
+        if chapter_changed and not had_failure:
+            from app.domain.chunk_groups import CHAPTER_CHANGED_MESSAGE  # noqa: PLC0415
+            return TaskResult(status="failed", message=CHAPTER_CHANGED_MESSAGE)
+
         if had_failure:
             # A twice-failed segment must not block siblings, but stitch is
             # skipped (partial chapter) — the caller decides how to surface
@@ -1416,12 +1472,9 @@ class ChapterSynthesisTask(StudioTask):
                 # terminal publish overwrote the failure with "done" even
                 # though no chapter WAV exists. The stitch_fn contract is now
                 # raise-on-failure; this converts it to a failed TaskResult.
-                return TaskResult(
-                    status="failed",
-                    message=safe_failure_message(
-                        exc, where=f"ChapterSynthesisTask {self.task_id}: stitch failed", generic="Stitching failed."
-                    ),
-                )
+                return TaskResult(status="failed", message=_stitch_failure_message(
+                    exc, where=f"ChapterSynthesisTask {self.task_id}: stitch failed",
+                ))
 
         self._publish_progress(
             completed=total, total=total, status="completed",
@@ -1450,5 +1503,24 @@ class ChapterSynthesisTask(StudioTask):
         self.stop_event.set()
 
     def on_cancel(self) -> None:
-        """StudioTask contract hook — delegates to ``cancel()``."""
+        """StudioTask contract hook: stop the fan-out and the lines in flight.
+
+        Setting the stop event only stops children that have not reached the
+        engine. A child already rendering is cancelled through the bridge by
+        its own task id (the id its synthetic task renders under), so the
+        engine stops and the orchestrator's slots are not freed while it
+        still works (#525).
+        """
         self.cancel()
+        with self._children_lock:
+            in_flight = [c.task_id for c in self._children if c.started and not c.finished]
+        if not in_flight:
+            return
+        from app.engines.bridge import create_voice_bridge  # noqa: PLC0415
+
+        bridge = create_voice_bridge()
+        for child_task_id in in_flight:
+            try:
+                bridge.cancel(child_task_id)
+            except Exception:
+                logger.warning("Could not cancel segment %s in flight.", child_task_id, exc_info=True)

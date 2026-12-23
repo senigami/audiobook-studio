@@ -61,6 +61,53 @@ def load_chunk_segments(chapter_id: str) -> list[dict]:
         return [dict(row) for row in cursor.fetchall()]
 
 
+def guard_profile_name(segment: dict) -> str | None:
+    """The voice the write-back guard checks for a row: its own, else its character's.
+
+    Matches ``write_back_segment_audio_guarded``'s SQL, which reads the same
+    value off the live row. The chapter default is left out: the row does
+    not store it, so the guard cannot see it change.
+    """
+    return (
+        segment.get("speaker_profile_name")
+        or segment.get("character_speaker_profile_name")
+        or None
+    )
+
+
+CHAPTER_CHANGED_MESSAGE = "The chapter changed while it was rendering. Render it again to include the changes."
+
+
+class ChapterChangedDuringRender(RuntimeError):
+    """A chapter's lines changed between the start of its render and the stitch.
+
+    The message is fixed and client-safe, so the render reports it as is.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(CHAPTER_CHANGED_MESSAGE)
+
+
+def check_stitch_matches_live_rows(chapter_id: str, paths: Iterable[str]) -> list[str]:
+    """Confirm the stitch is about to join exactly the chapter's current lines.
+
+    Every spoken row must be done through the guarded write-back and point at
+    the file stitched in its place, in manuscript order. A line edited,
+    recast, added or removed after the render started fails this, so the old
+    audio is never marked current (#522). Returns the ids of the rows the
+    audiobook does not speak; they have no audio and the caller marks them
+    done. Raises ``ChapterChangedDuringRender`` on any mismatch.
+    """
+    rows = load_chunk_segments(chapter_id)
+    spoken = [row for row in rows if is_engine_spoken(row)]
+    stitched = [Path(p).name for p in paths]
+    current = [row.get("audio_file_path") for row in spoken]
+    if any(row.get("audio_status") != "done" for row in spoken) or stitched != current:
+        raise ChapterChangedDuringRender()
+    spoken_ids = {row["id"] for row in spoken}
+    return [row["id"] for row in rows if row["id"] not in spoken_ids]
+
+
 def resolve_segment_profile_name(segment: dict, default_profile: str | None) -> str | None:
     return (
         segment.get("speaker_profile_name")
@@ -408,15 +455,16 @@ def build_script_entry_for_group(
     # Write-back fingerprint guard (#232 Task 003, INV-2): capture, per
     # member segment, the exact (text_hash, character_id,
     # speaker_profile_name, performance_data) the guard will re-check at write-back time.
-    # speaker_profile_name is the RAW column (not the resolved
-    # engine/profile above) -- comparing raw-to-raw at both ends is what
-    # makes the guard correct for a fallback-voiced segment whose column is
-    # NULL (see 003's task file for why comparing raw-vs-resolved is wrong).
+    # speaker_profile_name is the line's own voice, else its character's
+    # (never the chapter default, which the row does not store). The guard
+    # reads the same value off the live row. Rows from get_chapter_segments
+    # already carry the character's voice in speaker_profile_name; raw rows
+    # carry it in character_speaker_profile_name. Both fingerprint the same (#523).
     fingerprints = {
         s["id"]: {
             "text_hash": segment_text_hash(s.get("text_content") or ""),
             "character_id": s.get("character_id"),
-            "speaker_profile_name": s.get("speaker_profile_name"),
+            "speaker_profile_name": guard_profile_name(s),
             # Decoded, so a row read raw or decoded fingerprints the same and
             # a cue or stage-direction change mid-render is caught at write-back.
             "performance_data": decode_performance_data(s.get("performance_data")),

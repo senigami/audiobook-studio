@@ -124,7 +124,17 @@ def api_get_queue():
 def api_mass_delete_queue():
     from ...db import get_queue
     from ...db.state import get_jobs, delete_jobs
-    count = len([item for item in get_queue() if item['status'] != 'running'])
+    from ...orchestration.scheduler.orchestrator import create_orchestrator
+    queue_items = get_queue()
+    count = len([item for item in queue_items if item['status'] != 'running'])
+    # Cancel every active job through the orchestrator before its row goes
+    # (#509). Deleting the row alone left the job running, and when it ended
+    # nothing moved its chapter out of 'processing'. The cancel publishes the
+    # terminal state, so a running row ends 'cancelled' and is cleared below.
+    orchestrator = create_orchestrator()
+    for item in queue_items:
+        if item['status'] in ACTIVE_JOB_STATUSES:
+            orchestrator.cancel(item['id'])
     clear_queue()
     # Clear all non-running jobs from in-memory state too
     jobs = get_jobs()

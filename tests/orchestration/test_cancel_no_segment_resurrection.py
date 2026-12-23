@@ -126,3 +126,41 @@ def test_active_render_marks_segment_done():
     assert _done_writes(update_mock), (
         "expected a non-cancelled render to mark its saved segment audio_status='done'"
     )
+
+
+class FanOutChildTask(OneGroupTask):
+    """Shaped like a chapter fan-out child: a chapter cancel sets the shared
+    stop event its ``_is_cancelled()`` reads, never its own ``_cancelled``."""
+
+    def __init__(self, bridge, stop_event):
+        super().__init__(bridge, cancelled=False)
+        self._stop_event = stop_event
+
+    def _is_cancelled(self):
+        return self._cancelled or self._stop_event.is_set()
+
+
+def test_cancelled_fanout_child_does_not_remark_segment_done():
+    """#525, R1: the listener read ``task._cancelled`` only, which a chapter
+    cancel never sets on a fan-out child, so the line's result still landed."""
+    import threading
+
+    stop_event = threading.Event()
+    stop_event.set()
+    bridge = MagicMock()
+    orc = MockOrchestrator()
+    task = FanOutChildTask(bridge, stop_event)
+    wd = TtsServerWatchdog()
+    update_mock = MagicMock()
+
+    with patch("app.engines.watchdog.get_watchdog", return_value=wd), \
+         patch("app.jobs.registry.JobHandlerRegistry.get_handler", return_value=None), \
+         patch("app.db.update_segments_bulk", update_mock), \
+         patch("app.api.ws.broadcast_segments_updated", lambda *a, **kw: None):
+        def _side_effect(*args, **kwargs):
+            wd._drain_stream(None, "stdout", MockStream(SAVED_STREAM[:]))
+            return {"status": "ok"}
+        bridge.synthesize.side_effect = _side_effect
+        orc._dispatch(task=task, context=task.describe())
+
+    assert not _done_writes(update_mock)

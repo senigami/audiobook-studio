@@ -930,9 +930,20 @@ class TestStitchFailurePropagation:
         from app.db.segments import sync_chapter_segments
         from app.api.routers.generation import _build_chapter_synthesis_task
 
+        from app.db import update_segments_bulk
+        from app.db.segments import get_chapter_segments
+
         project_id = create_project("StitchFail Project")
         chapter_id = create_chapter(project_id, "StitchFail Chapter", "Hello there.")
         sync_chapter_segments(chapter_id, "Hello there.")
+        # The line is rendered, so the stitch check passes and the stitch runs.
+        from app.core.config import get_chapter_dir
+
+        seg_ids = [s["id"] for s in get_chapter_segments(chapter_id)]
+        seg_file = get_chapter_dir(project_id, chapter_id) / "segments" / "does-not-matter.wav"
+        seg_file.parent.mkdir(parents=True, exist_ok=True)
+        seg_file.write_bytes(b"RIFF")
+        update_segments_bulk(seg_ids, audio_status="done", audio_file_path="does-not-matter.wav")
 
         task = _build_chapter_synthesis_task(
             task_id="stitch-fail-job-1",
@@ -964,11 +975,13 @@ class TestStitchFailurePropagation:
         from app.orchestration.scheduler.orchestrator import TaskOrchestrator
 
         orchestrator = TaskOrchestrator(progress_service=MagicMock(), voice_bridge=MagicMock())
+        # No chapter row: the stitch check against live rows is skipped, so
+        # this pins the stitch failure alone.
         context = TaskContext(
             task_id="recovered-stitch-fail",
             task_type="synthesis",
             project_id="proj-x",
-            chapter_id="chap-x",
+            chapter_id=None,
             payload={"engine": "xtts"},
         )
         with patch("tts_engines.tts_mixed.handler.stitch_segments", return_value=1):

@@ -157,12 +157,23 @@ def get_chapter_segments(chapter_id: str) -> List[Dict[str, Any]]:
     chapter_dir = config.get_chapter_dir(project_id, chapter_id) if project_id else None
     seg_dir = config.secure_join_flat(chapter_dir, "segments") if chapter_dir else None
 
+    # The self-heal below runs only when the chapter's files can be seen. A
+    # missing chapter folder (an unmounted drive, another base folder) or an
+    # unreadable segments folder says nothing about which files exist, and
+    # treating it as "every file is gone" reset every finished line on a
+    # plain read (#526). A visible chapter folder with no segments folder
+    # really has no segment files.
     existing_segment_files: set[str] = set()
-    if seg_dir and seg_dir.exists():
-        try:
-            existing_segment_files = {entry.name for entry in os.scandir(seg_dir) if entry.is_file()}
-        except OSError:
-            existing_segment_files = set()
+    segment_listing_ok = False
+    if seg_dir and chapter_dir is not None and os.path.isdir(chapter_dir):
+        if seg_dir.exists():
+            try:
+                existing_segment_files = {entry.name for entry in os.scandir(seg_dir) if entry.is_file()}
+                segment_listing_ok = True
+            except OSError:
+                existing_segment_files = set()
+        else:
+            segment_listing_ok = True
 
     # #232 Task 005b (item 6): a row's own audio_file_path is canonical by
     # construction now (a chapter_segments row IS the render unit -- there
@@ -174,7 +185,7 @@ def get_chapter_segments(chapter_id: str) -> List[Dict[str, Any]]:
         if not s.get('speaker_profile_name') and s.get('character_speaker_profile_name'):
             s['speaker_profile_name'] = s['character_speaker_profile_name']
 
-        if s['audio_status'] == 'done':
+        if s['audio_status'] == 'done' and segment_listing_ok:
             path = s['audio_file_path']
             file_exists = path in existing_segment_files if (path and seg_dir) else False
 
@@ -379,14 +390,8 @@ def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
                 stale_audio_path=stale_audio_path,
             )
 
-            # If audio was successfully rendered, touch the chapter's audio_generated_at
-            if changed and updates.get("audio_status") == "done":
-                cursor.execute("""
-                    UPDATE chapters 
-                    SET audio_generated_at = ? 
-                    WHERE id = (SELECT chapter_id FROM chapter_segments WHERE id = ?)
-                """, (time.time(), segment_id))
-                conn.commit()
+            # A rendered line leaves chapters.audio_generated_at alone: it is
+            # the chapter audio's render time, set by the stitch (#528).
 
             # If character or voice changed, update chapter timestamp for stale detection
             if changed:
@@ -409,8 +414,11 @@ def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
                                 "UPDATE chapter_segments SET audio_status = 'unprocessed', audio_file_path = NULL, audio_generated_at = NULL WHERE id = ?",
                                 (segment_id,)
                             )
+                        # The chapter audio is now stale, not gone: keep its
+                        # file and render time so the page shows it stale, as
+                        # after a text edit, until a re-render replaces it (#527).
                         cursor.execute(
-                            "UPDATE chapters SET text_last_modified = ?, audio_status = 'unprocessed', audio_file_path = NULL, audio_generated_at = NULL, audio_length_seconds = NULL WHERE id = ?",
+                            "UPDATE chapters SET text_last_modified = ?, audio_status = 'unprocessed' WHERE id = ?",
                             (time.time(), chapter_id)
                         )
                         conn.commit()
@@ -433,12 +441,14 @@ def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
                     # The old path is now considered stale.
                     explicit_files = [stale_audio_path]
 
-            # Only remove the chapter-level outputs and the edited segment's audio files.
+            # Only the edited segment's audio files; the chapter files stay
+            # until a re-render supersedes them (#527).
             cleanup_chapter_audio_files(
                 cleanup_project_id,
                 cleanup_chapter_id,
                 [segment_id] if updates.get("audio_status") != "done" else [],
                 explicit_files=explicit_files or None,
+                delete_chapter_outputs=False,
             )
             trace(
                 "segments.update_segment.cleanup",
@@ -487,16 +497,9 @@ def update_segments_bulk(segment_ids: List[str], **updates) -> bool:
             cursor.execute(query, values + segment_ids)
             conn.commit()
 
-            # If audio was successfully rendered in bulk, touch the chapter's audio_generated_at
-            if cursor.rowcount > 0 and updates.get("audio_status") == "done":
-                # We assume all segments belong to the same chapter for bulk updates in this context
-                cursor.execute("""
-                    UPDATE chapters 
-                    SET audio_generated_at = ? 
-                    WHERE id = (SELECT chapter_id FROM chapter_segments WHERE id = ?)
-                """, (time.time(), segment_ids[0]))
-                conn.commit()
-
+            # A line write never touches chapters.audio_generated_at: that is
+            # the chapter audio's own render time, set by the stitch. Moving it
+            # here hid a stale chapter once a single line rendered (#528).
             return cursor.rowcount > 0
 
 def write_back_segment_audio_guarded(
@@ -543,6 +546,10 @@ def write_back_segment_audio_guarded(
                 if live is None or decode_performance_data(live["performance_data"]) != decode_performance_data(fp.get("performance_data")):
                     stale.append(seg_id)
                     continue
+                # The voice compared is the line's own, else its character's:
+                # the value the fingerprint captured (chunk_groups.guard_profile_name).
+                # Comparing the raw column alone rejected every line voiced
+                # through its character, whose own column is NULL (#523).
                 cursor.execute(
                     """
                     UPDATE chapter_segments
@@ -552,7 +559,11 @@ def write_back_segment_audio_guarded(
                      WHERE id = ?
                        AND text_hash = ?
                        AND character_id IS ?
-                       AND speaker_profile_name IS ?
+                       AND COALESCE(
+                             NULLIF(speaker_profile_name, ''),
+                             NULLIF((SELECT c.speaker_profile_name FROM characters c
+                                      WHERE c.id = chapter_segments.character_id), '')
+                           ) IS ?
                     """,
                     (
                         filename,
@@ -573,10 +584,8 @@ def write_back_segment_audio_guarded(
                     "DELETE FROM segment_audio_tombstones WHERE filename = ? AND chapter_id = ?",
                     (filename, chapter_id),
                 )
-                cursor.execute(
-                    "UPDATE chapters SET audio_generated_at = ? WHERE id = ?",
-                    (now, chapter_id),
-                )
+                # chapters.audio_generated_at is left alone: it is the chapter
+                # audio's render time, set by the stitch (#528).
             elif stale:
                 # The whole batch was stale: nothing applied, so this file is
                 # not referenced by any live row. Tombstone it rather than

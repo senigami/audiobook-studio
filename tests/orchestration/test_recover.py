@@ -25,7 +25,9 @@ class TestOrchestratorRecover:
 
         assert "recovered-1" in recovered
         statuses = [c.kwargs["status"] for c in progress_service.publish.call_args_list]
-        assert "completed" in statuses
+        # The orchestrator's publish chokepoint sends a completed job as
+        # "done", the same frame every other finished job emits (#556).
+        assert "done" in statuses
         assert "recovery_reused" in [
             c.kwargs.get("reason_code") for c in progress_service.publish.call_args_list
         ]

@@ -60,6 +60,7 @@ def api_add_to_queue(
     force_rerender: bool = Form(False)
 ):
     qid: Optional[str] = None
+    pending_id: Optional[str] = None
     handed_to_orchestrator = False
     try:
         settings = get_settings()
@@ -89,8 +90,23 @@ def api_add_to_queue(
         if validation_error:
             return validation_error
 
-        qid = db_add_to_queue(project_id, chapter_id, split_part)
+        # The job is written before its queue row (#524). The queue GET
+        # cancels any active row it finds without a job, and the full job is
+        # only written after the slow work below, so a GET landing in that
+        # window used to cancel this chapter while it was being queued.
+        pending_id = f"job-{uuid.uuid4()}"
+        put_job(Job(
+            id=pending_id,
+            project_id=project_id,
+            chapter_id=chapter_id,
+            engine="",
+            status="queued",
+            created_at=time.time(),
+            force_rerender=force_rerender,
+        ), announce=False)
+        qid = db_add_to_queue(project_id, chapter_id, split_part, queue_id=pending_id)
         if not qid:
+            delete_jobs([pending_id])
             # Already in queue? Return existing ID if possible
             from ...db import get_queue
             existing = [item for item in get_queue() if item['chapter_id'] == chapter_id and item['status'] not in ('done', 'failed', 'cancelled')]
@@ -166,7 +182,8 @@ def api_add_to_queue(
                 bypass_pause=False,
                 custom_title=display_title,
                 speaker_profile=active_profile,
-                is_bake=has_bakeable_segments
+                is_bake=has_bakeable_segments,
+                force_rerender=force_rerender,
             )
 
             put_job(j)
@@ -231,6 +248,10 @@ def api_add_to_queue(
 
             broadcast_chapter_updated(chapter_id)
             broadcast_queue_update()
+        else:
+            # The chapter was deleted mid-request: nothing will run this row.
+            _drop_unstarted_queue_row(qid)
+            return JSONResponse({"status": "error", "message": "Chapter not found"}, status_code=404)
 
         return JSONResponse({"status": "ok", "queue_id": qid})
     except Exception:
@@ -242,6 +263,8 @@ def api_add_to_queue(
         )
         if qid and not handed_to_orchestrator:
             _drop_unstarted_queue_row(qid)
+        elif pending_id and not qid:
+            delete_jobs([pending_id])
         return JSONResponse({"status": "error", "message": "Failed to queue chapter"}, status_code=400)
 
 @router.post("/generation/bake/{chapter_id}")

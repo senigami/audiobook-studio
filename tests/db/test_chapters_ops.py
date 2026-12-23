@@ -108,15 +108,19 @@ def test_update_segment_only_cleans_edited_segment_files(db_conn, tmp_path):
         update_chapter(cid, audio_status="done", audio_file_path="chapter.wav")
         update_segment(sid1, audio_status="done", audio_file_path=seg1_wav.name)
         update_segment(sid2, audio_status="done", audio_file_path=seg2_wav.name)
+        update_chapter(cid, audio_generated_at=1.0)
         update_segment(sid1, text_content="Updated one.")
 
-        assert not chapter_wav.exists()
+        # #527: the chapter audio is kept and marked stale until a re-render
+        # replaces it; only the edited line's own audio goes.
+        assert chapter_wav.exists()
         assert not seg1_wav.exists()
         assert seg2_wav.exists()
 
         chapter = get_chapter(cid)
         assert chapter["audio_status"] == "unprocessed"
-        assert chapter["audio_file_path"] is None
+        assert chapter["audio_file_path"] == "chapter.wav"
+        assert chapter["text_last_modified"] > chapter["audio_generated_at"]
 
         segs_after = get_chapter_segments(cid)
         seg1_after = next(s for s in segs_after if s["id"] == sid1)

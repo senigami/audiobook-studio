@@ -52,6 +52,16 @@ All notable changes to this project will be documented in this file.
 - **The ";" pause character pauses again:** a line ending in ";;", such as a chapter title, now gets a pause after it with XTTS. Each ";" is a short pause (about 0.4 seconds) at the start or end of a line. In the middle of a sentence it pauses when each side has at least three words; shorter pieces are read straight through, as before.
 - **Baked chapters use the same file name however they finish:** a bake that resumes after a restart now writes the same chapter file a bake started from the editor does.
 - **Cancelling a render stops its retry too:** if a slow attempt finished after you pressed cancel, a retry of the same line could keep rendering. It now stops.
+- **Edits made while a chapter waits in the queue are rendered:** a chapter now reads its lines when its render starts, not when it was queued. If a line changes while the chapter is rendering, that line's old audio is not saved and the render stops with "The chapter changed while it was rendering. Render it again to include the changes."
+- **Lines voiced through their character save their audio:** a line that gets its voice from its character (rather than its own voice setting) no longer has its new audio thrown away as out of date.
+- **Cancel stops lines already rendering:** cancelling a chapter now stops the lines that are mid-render too, and their results are no longer saved after the cancel.
+- **Cancel all leaves no chapter stuck as processing:** cancelling everything, or clearing the queue, ends running renders properly, and their chapters no longer stay marked as processing.
+- **Queueing a chapter can't cancel it:** a chapter could be cancelled by the queue's own refresh in the moment it was being added. It now stays queued.
+- **A cancelled full re-render says where it really stopped:** a re-render cancelled early no longer shows "Stopped at 40 of 40"; it counts only the lines it rendered again.
+- **Finished lines are kept when the book's folder can't be reached:** opening a chapter while its folder is missing or can't be read (for example an unplugged drive) no longer marks every finished line as needing a render.
+- **Changing a voice keeps the chapter's audio:** changing one line's voice, or editing a line, no longer deletes the chapter's finished audio at once. The chapter is marked as changed since it was rendered, and the old audio stays until a new render replaces it.
+- **Assemble warns about changed chapters:** building the audiobook now stops and names any chapter whose lines changed after its audio was rendered, instead of quietly using the old audio. Render those chapters again first. (The option to assemble with the old audio anyway exists on the server but has no button yet.)
+- **Restart recovery agrees with the queue:** after a restart, a render that recovery finished, could not resume, or ended now shows the same state in the queue as everywhere else, instead of staying cancelled.
 
 ### Engines
 

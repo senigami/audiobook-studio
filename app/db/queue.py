@@ -67,7 +67,7 @@ def upsert_queue_row(job_id: str, project_id: str = None, chapter_id: str = None
                 segment_ids=segment_ids,
             )
 
-def add_to_queue(project_id: str, chapter_id: str, split_part: int = 0):
+def add_to_queue(project_id: str, chapter_id: str, split_part: int = 0, queue_id: Optional[str] = None):
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()
@@ -101,7 +101,9 @@ def add_to_queue(project_id: str, chapter_id: str, split_part: int = 0):
                 )
                 cleanup_chapter_audio_files(project_id, chapter_id, stale_processing_ids)
 
-            queue_id = f"job-{uuid.uuid4()}"
+            # The caller may pass the id it already wrote a job under, so the
+            # row never exists without its job (#524).
+            queue_id = queue_id or f"job-{uuid.uuid4()}"
             now = time.time()
             cursor.execute("""
                 INSERT INTO processing_queue (id, project_id, chapter_id, split_part, status, created_at)
@@ -109,11 +111,14 @@ def add_to_queue(project_id: str, chapter_id: str, split_part: int = 0):
             """, (queue_id, project_id, chapter_id, split_part, now))
 
             # Mark the chapter as actively queued without touching segment-level progress.
+            # audio_generated_at stays: it is the render time of the chapter audio
+            # still on disk. Clearing it hid that audio's staleness, so a render
+            # that then failed or was cancelled let the old file come back as
+            # current (#528).
             cursor.execute("""
                 UPDATE chapters
                 SET audio_status = 'processing',
                     audio_file_path = NULL,
-                    audio_generated_at = NULL,
                     audio_length_seconds = NULL
                 WHERE id = ?
             """, (chapter_id,))
@@ -131,6 +136,9 @@ def add_to_queue(project_id: str, chapter_id: str, split_part: int = 0):
 
 def get_queue() -> List[Dict[str, Any]]:
     from .core import get_studio_db_path
+    # Read the job state before taking _db_lock: update_job holds the state
+    # lock while it takes _db_lock, so the reverse order deadlocks.
+    forced_ids = _forced_rerender_job_ids()
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()
@@ -179,11 +187,11 @@ def get_queue() -> List[Dict[str, Any]]:
                 # legacy kind value out of engine (compatibility adapter).
                 item["kind"] = resolve_job_kind(engine=item.get("engine"))
                 queue_rows.append(item)
-            _attach_cancel_stop_points(cursor, queue_rows)
+            _attach_cancel_stop_points(cursor, queue_rows, forced_ids)
             return queue_rows
 
 
-def _attach_cancel_stop_points(cursor, queue_rows: List[Dict[str, Any]]) -> None:
+def _attach_cancel_stop_points(cursor, queue_rows: List[Dict[str, Any]], forced_ids: set) -> None:
     """Say where a cancelled render stopped: how many of its segments are rendered.
 
     Counts come from the segment rows' ``audio_status`` (set only by the guarded
@@ -207,18 +215,45 @@ def _attach_cancel_stop_points(cursor, queue_rows: List[Dict[str, Any]]) -> None
         if newest_by_chapter.get(chapter_id) is not item:
             continue
         cursor.execute(
-            "SELECT id, audio_status FROM chapter_segments WHERE chapter_id = ?",
+            "SELECT id, audio_status, audio_generated_at FROM chapter_segments WHERE chapter_id = ?",
             (chapter_id,),
         )
-        statuses = {row["id"]: row["audio_status"] for row in cursor.fetchall()}
+        rows = {row["id"]: row for row in cursor.fetchall()}
         scope = item.get("segment_ids")
         if scope:
-            statuses = {sid: statuses[sid] for sid in scope if sid in statuses}
-        total = len(statuses)
+            rows = {sid: rows[sid] for sid in scope if sid in rows}
+        total = len(rows)
         if total == 0:
             continue
-        item["cancelled_segments_done"] = sum(1 for st in statuses.values() if st == "done")
+        if item["id"] in forced_ids:
+            # A forced re-render renders every line again, so a line still done
+            # from before it started was not rendered by this job. Counting it
+            # showed "Stopped at 40 of 40" for a render cancelled early (#515).
+            since = item.get("started_at")
+            done = sum(
+                1 for row in rows.values()
+                if row["audio_status"] == "done" and since is not None
+                and (row["audio_generated_at"] or 0) >= since
+            )
+        else:
+            done = sum(1 for row in rows.values() if row["audio_status"] == "done")
+        item["cancelled_segments_done"] = done
         item["cancelled_segments_total"] = total
+
+
+def _forced_rerender_job_ids() -> set:
+    """Ids of jobs that were forced re-renders, from the job state.
+
+    The queue row has no column for it. The job state keeps recent finished
+    jobs (prune_completed_jobs keeps the newest 50), so an older cancelled
+    job falls back to counting every done line.
+    """
+    try:
+        from .state import get_jobs  # noqa: PLC0415 -- state imports this module's package
+
+        return {jid for jid, job in get_jobs().items() if getattr(job, "force_rerender", False)}
+    except Exception:
+        return set()
 
 def clear_queue() -> bool:
     with _db_lock:
@@ -279,9 +314,13 @@ def update_queue_item(queue_id: str, status: str, audio_length_seconds: float = 
             cursor.execute("SELECT chapter_id, project_id, engine FROM processing_queue WHERE id = ?", (queue_id,))
             row = cursor.fetchone()
 
-            if row:
-                cid = row['chapter_id']
-                engine = row["engine"]
+            cid = row['chapter_id'] if row else None
+            if row is None and force_chapter_id and status in ('failed', 'cancelled'):
+                # The row was cleared while the job ran (cancel all, clear
+                # queue). The chapter must still leave 'processing' (#509).
+                cid = force_chapter_id
+            if cid:
+                engine = row["engine"] if row else None
                 if should_update_chapter:
                     if status == 'done':
                         cursor.execute("""
@@ -305,8 +344,17 @@ def update_queue_item(queue_id: str, status: str, audio_length_seconds: float = 
                                 output_file,
                                 audio_length_seconds,
                             )
-                    elif status == 'failed':
+                    elif status == 'failed' and row is not None:
                         cursor.execute("UPDATE chapters SET audio_status = 'unprocessed' WHERE id = ?", (cid,))
+                    elif status in ('failed', 'cancelled'):
+                        # A cancelled render (or one whose row is gone) leaves
+                        # the chapter as it was: never 'processing'. The kept
+                        # chapter audio, if any, is found again by the chapter
+                        # list's reconcile (#509).
+                        cursor.execute(
+                            "UPDATE chapters SET audio_status = 'unprocessed' WHERE id = ? AND audio_status = 'processing'",
+                            (cid,),
+                        )
                     elif status == 'running':
                         cursor.execute("UPDATE chapters SET audio_status = 'processing' WHERE id = ?", (cid,))
             conn.commit()
