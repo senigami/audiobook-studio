@@ -207,6 +207,9 @@ jobs:
       - name: Test with pytest
         run: pytest
 
+      - name: Run the on-demand checks (source scans kept out of the default run)
+        run: pytest -m ondemand --no-cov
+
     # 3. Frontend "Quick"
   frontend-quick:
     name: Frontend (Quick)
@@ -254,6 +257,9 @@ jobs:
 
       - name: Test
         run: cd frontend && npm run test -- --run
+
+      - name: Run the on-demand checks (source scans kept out of the default run)
+        run: cd frontend && npm run test:ondemand
 
       - name: Build
         run: cd frontend && npm run build
