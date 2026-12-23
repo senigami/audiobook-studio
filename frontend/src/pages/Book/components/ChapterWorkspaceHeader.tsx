@@ -174,6 +174,16 @@ export function ChapterWorkspaceHeader({
   const nextUnrenderedId = findNextUnrenderedChapterId(chapters, activeChapterId);
   const allRendered = nextUnrenderedId === null;
 
+  // Icon buttons name the chapter they act on, so a screen reader hears
+  // "Previous chapter: Chapter 3" rather than a bare "Previous chapter".
+  const prevChapterTitle = prevChapterId ? (chapters[activeIndex - 1]?.title ?? '') : '';
+  const nextChapterTitle = nextChapterId ? (chapters[activeIndex + 1]?.title ?? '') : '';
+  const nextUnrenderedTitle = nextUnrenderedId
+    ? (chapters.find((c) => c.id === nextUnrenderedId)?.title ?? '')
+    : '';
+  const activeChapterTitle = activeChapter?.title ?? '';
+  const withChapter = (action: string, title: string) => (title ? `${action}: ${title}` : action);
+
   // Single authoritative close path: both the Escape-keydown handler and the
   // wrapper-blur fallback route through here. `closingRef` makes it idempotent
   // so a blur/keydown race can't produce a second, conflicting close (gap 2 /
@@ -409,8 +419,8 @@ export function ChapterWorkspaceHeader({
           className="chapter-workspace-header__nav-btn"
           onClick={() => prevChapterId && goToChapter(prevChapterId)}
           disabled={!prevChapterId}
-          aria-label="Previous chapter"
-          title={prevChapterId ? `Previous: ${chapters[activeIndex - 1]?.title ?? ''}` : 'No previous chapter'}
+          aria-label={withChapter('Previous chapter', prevChapterTitle)}
+          title={prevChapterId ? `Previous: ${prevChapterTitle}` : 'No previous chapter'}
         >
           <ChevronLeft size={14} strokeWidth={2.2} aria-hidden="true" />
         </button>
@@ -419,8 +429,8 @@ export function ChapterWorkspaceHeader({
           className="chapter-workspace-header__nav-btn"
           onClick={() => nextChapterId && goToChapter(nextChapterId)}
           disabled={!nextChapterId}
-          aria-label="Next chapter"
-          title={nextChapterId ? `Next: ${chapters[activeIndex + 1]?.title ?? ''}` : 'No next chapter'}
+          aria-label={withChapter('Next chapter', nextChapterTitle)}
+          title={nextChapterId ? `Next: ${nextChapterTitle}` : 'No next chapter'}
         >
           <ChevronRight size={14} strokeWidth={2.2} aria-hidden="true" />
         </button>
@@ -432,8 +442,8 @@ export function ChapterWorkspaceHeader({
         className="chapter-workspace-header__nav-btn"
         onClick={handleJumpToNextUnrendered}
         disabled={allRendered}
-        aria-label="Jump to next unrendered chapter"
-        title={allRendered ? 'All chapters rendered' : `Jump to next unrendered chapter`}
+        aria-label={withChapter('Jump to next unrendered chapter', nextUnrenderedTitle)}
+        title={allRendered ? 'All chapters rendered' : withChapter('Jump to next unrendered chapter', nextUnrenderedTitle)}
       >
         <SkipForward size={14} strokeWidth={2.2} aria-hidden="true" />
       </button>
@@ -443,7 +453,7 @@ export function ChapterWorkspaceHeader({
         type="button"
         className={`chapter-workspace-header__nav-btn${currentChapterIsBookmarked ? ' chapter-workspace-header__nav-btn--active' : ''}`}
         onClick={handleAddBookmark}
-        aria-label="Bookmark this chapter"
+        aria-label={withChapter('Bookmark this chapter', activeChapterTitle)}
         title="Bookmark this chapter"
       >
         {currentChapterIsBookmarked ? (

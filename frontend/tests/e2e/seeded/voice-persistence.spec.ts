@@ -4,7 +4,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 // Story 1: a voice saves. Story 2: a saved voice survives a reload.
 // Queue-flow, chapter-override and cross-page stories are tracked in #78.
 
-let detailsUrl = '';
+let castUrl = '';
 let projectApi = '';
 
 // What the server has stored, read straight from the API rather than the page.
@@ -30,11 +30,13 @@ test.beforeAll(async ({ request }) => {
   const projects = await (await request.get('/api/projects')).json();
   const book = projects.find((p: { name: string }) => p.name === 'E2E Voice Book');
   expect(book, 'seeded project exists').toBeTruthy();
-  detailsUrl = `/project/${book.id}/details`;
+  // The project voice is the narrator row on the Cast stage (the old details
+  // screen was retired in #501).
+  castUrl = `/book/${book.id}/cast`;
   projectApi = `/api/projects/${book.id}`;
 });
 
-const picker = (page: Page) => page.getByRole('combobox').first();
+const picker = (page: Page) => page.getByLabel('Narrator default voice').getByRole('combobox');
 
 async function choose(page: Page, label: string | RegExp) {
   await picker(page).click();
@@ -45,7 +47,7 @@ test.describe.configure({ mode: 'serial' });
 
 test('a project voice saves to the backend', async ({ page, request }) => {
   expect(await storedVoice(request)).toBeNull();
-  await page.goto(detailsUrl);
+  await page.goto(castUrl);
   await expect(picker(page)).toBeVisible();
 
   const saved = page.waitForResponse(
@@ -58,7 +60,7 @@ test('a project voice saves to the backend', async ({ page, request }) => {
 });
 
 test('a saved project voice survives a reload, and so does going back to default', async ({ page, request }) => {
-  await page.goto(detailsUrl);
+  await page.goto(castUrl);
   await expect(picker(page)).toContainText('E2E Bram');
 
   await page.reload();

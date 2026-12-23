@@ -219,6 +219,7 @@ export const VoiceCatalogCard: React.FC<VoiceCatalogCardProps> = ({
                 substitute for a direct Build action). */}
             <div className="voice-catalog-card__menu">
                 <ActionMenu
+                    entityLabel={speaker.name}
                     items={[
                         {
                             label: isBuilding ? 'Building…' : 'Build voice',

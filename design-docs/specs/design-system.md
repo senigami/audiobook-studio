@@ -1,10 +1,10 @@
 # Design System
 
 ```
-spec_version: 1.26.0
+spec_version: 1.27.0
 status: active
 created: 2026-06-13
-updated: 2026-12-22
+updated: 2026-12-23
 sources:
   - frontend/src/theme/tokens.css
   - frontend/src/demo/stages/siteMockup/
@@ -42,6 +42,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.27.0 | 2026-12-23 | **Row menus and chapter buttons say what they act on (#501).** Every `ActionMenu` that belongs to a row, card or header passes `entityLabel`, so the trigger reads "More actions for <name>" (book, chapter, voice, voice and variant, cast character, the queue). Chapter icon buttons name their target chapter: "Previous chapter: <title>", "Next chapter: <title>", "Jump to next unrendered chapter: <title>", "Bookmark this chapter: <title>", and "Play chapter audio: <title>" in the Contents table; with no target they keep the plain name. The copy-prompt error in the voice metadata editor uses `--type-caption` and `--error-text` and reads "Could not copy. Allow clipboard access and try again." See §8.2. |
 | 1.26.0 | 2026-12-22 | **Dialog keyboard contract (#321).** `useFocusTrap` takes an optional `onEscape`, keeps a stack of open dialogs so Escape and Tab act only on the top one, ignores Escape during IME composition, and returns focus to the opener on close or unmount (also when an `autoFocus` child took focus first). Escape now closes the voice modals (new, rename, add variant, move variant), Edit Project, the cover image viewer, Add Chapter and the Create Project dialog, and focus goes back to the button that opened them. `AddVoiceSheet` and `CueEditor` now trap focus. The icon crop modal's Escape no longer also closes the metadata editor beneath it. See §8.1. |
 | 1.25.0 | 2026-12-22 | **Undo on character, backup, audiobook and sample deletes (U1, #322).** Deleting a character, a saved backup, an assembled audiobook or a voice sample now uses `usePendingDeletes` like voices and variants: the row hides at once, an Undo toast shows for `TOAST_UNDO_MS` (10 s), the request goes out after the window, and a refusal restores the row with a red Try again toast. Their confirm dialogs are gone (audiobooks never had one). Sample hiding is keyed `<profile>/<sample>` and exposed as `hiddenSamples` from `useVariantActions`; `SampleManager` takes it as an optional prop. Deleting a backup or an assembled audiobook is permanent once the window ends, but the request is deferred so Undo is exact. Still confirm-first: version restore, reset audio, project delete and bulk destructive actions. Leaving a page sends its pending deletes at once while the Undo toast is still up; pressing that Undo now shows a red "Too late to undo" toast instead of doing nothing (applies to every `usePendingDeletes` site). A deleted sample that is playing stops, and stays hidden until the refreshed profile list lands. |
 | 1.24.0 | 2026-12-22 | **Drop files onto Add Chapter (#438, mockup 5b).** `AddChapterModal` takes an optional `onImportFiles(files)`; when given, the sheet shows a drop zone (dashed border, `--accent-glow` and `--action-primary` while a file drag is over it, via `useDragDropHighlight`) plus an `or browse` button, takes several files, and lists each as a row with a capsule: Ready (`--success-tint-bg`/`--success-on-tint`, with a word count), Reading... (`--surface-alt`, grey) or Not supported (`--error-tint-bg`/`--error-text`, subtitle "Use .txt"; skipped, not blocking). Validation is the existing `isSupportedChapterImportFile` (`.txt` only, so the mockup's .docx and .md are not accepted: needs owner), and Contents hands the ready files to the existing `handleImportFiles` path (one chapter per file, no new endpoint). The button reads "Add N chapters" and stays disabled until every row is Ready or skipped. The same file dropped twice gets one row; a file the browser cannot read is shown as Skipped (red) and left out. `onImportFiles` resolves to the files that failed: Contents closes the sheet only when none failed, otherwise the sheet keeps just the failed rows so a retry never adds a chapter twice, and the Add button stays disabled while an import runs. The drop zone is a labelled group, tinted `--accent-glow` at rest, and the rows sit in one inset list. With `onImportFiles` the old single-file picker is not shown (the drop zone's `or browse` replaces it); without it (old project page) the modal keeps its single-file picker. The A5 queue keyboard reorder (1.19.0) and the per-instance `ActionMenu` portal id (`useId`) were already in place; this change adds nothing to them. |
@@ -365,8 +366,8 @@ The accessibility target is **WCAG 2.2 AA**. The following are binding.
 ### 8.2 Semantics & ARIA (current/binding)
 
 - Prefer semantic HTML before adding ARIA; when ARIA is needed, keep labels and live regions accurate (`design-docs/engineering-rules/frontend-interactions.md`).
-- Interactive chrome carries accessible names: the rail, player bar, and drawer expose `aria-label`/roles; `ConfirmModal` sets `role="dialog"` + `aria-modal="true"` + `aria-labelledby`; `ActionMenu` trigger has `aria-label="More actions"`; `GhostButton` derives an `aria-label` from `ariaLabel || title || label`.
-- Icon-only controls MUST have an `aria-label`.
+- Interactive chrome carries accessible names: the rail, player bar, and drawer expose `aria-label`/roles; `ConfirmModal` sets `role="dialog"` + `aria-modal="true"` + `aria-labelledby`; `ActionMenu` trigger reads `More actions for <entityLabel>`, and every row, card or header menu MUST pass `entityLabel` so no two triggers sound the same (bare "More actions" only when there is nothing to name); `GhostButton` derives an `aria-label` from `ariaLabel || title || label`.
+- Icon-only controls MUST have an `aria-label`. When the control acts on a specific chapter (or other named item), the label names it after a colon: "Previous chapter: Chapter 3". With no target (first or last chapter) the plain action name stays.
 
 ### 8.3 Contrast (binding)
 

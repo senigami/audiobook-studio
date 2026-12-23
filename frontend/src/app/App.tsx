@@ -11,7 +11,6 @@ import { useInitialData } from '@/hooks/useInitialData';
 import { useChapterRedirect } from '@/hooks/useChapterRedirect';
 import { createStudioShellState } from '@/app/layout/StudioShell';
 import { QueueRoute } from '@/pages/Queue/QueueRoute';
-import { ProjectViewRoute } from '@/pages/ProjectDetail/ProjectViewRoute';
 import type { Chapter } from '@/types';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useQueueDrawer, QueueDrawerHost } from '@/app/QueueDrawerHost';
@@ -25,7 +24,6 @@ const VoiceLabPage = lazy(() => import('@/pages/VoiceLab/VoiceLabPage').then(m =
 const BookLayout = lazy(() => import('@/pages/Book').then(m => ({ default: m.BookLayout })));
 const BookIndexRedirect = lazy(() => import('@/pages/Book').then(m => ({ default: m.BookIndexRedirect })));
 const ReaderPage = lazy(() => import('@/pages/Book').then(m => ({ default: m.ReaderPage })));
-const ProjectViewPage = lazy(() => import('@/pages/ProjectDetail/ProjectDetailPage').then(m => ({ default: m.ProjectView })));
 const EnginesPage = lazy(() => import('@/pages/Engines').then(m => ({ default: m.EnginesPage })));
 const IntegrationsPage = lazy(() => import('@/pages/Integrations').then(m => ({ default: m.IntegrationsPage })));
 const ActivityPage = lazy(() => import('@/pages/Activity/ActivityPage'));
@@ -154,7 +152,7 @@ function App() {
   // Topic ownership for queue refresh:
   //   - useQueueSync owns queue-visible live overlays from jobs.lifecycle,
   //     queue.items, chapters.lifecycle, chapters.progress, and voice.test.
-  //   - Job completion (status=done) is the only signal that warrants a ProjectDetailPage
+  //   - Job completion (status=done) is the only signal that warrants a book stage
   //     reload via queueRefreshTrigger, because that is when chapter status actually changes.
   //   - queue-visible socket frames must NOT bump the trigger directly, otherwise every
   //     update triggers a fetchProject/Chapters/Characters/Audiobooks burst on top of the
@@ -283,27 +281,6 @@ function App() {
               } />
               <Route path="/book/:bookId/chapter/:chapterId/reader" element={<ReaderPage />} />
               <Route path="/project/:projectId" element={<ProjectRedirectRoute />} />
-              <Route path="/project/:projectId/details" element={
-                <ProjectViewRoute
-                  loading={initialLoading || queueLoading}
-                  connected={connected}
-                  isReconnecting={isReconnecting}
-                  refreshingSource={refreshingSource}
-                >
-                  {({ shellState }) => (
-                    <ProjectViewPage
-                      jobs={jobs}
-                      speakerProfiles={initialData?.speaker_profiles || []}
-                      speakers={initialData?.speakers || []}
-                      settings={initialData?.settings}
-                      engines={initialData?.engines || []}
-                      refreshTrigger={queueRefreshTrigger}
-                      shellState={shellState}
-                      onOpenQueue={queueDrawer.open}
-                    />
-                  )}
-                </ProjectViewRoute>
-              } />
               <Route path="/chapter/:chapterId" element={
                 <ChapterRedirectRoute
                   chapterId={chapterIdFromRoute || ''}

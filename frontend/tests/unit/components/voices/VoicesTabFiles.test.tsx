@@ -118,7 +118,7 @@ describe('Voices Tab Components', () => {
             // Rebuild is now consolidated into VariantEditor's ActionMenu overflow
             // (task 009 chrome demotion) — open it (index 1: index 0 is the
             // card-level ActionMenu) and check the item's disabled state.
-            fireEvent.click(screen.getAllByLabelText('More actions')[1]);
+            fireEvent.click(screen.getAllByLabelText(/^More actions/)[1]);
             expect(await screen.findByRole('button', { name: 'Rebuild' })).toBeDisabled();
         });
 
@@ -151,7 +151,7 @@ describe('Voices Tab Components', () => {
             // Rebuild is now consolidated into VariantEditor's ActionMenu overflow
             // (task 009 chrome demotion) — open it (index 1: index 0 is the
             // card-level ActionMenu) and check the item is enabled.
-            fireEvent.click(screen.getAllByLabelText('More actions')[1]);
+            fireEvent.click(screen.getAllByLabelText(/^More actions/)[1]);
             expect(await screen.findByRole('button', { name: 'Rebuild' })).not.toBeDisabled();
         });
 
@@ -214,7 +214,7 @@ describe('Voices Tab Components', () => {
             // Generate is now consolidated into VariantEditor's ActionMenu overflow
             // (task 009 chrome demotion) — open it (index 1: index 0 is the
             // card-level ActionMenu) and confirm the item, not "Rebuild".
-            fireEvent.click(screen.getAllByLabelText('More actions')[1]);
+            fireEvent.click(screen.getAllByLabelText(/^More actions/)[1]);
             expect(await screen.findByText('Generate')).toBeInTheDocument();
             expect(screen.queryByText('Rebuild')).not.toBeInTheDocument();
         });
@@ -247,7 +247,7 @@ describe('Voices Tab Components', () => {
             // Regenerate is now consolidated into VariantEditor's ActionMenu overflow
             // (task 009 chrome demotion) — open it (index 1: index 0 is the
             // card-level ActionMenu) and confirm the item.
-            fireEvent.click(screen.getAllByLabelText('More actions')[1]);
+            fireEvent.click(screen.getAllByLabelText(/^More actions/)[1]);
             expect(await screen.findByText('Regenerate')).toBeInTheDocument();
         });
 
@@ -279,7 +279,7 @@ describe('Voices Tab Components', () => {
             // Regenerate is now consolidated into VariantEditor's ActionMenu overflow
             // (task 009 chrome demotion) — open it (index 1: index 0 is the
             // card-level ActionMenu) and confirm the item is disabled.
-            fireEvent.click(screen.getAllByLabelText('More actions')[1]);
+            fireEvent.click(screen.getAllByLabelText(/^More actions/)[1]);
             expect(await screen.findByRole('button', { name: /Regenerate/i })).toBeDisabled();
         });
     });
@@ -366,9 +366,15 @@ describe('Voices Tab Components', () => {
                 />
             );
 
+            // Each overflow menu names its row (#501): the voice card, then the
+            // nested VariantEditor's menu names the voice and the variant.
+            const menus = screen.getAllByLabelText(/^More actions/);
+            expect(menus[0]).toHaveAccessibleName('More actions for Speaker One');
+            expect(menus[1]).toHaveAccessibleName(/^More actions for Speaker One, \S/);
+
             // Open the card-level ActionMenu (index 0: index 1 is the nested
             // VariantEditor's own ActionMenu, added by task 009's chrome demotion).
-            fireEvent.click(screen.getAllByLabelText('More actions')[0]);
+            fireEvent.click(menus[0]);
             expect(await screen.findByText('Export Voice Bundle')).toBeInTheDocument();
 
             fireEvent.click(screen.getByText('Export Voice Bundle'));
@@ -380,7 +386,7 @@ describe('Voices Tab Components', () => {
             render(<MemoryRouter><VoicesTab onRefresh={mockRefresh} speakerProfiles={[mockProfile]} testProgress={{}} engines={mockEngines} /></MemoryRouter>);
 
             // Trigger export via VoiceCatalogCard ActionMenu (replaced NarratorCard in R5-T3)
-            fireEvent.click(screen.getByLabelText('More actions'));
+            fireEvent.click(screen.getByLabelText(/^More actions/));
             fireEvent.click(screen.getByText('Export Voice Bundle'));
 
             // Modal should appear

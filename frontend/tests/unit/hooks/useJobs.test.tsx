@@ -199,7 +199,7 @@ describe('useJobs', () => {
 
   it('does not require an onQueueUpdate callback (queue.lifecycle is useQueueSync\'s domain)', async () => {
     // App.tsx intentionally passes undefined for onQueueUpdate so a queue_item_invalidated frame
-    // does not trigger a redundant ProjectDetailPage reload on top of useQueueSync's refresh.
+    // does not trigger a redundant book stage reload on top of useQueueSync's refresh.
     renderHook(() => useJobs(undefined, undefined));
     expect(() => emitEvent('queue.items', 'queue_item_invalidated', { reason: 'test', changedFields: [] })).not.toThrow();
     expect(sendMessage).toHaveBeenLastCalledWith({ type: 'jobs_snapshot_request' });

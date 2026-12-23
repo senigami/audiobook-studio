@@ -183,10 +183,10 @@ describe('ChapterWorkspace', () => {
     // jsdom does not dispatch click on disabled controls. Wait for the
     // settled (enabled) state instead of a longer timeout (R4).
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Next chapter' })).not.toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Next chapter: Chapter Two' })).not.toBeDisabled();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next chapter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next chapter: Chapter Two' }));
 
     await waitFor(() => {
       expect(screen.getByTestId('pathname')).toHaveTextContent('/book/book-1/chapter/c2');
@@ -198,10 +198,10 @@ describe('ChapterWorkspace', () => {
 
     // See "clicking Next navigates..." above: wait for enabled, not just present.
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Previous chapter' })).not.toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Previous chapter: Chapter Two' })).not.toBeDisabled();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Previous chapter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous chapter: Chapter Two' }));
 
     await waitFor(() => {
       expect(screen.getByTestId('pathname')).toHaveTextContent('/book/book-1/chapter/c2');

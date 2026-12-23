@@ -227,6 +227,7 @@ export const VoiceDetailHeader: React.FC<VoiceDetailHeaderProps> = ({
                     needing absolute positioning against a taller header. */}
                 <div className="voice-detail-header__actions">
                     <ActionMenu
+                        entityLabel={metadata?.name}
                         items={[
                             {
                                 label: defaultProfile?.is_default ? 'App default' : 'Set as App Default',

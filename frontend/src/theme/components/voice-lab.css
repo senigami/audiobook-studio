@@ -1436,8 +1436,8 @@
 }
 
 .metadata-icon-upload__copy-error {
-  font-size: 0.72rem;
-  color: var(--error);
+  font-size: var(--type-caption);
+  color: var(--error-text);
 }
 
 /* ---------------------------------------------------------------------------

@@ -188,7 +188,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
                         pointerEvents: isHovered ? 'auto' : 'none'
                     }}
                 >
-                    <ActionMenu items={[
+                    <ActionMenu entityLabel={project.name} items={[
                         { label: 'Open', icon: FolderOpen, onClick: () => onClick(project.id) },
                         { label: 'Delete', icon: Trash2, onClick: () => onDelete(project.id, project.name), isDestructive: true }
                     ]} />

@@ -132,12 +132,12 @@ describe('ChapterTable', () => {
     expect(statusOrb.closest('.chapter-table__number-cell')).not.toBeNull();
 
     // Queue Chapter — Beta has no audio and char_count < threshold, so fires directly.
-    fireEvent.click(within(betaRow).getByRole('button', { name: 'More actions' }));
+    fireEvent.click(within(betaRow).getByRole('button', { name: 'More actions for Beta' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Queue Chapter' }));
     expect(onQueueChapter).toHaveBeenCalledWith(chapters[0]);
 
     // Reset Audio — must open a confirm modal first.
-    fireEvent.click(within(betaRow).getByRole('button', { name: 'More actions' }));
+    fireEvent.click(within(betaRow).getByRole('button', { name: 'More actions for Beta' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Reset Audio' }));
     // Confirm modal appears; confirm to fire the prop.
     const resetDialog = await screen.findByRole('dialog');
@@ -146,7 +146,7 @@ describe('ChapterTable', () => {
     expect(onResetAudio).toHaveBeenCalledWith('chapter-b');
 
     // Delete Chapter — must open a confirm modal first.
-    fireEvent.click(within(betaRow).getByRole('button', { name: 'More actions' }));
+    fireEvent.click(within(betaRow).getByRole('button', { name: 'More actions for Beta' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Chapter' }));
     const deleteDialog = await screen.findByRole('dialog');
     expect(within(deleteDialog).getByText('Delete Chapter?')).toBeInTheDocument();
@@ -154,7 +154,7 @@ describe('ChapterTable', () => {
     expect(onDeleteChapter).toHaveBeenCalledWith('chapter-b');
 
     const alphaRow = screen.getByTestId('chapter-table-row-chapter-a');
-    fireEvent.click(within(alphaRow).getByRole('button', { name: 'More actions' }));
+    fireEvent.click(within(alphaRow).getByRole('button', { name: 'More actions for Alpha' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Export Video Sample' }));
     expect(onExportSample).toHaveBeenCalledWith(chapters[1]);
   });
@@ -192,7 +192,7 @@ describe('ChapterTable', () => {
 
     // Opening the action menu must NOT open the workspace (stopPropagation).
     onOpenChapter.mockClear();
-    fireEvent.click(within(betaRow).getByRole('button', { name: 'More actions' }));
+    fireEvent.click(within(betaRow).getByRole('button', { name: 'More actions for Beta' }));
     expect(onOpenChapter).not.toHaveBeenCalled();
 
     // The number cell is the keyboard-accessible open handle (no separate "Open" button).
@@ -344,7 +344,7 @@ describe('ChapterTable', () => {
 
     // Alpha has audio — its play button should be present.
     const alphaRow = screen.getByTestId('chapter-table-row-chapter-a');
-    const playBtn = within(alphaRow).getByRole('button', { name: 'Play Chapter Audio' });
+    const playBtn = within(alphaRow).getByRole('button', { name: 'Play chapter audio: Alpha' });
     fireEvent.click(playBtn);
 
     expect(loadAndPlaySpy).toHaveBeenCalledWith({
@@ -390,7 +390,7 @@ describe('ChapterTable', () => {
     );
 
     const alphaRow = screen.getByTestId('chapter-table-row-chapter-a');
-    fireEvent.click(within(alphaRow).getByRole('button', { name: 'More actions' }));
+    fireEvent.click(within(alphaRow).getByRole('button', { name: 'More actions for Alpha' }));
     const downloadBtn = await screen.findByRole('button', { name: 'Download Audio' });
     expect(downloadBtn).toBeInTheDocument();
     fireEvent.click(downloadBtn);
@@ -426,7 +426,7 @@ describe('ChapterTable', () => {
 
     // Alpha is fully rendered (has_wav: true).
     const alphaRow = screen.getByTestId('chapter-table-row-chapter-a');
-    fireEvent.click(within(alphaRow).getByRole('button', { name: 'More actions' }));
+    fireEvent.click(within(alphaRow).getByRole('button', { name: 'More actions for Alpha' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Queue Chapter' }));
 
     // Prop must NOT fire yet — modal must appear first.
@@ -463,7 +463,7 @@ describe('ChapterTable', () => {
     );
 
     const row = screen.getByTestId('chapter-table-row-chapter-large');
-    fireEvent.click(within(row).getByRole('button', { name: 'More actions' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'More actions for Beta' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Queue Chapter' }));
 
     expect(onQueueChapter).not.toHaveBeenCalled();
@@ -493,7 +493,7 @@ describe('ChapterTable', () => {
     );
 
     const alphaRow = screen.getByTestId('chapter-table-row-chapter-a');
-    fireEvent.click(within(alphaRow).getByRole('button', { name: 'More actions' }));
+    fireEvent.click(within(alphaRow).getByRole('button', { name: 'More actions for Alpha' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Queue Chapter' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -520,7 +520,7 @@ describe('ChapterTable', () => {
     );
 
     const betaRow = screen.getByTestId('chapter-table-row-chapter-b');
-    fireEvent.click(within(betaRow).getByRole('button', { name: 'More actions' }));
+    fireEvent.click(within(betaRow).getByRole('button', { name: 'More actions for Beta' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Reset Audio' }));
 
     expect(onResetAudio).not.toHaveBeenCalled();
@@ -551,7 +551,7 @@ describe('ChapterTable', () => {
     );
 
     const betaRow = screen.getByTestId('chapter-table-row-chapter-b');
-    fireEvent.click(within(betaRow).getByRole('button', { name: 'More actions' }));
+    fireEvent.click(within(betaRow).getByRole('button', { name: 'More actions for Beta' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Chapter' }));
 
     expect(onDeleteChapter).not.toHaveBeenCalled();

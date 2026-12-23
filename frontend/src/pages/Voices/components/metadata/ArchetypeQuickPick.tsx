@@ -155,7 +155,7 @@ function LibraryRow({ entry, onSelect }: { entry: RankedArchetype; onSelect: (a:
             await navigator.clipboard.writeText(buildSimpleArchetypeIconPrompt(archetype));
             emitToast('Visual prompt copied');
         } catch {
-            setCopyError('Could not copy — clipboard unavailable.');
+            setCopyError('Could not copy. Allow clipboard access and try again.');
         }
     };
 
@@ -239,7 +239,7 @@ function LibraryRow({ entry, onSelect }: { entry: RankedArchetype; onSelect: (a:
                 </button>
             )}
             {copyError && (
-                <span role="alert" style={{ fontSize: 'var(--type-micro)', color: 'var(--error-text)', flexShrink: 0, alignSelf: 'center' }}>
+                <span role="alert" style={{ fontSize: 'var(--type-caption)', color: 'var(--error-text)', flexShrink: 0, alignSelf: 'center' }}>
                     {copyError}
                 </span>
             )}

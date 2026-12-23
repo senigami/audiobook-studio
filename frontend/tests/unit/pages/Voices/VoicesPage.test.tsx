@@ -225,7 +225,7 @@ describe('VoicesTab', () => {
             })
             expect(await screen.findByText('Aria')).toBeInTheDocument()
             vi.useFakeTimers()
-            await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0]) })
+            await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: /^More actions/ })[0]) })
             await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^delete$/i })) })
         }
 
@@ -287,7 +287,7 @@ describe('VoicesTab', () => {
             })
             expect(await screen.findByText('Cora')).toBeInTheDocument()
             vi.useFakeTimers()
-            await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0]) })
+            await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: /^More actions/ })[0]) })
             await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^delete$/i })) })
             expect(screen.queryByText('Cora')).not.toBeInTheDocument()
             await act(async () => { vi.advanceTimersByTime(10000) })

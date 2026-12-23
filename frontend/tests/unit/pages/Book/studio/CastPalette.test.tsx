@@ -239,8 +239,8 @@ describe('Cast inspector list', () => {
   it('promote and delete stay on chapter-only rows only', () => {
     const onPromoteCharacter = vi.fn();
     render(<Harness onPromoteCharacter={onPromoteCharacter} onDeleteCharacter={vi.fn()} />);
-    expect(within(screen.getByTestId('cast-row-marcus')).queryByRole('button', { name: 'More actions' })).toBeNull();
-    fireEvent.click(within(screen.getByTestId('cast-row-maren')).getByRole('button', { name: 'More actions' }));
+    expect(within(screen.getByTestId('cast-row-marcus')).queryByRole('button', { name: /^More actions/ })).toBeNull();
+    fireEvent.click(within(screen.getByTestId('cast-row-maren')).getByRole('button', { name: 'More actions for Maren' }));
     fireEvent.click(screen.getByText('Promote to book cast'));
     expect(onPromoteCharacter).toHaveBeenCalledWith('maren');
   });

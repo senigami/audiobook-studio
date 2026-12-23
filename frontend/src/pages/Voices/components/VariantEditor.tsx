@@ -564,6 +564,7 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
                     <EngineBadge label={engineBadgeLabel} tone={isCloudEngine ? 'cloud' : 'accent'} />
 
                     <ActionMenu
+                        entityLabel={`${voiceName}, ${getVariantDisplayName(profile)}`}
                         items={actionMenuItems}
                         trigger={
                             <span

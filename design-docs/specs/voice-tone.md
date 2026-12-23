@@ -1,14 +1,13 @@
 # Voice & Tone — UI Copy Conventions
 
 ```
-spec_version: 1.1.0
+spec_version: 1.2.0
 status: active
 created: 2026-06-19
-updated: 2026-10-05
+updated: 2026-12-23
 sources:
   - frontend/src/components/overlays/ConfirmModal.tsx
   - frontend/src/pages/ProjectLibrary/ProjectLibraryPage.tsx
-  - frontend/src/pages/ProjectDetail/ProjectDetailPage.tsx
   - frontend/src/pages/Voices/components/VoiceCatalogCard.tsx
   - frontend/src/pages/Voices/components/NarratorCard.tsx
   - frontend/src/pages/Voices/components/VariantEditor.tsx
@@ -33,6 +32,7 @@ sources:
 | Version | Date | Change |
 |---------|------|--------|
 | 1.0.0 | 2026-06-19 | Initial canonical spec — ratifies emergent casing, confirm dialog, irreversibility, UI-state, loading/empty/success, form-label, punctuation, and naming conventions observed across `frontend/src/pages` and `frontend/src/components` |
+| 1.2.0 | 2026-12-23 | Section 6.2: the voice metadata editor's copy-prompt failure line reads "Could not copy. Allow clipboard access and try again." (no em dash, says what to do next). Deviations D2, D3 and D5 closed: the project details screen they pointed at was deleted (#501). |
 | 1.1.0 | 2026-10-05 | Section 6.2: added the Credits card's "Copy Credit" to "Copied!" swap (2 seconds) with a visually hidden "Credit copied." live region, and the inline `role="alert"` failure line "Couldn't copy. Select the credit and copy it yourself." (no em dash). |
 
 ---
@@ -185,6 +185,7 @@ There is no toast / snackbar system in Audiobook Studio. Success MUST be communi
 - Transient text swap on the triggering element: "Uploading…" → "Replace icon" (reverts once done); "Saving…" → "Save".
 - Short-lived inline badge in the triggering element: "Copied!" (observed in `VoiceIconControls`, e.g. after clipboard copy).
 - Settings > About > Credits: "Copy Credit" swaps to "Copied!" for 2 seconds, announces "Credit copied." through a visually hidden `role="status"` region, and on failure shows an inline `role="alert"` line instead of a toast.
+- Voice metadata editor (icon prompt and archetype visual prompt copy buttons): on failure an inline `role="alert"` line reads "Could not copy. Allow clipboard access and try again." at caption size.
 - Persistent state label: "Saved" (in `ChapterHeader` when no unsaved changes).
 - Notification via `onShowNotification` callback (rendered as an app-level inline notification bar in the shell) — used for errors only in the observed codebase; SHOULD be used for success when the action has no other visual footprint.
 
@@ -273,10 +274,10 @@ These are observed gaps between this spec and the current codebase. Each is a **
 | ID | Location | Deviation | Rule |
 |----|----------|-----------|------|
 | D1 | `frontend/src/pages/ProjectLibrary/ProjectLibraryPage.tsx` lines 188 and 430 | `message=""` — both `ConfirmModal` instances pass an **empty string** as the message. The project name path in `ConfirmModal` renders the built-in consequence string when `projectName` is set, so D1b (line 430) may work in practice — but line 188 (grid view) also passes `projectName` and the empty `message` relies entirely on the built-in template. The built-in template is acceptable; the empty message is fragile. Preferred fix: pass an explicit message or use the built-in path explicitly. | §4.3 |
-| D2 | `frontend/src/pages/ProjectDetail/ProjectDetailPage.tsx` — "Reset Audio" confirm | `message: 'Delete all audio for this chapter?'` — terse; no irreversibility statement. | §4.3 |
-| D3 | `frontend/src/pages/ProjectDetail/ProjectDetailPage.tsx` — "Delete Chapter" confirm | `message: 'Permanently delete this chapter?'` — "Permanently" implies irreversibility but does not state "This cannot be undone." explicitly. Borderline; recommend making it explicit. | §4.3 |
+| D2 | (closed 2026-12-23) | The project details screen this pointed at was deleted (#501). | n/a |
+| D3 | (closed 2026-12-23) | The project details screen this pointed at was deleted (#501). | n/a |
 | D4 | `frontend/src/components/CharactersTab.tsx` — "Delete Character" confirm | `message: 'Delete character "${name}"? All assigned sentences will revert to the default speaker.'` — explains consequence but omits the "cannot be undone" statement. Add "This cannot be undone." | §4.3 |
-| D5 | `frontend/src/pages/ProjectDetail/ProjectDetailPage.tsx` — "Large Chapter" confirm | `confirmText` falls through to default `"Confirm"`. Should be a specific label e.g. `"Queue Anyway"`. (The `useStudioChapter.ts` path correctly uses `"Yes, Queue It"`.) | §3.1, §4.1 |
+| D5 | (closed 2026-12-23) | The project details screen this pointed at was deleted (#501). | n/a |
 | D6 | `frontend/src/pages/Book/studio/useStudioChapter.ts` — blocked/info alerts | `confirmText: 'OK'` on "Queue Blocked", "Voice Update Failed" type alerts. These are alert-mode dialogs, so generic "OK" is acceptable per §3.1 — but the callsite should pass `isAlert: true` to get the "Close" default and suppress the cancel button. Currently they do not set `isAlert`, leaving a redundant "Cancel" button. | §4.1 |
 | D7 | Several files | ASCII triple-dot `...` instead of `…` in loading copy: `"Loading..."`, `"Saving..."`, `"Generating..."`, `"Preparing..."`, `"Finalizing..."`, `"Processing..."`, `"Finishing..."`, `"Rebuilding..."`, `"Saving Changes..."`, `"Creating..."`. | §7.1, §8.1 |
 | D8 | `frontend/src/pages/ProjectLibrary/ProjectLibraryPage.tsx` lines 166, 170, 379, 397 | Optional fields use `placeholder="Optional"` on the input rather than `" (Optional)"` on the label. Placeholder text is not a reliable optionality signal. | §7.1 |

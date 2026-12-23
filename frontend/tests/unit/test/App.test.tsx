@@ -451,6 +451,21 @@ describe('App', () => {
     expect(search.has('tab')).toBe(false)
   })
 
+  it('no longer opens the retired project details screen (#501)', async () => {
+    render(
+      <MemoryRouter initialEntries={['/project/p1/details']}>
+        <LocationProbe />
+        <App />
+      </MemoryRouter>
+    )
+
+    // The route is gone, so the catch-all sends the old path to the library.
+    await waitFor(() => {
+      expect(screen.getByTestId('location-probe')).toHaveTextContent('/library')
+    })
+    expect(screen.getByTestId('location-probe')).not.toHaveTextContent('/details')
+  })
+
   it('redirects chapter routes into the chapter workspace with the chapter path', async () => {
     render(
       <MemoryRouter initialEntries={['/chapter/c1?foo=bar']}>

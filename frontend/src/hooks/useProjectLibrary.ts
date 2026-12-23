@@ -203,7 +203,8 @@ export const useProjectLibrary = (onSelectProject?: (projectId: string) => void)
     };
 
     const handleOpenProjectDetails = (projectId: string) => {
-        navigate(`/project/${projectId}/details`);
+        // The Book stage holds the book's details (title, author, cover).
+        navigate(`/book/${projectId}/book`);
     };
 
     const confirmDelete = async () => {
