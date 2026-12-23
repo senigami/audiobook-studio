@@ -7,7 +7,7 @@ vi.mock('@/utils/devMode', () => ({
 }));
 
 describe('StudioHeaderActions', () => {
-  it('renders commit, navigation, export, and debug actions', () => {
+  it('renders commit, navigation, export, and debug actions', async () => {
     const onPrev = vi.fn();
     const onNext = vi.fn();
     const onCommitChanges = vi.fn();
@@ -33,9 +33,9 @@ describe('StudioHeaderActions', () => {
     expect(screen.getByRole('button', { name: /debug/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /save & prev/i }));
-    fireEvent.click(screen.getByRole('button', { name: /save & next/i }));
-    fireEvent.click(screen.getByRole('button', { name: /commit changes/i }));
-    fireEvent.click(screen.getByRole('button', { name: /debug/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /save & next/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /commit changes/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /debug/i }));
 
     expect(onPrev).toHaveBeenCalledTimes(1);
     expect(onNext).toHaveBeenCalledTimes(1);
@@ -43,7 +43,7 @@ describe('StudioHeaderActions', () => {
     expect(onCopyDebugState).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: /more actions/i }));
-    fireEvent.click(screen.getByRole('button', { name: /^wav$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^wav$/i }));
     expect(onExportAudio).toHaveBeenCalledWith('wav');
   });
 

@@ -50,7 +50,7 @@ describe('BookStage description card', () => {
     vi.clearAllMocks();
   });
 
-  it('enters edit mode and saves the full expected object shape on blur', () => {
+  it('enters edit mode and saves the full expected object shape on blur', async () => {
     const { handleUpdateProject } = mockContext({
       project: {
         name: 'Book One',
@@ -70,7 +70,7 @@ describe('BookStage description card', () => {
       ),
     );
 
-    const textbox = within(hero).getByRole('textbox', { name: 'Book description' });
+    const textbox = await within(hero).findByRole('textbox', { name: 'Book description' });
     fireEvent.change(textbox, { target: { value: '  A new synopsis.  ' } });
     fireEvent.blur(textbox);
 

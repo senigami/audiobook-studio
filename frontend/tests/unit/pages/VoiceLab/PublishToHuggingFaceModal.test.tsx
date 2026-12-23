@@ -33,7 +33,7 @@ describe('PublishToHuggingFaceModal', () => {
     render(<PublishToHuggingFaceModal isOpen voiceId="v1" voiceName="Gravel Road" onClose={vi.fn()} />);
 
     fireEvent.change(screen.getByLabelText('Hugging Face repo'), { target: { value: 'someone/gravel-road' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
 
     await waitFor(() => {
       expect(api.uploadHfVoice).toHaveBeenCalledWith({ voiceId: 'v1', hubId: 'someone/gravel-road' });
@@ -53,7 +53,7 @@ describe('PublishToHuggingFaceModal', () => {
     render(<PublishToHuggingFaceModal isOpen voiceId="v1" voiceName="Gravel Road" onClose={vi.fn()} />);
 
     fireEvent.change(screen.getByLabelText('Hugging Face repo'), { target: { value: 'someone/gravel-road' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
 
     expect(await screen.findByText('No Hugging Face access token is configured. Add one in Settings to publish voices.')).toBeInTheDocument();
     expect(screen.queryByText('Published')).toBeNull();
@@ -69,12 +69,12 @@ describe('PublishToHuggingFaceModal', () => {
     expect(publishButton).not.toBeDisabled();
   });
 
-  it('calls onClose when Cancel is clicked, and resets state', () => {
+  it('calls onClose when Cancel is clicked, and resets state', async () => {
     const onClose = vi.fn();
     render(<PublishToHuggingFaceModal isOpen voiceId="v1" voiceName="Gravel Road" onClose={onClose} />);
 
     fireEvent.change(screen.getByLabelText('Hugging Face repo'), { target: { value: 'someone/gravel-road' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -95,8 +95,9 @@ describe('PublishToHuggingFaceModal', () => {
 
       render(<PublishToHuggingFaceModal isOpen voiceId="v1" voiceName="Gravel Road" onClose={vi.fn()} />);
 
+      const publish = screen.getByRole('button', { name: 'Publish' });
       fireEvent.change(screen.getByLabelText('Hugging Face repo'), { target: { value: 'someone/gravel-road' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+      fireEvent.click(publish);
       await flush();
 
       expect(screen.getByText('Generating sample…')).toBeInTheDocument();
@@ -115,8 +116,9 @@ describe('PublishToHuggingFaceModal', () => {
 
       render(<PublishToHuggingFaceModal isOpen voiceId="v1" voiceName="Gravel Road" onClose={vi.fn()} />);
 
+      const publish = screen.getByRole('button', { name: 'Publish' });
       fireEvent.change(screen.getByLabelText('Hugging Face repo'), { target: { value: 'someone/gravel-road' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+      fireEvent.click(publish);
       await flush();
 
       expect(screen.getByText('Generating sample…')).toBeInTheDocument();
@@ -143,8 +145,9 @@ describe('PublishToHuggingFaceModal', () => {
 
       render(<PublishToHuggingFaceModal isOpen voiceId="v1" voiceName="Gravel Road" onClose={onClose} />);
 
+      const publish = screen.getByRole('button', { name: 'Publish' });
       fireEvent.change(screen.getByLabelText('Hugging Face repo'), { target: { value: 'someone/gravel-road' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+      fireEvent.click(publish);
       await flush();
 
       expect(screen.getByText('Generating sample…')).toBeInTheDocument();

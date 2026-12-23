@@ -117,7 +117,7 @@ describe('VoicePillRow', () => {
     it('shows collapse button after expand, clicking collapses', async () => {
         render(<VoicePillRow pills={makePills(['a', 'b', 'c', 'd', 'e'])} max={3} />);
         fireEvent.click(screen.getByText('+2'));
-        const collapseBtn = screen.getByRole('button', { name: 'Show fewer attributes' });
+        const collapseBtn = await screen.findByRole('button', { name: 'Show fewer attributes' });
         expect(collapseBtn).toBeInTheDocument();
         fireEvent.click(collapseBtn);
         expect(screen.queryByText('d')).not.toBeInTheDocument();

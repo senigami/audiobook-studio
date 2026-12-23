@@ -86,13 +86,13 @@ describe('ProjectLibrary Controls', () => {
 
         // Sort Title A-Z
         fireEvent.change(sortSelect, { target: { value: 'title-asc' } })
-        projectNames = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)
+        projectNames = (await screen.findAllByRole('heading', { level: 3 })).map(h => h.textContent)
         expect(projectNames[0]).toBe('Project Alpha')
         expect(projectNames[1]).toBe('Project Zulu')
 
         // Sort Title Z-A
         fireEvent.change(sortSelect, { target: { value: 'title-desc' } })
-        projectNames = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)
+        projectNames = (await screen.findAllByRole('heading', { level: 3 })).map(h => h.textContent)
         expect(projectNames[0]).toBe('Project Zulu')
         expect(projectNames[1]).toBe('Project Alpha')
     })
@@ -141,7 +141,7 @@ describe('ProjectLibrary Controls', () => {
         expect(screen.queryByRole('button', { name: 'Recent' })).toBeNull()
 
         fireEvent.click(screen.getByRole('button', { name: 'A–Z' }))
-        let projectNames = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)
+        let projectNames = (await screen.findAllByRole('heading', { level: 3 })).map(h => h.textContent)
         expect(projectNames[0]).toBe('Project Alpha')
         expect(projectNames[1]).toBe('Project Zulu')
         expect(screen.getByRole('button', { name: 'A–Z' })).toHaveAttribute('aria-pressed', 'true')
@@ -149,7 +149,7 @@ describe('ProjectLibrary Controls', () => {
         // Restoring "recent" order goes through the one remaining sort
         // control (the dropdown), not a duplicate chip.
         fireEvent.change(screen.getByLabelText(/Sort Projects/i), { target: { value: 'updated-desc' } })
-        projectNames = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)
+        projectNames = (await screen.findAllByRole('heading', { level: 3 })).map(h => h.textContent)
         expect(projectNames[0]).toBe('Project Zulu')
         expect(projectNames[1]).toBe('Project Alpha')
     })
@@ -164,7 +164,7 @@ describe('ProjectLibrary Controls', () => {
         await waitFor(() => screen.getByText('Project Alpha'))
 
         fireEvent.change(screen.getByLabelText('Cover size'), { target: { value: '5' } })
-        expect((screen.getByLabelText('Cover size') as HTMLInputElement).value).toBe('5')
+        expect((await screen.findByLabelText('Cover size') as HTMLInputElement).value).toBe('5')
 
         unmount()
 
@@ -194,7 +194,7 @@ describe('ProjectLibrary Controls', () => {
         
         // Now sort by Newest First
         fireEvent.change(sortSelect, { target: { value: 'created-desc' } })
-        const projectNames = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)
+        const projectNames = (await screen.findAllByRole('heading', { level: 3 })).map(h => h.textContent)
         expect(projectNames[0]).toBe('Project Zulu') // 2000 > 1000
         expect(projectNames[1]).toBe('Project Alpha')
     })

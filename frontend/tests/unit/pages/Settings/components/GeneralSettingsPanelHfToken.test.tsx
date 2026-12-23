@@ -51,7 +51,7 @@ describe('GeneralSettingsPanel Hugging Face token', () => {
     render(<GeneralSettingsPanel {...baseProps} settings={{ safe_mode: false, huggingface_token: '' } as any} />);
 
     fireEvent.change(getTokenInput(), { target: { value: 'hf_newtoken123' } });
-    const saveButton = screen.getByRole('button', { name: 'Save' });
+    const saveButton = await screen.findByRole('button', { name: 'Save' });
     fireEvent.click(saveButton);
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
@@ -76,7 +76,7 @@ describe('GeneralSettingsPanel Hugging Face token', () => {
     render(<GeneralSettingsPanel {...baseProps} onRefresh={onRefresh} settings={{ safe_mode: false, huggingface_token: '' } as any} />);
 
     fireEvent.change(getTokenInput(), { target: { value: 'hf_abc' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(onRefresh).toHaveBeenCalled());
     expect(getTokenInput().value).toBe('');

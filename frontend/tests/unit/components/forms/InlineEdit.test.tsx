@@ -3,12 +3,12 @@ import { describe, it, expect, vi } from 'vitest';
 import { InlineEdit } from '@/components/forms/InlineEdit';
 
 describe('InlineEdit', () => {
-  it('saves on blur', () => {
+  it('saves on blur', async () => {
     const onSave = vi.fn();
     render(<InlineEdit value="Original" onSave={onSave} />);
     
     fireEvent.click(screen.getByText('Original'));
-    const input = screen.getByRole('textbox');
+    const input = await screen.findByRole('textbox');
     fireEvent.change(input, { target: { value: 'Updated' } });
     fireEvent.blur(input);
     
@@ -16,12 +16,12 @@ describe('InlineEdit', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
-  it('saves on Enter key', () => {
+  it('saves on Enter key', async () => {
     const onSave = vi.fn();
     render(<InlineEdit value="Original" onSave={onSave} />);
     
     fireEvent.click(screen.getByText('Original'));
-    const input = screen.getByRole('textbox');
+    const input = await screen.findByRole('textbox');
     fireEvent.change(input, { target: { value: 'Updated' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     
@@ -34,7 +34,7 @@ describe('InlineEdit', () => {
     render(<InlineEdit value="Original" onSave={onSave} />);
     
     fireEvent.click(screen.getByText('Original'));
-    const input = screen.getByRole('textbox');
+    const input = await screen.findByRole('textbox');
     fireEvent.change(input, { target: { value: 'Updated' } });
     fireEvent.keyDown(input, { key: 'Escape' });
     
@@ -43,12 +43,12 @@ describe('InlineEdit', () => {
     expect(await screen.findByText('Original')).toBeInTheDocument();
   });
 
-  it('does not save if value has not changed', () => {
+  it('does not save if value has not changed', async () => {
     const onSave = vi.fn();
     render(<InlineEdit value="Same" onSave={onSave} />);
     
     fireEvent.click(screen.getByText('Same'));
-    fireEvent.blur(screen.getByRole('textbox'));
+    fireEvent.blur(await screen.findByRole('textbox'));
     
     expect(onSave).not.toHaveBeenCalled();
   });

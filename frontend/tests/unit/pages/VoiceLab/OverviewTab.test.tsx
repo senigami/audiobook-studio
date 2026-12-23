@@ -42,7 +42,7 @@ describe('OverviewTab', () => {
 
         // Voice already has attrs set, so the library trigger shows its narrowed label.
         fireEvent.click(screen.getByRole('button', { name: /Pick a voice archetype|Browse the character library/i }));
-        fireEvent.click(screen.getByText('Warm Storyteller'));
+        fireEvent.click(await screen.findByText('Warm Storyteller'));
 
         // Warm Storyteller is class=human/gender=feminine/age=adult -- the
         // comboboxes must now show that, not the original creature/ambiguous/
@@ -78,7 +78,7 @@ describe('OverviewTab', () => {
         render(<OverviewTab voice={incompleteVoice} onSaved={vi.fn()} />);
 
         fireEvent.click(screen.getByRole('button', { name: /Select Class/i }));
-        fireEvent.click(screen.getByRole('button', { name: 'Human' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Human' }));
 
         expect(await screen.findByRole('button', { name: /Saving|Save/ })).not.toBeDisabled();
     });
@@ -109,7 +109,7 @@ describe('OverviewTab', () => {
         // Typing filters taxonomy suggestions and lets you commit either the
         // suggestion or free text.
         fireEvent.click(screen.getByLabelText('Add style'));
-        const input = screen.getByLabelText('Search style');
+        const input = await screen.findByLabelText('Search style');
         fireEvent.change(input, { target: { value: 'calm' } });
         fireEvent.keyDown(input, { key: 'Enter' });
         expect(await screen.findByRole('button', { name: 'Remove calm' })).toBeInTheDocument();

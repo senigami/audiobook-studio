@@ -30,7 +30,7 @@ async function startInstall(official: boolean) {
   render(<EnginesPanel startupReady={true} onRefresh={vi.fn()} onShowNotification={vi.fn()} />);
   const input = await screen.findByPlaceholderText('https://github.com/owner/repo.git');
   fireEvent.change(input, { target: { value: REPO } });
-  fireEvent.click(screen.getByRole('button', { name: 'Install plugin from GitHub URL' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Install plugin from GitHub URL' }));
   return screen.findByRole('dialog');
 }
 

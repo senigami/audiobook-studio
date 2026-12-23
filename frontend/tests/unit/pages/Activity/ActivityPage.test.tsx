@@ -191,7 +191,7 @@ describe('ActivityPage', () => {
     expect(await screen.findByText('Production')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Samples' }));
-    fireEvent.click(screen.getByText(/Completed \/ Failed History/i));
+    fireEvent.click(await screen.findByText(/Completed \/ Failed History/i));
 
     await waitFor(() => {
       expect(screen.getByText('Sample Session')).toBeTruthy();

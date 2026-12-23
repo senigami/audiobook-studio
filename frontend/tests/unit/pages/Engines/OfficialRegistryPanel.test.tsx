@@ -65,7 +65,7 @@ describe('OfficialRegistryPanel', () => {
 
     const input = await screen.findByPlaceholderText('https://github.com/owner/repo.git');
     fireEvent.change(input, { target: { value: 'https://github.com/custom/repo.git' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Install plugin from GitHub URL' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Install plugin from GitHub URL' }));
 
     expect(onInstallGithubUrl).toHaveBeenCalledWith('https://github.com/custom/repo.git');
   });

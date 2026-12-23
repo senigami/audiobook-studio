@@ -154,7 +154,7 @@ describe('Listen', () => {
     await screen.findByText('Hello there.');
     fireEvent.click(line('s1'));
     fireEvent.keyDown(window, { key: 'n' });
-    expect(screen.getByPlaceholderText('Add a note for this line')).toHaveFocus();
+    expect(await screen.findByPlaceholderText('Add a note for this line')).toHaveFocus();
   });
 
   it('highlights the playing line in the canvas and the playhead skips the stage direction', async () => {
@@ -204,12 +204,12 @@ describe('Listen', () => {
     await screen.findByText('Hello there.');
     act(() => reportTime(1, 10));
     fireEvent.keyDown(window, { key: 'f' });
-    expect(screen.getByTestId('gutter-glyph-pin-s1')).toBeInTheDocument();
+    expect(await screen.findByTestId('gutter-glyph-pin-s1')).toBeInTheDocument();
     expect(within(screen.getByTestId('pin-list')).getByText('Line 1 · Narrator')).toBeInTheDocument();
 
     const field = screen.getByPlaceholderText('Add a note for this line');
     fireEvent.keyDown(field, { key: 'f' });
-    expect(screen.getByTestId('gutter-glyph-pin-s1')).toBeInTheDocument();
+    expect(await screen.findByTestId('gutter-glyph-pin-s1')).toBeInTheDocument();
 
     // Pins outlive leaving the mode (the body unmounts) within the session.
     view.unmount();
@@ -236,6 +236,6 @@ describe('Listen', () => {
     expect(line('s3')).toHaveAttribute('aria-current', 'true');
     expect(screen.getByText('Nothing to play yet. Render this chapter to listen.')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('pin-line'));
-    expect(screen.getByTestId('gutter-glyph-pin-s3')).toBeInTheDocument();
+    expect(await screen.findByTestId('gutter-glyph-pin-s3')).toBeInTheDocument();
   });
 });

@@ -37,6 +37,6 @@ export default defineConfig([
   {
     files: ['**/*.test.{ts,tsx}', 'tests/**/*.{ts,tsx}'],
     plugins: { local: { rules: { 'no-sync-query-after-fire-event': noSyncQuery } } },
-    rules: { 'local/no-sync-query-after-fire-event': 'warn' },
+    rules: { 'local/no-sync-query-after-fire-event': 'error' },
   },
 ])

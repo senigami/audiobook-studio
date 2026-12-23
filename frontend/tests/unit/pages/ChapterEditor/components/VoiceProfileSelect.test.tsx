@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { VoiceProfileSelect } from '@/pages/ChapterEditor/components/VoiceProfileSelect';
 
 describe('VoiceProfileSelect', () => {
-  it('renders duplicate provider ids without React key warnings', () => {
+  it('renders duplicate provider ids without React key warnings', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     render(
@@ -19,7 +19,7 @@ describe('VoiceProfileSelect', () => {
 
     fireEvent.click(screen.getByRole('combobox'));
 
-    expect(screen.getByRole('option', { name: 'Cloud A' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'Cloud A' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Cloud B' })).toBeInTheDocument();
     expect(
       consoleError.mock.calls.some((call) =>

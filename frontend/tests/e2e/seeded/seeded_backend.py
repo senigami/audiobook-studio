@@ -3,8 +3,9 @@
 Used by Playwright's webServer (frontend/playwright.seeded.config.ts). Never points at
 the owner's data: every path lives under a fresh temp directory, wiped on exit.
 
-Seed: voices "E2E Aria" and "E2E Bram" (v2 layout, Default variant), plus the
-project "E2E Voice Book" with two chapters. The project starts with no voice set.
+Seed: voices "E2E Aria", "E2E Bram" (no engine) and "E2E Cora" (Mixed engine), v2
+layout, Default variant, plus the project "E2E Voice Book" with two chapters. The
+project starts with no voice set.
 """
 import atexit
 import json
@@ -56,11 +57,18 @@ os.environ.update(
 )
 sys.path.insert(0, str(REPO))
 
-for name in ("E2E Aria", "E2E Bram"):
+# Aria and Bram name no engine, so the app treats them as unavailable to render.
+# Cora is pinned to the bundled Mixed engine, which needs no model, so a chapter
+# voiced by her passes the enqueue checks. Specs pause the orchestrator first, so
+# nothing is ever synthesized.
+for name, engine in (("E2E Aria", None), ("E2E Bram", None), ("E2E Cora", "mixed")):
     root = data / "voices" / name
     (root / "Default").mkdir(parents=True)
+    profile = {"version": 2, "name": name}
+    if engine:
+        profile["engine"] = engine
     (root / "voice.json").write_text(json.dumps({"version": 2, "name": name}))
-    (root / "Default" / "profile.json").write_text(json.dumps({"version": 2, "name": name}))
+    (root / "Default" / "profile.json").write_text(json.dumps(profile))
     (root / "Default" / "sample.wav").write_bytes(b"RIFF")
 
 from app.db import init_db  # noqa: E402

@@ -80,7 +80,7 @@ describe('CastingStage', () => {
     } as any);
   });
 
-  it('renders the pinned Narrator row inside the character roster and updates the project default voice', () => {
+  it('renders the pinned Narrator row inside the character roster and updates the project default voice', async () => {
     render(<CastingStage />);
 
     const narratorRow = screen.getByLabelText('Narrator default voice');
@@ -93,7 +93,7 @@ describe('CastingStage', () => {
     expect(roster).toContainElement(narratorRow);
 
     fireEvent.click(within(narratorRow).getByRole('combobox'));
-    fireEvent.click(screen.getByRole('option', { name: /Alternate/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Alternate/ }));
     expect(handleProjectVoiceChange).toHaveBeenCalledWith('Alternate');
   });
 

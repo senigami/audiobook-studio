@@ -283,7 +283,7 @@ describe('DirectorsConsole workspace', () => {
       renderConsole();
       await user.click(screen.getByRole('button', { name: 'Make dirty' }));
       fireEvent.keyDown(window, { key: 'r' });
-      expect(screen.getByRole('dialog')).toHaveTextContent(/unsaved changes in cast/i);
+      expect(await screen.findByRole('dialog')).toHaveTextContent(/unsaved changes in cast/i);
       expect(modeTab('Cast')).toHaveAttribute('aria-selected', 'true');
       await user.click(screen.getByRole('button', { name: 'Stay' }));
       expect(modeTab('Cast')).toHaveAttribute('aria-selected', 'true');

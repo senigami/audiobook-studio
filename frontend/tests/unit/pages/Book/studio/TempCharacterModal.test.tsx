@@ -8,7 +8,7 @@ const voices: VoiceOption[] = [
 ];
 
 describe('TempCharacterModal', () => {
-  it('typing a name, selecting a voice and clicking Create calls onCreate', () => {
+  it('typing a name, selecting a voice and clicking Create calls onCreate', async () => {
     const onCreate = vi.fn();
     render(
       <TempCharacterModal
@@ -22,10 +22,10 @@ describe('TempCharacterModal', () => {
     const nameInput = screen.getByPlaceholderText('e.g. Innkeeper');
     fireEvent.change(nameInput, { target: { value: 'Innkeeper' } });
 
-    fireEvent.click(screen.getByRole('combobox'));
-    fireEvent.click(screen.getByRole('option', { name: 'Voice One' }));
+    fireEvent.click(await screen.findByRole('combobox'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Voice One' }));
 
-    fireEvent.click(screen.getByRole('button', { name: /create/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /create/i }));
     expect(onCreate).toHaveBeenCalledWith('Innkeeper', 'Voice One');
   });
 

@@ -10,11 +10,11 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { TagAutocompleteInput } from '@/pages/Voices/components/metadata/TagAutocompleteInput';
 
-function setup(tags: string[], suggestions: string[]) {
+async function setup(tags: string[], suggestions: string[]) {
     const onChange = vi.fn();
     render(<TagAutocompleteInput tags={tags} onChange={onChange} suggestions={suggestions} />);
     fireEvent.click(screen.getByLabelText('Add tag'));
-    const input = screen.getByLabelText('Search tag') as HTMLInputElement;
+    const input = await screen.findByLabelText('Search tag') as HTMLInputElement;
     return { onChange, input };
 }
 
@@ -26,23 +26,23 @@ describe('TagAutocompleteInput', () => {
         expect(screen.getByText('warrior')).toBeInTheDocument();
     });
 
-    it('commits a normalized pill on Enter and closes the popover', () => {
-        const { onChange, input } = setup([], []);
+    it('commits a normalized pill on Enter and closes the popover', async () => {
+        const { onChange, input } = await setup([], []);
         fireEvent.change(input, { target: { value: '  Grumpy Wizard  ' } });
         fireEvent.keyDown(input, { key: 'Enter' });
         expect(onChange).toHaveBeenCalledWith(['grumpy-wizard']);
         expect(screen.queryByLabelText('Search tag')).not.toBeInTheDocument();
     });
 
-    it('commits a normalized pill on comma', () => {
-        const { onChange, input } = setup([], []);
+    it('commits a normalized pill on comma', async () => {
+        const { onChange, input } = await setup([], []);
         fireEvent.change(input, { target: { value: 'Cowboy' } });
         fireEvent.keyDown(input, { key: ',' });
         expect(onChange).toHaveBeenCalledWith(['cowboy']);
     });
 
     it('narrows suggestions as the user types and commits on click, closing the popover', async () => {
-        const { onChange, input } = setup([], ['wizard', 'warrior', 'grandmother']);
+        const { onChange, input } = await setup([], ['wizard', 'warrior', 'grandmother']);
         fireEvent.change(input, { target: { value: 'wa' } });
 
         expect(await screen.findByText('warrior')).toBeInTheDocument();
@@ -53,14 +53,14 @@ describe('TagAutocompleteInput', () => {
         expect(screen.queryByLabelText('Search tag')).not.toBeInTheDocument();
     });
 
-    it('removes the last committed tag on backspace when draft is empty', () => {
-        const { onChange, input } = setup(['cowboy', 'wizard'], []);
+    it('removes the last committed tag on backspace when draft is empty', async () => {
+        const { onChange, input } = await setup(['cowboy', 'wizard'], []);
         fireEvent.keyDown(input, { key: 'Backspace' });
         expect(onChange).toHaveBeenCalledWith(['cowboy']);
     });
 
-    it('does not re-add a tag already present, whether typed or clicked', () => {
-        const { onChange, input } = setup(['wizard'], ['wizard', 'warrior']);
+    it('does not re-add a tag already present, whether typed or clicked', async () => {
+        const { onChange, input } = await setup(['wizard'], ['wizard', 'warrior']);
         // Typed duplicate
         fireEvent.change(input, { target: { value: 'wizard' } });
         fireEvent.keyDown(input, { key: 'Enter' });
@@ -70,7 +70,7 @@ describe('TagAutocompleteInput', () => {
         // as its own pill, so we scope the check to the suggestions list),
         // "warrior" still offered.
         fireEvent.click(screen.getByLabelText('Add tag'));
-        const listbox = screen.getByRole('listbox', { name: 'Tag suggestions' });
+        const listbox = await screen.findByRole('listbox', { name: 'Tag suggestions' });
         expect(within(listbox).queryByText('wizard')).not.toBeInTheDocument();
         expect(within(listbox).getByText('warrior')).toBeInTheDocument();
     });
@@ -84,8 +84,8 @@ describe('TagAutocompleteInput', () => {
         expect(onChange).toHaveBeenCalledWith(['cowboy']);
     });
 
-    it('supports keyboard-only commit of a suggestion (arrow-down + Enter)', () => {
-        const { onChange, input } = setup([], ['wizard', 'warrior']);
+    it('supports keyboard-only commit of a suggestion (arrow-down + Enter)', async () => {
+        const { onChange, input } = await setup([], ['wizard', 'warrior']);
         fireEvent.change(input, { target: { value: 'w' } });
 
         fireEvent.keyDown(input, { key: 'ArrowDown' });
@@ -94,8 +94,8 @@ describe('TagAutocompleteInput', () => {
         expect(onChange).toHaveBeenCalledWith(['wizard']);
     });
 
-    it('Escape closes the popover without committing', () => {
-        const { onChange, input } = setup([], ['wizard']);
+    it('Escape closes the popover without committing', async () => {
+        const { onChange, input } = await setup([], ['wizard']);
         fireEvent.change(input, { target: { value: 'w' } });
         fireEvent.keyDown(input, { key: 'Escape' });
 

@@ -134,7 +134,7 @@ describe('ChapterWorkspace', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Switch chapter' }));
-    fireEvent.click(screen.getByRole('option', { name: /Chapter Three/i }));
+    fireEvent.click(await screen.findByRole('option', { name: /Chapter Three/i }));
 
     await waitFor(() => {
       expect(screen.getByTestId('pathname')).toHaveTextContent('/book/book-1/chapter/c3');
@@ -238,7 +238,7 @@ describe('ChapterWorkspace', () => {
 
   async function toggleLexiconFromMenu() {
     fireEvent.click(await screen.findByRole('button', { name: 'More' }));
-    fireEvent.click(within(screen.getByRole('menu', { name: 'More' })).getByRole('menuitemcheckbox', { name: 'Lexicon' }));
+    fireEvent.click(await within(await screen.findByRole('menu', { name: 'More' })).findByRole('menuitemcheckbox', { name: 'Lexicon' }));
   }
 
   it('choosing Lexicon from the More menu opens the panel in the inspector', async () => {

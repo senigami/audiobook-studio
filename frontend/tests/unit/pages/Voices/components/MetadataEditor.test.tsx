@@ -63,10 +63,10 @@ describe('MetadataEditorModal', () => {
         // Select required attribute chips: class=human, gender=masculine, age=senior
         // Chips are aria-pressed buttons; find by text content
         fireEvent.click(screen.getByText('Human'));
-        fireEvent.click(screen.getByText('Masculine'));
-        fireEvent.click(screen.getByText('Senior / Elderly'));
+        fireEvent.click(await screen.findByText('Masculine'));
+        fireEvent.click(await screen.findByText('Senior / Elderly'));
 
-        fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+        fireEvent.click(await screen.findByRole('button', { name: /^save$/i }));
 
         await waitFor(() => {
             expect(global.fetch).toHaveBeenCalledWith(
@@ -109,14 +109,14 @@ describe('MetadataEditorModal', () => {
         );
 
         fireEvent.click(screen.getByText('Human'));
-        fireEvent.click(screen.getByText('Masculine'));
-        fireEvent.click(screen.getByText('Senior / Elderly'));
-        fireEvent.click(screen.getByText('English'));
+        fireEvent.click(await screen.findByText('Masculine'));
+        fireEvent.click(await screen.findByText('Senior / Elderly'));
+        fireEvent.click(await screen.findByText('English'));
         // "Conversational" is unique to the style section (unlike "Narration", which
         // also appears under use_case)
-        fireEvent.click(screen.getByText('Conversational'));
+        fireEvent.click(await screen.findByText('Conversational'));
 
-        fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+        fireEvent.click(await screen.findByRole('button', { name: /^save$/i }));
 
         await waitFor(() => {
             expect(global.fetch).toHaveBeenCalledWith(
@@ -156,10 +156,10 @@ describe('MetadataEditorModal', () => {
 
         // Select required attrs to enable save
         fireEvent.click(screen.getByText('Human'));
-        fireEvent.click(screen.getByText('Masculine'));
-        fireEvent.click(screen.getByText('Senior / Elderly'));
+        fireEvent.click(await screen.findByText('Masculine'));
+        fireEvent.click(await screen.findByText('Senior / Elderly'));
 
-        fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+        fireEvent.click(await screen.findByRole('button', { name: /^save$/i }));
 
         await waitFor(() => {
             expect(screen.getByText(errorMessage)).toBeInTheDocument();

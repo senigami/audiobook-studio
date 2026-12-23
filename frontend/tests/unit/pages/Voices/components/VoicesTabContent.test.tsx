@@ -87,31 +87,31 @@ describe('VoicesTabContent', () => {
         onNavigateToLab: vi.fn(),
     };
 
-    it('forwards onSetDefault to the rendered VoiceCatalogCard\'s "Set as App Default" overflow-menu item', () => {
+    it('forwards onSetDefault to the rendered VoiceCatalogCard\'s "Set as App Default" overflow-menu item', async () => {
         const nonDefaultProfile = { ...readyProfile, is_default: false };
         const nonDefaultVoice = { ...voice, profiles: [nonDefaultProfile] };
         render(<VoicesTabContent {...baseProps} voices={[nonDefaultVoice]} filteredVoices={[nonDefaultVoice]} />);
 
         fireEvent.click(screen.getByRole('button', { name: /more actions/i }));
-        fireEvent.click(screen.getByText('Set as App Default'));
+        fireEvent.click(await screen.findByText('Set as App Default'));
 
         expect(baseProps.onSetDefault).toHaveBeenCalledWith(nonDefaultProfile.name);
     });
 
-    it('forwards onRename to the rendered VoiceCatalogCard\'s slimmed overflow menu', () => {
+    it('forwards onRename to the rendered VoiceCatalogCard\'s slimmed overflow menu', async () => {
         render(<VoicesTabContent {...baseProps} />);
 
         fireEvent.click(screen.getByRole('button', { name: /more actions/i }));
-        fireEvent.click(screen.getByText('Rename Voice'));
+        fireEvent.click(await screen.findByText('Rename Voice'));
 
         expect(baseProps.onRename).toHaveBeenCalled();
     });
 
-    it('forwards onExportVoice to the rendered VoiceCatalogCard\'s slimmed overflow menu', () => {
+    it('forwards onExportVoice to the rendered VoiceCatalogCard\'s slimmed overflow menu', async () => {
         render(<VoicesTabContent {...baseProps} />);
 
         fireEvent.click(screen.getByRole('button', { name: /more actions/i }));
-        fireEvent.click(screen.getByText('Export Voice Bundle'));
+        fireEvent.click(await screen.findByText('Export Voice Bundle'));
 
         expect(baseProps.onExportVoice).toHaveBeenCalledWith('Clara Bell');
     });

@@ -270,7 +270,7 @@ describe('DemoApp routing', () => {
     const studioCard = screen.getByText('Studio Voice').closest('.ns-voice-card');
     expect(studioCard).not.toBeNull();
     fireEvent.click(within(studioCard as HTMLElement).getByLabelText('Voice options'));
-    fireEvent.click(within(studioCard as HTMLElement).getByRole('button', { name: 'Edit metadata' }));
+    fireEvent.click(await within(studioCard as HTMLElement).findByRole('button', { name: 'Edit metadata' }));
 
     const metadataDialog = await screen.findByRole('dialog', { name: 'Edit Voice Metadata' });
     expect(
@@ -278,7 +278,7 @@ describe('DemoApp routing', () => {
     ).toBeInTheDocument();
     fireEvent.click(within(metadataDialog).getByLabelText('Close edit metadata dialog'));
 
-    fireEvent.click(screen.getByRole('button', { name: /Discover/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Discover/ }));
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Discover Voices' })).toBeInTheDocument();

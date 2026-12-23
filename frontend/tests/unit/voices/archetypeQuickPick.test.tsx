@@ -122,13 +122,13 @@ describe('<ArchetypeQuickPick /> library UI', () => {
         expect(screen.queryByText(/best matches/i)).not.toBeInTheDocument();
     });
 
-    it('search narrows the list and picking fires onPick with all 6 fields', () => {
+    it('search narrows the list and picking fires onPick with all 6 fields', async () => {
         const onPick = vi.fn();
         render(<ArchetypeQuickPick onPick={onPick} attrs={WARM_STORYTELLER_ATTRS} />);
         openLibrary();
 
         fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'newsreader' } });
-        const options = screen.getAllByRole('option');
+        const options = await screen.findAllByRole('option');
         expect(options).toHaveLength(1);
         fireEvent.click(options[0]);
 

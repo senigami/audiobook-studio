@@ -39,7 +39,7 @@ describe('AnnotationsPanel', () => {
     const textarea = screen.getByPlaceholderText(/Add a note for this line/i);
     fireEvent.change(textarea, { target: { value: 'This is my segment note' } });
 
-    const saveButton = screen.getByRole('button', { name: /Save Note/i });
+    const saveButton = await screen.findByRole('button', { name: /Save Note/i });
     fireEvent.click(saveButton);
 
     // The note should show up in the list, addressed by its human-readable
@@ -147,7 +147,7 @@ describe('AnnotationsPanel', () => {
     fireEvent.change(screen.getByPlaceholderText(/Add a note for this line/i), {
       target: { value: 'Half-typed note about the villain, finished.' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Save Note/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Save Note/i }));
 
     expect(await screen.findByText('Half-typed note about the villain, finished.', { selector: '.listen-list__subtitle' })).toBeInTheDocument();
     expect(screen.getByText('Line 1', { selector: '.listen-list__title' })).toBeInTheDocument();

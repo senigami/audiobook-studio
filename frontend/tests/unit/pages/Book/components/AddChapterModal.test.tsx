@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { AddChapterModal } from '@/pages/Book/components/AddChapterModal';
 
 describe('AddChapterModal', () => {
-  it('rejects a whitespace-only title', () => {
+  it('rejects a whitespace-only title', async () => {
     const onSubmit = vi.fn();
     render(
       <AddChapterModal
@@ -16,14 +16,14 @@ describe('AddChapterModal', () => {
 
     fireEvent.change(screen.getByPlaceholderText('e.g. Chapter 1'), { target: { value: '   ' } });
 
-    const submitButton = screen.getByText('Add Chapter');
+    const submitButton = await screen.findByText('Add Chapter');
     expect(submitButton).toBeDisabled();
 
     fireEvent.click(submitButton);
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('trims leading/trailing whitespace from the title before submitting', () => {
+  it('trims leading/trailing whitespace from the title before submitting', async () => {
     const onSubmit = vi.fn();
     render(
       <AddChapterModal
@@ -35,8 +35,8 @@ describe('AddChapterModal', () => {
     );
 
     fireEvent.change(screen.getByPlaceholderText('e.g. Chapter 1'), { target: { value: '  New Chapter  ' } });
-    fireEvent.change(screen.getByPlaceholderText('Paste your chapter text here...'), { target: { value: 'Some text' } });
-    fireEvent.click(screen.getByText('Add Chapter'));
+    fireEvent.change(await screen.findByPlaceholderText('Paste your chapter text here...'), { target: { value: 'Some text' } });
+    fireEvent.click(await screen.findByText('Add Chapter'));
 
     expect(onSubmit).toHaveBeenCalledWith('New Chapter', 'Some text', null);
   });
