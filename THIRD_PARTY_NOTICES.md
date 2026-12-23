@@ -8,7 +8,7 @@ The Apache License 2.0 covers everything in this repository except: the logo fil
 
 ## Web interface bundle
 
-The packages bundled into the web interface carry their own copyright notices and licenses. A full list with the license text of every bundled package is written to `frontend/dist/THIRD-PARTY-LICENSES.txt` each time the interface is built, and a copy for the interactive demo is committed at `docs/demo/THIRD-PARTY-LICENSES.txt`. The committed copy was generated from the current lockfile, and that it matches the committed demo bundle is INFERRED, not verified.
+The packages bundled into the web interface carry their own copyright notices and licenses. A full list with the license text of every bundled package is written to `frontend/dist/THIRD-PARTY-LICENSES.txt` each time the interface is built, and a copy for the interactive demo is committed at `docs/demo/THIRD-PARTY-LICENSES.txt`. The committed copy was regenerated on 2026-12-23 from a fresh tour-only build (`npm run build:demo`, which passes `scripts/check_demo_build.py`) and lists 14 packages (VERIFIED). React Router is not among them: only an internal demo stage uses it, and the tour-only build leaves that stage out. That the committed demo bundle, built earlier, holds the same packages is INFERRED.
 
 Production dependencies by license (VERIFIED as the lockfile claims it; INFERRED that the fields match the packages). No family is outside MIT, ISC, BSD, Apache-2.0, 0BSD and OFL-1.1, so none needs review.
 
@@ -76,6 +76,14 @@ Python packages from `requirements.txt` and, for the XTTS engine, from `tts_engi
 - ElevenLabs plugin (installed from `https://github.com/senigami/studio-tts-elevenlabs`, not shipped in this repository): the wrapper code is MIT, "Copyright (c) 2026 Audiobook Studio contributors". ElevenLabs did not write it. The hosted API the plugin calls, and the voices it returns, are governed by ElevenLabs' own terms (UNVERIFIED: not read; check the plan's rules on commercial use and on the premade voices before relying on any statement about them). No audio from ElevenLabs is shipped in either repository.
 - `tts_mixed` has no license file of its own and delegates to other engines; it falls under the repository license.
 
+## Studio Voice Licence: what it covers
+
+- **Only the new Studio Narrator voice file.** The licence applies to a `latent.pth` that travels with a copy of `STUDIO-VOICE-LICENSE.md` in a `Studio Narrator` folder (`licenses/studio-narrator/README.md`). No such folder is in this repository yet; the new file is tracked on #343 (VERIFIED by file search, 2026-12-23).
+- **Not the older Studio Narrator files.** The Studio Narrator sample and latent in `demo/demo.zip` are the CC0 1.0 files from the 1.8.5 release and stay CC0 (see the table below).
+- **The engine's terms still apply.** Audio made with the voice also follows the license of the engine and model that made it, and the stricter one wins (section 6 of the licence). With the XTTS-v2 model that means non-commercial use only.
+- **XTTS accepts the model license for you.** The XTTS plugin sets `COQUI_TOS_AGREED=1` before it loads the model (`tts_engines/tts_xtts/plugin/core/xtts_inference.py`, VERIFIED), so Coqui's own prompt to accept the Coqui Public Model License does not appear. Using the XTTS engine means accepting that license.
+- **The credit line** is the one in section 4 of the licence. Quote it from there.
+
 ## Voices and demo content
 
 | Path | What it is | Origin | License or status |
@@ -88,6 +96,7 @@ Python packages from `requirements.txt` and, for the XTTS engine, from `tts_engi
 | `docs/assets/Overview.mp3`, `docs/assets/studio-xtts.mp3`, `docs/assets/studio-voxtral.mp3` | Audio samples on the public site | `docs/assets/studio-xtts.mp3` is INFERRED to be XTTS output; the voice used is UNVERIFIED | UNVERIFIED; if XTTS output, Coqui Public Model License (non-commercial) |
 | `assets/` (logo, logo-fancy, logo-fancy2, logo-bw, app-icon, audiobook-studio) | Logos and app icon | Authorship UNVERIFIED | UNVERIFIED. Reserved by `TRADEMARKS.md` |
 | `assets/` (Promo, demo images, Pinokio screenshots) | Promo and screenshot images | UNVERIFIED. The Pinokio screenshots are third-party screenshots shown to describe the product | UNVERIFIED |
+| `frontend/public/demo-covers/` and `docs/demo/demo-covers/` (12 JPEG files, the same in both places) | Covers for the six sample books in the app tour | Added on 2026-06-20 (#125). No author, tool or licence is recorded in the repository | UNVERIFIED |
 | `frontend/public/` (31 files, including archetype portraits) | Static art | UNVERIFIED. The portraits are INFERRED to possibly be AI-generated (their README describes a generation workflow); the tool and its terms are not named | UNVERIFIED |
 | `docs/assets/` (images) and `docs/demo/` (non-asset files) | Public site images and demo shell | UNVERIFIED | UNVERIFIED |
 | `wiki/images/` | Wiki screenshots | UNVERIFIED | UNVERIFIED |
