@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-23
+
+### Voices
+
+- **Test voice and Rebuild make real audio for ElevenLabs voices:** for an ElevenLabs voice that already has a sample, Test voice and Rebuild now ask ElevenLabs for new audio. Before, they could say done without making any.
+
 ## [Fixed] - 2026-12-22
 
 ### Chapter editor
@@ -19,12 +25,19 @@ All notable changes to this project will be documented in this file.
 - **Failed lines stay listed:** when a line fails for good, it is remembered. After a reload the chapter editor still says how many lines failed and "Show failed lines" lists them.
 - **The book's default voice shows correctly:** the chapter editor and the Cast page now agree on the book default (the book's own voice, then your app-wide default speaker). The Cast page selects "Default Speaker" when the book has no voice of its own, and the narrator row says "Chapter voice" when the chapter has its own.
 - **Voice engine errors reach the log:** errors and warnings from the voice server are now written to the app log at their real level, with the error's details, so a failed render can be traced.
+- **Resuming a render skips finished lines:** a chapter render that picks up again after a stop or a restart keeps the lines whose audio is already done and renders only the rest. A full re-render still redoes everything.
+- **A retried line is no longer stopped by an old cancel:** when a line times out and Studio tries it again, the new try runs instead of being stopped by the cancel left over from the first one.
+- **Recovered chapters keep their usual file names:** a chapter finished after a restart saves its audio under the same name as any other render of that chapter.
 
 ### Keyboard
 
 - **Escape closes dialogs, one at a time:** the voice dialogs, Edit Project, the cover viewer, Add Chapter and Create Project now close on Escape, and when one dialog sits on top of another, Escape closes only the top one. Focus goes back to the button that opened the dialog, and Tab stays inside the open dialog.
 
 ## [Changed] - 2026-12-22
+
+### Chapter editor
+
+- **One chapter editor:** chapters open only in the chapter editor. The older editor inside a project's details page is gone, and the script view no longer has a voice menu on each line (use Cast to give lines a voice). Studio no longer makes an `uploads` folder.
 
 ### Chapters
 
@@ -181,6 +194,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Changed] - 2026-12-14
 
+### Licence and credits
+
+- **Apache License 2.0:** Audiobook Studio is open source under the Apache License 2.0. The terms are in `LICENSE.txt`, `NOTICE.txt` and `TRADEMARKS.md`, and the bundled Studio Narrator voice has its own Studio Voice Licence.
+- **Credits in Settings > About:** a Credits card links the licence, reminds you that each voice engine has its own terms (check them before using its audio commercially), and shows the maker credit.
+
+## [Changed] - 2026-12-14
+
 ### Writes from other machines need LAN access turned on
 
 - **LAN access:** when Studio is reached from another device on your network (a phone, another computer), every change (creating, editing, deleting, rendering) now needs **LAN Access** turned on under Settings > General > Network. Browsing still works without it, and the switch can only be turned on from the machine running Studio. On that machine nothing changes.
@@ -270,6 +290,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-10-04
 
+### Edited text keeps its audio if the save fails
+
+- Audio for lines you removed is now deleted only after the chapter edit is saved. If the save fails, the chapter keeps the audio it had instead of pointing at files that are gone.
+
 ### Cancelling a render no longer leaves a red "Failed" card
 
 - **Before:** cancelling a chapter render, or removing it from the queue, could leave a card reading "Failed" (sometimes titled "Unavailable Synthesis") even though you had stopped it on purpose.
@@ -281,6 +305,13 @@ All notable changes to this project will be documented in this file.
 
 - **Before:** a job submitted while the queue was paused showed as "Queued", with no hint that the queue was paused.
 - **Now:** that job reads "Waiting to start". This means the queue is paused. It shows no time estimate and no progress.
+
+## [Fixed] - 2026-10-03
+
+### Clearer voice server errors and quieter output
+
+- **Failures say what kind:** when the voice server cannot make a line, it now says whether the engine was unavailable, the request was invalid, it timed out or the voice failed, with a reference code you can find in the log. File paths never appear in the message.
+- **Quieter terminal:** checking an audio file's length no longer prints bare numbers to the server output.
 
 ## [Changed] - 2026-10-03
 
@@ -301,7 +332,75 @@ All notable changes to this project will be documented in this file.
 
 - Studio now keeps a rolling log at `logs/studio.log` (up to about 30 MB, oldest trimmed automatically), so a crash or freeze leaves something to look at after the terminal closes. Passwords and API keys are masked. Spec: `design-docs/specs/system-architecture.md` 1.8.0.
 
+## [Changed] - 2026-09-03
+
+### Chapter progress
+
+- **Progress follows the amount of text:** a chapter's progress is now weighted by how much text each part holds, so a chapter with one long passage and a few short ones no longer jumps ahead early. A render resumed after a restart shows what is already done instead of starting at 0%.
+- **Stored lines are grouped into render blocks:** on upgrade, Studio reorganizes each chapter's stored lines once to match how they are rendered. A backup of the database is made first.
+- **"Preparing" means nothing has started yet:** a batch with some lines already rendered no longer says Preparing, and it no longer counts as rendering when nothing is running.
+
+## [Fixed] - 2026-09-02
+
+### Interrupted chapter renders resume
+
+- A chapter render cut off by a crash or a closed app now resumes after a restart instead of failing.
+
+## [Security] - 2026-09-01
+
+### Dependency updates and settings checks
+
+- **Web dependencies updated:** React Router and several other packages were updated to close 18 known security alerts.
+- **Engine render limits accept only known engines:** saving a per-engine render limit now refuses a name that is not an installed engine, instead of saving a setting that would never apply.
+
+## [Changed] - 2026-08-31
+
+### Safer database upgrades
+
+- **A backup first:** before Studio changes the database layout on startup, it saves a full copy next to the database, including your most recent changes.
+- **Stops instead of half-upgrading:** if an upgrade step fails, Studio stops and leaves the database as it was, rather than starting on a half-changed one.
+- **Upgrades before recovery:** upgrades finish before any interrupted render is picked up again.
+
+## [Fixed] - 2026-08-28
+
+### Recovering renders after a restart
+
+- A voice render that was running when Studio closed now resumes after a restart instead of failing with "engine_id is required". If resuming does fail, the job shows as failed instead of staying stuck with no message.
+
+## [Fixed] - 2026-08-26
+
+### Render limits and progress
+
+- **Parallel Segment Rendering limits whole chapters too:** queued chapters no longer all start at once. At most the number you set render together, and the rest show as queued.
+- **XTTS shows its Concurrent Renders setting:** the XTTS engine card now shows the per-engine render limit, and it no longer says a change needs a restart (changes apply right away).
+- **The progress count matches the real work:** the "N of M" count in the queue now counts the batches Studio actually renders (lines by the same speaker are rendered together), not single sentences. A failed line no longer adds to the progress bar.
+
+### Security
+
+- **Book names stay inside the book's folder:** a project name can no longer place the finished audiobook, or the files it reads, outside the project's own folder.
+- **Size limits on plugin uploads:** plugin uploads are now size-limited, including archives that misreport their own size.
+- **No file paths in voice icon errors:** a failed voice icon save no longer shows the file path.
+
+## [Fixed] - 2026-08-24
+
+### Queue
+
+- **The queue no longer jams after a setting change during a render:** changing how renders share the voice engine while a chapter was rendering could leave a render slot taken for good. Enough of these and no new render would start until Studio restarted.
+
+## [Fixed] - 2026-07-17
+
+### XTTS and the external API
+
+- **XTTS is no longer stuck on "needs setup":** Studio now checks the XTTS environment that `run.sh` sets up, so XTTS renders work once setup has finished. The setup message tells you to run `./run.sh` (or `./run.ps1` on Windows) instead of pointing at an Install Deps button.
+- **External API requests find their voice:** a request to the external TTS API that names a voice profile now uses that voice's sample.
+
 ## [Added] - 2026-07-17
+
+### Voice recording guide
+
+- **A passage written for your voice:** the recording guide builds a read-aloud passage from the class, tone, timbre, pace and age you pick, instead of one fixed paragraph for every voice.
+- **103 characters to start from:** the character list grew from 39 to 103 across eight genres. When you have picks selected, the best matches show first and the rest stay below.
+- **Square portrait prompt:** the copied image prompt asks for a square head-and-shoulders portrait shaped by your picks.
 
 ### Read-along reader for the Book tab ("player-piano" sync)
 
@@ -311,6 +410,10 @@ All notable changes to this project will be documented in this file.
 - Backend contract: `design-docs/specs/data-model.md` 1.12.0 (timing sidecar schema, `/timing` route, backup `bundle_version` + restore).
 
 ## [Changed] - 2026-07-17
+
+### Chapter status orb
+
+- **Loading a voice looks different from rendering:** while the voice model loads, a chapter's status orb shows a calm pulse and "Preparing… loading voice model" instead of the spinner. The ring showing finished segments stays visible during a render.
 
 ### Word-boundary snapping for sub-sentence speaker assignment
 
