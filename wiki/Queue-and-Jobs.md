@@ -57,7 +57,7 @@ An engine can check its own audio before a job finishes. If it rejects the resul
 
 ## Studio and API jobs together
 
-When your own renders and outside API requests both want an engine, the `TTS_API_PRIORITY` environment variable decides the order: `studio_first` (the default) puts your renders first, `equal` is first come, first served, and `api_first` puts API requests first. The order is strict, and `api_priority_mode` in the settings file wins over the variable. See [[Settings]] for the API itself.
+When your own renders and outside API requests both want an engine, the `api_priority_mode` setting (in `state.json`; there's no control for it in the app) decides the order: `studio_first` (the default) puts your renders first, `equal` is first come, first served, and `api_first` puts API requests first. The order is strict. See [[Settings]] for the API itself.
 
 ## For developers: live events
 

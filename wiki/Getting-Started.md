@@ -37,7 +37,7 @@ The launcher:
 - creates or updates the app's `venv`
 - creates or updates the XTTS environment (`~/xtts-env` by default)
 - installs and builds the frontend when needed
-- restores the demo library on a fresh install
+- offers the demo library on a fresh install
 - starts Studio on `http://127.0.0.1:8123`
 
 If the XTTS setup fails, the launcher prints a warning and starts Studio anyway, so you can still use cloud engines while you sort it out.
@@ -85,7 +85,7 @@ The rail collapses to icons. Inside a book, it also lists the book's tabs and ch
 
 ## The demo library
 
-On a fresh install (no projects and no voices yet), the launcher restores a demo project and its voices from `demo/demo.zip`. It does this whether you installed with Pinokio or from source. Point `AUDIOBOOK_STUDIO_DEMO_ZIP` at another zip to use your own.
+On a fresh install (no library yet), the launcher asks whether to install a demo book and its voices from `demo/demo.zip`; press Enter for yes. With no terminal to ask in, as with Pinokio, it installs them without asking. Set `AUDIOBOOK_STUDIO_INSTALL_DEMO=0` to skip it, or point `AUDIOBOOK_STUDIO_DEMO_ZIP` at another zip to use your own.
 
 Open the demo book and click through its tabs to see a finished setup. The demo voices work in any book you make.
 

@@ -20,8 +20,8 @@ Settings has a **General** tab, an **About** tab, and a **Developer** tab when D
 
 More segments at once can finish a chapter sooner, but every voice engine needs a lot of memory, and too many can freeze your computer. So Studio shows two numbers next to the setting:
 
-- **Comfortable:** what your computer can handle without strain.
-- **Most:** the highest it will allow. Between the two is allowed, but your computer may feel slow while rendering.
+- Comfortable: what your computer can handle without strain.
+- Most: the highest it will allow. Between the two is allowed, but your computer may feel slow while rendering.
 
 How it behaves:
 
@@ -39,7 +39,7 @@ Shows the Studio version, whether the TTS server is running, the health of each 
 
 ### Developer (when Developer Mode is on)
 
-Links to the internal testing pages (the progress-bar test, the live event stream, the design spec sheet) and the TTS API docs.
+Links to the progress-bar test, the live event stream, the interactive demo, and the TTS API docs.
 
 ## Engines (PLATFORM > Engines)
 
@@ -73,7 +73,7 @@ The outside TTS API (`/api/v1/tts`) lets your own scripts and apps use Studio's 
 - **Allow outside apps:** the API is off until you turn this on. Turning it on makes an access key.
 - **Access key:** hidden until you press **Show**, with **Copy**. **Regenerate** makes a new key and stops the old one working. There's no keyless mode, and only the computer running Studio can show or change the key.
 - **Try it:** asks the server without your key and shows the answer: "Off · 403" while the switch is off, "On · key needed" when it's on.
-- The page also covers rate limiting, the endpoints, and queue priority (`TTS_API_PRIORITY`).
+- The page also covers rate limiting and the endpoints. Queue priority is the `api_priority_mode` setting (see [[Queue and Jobs]]).
 
 ## What gets rendered
 

@@ -11,7 +11,7 @@ Where Studio is strongest:
 - **You own the files:** projects, voices and output are folders you can back up and move
 - **Fixes are free:** re-render a line as many times as it takes
 
-The [showcase page](https://senigami.github.io/audiobook-studio/) has a visual version of this comparison. This page has the pricing assumptions behind it.
+This page has the pricing assumptions behind the cost line on the [project site](https://senigami.github.io/audiobook-studio/).
 
 ## Side by side
 

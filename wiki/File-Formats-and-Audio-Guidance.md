@@ -13,9 +13,9 @@ Each engine declares its own limit, so a cloud engine may allow more.
 | What | Formats |
 |------|---------|
 | Chapter text in | `.docx`, `.txt` (UTF-8), `.md`, or pasted text |
-| Voice samples in | `.wav`, `.mp3`, `.m4a`, `.ogg`, `.flac`, `.aac` (WAV is best for cloning) |
+| Voice samples in | `.wav` |
 | Chapter audio | WAV |
-| Voice samples and previews | MP3 |
+| Voice previews and bundles | MP3 |
 | Finished audiobook | `.m4b` (AAC, mono, 64 kbps) |
 
 Word files come in as plain paragraphs. Markdown marks such as `#` and `**` are dropped so they aren't read aloud.

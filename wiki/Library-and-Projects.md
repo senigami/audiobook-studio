@@ -4,7 +4,7 @@ Everything about a book, from the shelf to the finished file. Open **Library** i
 
 ## The Library
 
-- **Browse:** every book shows as a card. Sort them by the book details.
+- **Browse:** books show as cards or as a list. Sort by last updated, date created, series or title.
 - **New Project:** the Series field suggests series you already have and the next number in it, so book four doesn't need you to remember how you spelled book three.
 - **Details:** opens the book's **Book** tab.
 - **Delete:** from the card's menu. The book disappears at once and an **Undo** appears. Deleting a book removes its text and audio.

@@ -91,7 +91,7 @@ The job status also carries `progress` and, once done, `download_url`.
 
 ## Priority
 
-Gateway jobs and Studio's own renders share one queue. Set `TTS_API_PRIORITY` in the environment (or `api_priority_mode` in Studio's settings, which wins) to choose who goes first:
+Gateway jobs and Studio's own renders share one queue. The `api_priority_mode` setting (stored in `state.json`; there's no control for it in the app) chooses who goes first:
 
 - `studio_first` (default): your own renders go first.
 - `equal`: first come, first served.
