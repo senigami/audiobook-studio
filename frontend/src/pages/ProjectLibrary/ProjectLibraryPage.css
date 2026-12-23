@@ -668,8 +668,15 @@
 }
 
 .library-toolbar__new {
-    min-height: 44px;
-  }
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 1.875rem;
+  padding: 0 var(--space-3);
+  font-size: var(--type-callout);
+  font-weight: 600;
+  white-space: nowrap;
+}
 
 /* Narrower desktop windows: keep the toolbar row on one line. Below 1024px
    the row moves into the page (ToolbarActions). */
@@ -683,21 +690,6 @@
   }
 }
 
-/* Phone width: controls are 44 px touch targets. */
-@media (max-width: 768px) {
-  .library-toolbar__segment,
-  .library-toolbar__sort,
-  .library-toolbar__filter,
-  
-  .library-toolbar__segment {
-    min-width: 44px;
-  }
-
-  .library-toolbar__search input {
-    height: 44px;
-  }
-}
-
 /* In the page row (1024px and below) the search field takes the slack. */
 main .library-toolbar__search {
   flex: 1 1 8rem;
@@ -707,15 +699,23 @@ main .library-toolbar__search input {
   width: 100%;
 }
 
-.library-toolbar__new {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: 1.875rem;
-  padding: 0 var(--space-3);
-  font-size: var(--type-callout);
-  font-weight: 600;
-  white-space: nowrap;
+/* Phone width: controls are 44 px touch targets. After the base rules so
+   it wins at equal specificity. */
+@media (max-width: 768px) {
+  .library-toolbar__segment,
+  .library-toolbar__sort,
+  .library-toolbar__filter,
+  .library-toolbar__new {
+    min-height: 44px;
+  }
+
+  .library-toolbar__segment {
+    min-width: 44px;
+  }
+
+  main .library-toolbar__search input {
+    height: 44px;
+  }
 }
 
 /* First-run checklist (inset list, Apple "Finish setting up" pattern). */
