@@ -29,6 +29,13 @@ Environment fallback
 ``TTS_PARALLEL_CAP`` and ``TTS_ENGINE_CAPS`` (JSON dict) are read when the
 corresponding setting is absent from the settings store — the same
 settings-then-env precedence used by ``TTS_API_PRIORITY`` / ``api_priority_mode``.
+A stored ``tts_engine_caps`` map wins even when it is empty (#387 F5): clearing
+every override in Settings means "no overrides", not "fall back to the env". The
+settings store always materializes the map, so ``TTS_ENGINE_CAPS`` only applies
+when the store cannot be read.
+
+A cap read from the store is clamped to the engine's hard limit at admission
+(``cap_default``, #286); an env value is an operator value and applies as set.
 
 Precedence for the global cap is settings, then env, then automatic. The store
 no longer seeds ``tts_parallel_cap``, so the env var is a real fallback on any
@@ -104,7 +111,8 @@ def get_engine_caps(settings: Mapping[str, Any] | None = None) -> dict[str, int]
     resolved_settings = dict(settings) if settings is not None else _read_settings()
 
     raw = resolved_settings.get("tts_engine_caps")
-    if isinstance(raw, dict) and raw:
+    if isinstance(raw, dict):
+        # Empty counts: a cleared map beats TTS_ENGINE_CAPS (#387 F5).
         return _coerce_engine_caps(raw)
 
     env_raw = os.environ.get("TTS_ENGINE_CAPS")
@@ -117,6 +125,29 @@ def get_engine_caps(settings: Mapping[str, Any] | None = None) -> dict[str, int]
             return _coerce_engine_caps(parsed)
 
     return {}
+
+
+def is_cap_saved(engine_id: str, settings: Mapping[str, Any] | None = None) -> bool:
+    """True when the cap that applies to ``engine_id`` is a value stored in settings.
+
+    False for an env value (``TTS_ENGINE_CAPS`` / ``TTS_PARALLEL_CAP``) and for the
+    automatic default. Only a saved cap is clamped to the hard limit at admission (#286).
+    """
+    resolved_settings = dict(settings) if settings is not None else _read_settings()
+    stored_caps = resolved_settings.get("tts_engine_caps")
+    if isinstance(stored_caps, dict):
+        if engine_id in _coerce_engine_caps(stored_caps):
+            return True
+    elif engine_id in get_engine_caps(resolved_settings):
+        return False  # an env override applies to this engine
+    raw = resolved_settings.get("tts_parallel_cap")
+    if raw is None:
+        return False
+    try:
+        int(raw)
+    except (TypeError, ValueError):
+        return False
+    return True
 
 
 def _coerce_engine_caps(raw: Mapping[str, Any]) -> dict[str, int]:

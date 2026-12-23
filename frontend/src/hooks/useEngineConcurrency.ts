@@ -10,8 +10,16 @@ import { api } from '@/api';
 
 const POLL_INTERVAL_MS = 5000;
 
+export type CapLimitReason = 'memory' | 'engine';
+
 export interface EngineConcurrencyLimits {
   engineCaps: Record<string, number>;
+  /** engine_id -> the cap asked for (override or global), before memory or the engine's ceiling. */
+  requestedCaps: Record<string, number>;
+  /** engine_id -> why it runs below its requested cap; absent when it runs as requested. */
+  limitedBy: Record<string, CapLimitReason>;
+  /** What new renders start under right now (the saved global cap clamped to the hard limit), or null. */
+  globalRunningCap: number | null;
   /** engine_id -> the most this computer can safely run at once right now. */
   safeMax: Record<string, number>;
   /** engine_id -> the most the server will accept right now (above it a save is refused). */
@@ -32,6 +40,9 @@ export interface EngineConcurrencyLimits {
 
 export function useEngineConcurrency(): EngineConcurrencyLimits {
   const [engineCaps, setEngineCaps] = useState<Record<string, number>>({});
+  const [requestedCaps, setRequestedCaps] = useState<Record<string, number>>({});
+  const [limitedBy, setLimitedBy] = useState<Record<string, CapLimitReason>>({});
+  const [globalRunningCap, setGlobalRunningCap] = useState<number | null>(null);
   const [safeMax, setSafeMax] = useState<Record<string, number>>({});
   const [hardMax, setHardMax] = useState<Record<string, number>>({});
   const [globalSafeMax, setGlobalSafeMax] = useState<number | null>(null);
@@ -51,12 +62,19 @@ export function useEngineConcurrency(): EngineConcurrencyLimits {
           const caps: Record<string, number> = {};
           const safe: Record<string, number> = {};
           const hard: Record<string, number> = {};
+          const requested: Record<string, number> = {};
+          const limits: Record<string, CapLimitReason> = {};
           for (const entry of data.engines ?? []) {
             caps[entry.engine_id] = entry.effective_cap;
+            if (typeof entry.requested_cap === 'number') requested[entry.engine_id] = entry.requested_cap;
+            if (entry.limited_by === 'memory' || entry.limited_by === 'engine') limits[entry.engine_id] = entry.limited_by;
             if (typeof entry.safe_max === 'number') safe[entry.engine_id] = entry.safe_max;
             if (typeof entry.hard_max === 'number') hard[entry.engine_id] = entry.hard_max;
           }
           setEngineCaps(caps);
+          setRequestedCaps(requested);
+          setLimitedBy(limits);
+          setGlobalRunningCap(typeof data.global_running_cap === 'number' ? data.global_running_cap : null);
           setSafeMax(safe);
           setHardMax(hard);
           setGlobalSafeMax(typeof data.global_safe_max === 'number' ? data.global_safe_max : null);
@@ -85,6 +103,6 @@ export function useEngineConcurrency(): EngineConcurrencyLimits {
   const refresh = useCallback(() => pollRef.current(), []);
 
   return {
-    engineCaps, safeMax, hardMax, globalSafeMax, globalHardMax, globalCap, globalCapIsAuto, memoryMeasurable, refresh,
+    engineCaps, requestedCaps, limitedBy, globalRunningCap, safeMax, hardMax, globalSafeMax, globalHardMax, globalCap, globalCapIsAuto, memoryMeasurable, refresh,
   };
 }

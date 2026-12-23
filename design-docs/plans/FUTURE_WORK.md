@@ -64,11 +64,6 @@ section — nothing was dropped, only combined into one list.)*
   per-chapter-aware cap ("N concurrent segments per chapter, up to M chapters in parallel").
   Interacts with the VRAM-auto-throttle item above (both touch `resolve_effective_cap`). Owner
   ruling 2026-12-19: stays here, not built for 2.0.
-- **Settings UI silent-clamp warning** — captured 2026-07-14. When a requested concurrency setting
-  is clamped by a manifest ceiling or the global backstop (`MAX_GLOBAL_CONCURRENT_SYNTHESIS`),
-  nothing tells the user their input had no effect — `resolve_effective_cap` just silently returns
-  the lower value. Worth a small UI affordance (show the effective value next to the requested
-  one, or a warning when they differ).
 
 ## Plugin installation
 

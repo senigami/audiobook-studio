@@ -8,6 +8,7 @@ import { PluginTrustModal, type PluginPreviewInfo } from '@/components/overlays/
 import { ToggleButton, NumberStepper, CapHintText, CapRefusalMessage, CapWarningMessage } from '@/pages/Settings/components/SettingsComponents';
 import { isParallelCapRefused } from '@/api/capRefusal';
 import { capHint, capWarning, PARALLEL_CAP_COPY } from '@/utils/parallelCapCopy';
+import type { CapLimitReason } from '@/hooks/useEngineConcurrency';
 import { getEngineStatusLabel, getBadgeStyles } from '@/pages/Settings/settingsRouteHelpers';
 import { EngineDevPanel } from '@/pages/Engines/components/EngineDevPanel';
 import { mergeScenarioEngine } from '@/pages/Engines/components/engineScenarioMerge';
@@ -37,11 +38,15 @@ export const EngineCard: React.FC<{
   hardMax?: number;
   /** What the server runs with for this engine; judged for the warning when there is no override. */
   effectiveCap?: number;
+  /** The cap asked for (override or global); compared with effectiveCap for the limit line. */
+  requestedCap?: number;
+  /** Why the engine runs below requestedCap, if it does. */
+  limitedBy?: CapLimitReason;
   memoryMeasurable?: boolean;
   onLimitsRefresh?: () => void;
   /** Official plugin website from the registry; only shown in this expanded detail. */
   websiteUrl?: string | null;
-}> = ({ engine, onUpdate, onShowNotification, settings, safeMax, hardMax, effectiveCap, memoryMeasurable = true, onLimitsRefresh, websiteUrl }) => {
+}> = ({ engine, onUpdate, onShowNotification, settings, safeMax, hardMax, effectiveCap, requestedCap, limitedBy, memoryMeasurable = true, onLimitsRefresh, websiteUrl }) => {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -71,9 +76,16 @@ export const EngineCard: React.FC<{
   const warnedCap = engineCapInput === '' ? effectiveCap ?? 0 : Number(engineCapInput) || 0;
   const capWarningText = capWarning({ value: warnedCap, safeMax, memoryMeasurable });
   const inheritText = engineCapInput === '' && effectiveCap != null ? PARALLEL_CAP_COPY.inheritsGlobal(effectiveCap) : null;
+  const limitText =
+    limitedBy && effectiveCap != null && requestedCap != null && effectiveCap < requestedCap
+      ? limitedBy === 'memory'
+        ? PARALLEL_CAP_COPY.runningBelowSaved(requestedCap, effectiveCap)
+        : PARALLEL_CAP_COPY.engineCeiling(effectiveCap)
+      : null;
   const capDescribedBy =
     [
       inheritText ? `engine-cap-inherit-${engine.engine_id}` : null,
+      limitText ? `engine-cap-limit-${engine.engine_id}` : null,
       capHintText ? `engine-cap-hint-${engine.engine_id}` : null,
       capWarningText ? `engine-cap-warning-${engine.engine_id}` : null,
       capRefusal ? `engine-cap-error-${engine.engine_id}` : null,
@@ -447,6 +459,7 @@ export const EngineCard: React.FC<{
               {PARALLEL_CAP_COPY.engineCardDescription(effectiveCapLimit)}
             </p>
             {inheritText && <CapHintText id={`engine-cap-inherit-${engine.engine_id}`}>{inheritText}</CapHintText>}
+            {limitText && <CapHintText id={`engine-cap-limit-${engine.engine_id}`}>{limitText}</CapHintText>}
             {capHintText && <CapHintText id={`engine-cap-hint-${engine.engine_id}`}>{capHintText}</CapHintText>}
             {capWarningText && <CapWarningMessage id={`engine-cap-warning-${engine.engine_id}`}>{capWarningText}</CapWarningMessage>}
             {capRefusal && <CapRefusalMessage id={`engine-cap-error-${engine.engine_id}`}>{capRefusal}</CapRefusalMessage>}

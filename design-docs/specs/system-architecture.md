@@ -1,10 +1,10 @@
 # SP9 — System Architecture Spec
 
 ```
-spec_version: 1.12.1
+spec_version: 1.13.0
 status: active
 created: 2026-06-10
-updated: 2026-12-22
+updated: 2026-12-23
 sources: run.py, tts_server.py, app/api/web.py, app/core/boot.py, app/core/log_file.py,
          app/engines/watchdog.py, app/engines/bridge.py,
          app/engines/bridge_remote.py, app/engines/tts_client.py,
@@ -21,6 +21,7 @@ sources: run.py, tts_server.py, app/api/web.py, app/core/boot.py, app/core/log_f
 ## Changelog
 
 | Version | Date       | Summary                                                    |
+| 1.13.0  | 2026-12-23 | **§3.1: the XTTS warm-worker pool shrinks when the Studio cap is lowered (#250).** The pool is sized by the manifest ceiling, so a cap lowered mid-render (say 3 to 1) left the extra workers, each holding a loaded model, alive until the render ended: the FIFO free-list rotated one-at-a-time jobs through every worker, so none went unused and the whole-pool idle timer (restarted after each job) never fired. The free-list is now LIFO, so one-at-a-time work reuses the same worker, and a pooled worker unused for `surplus_idle_seconds` (default 60) while another worker exists is retired when the next job finishes. The last worker still waits for the whole-pool idle timeout. The orchestrator-side live limit already gated admission without a restart; this frees the memory too. |
 | 1.12.1  | 2026-12-22 | I12 wording: `app.jobs` is the handler registry plus two helper modules, not a worker loop; the ban covers every `app.jobs` module except `registry` (matches code-organization.md 1.5.4). |
 | 1.12.0  | 2026-12-15 | **§4 recovery order and shutdown.** Pause state is restored first (step 6); startup recovery (step 9) now runs last in the `boot_studio()` background thread, after the TTS server has been started (or is retrying), so recovered tasks never start while the queue is paused. `shutdown_event` calls `stop_watchdog()` and so stops the TTS server. Boot-time first-spawn failure no longer abandons the watchdog (see `engines-and-plugins.md` 1.4.0). |
 | 1.11.0  | 2026-12-09 | **§4 step 1d: project layout migration (#357).** `startup_event` calls `run_project_layout_migration()` (`app/core/boot.py`) between the cover migration and the recovery snapshot. It moves v1 flat-layout projects to the v2 chapter folders before the server accepts requests, logs how many projects need it and how many finished, and runs only from `startup_event`, never from `boot_studio()`. See `data-model.md` Migration. |
@@ -123,12 +124,18 @@ lazy-spawned pool** of `WarmWorker` subprocess instances:
 - **Pool size:** up to `cap` instances, where `cap =
   manifest.behavior.max_concurrent_workers` (declared by the engine manifest,
   set by task 001).
-- **Free-list queue:** workers are checked out from an internal `queue.Queue`
+- **Free-list queue:** workers are checked out from an internal `queue.LifoQueue`
   (`free_q`).  Each subprocess handles exactly one job at a time (pipe-safety);
   the free-list is the effective concurrency bound.
 - **Lazy spawn:** the first worker is started at `WarmWorkerManager` init; the
   N-th is spawned only when a concurrent request arrives and all existing
   workers are busy.  Workers are never pre-spawned up to `cap` at startup.
+- **Shrink when the Studio cap drops (#250):** the free-list is last-in,
+  first-out, so when jobs arrive one at a time the same worker serves them and
+  the extras sit unused. A pooled worker unused for `surplus_idle_seconds`
+  (default 60) while another worker exists is retired when the next job
+  finishes, freeing its loaded model. The last worker waits for the whole-pool
+  idle timeout. The plugin never reads the Studio cap; it only follows demand.
 - **OOM / spawn failure (fail-safe):** if spawning the N-th worker raises
   `MemoryError` or the subprocess exits immediately, a warning is logged and
   the effective cap degrades to the current live pool size.  The pending request

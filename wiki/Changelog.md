@@ -22,6 +22,11 @@ All notable changes to this project will be documented in this file.
 
 ### Rendering and voices
 
+- **A saved parallel-render number can't overload a short-on-memory computer:** new renders start at the most your computer can take right now, even when the saved number is higher (for example one saved before the limit existed). Settings and the engine card say when that happens. Renders already going are not stopped, and the saved number is kept.
+- **Lowering the parallel-render number frees XTTS memory without a restart:** XTTS now closes the extra voice workers it no longer needs about a minute after you lower the number, instead of keeping them loaded until the whole render ends.
+- **Clearing every per-engine number really clears it:** an empty per-engine list now means no per-engine numbers, even when the server was started with `TTS_ENGINE_CAPS`.
+- **Numbers that could never apply are refused:** a parallel-render number above 8, or an engine number above that engine's own limit, is refused with the highest allowed number instead of being saved and quietly lowered.
+
 - **The ";" pause character pauses again:** a line ending in ";;", such as a chapter title, now gets a pause after it with XTTS. Each ";" is a short pause (about 0.4 seconds) at the start or end of a line. In the middle of a sentence it pauses when each side has at least three words; shorter pieces are read straight through, as before.
 - **Baked chapters use the same file name however they finish:** a bake that resumes after a restart now writes the same chapter file a bake started from the editor does.
 - **Cancelling a render stops its retry too:** if a slow attempt finished after you pressed cancel, a retry of the same line could keep rendering. It now stops.

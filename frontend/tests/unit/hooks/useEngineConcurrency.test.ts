@@ -127,6 +127,27 @@ describe('useEngineConcurrency', () => {
     expect(result.current.globalCapIsAuto).toBe(true);
   });
 
+  it('exposes the running global cap and why each engine runs below its requested cap (#286)', async () => {
+    (api.fetchEngineConcurrency as any).mockResolvedValue(
+      concurrencyFixture({
+        global_cap: 4,
+        global_running_cap: 2,
+        engines: [
+          { engine_id: 'xtts', engine_class: 'gpu', manifest_max: 8, requested_cap: 4, effective_cap: 2, limited_by: 'memory', active_count: 0, safe_max: 1, hard_max: 2 },
+          { engine_id: 'voxtral', engine_class: 'cloud', manifest_max: 1, requested_cap: 4, effective_cap: 1, limited_by: 'engine', active_count: 0, safe_max: 1, hard_max: 1 },
+          { engine_id: 'mixed', engine_class: 'cloud', manifest_max: 8, requested_cap: 4, effective_cap: 4, limited_by: null, active_count: 0, safe_max: 8, hard_max: 8 },
+        ],
+      })
+    );
+
+    const { result } = renderHook(() => useEngineConcurrency());
+    await flush();
+
+    expect(result.current.globalRunningCap).toBe(2);
+    expect(result.current.requestedCaps).toEqual({ xtts: 4, voxtral: 4, mixed: 4 });
+    expect(result.current.limitedBy).toEqual({ xtts: 'memory', voxtral: 'engine' });
+  });
+
   it('reports memory as not measurable when the server says so', async () => {
     (api.fetchEngineConcurrency as any).mockResolvedValue(concurrencyFixture({ memory_measurable: false }));
 

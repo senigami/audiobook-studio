@@ -58,17 +58,20 @@ def test_unset_on_a_big_machine_resolves_to_2():
     assert _resolve(Sampler(BIG)) == 2
 
 
-def test_explicit_saved_cap_wins_and_never_samples(current):
+def test_saved_cap_within_the_hard_limit_is_admitted_as_saved(current):
     current["settings"] = {"tts_parallel_cap": 3}
-    sampler = Sampler(MAC)
-    assert _resolve(sampler) == 3
-    assert sampler.calls == 0
+    assert _resolve(Sampler(BIG)) == 3
 
 
-def test_engine_override_wins_and_never_samples(current):
+def test_engine_override_within_the_hard_limit_is_admitted_as_saved(current):
     current["settings"] = {"tts_engine_caps": {"xtts": 4}}
+    assert _resolve(Sampler(BIG)) == 4
+
+
+def test_a_saved_cap_of_1_never_samples(current):
+    current["settings"] = {"tts_parallel_cap": 1}
     sampler = Sampler(MAC)
-    assert _resolve(sampler) == 4
+    assert _resolve(sampler) == 1
     assert sampler.calls == 0
 
 
@@ -214,3 +217,80 @@ def test_cap_default_never_pulls_the_api_layer_even_when_it_resolves_the_chapter
 def test_chapter_pool_automatic_value_over_the_real_manifest_registry(sample, expected):
     """No collect_limits patch: the real plugins directory and registry feed the global safe max."""
     assert _chapter(Sampler(sample)) == expected
+
+
+# --- #286: a saved cap is clamped to the hard limit at admission -------------
+# MAC has 10934 MB free; XTTS costs 4000 MB a render, so with no reserve it fits 2.
+
+
+def test_saved_global_cap_above_the_hard_limit_is_clamped_at_admission(current, semaphore):
+    current["settings"] = {"tts_parallel_cap": 4}
+    assert _resolve(Sampler(MAC)) == 2
+
+
+def test_saved_engine_override_above_the_hard_limit_is_clamped_at_admission(current, semaphore):
+    current["settings"] = {"tts_engine_caps": {"xtts": 4}}
+    assert _resolve(Sampler(MAC)) == 2
+
+
+def test_renders_already_running_count_toward_the_room_they_hold(current, semaphore):
+    """TIGHT fits one render; with one already running, its memory is added back, so 2 stay admitted."""
+    current["settings"] = {"tts_parallel_cap": 2}
+    assert _resolve(Sampler(TIGHT)) == 1
+    cap_default._cache.clear()
+    semaphore.active_count = 1
+    assert _resolve(Sampler(TIGHT)) == 2
+
+
+def test_an_env_cap_is_an_operator_value_and_is_not_clamped(current, semaphore, monkeypatch):
+    monkeypatch.setenv("TTS_PARALLEL_CAP", "4")
+    sampler = Sampler(MAC)
+    assert _resolve(sampler) == 4
+    assert sampler.calls == 0
+
+
+def test_unmeasurable_memory_leaves_the_saved_cap_alone(current, semaphore):
+    current["settings"] = {"tts_parallel_cap": 4}
+    assert _resolve(Sampler({"ram_total_gb": None, "ram_available_gb": None})) == 4
+
+
+def test_a_failing_sampler_leaves_the_saved_cap_alone(current, semaphore):
+    current["settings"] = {"tts_parallel_cap": 4}
+    assert _resolve(Sampler(RuntimeError("boom"))) == 4
+
+
+def test_the_hard_limit_is_cached_and_recomputed_after_the_ttl(current, semaphore):
+    current["settings"] = {"tts_parallel_cap": 4}
+    clock = Clock()
+    sampler = Sampler(MAC)
+    assert _resolve(sampler, clock) == 2
+    sampler.sample = BIG
+    clock.now += 29
+    assert _resolve(sampler, clock) == 2
+    clock.now += 2
+    assert _resolve(sampler, clock) == 4
+    assert sampler.calls == 2
+
+
+def test_saved_global_cap_for_the_chapter_pool_is_clamped_to_the_global_hard_limit(current, xtts_limits):
+    current["settings"] = {"tts_parallel_cap": 4}
+    assert _chapter(Sampler(MAC)) == 2
+
+
+# --- #387 F5: an explicitly stored (even empty) engine-cap map beats TTS_ENGINE_CAPS ---
+
+
+def test_a_cleared_engine_cap_map_beats_the_env_override(current, monkeypatch):
+    from app.orchestration.scheduler.cap_settings import get_engine_caps
+
+    monkeypatch.setenv("TTS_ENGINE_CAPS", '{"xtts": 4}')
+    assert get_engine_caps({"tts_engine_caps": {}}) == {}
+    current["settings"] = {"tts_parallel_cap": 1, "tts_engine_caps": {}}
+    assert _resolve(Sampler(BIG)) == 1
+
+
+def test_the_env_engine_caps_apply_when_no_map_is_stored(monkeypatch):
+    from app.orchestration.scheduler.cap_settings import get_engine_caps
+
+    monkeypatch.setenv("TTS_ENGINE_CAPS", '{"xtts": 4}')
+    assert get_engine_caps({}) == {"xtts": 4}

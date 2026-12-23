@@ -18,6 +18,14 @@ Thread-safety (pool model, cap≥1):
     With cap=1 (the default) behaviour is byte-identical to the previous
     single-worker implementation.
 
+    Shrinking (#250): the pool's cap is the manifest ceiling; the Studio cap
+    the scheduler admits under can be lower, and can drop mid-render. The
+    free-list is last-in-first-out, so when jobs arrive one at a time the same
+    worker keeps serving them and the extras sit unused. A pooled worker that
+    has sat unused for ``surplus_idle_seconds`` while another worker exists is
+    retired when the next job finishes, which frees its loaded model. The last
+    worker still waits for the whole-pool idle timeout.
+
 Env-var overrides (tests):
     XTTS_WARM_WORKER_SCRIPT  — path to the worker script to spawn (default:
                                xtts_inference.py in the same directory).
@@ -45,6 +53,14 @@ _ACQUIRE_POLL_INTERVAL_SECONDS = 0.5
 
 # Default idle timeout (seconds) before the worker is terminated.
 _DEFAULT_IDLE_SECONDS = 300
+
+# A pooled worker unused this long while another worker exists is retired (#250).
+_DEFAULT_SURPLUS_IDLE_SECONDS = 60
+
+
+def _now() -> float:
+    """Monotonic clock for worker idle ages (a seam for tests)."""
+    return time.monotonic()
 
 # Sentinel emitted by the serve-mode worker on stdout when a job completes.
 # Format:  {"done": true, "rc": <int>}
@@ -364,9 +380,11 @@ class WarmWorkerManager:
         idle_seconds: int = _DEFAULT_IDLE_SECONDS,
         env: dict | None = None,
         cap: int = 1,
+        surplus_idle_seconds: float = _DEFAULT_SURPLUS_IDLE_SECONDS,
     ) -> None:
         self._python_exe = python_exe
         self._idle_seconds = idle_seconds
+        self._surplus_idle_seconds = surplus_idle_seconds
         self._env = env or os.environ.copy()
         self._env.setdefault("PYTHONUNBUFFERED", "1")
         self._cap = max(1, int(cap))
@@ -379,9 +397,12 @@ class WarmWorkerManager:
 
         # Pool state — guarded by self._lock for structure mutations only.
         # self._pool: all WarmWorker instances (alive or recently dead).
-        # self._free_q: workers that are not currently running a job.
+        # self._free_q: workers that are not currently running a job, most
+        # recently used on top (LIFO), so one-at-a-time work reuses one worker.
+        # self._free_since: id(worker) -> when it went back on the free-list.
         self._pool: list[WarmWorker] = []
-        self._free_q: queue.Queue[WarmWorker] = queue.Queue()
+        self._free_q: queue.LifoQueue[WarmWorker] = queue.LifoQueue()
+        self._free_since: dict[int, float] = {}
         self._lock = threading.Lock()
         self._idle_timer: threading.Timer | None = None
 
@@ -425,10 +446,13 @@ class WarmWorkerManager:
         else:
             # Return the worker to the free-list if it's still alive.
             if worker.is_alive:
-                self._free_q.put(worker)
                 with self._lock:
+                    self._free_since[id(worker)] = _now()
+                    self._free_q.put(worker)
                     self._worker = worker
+                    retired = self._take_idle_surplus()
                     self._restart_idle_timer()
+                self._stop_workers(retired)
             else:
                 with self._lock:
                     self._remove_dead_worker(worker)
@@ -442,6 +466,7 @@ class WarmWorkerManager:
             self._cancel_idle_timer()
             workers_to_stop = list(self._pool)
             self._pool.clear()
+            self._free_since.clear()
             self._worker = None
         # Drain the free-list so any blocked acquirers do not get dead workers.
         while not self._free_q.empty():
@@ -485,19 +510,17 @@ class WarmWorkerManager:
         permanently empty (every spawn attempt failed).
         """
         # Fast path: grab from the free-list without waiting.
-        try:
-            w = self._free_q.get_nowait()
-            # Verify the worker is still alive; if not, replace it.
-            if w.is_alive:
-                return w
-            with self._lock:
-                self._remove_dead_worker(w)
-        except queue.Empty:
-            pass
+        w = self._take_free_worker()
+        if w is not None:
+            return w
 
-        # Either no free worker or the one we got was dead.
-        # Try spawning if under cap (covers worker-0 lazy init too).
+        # No live free worker. Try spawning if under cap (covers worker-0 lazy init too).
         with self._lock:
+            # Re-check under the lock: a worker may have been handed back while
+            # the free-list was being sorted for retirement.
+            w = self._take_free_worker(locked=True)
+            if w is not None:
+                return w
             if len(self._pool) < self._cap:
                 new_worker = self._spawn_worker()
                 if new_worker is not None:
@@ -530,7 +553,10 @@ class WarmWorkerManager:
         # not an ad-hoc timeout injected at the `run_job` call site.
         while True:
             try:
-                return self._free_q.get(timeout=_ACQUIRE_POLL_INTERVAL_SECONDS)
+                w = self._free_q.get(timeout=_ACQUIRE_POLL_INTERVAL_SECONDS)
+                with self._lock:
+                    self._free_since.pop(id(w), None)
+                return w
             except queue.Empty:
                 with self._lock:
                     if not self._pool:
@@ -575,10 +601,73 @@ class WarmWorkerManager:
 
     def _remove_dead_worker(self, worker: "WarmWorker") -> None:
         """Remove a dead worker from the pool (call under self._lock)."""
+        self._free_since.pop(id(worker), None)
         try:
             self._pool.remove(worker)
         except ValueError:
             pass
+
+    def _take_free_worker(self, *, locked: bool = False) -> "WarmWorker | None":
+        """Pop live free workers until one is found; dead ones leave the pool."""
+        while True:
+            try:
+                w = self._free_q.get_nowait()
+            except queue.Empty:
+                return None
+            if locked:
+                self._free_since.pop(id(w), None)
+                if w.is_alive:
+                    return w
+                self._remove_dead_worker(w)
+                continue
+            with self._lock:
+                self._free_since.pop(id(w), None)
+                if w.is_alive:
+                    return w
+                self._remove_dead_worker(w)
+
+    def _take_idle_surplus(self) -> "list[WarmWorker]":
+        """Take free workers unused for ``surplus_idle_seconds`` out of the pool (#250).
+
+        Call under ``self._lock``. At least one worker always stays in the pool;
+        the caller stops the returned workers outside the lock.
+        """
+        if self._surplus_idle_seconds <= 0:
+            return []
+        free: list[WarmWorker] = []
+        while True:
+            try:
+                free.append(self._free_q.get_nowait())
+            except queue.Empty:
+                break
+        # LIFO drain: free[0] is the most recently used.
+        now = _now()
+        retired: list[WarmWorker] = []
+        kept: list[WarmWorker] = []
+        for w in free:
+            idle_for = now - self._free_since.get(id(w), now)
+            if idle_for >= self._surplus_idle_seconds and len(self._pool) > 1:
+                self._remove_dead_worker(w)
+                retired.append(w)
+            else:
+                kept.append(w)
+        for w in reversed(kept):  # restore the original order, most recent on top
+            self._free_q.put(w)
+        if retired:
+            logger.info(
+                "WarmWorker: retired %d unused worker(s); %d remain", len(retired), len(self._pool)
+            )
+            if self._worker in retired:
+                self._worker = self._pool[0] if self._pool else None
+        return retired
+
+    @staticmethod
+    def _stop_workers(workers: "list[WarmWorker]") -> None:
+        for w in workers:
+            try:
+                w.shutdown()
+            except Exception:
+                pass
 
     def _cancel_idle_timer(self) -> None:
         if self._idle_timer is not None:
@@ -600,6 +689,7 @@ class WarmWorkerManager:
             self._idle_timer = None
             workers_to_stop = list(self._pool)
             self._pool.clear()
+            self._free_since.clear()
             self._worker = None
         while not self._free_q.empty():
             try:

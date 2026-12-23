@@ -38,6 +38,24 @@ describe('GeneralSettingsPanel parallel rendering stepper', () => {
     expect(getParallelCapInput().value).toBe('4');
   });
 
+  it('explains when the saved cap runs lower right now because memory is short (#286)', () => {
+    render(<GeneralSettingsPanel {...baseProps} settings={{ safe_mode: false, tts_parallel_cap: 4 } as any} globalRunningCap={2} />);
+    const line = document.getElementById('parallel-cap-running');
+    expect(line).toHaveTextContent(PARALLEL_CAP_COPY.runningBelowSaved(4, 2));
+    expect(getParallelCapInput().value).toBe('4');
+    expect(getParallelCapInput().getAttribute('aria-describedby')).toContain('parallel-cap-running');
+  });
+
+  it('says nothing extra when the saved cap runs as saved, or when no cap is saved', () => {
+    const { unmount } = render(
+      <GeneralSettingsPanel {...baseProps} settings={{ safe_mode: false, tts_parallel_cap: 2 } as any} globalRunningCap={2} />
+    );
+    expect(document.getElementById('parallel-cap-running')).toBeNull();
+    unmount();
+    render(<GeneralSettingsPanel {...baseProps} settings={{ safe_mode: false } as any} globalCap={2} globalCapIsAuto globalRunningCap={1} />);
+    expect(document.getElementById('parallel-cap-running')).toBeNull();
+  });
+
   it('defaults to 1 when tts_parallel_cap is unset and the server has not answered', () => {
     render(<GeneralSettingsPanel {...baseProps} settings={{ safe_mode: false } as any} />);
     expect(getParallelCapInput().value).toBe('1');

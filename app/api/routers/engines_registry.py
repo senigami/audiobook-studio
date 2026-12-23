@@ -47,6 +47,17 @@ def _resolved_global_cap(global_safe: int, cap_is_auto: bool) -> int:
     return min(DEFAULT_GLOBAL_CAP, global_safe) if cap_is_auto else get_global_parallel_cap()
 
 
+def _limited_by(requested_cap: int, effective_cap: int, manifest_max: int) -> str | None:
+    """Why an engine runs fewer at once than its requested cap, or None when it runs as requested.
+
+    ``"engine"``: the engine's own manifest ceiling. ``"memory"``: the hard limit right
+    now (a saved cap clamped at admission, #286) or the engine's automatic value.
+    """
+    if effective_cap >= requested_cap:
+        return None
+    return "memory" if effective_cap < min(requested_cap, manifest_max) else "engine"
+
+
 @router.get("/concurrency")
 def get_engine_concurrency():
     """Return the global parallel cap and a per-engine concurrency snapshot.
@@ -69,7 +80,11 @@ def get_engine_concurrency():
         get_engine_caps,
         is_global_cap_explicit,
     )
-    from ...orchestration.scheduler.resources import MAX_GLOBAL_CONCURRENT_SYNTHESIS  # noqa: PLC0415
+    from ...orchestration.scheduler.resources import (  # noqa: PLC0415
+        CHAPTER_ADMISSION_ENGINE_CLASS,
+        CHAPTER_ADMISSION_MANIFEST_MAX,
+        MAX_GLOBAL_CONCURRENT_SYNTHESIS,
+    )
     from ...orchestration.scheduler.cap_safety import (  # noqa: PLC0415
         engine_hard_max,
         engine_safe_max,
@@ -92,13 +107,16 @@ def get_engine_concurrency():
         engine_id = limits.engine_id
         claim = _manifest_resource_claim(engine_id)
         active = limits.active_count
+        requested_cap = engine_caps.get(engine_id, global_cap)
+        effective_cap = resolve_live_effective_cap(engine_id, claim.manifest_max)
         engines.append(
             {
                 "engine_id": engine_id,
                 "engine_class": claim.engine_class,
                 "manifest_max": claim.manifest_max,
-                "requested_cap": engine_caps.get(engine_id, global_cap),
-                "effective_cap": resolve_live_effective_cap(engine_id, claim.manifest_max),
+                "requested_cap": requested_cap,
+                "effective_cap": effective_cap,
+                "limited_by": _limited_by(requested_cap, effective_cap, claim.manifest_max),
                 "active_count": active,
                 "safe_max": engine_safe_max(limits, sample)[0],
                 "hard_max": engine_hard_max(limits, sample)[0],
@@ -108,6 +126,11 @@ def get_engine_concurrency():
     return JSONResponse(
         {
             "global_cap": global_cap,
+            # What new chapter admissions use right now: the saved cap clamped to the
+            # hard limit (#286). Below global_cap only when memory is short.
+            "global_running_cap": resolve_live_effective_cap(
+                CHAPTER_ADMISSION_ENGINE_CLASS, CHAPTER_ADMISSION_MANIFEST_MAX
+            ),
             "engines": engines,
             "global_cap_is_auto": cap_is_auto,
             "global_safe_max": global_safe,
@@ -176,13 +199,16 @@ def update_engine_concurrency(engine_id: str, body: ConcurrencyUpdateRequest):
         else 0
     )
     global_cap = _resolved_global_cap(global_safe, cap_is_auto)
+    requested_cap = engine_caps.get(engine_id, global_cap)
+    effective_cap = resolve_live_effective_cap(engine_id, manifest_max)
     return JSONResponse(
         {
             "engine_id": engine_id,
             "engine_class": claim.engine_class,
             "manifest_max": manifest_max,
-            "requested_cap": engine_caps.get(engine_id, global_cap),
-            "effective_cap": resolve_live_effective_cap(engine_id, manifest_max),
+            "requested_cap": requested_cap,
+            "effective_cap": effective_cap,
+            "limited_by": _limited_by(requested_cap, effective_cap, manifest_max),
             "active_count": get_engine_id_semaphore(engine_id, manifest_max).active_count,
         }
     )

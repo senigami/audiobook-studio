@@ -37,8 +37,13 @@ def machine(monkeypatch, clean_db, tmp_path):
 
     # A private state file, so the cap this fixture saves cannot outlive the test.
     monkeypatch.setattr(state_module, "STATE_FILE", tmp_path / "state.json")
+    from app.orchestration.scheduler import cap_default
+
     state = {"sample": MAC}
     monkeypatch.setattr("app.api.routers.cap_guard.sample_resources", lambda: dict(state["sample"]))
+    # Admission (and the effective cap GET reports) samples through cap_default; same machine.
+    monkeypatch.setattr(cap_default, "_default_sampler", lambda: dict(state["sample"]))
+    monkeypatch.setattr(cap_default, "_cache", {})
     update_settings({"tts_parallel_cap": 2, "tts_engine_caps": {}, "safe_mode": False})
     return state
 
@@ -385,21 +390,24 @@ def test_an_unexpected_failure_inside_the_guard_never_results_in_a_save(client, 
     assert get_settings()["safe_mode"] is False
 
 
-def test_null_engine_cap_cannot_fall_back_to_an_unsafe_env_override(client, machine, monkeypatch):
+def test_null_engine_cap_clears_to_no_overrides_even_with_an_env_override(client, machine, monkeypatch):
+    """#387 F5: an emptied stored map means no overrides; TTS_ENGINE_CAPS no longer comes back."""
     monkeypatch.setenv("TTS_ENGINE_CAPS", '{"xtts": 8}')
     update_settings({"tts_parallel_cap": 1, "tts_engine_caps": {"xtts": 1}})
     resp = client.post("/api/settings", json={"tts_engine_caps": {"xtts": None}})
-    assert resp.status_code == 422
-    assert resp.json()["detail"]["violations"] == [_xtts_violation("tts_engine_caps", 8)]
-    assert get_settings()["tts_engine_caps"] == {"xtts": 1}
+    assert resp.status_code == 200
+    assert get_settings()["tts_engine_caps"] == {}
+    xtts = {e["engine_id"]: e for e in client.get("/api/engines/concurrency").json()["engines"]}["xtts"]
+    assert xtts["effective_cap"] == 1
 
 
-def test_put_null_cap_cannot_fall_back_to_an_unsafe_env_override(client, machine, monkeypatch):
+def test_put_null_cap_clears_to_the_global_cap_even_with_an_env_override(client, machine, monkeypatch):
     monkeypatch.setenv("TTS_ENGINE_CAPS", '{"xtts": 8}')
     update_settings({"tts_parallel_cap": 1, "tts_engine_caps": {"xtts": 1}})
     resp = client.put("/api/engines/xtts/concurrency", json={"cap": None})
-    assert resp.status_code == 422
-    assert get_settings()["tts_engine_caps"] == {"xtts": 1}
+    assert resp.status_code == 200
+    assert resp.json()["effective_cap"] == 1
+    assert get_settings()["tts_engine_caps"] == {}
 
 
 def test_a_stray_plugin_folder_is_not_a_checked_phantom_engine(machine, monkeypatch, tmp_path):
@@ -606,3 +614,54 @@ def test_unset_cap_on_a_hard_1_machine_refuses_a_post_of_2(client, unset_tight_m
 
 def test_unset_cap_on_a_hard_1_machine_allows_a_voxtral_override_of_1(client, unset_tight_machine):
     assert client.put("/api/engines/voxtral/concurrency", json={"cap": 1}).status_code == 200
+
+
+# --- #286: the running cap is the saved one clamped to the hard limit ------------
+
+
+def test_get_concurrency_reports_a_saved_cap_running_lower_for_memory(client, machine):
+    """A cap saved before the save-time check (written straight to the store) runs at the hard limit."""
+    update_settings({"tts_parallel_cap": 4})
+    body = client.get("/api/engines/concurrency").json()
+    assert body["global_cap"] == 4
+    assert body["global_running_cap"] == 2
+    by_id = {e["engine_id"]: e for e in body["engines"]}
+    assert (by_id["xtts"]["requested_cap"], by_id["xtts"]["effective_cap"]) == (4, 2)
+    assert by_id["xtts"]["limited_by"] == "memory"
+    assert (by_id["voxtral"]["effective_cap"], by_id["voxtral"]["limited_by"]) == (1, "engine")
+
+
+def test_get_concurrency_reports_no_limit_when_the_saved_cap_runs_as_saved(client, machine):
+    machine["sample"] = AMPLE
+    update_settings({"tts_parallel_cap": 4})
+    body = client.get("/api/engines/concurrency").json()
+    assert body["global_running_cap"] == 4
+    xtts = {e["engine_id"]: e for e in body["engines"]}["xtts"]
+    assert (xtts["effective_cap"], xtts["limited_by"]) == (4, None)
+
+
+# --- #387 F1: a value that could never take effect is refused at the write boundary ---
+
+
+def test_post_global_cap_above_the_backstop_is_refused_as_out_of_range(client, machine):
+    from app.orchestration.scheduler.resources import MAX_GLOBAL_CONCURRENT_SYNTHESIS
+
+    machine["sample"] = AMPLE
+    resp = client.post("/api/settings", json={"tts_parallel_cap": MAX_GLOBAL_CONCURRENT_SYNTHESIS + 1})
+    assert resp.status_code == 422
+    detail = resp.json()["detail"]
+    assert detail["code"] == "cap_out_of_range"
+    assert detail["message"] == f"cap must be between 1 and {MAX_GLOBAL_CONCURRENT_SYNTHESIS}"
+    assert get_settings()["tts_parallel_cap"] == 2
+    assert client.post("/api/settings", json={"tts_parallel_cap": MAX_GLOBAL_CONCURRENT_SYNTHESIS}).status_code == 200
+
+
+def test_post_engine_override_above_its_manifest_ceiling_is_refused_as_out_of_range(client, machine):
+    machine["sample"] = AMPLE
+    resp = client.post("/api/settings", json={"tts_engine_caps": {"voxtral": 2}, "safe_mode": True})
+    assert resp.status_code == 422
+    detail = resp.json()["detail"]
+    assert detail["code"] == "cap_out_of_range"
+    assert detail["message"] == "voxtral cap must be between 1 and 1"
+    assert get_settings()["tts_engine_caps"] == {}
+    assert get_settings()["safe_mode"] is False
