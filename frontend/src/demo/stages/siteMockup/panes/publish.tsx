@@ -38,7 +38,7 @@ export const PublishPane: React.FC = () => {
   const renderedCount = selectedChapters.size;
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setTimeout>;
     if (assembleMode === 'assembling') {
       setAssemblyProgress(42);
       interval = setInterval(() => {

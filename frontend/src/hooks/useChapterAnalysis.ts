@@ -5,7 +5,7 @@ export function useChapterAnalysis(chapterId: string, text: string) {
   const [analysis, setAnalysis] = useState<any>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [loadingVoiceChunks, setLoadingVoiceChunks] = useState(false);
-  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const runAnalysis = useCallback(async (textContent: string) => {

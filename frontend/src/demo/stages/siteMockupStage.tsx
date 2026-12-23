@@ -1131,7 +1131,7 @@ const SiteMockup: React.FC = () => {
   // ~1s of audio per real second) so the tape playhead and the moving-waveform
   // mode glide smoothly instead of jumping a full second per frame.
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setTimeout>;
     if (activeTrack?.isPlaying) {
       const stepMs = 100;
       const stepSec = stepMs / 1000;

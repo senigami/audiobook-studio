@@ -19,7 +19,7 @@ export const useGlobalQueue = (initialQueue: ProcessingQueueItem[], paused: bool
     } | null>(null);
 
     const isDraggingRef = useRef(false);
-    const dragTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const dragTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const { hiddenIds, schedule: scheduleDelete } = usePendingDeletes();
     const queueRef = useRef(queue);
     queueRef.current = queue;
