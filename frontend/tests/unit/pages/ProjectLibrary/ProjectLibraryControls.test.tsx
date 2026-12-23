@@ -1,16 +1,19 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { ProjectLibrary } from '@/pages/ProjectLibrary/ProjectLibraryPage'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-describe('ProjectLibrary Controls', () => {
+// M2 (#536): one toolbar row for view, sort, the In progress filter, search
+// and New book. The A to Z chip and the card-size slider are gone.
+describe('ProjectLibrary toolbar', () => {
     const mockProjects = [
         {
             id: 'project-a',
             name: 'Project Alpha',
             series: 'Series A',
             author: 'Author A',
-            created_at: 1000,
+            // Added last but updated first: Date added and Recent differ.
+            created_at: 3000,
             updated_at: 1000,
             cover_image_path: null,
             status: 'rendered'
@@ -18,7 +21,7 @@ describe('ProjectLibrary Controls', () => {
         {
             id: 'project-z',
             name: 'Project Zulu',
-            series: 'Series Z',
+            series: 'Moonlit Saga',
             author: 'Author Z',
             created_at: 2000,
             updated_at: 2000,
@@ -43,159 +46,105 @@ describe('ProjectLibrary Controls', () => {
         localStorage.clear()
     })
 
-    it('toggles between grid and list view', async () => {
+    const renderLibrary = async () => {
         render(
             <MemoryRouter>
                 <ProjectLibrary onSelectProject={vi.fn()} />
             </MemoryRouter>
         )
+        await screen.findByRole('heading', { level: 3, name: 'Project Alpha' })
+    }
 
-        await waitFor(() => screen.getByText('Project Alpha'))
+    const bookTitles = () => screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)
 
-        const listToggle = screen.getByLabelText(/List View/i)
-        const gridToggle = screen.getByLabelText(/Grid View/i)
+    it('holds view, sort, In progress, search and New book in one labelled group', async () => {
+        await renderLibrary()
 
-        expect(gridToggle).toHaveClass('active')
-        expect(listToggle).not.toHaveClass('active')
+        const toolbar = screen.getByRole('group', { name: 'Library controls' })
+        expect(within(toolbar).getByRole('button', { name: 'Grid view' })).toBeInTheDocument()
+        expect(within(toolbar).getByRole('button', { name: 'List view' })).toBeInTheDocument()
+        expect(within(toolbar).getByLabelText('Sort books')).toBeInTheDocument()
+        expect(within(toolbar).getByRole('button', { name: 'In progress' })).toBeInTheDocument()
+        expect(within(toolbar).getByRole('searchbox', { name: 'Search books' })).toBeInTheDocument()
+        expect(within(toolbar).getByRole('button', { name: /new book/i })).toBeInTheDocument()
+    })
+
+    it('drops the A to Z chip, the card-size slider and the greeting', async () => {
+        await renderLibrary()
+
+        expect(screen.queryByRole('button', { name: 'A–Z' })).toBeNull()
+        expect(screen.queryByLabelText('Cover size')).toBeNull()
+        expect(screen.queryByText(/^Good (morning|afternoon|evening)$/)).toBeNull()
+        expect(screen.queryByText('Your audiobook projects')).toBeNull()
+        expect(screen.queryByText(/new project/i)).toBeNull()
+    })
+
+    it('toggles between grid and list view', async () => {
+        await renderLibrary()
+
+        const listToggle = screen.getByRole('button', { name: 'List view' })
+        const gridToggle = screen.getByRole('button', { name: 'Grid view' })
+        expect(gridToggle).toHaveAttribute('aria-pressed', 'true')
+        expect(listToggle).toHaveAttribute('aria-pressed', 'false')
 
         fireEvent.click(listToggle)
 
-        expect(listToggle).toHaveClass('active')
-        expect(gridToggle).not.toHaveClass('active')
-        
-        // Confirm list view specific elements or structure
-        // In list view we expect a table-like structure or specific class
         expect(await screen.findByRole('list')).toHaveClass('project-list-view')
+        expect(listToggle).toHaveAttribute('aria-pressed', 'true')
+        expect(gridToggle).toHaveAttribute('aria-pressed', 'false')
     })
 
-    it('sorts projects by title A-Z and Z-A', async () => {
-        render(
-            <MemoryRouter>
-                <ProjectLibrary onSelectProject={vi.fn()} />
-            </MemoryRouter>
-        )
+    it('sorts by recent first, then by title A to Z and Z to A', async () => {
+        await renderLibrary()
 
-        await waitFor(() => screen.getByText('Project Alpha'))
+        // Default is Recent (Zulu was updated last).
+        expect(bookTitles()).toEqual(['Project Zulu', 'Project Alpha'])
 
-        const sortSelect = screen.getByLabelText(/Sort Projects/i)
-        
-        // Default should be Recently Updated (Zulu first because it has updated_at 2000)
-        let projectNames = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)
-        expect(projectNames[0]).toBe('Project Zulu')
-        expect(projectNames[1]).toBe('Project Alpha')
-
-        // Sort Title A-Z
+        const sortSelect = screen.getByLabelText('Sort books')
         fireEvent.change(sortSelect, { target: { value: 'title-asc' } })
-        projectNames = (await screen.findAllByRole('heading', { level: 3 })).map(h => h.textContent)
-        expect(projectNames[0]).toBe('Project Alpha')
-        expect(projectNames[1]).toBe('Project Zulu')
+        await waitFor(() => expect(bookTitles()).toEqual(['Project Alpha', 'Project Zulu']))
 
-        // Sort Title Z-A
         fireEvent.change(sortSelect, { target: { value: 'title-desc' } })
-        projectNames = (await screen.findAllByRole('heading', { level: 3 })).map(h => h.textContent)
-        expect(projectNames[0]).toBe('Project Zulu')
-        expect(projectNames[1]).toBe('Project Alpha')
-    })
+        await waitFor(() => expect(bookTitles()).toEqual(['Project Zulu', 'Project Alpha']))
 
-    it('shows an "In Progress" quick-filter chip that filters to drafting/casting projects (task 005 landed)', async () => {
-        render(
-            <MemoryRouter>
-                <ProjectLibrary onSelectProject={vi.fn()} />
-            </MemoryRouter>
-        )
-
-        await waitFor(() => screen.getByText('Project Alpha'))
-
-        // Both projects visible before filtering.
-        expect(screen.getByText('Project Alpha')).toBeInTheDocument()
-        expect(screen.getByText('Project Zulu')).toBeInTheDocument()
-
-        const chip = screen.getByRole('button', { name: 'In Progress' })
-        expect(chip).toHaveAttribute('aria-pressed', 'false')
-
-        fireEvent.click(chip)
-
-        expect(chip).toHaveAttribute('aria-pressed', 'true')
-        // "Project Alpha" is rendered (status: rendered) — filtered out.
-        expect(screen.queryByText('Project Alpha')).toBeNull()
-        // "Project Zulu" is casting (in progress) — stays visible.
-        expect(await screen.findByText('Project Zulu')).toBeInTheDocument()
-
-        // Toggling again restores both.
-        fireEvent.click(chip)
-        expect(chip).toHaveAttribute('aria-pressed', 'false')
-        expect(await screen.findByText('Project Alpha')).toBeInTheDocument()
-        expect(screen.getByText('Project Zulu')).toBeInTheDocument()
-    })
-
-    it('the A-Z quick-filter chip maps onto the existing sort logic, and the sort dropdown remains the single mechanism for "recent" (item 7, 2026-07-14 HIG review: the redundant "Recent" chip was removed since it duplicated the dropdown\'s "Recently Updated" entry)', async () => {
-        render(
-            <MemoryRouter>
-                <ProjectLibrary onSelectProject={vi.fn()} />
-            </MemoryRouter>
-        )
-
-        await waitFor(() => screen.getByText('Project Alpha'))
-
-        // No standalone "Recent" chip anymore.
-        expect(screen.queryByRole('button', { name: 'Recent' })).toBeNull()
-
-        fireEvent.click(screen.getByRole('button', { name: 'A–Z' }))
-        let projectNames = (await screen.findAllByRole('heading', { level: 3 })).map(h => h.textContent)
-        expect(projectNames[0]).toBe('Project Alpha')
-        expect(projectNames[1]).toBe('Project Zulu')
-        expect(screen.getByRole('button', { name: 'A–Z' })).toHaveAttribute('aria-pressed', 'true')
-
-        // Restoring "recent" order goes through the one remaining sort
-        // control (the dropdown), not a duplicate chip.
-        fireEvent.change(screen.getByLabelText(/Sort Projects/i), { target: { value: 'updated-desc' } })
-        projectNames = (await screen.findAllByRole('heading', { level: 3 })).map(h => h.textContent)
-        expect(projectNames[0]).toBe('Project Zulu')
-        expect(projectNames[1]).toBe('Project Alpha')
-    })
-
-    it('persists the chosen cover size across a remount', async () => {
-        const { unmount } = render(
-            <MemoryRouter>
-                <ProjectLibrary onSelectProject={vi.fn()} />
-            </MemoryRouter>
-        )
-
-        await waitFor(() => screen.getByText('Project Alpha'))
-
-        fireEvent.change(screen.getByLabelText('Cover size'), { target: { value: '5' } })
-        expect((await screen.findByLabelText('Cover size') as HTMLInputElement).value).toBe('5')
-
-        unmount()
-
-        render(
-            <MemoryRouter>
-                <ProjectLibrary onSelectProject={vi.fn()} />
-            </MemoryRouter>
-        )
-
-        await waitFor(() => screen.getByText('Project Alpha'))
-        expect((screen.getByLabelText('Cover size') as HTMLInputElement).value).toBe('5')
-    })
-
-    it('sorts projects by created_at', async () => {
-        render(
-            <MemoryRouter>
-                <ProjectLibrary onSelectProject={vi.fn()} />
-            </MemoryRouter>
-        )
-
-        await waitFor(() => screen.getByText('Project Alpha'))
-
-        const sortSelect = screen.getByLabelText(/Sort Projects/i)
-        
-        // Sort Title A-Z first to change order
-        fireEvent.change(sortSelect, { target: { value: 'title-asc' } })
-        
-        // Now sort by Newest First
         fireEvent.change(sortSelect, { target: { value: 'created-desc' } })
-        const projectNames = (await screen.findAllByRole('heading', { level: 3 })).map(h => h.textContent)
-        expect(projectNames[0]).toBe('Project Zulu') // 2000 > 1000
-        expect(projectNames[1]).toBe('Project Alpha')
+        await waitFor(() => expect(bookTitles()).toEqual(['Project Alpha', 'Project Zulu']))
+    })
+
+    it('the In progress filter keeps drafting and casting books and retitles the section', async () => {
+        await renderLibrary()
+        expect(screen.getByRole('heading', { level: 2, name: 'All books' })).toBeInTheDocument()
+
+        const filter = screen.getByRole('button', { name: 'In progress' })
+        expect(filter).toHaveAttribute('aria-pressed', 'false')
+        fireEvent.click(filter)
+
+        await waitFor(() => expect(bookTitles()).toEqual(['Project Zulu']))
+        expect(filter).toHaveAttribute('aria-pressed', 'true')
+        expect(screen.getByRole('heading', { level: 2, name: 'In progress' })).toBeInTheDocument()
+
+        fireEvent.click(filter)
+        await waitFor(() => expect(bookTitles()).toEqual(['Project Zulu', 'Project Alpha']))
+    })
+
+    it('search matches title, author or series, ignoring case, and says when nothing matches', async () => {
+        await renderLibrary()
+        const search = screen.getByRole('searchbox', { name: 'Search books' })
+
+        fireEvent.change(search, { target: { value: 'alpha' } })
+        await waitFor(() => expect(bookTitles()).toEqual(['Project Alpha']))
+
+        fireEvent.change(search, { target: { value: 'AUTHOR z' } })
+        await waitFor(() => expect(bookTitles()).toEqual(['Project Zulu']))
+
+        fireEvent.change(search, { target: { value: 'moonlit' } })
+        await waitFor(() => expect(bookTitles()).toEqual(['Project Zulu']))
+
+        fireEvent.change(search, { target: { value: 'no such book' } })
+        expect(await screen.findByText('No matching books')).toBeInTheDocument()
+        expect(screen.getByText('Nothing matches \u201cno such book\u201d.')).toBeInTheDocument()
+
+        fireEvent.change(search, { target: { value: '' } })
+        await waitFor(() => expect(bookTitles()).toEqual(['Project Zulu', 'Project Alpha']))
     })
 })

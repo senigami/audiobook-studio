@@ -123,4 +123,27 @@ describe('TopBar', () => {
 
     expect(await screen.findByTestId('pathname')).toHaveTextContent('/');
   });
+
+  it('hands a page its trailing toolbar slot outside a book, and none inside one', () => {
+    setPhone(false);
+    const actionsRef = vi.fn();
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/library']}>
+        <TopBar actionsRef={actionsRef} />
+      </MemoryRouter>,
+    );
+
+    const slot = actionsRef.mock.calls.find(([node]) => node !== null)?.[0] as HTMLElement;
+    expect(slot).toHaveClass('top-bar__actions');
+    expect(screen.getByText('Library')).toBeInTheDocument();
+    unmount();
+
+    const bookRef = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/book/abc/contents']}>
+        <TopBar actionsRef={bookRef} />
+      </MemoryRouter>,
+    );
+    expect(bookRef.mock.calls.some(([node]) => node !== null)).toBe(false);
+  });
 });

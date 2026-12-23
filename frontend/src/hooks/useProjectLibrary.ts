@@ -37,6 +37,8 @@ export const useProjectLibrary = (onSelectProject?: (projectId: string) => void)
     // Projects without a status field (e.g. stale caches) are treated as not
     // in progress rather than always-visible or always-hidden.
     const [statusFilter, setStatusFilter] = useState<'all' | 'in-progress'>('all');
+    // Toolbar search: matches title, author or series, ignoring case.
+    const [searchQuery, setSearchQuery] = useState('');
 
     // Hover state for cards
     const [hoveredProjectId, setHoveredProjectId] = useState<string | null>(null);
@@ -121,9 +123,14 @@ export const useProjectLibrary = (onSelectProject?: (projectId: string) => void)
         return 0;
     });
 
-    const filteredProjects = statusFilter === 'in-progress'
+    const statusFiltered = statusFilter === 'in-progress'
         ? sortedProjects.filter((project) => project.status === 'drafting' || project.status === 'casting')
         : sortedProjects;
+    const needle = searchQuery.trim().toLocaleLowerCase();
+    const filteredProjects = needle
+        ? statusFiltered.filter((project) =>
+            [project.name, project.author, project.series].some((field) => field?.toLocaleLowerCase().includes(needle)))
+        : statusFiltered;
 
     const handleCoverChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -272,6 +279,8 @@ export const useProjectLibrary = (onSelectProject?: (projectId: string) => void)
         sortedProjects,
         statusFilter,
         setStatusFilter,
+        searchQuery,
+        setSearchQuery,
         filteredProjects,
         existingSeries
     };

@@ -2,7 +2,7 @@ import React from 'react';
 import { Trash2, ExternalLink, Calendar, User, BookOpen } from 'lucide-react';
 import type { Project } from '@/types';
 import { ActionMenu } from '@/components/ui/ActionMenu';
-import { ProjectStatusPill } from '@/components/ui/ProjectStatusPill';
+import { BookStatusCapsule } from './BookStatusCapsule';
 import './ProjectListView.css';
 
 interface ProjectListViewProps {
@@ -43,7 +43,7 @@ export const ProjectListView: React.FC<ProjectListViewProps> = ({
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                 <thead>
                     <tr style={{ background: 'var(--bg-alt)', borderBottom: '1px solid var(--border)' }}>
-                        <th style={columnHeaderStyle}>Project</th>
+                        <th style={columnHeaderStyle}>Book</th>
                         <th style={columnHeaderStyle}>Status</th>
                         <th style={columnHeaderStyle}>Series</th>
                         <th style={columnHeaderStyle}>Created</th>
@@ -89,11 +89,9 @@ export const ProjectListView: React.FC<ProjectListViewProps> = ({
                                     <div style={{ minWidth: 0, flex: 1 }}>
                                         <div className="list-cell-title-row">
                                             <h3 style={{ fontSize: '0.95rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>{project.name}</h3>
-                                            {project.status && (
-                                                <span className="list-cell-status-mobile">
-                                                    <ProjectStatusPill status={project.status} />
-                                                </span>
-                                            )}
+                                            <span className="list-cell-status-mobile">
+                                                <BookStatusCapsule project={project} />
+                                            </span>
                                         </div>
                                         {project.author && (
                                             <div className="list-cell-meta" style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
@@ -105,7 +103,7 @@ export const ProjectListView: React.FC<ProjectListViewProps> = ({
                                 </div>
                             </td>
                             <td className="list-cell-status-desktop" style={{ padding: '1rem 1.5rem' }}>
-                                {project.status && <ProjectStatusPill status={project.status} />}
+                                <BookStatusCapsule project={project} />
                             </td>
                             <td className="list-cell-series" style={{ padding: '1rem 1.5rem' }}>
                                 <span style={{
@@ -134,9 +132,9 @@ export const ProjectListView: React.FC<ProjectListViewProps> = ({
                                         entityLabel={project.name}
                                         onDelete={() => onDelete(project.id, project.name)}
                                         items={[
-                                            { label: 'Project Details', icon: BookOpen, onClick: () => onOpenDetails(project.id) },
-                                            { label: 'Open Project', icon: ExternalLink, onClick: () => onSelect(project.id) },
-                                            { label: 'Delete Project', icon: Trash2, onClick: () => onDelete(project.id, project.name), isDestructive: true }
+                                            { label: 'Book details', icon: BookOpen, onClick: () => onOpenDetails(project.id) },
+                                            { label: 'Open', icon: ExternalLink, onClick: () => onSelect(project.id) },
+                                            { label: 'Delete', icon: Trash2, onClick: () => onDelete(project.id, project.name), isDestructive: true }
                                         ]}
                                     />
                                 </div>

@@ -6,6 +6,7 @@ import { MobileNavDrawer } from '@/app/layout/MobileNavDrawer';
 import { NavRail } from '@/app/layout/NavRail';
 import { TopBar } from '@/app/layout/TopBar';
 import { PlayerBar } from '@/app/layout/PlayerBar';
+import { ToolbarSlotProvider } from '@/app/layout/ToolbarActions';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -28,6 +29,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   onRefreshQueue,
 }) => {
   const [navOpen, setNavOpen] = useState(false);
+  // The window toolbar's trailing slot, where a page puts its own controls.
+  const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
 
   const mobileNavButton = (
     <button
@@ -61,7 +64,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         />
 
         <div className="shell-column">
-          <TopBar mobileNavButton={mobileNavButton} shellState={shellState} />
+          <TopBar mobileNavButton={mobileNavButton} shellState={shellState} actionsRef={setToolbarSlot} />
 
           <div className="shell-column__scroll">
             <main
@@ -76,7 +79,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               }}
             >
               <div style={{ maxWidth: '1600px', width: '100%', margin: '0 auto' }}>
-                {children}
+                <ToolbarSlotProvider value={toolbarSlot}>{children}</ToolbarSlotProvider>
               </div>
             </main>
           </div>

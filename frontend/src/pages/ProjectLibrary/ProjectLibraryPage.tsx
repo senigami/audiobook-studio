@@ -1,15 +1,14 @@
-import React, { useRef, useState } from 'react';
-import { Plus, Book, ImageIcon, Loader2, ChevronRight, Check } from 'lucide-react';
+import React, { useRef } from 'react';
+import { Plus, Book, ImageIcon, Loader2, ChevronRight, Check, Search } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useProjectLibrary } from '@/hooks/useProjectLibrary';
-import { ProjectCard } from '@/pages/ProjectDetail/components/ProjectCard';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { LibraryControls } from './components/LibraryControls';
+import { LibraryToolbar } from './components/LibraryToolbar';
+import { LibraryBookCard } from './components/LibraryBookCard';
 import { ProjectListView } from './components/ProjectListView';
 import { LibraryBookmarksPanel } from './components/LibraryBookmarksPanel';
 import { LibraryContinueSection } from './components/LibraryContinueSection';
-import { COVER_SIZES, getStoredCoverSizeIdx, setStoredCoverSizeIdx } from './lib/coverSize';
 import type { SpeakerProfile } from '@/types';
 import './ProjectLibraryPage.css';
 
@@ -57,17 +56,13 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
         setSortOption,
         statusFilter,
         setStatusFilter,
+        searchQuery,
+        setSearchQuery,
         filteredProjects,
         existingSeries
     } = useProjectLibrary(onSelectProject);
 
     const prefersReducedMotion = useReducedMotion();
-    const [coverSizeIdx, setCoverSizeIdxState] = useState(getStoredCoverSizeIdx);
-    const setCoverSizeIdx = (idx: number) => {
-        setCoverSizeIdxState(idx);
-        setStoredCoverSizeIdx(idx);
-    };
-    const coverColumnWidth = COVER_SIZES[coverSizeIdx]?.col ?? COVER_SIZES[0].col;
 
     // Both "Create Project" render sites below (empty-state and populated-state)
     // share this single state/ref pair since they're mutually exclusive.
@@ -78,13 +73,6 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
         return new Date(timestamp * 1000).toLocaleDateString(undefined, {
             year: 'numeric', month: 'short', day: 'numeric'
         });
-    };
-
-    const getGreeting = () => {
-        const hour = new Date().getHours();
-        if (hour < 12) return 'Good morning';
-        if (hour < 18) return 'Good afternoon';
-        return 'Good evening';
     };
 
     if (loading) {
@@ -104,14 +92,14 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
                 <div className="project-library-empty-content">
                     <Book size={56} className="project-library-empty-icon" />
                     <div className="project-library-empty-copy">
-                        <p className="project-library-empty-title">No projects yet</p>
-                        <p className="project-library-empty-subtitle">Create a project to start turning text into audio.</p>
+                        <p className="project-library-empty-title">No books yet</p>
+                        <p className="project-library-empty-subtitle">Create a book to start turning text into audio.</p>
                     </div>
                     <button
                         onClick={() => setShowModal(true)}
                         className="btn-primary project-library-empty-cta"
                     >
-                        <Plus size={20} strokeWidth={2.5} /> New Project
+                        <Plus size={20} strokeWidth={2.5} /> New book
                     </button>
 
                     <section className="project-library-checklist" aria-labelledby="project-library-checklist-title">
@@ -176,7 +164,7 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
                             exit={{ opacity: 0, scale: 0.95 }}
                             className="project-library-modal-panel"
                         >
-                            <h3 className="project-library-modal-heading">Create New Project</h3>
+                            <h3 className="project-library-modal-heading">New book</h3>
                             <form onSubmit={handleCreateProject} className="project-library-modal-form">
                                 <div className="project-library-form-row">
                                     <div
@@ -212,7 +200,7 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
                                                 required
                                                 value={title}
                                                 onChange={e => setTitle(e.target.value)}
-                                                placeholder="Enter project title"
+                                                placeholder="Book title"
                                                 className="project-library-form-input"
                                             />
                                         </div>
@@ -258,7 +246,7 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
 
                 <ConfirmModal
                     isOpen={deleteModal.isOpen}
-                    title="Delete project?"
+                    title="Delete book?"
                     message=""
                     projectName={deleteModal.projectName || ''}
                     confirmText="Delete"
@@ -275,88 +263,84 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
             <h1 className="project-library-visually-hidden-heading">
                 Library
             </h1>
-            {/* Page header */}
-            <header className="project-library-header">
-                <div>
-                    <h2 className="project-library-greeting">
-                        {getGreeting()}
-                    </h2>
-                    <p className="project-library-subtitle">
-                        Your audiobook projects
-                    </p>
-                </div>
-                <button
-                    onClick={() => setShowModal(true)}
-                    className="btn-primary project-library-header-cta"
-                >
-                    <Plus size={16} strokeWidth={2.5} /> New Project
-                </button>
-            </header>
-
-            <LibraryBookmarksPanel projects={projects} />
-
-            <LibraryContinueSection
-                projects={projects}
-                onOpenProject={(id) => onSelectProject?.(id)}
-            />
-
-            <LibraryControls
+            <LibraryToolbar
                 viewMode={viewMode}
                 onViewModeChange={setViewMode}
                 sortOption={sortOption}
                 onSortOptionChange={setSortOption}
                 statusFilter={statusFilter}
                 onStatusFilterChange={setStatusFilter}
-                coverSizeIdx={coverSizeIdx}
-                onCoverSizeIdxChange={setCoverSizeIdx}
+                searchQuery={searchQuery}
+                onSearchQueryChange={setSearchQuery}
+                onNewBook={() => setShowModal(true)}
             />
 
-            {/* Grid/List swap fades only this container (not the header/controls
-                above it) and is a quick 0.15s crossfade rather than the ~1s
-                whole-page dim flagged in the 2026-07-14 HIG review (item 10).
-                Reduced-motion users get an instant swap, no fade. */}
-            <AnimatePresence initial={false}>
-                {viewMode === 'grid' ? (
-                    <motion.div
-                        key="grid"
-                        initial={prefersReducedMotion ? false : { opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={prefersReducedMotion ? undefined : { opacity: 0 }}
-                        transition={{ duration: prefersReducedMotion ? 0 : 0.15 }}
-                        className="project-library-grid"
-                        style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${coverColumnWidth}px, 1fr))` }}
-                    >
-                        {filteredProjects.map(project => (
-                            <ProjectCard
-                                key={project.id}
-                                project={project}
-                                isHovered={hoveredProjectId === project.id}
-                                onHover={setHoveredProjectId}
-                                onClick={(id) => onSelectProject?.(id)}
-                                onOpenDetails={handleOpenProjectDetails}
-                                onDelete={handleDeleteClick}
-                                formatDate={formatDate}
-                            />
-                        ))}
-                    </motion.div>
+            <LibraryContinueSection
+                projects={projects}
+                onOpenProject={(id) => onSelectProject?.(id)}
+            />
+
+            <LibraryBookmarksPanel projects={projects} />
+
+            <section className="library-all-books" aria-labelledby="library-all-books-heading">
+                <h2 id="library-all-books-heading" className="library-section-heading">
+                    {statusFilter === 'in-progress' ? 'In progress' : 'All books'}
+                </h2>
+
+                {filteredProjects.length === 0 ? (
+                    <div className="project-library-no-results" role="status">
+                        <Search size={32} className="project-library-no-results-icon" aria-hidden="true" />
+                        <p className="project-library-no-results-title">No matching books</p>
+                        <p className="project-library-no-results-copy">
+                            {searchQuery.trim() ? `Nothing matches \u201c${searchQuery.trim()}\u201d.` : 'No books are in progress.'}
+                        </p>
+                    </div>
                 ) : (
-                    <motion.div
-                        key="list"
-                        initial={prefersReducedMotion ? false : { opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={prefersReducedMotion ? undefined : { opacity: 0 }}
-                        transition={{ duration: prefersReducedMotion ? 0 : 0.15 }}
-                    >
-                        <ProjectListView
-                            projects={filteredProjects}
-                            onSelect={(id) => onSelectProject?.(id)}
-                            onOpenDetails={handleOpenProjectDetails}
-                            onDelete={handleDeleteClick}
-                            formatDate={formatDate}
-                        />
-                    </motion.div>
+                    /* Grid/List swap fades only this container and is a quick
+                       0.15s crossfade (2026-07-14 HIG review, item 10).
+                       Reduced-motion users get an instant swap, no fade. */
+                    <AnimatePresence initial={false}>
+                        {viewMode === 'grid' ? (
+                            <motion.div
+                                key="grid"
+                                initial={prefersReducedMotion ? false : { opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                                transition={{ duration: prefersReducedMotion ? 0 : 0.15 }}
+                                className="project-library-grid"
+                            >
+                                {filteredProjects.map(project => (
+                                    <LibraryBookCard
+                                        key={project.id}
+                                        project={project}
+                                        isHovered={hoveredProjectId === project.id}
+                                        onHover={setHoveredProjectId}
+                                        onOpen={(id) => onSelectProject?.(id)}
+                                        onOpenDetails={handleOpenProjectDetails}
+                                        onDelete={handleDeleteClick}
+                                    />
+                                ))}
+                            </motion.div>
+                        ) : (
+                            <motion.div
+                                key="list"
+                                initial={prefersReducedMotion ? false : { opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                                transition={{ duration: prefersReducedMotion ? 0 : 0.15 }}
+                            >
+                                <ProjectListView
+                                    projects={filteredProjects}
+                                    onSelect={(id) => onSelectProject?.(id)}
+                                    onOpenDetails={handleOpenProjectDetails}
+                                    onDelete={handleDeleteClick}
+                                    formatDate={formatDate}
+                                />
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
                 )}
-            </AnimatePresence>
+            </section>
 
             {/* Create Project Modal */}
             <AnimatePresence>
@@ -377,7 +361,7 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
                         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
                         className="project-library-modal-panel"
                     >
-                        <h3 className="project-library-modal-heading">Create New Project</h3>
+                        <h3 className="project-library-modal-heading">New book</h3>
                         <form onSubmit={handleCreateProject} className="project-library-modal-form">
                             <div className="project-library-form-row">
                                 <div
@@ -419,7 +403,7 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
                                             required
                                             value={title}
                                             onChange={e => setTitle(e.target.value)}
-                                            placeholder="Enter project title"
+                                            placeholder="Book title"
                                             className="project-library-form-input project-library-form-input--no-outline"
                                         />
                                     </div>
@@ -474,7 +458,7 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
 
             <ConfirmModal
                 isOpen={deleteModal.isOpen}
-                title="Delete project?"
+                title="Delete book?"
                 message=""
                 projectName={deleteModal.projectName || ''}
                 confirmText="Delete"

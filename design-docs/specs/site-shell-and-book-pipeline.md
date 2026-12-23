@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.14.0
+spec_version: 1.15.0
 status: active
 created: 2026-06-13
 updated: 2026-12-23
@@ -10,6 +10,8 @@ sources:
   - frontend/src/app/layout/AppShell.tsx
   - frontend/src/app/layout/NavRail.tsx
   - frontend/src/app/layout/TopBar.tsx
+  - frontend/src/app/layout/ToolbarActions.tsx
+  - frontend/src/pages/ProjectLibrary/
   - frontend/src/app/layout/BookToolbar.tsx
   - frontend/src/app/layout/QueuePopover.tsx
   - frontend/src/app/layout/navData.ts
@@ -44,6 +46,7 @@ sources:
 | 1.10.3  | 2026-12-09 | Section 3.4: the visit is bound to each function when it is created for a render, so a load, save or other write kept from an earlier visit changes nothing; the delayed queue sync is cancelled on a chapter change. |
 | 1.10.4  | 2026-12-14 | Section 2.6: Settings > About also carries a static Credits card (publisher, Apache License link, engine-terms note with an Open Engines link, Studio Narrator credit with a Copy Credit button). It renders while the About data is loading or failed, calls no API, and is not on any main screen. About tab description now mentions credits and licenses. |
 | 1.11.0  | 2026-12-17 | Section 2.6: on app open the shell shows one non-blocking, session-dismissible engine-verification banner above the routed page when any enabled engine has status `unverified` (reused from `/api/home` engines; no new status). It names each engine with its `health_message` reason, offers **Verify now** (runs the existing verify action in place and shows each result inline, then refreshes engine data) and a link to the Engines page, and is hidden on `/engines`. Engine-problem copy elsewhere (disabled, needs setup, needs verification) sends the user to the Engines page, not Settings; the default engine and default voice stay in Settings. |
+| 1.15.0 | 2026-12-23 | **Library M2 (#536, owner-approved mockup).** Section 2.7 is now the Library page (the 1.5.0 cover-size slider target is retired: no slider, no A to Z chip). The grid is cover-first: the cover is the card, with the title, author ("No author" when blank) and a status capsule under it, no card body. Covers keep the studio cover format (blurred bleed, glass highlight, vignette, the whole cover centred with `object-fit: contain`), so square and portrait covers show whole; a book with no image gets a generated cover with its title. One toolbar row (view, Sort, In progress, search, New book) sits in the window toolbar's new trailing slot (`ToolbarActions`, Section 2.3) and on its own page row at 1024 px and below (44 px touch targets at phone width). The page title is the toolbar's "Library"; the greeting is gone. "New Project" is "New book". Section 4: `ProjectCard` is replaced by `pages/ProjectLibrary/components/LibraryBookCard`. |
 | 1.14.0 | 2026-12-23 | **App shell M1 (#534, owner-approved mockup).** The sidebar runs the full window height and holds destinations only: Studio (Library, Voices, Queue with its count), Recent books, then Engines, Integrations and Settings pinned at the bottom (Developer above them in developer mode); sentence-case headings, rounded selection, the brand at the top. The window toolbar sits at the top of the content column. Inside a book it is the book toolbar: back to Library, the title with "N of M chapters rendered", the stages as one segmented control (`tablist`: Book, Contents, Cast, Pronunciation, Publish) and a More menu holding Backups; at phone width the control becomes a stage menu. No breadcrumb, no in-page stage tab bar, no sidebar stage list, no runtime or "Predicted" pills (runtime moved to the Book page). Lexicon is renamed Pronunciation (`/book/:id/lexicon` and a stored `lexicon` choice map to `pronunciation`). The Queue item opens a popover (current job and its reported progress, Pause or Resume, Finished today, Show all); the queue drawer is gone; `/queue` is the Queue page, which the Activity page folded into, and `/activity` redirects to it. The connection state shows in words only when it is not fine. The route alone persists the last stage. |
 | 1.13.0 | 2026-12-23 | Section 4: the legacy `/project/:id/details` screen and its route are deleted (#501). The path now redirects to the Book stage (`/book/:id/book`); the library's Details button and Project Details menu item open the Book stage (`/book/:id/book`). |
 | 1.12.4 | 2026-12-19 | Enable the Stage view in the chapter editor view menu and ScriptView. |
@@ -91,6 +94,7 @@ The window toolbar (`TopBar`) MUST provide:
 - Inside `/book/:bookId/*`: the book toolbar (`BookToolbar`), described below.
 - A connection status derived from shell hydration state, with `role="status"`. When the connection is ready it is announced to screen readers only; otherwise it shows a dot with a word (Connecting, Reconnecting, Recovering, Refreshing, Not connected). A bare unlabelled dot is not allowed.
 - At phone width only (≤768px): the navigation button that opens the mobile drawer, and the brand (home) link, which the hidden rail holds on desktop.
+- Outside a book, a trailing slot for the page's own controls. A page fills it with `ToolbarActions` (a labelled `group`), which portals into the slot on a wide window and renders in place, as the page's first row, at 1024 px and below (`TOOLBAR_INLINE_QUERY`; the sidebar leaves too little toolbar room there) or when there is no shell. The book toolbar has no slot.
 
 There is no Queue button in the toolbar; the queue lives in the rail (§2.4).
 
@@ -145,19 +149,18 @@ Engines and the API/Integrations surfaces were RE-HOMED out of Settings into top
 
 Legacy Settings deep links MUST keep working by redirecting (current behavior, R5-T13): `/settings/engines` → `/engines` and `/settings/api` → `/integrations`. Redirect, never 404.
 
-### 2.7 Library cover-size control (target)
+### 2.7 Library page
 
-**Status: target** — approved and implemented in the North-Star mock (`frontend/src/demo/stages/siteMockup/panes/library.tsx`); to be wired into the real Library page (tracked in `design-docs/plans/reference/site_redesign_rollout/`).
+The Library (`/library`) is a cover-first grid, as Apple Books (M2, #536; the 1.5.0 cover-size slider is retired).
 
-The Library **grid** view offers a macOS Finder–style **cover-size slider** for choosing cover-art display size, placed inline in the "All Books" controls row beside the sort chips and the grid/list toggle. The contract (the step values and default below are the approved decision — do not change them without an owner decision):
-
-- **Inline, always visible — not a popover.** The control's purpose is quick, exploratory "what fits my screen" adjustment, so it favors direct manipulation (HIG). It is shown **only in grid view** (meaningless in list view) and **hidden below 768px** (covers use a fixed size on small screens).
-- **Snap-to-step** across a fixed cover-size ramp (the BookCover `size`, in px) — smooth ~1.12–1.33 ratios between steps, no doubling:
-  `48 · 64 · 80 · 96 · 128 · 160 · 208 · 256 · 320 · 384 · 432 · 512`.
-- The grid **column width and the cover scale together**. Square covers render at the step value; book-aspect covers at `size × 1.32`. The top step `512` displays square covers at 512px tall.
-- **Tick dots** mark every snap point along the track (one dot per step), positioned across the thumb's exact travel; the accent thumb rides above them. Small/large square glyphs flank the track and are clickable shortcuts to the min/max step.
-- **Default** opens at a small step (index 1 = `64`) so the page opens compact; users scale up from there.
-- **Accessibility:** the control is a native `<input type="range">` with `aria-label="Cover size"` (fully keyboard-operable). Track, dots, and thumb are token-driven (`--border`, `--text-muted`, `--accent`) and theme-correct in light and dark; decorative ticks are `aria-hidden`. Icon set per [design-system.md](design-system.md) §9.
+- **Title and toolbar.** The window toolbar's title is "Library" (the page keeps a visually hidden `h1`); there is no greeting line. The page's controls are one `ToolbarActions` group named "Library controls", in this order: a View group (Grid view, List view; `aria-pressed`), a native Sort `select` named "Sort books" (Recent, Date added, Series, Title, Title Z to A; default Recent), an In progress toggle (`aria-pressed`; keeps drafting and casting books and retitles the section "In progress"), a search field named "Search books" (matches title, author or series, ignoring case) and the primary New book button. There is no cover-size slider and no A to Z chip.
+- **Continue.** Up to two casting books, most recently updated first, each a row on a surface: a 64 px cover, title, author and series, "N of M chapters rendered" and a static progress bar (no ETA), and a visible Open label. The whole row is one button. Hidden when no book qualifies.
+- **Grid.** `repeat(auto-fill, minmax(150px, 1fr))` with a 28 px row and 22 px column gap, so a 390 px phone shows two columns. Each book is its cover with the title (two lines at most), the author ("No author" when blank) and a status capsule under it; no card body, no dates.
+- **Cover format (binding, owner).** The cover tile is 2:3 and keeps the studio cover format: a blurred bleed (the image at 120%, `object-fit: cover`, `blur(15px) saturate(2) brightness(1.1) contrast(1.5)`, opacity 0.22), a glass highlight, a radial vignette, then the whole image centred with `object-fit: contain`, a drop shadow, a 4 px radius and 12 px padding. Square and portrait covers both show in full. A book with no image gets a generated cover (`--cover-placeholder-from` to `--cover-placeholder-to`) with its title in `--cover-placeholder-text` (white in both themes).
+- **Status capsule** (`StatusCapsule`, also in the list view): No chapters (neutral, when the book has no chapters), Drafting (neutral), Casting (warning), Ready to publish (success, every chapter rendered). Nothing when the server sent no status.
+- **Actions.** The cover is a button named "Open TITLE"; clicking the text under it opens the book too. On hover or keyboard focus a round play button (disabled with "Nothing rendered yet" when no chapter is rendered; chapters load on first hover or focus) and a More menu (Open, Book details, Delete) appear over the cover. Book details opens `/book/:id/book`; Delete has an Undo.
+- **No results.** When search or the filter leaves nothing, the section says "No matching books" with the reason.
+- **Empty library.** "No books yet", a New book button and the Get started checklist. The create sheet is titled "New book".
 
 ---
 
@@ -300,7 +303,7 @@ The following legacy routes MUST keep working by redirecting into the book pipel
 
 `/chapter/:id` MUST resolve the owning project before redirecting to the Studio stage with `?chapter=<id>`.
 
-The legacy project details screen (`/project/:id/details`) is deleted. Nothing in the app links to it; a library "Details" action opens the Book stage at `/book/:id/book`, and the old path redirects there too, so old bookmarks land on the book. `frontend/src/pages/ProjectDetail/components/` still holds a few shared pieces (`ProjectCard`, `AssemblyPanel`, `AssemblyProgress`, `CoverImageModal`) used by the library and book stages; no page lives there.
+The legacy project details screen (`/project/:id/details`) is deleted. Nothing in the app links to it; a library "Details" action opens the Book stage at `/book/:id/book`, and the old path redirects there too, so old bookmarks land on the book. `frontend/src/pages/ProjectDetail/components/` still holds a few shared pieces (`AssemblyPanel`, `AssemblyProgress`, `CoverImageModal`) used by the book stages; the library's grid card is `pages/ProjectLibrary/components/LibraryBookCard`; no page lives there.
 
 ---
 

@@ -53,14 +53,19 @@ export const LibraryContinueSection: React.FC<LibraryContinueSectionProps> = ({ 
     if (candidates.length === 0) return null;
 
     return (
-        <div className="library-continue-section">
-            <div className="library-continue-section__heading">Continue</div>
+        <section className="library-continue-section" aria-labelledby="library-continue-heading">
+            <h2 id="library-continue-heading" className="library-section-heading">Continue</h2>
             <div className="library-continue-section__cards">
                 {candidates.map((project) => {
                     const chapterCount = project.chapter_count ?? 0;
                     const renderedCount = project.chapters_rendered_count ?? 0;
                     const pct = chapterCount > 0 ? Math.round((renderedCount / chapterCount) * 100) : 0;
                     const statusLabel = project.status ? STATUS_LABEL[project.status] : null;
+                    const seriesLabel = project.series
+                        ? `${project.series}${project.series_position != null ? ` #${project.series_position}` : ''}`
+                        : null;
+                    const subtitle = [project.author, seriesLabel].filter(Boolean).join(' · ');
+                    const progressLine = `${statusLabel ? `${statusLabel} · ` : ''}${renderedCount} of ${chapterCount} chapters rendered`;
 
                     return (
                         <button
@@ -69,39 +74,30 @@ export const LibraryContinueSection: React.FC<LibraryContinueSectionProps> = ({ 
                             className="library-continue-card"
                             onClick={() => onOpenProject(project.id)}
                         >
-                            <div className="library-continue-card__cover">
+                            <span className="library-continue-card__cover">
                                 {project.cover_image_path ? (
                                     <img src={project.cover_image_path} alt="" />
                                 ) : (
-                                    <Book size={22} opacity={0.4} />
+                                    <Book size={22} opacity={0.4} aria-hidden="true" />
                                 )}
-                            </div>
-                            <div className="library-continue-card__body">
-                                <h3 className="library-continue-card__title">{project.name}</h3>
-                                {project.author && (
-                                    <p className="library-continue-card__author">{project.author}</p>
-                                )}
-                                {project.series && (
-                                    <p className="library-continue-card__series">
-                                        {project.series}
-                                        {project.series_position != null ? ` · #${project.series_position}` : ''}
-                                    </p>
-                                )}
-                                <p className="library-continue-card__status-line">
-                                    {statusLabel ? `${statusLabel} · ` : ''}
-                                    {renderedCount} of {chapterCount} chapters rendered
-                                </p>
-                                <div className="library-continue-card__progress-track">
-                                    <div
+                            </span>
+                            <span className="library-continue-card__body">
+                                <span className="library-continue-card__title">{project.name}</span>
+                                {subtitle && <span className="library-continue-card__subtitle">{subtitle}</span>}
+                                <span className="library-continue-card__status-line">{progressLine}</span>
+                                <span className="library-continue-card__progress-track" aria-hidden="true">
+                                    <span
                                         className="library-continue-card__progress-fill"
                                         style={{ width: `${pct}%` }}
                                     />
-                                </div>
-                            </div>
+                                </span>
+                            </span>
+                            {/* The whole row is the button; this is its visible label. */}
+                            <span className="library-continue-card__open" aria-hidden="true">Open</span>
                         </button>
                     );
                 })}
             </div>
-        </div>
+        </section>
     );
 };
