@@ -125,6 +125,7 @@ const qs = (
     etaSeconds,
     customTitle: CHAPTER_TITLE,
     engine: 'mixed',
+    kind: 'mixed',
     message: opts.message ?? null,
   }),
 });
@@ -324,9 +325,9 @@ export const renderArcScene: DemoScene = {
 // ---------------------------------------------------------------------------
 
 const Q_JOBS = [
-  { jobId: 'demo-q-1', chapterId: 'demo-ch-q1', title: 'Chapter 2 — The Storm', engine: 'xtts' },
-  { jobId: 'demo-q-2', chapterId: 'demo-ch-q2', title: 'Chapter 3 — First Light', engine: 'voxtral' },
-  { jobId: 'demo-q-3', chapterId: 'demo-ch-q3', title: 'Chapter 4 — The Return', engine: 'mixed' },
+  { jobId: 'demo-q-1', chapterId: 'demo-ch-q1', title: 'Chapter 2 — The Storm', engine: 'xtts', kind: 'synthesis' },
+  { jobId: 'demo-q-2', chapterId: 'demo-ch-q2', title: 'Chapter 3 — First Light', engine: 'voxtral', kind: 'synthesis' },
+  { jobId: 'demo-q-3', chapterId: 'demo-ch-q3', title: 'Chapter 4 — The Return', engine: 'mixed', kind: 'mixed' },
 ];
 
 const queueFillFrames: DemoFrame[] = Q_JOBS.flatMap((j, i) => [
@@ -341,6 +342,7 @@ const queueFillFrames: DemoFrame[] = Q_JOBS.flatMap((j, i) => [
       etaSeconds: 60 + i * 15,
       customTitle: j.title,
       engine: j.engine,
+      kind: j.kind,
     }),
   },
   {
@@ -372,8 +374,8 @@ export const queueFillScene: DemoScene = {
 // ---------------------------------------------------------------------------
 
 const H_JOBS = [
-  { jobId: 'demo-h-1', chapterId: 'demo-ch-h1', title: 'Chapter 5 — Epilogue', engine: 'xtts' },
-  { jobId: 'demo-h-2', chapterId: 'demo-ch-h2', title: 'Chapter 6 — Afterword', engine: 'voxtral' },
+  { jobId: 'demo-h-1', chapterId: 'demo-ch-h1', title: 'Chapter 5 — Epilogue', engine: 'xtts', kind: 'synthesis' },
+  { jobId: 'demo-h-2', chapterId: 'demo-ch-h2', title: 'Chapter 6 — Afterword', engine: 'voxtral', kind: 'synthesis' },
 ];
 
 const historyFrames: DemoFrame[] = H_JOBS.flatMap((j, i) => [
@@ -388,6 +390,7 @@ const historyFrames: DemoFrame[] = H_JOBS.flatMap((j, i) => [
       etaSeconds: null,
       customTitle: j.title,
       engine: j.engine,
+      kind: j.kind,
     }),
   },
   {

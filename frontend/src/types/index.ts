@@ -3,6 +3,19 @@ import type { PerformanceData } from './performanceScript';
 export type Engine = string;
 export type VoiceEngine = string;
 export type JobClassification = 'job' | 'chapter' | 'segment';
+/**
+ * What a queue job does, apart from the engine that runs it (#337). Closed
+ * vocabulary mirrored from app/db/job_kind.py. Label, filter and lifecycle
+ * decisions switch on `kind`; `engine` is for display only.
+ */
+export type JobKind =
+  | 'synthesis'
+  | 'mixed'
+  | 'assembly'
+  | 'voice_build'
+  | 'voice_test'
+  | 'voice_ab_test'
+  | 'api_synthesis';
 
 /**
  * Per-segment lifecycle entry within an `active_segments_map` (W-PAR 006).
@@ -242,6 +255,7 @@ export interface ProcessingQueueItem {
   predicted_audio_length?: number;
   char_count?: number;
   engine?: Engine;
+  kind?: JobKind | null;
   segment_ids?: string[];
   grouped_progress?: number;
   chapter_audio_status?: Chapter['audio_status'];
@@ -403,6 +417,7 @@ export interface HfImportResult {
 export interface Job {
   id: string;
   engine: Engine;
+  kind?: JobKind | null;
   chapter_file: string;
   status: Status;
   created_at: number;

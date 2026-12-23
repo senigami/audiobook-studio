@@ -388,13 +388,21 @@ def build_queue_item_status_event(
     produced_segment_count: int | None = None,
     source: str | None = None,
     paused: bool | None = None,
+    kind: str | None = None,
     has_segment_support: bool | None = None,
     confidence: float | None = None,
     indeterminate: bool | None = None,
     loading_elapsed_seconds: float | None = None,
     active_segments_map: dict | None = None,
 ) -> dict:
-    """Build a queue.items status envelope."""
+    """Build a queue.items status envelope.
+
+    ``kind`` (#337) is what the job does; ``engine`` is the engine that runs it.
+    A frame always carries a kind: when the producer has none, the legacy kind
+    value in ``engine`` is read back through ``resolve_job_kind``.
+    """
+    from app.db.job_kind import resolve_job_kind  # noqa: PLC0415
+
     canonical_command = normalize_to_canonical_command(reason_code, status, has_segment_support)
     if not is_command_allowed_for_topic(canonical_command, "queue.items"):
         canonical_command = None
@@ -420,6 +428,7 @@ def build_queue_item_status_event(
         "completedAt": completed_at,
         "customTitle": custom_title,
         "engine": engine,
+        "kind": resolve_job_kind(kind=kind, engine=engine),
         "producedAudioLength": produced_audio_length,
         "producedChars": produced_chars,
         "producedSegmentCount": produced_segment_count,

@@ -16,13 +16,15 @@ import './GlobalQueue.css';
 
 type HistoryFilter = 'All' | 'Renders' | 'Samples' | 'API';
 
-const SAMPLE_HISTORY_ENGINES = new Set(['sample_build', 'sample_test', 'voice_test', 'voice_build']);
-const API_HISTORY_ENGINES = new Set(['api_synthesis']);
+// #337: History chips file rows by job kind; engine is display only, so a
+// gateway job keeps its real engine id and still lands under API.
+const SAMPLE_HISTORY_KINDS = new Set<string>(['voice_test', 'voice_build']);
+const API_HISTORY_KINDS = new Set<string>(['api_synthesis']);
 
 function classifyHistoryJob(job: ProcessingQueueItem): Exclude<HistoryFilter, 'All'> {
-    const engine = (job.engine || '').toLowerCase();
-    if (API_HISTORY_ENGINES.has(engine)) return 'API';
-    if (SAMPLE_HISTORY_ENGINES.has(engine)) return 'Samples';
+    const kind = job.kind ?? '';
+    if (API_HISTORY_KINDS.has(kind)) return 'API';
+    if (SAMPLE_HISTORY_KINDS.has(kind)) return 'Samples';
     return 'Renders';
 }
 

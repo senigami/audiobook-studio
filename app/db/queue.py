@@ -3,6 +3,7 @@ import time
 import uuid
 from typing import List, Dict, Any, Optional
 from .core import _db_lock, get_connection
+from .job_kind import resolve_job_kind
 from ..utils.render_trace import trace
 
 ACTIVE_QUEUE_STATUSES = ("queued", "waiting_for_resources", "preparing", "running", "finalizing")
@@ -174,6 +175,9 @@ def get_queue() -> List[Dict[str, Any]]:
                     item.pop("segment_ids", None)
                 else:
                     item["segment_ids"] = decoded_segment_ids
+                # #337: processing_queue has no kind column yet; read the
+                # legacy kind value out of engine (compatibility adapter).
+                item["kind"] = resolve_job_kind(engine=item.get("engine"))
                 queue_rows.append(item)
             _attach_cancel_stop_points(cursor, queue_rows)
             return queue_rows

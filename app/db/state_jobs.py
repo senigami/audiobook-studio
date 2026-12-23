@@ -6,6 +6,7 @@ from dataclasses import asdict
 from typing import Dict, Any, Optional
 
 from ..utils.render_trace import trace
+from .job_kind import resolve_job_kind
 from .models import Job
 from .state_job_guards import (
     should_drop_terminal_update,
@@ -64,6 +65,9 @@ def get_jobs() -> Dict[str, Job]:
         jobs = {}
         for jid, jdata in raw.items():
             filtered = {k: v for k, v in jdata.items() if k in job_fields}
+            # #337: a row written before ``kind`` existed reads its kind back
+            # through the one compatibility adapter (read-only; nothing stored).
+            filtered["kind"] = resolve_job_kind(kind=filtered.get("kind"), engine=filtered.get("engine"))
             jobs[jid] = Job(**filtered)
         return jobs
 
@@ -529,9 +533,9 @@ def delete_jobs(job_ids: list[str]) -> None:
             if jid in jobs:
                 del jobs[jid]
         _commit_state_no_lock(state)
-    from ..api.ws import clear_terminal_latch
-    for jid in job_ids:
-        clear_terminal_latch(jid)
+    # #336: the terminal latch is NOT cleared here. It outlives the row so a
+    # late terminal publish cannot recreate a deleted job; a re-entry
+    # (queued/preparing) is what lifts it.
 
 
 def clear_all_jobs() -> None:

@@ -1,11 +1,11 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.30.0
+spec_version: 1.31.0
 status: active
 updated: 2026-12-23
 created: 2026-06-10
-sources: app/db/models.py, app/db/state_jobs.py, app/db/state_job_guards.py, app/db/queue.py,
+sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/state_job_guards.py, app/db/queue.py,
          app/orchestration/scheduler/{orchestrator,orchestrator_helpers,policies,resources,recovery,cap_settings,cap_default,cap_limits}.py,
          app/orchestration/tasks/{synthesis,segment_synthesis}.py,
          tts_engines/tts_xtts/plugin/studio/standard_handler.py,
@@ -30,6 +30,7 @@ sources: app/db/models.py, app/db/state_jobs.py, app/db/state_job_guards.py, app
 
 ## Changelog
 
+| 1.31.0  | 2026-12-23 | **The first terminal status is final; queue rows carry a `kind` apart from `engine` (#336, #337).** (1) #336: one bounded per-job latch in `ProgressService` (`EmitGateMixin._terminal_latch`, FIFO cap `TERMINAL_LATCH_CAP` = 4096), fed by `publish()` and by the websocket path (`ws._terminal_latched` now delegates to it; the module-level set is gone). After a job's first terminal (`completed` counts as `done`) only a `queued`/`preparing` re-entry or a repeat of the same terminal passes; `failed` or `done` after `cancelled`, `cancelled` after `done`, and every running/progress frame are dropped. `delete_jobs` no longer clears it; `clear_all_jobs` (full reset) still does. `_publish` checks it before the service and the job row: a refused frame writes nothing, a latched job whose row is gone is never recreated by the first-seen `put_job`, and a `cancelling`/`cancelled`/`failed` that races a job which already reached a different terminal while its row still shows it active settles the row on that first terminal (a cancel landing after `ChapterSynthesisTask` published `completed` leaves the row `done`, not `running`). A cancel that lands after the stitch step's `update_job(done)` leaves the row `done`; before, the forced `cancelled` overwrote it (§3.4a, cancel racing completion). (2) #337: `Job.kind` (closed vocabulary in `app/db/job_kind.py`) says what the job does; `engine` is the engine. Every `queue.items` frame and `GET /processing_queue` row carries `kind`. A `synthesis` task on the mixed engine is `kind: "mixed"`, the same kind a route-created row resolves to. A gateway job's stub row and first frame carry the real engine id from the payload and `kind: "api_synthesis"`. The History chips, `formatQueueContext` and the finalizing hold switch on `kind`. `processing_queue` has no `kind` column: rows keep the legacy kind value in `engine` and `resolve_job_kind` reads it back (one removable adapter); the column migration is held for the owner. Tests: `tests/orchestration/test_terminal_status_final.py`, `tests/orchestration/test_queue_kind_field.py`, `frontend/tests/unit/utils/queueKindWire.test.ts` and kind cases in `queueLabels`, `hydration`, `GlobalQueue` tests (R1 revert-checked). |
 | 1.30.0  | 2026-12-23 | **A saved cap is clamped to the hard limit at admission; a cleared engine-cap map beats the env; caps that could never apply are refused (#286, #387 F1, F5).** (1) `cap_default.resolve_live_effective_cap` clamps a cap read from the settings store (a `tts_engine_caps` entry, or `tts_parallel_cap` for an engine without one) to the engine's hard limit (`engine_hard_max`, no reserve, running renders added back) when the cap is above 1; the chapter pool is clamped to `global_hard_max`. New admissions only: a lowered limit never evicts a running render. The hard limit is cached 30 s per engine like the automatic value. An env cap (`TTS_PARALLEL_CAP`, `TTS_ENGINE_CAPS`) applies as set; unmeasurable memory or a sampler failure leaves the saved cap as saved. (2) A stored `tts_engine_caps` map wins even when empty, so clearing every override no longer falls back to `TTS_ENGINE_CAPS`; the store always materializes the map, so the env var now applies only when the store cannot be read. (3) `POST /api/settings` refuses `tts_parallel_cap` above `MAX_GLOBAL_CONCURRENT_SYNTHESIS` and a `tts_engine_caps` value above that engine's manifest ceiling with 422 `cap_out_of_range` (`maximum` in the detail) before the memory check, instead of saving a value that is silently clamped. The chapter pool is clamped over the engines that inherit the global cap only. (4) `GET /api/engines/concurrency` adds top-level `global_running_cap` and per-engine `limited_by` (`memory`, `engine` or null); the PUT response carries `limited_by` too. Settings and the engine card say when a cap runs below the one asked for. |
 | 1.29.0  | 2026-12-23 | **A cancelled queue row says where it stopped (#503).** `get_queue` adds `cancelled_segments_done` and `cancelled_segments_total` to a `cancelled` row when it is the newest row of its chapter: the chapter's `chapter_segments` rows (only the job's `segment_ids` when it has them) and how many have `audio_status = 'done'`. The count reads segment metadata only (set by the fingerprint-guarded render write-back), never files on disk. An older cancelled row of a chapter that has run again, and a chapter with no segment rows, get neither field. The Queue history shows "Stopped at N of M segments" from them and no longer shows the last progress message for a cancel (it read like an error). Tests: `tests/db/test_queue_cancel_stop_point.py` (R1 revert-checked). |
 | 1.28.0  | 2026-12-23 | **A live bake names its files like every other chapter render (#462).** The bake route (`POST /api/generation/bake/{chapter_id}`) named its text `<chapter_id>_0.txt` and its WAV `<chapter_id>_0.wav`, skipping `app/utils/chapter_files.py`, while a recovered bake row (no `split_part`) derives `chapter.wav`. The bake now takes both names from that helper (`chapter.txt`, `chapter.wav`, joined with `secure_join_flat`), so a live and a recovered bake write the same path. A chapter that already finished an older bake keeps playing: its row stores its own `audio_file_path`. Test: `tests/api/test_api_generation.py::test_live_bake_writes_the_output_a_recovered_bake_would` (R1 revert-checked). |
@@ -288,11 +289,17 @@ that write `cancelled` when `cancel()` returns False.
 - If `submit()` removed it and the result is `completed`, it publishes `completed`; `cancelled` publishes `cancelled`
   (reason `cancelled_ok`); any other status publishes `failed`. A `cancelled` result is never mapped to `failed`.
 - The retry loop checks that the task is still in `_active` before every attempt, the first included; a cancel during the retry wait stops it.
-- Cancel racing completion: whichever wins the lock decides. If `cancel()` wins, the job reads `cancelled` even though a stitched
-  WAV may already be on disk. This is deliberate (the user asked to stop) and not reconciled further.
-- For a task whose terminal `cancel()` owns, after `cancelled` the orchestrator never emits `done` or `failed` for that job (the route fallbacks above and a re-entry are outside this; a late `running`/`completed` progress
-  frame is dropped by ProgressService's emit gate, which keeps the terminal payload). A trailing `cancelled`-status frame is
-  allowed (for example the active-segments clear in `ChapterSynthesisTask.run()`'s `finally`), as is a re-entry `queued`/`preparing`.
+- Cancel racing completion: the first terminal status wins (#336). A cancel that lands before the job reaches a terminal reads
+  `cancelled`, even though a stitched WAV may already be on disk (the user asked to stop). Once the stitch step's `update_job(done)`
+  or the chapter task's `completed` has been published, the job is `done` and the later `cancelling`/`cancelled` frames are dropped
+  (or settle a still-active row on `done`, below); before #336 a forced `cancelled` overwrote that `done`.
+- The first terminal status of a job is final (#336). `ProgressService` keeps one bounded per-job latch, fed by `publish()` and the
+  websocket path: after `done`/`failed`/`cancelled` (`completed` counts as `done`) it drops any different terminal, any
+  `cancelling`, and every running/progress frame for that job id. A repeat of the same terminal is allowed (for example the
+  active-segments clear in `ChapterSynthesisTask.run()`'s `finally`), as is a re-entry `queued`/`preparing`, which lifts the latch.
+  `_publish` consults it before the service and the job row, so a refused frame writes nothing. When a `cancelling`/`cancelled`/`failed`
+  arrives for a job that already reached a different terminal while its row still shows it active (a cancel landing after
+  `ChapterSynthesisTask` published `completed`, before the orchestrator's own `done`), the row settles on the first terminal.
 - Admission: a job row that existed after the `queued` publish and is gone while the task waits for admission was deleted by the user;
   the task is not dispatched. A row that was never seen stays fail-open. Clearing the queue (`DELETE /processing_queue` deletes
   `queued`/`waiting_for_resources` rows without calling `cancel()`) therefore also stops tasks still waiting for admission.
@@ -301,9 +308,9 @@ that write `cancelled` when `cancel()` returns False.
   "Deleted before admission" means after `submit()` began: a delete in the instant before the background `submit()` starts is
   recreated by the `queued` publish. Resubmitting the same `task_id` while an earlier `submit()` for it is still alive is unsupported
   (production ids are unique).
-- `Job.engine` stays an overloaded kind/engine string; the History "API" filter keys on `api_synthesis`. A task with no
-  pre-created job keeps `engine` = task type on its stub row and may emit a first `queue.items` frame with `engine: null`
-  (the UI labels that "Synthesis").
+- `Job.kind` says what a job does and `Job.engine` names the engine (#337, `app/db/job_kind.py`). A task with no pre-created job
+  (gateway) gets a stub row with `engine` from the payload `engine_id` (the task type only when the payload names none) and
+  `kind` from its task type; its first `queue.items` frame carries both. The History "API" filter keys on `kind: "api_synthesis"`.
 
 ### 3.5 Terminal reset (rerun)
 
@@ -334,9 +341,10 @@ status change.
 The `reason_code` in the broadcast dict is set to `"JOB_RESET_TO_ACTIVE"`.
 
 A terminal reset (or any `queued`/`preparing` re-entry) also unlatches the
-per-job terminal latch at the ws broadcast chokepoint, restoring normal frame
-flow; `delete_jobs` and `clear_all_jobs` clear latch entries for the removed
-job ids. See live-events.md §"Terminal ordering guarantee".
+per-job terminal latch in `ProgressService`, restoring normal frame flow.
+`delete_jobs` does NOT clear it (#336): the latch outlives the row so a late
+publish cannot recreate a deleted job. `clear_all_jobs` (full state reset)
+clears every entry. See live-events.md §"Terminal ordering guarantee".
 
 ### 3.6 WAV-first synthesis (binding — audit Slice 7)
 

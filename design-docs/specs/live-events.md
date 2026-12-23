@@ -1,14 +1,16 @@
 # Live Event Stream Contract
 
 ```
-spec_version: 1.9.14
+spec_version: 1.10.0
 status: active
-updated: 2026-12-22
+updated: 2026-12-23
 sources:
   - app/api/ws.py
   - app/api/contracts/events.py
   - app/db/state_jobs.py
   - app/orchestration/progress/service.py
+  - app/orchestration/progress/emit_gate.py
+  - app/db/job_kind.py
   - app/orchestration/progress/eta.py
   - app/orchestration/scheduler/orchestrator_helpers.py
   - app/orchestration/scheduler/orchestrator_publish.py
@@ -24,6 +26,7 @@ sources:
 
 | Version | Date       | Change                      |
 |---------|------------|-----------------------------|
+| 1.10.0  | 2026-12-23 | **`queue_item_status` gains `kind`; the first terminal status is final (#337, #336).** (1) Every `queue.items` / `queue_item_status` payload carries `kind` (what the job does: `synthesis`, `mixed`, `assembly`, `voice_build`, `voice_test`, `voice_ab_test`, `api_synthesis`); `engine` is the engine id and is display only. A gateway job's first frame carries its real engine id and `kind: "api_synthesis"` instead of `engine: null`. The frontend files History chips, labels and the finalizing hold by `kind`. Additive field; envelope `version` stays 1. (2) The terminal latch moves into `ProgressService` and is shared with the orchestrated publish path: after a job's first terminal only a re-entry or a repeat of the same terminal passes, so `done`/`failed` after `cancelled` (and `cancelled` after `done`) are dropped on every path; `delete_jobs` no longer clears it. See queue-jobs.md 1.31.0. |
 | 1.9.14  | 2026-12-22 | **`force` no longer lets a frame lift a terminal job out of its terminal state (#249 hardening).** `update_job` drops a forced update for a `done`/`failed`/`cancelled` job unless its status is terminal, a `queued`/`preparing` reset, or absent; the ProgressService emit gate refuses the same forced frames, and treats `completed` (the status `ChapterSynthesisTask` sends straight to the service) as terminal too. Forced status-less and terminal updates, and resets, are unchanged. See queue-jobs.md 1.27.0. |
 | 1.9.13  | 2026-12-22 | **Failed `active_segments_map` entries carry a closed `reason_code` and survive the terminal clear (s322 U6, guided failure recovery).** A `phase: "failed"` entry now includes `reason_code` set to one of `timeout`, `engine_unavailable`, `invalid_request`, `synthesis_failed` (the TTS Server codes, security.md 1.4.4; extracted from the job message by `failure_code_from_message`, anything else is omitted, never free text). The parent's terminal `active_segments_map` write keeps permanently failed entries instead of sending `{}`, so the chapter editor can name the failed lines and offer retry, engine settings or switch voice after the render ends. In-flight entries are still cleared. A failed segment-scoped retry (`api.generateSegments`, `_record_failed_segment_retry` in `orchestrator_helpers.py`) writes the same failed entries for its target segments that are not `done` in the DB (the handler stops at the first failed group, so groups before it rendered). The code is the last `(<code>, ref <id>)` in the message, which may be followed by a `[Engine: ...]` tag. Additive; the frontend contract types gain `'failed'`. |
 | 1.9.12  | 2026-12-09 | **First-snapshot completion seeding in `useJobs`:** historical `done` jobs present in the first `jobs_snapshot` are seeded into `initialHistory` without firing `onJobComplete`, while live completions (including those arriving before the first snapshot) and reconnect catch-up completions fire `onJobComplete` once per observed batch. |
@@ -188,7 +191,8 @@ interface QueueItemPayload {
   startedAt?: number | null;
   completedAt?: number | null;
   customTitle?: string | null;
-  engine?: string | null;
+  engine?: string | null;            // engine id, display only
+  kind?: 'synthesis'|'mixed'|'assembly'|'voice_build'|'voice_test'|'voice_ab_test'|'api_synthesis';  // 1.10.0, always sent
   producedAudioLength?: number | null;
   producedChars?: number | null;
   producedSegmentCount?: number | null;
@@ -384,26 +388,28 @@ is **documented intent**, not enforced by a sequencing gate in the code.
 
 ## Terminal ordering guarantee (per-job terminal latch)
 
-After a job's terminal frame (`done`/`failed`/`cancelled`) has been broadcast,
-the backend guarantees that **no further non-terminal frame for that job is
-broadcast on any topic** — unless the job legally re-enters via
-`queued`/`preparing` (requeue / terminal reset).
+After a job's first terminal frame (`done`/`failed`/`cancelled`; `completed`
+counts as `done`) has been broadcast, the backend guarantees that **that status
+is final**: no non-terminal frame and no *different* terminal frame for that job
+is broadcast on any topic, unless the job legally re-enters via
+`queued`/`preparing` (requeue / terminal reset) (#336).
 
-Enforced by a per-job latch in `app/api/ws.py` (RLock-guarded module state),
-consulted at the top of `broadcast_job_updated` before any event building and
-read-only in `broadcast_segment_progress`. It mirrors the
-`ProgressService._should_emit` rule (prev terminal + curr not in
-`{done, failed, cancelled, queued, preparing}` → don't emit):
+Enforced by one bounded per-job latch in `ProgressService`
+(`app/orchestration/progress/emit_gate.py`, guarded by the service's leaf lock,
+FIFO cap 4096). Both producers feed and consult it: `publish()` inside its
+atomic emit claim, and the websocket path (`ws._terminal_latched`, at the top of
+`broadcast_job_updated`; read-only in `broadcast_segment_progress`). The
+orchestrator's `_publish` consults it before the service and the job row.
 
 - The latch **sets** on the first terminal status seen for a job id (and when a
   stale snapshot shows the job already terminal).
-- Terminal frames themselves always pass (the final frame is delivered; repeat
-  terminal frames are still legal).
+- A repeat of the latched terminal passes (the row write that echoes a published
+  terminal, the active-segments clear); a different terminal is **dropped**.
 - `queued`/`preparing` **unlatch** and pass — requeue restores normal flow.
 - Anything else while latched is **dropped** and logged at debug.
-- The latch is cleared on `terminal_reset` broadcasts, on job removal
-  (`delete_jobs`), and on `clear_all_jobs` (test/state reset), so entries do
-  not leak across runs.
+- The latch is cleared on `terminal_reset` broadcasts and on `clear_all_jobs`
+  (full state reset). It is NOT cleared on job removal (`delete_jobs`), so a
+  late publish cannot recreate a deleted job; the cap bounds its memory.
 
 The frontend's H7 suppression rules (progress-presentation.md) remain as
 defense-in-depth; they are no longer load-bearing for this ordering.

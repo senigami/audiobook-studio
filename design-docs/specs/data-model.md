@@ -1,7 +1,7 @@
 # Data Model
 
 ```
-spec_version: 1.30.0
+spec_version: 1.31.0
 status: active
 updated: 2026-12-23
 sources:
@@ -33,6 +33,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.31.0  | 2026-12-23 | **`Job.kind` is the job kind; `engine` is the engine (#337).** The `kind` vocabulary is now `synthesis` \| `mixed` \| `assembly` \| `voice_build` \| `voice_test` \| `voice_ab_test` \| `api_synthesis` (`generic` dropped: nothing wrote it). The voice test, voice build, A/B test and assembly routes write `kind` explicitly; a gateway stub row writes the real engine id and `kind: "api_synthesis"`. A `state.json` job without a stored `kind` reads one back through `resolve_job_kind` (`app/db/job_kind.py`) on `get_jobs()`; nothing is rewritten on disk. `processing_queue` gains no column: `get_queue()` derives `kind` from the legacy kind value its rows keep in `engine` (`audiobook` is `assembly`). The `kind` column migration is designed in the #337 PR and held for the owner (ask-first). |
 | 1.30.0  | 2026-12-23 | **Cap settings notes for #286 and #387 (F1, F5).** `tts_parallel_cap` and `tts_engine_caps`: a stored value is clamped to the hard limit at admission (never rewritten); a value above `MAX_GLOBAL_CONCURRENT_SYNTHESIS` (global) or the engine's manifest ceiling (per engine) is refused with 422 `cap_out_of_range`; a stored `tts_engine_caps` map wins even when empty, so `TTS_ENGINE_CAPS` applies only when the store cannot be read (queue-jobs.md 1.30.0). |
 | 1.29.0  | 2026-12-23 | **Rollup lists each character's chapters (#502).** Each `get_character_rollup` row gains `chapters`: the 1-based positions, in Contents order (`sort_order`), of the chapters the character has lines in, ascending, or `[]`. Additive; read-only; no schema change. The Cast stage shows it as "Ch 1 to 9". |
 | 1.28.0  | 2026-12-23 | **Range-assignment offsets are code points; one snap parity fixture (#433).** `range_assignments[].start_offset`/`end_offset` on `PUT /api/chapters/{id}/script-view/assignments` count Unicode code points, the Python string indices `_apply_range_assignment` slices. The chapter editor now converts before posting: the book-view selection snaps in UTF-16 then converts (`snapOffsetForServer`), and the word brush converts the source word bounds, both through the shared `frontend/src/utils/codePoints.ts` (`toCodePointOffset`, moved there from the Revise tool). Before, an emoji or CJK extension character earlier in a line shifted the posted offset by one per character, so the backend snapped to the wrong word. With safe text shown and the line's safe text different from its source, the book view offers no range assignment for a selection that starts or ends in that line (the DOM offset indexes the safe text, which has no reliable map back); the word brush keeps mapping words as before. `tests/fixtures/snap_parity.json` (`fixture_version` 1) holds (text, offset, boundary, expected) cases read by both `tests/domain/test_snap_parity_fixture.py` and `frontend/tests/unit/pages/ChapterEditor/snapParity.test.ts`, including U+FEFF, U+0085, U+001C (the documented whitespace-class divergence, as `expected_js`) and astral characters. The snap twins' comments now claim word-level integrity only: a disagreement or a wrong-unit offset can drop a selected word as well as add one. Tests: `ScriptViewRangeOffsets.test.tsx` (revert-checked), the two parity tests. |
@@ -114,12 +115,12 @@ Each key is a job UUID. Values conform to:
 |-------|------|--------|
 | `id` | string | Job UUID |
 | `status` | string | `queued` \| `preparing` \| `running` \| `finalizing` \| `done` \| `failed` \| `cancelled` — note: `finalizing` is a transient phase only; both `put_job` and `update_job` coerce it to `running` before persisting, so it is never written to disk |
-| `kind` | string | `synthesis` \| `assembly` \| `voice_build` \| `voice_test` \| `mixed` \| `generic` |
+| `kind` | string | `synthesis` \| `mixed` \| `assembly` \| `voice_build` \| `voice_test` \| `voice_ab_test` \| `api_synthesis`. What the job does (#337). A job stored without one reads it back from a legacy kind value in `engine` (`resolve_job_kind`) |
 | `progress` | float | 0.0–1.0, rounded to 2 decimal places |
 | `eta_seconds` | number \| null | Estimated seconds remaining |
 | `chapter_id` | string \| null | Chapter UUID |
 | `project_id` | string \| null | Project UUID |
-| `engine` | string \| null | Engine ID |
+| `engine` | string \| null | Engine ID. Rows written by the voice and assembly routes still hold a legacy kind value here (`voice_test`, `voice_build`, `voice_ab_test`, `audiobook`); read `kind` for what the job does |
 | `created_at` | float | Unix epoch seconds |
 | `started_at` | float \| null | Unix epoch seconds |
 | `finished_at` | float \| null | Unix epoch seconds |
@@ -250,7 +251,7 @@ Records every job that has ever been submitted. This is the durable history; liv
 | `completed_at` | REAL | Unix epoch seconds |
 | `error` | TEXT | Error message if failed |
 | `custom_title` | TEXT | Display title override |
-| `engine` | TEXT | Engine ID used |
+| `engine` | TEXT | Engine ID used, or a legacy kind value (`voice_test`, `voice_build`, `voice_ab_test`, `audiobook`, `api_synthesis`). There is no `kind` column yet; `get_queue()` adds a derived `kind` to each row (#337) |
 
 ### characters
 

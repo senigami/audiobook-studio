@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
+from app.db.job_kind import kind_for_task_type
 from app.db.models import Job
 from app.utils.render_trace import trace
 
@@ -14,6 +15,67 @@ if TYPE_CHECKING:
     from app.orchestration.tasks.base import StudioTask, TaskContext
 
 logger = logging.getLogger(__name__)
+
+
+_REENTRY_STATUSES = frozenset({"queued", "preparing"})
+_TERMINAL_STATUSES = frozenset({"done", "failed", "cancelled"})
+# Statuses that try to end a job. When the job already reached a different
+# terminal while its row still shows it active, the row settles on that first
+# terminal instead of keeping the stale active status (#336).
+_ENDING_STATUSES = _TERMINAL_STATUSES | {"cancelling"}
+_SETTLE_FRAME = {
+    "done": ("Task completed successfully.", "synthesis_ok"),
+    "failed": ("Task failed.", "synthesis_error"),
+    "cancelled": ("Task cancelled.", "cancelled_ok"),
+}
+
+
+def _latched_terminal(progress_service: Any, job_id: str) -> str | None:
+    """The job's latched first terminal status (#336), or None."""
+    try:
+        latched = progress_service.terminal_status(job_id)
+    except Exception:
+        return None
+    return latched if isinstance(latched, str) else None
+
+
+def _latch_verdict(
+    progress_service: Any,
+    *,
+    job_id: str,
+    status: str,
+    row_status: str | None,
+    row_exists: bool,
+) -> tuple[str, str | None]:
+    """Decide what the ProgressService terminal latch (#336) does to a frame.
+
+    Returns ``("pass", None)``, ``("drop", None)`` or ``("settle", latched)``.
+    A latched job takes a re-entry (queued/preparing) or a repeat of its own
+    terminal; a repeat is still dropped once the row is gone, so a late publish
+    cannot recreate a deleted job. A different ending status for a row that
+    still shows the job active settles the row on the latched terminal.
+    """
+    if status in _REENTRY_STATUSES:
+        return "pass", None
+    latched = _latched_terminal(progress_service, job_id)
+    if latched is None:
+        return "pass", None
+    if not row_exists:
+        return "drop", None
+    try:
+        blocked = progress_service.blocks_after_terminal(job_id, status) is True
+    except Exception:
+        return "pass", None
+    if not blocked:
+        return "pass", None
+    if (
+        status in _ENDING_STATUSES
+        and row_status is not None
+        and row_status not in _TERMINAL_STATUSES
+        and latched in _SETTLE_FRAME
+    ):
+        return "settle", latched
+    return "drop", None
 
 
 class OrchestratorPublishMixin:
@@ -153,6 +215,36 @@ class OrchestratorPublishMixin:
             # Anti-Regression: If this is an update to an existing job, don't allow progress to regress
             # unless the status itself has regressed (e.g. requeued).
             existing_job = None if ephemeral else get_jobs().get(context.task_id)
+
+            # #336: the job's first terminal status is final. A frame the
+            # ProgressService latch refuses (a different terminal, or a
+            # running frame after a terminal) never reaches the service or
+            # the job row, and a late frame never recreates a deleted job
+            # through the first-seen put_job below. A cancel or failure that
+            # races a job which already finished settles a still-active row
+            # on that first terminal instead of leaving it active.
+            verdict, settle_status = _latch_verdict(
+                self.progress_service,
+                job_id=context.task_id,
+                status=state_status,
+                row_status=getattr(existing_job, "status", None),
+                row_exists=existing_job is not None or ephemeral,
+            )
+            if verdict == "drop":
+                logger.debug(
+                    "Task %s: dropped post-terminal %s frame.", context.task_id, state_status,
+                )
+                return
+            if verdict == "settle" and settle_status is not None:
+                logger.info(
+                    "Task %s: %s arrived after terminal %s; settling the row on %s.",
+                    context.task_id, state_status, settle_status, settle_status,
+                )
+                state_status = settle_status
+                message, reason_code = _SETTLE_FRAME[settle_status]
+                state_progress = 1.0 if settle_status == "done" else state_progress
+                eta_seconds = None
+                finished_at = time.time()
             if existing_job and state_status == existing_job.status and state_progress is not None:
                 if state_progress < (existing_job.progress or 0.0):
                     state_progress = existing_job.progress
@@ -202,6 +294,7 @@ class OrchestratorPublishMixin:
                 # cap=1, when the job/context payload carries no engine_id —
                 # e.g. voice-test/sample tasks — matching today's behavior).
                 engine_id=engine_id or None,
+                job_kind=kind_for_task_type(getattr(context, "task_type", None), engine_id),
             )
 
             if ephemeral:
@@ -238,9 +331,13 @@ class OrchestratorPublishMixin:
 
             # Initialize job state if this is the first event (usually 'queued')
             if not existing_job:
+                # #337: the row carries the real engine id from the payload and
+                # the task's kind; the task type stays the engine only when the
+                # payload names no engine.
                 job = Job(
                     id=context.task_id,
-                    engine=getattr(context, "task_type", "synthesis"),  # type: ignore[arg-type]
+                    engine=engine_id or getattr(context, "task_type", "synthesis"),  # type: ignore[arg-type]
+                    kind=kind_for_task_type(getattr(context, "task_type", None), engine_id),  # type: ignore[arg-type]
                     status=state_status,  # type: ignore[arg-type]
                     created_at=time.time(),
                     updated_at=updated_at,

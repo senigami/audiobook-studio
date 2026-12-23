@@ -63,8 +63,6 @@ _tts_log_line_sequences_lock = threading.Lock()
 
 _TERMINAL_STATUSES = {"done", "failed", "cancelled"}
 _LATCH_REENTRY_STATUSES = {"queued", "preparing"}
-_terminal_latched_jobs: set[str] = set()
-_terminal_latch_lock = threading.RLock()
 
 
 def _get_progress_service():
@@ -82,32 +80,35 @@ def _get_progress_service():
 
 
 def _terminal_latched(job_id: str, prev_status: str | None, new_status: str | None) -> bool:
-    """True → drop all frames for this update (job already terminal, incoming
-    status is not a legal re-entry). Mirrors the ProgressService._should_emit
-    rule: prev terminal + curr not in {done, failed, cancelled, queued,
-    preparing} → don't emit."""
-    with _terminal_latch_lock:
-        if new_status in _LATCH_REENTRY_STATUSES:
-            _terminal_latched_jobs.discard(job_id)
-            return False
-        if new_status in _TERMINAL_STATUSES:
-            _terminal_latched_jobs.add(job_id)
-            return False
-        if job_id in _terminal_latched_jobs:
-            return True
-        if prev_status in _TERMINAL_STATUSES:
-            _terminal_latched_jobs.add(job_id)
-            return True
-        return False
+    """True → drop all frames for this update.
+
+    #336: the latch lives in ProgressService (one per-job set shared with the
+    orchestrated publish path). After a job's first terminal status only a
+    re-entry (queued/preparing) or a repeat of that same terminal passes; a
+    different terminal (failed/done after cancelled) and every running or
+    progress frame are dropped. A state row that is already terminal latches
+    its status too, so a frame cannot lift it back to running.
+    """
+    svc = _get_progress_service()
+    if svc.observe_status(job_id, new_status):
+        return True
+    if (
+        new_status not in _LATCH_REENTRY_STATUSES
+        and new_status not in _TERMINAL_STATUSES
+        and prev_status in _TERMINAL_STATUSES
+    ):
+        svc.latch_terminal(job_id, prev_status)
+        return True
+    return False
 
 
 def clear_terminal_latch(job_id: str | None = None) -> None:
-    """Drop latch state for one job (removal/requeue) or all jobs (state reset)."""
-    with _terminal_latch_lock:
-        if job_id is None:
-            _terminal_latched_jobs.clear()
-        else:
-            _terminal_latched_jobs.discard(job_id)
+    """Drop latch state for one job (re-entry) or all jobs (full state reset).
+
+    Deleting a job does NOT call this (#336): the latch outlives the row so a
+    late publish cannot recreate it.
+    """
+    _get_progress_service().clear_terminal_latch(job_id)
 
 
 def _resolve_source(default: str) -> str:
@@ -472,6 +473,7 @@ def broadcast_job_updated(job_id: str, updates: dict, current_job: dict | None =
             completed_at=(merged.get("finished_at") or merged.get("completed_at")) if q_status in ("done", "failed", "cancelled") else None,
             custom_title=merged.get("custom_title"),
             engine=merged.get("engine"),
+            kind=merged.get("kind"),
             produced_audio_length=merged.get("produced_audio_length") or merged.get("audio_length_seconds"),
             produced_chars=merged.get("produced_chars"),
             produced_segment_count=merged.get("produced_segment_count"),
@@ -632,6 +634,7 @@ def broadcast_job_updated(job_id: str, updates: dict, current_job: dict | None =
                     completed_at=merged.get("finished_at") or merged.get("completed_at"),
                     custom_title=merged.get("custom_title"),
                     engine=merged.get("engine"),
+                    kind=merged.get("kind"),
                     produced_audio_length=merged.get("produced_audio_length") or merged.get("audio_length_seconds"),
                     produced_chars=merged.get("produced_chars"),
                     produced_segment_count=merged.get("produced_segment_count"),
@@ -648,10 +651,9 @@ def broadcast_segment_progress(job_id: str, chapter_id: str | None, segment_id: 
     # semantics here.  Do NOT route through enrich().
     # Task 005: the upcoming fail-loud confidence guard MUST be scoped to
     # chapter/queue job-progress frames only and MUST NOT fire on this broadcaster.
-    with _terminal_latch_lock:
-        if job_id in _terminal_latched_jobs:
-            logger.debug("Dropped post-terminal segment progress for job %s (segment %s)", job_id, segment_id)
-            return
+    if _get_progress_service().terminal_status(job_id) is not None:
+        logger.debug("Dropped post-terminal segment progress for job %s (segment %s)", job_id, segment_id)
+        return
     event = build_segment_progress_event(
         segment_id=segment_id,
         status="running",

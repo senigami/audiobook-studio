@@ -18,7 +18,8 @@ function hasChapterAudioReady(item: ProcessingQueueItem): boolean {
   return item.chapter_audio_status === 'done' || !!item.chapter_audio_file_path;
 }
 
-const FINALIZING_HOLD_ENGINES = ['mixed'];
+// #337: the finalizing hold is a property of the job kind, not an engine id.
+const FINALIZING_HOLD_KINDS = ['mixed'];
 
 function shouldHoldCompletedIndeterminateJob(
   item: ProcessingQueueItem,
@@ -27,8 +28,8 @@ function shouldHoldCompletedIndeterminateJob(
   effectiveStatus: string,
   nowSeconds: number
 ): boolean {
-  const engine = delta?.status === undefined ? item.engine : (item.engine); 
-  if (!FINALIZING_HOLD_ENGINES.includes(engine || '')) return false;
+  const kind = item.kind ?? delta?.kind;
+  if (!FINALIZING_HOLD_KINDS.includes(kind || '')) return false;
 
   // We check if it's segment scoped using canonical data (segment_ids, custom_title)
   // Overlay doesn't usually change these.
@@ -86,6 +87,7 @@ function buildOverlayQueueItem(jobId: string, delta: OverlayDelta): ProcessingQu
     log: delta.message ?? undefined,
     custom_title: delta.custom_title ?? undefined,
     engine: delta.engine as any,
+    kind: (delta.kind ?? undefined) as ProcessingQueueItem['kind'],
     segment_ids: delta.segment_ids ?? undefined,
     chapter_audio_status: undefined,
     chapter_audio_file_path: null,

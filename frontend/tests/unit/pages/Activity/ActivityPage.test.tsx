@@ -96,6 +96,7 @@ describe('ActivityPage', () => {
         chapter_title: 'Sample Session',
         project_name: null,
         engine: 'voice_test',
+        kind: 'voice_test',
         custom_title: 'Sample Session',
       },
     ];
@@ -142,6 +143,7 @@ describe('ActivityPage', () => {
         chapter_title: 'Sample Session',
         project_name: null,
         engine: 'voice_test',
+        kind: 'voice_test',
         custom_title: 'Sample Session',
       } as Job,
     };

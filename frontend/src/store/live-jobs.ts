@@ -6,6 +6,7 @@ export interface OverlayDelta {
   project_id?: string | null;
   chapter_id?: string | null;
   engine?: string | null;
+  kind?: string | null;
   custom_title?: string | null;
   chapter_file?: string | null;
   parent_job_id?: string | null;
@@ -205,6 +206,9 @@ export const createLiveJobsStore = (): LiveJobsStore => {
       nextDelta.engine = event.engine;
     } else if (event.engine === null) {
       nextDelta.engine = null;
+    }
+    if (typeof event.kind === 'string') {
+      nextDelta.kind = event.kind;
     }
     if (typeof event.custom_title === 'string') {
       nextDelta.custom_title = event.custom_title;
@@ -420,6 +424,7 @@ export const createLiveJobsStore = (): LiveJobsStore => {
       if (jobUpdated.project_id !== undefined) savedDelta.project_id = jobUpdated.project_id;
       if (jobUpdated.chapter_id !== undefined) savedDelta.chapter_id = jobUpdated.chapter_id;
       if (jobUpdated.engine !== undefined) savedDelta.engine = jobUpdated.engine;
+      if (typeof jobUpdated.kind === 'string') savedDelta.kind = jobUpdated.kind;
       if (jobUpdated.custom_title !== undefined) savedDelta.custom_title = jobUpdated.custom_title;
       if (jobUpdated.chapter_file !== undefined) savedDelta.chapter_file = jobUpdated.chapter_file;
       if (jobUpdated.segment_ids !== undefined) savedDelta.segment_ids = jobUpdated.segment_ids;

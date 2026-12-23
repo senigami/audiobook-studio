@@ -7,6 +7,7 @@ gating for the live websocket path.
 from __future__ import annotations
 
 import threading
+from collections import OrderedDict
 import time
 import sys
 from collections.abc import Callable, Mapping
@@ -142,6 +143,8 @@ class ProgressService(EmitGateMixin):
         # calling into app.db.state_jobs or any function that acquires _STATE_LOCK;
         # see D7 deadlock constraint in the task spec).
         self._lock = threading.RLock()
+        # #336 terminal latch: job_id -> first terminal status (EmitGateMixin).
+        self._terminal_latch: OrderedDict[str, object] = OrderedDict()
 
     def reconcile(
         self,
@@ -245,6 +248,7 @@ class ProgressService(EmitGateMixin):
         loading_elapsed_seconds: float | None = None,
         ephemeral: bool = False,
         engine_id: str | None = None,
+        job_kind: str | None = None,
     ) -> dict[str, object] | None:
         """Publish normalized progress updates for queue and chapter surfaces.
 
@@ -277,7 +281,10 @@ class ProgressService(EmitGateMixin):
             engine_id: Optional active engine identifier for this job (W-PAR
                 task 013 — feeds the per-pool key for `BracketedEtaTracker`
                 bracket wiring; also read by the existing §4A.10 segment
-                decay-handoff baseline lookup).
+                decay-handoff baseline lookup). Also the queue.items ``engine``
+                of a job whose row does not exist yet (#337).
+            job_kind: What the job does (#337, ``app.db.job_kind``). Used for
+                the queue.items ``kind`` when the job row carries none yet.
 
         Returns:
             dict[str, object] | None: The emitted payload, or ``None`` when the
@@ -401,12 +408,14 @@ class ProgressService(EmitGateMixin):
             queue_status = {"completed": "done", "cancelling": "cancelled"}.get(status, status)
             existing_title = None
             existing_engine = None
+            existing_kind = None
             try:
                 from app.db.state import get_jobs  # noqa: PLC0415
                 existing_job = get_jobs().get(job_id)
                 if existing_job is not None:
                     existing_title = getattr(existing_job, "custom_title", None)
                     existing_engine = getattr(existing_job, "engine", None)
+                    existing_kind = getattr(existing_job, "kind", None)
             except Exception:
                 pass
             queue_event = build_queue_item_status_event(
@@ -422,7 +431,10 @@ class ProgressService(EmitGateMixin):
                 started_at=started_at,
                 completed_at=self.wall_clock() if queue_status in ("done", "failed", "cancelled") else None,
                 custom_title=existing_title,
-                engine=existing_engine,
+                # #337: the first frame of a job whose row is not written yet
+                # (a gateway job) carries the real engine id and its kind.
+                engine=existing_engine or engine_id,
+                kind=existing_kind or job_kind,
                 source=payload.get("source"),
                 has_segment_support=resolved_has_segment_support,
                 confidence=payload.get("eta_confidence"),
@@ -577,12 +589,14 @@ class ProgressService(EmitGateMixin):
             existing_completed_at = None
             existing_custom_title = None
             existing_engine = None
+            existing_kind = None
             if existing_job:
                 voice_name = existing_job.speaker_profile or "default"
                 existing_started_at = existing_job.started_at
                 existing_completed_at = existing_job.finished_at
                 existing_custom_title = existing_job.custom_title
                 existing_engine = existing_job.engine
+                existing_kind = getattr(existing_job, "kind", None)
 
             resolved_custom_title = existing_custom_title or _voice_job_title(voice_name, action="Voice Test:", include_variant=False)
             resolved_engine = existing_engine or "voice_test"
@@ -601,6 +615,7 @@ class ProgressService(EmitGateMixin):
                 completed_at=existing_completed_at if status in ("done", "failed", "cancelled") else None,
                 custom_title=resolved_custom_title,
                 engine=resolved_engine,
+                kind=existing_kind or job_kind or "voice_test",
                 produced_audio_length=None,
                 produced_chars=None,
                 produced_segment_count=None,

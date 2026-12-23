@@ -6,12 +6,13 @@ export function formatQueueContext(job: ProcessingQueueItem, engines: import('@/
     const meta = engines.find(e => e.engine_id === job.engine);
     if (meta) return `${meta.display_name} Synthesis`;
 
-    switch (job.engine) {
+    // #337: the label follows the job kind; engine only names the engine.
+    switch (job.kind) {
       case 'voice_test':
         return 'Voice Preview';
       case 'voice_build':
         return 'Voice Build';
-      case 'audiobook':
+      case 'assembly':
         return 'Audiobook Assembly';
       case 'mixed':
         return 'Mixed Engine Synthesis';

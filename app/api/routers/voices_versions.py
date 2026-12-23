@@ -158,6 +158,7 @@ async def ab_test_speaker_versions(name: str, request: Request, background_tasks
         j = models.Job(
             id=jid,
             engine="voice_ab_test",
+            kind="voice_ab_test",
             chapter_file="",
             status="queued",
             created_at=time.time(),

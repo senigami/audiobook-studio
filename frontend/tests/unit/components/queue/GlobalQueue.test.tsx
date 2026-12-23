@@ -273,6 +273,7 @@ describe('GlobalQueue', () => {
             'voice-job-1': {
                 id: 'voice-job-1',
                 engine: 'voice_test',
+                kind: 'voice_test',
                 status: 'done',
                 custom_title: 'Building voice for Dark Fantasy: Default',
                 started_at: 1710000000,
@@ -293,6 +294,22 @@ describe('GlobalQueue', () => {
         // Singular: produced_segment_count is 1, so the label must read
         // "1 segment" not "1 segments" (pluralization fix).
         expect(screen.getByText('400 chars • 1 segment')).toBeTruthy();
+    })
+
+    // #337: the API chip files gateway jobs by kind, so a gateway job that
+    // carries its real engine id (xtts) still lands under API.
+    it('lists a gateway job under the API history chip by kind', async () => {
+        const row = { status: 'done', project_name: null, chapter_title: null, split_part: 0, completed_at: 1710000060 };
+        const queue = [
+            { ...row, id: 'api-job-1', custom_title: 'Gateway render', engine: 'xtts', kind: 'api_synthesis' },
+            { ...row, id: 'chap-job-1', custom_title: 'Chapter render', engine: 'xtts', kind: 'synthesis' },
+        ];
+
+        render(<GlobalQueue queue={queue as any[]} historyFilter="API" />);
+        fireEvent.click(await screen.findByText(/Completed \/ Failed History/i));
+
+        expect(await screen.findByText('Gateway render')).toBeTruthy();
+        expect(screen.queryByText('Chapter render')).toBeNull();
     })
 
     it('calls clear completed from ActionMenu', async () => {
