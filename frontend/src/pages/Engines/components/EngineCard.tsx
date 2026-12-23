@@ -15,6 +15,7 @@ import { mergeScenarioEngine } from '@/pages/Engines/components/engineScenarioMe
 import { EngineCalibrationChip, EngineCalibrationSection } from '@/pages/Engines/components/EngineCalibrationSection';
 import { EngineSettingsForm } from '@/pages/Engines/components/EngineSettingsForm';
 import { EngineTestSample } from '@/pages/Engines/components/EngineTestSample';
+import { verificationReason } from '@/utils/engineVerification';
 import '@/pages/Engines/components/EngineCard.css';
 
 const getErrorMessage = (err: any): string => {
@@ -51,6 +52,9 @@ export const EngineCard: React.FC<{
   const [testing, setTesting] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [verifyElapsedSec, setVerifyElapsedSec] = useState(0);
+  // The outcome of the last verification run from this card, shown on the card
+  // itself so a save that triggers one is never silent (#568).
+  const [verifyOutcome, setVerifyOutcome] = useState<{ ok: boolean; message: string } | null>(null);
   const [installing, setInstalling] = useState(false);
   const [testResult, setTestResult] = useState(engine.last_test);
   const [removing, setRemoving] = useState(false);
@@ -126,6 +130,10 @@ export const EngineCard: React.FC<{
     ? mergeScenarioEngine(engine, activeScenario.engine_detail)
     : engine;
 
+  // A result from this card is shown only while the engine data agrees with
+  // it: a later verification from elsewhere (the page notice) or a lost
+  // verification after a reload replaces it.
+  const shownOutcome = verifyOutcome && verifyOutcome.ok === Boolean(displayEngine.verified) ? verifyOutcome : null;
   const uiMetadata = displayEngine.settings_schema?.['x-ui'];
   // Single merged status/verification badge — status and verification used to
   // render as two separate pills that doubled up on the same signal for the
@@ -182,10 +190,16 @@ export const EngineCard: React.FC<{
       return;
     }
     setSaving(true);
+    let verificationCleared = false;
     try {
-      await api.updateEngineSettings(engine.engine_id, settings);
+      const res = await api.updateEngineSettings(engine.engine_id, settings);
+      verificationCleared = res?.verification_cleared === true;
       await onUpdate();
-      onShowNotification?.(`${engine.display_name} settings saved.`);
+      onShowNotification?.(
+        verificationCleared
+          ? `${engine.display_name} settings saved. Verifying with the new settings…`
+          : `${engine.display_name} settings saved.`,
+      );
     } catch (err) {
       console.error('Failed to save settings', err);
       const msg = getErrorMessage(err);
@@ -194,6 +208,36 @@ export const EngineCard: React.FC<{
     } finally {
       setSaving(false);
     }
+    // The server cleared verification because a setting it depends on
+    // changed: verify again now instead of leaving the engine unverified.
+    if (verificationCleared) await runVerification();
+  };
+
+  const runVerification = async () => {
+    setVerifying(true);
+    setVerifyOutcome(null);
+    let outcome: { ok: boolean; message: string };
+    try {
+      const res = await api.verifyEngine(engine.engine_id);
+      if (res?.ok) {
+        outcome = { ok: true, message: `${engine.display_name} is verified.` };
+        onShowNotification?.(`${engine.display_name} verified successfully.`);
+      } else {
+        const msg = res?.error || res?.message || 'Unknown error';
+        if (engine.dev?.enabled) addDevLog(`Error: Verification failed: ${msg}`);
+        outcome = { ok: false, message: `Verification failed: ${msg}` };
+        onShowNotification?.(`Verification failed: ${msg}`);
+      }
+    } catch (err) {
+      const msg = getErrorMessage(err);
+      if (engine.dev?.enabled) addDevLog(`Error: ${msg}`);
+      outcome = { ok: false, message: `Verification failed for ${engine.display_name}.` };
+      onShowNotification?.(`Verification failed for ${engine.display_name}.`);
+    }
+    // Refresh first, so the card never shows a result its engine data contradicts.
+    await onUpdate();
+    setVerifyOutcome(outcome);
+    setVerifying(false);
   };
 
   const handleResetSetting = async (settingKey: string) => {
@@ -420,9 +464,40 @@ export const EngineCard: React.FC<{
           </div>
         )}
 
+        {(verifying || shownOutcome || displayEngine.status === 'unverified') && (
+          <div
+            role="status"
+            data-testid="engine-verify-state"
+            className="engine-setup-notice"
+            style={shownOutcome?.ok && !verifying ? { borderColor: 'var(--border)', background: 'var(--surface-dim)', color: 'var(--text-secondary)' } : undefined}
+          >
+            {verifying
+              ? <Loader2 size={16} className="animate-spin" style={{ marginTop: '0.1rem', flexShrink: 0 }} />
+              : <ShieldCheck size={16} style={{ marginTop: '0.1rem', flexShrink: 0 }} />}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+              {verifying ? (
+                <strong className="engine-setup-notice__title">Verifying… {verifyElapsedSec}s</strong>
+              ) : shownOutcome ? (
+                <strong className="engine-setup-notice__title" style={{ color: shownOutcome.ok ? 'var(--text-primary)' : 'var(--error-text-strong)' }}>
+                  {shownOutcome.message}
+                </strong>
+              ) : (
+                <strong className="engine-setup-notice__title">Needs verification</strong>
+              )}
+              {!verifying && displayEngine.status === 'unverified' && (
+                <span>
+                  {verificationReason(displayEngine) || 'Verify this engine before it can be used.'}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
         <EngineSettingsForm
           engine={displayEngine}
-          saving={saving}
+          // Busy while verifying too: a second save during a verification
+          // could be marked verified by the run that tested the old settings.
+          saving={saving || verifying}
           onSave={handleSaveSettings}
           onReset={handleResetSetting}
         />
@@ -530,24 +605,7 @@ export const EngineCard: React.FC<{
                   addDevLog(activeScenario.dev_logs?.verify || `Simulated: Verification requested for ${displayEngine.display_name}.`);
                   return;
                 }
-                setVerifying(true);
-                try {
-                  const res = await api.verifyEngine(displayEngine.engine_id);
-                  if (res.ok) {
-                    onShowNotification?.(`${displayEngine.display_name} verified successfully.`);
-                    await onUpdate();
-                  } else {
-                    const msg = res.error || res.message || 'Unknown error';
-                    if (engine.dev?.enabled) addDevLog(`Error: Verification failed: ${msg}`);
-                    onShowNotification?.(`Verification failed: ${msg}`);
-                  }
-                } catch (err) {
-                  const msg = getErrorMessage(err);
-                  if (engine.dev?.enabled) addDevLog(`Error: ${msg}`);
-                  onShowNotification?.(`Verification failed for ${displayEngine.display_name}.`);
-                } finally {
-                  setVerifying(false);
-                }
+                await runVerification();
               }}
               style={{ opacity: (displayEngine.verified || verifying) ? 0.7 : 1 }}
             >

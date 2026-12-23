@@ -67,7 +67,8 @@ export const JsonSchemaForm: React.FC<{
             const propUi = prop?.['x-ui'] || {};
             if (key === 'enabled') return false;
             if (propUi.hidden === true) return false;
-            if (propUi.hide_when_unverified === true && !engineVerified) return false;
+            // A field's hide_when_unverified is ignored: a setting never
+            // disappears because saving it cleared verification (#568).
             if (propertyFilter && !propertyFilter.includes(key)) return false;
             return true;
           })

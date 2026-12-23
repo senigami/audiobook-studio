@@ -26,10 +26,12 @@ export const EngineSettingsForm: React.FC<{
 }> = ({ engine, saving, onSave, onReset }) => {
   const engineUi = getEngineUi(engine.settings_schema);
   const uiMetadata = engine.settings_schema?.['x-ui'];
+  // Never hidden for being unverified: saving a setting clears verification,
+  // and the form must stay so the user can see and change what they saved
+  // (#568). A plugin's hide_settings_when_unverified is ignored.
   const hideSettingsPanel = Boolean(
     uiMetadata?.hidden ||
-    (uiMetadata?.hide_settings_when_not_ready && engine.status !== 'ready' && engine.status !== 'unverified') ||
-    (uiMetadata?.hide_settings_when_unverified && !engine.verified)
+    (uiMetadata?.hide_settings_when_not_ready && engine.status !== 'ready' && engine.status !== 'unverified')
   );
   const settingsSchema = getSettingsSchemaWithoutComputedSpeed(engine.settings_schema);
 

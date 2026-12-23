@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { EngineCard } from '@/pages/Engines/components/EngineCard';
 import { formatEngineTestGeneratedAt } from '@/pages/Engines/components/engineFormatters';
@@ -144,11 +144,13 @@ describe('EngineCard developer scenarios', () => {
     expect(screen.queryByRole('heading', { name: 'Voxtral Cloud' })).not.toBeInTheDocument();
     expect(screen.getByText('Voxtral Cloud Voices')).toBeInTheDocument();
     expect(screen.getByText('Mistral API Key')).toBeInTheDocument();
-    expect(screen.queryByText('Output Format')).not.toBeInTheDocument();
+    // hide_when_unverified is ignored: a setting never disappears while the
+    // engine is unverified (#568).
+    expect(screen.getByText('Output Format')).toBeInTheDocument();
     expect(screen.getByText('Voice generation speed')).toBeInTheDocument();
   });
 
-  it('restores schema-hidden fields in a ready scenario', async () => {
+  it('shows schema fields in a ready scenario', async () => {
     vi.mocked(api.fetchEngineScenarios).mockResolvedValue({
       scenarios: [
         {
@@ -433,5 +435,131 @@ describe('EngineCard Website row', () => {
   it('shows no Website row without a website', () => {
     render(<EngineCard engine={voxtralEngine as any} onUpdate={vi.fn()} />);
     expect(screen.queryByText('Website')).not.toBeInTheDocument();
+  });
+});
+
+describe('EngineCard settings save and verification (#568)', () => {
+  const unverifiedAfterSave = {
+    ...voxtralEngine,
+    status: 'unverified',
+    verified: false,
+    verification_error: 'Settings changed. Please re-verify.',
+    dev: { enabled: false },
+  } as any;
+
+  const deferred = <T,>() => {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((r) => { resolve = r; });
+    return { promise, resolve };
+  };
+
+  beforeEach(() => {
+    vi.mocked(api.updateEngineSettings).mockReset();
+    vi.mocked(api.verifyEngine).mockReset();
+  });
+
+  it('verifies on its own after a save that cleared verification and shows progress then the result on the card', async () => {
+    vi.mocked(api.updateEngineSettings).mockResolvedValue({ ok: true, settings: {}, verification_cleared: true });
+    const verify = deferred<any>();
+    vi.mocked(api.verifyEngine).mockReturnValue(verify.promise);
+    const onUpdate = vi.fn();
+    const onShowNotification = vi.fn();
+
+    render(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={onUpdate} onShowNotification={onShowNotification} />);
+    fireEvent.change(screen.getByLabelText('Output Format'), { target: { value: 'mp3' } });
+    fireEvent.click(await screen.findByRole('button', { name: /save/i }));
+
+    await waitFor(() => expect(api.verifyEngine).toHaveBeenCalledWith('voxtral'));
+    expect(api.updateEngineSettings).toHaveBeenCalledWith('voxtral', expect.objectContaining({ output_format: 'mp3' }));
+    expect(screen.getByTestId('engine-verify-state')).toHaveTextContent('Verifying');
+    expect(onShowNotification).toHaveBeenCalledWith('Voxtral (Mistral AI) settings saved. Verifying with the new settings…');
+
+    verify.resolve({ ok: true });
+
+    await waitFor(() => expect(screen.getByTestId('engine-verify-state')).toHaveTextContent('Voxtral (Mistral AI) is verified.'));
+    expect(onShowNotification).toHaveBeenCalledWith('Voxtral (Mistral AI) verified successfully.');
+    // Refreshed after the save and again after the verification.
+    expect(onUpdate).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a failed automatic verification with its reason on the card', async () => {
+    vi.mocked(api.updateEngineSettings).mockResolvedValue({ ok: true, settings: {}, verification_cleared: true });
+    vi.mocked(api.verifyEngine).mockResolvedValue({ ok: false, error: 'Invalid API key' });
+
+    render(<EngineCard engine={unverifiedAfterSave} onUpdate={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Output Format'), { target: { value: 'mp3' } });
+    fireEvent.click(await screen.findByRole('button', { name: /save/i }));
+
+    await waitFor(() => expect(screen.getByTestId('engine-verify-state')).toHaveTextContent('Verification failed: Invalid API key'));
+  });
+
+  it('keeps Save busy while the automatic verification runs', async () => {
+    vi.mocked(api.updateEngineSettings).mockResolvedValue({ ok: true, settings: {}, verification_cleared: true });
+    const verify = deferred<any>();
+    vi.mocked(api.verifyEngine).mockReturnValue(verify.promise);
+
+    render(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Output Format'), { target: { value: 'mp3' } });
+    fireEvent.click(await screen.findByRole('button', { name: /save/i }));
+
+    await waitFor(() => expect(api.verifyEngine).toHaveBeenCalled());
+    expect(await screen.findByRole('button', { name: /saving/i })).toBeDisabled();
+
+    verify.resolve({ ok: true });
+    await waitFor(() => expect(screen.getByTestId('engine-verify-state')).toHaveTextContent('is verified.'));
+  });
+
+  it('drops a failed result once the engine is verified from elsewhere', async () => {
+    vi.mocked(api.updateEngineSettings).mockResolvedValue({ ok: true, settings: {}, verification_cleared: true });
+    vi.mocked(api.verifyEngine).mockResolvedValue({ ok: false, error: 'Invalid API key' });
+
+    const { rerender } = render(<EngineCard engine={unverifiedAfterSave} onUpdate={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Output Format'), { target: { value: 'mp3' } });
+    fireEvent.click(await screen.findByRole('button', { name: /save/i }));
+    await waitFor(() => expect(screen.getByTestId('engine-verify-state')).toHaveTextContent('Verification failed: Invalid API key'));
+
+    // The page notice's Verify now succeeded and the engine list refreshed.
+    rerender(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={vi.fn()} />);
+
+    expect(screen.queryByTestId('engine-verify-state')).toBeNull();
+  });
+
+  it('does not verify after a save that kept verification', async () => {
+    vi.mocked(api.updateEngineSettings).mockResolvedValue({ ok: true, settings: {}, verification_cleared: false });
+    const onShowNotification = vi.fn();
+
+    render(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={vi.fn()} onShowNotification={onShowNotification} />);
+    fireEvent.change(screen.getByLabelText('Output Format'), { target: { value: 'mp3' } });
+    fireEvent.click(await screen.findByRole('button', { name: /save/i }));
+
+    await waitFor(() => expect(onShowNotification).toHaveBeenCalledWith('Voxtral (Mistral AI) settings saved.'));
+    expect(api.verifyEngine).not.toHaveBeenCalled();
+  });
+
+  it('keeps every setting visible while the engine is unverified', () => {
+    const engine = {
+      ...unverifiedAfterSave,
+      settings_schema: {
+        ...unverifiedAfterSave.settings_schema,
+        'x-ui': { ...unverifiedAfterSave.settings_schema['x-ui'], hide_settings_when_unverified: true },
+      },
+    };
+    render(<EngineCard engine={engine} onUpdate={vi.fn()} />);
+
+    expect(screen.getByText('Mistral API Key')).toBeInTheDocument();
+    expect(screen.getByLabelText('Output Format')).toBeInTheDocument();
+  });
+
+  it('says on the card that the engine needs verification, and why', () => {
+    render(<EngineCard engine={unverifiedAfterSave} onUpdate={vi.fn()} />);
+
+    const state = screen.getByTestId('engine-verify-state');
+    expect(state).toHaveTextContent('Needs verification');
+    expect(state).toHaveTextContent('Settings changed. Please re-verify.');
+  });
+
+  it('shows no verification notice for a verified engine', () => {
+    render(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={vi.fn()} />);
+    expect(screen.queryByTestId('engine-verify-state')).toBeNull();
   });
 });

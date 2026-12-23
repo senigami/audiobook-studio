@@ -20,6 +20,27 @@ vi.mock('@/api', () => ({
 }));
 
 describe('EnginesPage', () => {
+  it('says which enabled engines need verification, under the same rule as the app banner (#568)', async () => {
+    const base = {
+      version: '1.0.0', local: false, cloud: true, network: true, languages: ['en'], capabilities: ['tts'],
+      resource: {}, author: '', homepage: '', can_enable: true, settings_schema: { properties: {} }, current_settings: {},
+    };
+    vi.mocked(api.fetchEngines).mockResolvedValue([
+      { ...base, engine_id: 'elevenlabs', display_name: 'ElevenLabs', status: 'unverified', verified: false, enabled: true,
+        verification_error: 'Settings changed. Please re-verify.' },
+      { ...base, engine_id: 'xtts', display_name: 'XTTS', status: 'ready', verified: true, enabled: true },
+      { ...base, engine_id: 'voxtral', display_name: 'Voxtral', status: 'unverified', verified: false, enabled: false },
+    ] as any);
+
+    render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={vi.fn()} />);
+
+    const notice = await screen.findByTestId('engine-verify-banner');
+    expect(notice).toHaveTextContent('ElevenLabs needs to be verified before it can be used.');
+    expect(notice).toHaveTextContent('Settings changed. Please re-verify.');
+    expect(notice).not.toHaveTextContent('Voxtral');
+    expect(screen.queryByRole('link', { name: /engines page/i })).toBeNull();
+  });
+
   it('shows the server reason when a refresh is refused during a render', async () => {
     vi.mocked(api.fetchEngines).mockResolvedValue([] as any);
     const busy = "Plugins can't be refreshed while a render is in progress. Try again when the queue is idle.";
