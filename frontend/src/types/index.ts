@@ -263,6 +263,9 @@ export interface ProcessingQueueItem {
   produced_chars?: number;
   produced_word_count?: number;
   produced_segment_count?: number;
+  /** Cancelled rows only (newest job of its chapter): rendered segments of the job's total, from segment metadata. */
+  cancelled_segments_done?: number;
+  cancelled_segments_total?: number;
   indeterminate?: boolean | null;
   loadingElapsedSeconds?: number | null;
 }

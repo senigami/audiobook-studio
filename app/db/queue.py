@@ -175,7 +175,46 @@ def get_queue() -> List[Dict[str, Any]]:
                 else:
                     item["segment_ids"] = decoded_segment_ids
                 queue_rows.append(item)
+            _attach_cancel_stop_points(cursor, queue_rows)
             return queue_rows
+
+
+def _attach_cancel_stop_points(cursor, queue_rows: List[Dict[str, Any]]) -> None:
+    """Say where a cancelled render stopped: how many of its segments are rendered.
+
+    Counts come from the segment rows' ``audio_status`` (set only by the guarded
+    render write-back), never from files on disk. A job scoped to some segments
+    counts only those. Only the newest job of a chapter gets the fields: once a
+    later job has run, the segment rows describe that job, not the cancelled one.
+    """
+    newest_by_chapter: Dict[str, Dict[str, Any]] = {}
+    for item in queue_rows:
+        chapter_id = item.get("chapter_id")
+        if not chapter_id:
+            continue
+        best = newest_by_chapter.get(chapter_id)
+        if best is None or (item.get("created_at") or 0) > (best.get("created_at") or 0):
+            newest_by_chapter[chapter_id] = item
+
+    for item in queue_rows:
+        chapter_id = item.get("chapter_id")
+        if item.get("status") != "cancelled" or not chapter_id:
+            continue
+        if newest_by_chapter.get(chapter_id) is not item:
+            continue
+        cursor.execute(
+            "SELECT id, audio_status FROM chapter_segments WHERE chapter_id = ?",
+            (chapter_id,),
+        )
+        statuses = {row["id"]: row["audio_status"] for row in cursor.fetchall()}
+        scope = item.get("segment_ids")
+        if scope:
+            statuses = {sid: statuses[sid] for sid in scope if sid in statuses}
+        total = len(statuses)
+        if total == 0:
+            continue
+        item["cancelled_segments_done"] = sum(1 for st in statuses.values() if st == "done")
+        item["cancelled_segments_total"] = total
 
 def clear_queue() -> bool:
     with _db_lock:

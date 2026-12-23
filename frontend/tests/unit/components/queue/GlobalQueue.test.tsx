@@ -166,6 +166,37 @@ describe('GlobalQueue', () => {
         expect(screen.getByText(/→/)).toBeTruthy()
     })
 
+    it('a cancelled history row shows a grey Cancelled capsule and where it stopped, never a red reason', async () => {
+        const queue = [{
+            id: 'job-c', status: 'cancelled', chapter_title: 'Chapter 2: Harbour', project_name: 'Project A',
+            split_part: 0, progress: 0.3, completed_at: 1710000060,
+            log: 'Rendering segment 12 of 40',
+            cancelled_segments_done: 12, cancelled_segments_total: 40,
+        }];
+        render(<GlobalQueue queue={queue as any[]} />)
+        fireEvent.click(await screen.findByText(/Completed \/ Failed History/i))
+
+        const capsule = await screen.findByTestId('queue-history-status')
+        expect(capsule.textContent).toBe('Cancelled')
+        expect(capsule.dataset.tone).toBe('neutral')
+        expect(capsule.style.background).toBe('var(--surface-alt)')
+        expect(screen.getByTestId('queue-history-stopped').textContent).toBe('Stopped at 12 of 40 segments')
+        expect(screen.queryByText(/Reason:/i)).toBeNull()
+        expect(screen.queryByText(/Rendering segment 12 of 40/)).toBeNull()
+    })
+
+    it('a cancelled row without segment metadata shows no stop line rather than the last progress message', async () => {
+        const queue = [{
+            id: 'job-c2', status: 'cancelled', chapter_title: 'Chapter 4', project_name: 'Project A',
+            split_part: 0, completed_at: 1710000060, log: 'Rendering segment 3 of 9',
+        }];
+        render(<GlobalQueue queue={queue as any[]} />)
+        fireEvent.click(await screen.findByText(/Completed \/ Failed History/i))
+        expect((await screen.findByTestId('queue-history-status')).textContent).toBe('Cancelled')
+        expect(screen.queryByTestId('queue-history-stopped')).toBeNull()
+        expect(screen.queryByText(/Rendering segment 3 of 9/)).toBeNull()
+    })
+
     it('shows a timestamp for failed history jobs without a start time', async () => {
         const failedAt = 1710000060;
         const queue = [
@@ -188,7 +219,8 @@ describe('GlobalQueue', () => {
         fireEvent.click(await screen.findByText(/Completed \/ Failed History/i))
 
         expect(await screen.findByText('Failed Chapter')).toBeTruthy()
-        expect(screen.getByText('failed')).toBeTruthy()
+        expect(screen.getByTestId('queue-history-status').textContent).toBe('Failed')
+        expect(screen.getByTestId('queue-history-status').dataset.tone).toBe('error')
         expect(screen.getByText(/Reason:/i)).toBeTruthy()
         expect(screen.getByText(/Mixed synthesis returned failed/i)).toBeTruthy()
         // GlobalQueue falls back to completed_at (no started_at) and formats it via the

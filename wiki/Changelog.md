@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-23
+
+- **Add chapters from Word and Markdown files:** the Add chapters sheet and the import bar take .docx, .txt and .md files. Word files are read as plain paragraphs; Markdown marks such as # and ** are left out so they are not read aloud. Any other file type is skipped with "Use .docx, .txt or .md".
+- **Cancelled renders say where they stopped:** in the Queue history, a cancelled chapter shows a grey Cancelled label and a line such as "Stopped at 12 of 40 segments", instead of the last progress message in red. Done and Failed are labelled the same way, in green and red.
+- **See what the outside API answers:** Integrations has a "Try it" row under Allow outside apps. It shows "Off · 403" while the switch is off and "On · key needed" when it is on, by asking the server without your key.
+
 ## [Fixed] - 2026-12-23
 
 ### Chapter editor

@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plug, KeyRound, Copy, Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { Plug, KeyRound, Copy, Eye, EyeOff, RefreshCw, Activity } from 'lucide-react';
 import { api } from '@/api';
 import { SettingCard, ToggleButton } from '@/pages/Settings/components/SettingsComponents';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
+import { StatusCapsule } from '@/components/ui/StatusCapsule';
+import { describeProbe, type ProbeResult } from '@/pages/Integrations/components/externalApiProbe';
 
 interface ExternalApiCardProps {
   onShowNotification?: (message: string) => void;
@@ -21,6 +23,8 @@ const buttonStyle: React.CSSProperties = {
   cursor: 'pointer',
 };
 
+const groupHeadingStyle: React.CSSProperties = { margin: 0, fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' };
+
 /** Switch for the external /api/v1/tts API, with its access key (masked until revealed). */
 export const ExternalApiCard: React.FC<ExternalApiCardProps> = ({ onShowNotification }) => {
   const [loaded, setLoaded] = useState(false);
@@ -29,7 +33,19 @@ export const ExternalApiCard: React.FC<ExternalApiCardProps> = ({ onShowNotifica
   const [key, setKey] = useState<string | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [confirmingRegenerate, setConfirmingRegenerate] = useState(false);
+  const [probe, setProbe] = useState<ProbeResult>('checking');
   const notify = onShowNotification ?? (() => undefined);
+
+  // The Try it row reports what the server answers right now, so it can never
+  // disagree with the switch. The probe carries no key.
+  const runProbe = useCallback(async () => {
+    setProbe('checking');
+    try {
+      setProbe(await api.probeTtsApi());
+    } catch {
+      setProbe('no-answer');
+    }
+  }, []);
 
   const loadKey = useCallback(async () => {
     try {
@@ -49,8 +65,9 @@ export const ExternalApiCard: React.FC<ExternalApiCardProps> = ({ onShowNotifica
         if (status.enabled) void loadKey();
       })
       .catch(() => { if (live) setLoaded(true); });
+    void runProbe();
     return () => { live = false; };
-  }, [loadKey]);
+  }, [loadKey, runProbe]);
 
   const toggle = async () => {
     const next = !enabled;
@@ -64,6 +81,7 @@ export const ExternalApiCard: React.FC<ExternalApiCardProps> = ({ onShowNotifica
       notify(next ? "Couldn't turn on the API. It is still off." : "Couldn't turn off the API. It is still on.");
     } finally {
       setSaving(false);
+      void runProbe();
     }
   };
 
@@ -88,11 +106,12 @@ export const ExternalApiCard: React.FC<ExternalApiCardProps> = ({ onShowNotifica
     }
   };
 
+  const probeView = describeProbe(probe);
   const masked = '\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022';
 
   return (
     <section aria-labelledby="external-api-title" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-      <h2 id="external-api-title" style={{ margin: 0, fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+      <h2 id="external-api-title" style={groupHeadingStyle}>
         External API
       </h2>
       <SettingCard
@@ -139,6 +158,24 @@ export const ExternalApiCard: React.FC<ExternalApiCardProps> = ({ onShowNotifica
           Regenerating makes a new key and revokes the old one. Apps using the old key stop working.
         </p>
       )}
+      <h3 id="external-api-try-it" style={groupHeadingStyle}>Try it</h3>
+      <div role="group" aria-labelledby="external-api-try-it" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+        <SettingCard
+          icon={Activity}
+          title="Server answers"
+          description="GET /api/v1/tts/engines"
+          action={
+            <div aria-live="polite">
+              <StatusCapsule tone={probeView.tone} testId="api-try-it-status">{probeView.label}</StatusCapsule>
+            </div>
+          }
+        />
+        {enabled && (
+          <pre data-testid="api-try-it-curl" style={{ margin: 0, padding: '0.75rem 1rem', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--surface-alt)', color: 'var(--text-primary)', fontFamily: 'var(--font-mono, monospace)', fontSize: '0.8rem', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+            {`curl -H "Authorization: Bearer <key>" \\\n  ${window.location.origin}/api/v1/tts/engines`}
+          </pre>
+        )}
+      </div>
       <ConfirmModal
         isOpen={confirmingRegenerate}
         title="Regenerate key"

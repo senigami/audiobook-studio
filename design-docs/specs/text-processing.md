@@ -1,6 +1,6 @@
 # SP6 — Text Processing Spec
 
-**spec_version:** 1.3.0  
+**spec_version:** 1.4.0  
 **status:** active  
 **owner:** Studio 2.0
 
@@ -10,6 +10,7 @@
 
 | Version | Date       | Author      | Notes                         |
 |---------|------------|-------------|-------------------------------|
+| 1.4.0   | 2026-12-23 | Studio team | Stage 0 added: manuscript import (#503). A chapter file upload is read by `app/utils/text/manuscript_import.py`: `.txt` decoded as UTF-8 (unchanged), `.md` reduced to plain text (heading, emphasis, link, image, quote, bullet, rule, inline-HTML and fence marks dropped; words and paragraph breaks kept), `.docx` read with the standard library (`zipfile` plus `xml.etree`; one paragraph per block, blank line between). Any other type is refused with a plain message. Tests: `tests/api/test_api_chapter_manuscript_import.py` (R1 revert-checked). |
 | 1.3.0   | 2026-12-23 | Studio team | `;` pause markers survive to the engine and pause again (#486). (1) The `terminal` step set aside a trailing run of `;` as soft punctuation and turned its last one into `.`, so `Chapter 1: The King of Nothing.;;` reached XTTS as `...Nothing;.`. It now sets the run aside, gives the text before it its full stop, and puts the markers back (`Title;;` becomes `Title.;;`). A trailing `,` or `:` is still promoted to `.`. (2) XTTS turns every `;` into a 400 ms pause (`_pause_plan`): a leading or trailing run pauses before or after the speech, a sentence of bare markers (the splitter breaks `Title.;;` into `Title.` and `;;`) is silence instead of being dropped, and markers inside a sentence split it only when every spoken part has at least three words, as before. Tests: `tests/utils/test_sanitize_categories.py::test_sanitize_keeps_trailing_pause_markers`, `tts_engines/tts_xtts/tests/test_pause_markers.py` (R1 revert-checked). |
 | 1.2.0   | 2026-12-22 | Studio team | Render dispatch: one shared "has speakable text" rule (`has_speakable_text`: at least one Unicode letter or digit) decides, per render group, between "send to the engine" and "write silence". A group of only punctuation ("…", a bullet) is never sent to an engine; `render_silent_group` writes a 650 ms silent WAV (`SILENT_PAUSE_MS`, the XTTS paragraph pause) as the group's normal `segments/<leader id>.wav`, in the sample format of an already rendered segment (24 kHz mono 16-bit when none exists yet), and marks its rows done, so artifact validation (`group_needs_render`) reuses it on resume and a text edit invalidates it like any engine output. The stitch (`audio_ops.stitch_segments`, stream copy) first rewrites each silent pause to the format of the first spoken segment, keeping its length (`conform_silent_segments`), so a pause written before any engine output existed cannot change the chapter's speed or length. The XTTS engine also writes the 650 ms pause for a script entry with nothing to say, which covers its whole-script job handlers (bake, standard, segments). Engine-agnostic: no engine-id branch (#485) |
 | 1.1.2   | 2026-10-04 | Studio team | Stage 5: with a caller-owned `conn`, removed-segment audio is no longer deleted inside `sync_chapter_segments`; it returns `pending_cleanup` and the caller deletes after its commit succeeds (#248). `conn=None` path unchanged. I-10 reworded to match |
@@ -60,6 +61,23 @@ TTS engine
 Stages 1–4 run during chapter analysis / asset generation.
 Stage 5 persists segments to SQLite.
 Stage 6 runs at render time.
+
+---
+
+## Stage 0: Manuscript import
+
+**Module:** `app/utils/text/manuscript_import.py`, `manuscript_text_from_upload(filename, data)`
+
+Runs only when a chapter is created from an uploaded file (`POST /api/projects/{id}/chapters` with `file`) and for the word-count preview (`POST /api/chapters/import-preview`). Its output is the chapter's stored `text_content`; the stages below then run on it as on any typed text.
+
+| Type | Reading |
+|------|---------|
+| `.txt` | UTF-8, undecodable bytes replaced. Text kept as is (a `#` stays a `#`). |
+| `.md` | Decoded as `.txt`, then `markdown_to_plain_text`: drops heading marks, `**`/`__`/`*`/`_` emphasis around words, link and image targets (their text is kept), block-quote and bullet marks, horizontal rules, setext underlines, inline HTML tags and code-fence lines (code inside a fence is kept). Underscores inside words and a lone `*` are kept. |
+| `.docx` | `word/document.xml` from the zip, read with `xml.etree`. Each `w:p` in the body is one paragraph (its `w:t` runs joined, `w:tab` as a tab, `w:br`/`w:cr` as a newline); empty paragraphs are skipped; paragraphs are joined by a blank line. No package beyond the standard library. |
+
+- The type comes from the file name's extension, case-insensitive. Anything else raises `UnsupportedManuscriptError` ("Studio can't import NAME. Use .docx, .txt or .md."); the route answers 400 and stores nothing.
+- A `.docx` that is not a zip, has no `word/document.xml`, whose body is over `MAX_DOCX_DOCUMENT_BYTES` (64 MB unzipped), declares a DTD or entity, or does not parse raises `UnreadableManuscriptError`; the route answers 400 and stores nothing.
 
 ---
 

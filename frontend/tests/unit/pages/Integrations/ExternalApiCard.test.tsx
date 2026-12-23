@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ExternalApiCard } from '@/pages/Integrations/components/ExternalApiCard';
+import { describeProbe } from '@/pages/Integrations/components/externalApiProbe';
 import { api } from '@/api';
 
 vi.mock('@/api', () => ({
@@ -10,6 +11,7 @@ vi.mock('@/api', () => ({
     setTtsApiEnabled: vi.fn(),
     fetchTtsApiKey: vi.fn(),
     regenerateTtsApiKey: vi.fn(),
+    probeTtsApi: vi.fn(),
   },
 }));
 
@@ -19,6 +21,7 @@ describe('ExternalApiCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     m.fetchTtsApiKey.mockResolvedValue('secret-key-123');
+    m.probeTtsApi.mockResolvedValue(403);
   });
 
   it('is off by default and shows no key', async () => {
@@ -93,5 +96,72 @@ describe('ExternalApiCard', () => {
     await userEvent.click(await screen.findByRole('button', { name: /copy key/i }));
     await waitFor(() => expect(notify).toHaveBeenCalledWith("Couldn't copy the key."));
     expect(writeText).not.toHaveBeenCalled();
+  });
+
+  describe('Try it row', () => {
+    it('reads Off · 403 in a grey capsule while the switch is off, with no curl line', async () => {
+      m.fetchTtsApiStatus.mockResolvedValue({ enabled: false, has_key: false });
+      render(<ExternalApiCard />);
+      const capsule = await screen.findByTestId('api-try-it-status');
+      await waitFor(() => expect(capsule.textContent).toBe('Off \u00b7 403'));
+      expect(capsule.dataset.tone).toBe('neutral');
+      expect(screen.getByText('Server answers')).toBeInTheDocument();
+      expect(screen.getByText('GET /api/v1/tts/engines')).toBeInTheDocument();
+      expect(screen.queryByTestId('api-try-it-curl')).toBeNull();
+      expect(m.probeTtsApi).toHaveBeenCalledWith();
+    });
+
+    it('shows the live answer when on, and the curl line never holds the key', async () => {
+      m.fetchTtsApiStatus.mockResolvedValue({ enabled: true, has_key: true });
+      m.probeTtsApi.mockResolvedValue(401);
+      render(<ExternalApiCard />);
+      const capsule = await screen.findByTestId('api-try-it-status');
+      await waitFor(() => expect(capsule.textContent).toBe('On \u00b7 key needed'));
+      expect(capsule.dataset.tone).toBe('success');
+      await userEvent.click(await screen.findByRole('button', { name: /show/i }));
+      const curl = screen.getByTestId('api-try-it-curl').textContent ?? '';
+      expect(curl).toContain('Authorization: Bearer <key>');
+      expect(curl).not.toContain('secret-key-123');
+    });
+
+    it('asks the server again after the switch flips', async () => {
+      m.fetchTtsApiStatus.mockResolvedValue({ enabled: false, has_key: false });
+      m.setTtsApiEnabled.mockResolvedValue(undefined);
+      render(<ExternalApiCard />);
+      const capsule = await screen.findByTestId('api-try-it-status');
+      await waitFor(() => expect(capsule.textContent).toBe('Off \u00b7 403'));
+      m.probeTtsApi.mockResolvedValue(401);
+      const sw = screen.getByRole('switch');
+      await waitFor(() => expect(sw).not.toBeDisabled());
+      await userEvent.click(sw);
+      await waitFor(() => expect(screen.getByTestId('api-try-it-status').textContent).toBe('On \u00b7 key needed'));
+    });
+
+    it('says No answer when the server cannot be reached', async () => {
+      m.fetchTtsApiStatus.mockResolvedValue({ enabled: false, has_key: false });
+      m.probeTtsApi.mockRejectedValue(new TypeError('Failed to fetch'));
+      render(<ExternalApiCard />);
+      await waitFor(() => expect(screen.getByTestId('api-try-it-status').textContent).toBe('No answer'));
+      expect(screen.getByTestId('api-try-it-status').dataset.tone).toBe('error');
+    });
+
+    it('flags a keyless success as an error, since there is no open mode', () => {
+      expect(describeProbe(200)).toEqual({ label: 'Open \u00b7 200', tone: 'error' });
+    });
+
+    it('the probe request carries no Authorization header and no cookies', async () => {
+      const { api: realApi } = await vi.importActual<typeof import('@/api')>('@/api');
+      const fetchMock = vi.fn(async () => new Response('{}', { status: 403 }));
+      vi.stubGlobal('fetch', fetchMock);
+      try {
+        expect(await realApi.probeTtsApi()).toBe(403);
+        const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+        expect(url).toBe('/api/v1/tts/engines');
+        expect(init.credentials).toBe('omit');
+        expect(init.headers).toBeUndefined();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
   });
 });

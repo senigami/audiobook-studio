@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { AddChapterModal } from '@/pages/Book/components/AddChapterModal';
 
 describe('AddChapterModal', () => {
@@ -82,7 +82,7 @@ describe('AddChapterModal drop zone', () => {
     dropFiles([good, bad]);
 
     expect(screen.getByText('Not supported')).toBeInTheDocument();
-    expect(screen.getByText('Use .txt')).toBeInTheDocument();
+    expect(screen.getByText('Use .docx, .txt or .md')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Add 1 chapter' }));
     expect(onImportFiles).toHaveBeenCalledWith([good]);
   });
@@ -137,5 +137,56 @@ describe('AddChapterModal drop zone', () => {
     expect(await screen.findByRole('button', { name: 'Add 1 chapter' })).toBeEnabled();
     expect(screen.queryByText('a.txt')).not.toBeInTheDocument();
     expect(screen.getByText('b.txt')).toBeInTheDocument();
+  });
+
+  describe('.docx and .md files', () => {
+    afterEach(() => { vi.unstubAllGlobals(); });
+
+    it('shows the drop zone types and accepts them in the browse picker', () => {
+      const { container } = render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} onImportFiles={vi.fn()} submitting={false} />);
+      expect(screen.getByRole('heading', { name: 'Add chapters' })).toBeInTheDocument();
+      expect(screen.getByText('.docx, .txt or .md, several at once')).toBeInTheDocument();
+      expect((container.querySelector('input[type="file"]') as HTMLInputElement).accept).toBe('.docx,.txt,.md');
+    });
+
+    it('asks the server for the word count of a .docx or .md row and lists it as Ready', async () => {
+      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+        const file = (init?.body as FormData).get('file') as File;
+        const words = file.name.endsWith('.docx') ? 2140 : 7;
+        return new Response(JSON.stringify({ status: 'ok', word_count: words }), { status: 200 });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      const onImportFiles = vi.fn();
+      render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} onImportFiles={onImportFiles} submitting={false} />);
+      const docx = new File(['PK'], 'ch08.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+      const md = new File(['# Title'], 'ch09.md', { type: 'text/markdown' });
+      dropFiles([docx, md]);
+
+      expect(await screen.findByText('2,140 words')).toBeInTheDocument();
+      expect(await screen.findByText('7 words')).toBeInTheDocument();
+      expect(screen.queryByText('Not supported')).not.toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock.mock.calls.every(([url]) => url === '/api/chapters/import-preview')).toBe(true);
+      fireEvent.click(await screen.findByRole('button', { name: 'Add 2 chapters' }));
+      expect(onImportFiles).toHaveBeenCalledWith([docx, md]);
+    });
+
+    it('skips a .docx the server cannot read', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'error', message: 'This .docx file could not be opened.' }), { status: 400 })));
+      render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} onImportFiles={vi.fn()} submitting={false} />);
+      dropFiles([new File(['nope'], 'broken.docx')]);
+      expect(await screen.findByText('Skipped')).toBeInTheDocument();
+      expect(screen.getByText("Couldn't read this file")).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add 0 chapters' })).toBeDisabled();
+    });
+
+    it('still counts a .txt row in the browser without a request', async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+      render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} onImportFiles={vi.fn()} submitting={false} />);
+      dropFiles([new File(['one two three'], 'ch01.txt', { type: 'text/plain' })]);
+      expect(await screen.findByText('3 words')).toBeInTheDocument();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 });

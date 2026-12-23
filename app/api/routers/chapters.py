@@ -14,7 +14,10 @@ from ...db import (
 )
 from ...core import config
 from .json_body import read_json_body
-from ...utils.text.textops import compute_chapter_metrics
+from ...utils.text.textops import compute_chapter_metrics, get_text_stats
+from ...utils.text.manuscript_import import (
+    UnreadableManuscriptError, UnsupportedManuscriptError, manuscript_text_from_upload,
+)
 from ...db.state import get_jobs, get_settings
 from ...db.state import update_job
 from ...core.constants import DEFAULT_VOICE_SENTINEL
@@ -63,7 +66,10 @@ async def api_create_chapter(
     text = text_content
     if file:
         content = await file.read()
-        text = content.decode("utf-8", errors="replace")
+        try:
+            text = await anyio.to_thread.run_sync(manuscript_text_from_upload, file.filename, content)
+        except (UnsupportedManuscriptError, UnreadableManuscriptError) as exc:
+            return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
 
     def process():
         metrics = compute_chapter_metrics(text)
@@ -72,6 +78,21 @@ async def api_create_chapter(
 
     chapter_data = await anyio.to_thread.run_sync(process)
     return JSONResponse({"status": "ok", "chapter": chapter_data})
+
+
+@router.post("/chapters/import-preview")
+async def api_preview_manuscript_import(file: UploadFile = File(...)):
+    """Read a manuscript file the way chapter import would and report its word count.
+
+    Nothing is stored. The Add Chapter sheet uses it for .docx and .md rows, whose
+    text the browser cannot count on its own.
+    """
+    content = await file.read()
+    try:
+        text = await anyio.to_thread.run_sync(manuscript_text_from_upload, file.filename, content)
+    except (UnsupportedManuscriptError, UnreadableManuscriptError) as exc:
+        return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
+    return JSONResponse({"status": "ok", "word_count": get_text_stats(text)["word_count"]})
 
 
 @router.get("/chapters/{chapter_id}")
