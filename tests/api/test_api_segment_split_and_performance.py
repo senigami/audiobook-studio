@@ -243,8 +243,6 @@ def _counts(cid: str) -> tuple[int, int, float]:
 
 
 def test_text_edit_updates_chapter_word_and_character_counts(client):
-    from app.utils.text.textops import compute_chapter_metrics
-
     cid, segs = _counted_chapter("First line. Second line. Third line.")
     assert _counts(cid)[:2] == (36, 6)
 
@@ -253,7 +251,8 @@ def test_text_edit_updates_chapter_word_and_character_counts(client):
 
     text = _chapter_text(cid)
     assert text == "The very first line, now longer. Second line. Third line."
-    assert _counts(cid) == (57, 10, compute_chapter_metrics(text)["predicted_audio_length"])
+    # Whole seconds at the baseline 16.7 chars per second: 36 chars was 2.0.
+    assert _counts(cid) == (57, 10, 3.0)
 
 
 def test_split_keeps_chapter_counts_in_step(client):

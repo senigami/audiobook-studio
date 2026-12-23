@@ -245,8 +245,8 @@ describe('Revise', () => {
     renderRevise();
     await screen.findByText(FIRST);
     fireEvent.click(line('s1'));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: LONG_EMOJI } });
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Edit line text' }), { target: { value: LONG_EMOJI } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
     await waitFor(() => expect(mockSplitSegment).toHaveBeenCalledWith('s1', EMOJI_SPLIT_CODE_POINTS));
   });
 
