@@ -1,7 +1,7 @@
 # SP9 — System Architecture Spec
 
 ```
-spec_version: 1.13.0
+spec_version: 1.13.1
 status: active
 created: 2026-06-10
 updated: 2026-12-23
@@ -21,6 +21,7 @@ sources: run.py, tts_server.py, app/api/web.py, app/core/boot.py, app/core/log_f
 ## Changelog
 
 | Version | Date       | Summary                                                    |
+| 1.13.1  | 2026-12-23 | API priority is the `api_priority_mode` setting alone; the `TTS_API_PRIORITY` env fallback was removed (#519). |
 | 1.13.0  | 2026-12-23 | **§3.1: the XTTS warm-worker pool shrinks when the Studio cap is lowered (#250).** The pool is sized by the manifest ceiling, so a cap lowered mid-render (say 3 to 1) left the extra workers, each holding a loaded model, alive until the render ended: the FIFO free-list rotated one-at-a-time jobs through every worker, so none went unused and the whole-pool idle timer (restarted after each job) never fired. The free-list is now LIFO, so one-at-a-time work reuses the same worker, and a pooled worker unused for `surplus_idle_seconds` (default 60) while another worker exists is retired when the next job finishes. The last worker still waits for the whole-pool idle timeout. The orchestrator-side live limit already gated admission without a restart; this frees the memory too. |
 | 1.12.1  | 2026-12-22 | I12 wording: `app.jobs` is the handler registry plus two helper modules, not a worker loop; the ban covers every `app.jobs` module except `registry` (matches code-organization.md 1.5.4). |
 | 1.12.0  | 2026-12-15 | **§4 recovery order and shutdown.** Pause state is restored first (step 6); startup recovery (step 9) now runs last in the `boot_studio()` background thread, after the TTS server has been started (or is retrying), so recovered tasks never start while the queue is paused. `shutdown_event` calls `stop_watchdog()` and so stops the TTS server. Boot-time first-spawn failure no longer abandons the watchdog (see `engines-and-plugins.md` 1.4.0). |
@@ -381,8 +382,8 @@ as an external TTS service ("Studio as a TTS gateway").
   (`app/core/security.py`).
 - Requests are submitted as `ApiSynthesisTask`s through the orchestrator, not
   dispatched directly to the TTS Server.
-- Priority relative to Studio-originated jobs is controlled by
-  `TTS_API_PRIORITY` (see [queue-jobs.md §6](queue-jobs.md)).
+- Priority relative to Studio-originated jobs is the `api_priority_mode`
+  setting (see [queue-jobs.md §6](queue-jobs.md)).
 
 ---
 

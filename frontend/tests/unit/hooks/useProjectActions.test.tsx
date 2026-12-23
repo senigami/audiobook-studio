@@ -224,6 +224,52 @@ describe('useProjectActions', () => {
     expect(navigate).not.toHaveBeenCalledWith('/queue');
   });
 
+  it('shows the server refusal when a single chapter queue is refused (#510)', async () => {
+    const toastSpy = vi.spyOn(toast, 'emitToast').mockImplementation(() => undefined);
+    (api.addProcessingQueue as any).mockRejectedValue(new Error('Engine Voxtral is disabled. Enable Voxtral on the Engines page to use these voices.'));
+    const { result } = renderHook(() => useProjectActions(projectId, onDataRefresh, navigate));
+
+    let success;
+    await act(async () => {
+      success = await result.current.handleQueueChapter('chap1');
+    });
+
+    expect(success).toBe(false);
+    expect(toastSpy).toHaveBeenCalledWith(
+      'Engine Voxtral is disabled. Enable Voxtral on the Engines page to use these voices.',
+      undefined,
+      { tone: 'error' },
+    );
+  });
+
+  it('shows the server refusal when Queue Remaining is refused (#510)', async () => {
+    const toastSpy = vi.spyOn(toast, 'emitToast').mockImplementation(() => undefined);
+    (api.addProcessingQueue as any).mockRejectedValue(new Error('No voice available'));
+    const { result } = renderHook(() => useProjectActions(projectId, onDataRefresh, navigate, vi.fn()));
+
+    await act(async () => {
+      await result.current.handleQueueAllUnprocessed([{ id: 'c1', audio_status: 'unprocessed' }] as any, {}, 'Book Voice');
+    });
+
+    expect(toastSpy).toHaveBeenCalledWith('No voice available', undefined, { tone: 'error' });
+  });
+
+  it('Queue Remaining keeps a chapter voice override instead of the book voice (#510)', async () => {
+    (api.addProcessingQueue as any).mockResolvedValue({ status: 'success' });
+    const { result } = renderHook(() => useProjectActions(projectId, onDataRefresh, navigate, vi.fn()));
+    const chapters = [
+      { id: 'c1', audio_status: 'unprocessed', speaker_profile_name: 'Chapter Voice' },
+      { id: 'c2', audio_status: 'unprocessed', speaker_profile_name: null },
+    ] as any;
+
+    await act(async () => {
+      await result.current.handleQueueAllUnprocessed(chapters, {}, 'Book Voice');
+    });
+
+    expect(api.addProcessingQueue).toHaveBeenCalledWith(projectId, 'c1', 0, 'Chapter Voice');
+    expect(api.addProcessingQueue).toHaveBeenCalledWith(projectId, 'c2', 0, 'Book Voice');
+  });
+
   it('handles assembleProject', async () => {
     (api.assembleProject as any).mockResolvedValue({ status: 'success' });
     const { result } = renderHook(() => useProjectActions(projectId, onDataRefresh, navigate));

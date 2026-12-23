@@ -37,6 +37,16 @@ class VoiceBridge:
         """Signal the remote bridge to cancel a specific task."""
         return self.remote.cancel(task_id)
 
+    def _forget_registry(self) -> None:
+        """Drop the cached registry after a change to an engine's state.
+
+        Enqueue reads enablement from the registry; a copy cached before the
+        change would refuse a just-enabled engine for the cache TTL (#508).
+        """
+        cache_clear = getattr(self._registry_loader, "cache_clear", None)
+        if callable(cache_clear):
+            cache_clear()
+
     def is_engine_enabled(self, engine_id: str) -> bool:
         """Check whether an engine is enabled in settings."""
         registry = self._registry_loader()
@@ -56,11 +66,17 @@ class VoiceBridge:
 
     def verify_engine(self, engine_id: str) -> dict[str, Any]:
         """Trigger remote engine verification."""
-        return self.remote.verify_engine(engine_id)
+        try:
+            return self.remote.verify_engine(engine_id)
+        finally:
+            self._forget_registry()
 
     def run_test(self, engine_id: str) -> dict[str, Any]:
-        """Trigger remote engine self-contained test."""
-        return self.remote.run_test(engine_id)
+        """Trigger remote engine self-contained test (the TTS Server verifies)."""
+        try:
+            return self.remote.run_test(engine_id)
+        finally:
+            self._forget_registry()
 
     def check_readiness(
         self, engine_id: str, profile_id: str, settings: dict[str, Any], profile_dir: str | None
@@ -156,11 +172,17 @@ class VoiceBridge:
 
     def update_engine_settings(self, engine_id: str, settings: dict[str, Any]) -> dict[str, Any]:
         """Update and persist settings for an engine."""
-        return self.remote.update_settings(engine_id, settings)
+        try:
+            return self.remote.update_settings(engine_id, settings)
+        finally:
+            self._forget_registry()
 
     def clear_engine_setting(self, engine_id: str, setting_key: str) -> dict[str, Any]:
         """Clear a read-only computed setting for an engine."""
-        return self.remote.clear_setting(engine_id, setting_key)
+        try:
+            return self.remote.clear_setting(engine_id, setting_key)
+        finally:
+            self._forget_registry()
 
     def refresh_plugins(self) -> dict[str, Any]:
         """Re-scan for new plugins."""

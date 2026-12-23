@@ -102,6 +102,8 @@ export function useProjectActions(
         return true;
     } catch (e) {
         console.error("Failed to enqueue", e);
+        // Show the server's refusal, as the chapter page does (#510).
+        emitToast(e instanceof Error ? e.message : 'Failed to queue chapter.', undefined, { tone: 'error' });
         return false;
     }
   };
@@ -141,7 +143,8 @@ export function useProjectActions(
     setSubmitting(true);
     try {
         for (const chap of unprocessed) {
-            await api.addProcessingQueue(projectId, chap.id, 0, selectedVoice || undefined);
+            // A chapter's own voice wins over the book voice, as on the chapter page (#510).
+            await api.addProcessingQueue(projectId, chap.id, 0, chap.speaker_profile_name || selectedVoice || undefined);
         }
         await onDataRefresh();
         if (onOpenQueue) {
@@ -152,7 +155,9 @@ export function useProjectActions(
         return { success: true };
     } catch (e) {
         console.error("Failed to enqueue all", e);
-        return { success: false, message: "Some chapters failed to queue." };
+        const message = e instanceof Error ? e.message : "Some chapters failed to queue.";
+        emitToast(message, undefined, { tone: 'error' });
+        return { success: false, message };
     } finally {
         setSubmitting(false);
     }

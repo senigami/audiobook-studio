@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, act, within, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MemoryRouter, useSearchParams } from 'react-router-dom';
 import { BoothTool } from '@/pages/ChapterEditor/components/DirectorsConsole/BoothTool';
@@ -73,6 +73,18 @@ function renderListen() {
   );
 }
 
+// The text shows on the commit that loads the script; the effect that puts
+// the first track on the player bus runs after it. RTL's findBy only drains
+// one tick, and a busy runner can run React's effect task later than that,
+// so a test that touches the bus straight away raced the load (#555). Wait
+// for the track itself.
+async function renderListenLoaded() {
+  const view = renderListen();
+  await screen.findByText('Hello there.');
+  await waitFor(() => expect(getSnapshot().audioUrl).not.toBeNull());
+  return view;
+}
+
 const line = (id: string) => screen.getByTestId(`line-${id}`);
 
 describe('Listen', () => {
@@ -105,8 +117,7 @@ describe('Listen', () => {
   });
 
   it('loads the chapter render ready to play without starting it', async () => {
-    renderListen();
-    await screen.findByText('Hello there.');
+    await renderListenLoaded();
     const bus = getSnapshot();
     expect(bus.audioUrl).toBe(AUDIO_URL);
     expect(bus.playing).toBe(false);
@@ -115,8 +126,7 @@ describe('Listen', () => {
   it('loads rendered lines paused and advances past stage directions', async () => {
     mockChapters = [{ id: 'chap-1', title: 'Chapter 1', audio_file_path: null }];
     mockFetchScriptView = vi.fn().mockResolvedValue({ ...SCRIPT, spans: SCRIPT.spans.map(s => s.id === 's1' || s.id === 's3' ? { ...s, audio_file_path: `${s.id}.wav`, status: 'rendered' } : s) });
-    renderListen();
-    await screen.findByText('Hello there.');
+    await renderListenLoaded();
     expect(getSnapshot().audioUrl).toContain('filename=s1.wav');
     expect(getSnapshot().playing).toBe(false);
     act(() => notifyEnded());
@@ -132,8 +142,7 @@ describe('Listen', () => {
     mockFetchScriptView = vi.fn().mockResolvedValue({ ...SCRIPT, spans: SCRIPT.spans.map((item) => item.id === 's3'
       ? { ...item, audio_file_path: 'cue.wav', performance_data: { kind: 'dialogue', rendering: {}, performance: { acting_note: 'quietly' } } }
       : item.id === 's1' ? { ...item, audio_file_path: 'first.wav' } : item) });
-    renderListen();
-    await screen.findByText('Hello there.');
+    await renderListenLoaded();
     act(() => notifyEnded());
     expect(getSnapshot().audioUrl).toContain('filename=cue.wav');
   });
@@ -141,8 +150,7 @@ describe('Listen', () => {
   it('seeks within a shared rendered audio group after loading it', async () => {
     mockChapters = [{ id: 'chap-1', title: 'Chapter 1', audio_file_path: null }];
     mockFetchScriptView = vi.fn().mockResolvedValue({ ...SCRIPT, audio_groups: [{ id: 'g', span_ids: ['s1', 's3'], audio_file_path: 'group.wav', asset_url: null, status: 'rendered', order_index: 0, estimated_work_weight: 1 }] });
-    renderListen();
-    await screen.findByText('Hello there.');
+    await renderListenLoaded();
     fireEvent.click(line('s3'));
     act(() => reportTime(0, 10));
     expect(getSnapshot().position).toBe(5);
@@ -150,16 +158,14 @@ describe('Listen', () => {
   });
 
   it('focuses the current note with N', async () => {
-    renderListen();
-    await screen.findByText('Hello there.');
+    await renderListenLoaded();
     fireEvent.click(line('s1'));
     fireEvent.keyDown(window, { key: 'n' });
     expect(await screen.findByPlaceholderText('Add a note for this line')).toHaveFocus();
   });
 
   it('highlights the playing line in the canvas and the playhead skips the stage direction', async () => {
-    renderListen();
-    await screen.findByText('Hello there.');
+    await renderListenLoaded();
     act(() => reportTime(0.55 * 10, 10));
     expect(line('s3')).toHaveAttribute('aria-current', 'true');
     expect(line('s3')).toHaveClass('chapter-lines__line--playing');
@@ -174,8 +180,7 @@ describe('Listen', () => {
   });
 
   it('clicking a line seeks the render to that line; a stage direction is not a seek target', async () => {
-    renderListen();
-    await screen.findByText('Hello there.');
+    await renderListenLoaded();
     act(() => reportTime(0, 10));
     fireEvent.click(line('s3'));
     // s3 starts halfway through the spoken text.
@@ -186,8 +191,7 @@ describe('Listen', () => {
   });
 
   it('the lines are one tab stop; arrow keys move past the stage direction and Enter seeks', async () => {
-    renderListen();
-    await screen.findByText('Hello there.');
+    await renderListenLoaded();
     act(() => reportTime(0, 10));
     const group = screen.getByRole('group', { name: /Chapter text/ });
     const stops = within(group).getAllByRole('button').filter((el) => el.tabIndex === 0);
@@ -200,8 +204,7 @@ describe('Listen', () => {
   });
 
   it('F pins the playing line in the margin and the pin list; F while typing does not', async () => {
-    const view = renderListen();
-    await screen.findByText('Hello there.');
+    const view = await renderListenLoaded();
     act(() => reportTime(1, 10));
     fireEvent.keyDown(window, { key: 'f' });
     expect(await screen.findByTestId('gutter-glyph-pin-s1')).toBeInTheDocument();

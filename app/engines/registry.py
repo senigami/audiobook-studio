@@ -35,6 +35,10 @@ logger = logging.getLogger(__name__)
 _REMOTE_CACHE_TTL: float = 5.0  # seconds
 _remote_cache: tuple[float, dict] | None = None  # (timestamp, registry)
 _remote_cache_lock = threading.Lock()
+# Bumped by every cache clear. A fetch that started before a clear must not
+# store its (now stale) result after it, or an engine change saved meanwhile
+# stays invisible for a full TTL (#508).
+_remote_cache_generation: int = 0
 
 
 def load_engine_registry() -> dict[str, EngineRegistrationModel]:
@@ -42,6 +46,7 @@ def load_engine_registry() -> dict[str, EngineRegistrationModel]:
 
     # Check cache under lock
     with _remote_cache_lock:
+        generation = _remote_cache_generation
         if _remote_cache is not None:
             ts, cached = _remote_cache
             if time.monotonic() - ts < _REMOTE_CACHE_TTL:
@@ -54,9 +59,11 @@ def load_engine_registry() -> dict[str, EngineRegistrationModel]:
     # Fetch outside the lock — a duplicate concurrent fetch is acceptable
     remote = _load_tts_server_registry()
 
-    # Store result under lock (even empty dict, so we don't hammer on failure)
+    # Store result under lock (even empty dict, so we don't hammer on failure),
+    # unless the cache was cleared while this fetch was in flight.
     with _remote_cache_lock:
-        _remote_cache = (time.monotonic(), remote)
+        if generation == _remote_cache_generation:
+            _remote_cache = (time.monotonic(), remote)
 
     if remote:
         return remote
@@ -292,9 +299,10 @@ def _manifest_module_path(manifest_path: Path) -> str:
 
 def _cache_clear() -> None:
     """Invalidate both the remote TTL cache and the local LRU cache."""
-    global _remote_cache  # noqa: PLW0603
+    global _remote_cache, _remote_cache_generation  # noqa: PLW0603
     with _remote_cache_lock:
         _remote_cache = None
+        _remote_cache_generation += 1
     _load_local_registry.cache_clear()
 
 

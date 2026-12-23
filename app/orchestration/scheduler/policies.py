@@ -16,13 +16,11 @@ API_FIRST
     API synthesis tasks run before Studio UI tasks.  Useful when the Studio
     is being used primarily as a synthesis engine by external automation.
 
-The active mode is read from the ``TTS_API_PRIORITY`` environment variable.
-Valid values: ``studio_first`` (default), ``equal``, ``api_first``.
+The active mode is the ``api_priority_mode`` setting. Valid values:
+``studio_first`` (default), ``equal``, ``api_first``.
 """
 
 from __future__ import annotations
-
-import os
 
 from app.orchestration.tasks.base import TaskContext
 
@@ -40,15 +38,13 @@ _API_SOURCES = {"api", "external"}
 def get_priority_mode() -> str:
     """Return the current task priority mode.
 
-    Priority is determined in order:
-    1. Studio Settings (api_priority_mode)
-    2. TTS_API_PRIORITY environment variable
-    3. Default: studio_first
+    The ``api_priority_mode`` setting decides; an unreadable store or an
+    unknown value means studio_first. The settings store always seeds the
+    setting, so there is no environment fallback (#519).
 
     Returns:
         str: One of "studio_first", "equal", or "api_first".
     """
-    # 1. Check settings
     try:
         from app.db.state import get_settings  # noqa: PLC0415
 
@@ -58,11 +54,6 @@ def get_priority_mode() -> str:
             return mode
     except Exception:
         pass
-
-    # 2. Fallback to env
-    raw = os.environ.get("TTS_API_PRIORITY", "").strip().lower()
-    if raw in _VALID_MODES:
-        return raw
     return STUDIO_FIRST
 
 
