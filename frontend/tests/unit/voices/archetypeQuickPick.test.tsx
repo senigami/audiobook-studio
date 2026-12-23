@@ -150,4 +150,23 @@ describe('<ArchetypeQuickPick /> library UI', () => {
 
         expect(screen.queryByRole('button', { name: /copy visual prompt/i })).not.toBeInTheDocument();
     });
+
+    it('shows the A10 option B copy error: caption size, next step, no em dash (#501)', async () => {
+        setDevModeEnabled(true);
+        const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+        Object.assign(navigator, { clipboard: { writeText } });
+        try {
+            render(<ArchetypeQuickPick onPick={() => {}} />);
+            openLibrary();
+            fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'newsreader' } });
+            fireEvent.click(await screen.findByRole('button', { name: /copy visual prompt/i }));
+
+            const alert = await screen.findByRole('alert');
+            expect(alert).toHaveTextContent(/^Could not copy\. Allow clipboard access and try again\.$/);
+            expect(alert.textContent).not.toContain('\u2014');
+            expect(alert.style.fontSize).toBe('var(--type-caption)');
+        } finally {
+            setDevModeEnabled(false);
+        }
+    });
 });

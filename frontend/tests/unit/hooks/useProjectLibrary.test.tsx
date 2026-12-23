@@ -48,6 +48,16 @@ describe('useProjectLibrary', () => {
     expect(result.current.projects).toEqual(mockProjects);
   });
 
+  it('opens a book\'s details on the Book stage, not the retired details screen (#501)', async () => {
+    (api.fetchProjects as any).mockResolvedValue([]);
+    const { result } = renderHook(() => useProjectLibrary(), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => result.current.handleOpenProjectDetails('p1'));
+
+    expect(mockNavigate).toHaveBeenCalledWith('/book/p1/book');
+  });
+
   it('handles project creation', async () => {
     (api.fetchProjects as any).mockResolvedValue([]);
     (api.createProject as any).mockResolvedValue({ status: 'success', project_id: 'new_id' });

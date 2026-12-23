@@ -3,7 +3,7 @@
    auto-fit/auto-fill track count that can leave the last card orphaned at
    half-width beside empty space on wide viewports. Stacks to 1 column on
    mobile (matches the ~560-640px breakpoint convention used elsewhere,
-   e.g. frontend/src/pages/ProjectDetail/components/ChapterList.css). */
+   e.g. frontend/src/theme/components/book.css). */
 .about-status-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

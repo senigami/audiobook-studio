@@ -1,5 +1,5 @@
 /* Mobile layout for the library list view.
-   Desktop keeps the table; below 640px (matches ChapterList.css's 560px /
+   Desktop keeps the table; below 640px (matches
    GlobalQueue.css's 640px convention) each row collapses to a stacked card:
    title+status on one line, secondary metadata below, actions as an
    absolutely-positioned overflow menu — instead of clipping table columns

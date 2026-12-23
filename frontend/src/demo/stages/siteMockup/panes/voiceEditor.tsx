@@ -788,7 +788,7 @@ export const VoiceProfileEditorPane: React.FC<Props> = ({
                   <Btn>Set as default</Btn>
                   <button
                     type="button"
-                    aria-label="More actions"
+                    aria-label={`More actions for ${selected.name}`}
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',

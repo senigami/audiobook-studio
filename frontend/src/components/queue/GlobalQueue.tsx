@@ -364,6 +364,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                         {localPaused ? (compact ? 'Resume' : 'Resume Processing') : (compact ? 'Pause All' : 'Pause All Jobs')}
                     </button>
                     <ActionMenu
+                        entityLabel="the queue"
                         items={[
                             { label: 'Clear Completed', icon: CheckCircle, onClick: handleClearCompleted },
                             { label: 'Clear All Jobs', icon: Trash2, onClick: handleClearAll, isDestructive: true }

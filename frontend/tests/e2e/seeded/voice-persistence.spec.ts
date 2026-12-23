@@ -5,7 +5,7 @@ import { appReady, bootSeededBook, setProjectVoice, storedProjectVoice } from '.
 // Story 1: a voice saves. Story 2: a saved voice survives a reload.
 // Chapter override, queue, blocked-state and cross-page stories: workflows.spec.ts.
 
-let detailsUrl = '';
+let castUrl = '';
 let bookId = '';
 
 const storedVoice = (request: APIRequestContext) => storedProjectVoice(request, bookId);
@@ -13,13 +13,15 @@ const storedVoice = (request: APIRequestContext) => storedProjectVoice(request, 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(120_000);
   bookId = (await bootSeededBook(request)).id;
-  detailsUrl = `/project/${bookId}/details`;
+  // The project voice is the narrator row on the Cast stage (the old details
+  // screen was retired in #501).
+  castUrl = `/book/${bookId}/cast`;
   // A CI retry reruns the whole file on the same backend, so start from no voice
   // even if a failed attempt left one set.
   await setProjectVoice(request, bookId, null);
 });
 
-const picker = (page: Page) => page.getByRole('combobox').first();
+const picker = (page: Page) => page.getByLabel('Narrator default voice').getByRole('combobox');
 
 async function choose(page: Page, label: string | RegExp) {
   await picker(page).click();
@@ -30,7 +32,7 @@ test.describe.configure({ mode: 'serial' });
 
 test('a project voice saves to the backend', async ({ page, request }) => {
   expect(await storedVoice(request)).toBeNull();
-  await page.goto(detailsUrl);
+  await page.goto(castUrl);
   await appReady(page);
   await expect(picker(page)).toBeVisible();
 
@@ -44,7 +46,7 @@ test('a project voice saves to the backend', async ({ page, request }) => {
 });
 
 test('a saved project voice survives a reload, and so does going back to default', async ({ page, request }) => {
-  await page.goto(detailsUrl);
+  await page.goto(castUrl);
   await appReady(page);
   await expect(picker(page)).toContainText('E2E Bram');
 

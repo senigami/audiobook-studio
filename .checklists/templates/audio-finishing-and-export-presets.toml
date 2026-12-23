@@ -7,6 +7,7 @@ text = "#308 measure_loudness and evaluate_acx return per-check verdicts against
 done_when = "#308 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 308 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "loudness-sidecar-best-effort"
@@ -14,6 +15,7 @@ text = "#308 A chapter loudness sidecar is written best-effort after synthesis, 
 done_when = "#308 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 308 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "loudness-route-serves-and-recomputes"
@@ -21,6 +23,7 @@ text = "#308 GET /api/chapters/{id}/assets/loudness serves, recomputes stale dat
 done_when = "#308 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 308 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "contents-table-shows-acx-status"
@@ -28,6 +31,7 @@ text = "#308 The Contents table shows pass, warn, fail and unknown with a measur
 done_when = "#308 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 308 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "normalize-defaults-off-byte-identical"
@@ -35,6 +39,7 @@ text = "#308 normalize_loudness defaults off and off is byte-identical to today;
 done_when = "#308 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 308 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "silence-trim-scoped-and-built"
@@ -42,6 +47,7 @@ text = "#445 Silence and breath trim after render works with a per-project stren
 done_when = "#445 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 445 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "export-presets-scoped-and-built"
@@ -49,3 +55,4 @@ text = "#447 Named export presets (ACX, podcast, M4B, custom) are picked at asse
 done_when = "#447 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 447 --json state -q .state | grep -qx CLOSED"
+settled = true

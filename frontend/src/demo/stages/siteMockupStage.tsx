@@ -946,11 +946,11 @@ const ChapterWorkspaceHeader: React.FC<{
 
       {/* Sequential prev/next — hop without opening the menu */}
       <div style={{ display: 'flex', gap: 3, flexShrink: 0 }}>
-        <button type="button" aria-label="Previous chapter" disabled={!prev}
+        <button type="button" aria-label={prev ? `Previous chapter: ${prev.title}` : 'Previous chapter'} disabled={!prev}
           onClick={() => prev && onOpen(prev.n)} style={stepBtn(!!prev)}>
           <ChevronLeft size={14} strokeWidth={2.2} aria-hidden="true" />
         </button>
-        <button type="button" aria-label="Next chapter" disabled={!next}
+        <button type="button" aria-label={next ? `Next chapter: ${next.title}` : 'Next chapter'} disabled={!next}
           onClick={() => next && onOpen(next.n)} style={stepBtn(!!next)}>
           <ChevronRight size={14} strokeWidth={2.2} aria-hidden="true" />
         </button>

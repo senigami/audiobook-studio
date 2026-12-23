@@ -41,8 +41,8 @@ vi.mock('@/store/bookContinuousPlayback', async () => {
 // Mock ActionMenu so we can assert on `items` without portal/DOM complexity
 // (same pattern as VoiceCatalogCard.test.tsx).
 vi.mock('@/components/ui/ActionMenu', () => ({
-    ActionMenu: ({ items }: { items?: Array<{ label?: string; onClick?: () => void; isDestructive?: boolean }> }) => (
-        <div data-testid="action-menu">
+    ActionMenu: ({ items, entityLabel }: { entityLabel?: string; items?: Array<{ label?: string; onClick?: () => void; isDestructive?: boolean }> }) => (
+        <div data-testid="action-menu" data-entity-label={entityLabel}>
             {items?.map((item, i) => (
                 <button
                     key={i}
@@ -124,6 +124,12 @@ describe('ProjectCard', () => {
     // -------------------------------------------------------------------
     // Action menu: Open + Delete
     // -------------------------------------------------------------------
+
+    it('names the card in its overflow menu: "More actions for <book>" (#501)', async () => {
+        render(<ProjectCard {...baseProps} />);
+        await waitFor(() => expect(api.fetchChapters).toHaveBeenCalled());
+        expect(screen.getByTestId('action-menu')).toHaveAttribute('data-entity-label', 'The Whispering Vale');
+    });
 
     it('"Open" reuses the same navigation as clicking the card body', async () => {
         render(<ProjectCard {...baseProps} />);

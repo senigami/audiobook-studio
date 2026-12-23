@@ -49,8 +49,6 @@ export interface ShellHydrationState {
 export interface StudioShellState {
   navigation: NavigationState;
   hydration: ShellHydrationState;
-  breadcrumbs: { id: string; label: string; href?: string }[];
-  projectSubnav: { id: string; label: string; href?: string }[];
 }
 
 export const GLOBAL_NAVIGATION_NODES: NavigationNode[] = [

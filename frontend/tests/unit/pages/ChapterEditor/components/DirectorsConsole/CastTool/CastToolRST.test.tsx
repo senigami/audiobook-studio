@@ -43,10 +43,6 @@ vi.mock('@/pages/Book/studio/CastPalette', () => ({
   CastPalette: () => <div data-testid="cast-palette" />,
 }));
 
-vi.mock('@/pages/Book/studio/StudioHeaderActions', () => ({
-  StudioHeaderActions: () => <div data-testid="studio-header-actions" />,
-}));
-
 vi.mock('@/pages/Book/studio/RenderControlsStrip', () => ({
   RenderControlsStrip: ({ canCommitSourceText, onCommitSourceText }: any) => (
     <div

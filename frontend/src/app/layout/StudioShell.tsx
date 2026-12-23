@@ -1,4 +1,3 @@
-import { createChapterBreadcrumbs, createProjectBreadcrumbs } from '@/app/navigation/breadcrumbs';
 import type {
   RouteKind,
   NavigationState,
@@ -6,7 +5,6 @@ import type {
   StudioShellState,
   HydrationStatus,
 } from '@/app/navigation/model';
-import { createProjectSubnav } from '@/app/navigation/project-subnav';
 
 export interface ShellInputs {
   pathname: string;
@@ -114,25 +112,8 @@ export const createStudioShellState = (inputs: ShellInputs): StudioShellState =>
     lastHydratedAt: Date.now(),
   };
 
-  const breadcrumbContext = {
-    projectId: navigation.activeProjectId,
-    projectTitle: inputs.projectTitle,
-    chapterId: navigation.activeChapterId,
-    chapterTitle: inputs.chapterTitle,
-    isEditorSurface: navigation.routeKind === 'chapter-editor',
-    activeTab: navigation.activeProjectSubnavId?.replace('project-', ''),
-  };
-
-  const breadcrumbs = navigation.activeChapterId 
-    ? createChapterBreadcrumbs(breadcrumbContext)
-    : createProjectBreadcrumbs(breadcrumbContext);
-
-  const projectSubnav = createProjectSubnav(navigation.activeProjectId);
-
   return {
     navigation,
     hydration,
-    breadcrumbs,
-    projectSubnav,
   };
 };

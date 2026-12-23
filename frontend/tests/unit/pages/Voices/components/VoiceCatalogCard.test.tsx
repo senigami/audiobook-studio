@@ -22,8 +22,8 @@ vi.mock('@/utils/toast', () => ({
 
 // Mock ActionMenu so we can test items without portal/DOM complexity
 vi.mock('@/components/ui/ActionMenu', () => ({
-    ActionMenu: ({ items }: { items: Array<{ label?: string; onClick?: () => void; isDestructive?: boolean; disabled?: boolean; isDivider?: boolean }> }) => (
-        <div data-testid="action-menu">
+    ActionMenu: ({ items, entityLabel }: { entityLabel?: string; items: Array<{ label?: string; onClick?: () => void; isDestructive?: boolean; disabled?: boolean; isDivider?: boolean }> }) => (
+        <div data-testid="action-menu" data-entity-label={entityLabel}>
             {items?.map((item, i) =>
                 item.isDivider ? (
                     <hr key={i} data-testid="menu-divider" />
@@ -199,6 +199,11 @@ describe('VoiceCatalogCard', () => {
         const btn = container.querySelector('.voice-catalog-card__avatar-play-btn') as HTMLButtonElement;
         expect(btn).toHaveAccessibleName('Building…');
         expect(btn).toBeDisabled();
+    });
+
+    it('names the voice in its overflow menu: "More actions for <voice>" (#501)', () => {
+        render(<VoiceCatalogCard {...baseProps} profiles={[readyProfile]} />);
+        expect(screen.getByTestId('action-menu')).toHaveAttribute('data-entity-label', 'Clara Bell');
     });
 
     it('Build voice is also reachable and functional as its own kebab menu item, independent of Play', async () => {
