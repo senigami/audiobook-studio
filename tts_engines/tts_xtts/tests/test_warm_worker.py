@@ -113,31 +113,44 @@ def test_worker_reused_across_two_jobs(tmp_path):
         mgr.shutdown()
 
 
+class _FakeTimer:
+    """Records the armed idle timer; the test fires it by hand instead of waiting."""
+
+    armed: list = []
+
+    def __init__(self, interval, function):
+        self.interval = interval
+        self.function = function
+        self.daemon = False
+        self.cancelled = False
+
+    def start(self):
+        _FakeTimer.armed.append(self)
+
+    def cancel(self):
+        self.cancelled = True
+
+
 def test_idle_timeout_kills_worker(tmp_path):
-    """The idle timer must terminate the worker after the configured seconds."""
-    mgr = _make_manager(idle_seconds=1)
+    """The idle timer armed after a job must terminate the worker when it fires."""
+    _FakeTimer.armed = []
+    mgr = _make_manager(idle_seconds=7)
     try:
-        mgr.run_job(_simple_job(tmp_path), on_output=lambda _: None, cancel_check=lambda: False)
+        with patch("tts_engines.tts_xtts.plugin.core.warm_worker.threading.Timer", _FakeTimer):
+            mgr.run_job(_simple_job(tmp_path), on_output=lambda _: None, cancel_check=lambda: False)
 
-        # Worker should be alive right after the job.
-        with mgr._lock:
-            worker = mgr._worker
-        assert worker is not None and worker.is_alive
-
-        # Poll until the real threading.Timer-driven idle timeout fires and
-        # terminates the worker, rather than blindly sleeping a fixed duration.
-        deadline = time.monotonic() + 5.0
-        worker_after = worker
-        while time.monotonic() < deadline:
+            # Worker should be alive right after the job, with the idle timer armed.
             with mgr._lock:
-                worker_after = mgr._worker
-            if worker_after is None or not worker_after.is_alive:
-                break
-            time.sleep(0.05)
+                worker = mgr._worker
+            assert worker is not None and worker.is_alive
+            (timer,) = _FakeTimer.armed
+            assert timer.interval == 7
 
-        assert worker_after is None or not worker_after.is_alive, (
-            "Worker should have been terminated by idle timeout"
-        )
+            timer.function()
+
+        with mgr._lock:
+            assert mgr._worker is None
+        assert not worker.is_alive, "Worker should have been terminated by idle timeout"
     finally:
         mgr.shutdown()
 

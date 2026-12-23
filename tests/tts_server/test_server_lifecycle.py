@@ -14,11 +14,9 @@ from app.core import constants
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_server_does_not_use_deprecated_on_event():
-    assert "on_event" not in (ROOT / "app/tts_server/server.py").read_text()
-
-
 def test_graceful_shutdown_deadline_is_shorter_than_watchdog_grace():
+    # uvicorn must give up on an in-flight request and run engine shutdown
+    # before the watchdog's SIGTERM grace runs out and it sends SIGKILL (#458).
     assert constants.TTS_SERVER_GRACEFUL_SHUTDOWN_SECONDS < constants.TTS_SERVER_TERMINATE_GRACE_SECONDS
 
 

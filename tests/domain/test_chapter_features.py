@@ -1,4 +1,5 @@
 import pytest
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 from app.api.web import app
 from app.db import create_project, create_chapter, update_chapter, get_chapter
@@ -37,11 +38,9 @@ def test_chapter_update_only_title():
     original = get_chapter(cid)
     original_mod = original['text_last_modified']
 
-    import time
-    time.sleep(0.01)
-
-    # Update only title
-    res = client.put(f"/api/chapters/{cid}", data={"title": "New Title"})
+    # A frozen later clock: a stray timestamp write would show as a changed value
+    with patch("app.db.chapters.time.time", return_value=original_mod + 100):
+        res = client.put(f"/api/chapters/{cid}", data={"title": "New Title"})
     assert res.status_code == 200
 
     updated = get_chapter(cid)
@@ -54,11 +53,8 @@ def test_chapter_update_text():
     original = get_chapter(cid)
     original_mod = original['text_last_modified']
 
-    import time
-    time.sleep(0.01)
-
-    # Update text
-    res = client.put(f"/api/chapters/{cid}", data={"text_content": "New text"})
+    with patch("app.db.chapters.time.time", return_value=original_mod + 100):
+        res = client.put(f"/api/chapters/{cid}", data={"text_content": "New text"})
     assert res.status_code == 200
 
     updated = get_chapter(cid)

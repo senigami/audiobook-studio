@@ -23,6 +23,9 @@ from pathlib import Path
 
 import pytest
 
+# A static scan of the plugin source: a build-time sweep, run with `pytest -m ondemand`.
+pytestmark = pytest.mark.ondemand
+
 _PLUGIN_ROOT = Path(__file__).parent.parent
 _STUDIO_DIR = _PLUGIN_ROOT / "plugin" / "studio"
 

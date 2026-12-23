@@ -46,9 +46,13 @@ def _manifest(version: str) -> dict:
     }
 
 
-@pytest.fixture()
-def two_commit_repo(tmp_path):
-    """Return (file:// URL, first commit, second commit); the second is HEAD."""
+@pytest.fixture(scope="module")
+def two_commit_repo(tmp_path_factory):
+    """Return (file:// URL, first commit, second commit); the second is HEAD.
+
+    Built once per module: tests only clone from it and never write to it.
+    """
+    tmp_path = tmp_path_factory.mktemp("pinrepo")
     work = tmp_path / "work"
     work.mkdir()
     (work / "interface.py").write_text("class PinDemoEngine:\n    pass\n", encoding="utf-8")
@@ -85,21 +89,16 @@ def test_unpinned_install_follows_the_default_branch_as_before(two_commit_repo, 
     assert _clone_and_stage(url, plugins_dir)["version"] == "2.0.0"
 
 
-def test_pinned_install_stages_the_pinned_commit_not_the_branch_tip(two_commit_repo, plugins_dir):
+@pytest.mark.parametrize(("which", "version"), [("first", "1.0.0"), ("second", "2.0.0")])
+def test_pinned_install_stages_the_pinned_commit_not_the_branch_tip(two_commit_repo, plugins_dir, which, version):
     from app.tts_server.plugin_staging import _clone_and_stage
 
-    url, first, _second = two_commit_repo
-    body = _clone_and_stage(url, plugins_dir, commit=first)
-    assert body["version"] == "1.0.0"
+    url, first, second = two_commit_repo
+    pin = first if which == "first" else second
+    body = _clone_and_stage(url, plugins_dir, commit=pin)
+    assert body["version"] == version
     (staged,) = plugins_dir.glob(".preview_*")
-    assert _git("rev-parse", "HEAD", cwd=staged) == first
-
-
-def test_pinning_the_tip_stages_the_tip(two_commit_repo, plugins_dir):
-    from app.tts_server.plugin_staging import _clone_and_stage
-
-    url, _first, second = two_commit_repo
-    assert _clone_and_stage(url, plugins_dir, commit=second)["version"] == "2.0.0"
+    assert _git("rev-parse", "HEAD", cwd=staged) == pin
 
 
 @pytest.mark.parametrize("bad", ["0" * 40, "main", "abc123", "A" * 40, "--orphan", "HEAD"])
