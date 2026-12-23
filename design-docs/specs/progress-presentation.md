@@ -1,12 +1,14 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.14.0
-updated: 2026-12-15
+spec_version: 1.15.0
+updated: 2026-12-23
 status: active
 sources:
   - app/api/ws.py
   - frontend/src/components/progress/PredictiveProgressBar/PredictiveProgressBar.tsx
+  - frontend/src/components/progress/PredictiveProgressBar/progressMemory.ts
+  - frontend/src/pages/Book/studio/preparingSegmentIds.ts
   - frontend/src/hooks/useAnimatedSegmentProgress.ts
   - frontend/src/pages/Book/studio/useStudioChapter.ts
   - frontend/src/components/progress/PredictiveProgressBar/predictiveProgressBarHelpers.ts
@@ -40,6 +42,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.15.0  | 2026-12-23 | **A queue bar resumes where it was when its surface reopens; a finished job never pulses a line as preparing (#563, #562).** (1) #563: `progressMemory` moved to its own module (`progressMemory.ts`) and now outlives the bar. A bar unmounted while its run is still active keeps its floor (COR-F-5's unmount eviction is reversed), so the Queue page or the Queue popover reopened mid-render starts at the last shown value instead of 0 until the next backend update. Growth stays bounded by the 100-entry cap, which now evicts the least recently written run first, so a live bar's floor is never the one dropped. A terminal status still evicts the run's floor, and a new run (new `started_at`) gets its own key. (2) #563: the Queue popover reads the further of the queue row's and the jobs store's `progress` (as the Queue page row does) and floors it at the shared `progressMemory` value for the same run, then records its own reading there, so both surfaces show one value (queue-jobs §10.3). (3) #562: the editor's preparing set (`selectPreparingSegmentIds`) is empty unless the chapter's render is live or its completion handoff is still playing. A finished job can still carry a `preparing` map entry from before the backend cleanup (queue-jobs 1.33.0), and the editor selects finished jobs too, so a line that rendered fine kept pulsing, even after a reload. |
 | 1.14.0  | 2026-12-23 | **Shell surfaces renamed (#534).** `RailBookBlock` is gone; its chapter glance is the book toolbar subtitle (`summarizeChapterProgress`, "N of M chapters rendered, K rendering": only `preparing`/`running`/`finalizing` count as rendering; waiting jobs are not counted). The chapter-level bar surfaces are the Queue popover (a native `<progress>` from `job.progress`, shown only once the job has started) and the Queue page, which replaced the queue drawer and the Activity page. No new signal, no estimated value. |
 | 1.13.0  | 2026-12-15 | **Queued and parked chapters read as waiting, never as rendering (owner-approved wording).** A job that has not started (`queued` or `waiting_for_resources`, which includes every pending job while the queue is paused) shows: one status word per Book-page row (`ChapterTable` hides the progress bar's own lowercase label for these; the bar's right-hand "Queued" stays); a still queued-clock `StatusOrb` (no `Loader2` spinner, no "Rendering..." tooltip, no running ring); `RailBookBlock` counting it as "N queued" and only `preparing`/`running`/`finalizing` jobs as "N rendering"; and a small "Waiting to start" line under the title of a parked (`waiting_for_resources`) row in the Global Queue Up Next list. No new signal, no progress value invented. |
 | 1.12.0  | 2026-08-27 | **§7A render monitor is now batch-granular, never sentence-granular (owner ruling, `glossary.md` 1.1.0 — "segment batches are as fine grained as this gets").** `useSegmentInventory.ts` (`frontend/src/hooks/`) now aggregates the per-span merge into one `SegmentRenderMonitorSegment` per **render batch**, using `ScriptViewResponse.render_batches` (already computed server-side by `get_script_view_payload`, same grouping rule as the real synthesis-time `build_chunk_groups` — no new backend endpoint or schema change needed). A batch's phase is `'failed'` if any member span failed, else `'rendering'` if any member is live, else `'done'` only when every member is done, else `'preparing'`; its progress is the char-weighted fraction across members (same math as M1); `batchSpanIds` is returned alongside so a caller can resolve a batch id back to its member span ids. `SegmentRenderMonitor`, `SegmentBlockRow`, and `SegmentPeekStrip` are unchanged (they were already generic over whatever `segments` array they're handed) — the whole fix is upstream, in what the hook hands them. `QueueItem.handleSegmentRetry` now retries every span in the clicked batch (`api.generateSegments(batchSpanIds[batchId])` — the existing multi-id generate endpoint already accepted several ids in one call; that call **was** the batch-retry capability, it just wasn't being fed a batch's full member list before), not just the batch's leader span. All user-visible copy ("Segment detail (N)" → "Batch detail (N)", per-segment aria-labels, the milestone `aria-live` announcements) now says "batch", never "segment" — new invariant **M6**. |
@@ -111,7 +114,7 @@ A progress broadcast fires **only when progress advances by ≥ 1%** relative to
 | Segment         | `segments.progress` | Per-chunk synthesis progress only  |
 | Chapter / job   | `job.progress`      | Chapter-level bar (Queue popover and Queue page) |
 
-Callers that render a chapter-level bar MUST source progress from `job.progress` or the equivalent job-level event field. The chapter-level bar surfaces in the **Queue popover** and the **Queue page**; both consume the same `job.progress` field (the §7 segment-handoff fill is a separate, ScriptView-scoped display concern).
+Callers that render a chapter-level bar MUST source progress from `job.progress` or the equivalent job-level event field. The chapter-level bar surfaces in the **Queue popover** and the **Queue page**; both consume the same `job.progress` field and the same per-run display floor (§3.5) (the §7 segment-handoff fill is a separate, ScriptView-scoped display concern).
 
 > **Scope note (1.4.0).** This separation is about **progress**. The **ETA and confidence** are a different concern: a per-segment ETA *does* compose into the displayed chapter ETA via the share-weighted blend in **§4A.3**. Keeping progress scopes separate does NOT mean the chapter ETA ignores the active segment's clock.
 
@@ -232,6 +235,8 @@ When backward motion is disallowed (`allowBackwardProgress` falsy), the bar will
 - The predictive model overshoots and then corrects.
 
 The floor is maintained automatically per `persistenceKey`; callers do not pass a numeric floor value.
+
+The floor outlives the bar (1.15.0). It lives in `progressMemory.ts`, keyed by `${persistenceKey}:${startedAt}`, and is evicted only when the run reaches a terminal status or when the 100-entry cap drops the least recently written run. A bar that unmounts mid-render (a queue surface closed, a page left) leaves its floor in place, so the next bar for the same run starts there instead of at the raw backend value. The Queue popover, which draws a native `<progress>` and no `PredictiveProgressBar`, reads and writes the same floor.
 
 ---
 

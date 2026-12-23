@@ -4,6 +4,11 @@ import { useGlobalQueue } from '@/hooks/useGlobalQueue';
 import { api } from '@/api';
 import { APP_TOAST_EVENT } from '@/utils/toast';
 import type { ProcessingQueueItem } from '@/types';
+import {
+  getPendingQueueRemovals,
+  setPendingQueueRemovals,
+  withoutPendingRemovals,
+} from '@/store/queueRemovals';
 
 vi.mock('@/api', () => ({
   api: {
@@ -28,6 +33,7 @@ const EMPTY_QUEUE: ProcessingQueueItem[] = [];
 describe('useGlobalQueue', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setPendingQueueRemovals(new Set());
   });
 
   afterEach(() => {
@@ -236,6 +242,55 @@ describe('useGlobalQueue', () => {
     expect(failure.tone).toBe('error');
     expect(failure.action.label).toBe('Try again');
     window.removeEventListener(APP_TOAST_EVENT, toastHandler);
+  });
+
+  // #564: the Queue page hid a cancelled render at once, but the sidebar Queue
+  // item and its popover read the shared live queue and kept showing it as
+  // running until the cancel went out after the undo window.
+  describe('rows being removed leave every queue view at once', () => {
+    const running: ProcessingQueueItem[] = [
+      { id: 'job1', status: 'running', chapter_id: 'c1', chapter_title: 'Chapter 1' } as any,
+      { id: 'job2', status: 'queued', chapter_title: 'Chapter 2' } as any,
+    ];
+
+    it('takes a removed running render out of the sidebar queue and count before the cancel is sent', () => {
+      const { result } = renderHook(() => useGlobalQueue(running, false));
+      vi.useFakeTimers();
+      act(() => { result.current.handleRemove('job1'); });
+
+      expect(api.cancelChapterGeneration).not.toHaveBeenCalled();
+      const shell = withoutPendingRemovals(running, 2, getPendingQueueRemovals());
+      expect(shell.queue.map(q => q.id)).toEqual(['job2']);
+      expect(shell.queueCount).toBe(1);
+    });
+
+    it('puts the row back everywhere when the user clicks Undo', () => {
+      const toastHandler = vi.fn();
+      window.addEventListener(APP_TOAST_EVENT, toastHandler);
+      const { result } = renderHook(() => useGlobalQueue(running, false));
+      vi.useFakeTimers();
+      act(() => { result.current.handleRemove('job1'); });
+
+      act(() => { (toastHandler.mock.calls[0][0] as CustomEvent).detail.action.onClick(); });
+
+      expect(getPendingQueueRemovals().has('job1')).toBe(false);
+      window.removeEventListener(APP_TOAST_EVENT, toastHandler);
+    });
+
+    it('puts the row back everywhere when the server refuses the remove', async () => {
+      (api.removeProcessingQueue as any).mockRejectedValueOnce(new Error('nope'));
+      const { result } = renderHook(() => useGlobalQueue(running, false));
+      vi.useFakeTimers();
+      act(() => { result.current.handleRemove('job1'); });
+      await act(async () => {
+        vi.advanceTimersByTime(10000);
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(getPendingQueueRemovals().has('job1')).toBe(false);
+    });
   });
 
   it('closes the Clear All dialog and shows a red toast when clearing fails', async () => {

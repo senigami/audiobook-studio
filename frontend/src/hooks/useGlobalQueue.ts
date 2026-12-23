@@ -4,6 +4,7 @@ import { api } from '@/api';
 import { emitToast } from '@/utils/toast';
 import { isPendingJobStatus } from '@/utils/jobStatus';
 import type { ProcessingQueueItem } from '@/types';
+import { releasePendingQueueRemoval, setPendingQueueRemovals } from '@/store/queueRemovals';
 
 export const useGlobalQueue = (initialQueue: ProcessingQueueItem[], paused: boolean, onRefresh?: () => void) => {
     const [queue, setQueue] = useState<ProcessingQueueItem[]>(initialQueue);
@@ -23,6 +24,13 @@ export const useGlobalQueue = (initialQueue: ProcessingQueueItem[], paused: bool
     const { hiddenIds, schedule: scheduleDelete } = usePendingDeletes();
     const queueRef = useRef(queue);
     queueRef.current = queue;
+
+    // The sidebar Queue item and its popover hide a row being removed
+    // here too, so every queue view agrees the moment the user removes it.
+    // Left in place on unmount: leaving the page sends the pending removals.
+    useEffect(() => {
+        setPendingQueueRemovals(hiddenIds);
+    }, [hiddenIds]);
 
     // Sync local queue state with the incoming merged queue from the sync hook,
     // but ONLY when not dragging.
@@ -133,7 +141,12 @@ export const useGlobalQueue = (initialQueue: ProcessingQueueItem[], paused: bool
                         console.warn('Could not cancel chapter job, removing from queue anyway', e);
                     }
                 }
-                await api.removeProcessingQueue(id);
+                try {
+                    await api.removeProcessingQueue(id);
+                } catch (e) {
+                    releasePendingQueueRemoval(id);
+                    throw e;
+                }
                 // Drop it locally too: the hook un-hides the id once this
                 // resolves, and the refresh has not landed yet.
                 setQueue(prev => prev.filter(q => q.id !== id));

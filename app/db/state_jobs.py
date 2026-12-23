@@ -13,6 +13,7 @@ from .state_job_guards import (
     apply_status_regression_guard,
     normalize_segment_fields,
     apply_terminal_eta_cleanup,
+    apply_terminal_segment_map_cleanup,
     is_terminal_reset as _is_terminal_reset,
 )
 from .state_helpers import (
@@ -215,6 +216,8 @@ def update_job(job_id: str, force_broadcast: bool = False, source: Optional[str]
 
         # Guard 4: Clear ETA on terminal status
         updates = apply_terminal_eta_cleanup(updates, j)
+        # A finished job keeps no in-flight segment entries.
+        updates = apply_terminal_segment_map_cleanup(updates, j)
 
         current_status = j.get("status")
         # Capture status before any mutations so broadcast always reflects the

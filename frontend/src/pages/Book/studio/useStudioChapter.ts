@@ -12,6 +12,7 @@ import { getRawActiveRenderProgress } from '@/utils/chapterRenderProgress';
 import { resolveVoiceEngineStatus, downloadBlob, formatExportFilename } from '@/utils/chapterEditorHelpers';
 import { useSegmentHandoffQueue, getHandoffTransitions, recordExternalHandoffEvent } from '@/hooks/useSegmentHandoffQueue';
 import { useAnimatedSegmentProgress } from '@/hooks/useAnimatedSegmentProgress';
+import { selectPreparingSegmentIds } from '@/pages/Book/studio/preparingSegmentIds';
 import type { Job, SegmentProgress, SpeakerProfile, TtsEngine } from '@/types';
 import type { ResyncPreviewData } from '@/pages/ChapterEditor/components/ResyncPreviewModal';
 
@@ -322,23 +323,14 @@ export function useStudioChapter({
     return ids;
   }, [effectivePendingSegmentIds, isChapterProcessing, segments, chapterRenderDoneSegmentIds]);
 
-  const chapterRenderPreparingSegmentIds = useMemo(() => {
-    // W-PAR 006: with a map present, each entry's own `phase` decides preparing
-    // vs rendering — never keyed off START_SEGMENT/presence alone.
-    if (chapterRenderActiveSegmentsMap) {
-      const ids = new Set<string>();
-      for (const [segId, entry] of Object.entries(chapterRenderActiveSegmentsMap)) {
-        if (entry.phase === 'preparing') expandToBatchSpanIds(segId, ids);
-      }
-      return ids;
-    }
-    if (!isActiveJobPreparing || !chapterRenderActiveSegmentId) return new Set<string>();
-    const ids = new Set<string>([chapterRenderActiveSegmentId]);
-    for (const id of chapterRenderActiveBatchSegmentIds) {
-      ids.add(id);
-    }
-    return ids;
-  }, [isActiveJobPreparing, chapterRenderActiveSegmentId, chapterRenderActiveBatchSegmentIds, chapterRenderActiveSegmentsMap, expandToBatchSpanIds]);
+  const chapterRenderPreparingSegmentIds = useMemo(() => selectPreparingSegmentIds({
+    renderLive: isChapterProcessing || pageHandoff.hasPending,
+    activeSegmentsMap: chapterRenderActiveSegmentsMap,
+    activeJobPreparing: isActiveJobPreparing,
+    activeSegmentId: chapterRenderActiveSegmentId,
+    activeBatchSegmentIds: chapterRenderActiveBatchSegmentIds,
+    expandToBatchSpanIds,
+  }), [isChapterProcessing, pageHandoff.hasPending, isActiveJobPreparing, chapterRenderActiveSegmentId, chapterRenderActiveBatchSegmentIds, chapterRenderActiveSegmentsMap, expandToBatchSpanIds]);
 
   const chapterRenderRenderingSegmentIds = useMemo(() => {
     const ids = new Set<string>();

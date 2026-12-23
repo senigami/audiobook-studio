@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { Menu } from 'lucide-react';
 import type { StudioShellState } from '@/app/navigation/model';
 import type { Job, ProcessingQueueItem } from '@/types';
@@ -7,6 +7,11 @@ import { NavRail } from '@/app/layout/NavRail';
 import { TopBar } from '@/app/layout/TopBar';
 import { PlayerBar } from '@/app/layout/PlayerBar';
 import { ToolbarSlotProvider } from '@/app/layout/ToolbarActions';
+import {
+  getPendingQueueRemovals,
+  subscribePendingQueueRemovals,
+  withoutPendingRemovals,
+} from '@/store/queueRemovals';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -29,6 +34,13 @@ export const AppShell: React.FC<AppShellProps> = ({
   onRefreshQueue,
 }) => {
   const [navOpen, setNavOpen] = useState(false);
+  // Rows the user is removing on the Queue page leave the sidebar count
+  // and the popover at the same moment.
+  const removing = useSyncExternalStore(subscribePendingQueueRemovals, getPendingQueueRemovals, getPendingQueueRemovals);
+  const shellQueue = useMemo(
+    () => withoutPendingRemovals(queue ?? [], queueCount, removing),
+    [queue, queueCount, removing],
+  );
   // The window toolbar's trailing slot, where a page puts its own controls.
   const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
 
@@ -56,8 +68,8 @@ export const AppShell: React.FC<AppShellProps> = ({
           docked PlayerBar never covers content (see core.css). */}
       <div className="shell-grid">
         <NavRail
-          queueCount={queueCount}
-          queue={queue}
+          queueCount={shellQueue.queueCount}
+          queue={shellQueue.queue}
           jobs={jobs}
           paused={paused}
           onRefreshQueue={onRefreshQueue}
@@ -88,7 +100,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       <PlayerBar />
 
-      <MobileNavDrawer open={navOpen} onClose={() => setNavOpen(false)} queueCount={queueCount} />
+      <MobileNavDrawer open={navOpen} onClose={() => setNavOpen(false)} queueCount={shellQueue.queueCount} />
     </div>
   );
 };
