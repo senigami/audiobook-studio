@@ -141,6 +141,58 @@ def _normalize_speaker_wav_paths(speaker_wav_paths, voice_profile_dir=None):
     return None, None
 
 
+PAUSE_CHAR = ";"
+
+
+def _has_speech(text: str) -> bool:
+    return any(c.isalnum() for c in text)
+
+
+def _pause_plan(sentence: str) -> list:
+    """Split one sentence into ``("say", text)`` and ``("pause", count)`` steps.
+
+    Every ``;`` is a silent pause marker (#486). A leading or trailing run of
+    markers pauses before or after the speech; markers inside the sentence
+    split it only when every spoken part has at least three words, because
+    XTTS hallucinates on tiny fragments such as "Effie.". Otherwise the
+    inner markers stay in the text and the sentence is spoken whole.
+    """
+    body = sentence.strip()
+    stripped = body.lstrip(PAUSE_CHAR + " ")
+    lead = body[: len(body) - len(stripped)].count(PAUSE_CHAR)
+    core = stripped.rstrip(PAUSE_CHAR + " ")
+    trail = stripped[len(core):].count(PAUSE_CHAR)
+
+    plan: list = []
+
+    def pause(count: int) -> None:
+        if count <= 0:
+            return
+        if plan and plan[-1][0] == "pause":
+            plan[-1] = ("pause", plan[-1][1] + count)
+        else:
+            plan.append(("pause", count))
+
+    pause(lead)
+    if _has_speech(core):
+        parts = core.split(PAUSE_CHAR)
+        spoken = [p.strip() for p in parts if _has_speech(p)]
+
+        def is_safe(t: str) -> bool:
+            return len([w for w in t.split() if _has_speech(w)]) >= 3
+
+        if len(parts) > 1 and all(is_safe(p) for p in spoken):
+            for idx, part in enumerate(parts):
+                if _has_speech(part):
+                    plan.append(("say", part.strip()))
+                if idx < len(parts) - 1:
+                    pause(1)
+        else:
+            plan.append(("say", core))
+    pause(trail)
+    return plan
+
+
 def _run_synthesis_loop(
     script,
     tts,
@@ -206,7 +258,6 @@ def _run_synthesis_loop(
     SAMPLE_RATE = 24000
     SENTENCE_PAUSE_MS = 180
     PARAGRAPH_PAUSE_MS = 650
-    PAUSE_CHAR = ";"
     PAUSE_CHAR_MS = 400
 
     all_wav_chunks: list = []
@@ -284,7 +335,9 @@ def _run_synthesis_loop(
                     sentences = tts.tts_tokenizer.split_sentences(paragraph)
                 else:
                     sentences = [paragraph]
-                sentences = [s for s in sentences if s and s.strip() and any(c.isalnum() for c in s)]
+                # Keep a sentence of bare pause markers (the splitter breaks
+                # "Title.;;" into "Title." and ";;"): it is silence, not nothing.
+                sentences = [s for s in sentences if s and s.strip() and (_has_speech(s) or PAUSE_CHAR in s)]
                 all_sentences.append(sentences)
                 total_sentences += len(sentences)
 
@@ -293,37 +346,16 @@ def _run_synthesis_loop(
 
             for p_idx, sentences in enumerate(all_sentences):
                 for s_idx, sentence in enumerate(sentences):
-                    if PAUSE_CHAR in sentence:
-                        sub_parts = [p.strip() for p in sentence.split(PAUSE_CHAR) if p.strip()]
-
-                        def is_safe(t):
-                            words = [w for w in t.split() if any(c.isalnum() for c in w)]
-                            return len(words) >= 3
-
-                        if all(is_safe(p) for p in sub_parts):
-                            for sp_idx, sub_part in enumerate(sub_parts):
-                                sub_text = sub_part.strip()
-                                if sub_text and any(c.isalnum() for c in sub_text):
-                                    wav_chunk = _synthesize_one(sub_text, latents, fallback_sw)
-                                    chunk_tensor = _torch.FloatTensor(wav_chunk)
-                                    all_wav_chunks.append(chunk_tensor)
-                                    segment_wav_chunks.append(chunk_tensor)
-                                if sp_idx < len(sub_parts) - 1:
-                                    pause_samples = int(SAMPLE_RATE * PAUSE_CHAR_MS / 1000)
-                                    silence = _torch.zeros(pause_samples)
-                                    all_wav_chunks.append(silence)
-                                    segment_wav_chunks.append(silence)
-                                    pause_indices.add(len(all_wav_chunks) - 1)
-                        else:
-                            wav_chunk = _synthesize_one(sentence, latents, fallback_sw)
+                    for step, value in _pause_plan(sentence):
+                        if step == "say":
+                            wav_chunk = _synthesize_one(value, latents, fallback_sw)
                             chunk_tensor = _torch.FloatTensor(wav_chunk)
-                            all_wav_chunks.append(chunk_tensor)
-                            segment_wav_chunks.append(chunk_tensor)
-                    else:
-                        wav_chunk = _synthesize_one(sentence, latents, fallback_sw)
-                        chunk_tensor = _torch.FloatTensor(wav_chunk)
+                        else:
+                            chunk_tensor = _torch.zeros(int(SAMPLE_RATE * PAUSE_CHAR_MS * value / 1000))
                         all_wav_chunks.append(chunk_tensor)
                         segment_wav_chunks.append(chunk_tensor)
+                        if step == "pause":
+                            pause_indices.add(len(all_wav_chunks) - 1)
 
                     sentences_done += 1
                     if total_sentences > 0:

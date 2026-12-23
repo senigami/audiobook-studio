@@ -96,12 +96,19 @@ def _sanitize_ascii(text: str) -> str:
 
 
 def _ensure_terminal_punct(text: str) -> str:
-    """Promote a trailing soft-punct to a period; add period when absent."""
+    """Promote a trailing soft-punct to a period; add period when absent.
+
+    A trailing run of ';' is the silent pause marker, not soft punctuation
+    (#486): it is set aside, the text before it gets its full stop, and the
+    markers go back on the end ("Title;;" -> "Title.;;").
+    """
+    body = text.rstrip("; ")
+    markers = text[len(body):].replace(" ", "")
     # If cleanup leaves a line ending in a soft punctuation mark, promote it.
-    text = re.sub(r'([,;:])(["\')\]]*)$', r'.\2', text)
-    if text and not re.search(r'[.!?]["\')\]\s]*$', text):
-        text += "."
-    return text
+    body = re.sub(r'([,;:])(["\')\]]*)$', r'.\2', body)
+    if body and not re.search(r'[.!?]["\')\]\s]*$', body):
+        body += "."
+    return body + markers
 
 
 # ---------------------------------------------------------------------------
