@@ -72,19 +72,19 @@ def test_clean_tree_passes(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "text",
+    ("text", "rule"),
     [
-        "AI voice: Studio Narrator, by Steven L. Dunn\n",
-        "Please credit: Voice: Steven L. Dunn\n",
-        "See the Studio Voice License.\n",
-        "https://brightodditypress.com/contact.html\n",
+        ("AI voice: Studio Narrator, by Steven L. Dunn\n", "credit line"),
+        ("Please credit: Voice: Steven L. Dunn\n", "old credit wording"),
+        ("See the Studio Voice License.\n", "US spelling"),
+        ("https://brightodditypress.com/contact.html\n", "contact URL variant"),
     ],
 )
-def test_altered_credit_or_licence_wording_fails(tmp_path, text):
+def test_altered_credit_or_licence_wording_fails(tmp_path, text, rule):
     files, sha = _good_tree(tmp_path)
     _write(tmp_path, "wiki.md", text)
     errors = _errors(tmp_path, files + ["wiki.md"], sha)
-    assert any(e.startswith("wiki.md:1:") for e in errors)
+    assert any(e.startswith("wiki.md:1:") and rule in e for e in errors)
 
 
 def test_voice_licence_filename_variant_fails_but_canonical_name_passes(tmp_path):

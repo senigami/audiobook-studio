@@ -12,6 +12,11 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
+
+# A static scan of the handler source: a build-time sweep, run with `pytest -m ondemand`.
+pytestmark = pytest.mark.ondemand
+
 
 # ---------------------------------------------------------------------------
 # Paths

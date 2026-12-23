@@ -22,3 +22,7 @@ Homepage = "https://github.com/audiobook-studio/tts-xtts"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m 'not ondemand'"
+markers = [
+    "ondemand: build-time verification sweep, deselected by default; run with `pytest -m ondemand`",
+]

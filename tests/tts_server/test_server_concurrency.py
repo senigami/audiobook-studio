@@ -166,7 +166,7 @@ class TestSynthesizeNonBlocking:
 
         return _BlockingEngine()
 
-    def test_two_concurrent_requests_complete_below_serial_sum(self, tmp_path):
+    def test_two_concurrent_requests_overlap_in_the_engine(self, tmp_path):
         from app.tts_server.server import app
         from httpx import ASGITransport, AsyncClient
 

@@ -191,6 +191,7 @@ def test_project_snapshot_portability_and_validation() -> None:
         validate_project_snapshot(snapshot, expected_project_id="other-project")
 
 
+@pytest.mark.ondemand
 @pytest.mark.parametrize(
     "module_path",
     [
