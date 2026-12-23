@@ -12,16 +12,16 @@ The handful of ideas that make the rest of Studio make sense.
 
 ## The book tabs
 
-A book opens at `/book/<id>/<tab>`:
+A book opens at `/book/<id>/<stage>`:
 
-| Tab | What it's for |
+| Stage | What it's for |
 |-----|---------------|
 | **Book** | Title, author, series, description, cover, and Continue listening |
 | **Contents** | Add, import, reorder and open chapters |
 | **Cast** | The narrator and every character, with their voices |
-| **Lexicon** | How this book's tricky words should be pronounced |
+| **Pronunciation** | How this book's tricky words should be pronounced |
 | **Publish** | Assemble and download the finished audiobook |
-| **Backups** | Saved ZIP snapshots of the book |
+| **Backups** | Saved ZIP snapshots of the book (in the More menu) |
 
 Opening a chapter takes you to the **chapter workspace** at `/book/<id>/chapter/<chapterId>`. It has four modes:
 

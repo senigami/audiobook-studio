@@ -1,7 +1,9 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NavRail } from '@/app/layout/NavRail';
+import { recordRecentBook, resetRecentBooksCacheForTests } from '@/app/layout/recentBooks';
+import { closeQueuePopover } from '@/app/layout/queuePopoverStore';
 import { STORAGE_KEY as RAIL_STORAGE_KEY } from '@/utils/railState';
 
 function LocationProbe() {
@@ -12,6 +14,8 @@ function LocationProbe() {
 describe('NavRail', () => {
   beforeEach(() => {
     localStorage.clear();
+    resetRecentBooksCacheForTests();
+    closeQueuePopover();
     document.documentElement.removeAttribute('data-theme');
   });
 
@@ -29,7 +33,7 @@ describe('NavRail', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('DEVELOPER')).toBeTruthy();
+    expect(screen.getByText('Developer')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Progress test' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Event stream' })).toBeTruthy();
   });
@@ -79,15 +83,15 @@ describe('NavRail', () => {
     expect(nav.getAttribute('style')).toContain('--nav-rail-expanded-width: 250px');
   });
 
-  it('shows and hides the Activity queue badge based on queueCount', () => {
+  it('shows and hides the Queue count badge based on queueCount', () => {
     const { rerender } = render(
       <MemoryRouter initialEntries={['/']}>
         <NavRail queueCount={3} />
       </MemoryRouter>,
     );
 
-    const activityButton = screen.getByRole('button', { name: 'Activity' });
-    expect(within(activityButton).getByText('3')).toBeTruthy();
+    const queueButton = screen.getByRole('button', { name: 'Queue, 3 active' });
+    expect(within(queueButton).getByText('3')).toBeTruthy();
 
     rerender(
       <MemoryRouter initialEntries={['/']}>
@@ -95,9 +99,78 @@ describe('NavRail', () => {
       </MemoryRouter>,
     );
 
-    const activityButtonWithoutBadge = screen.getByRole('button', { name: 'Activity' });
-    expect(within(activityButtonWithoutBadge).queryByText('0')).toBeNull();
-    expect(activityButtonWithoutBadge.querySelector('.nav-rail__badge')).toBeNull();
+    const queueWithoutBadge = screen.getByRole('button', { name: 'Queue' });
+    expect(queueWithoutBadge.querySelector('.nav-rail__badge')).toBeNull();
+  });
+
+  it('opens the Queue popover from the Queue item instead of navigating', async () => {
+    render(
+      <MemoryRouter initialEntries={['/library']}>
+        <LocationProbe />
+        <NavRail queue={[]} />
+      </MemoryRouter>,
+    );
+
+    const queueButton = screen.getByRole('button', { name: 'Queue' });
+    expect(queueButton).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(queueButton).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(queueButton);
+
+    expect(await screen.findByRole('dialog', { name: 'Queue' })).toBeTruthy();
+    expect(queueButton).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/library');
+
+    fireEvent.click(queueButton);
+    expect(screen.queryByRole('dialog', { name: 'Queue' })).toBeNull();
+  });
+
+  it('closes the Queue popover when the page changes', async () => {
+    render(
+      <MemoryRouter initialEntries={['/library']}>
+        <NavRail queue={[]} />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+    expect(await screen.findByRole('dialog', { name: 'Queue' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Voices' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Queue' })).toBeNull();
+    });
+  });
+
+  it('lists recent books, marks the open one and opens a book from it', async () => {
+    recordRecentBook({ id: 'b2', title: 'Second Book', coverUrl: null });
+    recordRecentBook({ id: 'b1', title: 'First Book', coverUrl: null });
+
+    render(
+      <MemoryRouter initialEntries={['/book/b1/contents']}>
+        <LocationProbe />
+        <NavRail />
+      </MemoryRouter>,
+    );
+
+    const group = screen.getByRole('group', { name: 'Recent books' });
+    const rows = within(group).getAllByRole('button');
+    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual(['First Book', 'Second Book']);
+    expect(rows[0]).toHaveAttribute('aria-current', 'page');
+    // Library is not also marked while a book is open.
+    expect(screen.getByRole('button', { name: 'Library' })).not.toHaveAttribute('aria-current');
+
+    fireEvent.click(rows[1]);
+    expect(await screen.findByTestId('pathname')).toHaveTextContent('/book/b2');
+  });
+
+  it('shows no Recent books group before any book was opened', () => {
+    render(
+      <MemoryRouter initialEntries={['/library']}>
+        <NavRail />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole('group', { name: 'Recent books' })).toBeNull();
   });
 
   it('flips the document theme in both directions', () => {
@@ -143,7 +216,7 @@ describe('NavRail', () => {
 
       expect(document.querySelector('.nav-rail__overlay')).toBeTruthy();
       expect(localStorage.getItem(RAIL_STORAGE_KEY)).toBe('true');
-      expect(screen.getByText('CREATE')).toBeTruthy();
+      expect(screen.getByText('Studio', { selector: '.nav-rail__group-label' })).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }

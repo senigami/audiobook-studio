@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MobileNavDrawer } from '@/app/layout/MobileNavDrawer';
+import { recordRecentBook, resetRecentBooksCacheForTests } from '@/app/layout/recentBooks';
 import { setDevModeEnabled } from '@/utils/devMode';
 
 function LocationProbe() {
@@ -12,6 +13,7 @@ function LocationProbe() {
 describe('MobileNavDrawer', () => {
   beforeEach(() => {
     localStorage.clear();
+    resetRecentBooksCacheForTests();
     document.documentElement.removeAttribute('data-theme');
   });
 
@@ -47,6 +49,37 @@ describe('MobileNavDrawer', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('sends Queue straight to the Queue page on a phone', async () => {
+    const onClose = vi.fn();
+
+    render(
+      <MemoryRouter initialEntries={['/library']}>
+        <LocationProbe />
+        <MobileNavDrawer open={true} onClose={onClose} queueCount={2} />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Queue, 2 active' }));
+
+    expect(await screen.findByTestId('pathname')).toHaveTextContent('/queue');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists recent books like the sidebar', async () => {
+    recordRecentBook({ id: 'b1', title: 'First Book', coverUrl: null });
+
+    render(
+      <MemoryRouter initialEntries={['/library']}>
+        <LocationProbe />
+        <MobileNavDrawer open={true} onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'Recent books' })).getByRole('button', { name: 'First Book' }));
+
+    expect(await screen.findByTestId('pathname')).toHaveTextContent('/book/b1');
+  });
+
   it('closes from the backdrop', () => {
     const onClose = vi.fn();
 
@@ -68,7 +101,7 @@ describe('MobileNavDrawer', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.queryByText('DEVELOPER')).toBeNull();
+    expect(screen.queryByText('Developer')).toBeNull();
 
     act(() => {
       setDevModeEnabled(true);
@@ -79,7 +112,7 @@ describe('MobileNavDrawer', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('DEVELOPER')).toBeTruthy();
+    expect(screen.getByText('Developer')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Progress test' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Event stream' })).toBeTruthy();
   });

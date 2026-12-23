@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Project } from '@/types';
 import { emitToast } from '@/utils/toast';
 import { api } from '@/api';
+import { removeRecentBook } from '@/app/layout/recentBooks';
 import { parseSeriesPositionInput } from '@/utils/seriesPosition';
 
 export const useProjectLibrary = (onSelectProject?: (projectId: string) => void) => {
@@ -219,6 +220,8 @@ export const useProjectLibrary = (onSelectProject?: (projectId: string) => void)
             failureMessage: `Couldn't delete ${name}`,
             run: async () => {
                 await api.deleteProject(projectId);
+                // The sidebar's Recent books must not link to a deleted book.
+                removeRecentBook(projectId);
                 // Drop it locally too: the hook un-hides the id once this
                 // resolves, before loadProjects lands.
                 setProjects(prev => prev.filter(p => p.id !== projectId));

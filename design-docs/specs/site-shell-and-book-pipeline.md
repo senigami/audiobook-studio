@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.13.0
+spec_version: 1.14.0
 status: active
 created: 2026-06-13
 updated: 2026-12-23
@@ -10,6 +10,10 @@ sources:
   - frontend/src/app/layout/AppShell.tsx
   - frontend/src/app/layout/NavRail.tsx
   - frontend/src/app/layout/TopBar.tsx
+  - frontend/src/app/layout/BookToolbar.tsx
+  - frontend/src/app/layout/QueuePopover.tsx
+  - frontend/src/app/layout/navData.ts
+  - frontend/src/app/layout/recentBooks.ts
   - frontend/src/components/layout/Layout.tsx
   - frontend/src/pages/Book/
   - frontend/src/demo/stages/siteMockup/panes/directorsConsole.tsx
@@ -40,6 +44,7 @@ sources:
 | 1.10.3  | 2026-12-09 | Section 3.4: the visit is bound to each function when it is created for a render, so a load, save or other write kept from an earlier visit changes nothing; the delayed queue sync is cancelled on a chapter change. |
 | 1.10.4  | 2026-12-14 | Section 2.6: Settings > About also carries a static Credits card (publisher, Apache License link, engine-terms note with an Open Engines link, Studio Narrator credit with a Copy Credit button). It renders while the About data is loading or failed, calls no API, and is not on any main screen. About tab description now mentions credits and licenses. |
 | 1.11.0  | 2026-12-17 | Section 2.6: on app open the shell shows one non-blocking, session-dismissible engine-verification banner above the routed page when any enabled engine has status `unverified` (reused from `/api/home` engines; no new status). It names each engine with its `health_message` reason, offers **Verify now** (runs the existing verify action in place and shows each result inline, then refreshes engine data) and a link to the Engines page, and is hidden on `/engines`. Engine-problem copy elsewhere (disabled, needs setup, needs verification) sends the user to the Engines page, not Settings; the default engine and default voice stay in Settings. |
+| 1.14.0 | 2026-12-23 | **App shell M1 (#534, owner-approved mockup).** The sidebar runs the full window height and holds destinations only: Studio (Library, Voices, Queue with its count), Recent books, then Engines, Integrations and Settings pinned at the bottom (Developer above them in developer mode); sentence-case headings, rounded selection, the brand at the top. The window toolbar sits at the top of the content column. Inside a book it is the book toolbar: back to Library, the title with "N of M chapters rendered", the stages as one segmented control (`tablist`: Book, Contents, Cast, Pronunciation, Publish) and a More menu holding Backups; at phone width the control becomes a stage menu. No breadcrumb, no in-page stage tab bar, no sidebar stage list, no runtime or "Predicted" pills (runtime moved to the Book page). Lexicon is renamed Pronunciation (`/book/:id/lexicon` and a stored `lexicon` choice map to `pronunciation`). The Queue item opens a popover (current job and its reported progress, Pause or Resume, Finished today, Show all); the queue drawer is gone; `/queue` is the Queue page, which the Activity page folded into, and `/activity` redirects to it. The connection state shows in words only when it is not fine. The route alone persists the last stage. |
 | 1.13.0 | 2026-12-23 | Section 4: the legacy `/project/:id/details` screen and its route are deleted (#501). The path now redirects to the Book stage (`/book/:id/book`); the library's Details button and Project Details menu item open the Book stage (`/book/:id/book`). |
 | 1.12.4 | 2026-12-19 | Enable the Stage view in the chapter editor view menu and ScriptView. |
 | 1.12.3 | 2026-12-19 | Restore chapter rename in workspace actions and map safe-text word painting to source words. |
@@ -71,33 +76,39 @@ The app shell MUST live under `frontend/src/app/layout/`. The current implementa
 
 Every routed page MUST render inside the shared shell with these layers:
 
-1. A top bar spanning the full width.
-2. A left rail for global navigation.
-3. A body column that holds the routed page content.
-4. A mobile drawer that reuses the same navigation model on small screens.
+1. A left rail (sidebar) for global navigation, running the full window height.
+2. A content column beside it: the window toolbar (`TopBar`) at its top, then the routed page content.
+3. A mobile drawer that reuses the same navigation model on small screens.
+4. The Queue popover, anchored to the rail's Queue item.
 
 Global navigation MUST NOT be duplicated per page. Page components may render page-local headings, tabs, or toolbars, but they MUST NOT create their own separate top-level navigation chrome.
 
-### 2.3 Top bar behavior
+### 2.3 Window toolbar behavior
 
-The top bar MUST provide:
+The window toolbar (`TopBar`) MUST provide:
 
-- A breadcrumb/context slot for the active page.
-- A book identity slot when the current route is inside `/book/:bookId/*`.
-- A connection indicator derived from shell hydration state.
-- A Queue button that opens the shared queue drawer and reflects the queue count.
+- Outside a book: the page title (Library, Voices, Queue, Engines, Integrations, Settings; none on the Welcome splash). There is no breadcrumb.
+- Inside `/book/:bookId/*`: the book toolbar (`BookToolbar`), described below.
+- A connection status derived from shell hydration state, with `role="status"`. When the connection is ready it is announced to screen readers only; otherwise it shows a dot with a word (Connecting, Reconnecting, Recovering, Refreshing, Not connected). A bare unlabelled dot is not allowed.
+- At phone width only (≤768px): the navigation button that opens the mobile drawer, and the brand (home) link, which the hidden rail holds on desktop.
 
-The book identity line is the canonical place for book metadata in the shell. Book pages MUST not recreate a separate header strip above the stage content.
+There is no Queue button in the toolbar; the queue lives in the rail (§2.4).
+
+**Book toolbar.** On a book stage route the toolbar shows, in order: a back button to the Library (`aria-label="Back to Library"`); the book title with a subtitle "N of M chapters rendered" (", K rendering" when a job for a chapter has started; "No chapters yet" for an empty book), counting a chapter as rendered on the chapter workspace header's rule; the stages as one segmented control; and a More menu. The segmented control is a `tablist` named "Book stages" whose tabs control the stage content region (`id="book-stage-panel"`, `role="tabpanel"`); it has roving focus (only the selected tab is in the Tab order, or the first tab when no stage is selected), and Left/Right/Home/End move and switch. At phone width the control is replaced by a stage menu (`menuitemradio` items) so no stage scrolls off-screen. The More menu holds Backups. Switching stage keeps `?chapter=`. In the chapter editor (`/book/:id/chapter/:chapterId`) the toolbar shows only the title, subtitle and More; the editor's own toolbar carries chapter navigation.
+
+The book toolbar is the canonical place for book identity in the shell. It MUST NOT carry runtime or prediction pills (runtime is on the Book page), and book pages MUST NOT recreate a separate header strip or tab bar above the stage content.
 
 ### 2.4 Rail behavior
 
-The rail MUST provide the grouped primary navigation:
+The rail holds destinations only, in this order:
 
-- CREATE: Library, Voices
-- MONITOR: Activity
-- PLATFORM: Engines, Integrations
-- MANAGE: Settings
-- DEVELOPER: Progress test, Event stream, only in developer mode
+- The brand (home link to the Welcome splash) at the top.
+- **Studio**: Library, Voices, Queue. Queue shows the live queue count as a badge (its accessible name says "Queue, N active") and opens the Queue popover (§2.4.1) instead of navigating; it is `aria-haspopup="dialog"` with `aria-expanded`.
+- **Recent books**: up to five recently opened books, newest first, each with a small cover; the open book's row is the selection (Library is not also selected inside a book). The list is kept in `localStorage` (`studio.recentBooks.v1`), recorded when a book's project loads and cleared of a book when it is deleted from the Library. It is a convenience list, never canonical data; the group is hidden when empty.
+- Pinned at the bottom, unlabelled: Engines, Integrations, Settings; with **Developer** (Progress test, Event stream) above them only in developer mode.
+- The theme toggle and collapse control in the bottom row.
+
+Group headings are sentence case. The selected row is a rounded tint (accent text on `--accent-glow`), not a side bar. The rail MUST NOT list a book's stages or chapters.
 
 The rail MUST remain collapsible, MUST preserve its state across reloads, and MUST reuse the same theme toggle and navigation model everywhere it appears. When collapsed, it MAY show hover/focus expansion as an overlay, but that overlay MUST not mutate the persisted collapsed state.
 
@@ -107,13 +118,19 @@ The collapse control's **visual form** is a thin vertical **pill**: 14px wide ×
 
 The rail MUST expose a draggable resize handle on its trailing edge when expanded. Dragging the handle MUST change the shared rail width, MUST persist the expanded width across reloads, and MUST shift the main content column rather than overlaying it. The resize affordance MUST be independent from the collapsed state.
 
-The rail MUST show queue status on Activity. It MUST preserve the `StatusOrb` component anywhere chapter status is shown; plain dots are not acceptable stand-ins.
+The rail MUST show queue status on the Queue item. `StatusOrb` MUST be preserved anywhere chapter status is shown; plain dots are not acceptable stand-ins.
 
-Where the rail shows the contextual chapter list, each chapter MUST be represented by its `StatusOrb` + an abbreviated **`Ch N`** label (the number, not the full title — full titles truncate at rail width and become unreadable noise). The full title MUST stay available on demand: in the row's `title`/tooltip and in the center-column breadcrumb chapter dropdown, which is the canonical full-name chapter switcher. The rail list (abbreviated, always-visible position map) and the breadcrumb dropdown (full names, on demand) are complementary, not redundant.
+#### 2.4.1 Queue popover
+
+The Queue item opens a non-modal popover (`QueuePopover`, `role="dialog"` named "Queue") beside it, like Safari's downloads popover. It shows: the job running now (else the first waiting one) with its chapter title, book name, a status word ("Rendering, 33%", "Preparing", "Finishing", "Waiting", "Paused") and a native `<progress>` bar from the job's own reported `progress` only while it has started (nothing is estimated); "N more waiting"; Pause or Resume (hidden when nothing is queued and the queue is not paused; a failed toggle reverts and says so); "Finished today: N" (jobs `done` with `completed_at` since local midnight); and **Show all**, which opens the Queue page (`/queue`). Focus moves into the popover on open; Escape closes it and returns focus to the Queue item; a click outside or a page change closes it. Pages can open it too ("Queue remaining" on Contents does after enqueueing); at phone width, where there is no rail, they open the Queue page instead, and the drawer's Queue item goes straight to `/queue`.
 
 ### 2.5 Mobile drawer behavior
 
-At mobile widths, the rail MAY be hidden and the same navigation data MUST be rendered in the mobile drawer. The drawer MUST share the same route map and theme toggle behavior as the rail.
+At mobile widths, the rail MAY be hidden and the same navigation data MUST be rendered in the mobile drawer, including Recent books. The drawer MUST share the same route map and theme toggle behavior as the rail.
+
+### 2.5.1 Queue page
+
+`/queue` is the Queue page: the live queue and history (`GlobalQueue`) with the stats column. The former Activity page folded into it; `/activity` redirects to `/queue` (replace). One name everywhere: "Queue".
 
 ### 2.6 Platform & Manage destinations (Engines / Integrations / thin Settings)
 
@@ -150,16 +167,18 @@ The Library **grid** view offers a macOS Finder–style **cover-size slider** fo
 
 The book workspace MUST live at:
 
-- `/book/:bookId`
-- `/book/:bookId/manuscript`
-- `/book/:bookId/casting`
-- `/book/:bookId/studio`
-- `/book/:bookId/review`
+- `/book/:bookId` (redirects to the last visited stage)
+- `/book/:bookId/book`
+- `/book/:bookId/contents`
+- `/book/:bookId/cast`
+- `/book/:bookId/pronunciation` (`/book/:bookId/lexicon` redirects here, query kept)
 - `/book/:bookId/publish`
+- `/book/:bookId/backups` (reached from the toolbar's More menu)
+- `/book/:bookId/chapter/:chapterId` (chapter editor)
 
-`/book/:bookId` MUST redirect to the last visited stage for that book, defaulting to `studio` when no persisted choice exists.
+`/book/:bookId` MUST redirect to the last visited stage for that book, defaulting to `book` when no persisted choice exists.
 
-The stage tabs MUST be real routes. The route itself is authoritative for which stage is active.
+The stages MUST be real routes. The route itself is authoritative for which stage is active.
 
 ### 3.2 Stage responsibilities
 
@@ -243,17 +262,19 @@ Publish owns the ship-ready book surface:
 - Assembly selection and assembly progress.
 - Backups and audiobook downloads.
 
-### 3.3 Stage tabs and persistence
+### 3.3 Stage control and persistence
 
-The stage tab set is fixed by the pipeline and MUST remain in this order:
+The toolbar's stage control is fixed and MUST remain in this order:
 
-1. Manuscript
-2. Casting
-3. Studio
-4. Review
+1. Book
+2. Contents
+3. Cast
+4. Pronunciation
 5. Publish
 
-When a stage tab is activated, the selection MUST be persisted per book so the next visit returns to the last chosen stage.
+Backups is a stage route but not in the control; it lives in the More menu.
+
+The stage a book route shows MUST be persisted per book (`studio.book.<id>.lastStage`) so the next visit returns to it, however the user got there (control, menu, link). A stored `lexicon` reads back as `pronunciation`.
 
 ---
 

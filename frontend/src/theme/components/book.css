@@ -5,41 +5,6 @@
   color: var(--text-primary);
 }
 
-.book-stage-tabs {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  overflow-x: auto;
-  padding: 0.35rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.book-stage-tabs__link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.75rem; /* 44px — HIG minimum tap target for tab/nav items */
-  padding: 0.45rem 0.8rem;
-  border-radius: var(--radius-button);
-  color: var(--text-secondary);
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.book-stage-tabs__link:hover {
-  background: var(--accent-glow);
-  color: var(--action-primary);
-}
-
-.book-stage-tabs__link--active {
-  background: var(--accent-glow);
-  color: var(--action-primary);
-}
-
 .book-stage {
   display: flex;
   flex-direction: column;

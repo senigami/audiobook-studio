@@ -1,84 +1,95 @@
-import { useMatch, useNavigate } from 'react-router-dom';
-import { ChevronRight, Zap } from 'lucide-react';
+import { useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { getActiveNavId } from '@/app/layout/navData';
 import type { ReactNode } from 'react';
 import { BrandLogo } from '@/components/layout/BrandLogo';
+import { BookToolbar } from '@/app/layout/BookToolbar';
 import type { StudioShellState } from '@/app/navigation/model';
 
 type TopBarShellState = Pick<StudioShellState, 'navigation' | 'hydration'>;
 
 interface TopBarProps {
-  breadcrumb?: ReactNode;
-  identitySlot?: ReactNode;
+  /** Overrides the page title shown for non-book routes. */
+  title?: ReactNode;
   mobileNavButton?: ReactNode;
   shellState?: TopBarShellState;
-  queueCount?: number;
-  isQueueOpen?: boolean;
-  onToggleQueue?: () => void;
 }
 
 type ConnectionTone = 'success' | 'warning' | 'muted';
 
-const ROUTE_KIND_LABELS: Record<string, string> = {
+const PAGE_TITLES: Record<string, string> = {
   library: 'Library',
-  queue: 'Queue',
   voices: 'Voices',
-  settings: 'Settings',
-  activity: 'Activity',
+  queue: 'Queue',
   engines: 'Engines',
   integrations: 'Integrations',
+  settings: 'Settings',
 };
 
-// Returns undefined (rather than a guessed fallback) when the route kind has
-// no known label — showing no breadcrumb is preferable to showing a wrong one.
-function getDefaultBreadcrumbLabel(shellState?: TopBarShellState): string | undefined {
-  if (!shellState) {
-    return 'Library';
-  }
-
-  return ROUTE_KIND_LABELS[shellState.navigation.routeKind];
+// Undefined (rather than a guessed fallback) when the route has no known
+// title, such as the Welcome splash: no title is better than a wrong one.
+function getDefaultTitle(pathname: string): string | undefined {
+  return PAGE_TITLES[getActiveNavId(pathname)];
 }
 
 function getConnectionState(status?: TopBarShellState['hydration']['status']): {
   tone: ConnectionTone;
-  title: string;
+  label: string;
 } {
   switch (status) {
     case 'ready':
-      return { tone: 'success', title: 'Connection ready' };
+      return { tone: 'success', label: 'Connected' };
     case 'bootstrap':
-      return { tone: 'warning', title: 'Connection bootstrapping' };
+      return { tone: 'warning', label: 'Connecting' };
     case 'reconnecting':
-      return { tone: 'warning', title: 'Connection reconnecting' };
+      return { tone: 'warning', label: 'Reconnecting' };
     case 'recovering':
-      return { tone: 'warning', title: 'Connection recovering' };
+      return { tone: 'warning', label: 'Recovering' };
     case 'refreshing':
-      return { tone: 'warning', title: 'Connection refreshing' };
+      return { tone: 'warning', label: 'Refreshing' };
     case 'error':
-      return { tone: 'muted', title: 'Connection unavailable' };
+      return { tone: 'muted', label: 'Not connected' };
     default:
-      return { tone: 'muted', title: 'Connection unavailable' };
+      return { tone: 'muted', label: 'Not connected' };
   }
 }
 
-export function TopBar({
-  breadcrumb,
-  identitySlot,
-  mobileNavButton,
-  shellState,
-  queueCount,
-  isQueueOpen,
-  onToggleQueue,
-}: TopBarProps) {
+/**
+ * The window toolbar at the top of the content column. Inside a book it is
+ * the book toolbar (title and stages); elsewhere it carries the page title.
+ * The connection state shows only when something is wrong, with a word, not
+ * a bare dot. At phone width it also carries the navigation button and the
+ * brand, which the hidden sidebar holds on desktop.
+ */
+export function TopBar({ title, mobileNavButton, shellState }: TopBarProps) {
   const navigate = useNavigate();
-  const defaultBreadcrumb = getDefaultBreadcrumbLabel(shellState);
+  const { pathname } = useLocation();
+  const inBook = Boolean(useMatch('/book/:bookId/*'));
+  const defaultTitle = getDefaultTitle(pathname);
   const connection = getConnectionState(shellState?.hydration.status);
-  const showQueueBadge = typeof queueCount === 'number' && queueCount > 0;
 
-  // Inside a book the breadcrumb becomes a continuous path: Library / [book] / Stage.
-  const stageMatch = useMatch('/book/:bookId/:stage');
-  const stageParam = stageMatch?.params.stage;
-  const stageLabel = stageParam ? stageParam.charAt(0).toUpperCase() + stageParam.slice(1) : null;
-  const inBook = Boolean(stageMatch);
+  const connectionStatus = (
+    <span className="top-bar__connection" role="status" data-state={connection.tone}>
+      {connection.tone === 'success' ? (
+        <span className="sr-only">{connection.label}</span>
+      ) : (
+        <>
+          <span className="top-bar__connection-dot" aria-hidden="true" />
+          <span className="top-bar__connection-label">{connection.label}</span>
+        </>
+      )}
+    </span>
+  );
+
+  if (inBook) {
+    return (
+      <header className="top-bar top-bar--book">
+        <BookToolbar leading={mobileNavButton} />
+        {connectionStatus}
+      </header>
+    );
+  }
+
+  const pageTitle = title ?? defaultTitle;
 
   return (
     <header className="top-bar">
@@ -93,55 +104,11 @@ export function TopBar({
         <BrandLogo scale={0.7} showIcon />
       </button>
 
-      <span className="top-bar__divider" aria-hidden="true" />
-
-      <nav className="top-bar__breadcrumb" aria-label="Breadcrumb">
-        {inBook ? (
-          <>
-            <button
-              type="button"
-              className="top-bar__crumb-link"
-              onClick={() => navigate('/library')}
-            >
-              Library
-            </button>
-            <span className="top-bar__breadcrumb-caret" aria-hidden="true"><ChevronRight size={14} /></span>
-            {/* Book identity, threaded inline into the breadcrumb path. */}
-            <span className="top-bar__crumb-identity" data-testid="topbar-identity-slot">
-              {identitySlot}
-            </span>
-            <span className="top-bar__breadcrumb-caret" aria-hidden="true"><ChevronRight size={14} /></span>
-            <span className="top-bar__crumb-current">{stageLabel}</span>
-          </>
-        ) : breadcrumb ?? defaultBreadcrumb ? (
-          // Single-level breadcrumb: no following segment, so no trailing caret —
-          // Apple navigation bars never show a separator pointing at nothing.
-          <span className="top-bar__breadcrumb-label">{breadcrumb ?? defaultBreadcrumb}</span>
-        ) : null}
-      </nav>
+      {pageTitle ? <div className="top-bar__title">{pageTitle}</div> : null}
 
       <div className="top-bar__spacer" />
 
-      <span
-        className="top-bar__connection-dot"
-        role="status"
-        title={connection.title}
-        data-state={connection.tone}
-      >
-        <span className="sr-only">{connection.title}</span>
-      </span>
-
-      <button
-        type="button"
-        className="top-bar__queue-btn"
-        onClick={onToggleQueue}
-        aria-expanded={Boolean(isQueueOpen)}
-        aria-label={isQueueOpen ? 'Close queue drawer' : 'Open queue drawer'}
-      >
-        <Zap aria-hidden="true" size={16} />
-        <span>Queue</span>
-        {showQueueBadge ? <span className="top-bar__queue-badge">{queueCount}</span> : null}
-      </button>
+      {connectionStatus}
     </header>
   );
 }

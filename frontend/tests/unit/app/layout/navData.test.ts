@@ -1,36 +1,45 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildNavGroups, getActiveNavId } from '@/app/layout/navData';
+import { buildNavModel, getActiveBookId, getActiveNavId } from '@/app/layout/navData';
 
 describe('navData', () => {
-  it('includes the developer group only when dev mode is enabled', () => {
-    expect(buildNavGroups(false).map((group) => group.group)).not.toContain('DEVELOPER');
-
-    expect(buildNavGroups(true).map((group) => group.group)).toEqual([
-      'CREATE',
-      'MONITOR',
-      'PLATFORM',
-      'MANAGE',
-      'DEVELOPER',
+  it('puts Library, Voices and Queue under Studio and pins setup at the bottom', () => {
+    const model = buildNavModel(false);
+    expect(model.top.map((group) => group.label)).toEqual(['Studio']);
+    expect(model.top[0].items.map((item) => item.label)).toEqual(['Library', 'Voices', 'Queue']);
+    expect(model.bottom.flatMap((group) => group.items.map((item) => item.label))).toEqual([
+      'Engines',
+      'Integrations',
+      'Settings',
     ]);
+    // No "Activity" destination: the Queue page took its place.
+    const labels = [...model.top, ...model.bottom].flatMap((group) => group.items.map((item) => item.label));
+    expect(labels).not.toContain('Activity');
+  });
+
+  it('opens the Queue popover from the Queue item, with /queue as its page', () => {
+    const queue = buildNavModel(false).top[0].items.find((item) => item.id === 'queue');
+    expect(queue).toMatchObject({ path: '/queue', badge: 'queue', opensQueuePopover: true });
+  });
+
+  it('includes the developer group only when dev mode is enabled', () => {
+    expect(buildNavModel(false).bottom.map((group) => group.id)).toEqual(['setup']);
+    expect(buildNavModel(true).bottom.map((group) => group.id)).toEqual(['developer', 'setup']);
   });
 
   it.each([
     ['/', ''],
     ['/library', 'library'],
     ['/project/abc', 'library'],
-    ['/project/abc/chapters', 'library'],
     ['/chapter/abc', 'library'],
-    ['/chapter/abc/edit', 'library'],
-    ['/book/future-title', 'library'],
+    // Inside a book the book's Recent books row is the selection, not Library.
+    ['/book/future-title', ''],
+    ['/book/abc/contents', ''],
     ['/voices', 'voices'],
     ['/voices/search', 'voices'],
-    ['/activity', 'activity'],
-    ['/activity/queue', 'activity'],
-    ['/queue', 'activity'],
-    ['/queue/history', 'activity'],
+    ['/queue', 'queue'],
+    ['/activity', 'queue'],
     ['/engines', 'engines'],
-    ['/engines/plugins', 'engines'],
     ['/integrations', 'integrations'],
     ['/settings', 'settings'],
     ['/settings/general', 'settings'],
@@ -39,5 +48,11 @@ describe('navData', () => {
     ['/unknown', 'library'],
   ])('maps %s to %s', (pathname, expected) => {
     expect(getActiveNavId(pathname)).toBe(expected);
+  });
+
+  it('reads the book id from book routes only', () => {
+    expect(getActiveBookId('/book/abc/contents')).toBe('abc');
+    expect(getActiveBookId('/book/abc/chapter/c1')).toBe('abc');
+    expect(getActiveBookId('/library')).toBeNull();
   });
 });

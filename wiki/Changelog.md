@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Changed] - 2026-12-23
 
+- **One place for a book's stages:** inside a book, the bar at the top shows the title, how many chapters are rendered, and the stages (Book, Contents, Cast, Pronunciation, Publish) as one control. The breadcrumb, the tab bar on the page and the stage list in the sidebar are gone. On a phone the stages are a menu. Backups moved into the **...** (More) menu, and Lexicon is now called Pronunciation; old links still work. The book's runtime is on the Book page.
+- **Queue in the sidebar:** the sidebar now has Studio (Library, Voices, Queue), your recent books, and Engines, Integrations and Settings at the bottom. Click Queue for what is rendering now, Pause, how many finished today and Show all. The Activity page is now the Queue page; old Activity links open it, and the queue drawer is gone.
 - **Cast rows say where each voice comes from:** on the Cast tab each character is one row with its real voice, how many lines it has, which chapters it speaks in, and a label: Inherited, Own voice or Temp. Click a row to change its voice; rename, suggest voices and delete are in the row's menu.
 - **Voice picker groups:** the voice lists show the voices your cast already uses first (when choosing the narrator's voice in a chapter, the ones used in that chapter come first), then your library. Long libraries show 20 voices and a Show all voices row.
 - **Hear voices from the Stage view:** Stage view opens with a list of the voices in the chapter, each with a play button for its sample.

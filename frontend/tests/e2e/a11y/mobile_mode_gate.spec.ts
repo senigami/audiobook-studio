@@ -9,10 +9,10 @@
  *     DirectorsConsole mobile filtering, BoothTool responsive pass) — scanned
  *     at a 390px viewport so `useMediaQuery('(max-width: 640px)')` in
  *     `DirectorsConsole/index.tsx` actually engages mobile routing.
- *   - Queue drawer (tasks 009/011/013: undo toasts, queue-ux-cluster,
- *     QueueDrawerHost split out of App.tsx) — reached via the `/queue` route,
- *     which `useQueueDrawer` (QueueDrawerHost.tsx) opens as an overlay over
- *     whatever page was already showing, then redirects away from `/queue`.
+ *   - Queue page (tasks 009/011/013: undo toasts, queue-ux-cluster) at
+ *     `/queue`. The queue drawer is gone (#534): the sidebar Queue item opens
+ *     a popover and "Show all" opens this page, which the Activity page
+ *     folded into.
  *
  * An axe scan (serious/critical + color-contrast, per doc 07 §4.2 / the a11y-axe
  * CI job) runs per page/theme. The voices page empty state is scanned in
@@ -137,10 +137,10 @@ const setupChapterWorkspacePage = async (page: Page) => {
   return { chapterId };
 };
 
-// Queue drawer — home shell mocks (same shape as axe.spec.ts's home-page
+// Queue page — home shell mocks (same shape as axe.spec.ts's home-page
 // target) plus a non-empty processing_queue so GlobalQueue/QueueItem
-// (tasks 009/011) render actual rows, not just an empty drawer.
-const setupQueueDrawerPage = async (page: Page) => {
+// (tasks 009/011) render actual rows, not just an empty page.
+const setupQueuePage = async (page: Page) => {
   await mockEmptyJobsWebSocket(page);
   await page.route('**/api/home', route => fulfillJson(route, {
     jobs: {},
@@ -187,11 +187,11 @@ const SCAN_TARGETS: ScanTarget[] = [
     },
   },
   {
-    name: 'queue drawer',
+    name: 'queue page',
     goto: async (page) => {
-      await setupQueueDrawerPage(page);
+      await setupQueuePage(page);
       await page.goto('/queue');
-      await page.getByLabel('Processing Queue').getByText('Mobile Gate Chapter').waitFor({ state: 'visible', timeout: 15000 });
+      await page.getByRole('main').getByText('Mobile Gate Chapter').first().waitFor({ state: 'visible', timeout: 15000 });
     },
   },
 ];

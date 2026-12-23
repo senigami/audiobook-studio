@@ -72,16 +72,19 @@ An empty library shows a short checklist (pick a voice, add a manuscript, render
 
 ## Getting around
 
-The left rail is the main navigation:
+The sidebar on the left is the main navigation:
 
-| Group | Pages |
+| Place | Pages |
 |-------|-------|
-| **CREATE** | Library, Voices |
-| **MONITOR** | Activity |
-| **PLATFORM** | Engines, Integrations |
-| **MANAGE** | Settings |
+| **Studio** | Library, Voices, Queue |
+| **Recent books** | The books you opened last |
+| At the bottom | Engines, Integrations, Settings |
 
-The rail collapses to icons. Inside a book, it also lists the book's tabs and chapters.
+**Queue** shows how many jobs are active. Click it for a quick look at what is rendering now, with Pause and **Show all** for the full Queue page.
+
+Inside a book, the bar at the top shows the book's title, how many chapters are rendered, and the book's stages: Book, Contents, Cast, Pronunciation and Publish. Backups is in the **...** (More) menu at the right. On a phone the stages are in a menu next to the title.
+
+The sidebar collapses to icons. On a phone it opens from the menu button at the top left.
 
 ## The demo library
 

@@ -1,7 +1,9 @@
 import { api } from '@/api';
-import { Navigate, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useEffect, useMemo } from 'react';
 import { setBookIdentity } from '@/app/layout/bookIdentityStore';
+import { recordRecentBook } from '@/app/layout/recentBooks';
+import { BOOK_STAGE_PANEL_ID } from '@/app/layout/bookToolbarModel';
 import type { Job, SegmentProgress, Settings, Speaker, SpeakerProfile, TtsEngine } from '@/types';
 import { BookDataProvider, useBookDataContext } from '@/pages/Book/BookDataContext';
 import { BookStage as BookInfoStage } from '@/pages/Book/stages/BookStage';
@@ -17,9 +19,10 @@ import { pickRelevantJob } from '@/utils/jobSelection';
 import { latestFailedRender } from '@/pages/ChapterEditor/components/DirectorsConsole/failureRecovery';
 import {
   BOOK_STAGE_LABELS,
-  BOOK_STAGES,
   getLastStage,
   isBookStage,
+  isToolbarStage,
+  resolveLegacyStage,
   setLastChapter,
   setLastStage,
   type BookStage,
@@ -62,7 +65,7 @@ function StageContent({ stage }: { stage: BookStage }) {
   if (stage === 'cast') {
     return <CastingStage />;
   }
-  if (stage === 'lexicon') {
+  if (stage === 'pronunciation') {
     return <LexiconStage />;
   }
   if (stage === 'publish') {
@@ -111,6 +114,15 @@ function BookIdentityPublisher() {
 
     return () => setBookIdentity(null);
   }, [actions, chapters, jobs, project, totalRuntime, totalPredicted, projectVoiceStatus.enabled]);
+
+  // The sidebar's "Recent books" list: record the visit once the book loads.
+  const projectId = project?.id;
+  const projectName = project?.name;
+  const projectCover = project?.cover_image_path ?? null;
+  useEffect(() => {
+    if (!projectId || !projectName) return;
+    recordRecentBook({ id: projectId, title: projectName, coverUrl: projectCover });
+  }, [projectId, projectName, projectCover]);
 
   return null;
 }
@@ -214,7 +226,15 @@ export function BookLayout({
   onOpenQueue,
 }: BookLayoutProps) {
   const { bookId, stage, chapterId } = useParams<{ bookId: string; stage: string; chapterId?: string }>();
-  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const validStage = isBookStage(stage) ? stage : null;
+
+  // The route is authoritative for the stage; remember it so /book/:id returns here.
+  useEffect(() => {
+    if (bookId && validStage) {
+      setLastStage(bookId, validStage);
+    }
+  }, [bookId, validStage]);
 
   if (!bookId) {
     return <Navigate to="/library" replace />;
@@ -223,16 +243,14 @@ export function BookLayout({
   // Chapter workspace route: /book/:bookId/chapter/:chapterId
   const isChapterWorkspace = Boolean(chapterId);
 
-  if (!isChapterWorkspace && !isBookStage(stage)) {
+  if (!isChapterWorkspace && !validStage) {
+    // Renamed stages keep their old links working (`lexicon` -> `pronunciation`).
+    const renamed = resolveLegacyStage(stage);
+    if (renamed) {
+      return <Navigate to={{ pathname: `/book/${bookId}/${renamed}`, search: location.search }} replace />;
+    }
     return <Navigate to={`/book/${bookId}`} replace />;
   }
-
-  // Preserve the active chapter across stage switches when using the legacy
-  // ?chapter= param (the DirectorsConsole tools still read it). Book-level
-  // stages ignore this param harmlessly, so we carry it on all tabs.
-  const chapterParam = searchParams.get('chapter');
-  const stageHref = (s: BookStage) =>
-    chapterParam ? `/book/${bookId}/${s}?chapter=${encodeURIComponent(chapterParam)}` : `/book/${bookId}/${s}`;
 
   return (
     <BookDataProvider
@@ -249,34 +267,21 @@ export function BookLayout({
     >
       <BookIdentityPublisher />
       <section className="book-layout" aria-label="Book">
-        {/* Book-level tab bar — hidden when the chapter workspace is open */}
-        {!isChapterWorkspace && (
-          <nav className="book-stage-tabs" aria-label="Book tabs">
-            {BOOK_STAGES.map((bookStage) => (
-              <NavLink
-                key={bookStage}
-                to={stageHref(bookStage)}
-                className={({ isActive }) =>
-                  isActive ? 'book-stage-tabs__link book-stage-tabs__link--active' : 'book-stage-tabs__link'
-                }
-                onClick={() => setLastStage(bookId, bookStage)}
-              >
-                {BOOK_STAGE_LABELS[bookStage]}
-              </NavLink>
-            ))}
-          </nav>
-        )}
-
+        {/* The stages are switched from the window toolbar (BookToolbar). */}
         {isChapterWorkspace ? (
           <>
             <h1 className="sr-only">Chapter editor</h1>
             <ChapterWorkspace bookId={bookId} chapterId={chapterId!} />
           </>
         ) : (
-          <>
-            <h1 className="sr-only">{BOOK_STAGE_LABELS[stage as BookStage]}</h1>
-            <StageContent stage={stage as BookStage} />
-          </>
+          <div
+            id={BOOK_STAGE_PANEL_ID}
+            role={isToolbarStage(validStage!) ? 'tabpanel' : undefined}
+            aria-label={isToolbarStage(validStage!) ? BOOK_STAGE_LABELS[validStage!] : undefined}
+          >
+            <h1 className="sr-only">{BOOK_STAGE_LABELS[validStage!]}</h1>
+            <StageContent stage={validStage!} />
+          </div>
         )}
       </section>
     </BookDataProvider>

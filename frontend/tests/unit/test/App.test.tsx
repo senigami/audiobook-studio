@@ -168,12 +168,12 @@ describe('App', () => {
     expect(routeModules.length).toBeGreaterThan(0)
     await act(async () => {
       render(
-        <MemoryRouter initialEntries={['/activity']}>
+        <MemoryRouter initialEntries={['/queue']}>
           <App />
         </MemoryRouter>
       )
     })
-    expect(screen.getByText('Global Queue')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'Queue' })).toBeTruthy()
   })
 
   it('surfaces a retryable error banner with accurate copy and recovers on the auto-poll (F15)', async () => {
@@ -402,13 +402,12 @@ describe('App', () => {
         expect(screen.getByTestId('layout-root')).toBeTruthy()
     })
 
-    // TopBar queue button now uses aria-label "Open queue drawer" (R6-T9 a11y pass)
-    const queueTab = screen.getAllByRole('button', { name: /open queue drawer/i })[0]
-    fireEvent.click(queueTab)
+    // The sidebar Queue item opens the Queue popover (M1, #534).
+    const queueItem = screen.getAllByRole('button', { name: /^Queue/ })[0]
+    fireEvent.click(queueItem)
 
-    await waitFor(() => {
-        expect(screen.getByText(/Queue is empty/i)).toBeTruthy()
-    })
+    expect(await screen.findByRole('dialog', { name: 'Queue' })).toBeTruthy()
+    expect(await screen.findByText('Nothing is rendering.')).toBeTruthy()
 
     const voicesTab = screen.getAllByRole('button', { name: 'Voices' })[0]
     fireEvent.click(voicesTab)
@@ -419,15 +418,17 @@ describe('App', () => {
     })
   })
 
-  it('opens the activity page', async () => {
+  it('folds the old Activity page into the Queue page', async () => {
     render(
       <MemoryRouter initialEntries={['/activity']}>
         <App />
+        <LocationProbe />
       </MemoryRouter>
     )
 
     await waitFor(() => {
-      expect(screen.getByText('Global Queue')).toBeTruthy()
+      expect(screen.getByTestId('location-probe')).toHaveTextContent('/queue')
+      expect(screen.getByRole('heading', { level: 2, name: 'Queue' })).toBeTruthy()
     })
 
     expect(screen.getByText('Stats')).toBeTruthy()
@@ -498,7 +499,7 @@ describe('App', () => {
       expect(screen.getByText('Progress Bar Test')).toBeTruthy()
     })
 
-    expect(screen.getByText('DEVELOPER')).toBeTruthy()
+    expect(screen.getAllByText('Developer').length).toBeGreaterThan(0)
     expect(
       screen
         .getAllByRole('button', { name: 'Progress test' })
