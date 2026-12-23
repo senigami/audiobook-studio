@@ -57,6 +57,15 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
   const [renamingId, setRenamingId] = useState<string | null>(null);
   // Escape cancels a rename: the blur that follows must not save it.
   const renameCancelled = useRef(false);
+  // Enter or Escape ends a rename from the keyboard: focus goes back to that row, not the page.
+  const refocusRowId = useRef<string | null>(null);
+  const rowRefs = useRef(new Map<string, HTMLLIElement>());
+  useEffect(() => {
+    if (renamingId !== null || !refocusRowId.current) return;
+    const id = refocusRowId.current;
+    refocusRowId.current = null;
+    rowRefs.current.get(id)?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+  }, [renamingId]);
 
   // Characters waiting out their undo window are hidden from the list.
   const { hiddenIds: hiddenCharacterIds, schedule: scheduleDelete } = usePendingDeletes();
@@ -286,7 +295,12 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
                   : [plural(row.line_count, 'line'), formatChapterRange(row.chapters)].filter(Boolean);
                 const subtitle = [voiceName, ...counts].join(' · ');
                 return (
-                  <li key={char.id} className="cast-stage-row" data-testid={`cast-stage-row-${char.id}`}>
+                  <li
+                    key={char.id}
+                    className="cast-stage-row"
+                    data-testid={`cast-stage-row-${char.id}`}
+                    ref={(node) => { if (node) rowRefs.current.set(char.id, node); else rowRefs.current.delete(char.id); }}
+                  >
                     <ColorSwatchPicker
                       value={char.color || '#8b5cf6'}
                       onChange={(color) => handleUpdateColor(char.id, color)}
@@ -301,9 +315,13 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
                         defaultValue={char.name}
                         aria-label={`Character name: ${char.name}`}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter') e.currentTarget.blur();
+                          if (e.key === 'Enter') {
+                            refocusRowId.current = char.id;
+                            e.currentTarget.blur();
+                          }
                           if (e.key === 'Escape') {
                             e.preventDefault();
+                            refocusRowId.current = char.id;
                             renameCancelled.current = true;
                             setRenamingId(null);
                           }

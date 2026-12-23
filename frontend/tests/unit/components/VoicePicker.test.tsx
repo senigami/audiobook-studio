@@ -63,10 +63,15 @@ describe('shared voice picker', () => {
       // The default row plus 20 library rows.
       expect(await screen.findAllByRole('option')).toHaveLength(21);
       expect(screen.queryByRole('option', { name: 'Voice 21' })).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Show all voices (25)' }));
+      // A keyboard user Tabs to the row, so it holds focus when pressed.
+      const showAll = screen.getByRole('button', { name: 'Show all voices (25)' });
+      showAll.focus();
+      fireEvent.click(showAll);
       expect(await screen.findByRole('option', { name: 'Voice 25' })).toBeInTheDocument();
       expect(screen.getAllByRole('option')).toHaveLength(26);
       expect(screen.queryByRole('button', { name: /Show all voices/ })).not.toBeInTheDocument();
+      // The pressed row is gone; focus is back in the search, not lost to the page.
+      expect(await screen.findByRole('searchbox', { name: 'Search voices' })).toHaveFocus();
     });
 
     it('searching finds a voice past the first 20', async () => {

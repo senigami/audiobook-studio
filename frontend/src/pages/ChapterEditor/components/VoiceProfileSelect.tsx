@@ -109,6 +109,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
   const [showAll, setShowAll] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const listId = useId();
   const optionId = (index: number) => `${listId}-option-${index}`;
 
@@ -326,6 +327,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0.5rem 0.75rem', borderBottom: '1px solid var(--border)' }}>
             <Search size={14} aria-hidden="true" />
             <input
+              ref={searchRef}
               autoFocus
               type="search"
               aria-label="Search voices"
@@ -380,7 +382,8 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
                     <button
                       type="button"
                       className="btn-ghost"
-                      onClick={() => setShowAll(true)}
+                      // The row goes away once pressed: focus returns to the search so Escape and arrows still work.
+                      onClick={() => { setShowAll(true); searchRef.current?.focus(); }}
                       style={{ width: '100%', justifyContent: 'flex-start', fontSize: '0.85rem', color: 'var(--action-primary)' }}
                     >
                       Show all voices ({row.total})

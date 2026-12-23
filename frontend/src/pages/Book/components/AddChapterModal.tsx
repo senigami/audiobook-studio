@@ -81,9 +81,14 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
   const [title, setTitle] = React.useState(defaultTitle);
   const [mode, setMode] = React.useState<StartMode>('blank');
   const titleRef = useRef<HTMLInputElement>(null);
-  // Read when the sheet opens; a later change (the chapter list reloading) never overwrites typing.
+  // Read when the sheet opens. If the chapter list loads after that, the
+  // suggestion follows it, but only while the field still holds the old one.
   const defaultTitleRef = useRef(defaultTitle);
-  defaultTitleRef.current = defaultTitle;
+  React.useEffect(() => {
+    const previous = defaultTitleRef.current;
+    defaultTitleRef.current = defaultTitle;
+    setTitle((current) => (current === previous ? defaultTitle : current));
+  }, [defaultTitle]);
   const [text, setText] = React.useState('');
   const [file, setFile] = React.useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);

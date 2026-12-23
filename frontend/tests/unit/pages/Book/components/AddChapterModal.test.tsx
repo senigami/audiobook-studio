@@ -21,6 +21,17 @@ describe('AddChapterModal', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('follows a late chapter count while the suggested title is untouched, never over typing', async () => {
+    const props = { isOpen: true, onClose: vi.fn(), onSubmit: vi.fn(), submitting: false };
+    const { rerender } = render(<AddChapterModal {...props} defaultTitle="Chapter 1" />);
+    rerender(<AddChapterModal {...props} defaultTitle="Chapter 5" />);
+    expect(await screen.findByDisplayValue('Chapter 5')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Chapter title'), { target: { value: 'Prologue' } });
+    rerender(<AddChapterModal {...props} defaultTitle="Chapter 6" />);
+    expect(await screen.findByDisplayValue('Prologue')).toBeInTheDocument();
+  });
+
   it('rejects a whitespace-only title', async () => {
     const onSubmit = vi.fn();
     const onStartBlank = vi.fn();

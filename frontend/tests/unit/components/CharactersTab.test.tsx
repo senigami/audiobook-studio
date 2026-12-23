@@ -196,6 +196,25 @@ describe('CharactersTab — Suggest voices action', () => {
     expect(mockApi.updateCharacter).not.toHaveBeenCalled();
   });
 
+  it('ending a rename with Enter or Escape puts focus back on the row', async () => {
+    const { CharactersTab } = await import('@/components/CharactersTab');
+    render(<CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} />);
+
+    await pickAction('Sheriff Boone', 'Rename');
+    const cancelled = await screen.findByLabelText('Character name: Sheriff Boone');
+    cancelled.focus();
+    fireEvent.keyDown(cancelled, { key: 'Escape' });
+    await waitFor(() => expect(queryRow('Sheriff Boone')).toHaveFocus());
+
+    await pickAction('Sheriff Boone', 'Rename');
+    const saved = await screen.findByLabelText('Character name: Sheriff Boone');
+    saved.focus();
+    fireEvent.change(saved, { target: { value: 'Deputy Boone' } });
+    fireEvent.keyDown(saved, { key: 'Enter' });
+    await waitFor(() => expect(queryRow('Deputy Boone')).toHaveFocus());
+    expect(mockApi.updateCharacter).toHaveBeenCalledWith('char-1', 'Deputy Boone');
+  });
+
   it('shows a toast when adding a character fails', async () => {
     mockApi.createCharacter.mockRejectedValueOnce(new Error('create failed'));
     const { CharactersTab } = await import('@/components/CharactersTab');

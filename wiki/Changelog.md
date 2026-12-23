@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Changed] - 2026-12-23
 
 - **Cast rows say where each voice comes from:** on the Cast tab each character is one row with its real voice, how many lines it has, which chapters it speaks in, and a label: Inherited, Own voice or Temp. Click a row to change its voice; rename, suggest voices and delete are in the row's menu.
-- **Voice picker groups:** the voice list shows voices in this chapter and in this book first, then your library. Long libraries show 20 voices and a Show all voices row.
+- **Voice picker groups:** the voice lists show the voices your cast already uses first (when choosing the narrator's voice in a chapter, the ones used in that chapter come first), then your library. Long libraries show 20 voices and a Show all voices row.
 - **Hear voices from the Stage view:** Stage view opens with a list of the voices in the chapter, each with a play button for its sample.
 - **New chapter: Start blank, Upload or Paste:** the New chapter sheet suggests the next chapter number and lets you start blank (it opens in Write), upload files, or paste text.
 - **Add chapters from Word and Markdown files:** the Add chapters sheet and the import bar take .docx, .txt and .md files. Word files are read as plain paragraphs; Markdown marks such as # and ** are left out so they are not read aloud. Any other file type is skipped with "Use .docx, .txt or .md".
