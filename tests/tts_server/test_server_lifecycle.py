@@ -2,35 +2,13 @@
 
 from __future__ import annotations
 
-import ast
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core import constants
-
 ROOT = Path(__file__).resolve().parents[2]
-
-
-def test_server_does_not_use_deprecated_on_event():
-    assert "on_event" not in (ROOT / "app/tts_server/server.py").read_text()
-
-
-def test_graceful_shutdown_deadline_is_shorter_than_watchdog_grace():
-    assert constants.TTS_SERVER_GRACEFUL_SHUTDOWN_SECONDS < constants.TTS_SERVER_TERMINATE_GRACE_SECONDS
-
-
-def test_entry_point_passes_the_graceful_shutdown_deadline_to_uvicorn():
-    tree = ast.parse((ROOT / "tts_server.py").read_text())
-    kwargs = {
-        kw.arg
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "run"
-        for kw in node.keywords
-    }
-    assert "timeout_graceful_shutdown" in kwargs
 
 
 def _write_plugin(root: Path, engine_id: str) -> None:

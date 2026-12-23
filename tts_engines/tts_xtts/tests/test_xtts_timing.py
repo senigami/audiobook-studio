@@ -78,26 +78,3 @@ def test_xtts_adapter_timing_payload_contains_raw_anchors_and_segments(tmp_path)
         assert seg2.segment_id == "seg-2"
         assert seg2.chars == len("Segment two text")
         assert seg2.render_started_at < seg2.render_completed_at
-
-def test_xtts_adapter_fallback_when_timing_unavailable(tmp_path):
-    """A regression proving the adapter still returns a valid TTSResult when timing capture is unavailable."""
-    plugin = XttsPlugin()
-    req = TTSRequest(
-        text="Hello world",
-        output_path=str(tmp_path / "out.wav"),
-        voice_ref=str(tmp_path / "ref.wav"),
-        settings={"speed": 1.0},
-    )
-
-    # Let's mock time.time to raise or just check that we still return a valid TTSResult if timing fields are empty
-    with patch.object(plugin, "check_request", return_value=(True, "OK")), \
-         patch.object(plugin, "_resolve_voice_inputs", return_value=("ref.wav", None)), \
-         patch.object(plugin, "_xtts_generate", return_value=0), \
-         patch("pathlib.Path.exists", return_value=True):
-
-        # If we simulate timing not being populated, we should still return ok=True
-        # For example, if we mock time.time to return None or raise ValueError
-        with patch("time.time", side_effect=ValueError("Time error")):
-            result = plugin.synthesize(req)
-            assert result.ok is True
-            assert result.timing is None

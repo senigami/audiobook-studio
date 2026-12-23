@@ -36,16 +36,12 @@ def _tree(tmp_path, js="console.log('tour')", extra=None, skip=None):
 
 def test_clean_tree_has_no_problems(tmp_path):
     assert _load().scan_build(_tree(tmp_path), ALLOW) == []
+    out = _tree(tmp_path / "rel", js='x="./demo-covers/a.jpg"')
+    assert _load().scan_build(out, ALLOW) == []
 
 
 def test_other_stage_code_is_flagged(tmp_path):
-    for word in ("live-output", "voice-lab", "Queue fill"):
-        problems = _load().scan_build(_tree(tmp_path, js=f"x='{word}'"), ALLOW)
-        assert any(word in p for p in problems), word
-
-
-def test_stage_index_and_styleguide_text_is_flagged(tmp_path):
-    for word in ("Design Spec Sheet", "#/styleguide", "Choose a demo stage"):
+    for word in ("live-output", "voice-lab", "Queue fill", "Design Spec Sheet", "#/styleguide", "Choose a demo stage"):
         problems = _load().scan_build(_tree(tmp_path, js=f"x='{word}'"), ALLOW)
         assert any(word in p for p in problems), word
 
@@ -56,11 +52,6 @@ def test_root_absolute_asset_paths_are_flagged(tmp_path):
         assert problems, body
     css = _tree(tmp_path, extra={"assets/app.css": "a{background:url(/textures/p.jpg)}"})
     assert _load().scan_build(css, ALLOW)
-
-
-def test_relative_asset_paths_pass(tmp_path):
-    out = _tree(tmp_path, js='x="./demo-covers/a.jpg"')
-    assert _load().scan_build(out, ALLOW) == []
 
 
 def test_file_outside_allowlist_is_flagged(tmp_path):

@@ -14,7 +14,7 @@ the endpoint layer, regardless of which engine is active.
 from __future__ import annotations
 
 import asyncio
-import time
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -120,8 +120,8 @@ class TestSynthesizeResponseShape:
 
 # ---------------------------------------------------------------------------
 # T2 (keystone) — concurrency regression guard: two concurrent requests are
-#                 serviced concurrently and complete in < 0.18s (well under
-#                 the 0.20s serial sum of two 0.1s engine calls).
+#                 serviced concurrently: each engine call waits at a two-party
+#                 barrier for the other, so serialized requests cannot finish.
 #
 # Engine-agnostic: does not depend on any real engine.  Also covers the
 # Voxtral acceptance criterion (no artificial serialization at the endpoint).
@@ -144,27 +144,22 @@ class TestSynthesizeResponseShape:
 class TestSynthesizeNonBlocking:
     """Keystone concurrency test: two simultaneous requests must not serialize."""
 
-    SIMULATED_WORK_SECONDS = 0.1
-    # Allow up to 80% of serial sum (generous; serial would be ≥0.20s)
-    CONCURRENT_LIMIT_SECONDS = 0.18
-
     def _make_blocking_engine(self):
-        """Engine whose synthesize() does real blocking I/O (time.sleep)."""
-        work_secs = self.SIMULATED_WORK_SECONDS
+        """Engine whose synthesize() blocks until the other request has also entered it."""
+        both_inside = threading.Barrier(2, timeout=5)
 
         class _BlockingEngine:
             def check_env(self): return True, "OK"
             def hooks(self): return _NoopHooks()
             def check_request(self, req): return True, "OK"
             def synthesize(self, req):
-                # Simulate blocking engine work (e.g. XTTS GPU call).
-                # Real thread-blocking sleep (not asyncio.sleep): the engine call
-                # must be offloaded to a threadpool for two requests to overlap.
-                time.sleep(work_secs)
+                # Only returns once BOTH requests are inside the engine call, so the
+                # engine call must be offloaded for the two requests to overlap.
+                both_inside.wait()
                 return TTSResult(
                     ok=True,
                     output_path=req.output_path,
-                    duration_sec=work_secs,
+                    duration_sec=0.1,
                     warnings=[],
                 )
             def check_output(self, req, result): return True, "OK"
@@ -188,7 +183,6 @@ class TestSynthesizeNonBlocking:
                 async with AsyncClient(
                     transport=ASGITransport(app=app), base_url="http://127.0.0.1"
                 ) as client:
-                    t0 = time.monotonic()
                     resp_a, resp_b = await asyncio.gather(
                         client.post(
                             "/synthesize",
@@ -207,19 +201,11 @@ class TestSynthesizeNonBlocking:
                             },
                         ),
                     )
-                    elapsed = time.monotonic() - t0
-            return resp_a, resp_b, elapsed
+            return resp_a, resp_b
 
-        resp_a, resp_b, elapsed = asyncio.run(_fire_two())
+        resp_a, resp_b = asyncio.run(_fire_two())
 
         assert resp_a.status_code == 200, f"Request A failed: {resp_a.text}"
         assert resp_b.status_code == 200, f"Request B failed: {resp_b.text}"
         assert resp_a.json()["ok"] is True
         assert resp_b.json()["ok"] is True
-
-        assert elapsed < self.CONCURRENT_LIMIT_SECONDS, (
-            f"Two concurrent {self.SIMULATED_WORK_SECONDS}s requests took {elapsed:.3f}s — "
-            f"expected < {self.CONCURRENT_LIMIT_SECONDS}s (concurrent, not serialized). "
-            "A regression here means something started serializing requests at the "
-            "endpoint layer (e.g. a global lock or an awaited blocking call on the loop)."
-        )
