@@ -7,6 +7,7 @@ text = "#393 The server-side cancel design (per-attempt id on the wire, or marke
 done_when = "#393 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 393 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "timed-out-render-cancelled-on-server"
@@ -14,6 +15,7 @@ text = "#393 A test shows timeout, cancel, then a retry with the same task id th
 done_when = "#393 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 393 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "recovered-fanout-uses-live-naming"
@@ -21,6 +23,7 @@ text = "#396 Recovery and live enqueue name the chapter WAV through one helper, 
 done_when = "#396 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 396 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "cancelled-chapter-shows-finished-segments"
@@ -28,6 +31,7 @@ text = "#388 After a cancel the chapter orb shows the finished segments' progres
 done_when = "#388 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 388 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "non-bake-resume-skips-done-segments"
@@ -35,3 +39,4 @@ text = "#388 A non-bake resume never re-queues finished segments, proven by a te
 done_when = "#388 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 388 --json state -q .state | grep -qx CLOSED"
+settled = true

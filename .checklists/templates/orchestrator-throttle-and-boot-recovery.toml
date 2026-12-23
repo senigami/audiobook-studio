@@ -7,6 +7,7 @@ text = "#435 Sampling rides the TTS /health heartbeat and Studio has no in-proce
 done_when = "#435 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 435 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "monitor-starts-only-from-boot"
@@ -14,6 +15,7 @@ text = "#435 MemoryPressureMonitor starts only from boot_studio(), importing it 
 done_when = "#435 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 435 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "effective-cap-subtracts-penalty"
@@ -21,6 +23,7 @@ text = "#435 The effective cap is max(1, min(requested, manifest ceiling) minus 
 done_when = "#435 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 435 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "throttle-does-not-flap"
@@ -28,6 +31,7 @@ text = "#435 No flapping near the 90 and 75 percent marks, and three sampling fa
 done_when = "#435 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 435 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "eta-bracket-steady-under-penalty"
@@ -35,6 +39,7 @@ text = "#435 A changing penalty does not make the ETA bracket jump"
 done_when = "#435 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 435 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "throttle-event-and-honest-copy"
@@ -42,6 +47,7 @@ text = "#435 A versioned concurrency_throttle event and an honest waiting_reason
 done_when = "#435 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 435 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "interrupted-jobs-resume-or-discard"
@@ -49,3 +55,4 @@ text = "#448 After a crash, boot offers resume or discard for each interrupted j
 done_when = "#448 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 448 --json state -q .state | grep -qx CLOSED"
+settled = true

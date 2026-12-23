@@ -7,6 +7,7 @@ text = "#436 The plugin-contract spec moves past 1.16.0 and the manifest accepts
 done_when = "#436 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 436 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "preview-returns-dependency-analysis"
@@ -14,6 +15,7 @@ text = "#436 Preview returns a dependency_analysis block, a pin conflict gives C
 done_when = "#436 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 436 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "uncertainty-isolates"
@@ -21,6 +23,7 @@ text = "#436 Uncertainty resolves to isolate and the UI never lets a user force 
 done_when = "#436 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 436 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "env-provisioner-builds-venv"
@@ -28,6 +31,7 @@ text = "#436 env_provisioner builds the venv under engine-envs/<engine_id>/ with
 done_when = "#436 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 436 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "subprocess-worker-runs-managed-plugin"
@@ -35,6 +39,7 @@ text = "#436 studio_plugin_sdk.subprocess_worker runs a synthetic managed plugin
 done_when = "#436 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 436 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "install-args-allowlisted-orphans-swept"
@@ -42,3 +47,4 @@ text = "#436 install_args are checked against an allowlist of index hosts and or
 done_when = "#436 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 436 --json state -q .state | grep -qx CLOSED"
+settled = true
