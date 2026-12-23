@@ -1,7 +1,20 @@
 import React from 'react';
-import { KeyRound, CircleHelp, Cloud, TriangleAlert } from 'lucide-react';
+import { KeyRound, CircleHelp, Cloud, ExternalLink, TriangleAlert } from 'lucide-react';
 import type { TtsEngine } from '@/types';
 import { getEngineUi } from '@/pages/Settings/settingsRouteHelpers';
+import { safeHttpUrl } from '@/utils/safeUrl';
+
+/** `x-ui.links`: extra `{label, url}` links shown beside the help link; anything else is dropped. */
+function extraLinks(ui: any): Array<{ label: string; url: string }> {
+  if (!Array.isArray(ui?.links)) return [];
+  return ui.links.flatMap((link: any) => {
+    const url = safeHttpUrl(link?.url);
+    const label = typeof link?.label === 'string' ? link.label.trim() : '';
+    return url && label ? [{ label, url }] : [];
+  });
+}
+
+const linkStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: '0.45rem', color: 'var(--action-primary)', textDecoration: 'none', fontWeight: 900, fontSize: '0.83rem', padding: '0.55rem 0.75rem', borderRadius: '999px', border: '1px solid var(--accent-focus-ring)', background: 'var(--surface-glass-white)', boxShadow: 'var(--shadow-sm)' };
 
 export const EngineMetadataPanel: React.FC<{
   engine: TtsEngine;
@@ -10,13 +23,14 @@ export const EngineMetadataPanel: React.FC<{
   unframed?: boolean;
 }> = ({ engine, schema, getBadgeStyles, unframed }) => {
   const ui = getEngineUi(schema);
-  const helpUrl = ui?.help_url;
+  const helpUrl = safeHttpUrl(ui?.help_url);
+  const links = extraLinks(ui);
   const helpLabel = ui?.help_label || 'Open instructions';
   const panelTitle = ui?.panel_title || `${engine.display_name} Settings`;
   const summary = ui?.summary || schema?.description || engine.homepage || '';
   const privacyNotice = ui?.privacy_notice;
   const privacyTone = ui?.privacy_tone === 'warning' ? 'warning' : 'info';
-  const showPanel = Boolean(summary || ui?.help_url || privacyNotice || !engine.verified)
+  const showPanel = Boolean(summary || helpUrl || links.length || privacyNotice || !engine.verified)
     && ui?.hidden !== true
     && !(ui?.hide_metadata_when_verified === true && engine.verified)
     && !(ui?.hide_metadata_when_not_ready === true && engine.status !== 'ready')
@@ -55,16 +69,21 @@ export const EngineMetadataPanel: React.FC<{
         )}
       </div>
 
-      {helpUrl && (
-        <a
-          href={helpUrl}
-          target="_blank"
-          rel="noreferrer"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', color: 'var(--action-primary)', textDecoration: 'none', fontWeight: 900, fontSize: '0.83rem', marginBottom: '0.9rem', padding: '0.55rem 0.75rem', borderRadius: '999px', border: '1px solid var(--accent-focus-ring)', background: 'var(--surface-glass-white)', boxShadow: 'var(--shadow-sm)' }}
-        >
-          <CircleHelp size={14} />
-          {helpLabel}
-        </a>
+      {(helpUrl || links.length > 0) && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.9rem' }}>
+          {helpUrl && (
+            <a href={helpUrl} target="_blank" rel="noreferrer" style={linkStyle}>
+              <CircleHelp size={14} />
+              {helpLabel}
+            </a>
+          )}
+          {links.map((link, index) => (
+            <a key={`${index}-${link.url}`} href={link.url} target="_blank" rel="noopener noreferrer" style={linkStyle}>
+              <ExternalLink size={14} />
+              {link.label}
+            </a>
+          ))}
+        </div>
       )}
 
       {privacyNotice && (

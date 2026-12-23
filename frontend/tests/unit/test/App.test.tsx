@@ -1,11 +1,39 @@
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import App from '@/app/App'
 import { MemoryRouter, useLocation } from 'react-router-dom'
-import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { vi, describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
 import { useEffect } from 'react'
 import { publishStudioSocketMessage } from '@/store/studioSocketBus'
 import { resetLiveEventAuditForTests } from '@/store/liveEventAuditStore'
 import { setDevModeEnabled } from '@/utils/devMode'
+import { MotionGlobalConfig } from 'framer-motion'
+
+// #470: these tests used to wait on real time. Every route App lazy-loads
+// suspended on first render; React reveals a Suspense boundary no sooner than
+// 300 ms of real time after its fallback showed (its fallback throttle runs on
+// the setTimeout captured when react-dom loaded, so fake timers cannot reach
+// it), and the route's whole module graph loaded inside the test body. Alone
+// that is 0.3 to 0.8 s a test; under the pre-push full run it went past the
+// 5 s test timeout. So: start each lazy import when App defines it, finish
+// them all at module load (collection has no test timeout), and hand React an
+// already-settled thenable so a route renders on its first commit.
+const routeModules = vi.hoisted(() => [] as Promise<unknown>[])
+vi.mock('react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react')>()
+  const lazy: typeof actual.lazy = (factory) => {
+    let settled: { value: Awaited<ReturnType<typeof factory>> } | null = null
+    const loading = factory().then((value) => {
+      settled = { value }
+      return value
+    })
+    routeModules.push(loading)
+    return actual.lazy(() => (settled
+      ? ({ then: (resolve: (value: unknown) => void) => resolve(settled!.value) } as unknown as ReturnType<typeof factory>)
+      : loading))
+  }
+  return { ...actual, default: { ...actual, lazy }, lazy }
+})
+await Promise.all(routeModules)
 
 let wsConnected = true;
 let activeConnections = 0;
@@ -32,6 +60,15 @@ vi.mock('@/hooks/useWebSocket', () => ({
 }));
 
 describe('App', () => {
+  // Route transitions run on animation frames (real time); framer-motion's
+  // test switch completes them at once.
+  beforeAll(() => {
+    MotionGlobalConfig.skipAnimations = true
+  })
+  afterAll(() => {
+    MotionGlobalConfig.skipAnimations = false
+  })
+
   afterEach(() => {
     // Ensure fake timers are always restored to avoid cross-test leakage
     vi.useRealTimers()
@@ -123,6 +160,20 @@ describe('App', () => {
       }
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
     }) as any
+  })
+
+  // Guards this file's setup, not the app: if the lazy preload stops working,
+  // the tests below go back to waiting on real time.
+  it('test setup: a lazy-loaded route renders on its first commit, with no Suspense fallback to wait out', async () => {
+    expect(routeModules.length).toBeGreaterThan(0)
+    await act(async () => {
+      render(
+        <MemoryRouter initialEntries={['/activity']}>
+          <App />
+        </MemoryRouter>
+      )
+    })
+    expect(screen.getByText('Global Queue')).toBeTruthy()
   })
 
   it('surfaces a retryable error banner with accurate copy and recovers on the auto-poll (F15)', async () => {
@@ -258,6 +309,8 @@ describe('App', () => {
     // queue.items/queue_paused is wired to refetchHome via useJobs' onPauseUpdate,
     // giving us a real, contract-shaped way to trigger a POST-startup refetch
     // (the one-shot startup poll loop has already exited by this point).
+    // The refetch is debounced 300 ms; fake timers step past it (#470).
+    vi.useFakeTimers()
     act(() => {
       publishStudioSocketMessage({
         type: 'studio_event',
@@ -269,10 +322,11 @@ describe('App', () => {
       })
     })
 
-    await waitFor(() => {
-      expect(screen.getByTestId('startup-error-indicator')).toBeTruthy()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
     })
     expect(homeCallCount).toBe(2)
+    expect(screen.getByTestId('startup-error-indicator')).toBeTruthy()
     expect(screen.queryByText(/retrying automatically/i)).toBeFalsy()
   })
 

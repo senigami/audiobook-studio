@@ -725,10 +725,15 @@ def _snap_offset_to_word_boundary(text: str, offset: int, boundary: Literal["sta
     Whitespace is Python's ``str.isspace()``; the frontend twin uses JS ``/\\s/``.
     The two definitions differ only at exotic codepoints (e.g. U+FEFF is JS-only,
     U+0085 / U+001C-1F are Python-only). This backend is the authoritative
-    enforcement point and always snaps last, so any disagreement can at most
-    over-expand a selection or mis-draw the frontend preview — it can never
-    produce a mid-word split. Don't re-litigate the divergence without changing
-    the design-doc spec (which defines both classes literally).
+    enforcement point and always snaps last, so a disagreement can never
+    produce a mid-word split; the guarantee is word-level integrity only. A
+    disagreement, or an offset sent in the wrong unit, can still shift which
+    words a selection covers, dropping a selected word as well as adding one.
+    ``offset`` counts Unicode code points (Python string indices); the frontend
+    converts its UTF-16 DOM offsets before posting. ``tests/fixtures/
+    snap_parity.json`` pins both twins, the divergent codepoints included.
+    Don't re-litigate the divergence without changing the design-doc spec
+    (which defines both classes literally).
     """
     if offset <= 0 or offset >= len(text):
         return offset

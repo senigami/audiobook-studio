@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-12-23
 
+### Chapter editor
+
+- **Assigning a voice to selected words after an emoji picks the right words:** selecting words in the book view, or painting a word with the word brush, no longer lands one word off for each emoji or rare CJK character earlier in the line.
+- **No mis-assigned selections in safe text:** while safe text is shown and a line reads differently from its source, selecting part of that line no longer offers Assign (it could assign the wrong words). Turn safe text off to assign part of the line, or use the word brush, which still maps words correctly.
+
 ### Rendering and voices
 
 - **The ";" pause character pauses again:** a line ending in ";;", such as a chapter title, now gets a pause after it with XTTS. Each ";" is a short pause (about 0.4 seconds) at the start or end of a line. In the middle of a sentence it pauses when each side has at least three words; shorter pieces are read straight through, as before.
@@ -13,6 +18,7 @@ All notable changes to this project will be documented in this file.
 ### Engines
 
 - **Engine test results stay out of the engine folder:** the result of an engine's "Test" button is saved with the app's plugin data instead of inside the installed engine's folder. Uninstalling an engine clears its test result. A result saved before this update is not shown until the engine is tested again.
+- **Engine settings can show more than one link:** a plugin's settings panel can now show extra links beside its help link, so Voxtral can offer "Open Mistral console" next to its key instructions once its plugin ships the link.
 
 ### Voices
 
