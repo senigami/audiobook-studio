@@ -46,3 +46,24 @@ def test_queue_get_inside_the_enqueue_window_leaves_the_chapter_queued():
     rows = [item for item in get_queue() if item["chapter_id"] == cid]
     assert [row["status"] for row in rows] == ["queued"]
     assert get_chapter(cid)["audio_status"] == "processing"
+
+
+def test_forced_rerender_is_recorded_on_the_job():
+    """#515: the stop count needs to know a cancelled job was forced; the
+    enqueue built the job without the flag."""
+    from app.db.state import get_jobs
+
+    pid = create_project("Forced flag")
+    cid = create_chapter(pid, "C", text_content="A line.")
+    with patch(f"{ROUTE}._resolved_segment_profiles", return_value=["Narrator"]), \
+         patch(f"{ROUTE}._validate_generation_engines", return_value=None), \
+         patch(f"{ROUTE}.resolve_tts_engine_for_profiles", return_value=("xtts", False)), \
+         patch(f"{ROUTE}._engines_for_profiles", return_value=["xtts"]), \
+         patch(f"{ROUTE}._ensure_engines_enabled", return_value=None), \
+         patch(f"{ROUTE}._build_chapter_synthesis_task", return_value=MagicMock(script=[])), \
+         patch(f"{ROUTE}.create_orchestrator", return_value=MagicMock()):
+        response = client.post(
+            "/api/processing_queue", data={"project_id": pid, "chapter_id": cid, "force_rerender": "true"},
+        )
+
+    assert get_jobs()[response.json()["queue_id"]].force_rerender is True

@@ -205,6 +205,7 @@ def _attach_cancel_stop_points(cursor, queue_rows: List[Dict[str, Any]]) -> None
         if best is None or (item.get("created_at") or 0) > (best.get("created_at") or 0):
             newest_by_chapter[chapter_id] = item
 
+    forced_ids = None
     for item in queue_rows:
         chapter_id = item.get("chapter_id")
         if item.get("status") != "cancelled" or not chapter_id:
@@ -212,18 +213,47 @@ def _attach_cancel_stop_points(cursor, queue_rows: List[Dict[str, Any]]) -> None
         if newest_by_chapter.get(chapter_id) is not item:
             continue
         cursor.execute(
-            "SELECT id, audio_status FROM chapter_segments WHERE chapter_id = ?",
+            "SELECT id, audio_status, audio_generated_at FROM chapter_segments WHERE chapter_id = ?",
             (chapter_id,),
         )
-        statuses = {row["id"]: row["audio_status"] for row in cursor.fetchall()}
+        rows = {row["id"]: row for row in cursor.fetchall()}
         scope = item.get("segment_ids")
         if scope:
-            statuses = {sid: statuses[sid] for sid in scope if sid in statuses}
-        total = len(statuses)
+            rows = {sid: rows[sid] for sid in scope if sid in rows}
+        total = len(rows)
         if total == 0:
             continue
-        item["cancelled_segments_done"] = sum(1 for st in statuses.values() if st == "done")
+        if forced_ids is None:
+            forced_ids = _forced_rerender_job_ids()
+        if item["id"] in forced_ids:
+            # A forced re-render renders every line again, so a line still done
+            # from before it started was not rendered by this job. Counting it
+            # showed "Stopped at 40 of 40" for a render cancelled early (#515).
+            since = item.get("started_at")
+            done = sum(
+                1 for row in rows.values()
+                if row["audio_status"] == "done" and since is not None
+                and (row["audio_generated_at"] or 0) >= since
+            )
+        else:
+            done = sum(1 for row in rows.values() if row["audio_status"] == "done")
+        item["cancelled_segments_done"] = done
         item["cancelled_segments_total"] = total
+
+
+def _forced_rerender_job_ids() -> set:
+    """Ids of jobs that were forced re-renders, from the job state.
+
+    The queue row has no column for it. The job state keeps recent finished
+    jobs (prune_completed_jobs keeps the newest 50), so an older cancelled
+    job falls back to counting every done line.
+    """
+    try:
+        from .state import get_jobs  # noqa: PLC0415 -- state imports this module's package
+
+        return {jid for jid, job in get_jobs().items() if getattr(job, "force_rerender", False)}
+    except Exception:
+        return set()
 
 def clear_queue() -> bool:
     with _db_lock:
