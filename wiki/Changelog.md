@@ -20,7 +20,7 @@ All notable changes to this project will be documented in this file.
 
 ### Engines
 
-- **A just-enabled engine can be used at once:** turning an engine on (or verifying it) and then queueing a chapter straight away no longer says the engine is disabled for a few seconds.
+- **A just-enabled engine can be used at once:** turning an engine on (or verifying or testing it) and then queueing a chapter straight away no longer says the engine is disabled for a few seconds.
 - **Saving engine settings verifies the engine again:** when a saved change needs a new verification (for example a different ElevenLabs model), the engine card now verifies right away and shows its progress and the result. The settings stay on screen while it is unverified, so you can still see and change them.
 - **The Engines page says when an engine needs verifying:** the same notice the rest of Studio shows now appears on the Engines page too, with the reason, and each unverified engine's card says "Needs verification".
 - **Turning an engine on no longer costs its verification:** an engine that was verified and then turned on stayed verified only until Studio restarted; after that it showed as unverified (this is why XTTS asked to be verified again). Turning an engine on or off now keeps its verification.

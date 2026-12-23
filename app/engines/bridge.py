@@ -72,8 +72,11 @@ class VoiceBridge:
             self._forget_registry()
 
     def run_test(self, engine_id: str) -> dict[str, Any]:
-        """Trigger remote engine self-contained test."""
-        return self.remote.run_test(engine_id)
+        """Trigger remote engine self-contained test (the TTS Server verifies)."""
+        try:
+            return self.remote.run_test(engine_id)
+        finally:
+            self._forget_registry()
 
     def check_readiness(
         self, engine_id: str, profile_id: str, settings: dict[str, Any], profile_dir: str | None

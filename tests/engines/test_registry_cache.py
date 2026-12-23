@@ -171,3 +171,19 @@ def test_engine_changes_reach_the_enable_check_at_once(path, method, body):
         assert response.status_code == 200
 
         assert create_voice_bridge().is_engine_enabled("plug") is True
+
+
+def test_an_engine_test_run_reaches_the_enable_check_at_once():
+    """#508: the Engines page Test button verifies through run_test (the TTS
+    Server's verify endpoint), so it must drop the cached registry too."""
+    from app.engines.bridge import create_voice_bridge
+    from app.engines.bridge_remote import RemoteBridgeHandler
+
+    snapshots = iter([_registration(verified=False), _registration(verified=True)])
+    with patch.object(registry_module, "_load_tts_server_registry", side_effect=lambda: next(snapshots)), \
+         patch("app.db.state.get_settings", return_value={"enabled_plugins": {}}), \
+         patch.object(RemoteBridgeHandler, "run_test", return_value={"ok": True}):
+        bridge = create_voice_bridge()
+        assert bridge.is_engine_enabled("plug") is False
+        bridge.run_test("plug")
+        assert bridge.is_engine_enabled("plug") is True
