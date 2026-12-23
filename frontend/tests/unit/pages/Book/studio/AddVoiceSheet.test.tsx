@@ -53,9 +53,9 @@ describe('AddVoiceSheet', () => {
     expect(fetchEngineVoices).toHaveBeenCalledTimes(1);
     const options = screen.getAllByRole('option').map((o) => o.querySelector('.add-voice-sheet__name')?.textContent);
     expect(options).toEqual(['Dov', 'Guard', 'Elena Marsh', 'Rachel']);
-    expect(screen.getByText('Characters in this book')).toBeInTheDocument();
+    expect(screen.getByText('In this book')).toBeInTheDocument();
     expect(screen.getByText('From other chapters')).toBeInTheDocument();
-    expect(screen.getByText('Voices in your library')).toBeInTheDocument();
+    expect(screen.getByText('Library')).toBeInTheDocument();
     expect(screen.getByText('Ch 9 only')).toBeInTheDocument();
     // This chapter's own characters are already in the cast list.
     expect(screen.queryByText('Maren')).toBeNull();
@@ -128,6 +128,31 @@ describe('AddVoiceSheet', () => {
     renderSheet('cast', new Set(['dov']));
     await screen.findByText('Rachel');
     expect(screen.queryByText('Dov')).toBeNull();
-    expect(screen.queryByText('Characters in this book')).toBeNull();
+    expect(screen.queryByText('In this book')).toBeNull();
+  });
+
+  it('lists the first 20 library voices, then Show all voices; typing searches every voice', async () => {
+    fetchEngineVoices.mockResolvedValue({
+      engine_id: 'elevenlabs',
+      voices: Array.from({ length: 24 }, (_, i) => ({ id: `v${i}`, name: `Stock ${String(i + 1).padStart(2, '0')}`, preview_url: null })),
+    });
+    const handlers = { onPickCharacter: vi.fn(), onPromote: vi.fn(), onCreate: vi.fn(), onPickNarratorVoice: vi.fn(), onClose: vi.fn() };
+    render(
+      <AddVoiceSheet mode="narrator" anchor={null} characters={[]} currentChapterId={CHAPTER} chapterNumberById={new Map()}
+        speakers={speakers} speakerProfiles={profiles} engines={engines} {...handlers} />,
+    );
+    const showAll = await screen.findByRole('button', { name: 'Show all voices (25)' });
+    // The book default row plus 20 library rows.
+    expect(screen.getAllByRole('option')).toHaveLength(21);
+    expect(screen.queryByText('Stock 24')).toBeNull();
+
+    fireEvent.change(search(), { target: { value: 'Stock 24' } });
+    expect(await screen.findByText('Stock 24')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Show all voices/ })).toBeNull();
+
+    fireEvent.change(search(), { target: { value: '' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Show all voices (25)' }));
+    expect(await screen.findAllByRole('option')).toHaveLength(26);
+    expect(showAll).not.toBeInTheDocument();
   });
 });

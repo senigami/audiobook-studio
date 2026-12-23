@@ -25,8 +25,9 @@ describe('ProjectModals', () => {
       );
 
       fireEvent.change(screen.getByPlaceholderText('e.g. Chapter 1'), { target: { value: 'New Chapter' } });
+      fireEvent.click(await screen.findByRole('radio', { name: 'Paste' }));
       fireEvent.change(await screen.findByPlaceholderText('Paste your chapter text here...'), { target: { value: 'Some text' } });
-      fireEvent.click(await screen.findByText('Add Chapter'));
+      fireEvent.click(await screen.findByRole('button', { name: 'Create' }));
 
       expect(onSubmit).toHaveBeenCalledWith('New Chapter', 'Some text', null);
     });
@@ -42,6 +43,7 @@ describe('ProjectModals', () => {
         />
       );
 
+      fireEvent.click(screen.getByRole('radio', { name: 'Upload' }));
       const file = new File(['hello'], 'hello.txt', { type: 'text/plain' });
       const input = container.querySelector('input[type="file"]') as HTMLInputElement;
       
@@ -49,7 +51,7 @@ describe('ProjectModals', () => {
       expect(await screen.findByText('hello.txt')).toBeInTheDocument();
       
       // Clearing file
-      fireEvent.click(screen.getByRole('button', { name: '' })); // The Trash2 button
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove hello.txt' }));
       expect(screen.queryByText('hello.txt')).not.toBeInTheDocument();
     });
 
@@ -64,6 +66,7 @@ describe('ProjectModals', () => {
         />
       );
 
+      fireEvent.click(screen.getByRole('radio', { name: 'Upload' }));
       const file = new File(['bad'], 'bad.pdf', { type: 'application/pdf' });
       const input = container.querySelector('input[type="file"]') as HTMLInputElement;
 
@@ -77,6 +80,7 @@ describe('ProjectModals', () => {
       vi.restoreAllMocks();
       const toastSpy = vi.spyOn(toast, 'emitToast').mockImplementation(() => undefined);
       const { container } = render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} submitting={false} />);
+      fireEvent.click(screen.getByRole('radio', { name: 'Upload' }));
       const input = container.querySelector('input[type="file"]') as HTMLInputElement;
       expect(input.accept).toBe('.docx,.txt,.md');
       const docx = new File(['PK'], 'ch08.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });

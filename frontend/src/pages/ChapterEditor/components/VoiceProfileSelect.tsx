@@ -15,7 +15,17 @@ interface VoiceProfileSelectProps {
   style?: React.CSSProperties;
   title?: string;
   disabled?: boolean;
+  /** Voices (option values) heard in the current chapter: listed first under "In this chapter". */
+  chapterVoices?: ReadonlySet<string>;
+  /**
+   * Draws the trigger as a whole list row instead of the compact field: the
+   * content replaces the label and chevron, and the label names the row.
+   */
+  rowTrigger?: { content: React.ReactNode; ariaLabel: string; className?: string };
 }
+
+/** Library rows shown before "Show all voices". */
+const LIBRARY_PREVIEW_COUNT = 20;
 
 const FILTER_FIELDS = [
   { key: 'gender', label: 'Gender' },
@@ -60,12 +70,24 @@ export function resetVoiceMetadataCacheForTests() {
 
 type Row =
   | { kind: 'heading'; key: string; label: string }
-  | { kind: 'option'; key: string; option: VoiceOption | null; label: string; value: string };
+  | { kind: 'option'; key: string; option: VoiceOption | null; label: string; subtitle: string; value: string }
+  | { kind: 'show-all'; key: string; total: number };
+
+function describeVoice(meta: VoiceMetadata | undefined): string {
+  if (!meta) return '';
+  return (['gender', 'age', 'style', 'accent'] as const)
+    .map((key) => attributeValues(meta, key)[0])
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
 
 /**
- * The one voice picker: a trigger that opens a searchable list with this
- * book's cast first and a play button on every voice that has a sample.
- * Disabled voices stay visible with their reason but cannot be chosen.
+ * The one voice picker: a trigger that opens a searchable list grouped as
+ * In this chapter, In this book (voices the cast already uses) and Library,
+ * with a play button on every voice that has a sample. The library shows its
+ * first rows, then "Show all voices"; searching or filtering shows every
+ * match. Disabled voices stay visible with their reason but cannot be chosen.
  */
 export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
   value,
@@ -76,12 +98,15 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
   style,
   title,
   disabled = false,
+  chapterVoices,
+  rowTrigger,
 }) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [highlight, setHighlight] = useState(0);
   const [metadata, setMetadata] = useState<VoiceMetadata[]>([]);
   const [filters, setFilters] = useState<Partial<Record<FilterKey, string>>>({});
+  const [showAll, setShowAll] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listId = useId();
@@ -113,19 +138,39 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
     };
     const out: Row[] = [];
     if (active.length === 0 && (!needle || defaultLabel.toLowerCase().includes(needle))) {
-      out.push({ kind: 'option', key: 'default', option: null, label: defaultLabel, value: '' });
+      out.push({ kind: 'option', key: 'default', option: null, label: defaultLabel, subtitle: '', value: '' });
     }
-    const cast = choices.filter((opt) => opt.character_name && matches(opt));
-    const rest = choices.filter((opt) => !opt.character_name && matches(opt));
+    const visible = choices.filter(matches);
+    const inChapter = visible.filter((opt) => chapterVoices?.has(opt.value));
+    const inBook = visible.filter((opt) => !chapterVoices?.has(opt.value) && opt.character_name);
+    const library = visible.filter((opt) => !chapterVoices?.has(opt.value) && !opt.character_name);
+    // A voice the cast uses is titled by its voice, with who uses it underneath.
+    const optionRow = (opt: VoiceOption, idx: number): Row => ({
+      kind: 'option',
+      key: `${opt.id}-${idx}`,
+      option: opt,
+      label: opt.character_name ? (opt.profile_name ?? opt.value) : opt.name,
+      subtitle: opt.character_name ? `Used by ${opt.character_name}` : describeVoice(metaFor(metadata, opt)),
+      value: opt.value,
+    });
     const add = (heading: string, list: VoiceOption[]) => {
       if (list.length === 0) return;
       out.push({ kind: 'heading', key: `h-${heading}`, label: heading });
-      list.forEach((opt, idx) => out.push({ kind: 'option', key: `${opt.id}-${idx}`, option: opt, label: opt.name, value: opt.value }));
+      list.forEach((opt, idx) => out.push(optionRow(opt, idx)));
     };
-    add("This book's cast", cast);
-    add(cast.length > 0 ? 'Other voices' : 'Voices', rest);
+    add('In this chapter', inChapter);
+    add('In this book', inBook);
+    // Searching or filtering shows every match; otherwise the library is cut
+    // short, keeping the chosen voice in view.
+    const narrowed = Boolean(needle) || active.length > 0;
+    const libraryTotal = choices.filter((opt) => !chapterVoices?.has(opt.value) && !opt.character_name).length;
+    const shown = narrowed || showAll || library.length <= LIBRARY_PREVIEW_COUNT
+      ? library
+      : library.filter((opt, idx) => idx < LIBRARY_PREVIEW_COUNT || opt.value === value);
+    add('Library', shown);
+    if (shown.length < library.length) out.push({ kind: 'show-all', key: 'show-all', total: libraryTotal });
     return out;
-  }, [choices, defaultLabel, query, filters, metadata]);
+  }, [choices, defaultLabel, query, filters, metadata, chapterVoices, showAll, value]);
 
   const optionRows = rows.filter((row): row is Extract<Row, { kind: 'option' }> => row.kind === 'option');
   const isChoosable = (row: Extract<Row, { kind: 'option' }>) => !row.option?.disabled;
@@ -151,6 +196,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
     setOpen(false);
     setQuery('');
     setFilters({});
+    setShowAll(false);
     setHighlight(0);
     stopOwnPreview();
     if (restoreFocus) triggerRef.current?.focus();
@@ -232,8 +278,10 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
         aria-controls={open ? listId : undefined}
         disabled={disabled}
         title={title}
+        aria-label={rowTrigger?.ariaLabel}
+        className={rowTrigger?.className}
         onClick={() => (open ? close() : setOpen(true))}
-        style={{
+        style={rowTrigger ? undefined : {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -249,8 +297,12 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
           cursor: disabled ? 'not-allowed' : 'pointer',
         }}
       >
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{triggerLabel}</span>
-        <ChevronDown size={14} aria-hidden="true" />
+        {rowTrigger ? rowTrigger.content : (
+          <>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{triggerLabel}</span>
+            <ChevronDown size={14} aria-hidden="true" />
+          </>
+        )}
       </button>
       {open && (
         <div
@@ -258,10 +310,10 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
             position: 'absolute',
             zIndex: 50,
             top: 'calc(100% + 4px)',
-            left: 0,
-            minWidth: '100%',
-            width: 'max(100%, 280px)',
-            maxHeight: 320,
+            ...(rowTrigger
+              ? { right: 0, width: 'min(360px, 100%)' }
+              : { left: 0, minWidth: '100%', width: 'max(100%, 280px)' }),
+            maxHeight: 360,
             display: 'flex',
             flexDirection: 'column',
             background: 'var(--surface)',
@@ -322,6 +374,20 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
           )}
           <ul id={listId} role="listbox" aria-label="Voices" style={{ listStyle: 'none', margin: 0, padding: '0.25rem 0', overflowY: 'auto' }}>
             {rows.map((row) => {
+              if (row.kind === 'show-all') {
+                return (
+                  <li key={row.key} role="presentation" style={{ padding: '0.25rem 0.5rem' }}>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => setShowAll(true)}
+                      style={{ width: '100%', justifyContent: 'flex-start', fontSize: '0.85rem', color: 'var(--action-primary)' }}
+                    >
+                      Show all voices ({row.total})
+                    </button>
+                  </li>
+                );
+              }
               if (row.kind === 'heading') {
                 return (
                   <li key={row.key} role="presentation" style={{ padding: '0.4rem 0.75rem 0.2rem', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
@@ -342,6 +408,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
                     id={optionId(index)}
                     role="option"
                     aria-selected={row.value === value}
+                    aria-label={row.subtitle ? `${row.label}, ${row.subtitle}` : row.label}
                     aria-disabled={isDisabled || undefined}
                     title={row.option?.disabled_reason || undefined}
                     onClick={() => choose(row)}
@@ -353,11 +420,18 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
                       color: isDisabled ? 'var(--text-muted)' : 'var(--text-primary)',
                       cursor: isDisabled ? 'not-allowed' : 'pointer',
                       fontWeight: row.value === value ? 600 : 400,
+                      minHeight: 40,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'center',
                     }}
                   >
-                    {row.label}
+                    <span style={{ overflowWrap: 'anywhere' }}>{row.label}</span>
+                    {row.subtitle && (
+                      <span style={{ fontSize: '0.75rem', fontWeight: 400, color: 'var(--text-muted)' }}>{row.subtitle}</span>
+                    )}
                   </div>
-                  {row.option && <VoicePreviewButton url={row.option.preview_url} name={row.option.name} />}
+                  {row.option && <VoicePreviewButton url={row.option.preview_url} name={row.label} />}
                 </li>
               );
             })}

@@ -386,6 +386,13 @@
   padding: var(--space-2);
 }
 
+.add-voice-sheet__show-all {
+  width: 100%;
+  justify-content: flex-start;
+  font-size: var(--type-callout);
+  color: var(--action-primary);
+}
+
 .add-voice-sheet__tag {
   flex-shrink: 0;
   padding: 0 var(--space-1);

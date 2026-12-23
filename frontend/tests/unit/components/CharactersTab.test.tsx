@@ -85,6 +85,14 @@ vi.mock('@/utils/toast', () => ({ emitToast: (...args: unknown[]) => emitToastMo
 
 vi.mock('@/api', () => ({ api: mockApi }));
 
+// Each cast row is one button that opens the voice picker; its name starts with the character.
+const findRow = (name: string) => screen.findByRole('combobox', { name: new RegExp(`^${name},`) });
+const queryRow = (name: string) => screen.queryByRole('combobox', { name: new RegExp(`^${name},`) });
+async function pickAction(name: string, action: string) {
+  fireEvent.click(await screen.findByRole('button', { name: `More actions for ${name}` }));
+  fireEvent.click(await screen.findByRole('button', { name: action }));
+}
+
 describe('CharactersTab — Suggest voices action', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -115,9 +123,8 @@ describe('CharactersTab — Suggest voices action', () => {
       />
     );
 
-    await waitFor(() => expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument());
-
-    fireEvent.click(screen.getByTitle('Suggest voices for this character'));
+    await findRow('Sheriff Boone');
+    await pickAction('Sheriff Boone', 'Suggest voices');
 
     await waitFor(() => {
       expect(mockApi.castVoices).toHaveBeenCalledWith(
@@ -143,8 +150,7 @@ describe('CharactersTab — Suggest voices action', () => {
       />
     );
 
-    await waitFor(() => expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument());
-    fireEvent.click(screen.getByTitle('Suggest voices for this character'));
+    await pickAction('Sheriff Boone', 'Suggest voices');
     await waitFor(() => screen.getByRole('dialog'));
     await waitFor(() => {
       expect(within(screen.getByRole('dialog')).getByText('Gravel Road')).toBeInTheDocument();
@@ -160,7 +166,7 @@ describe('CharactersTab — Suggest voices action', () => {
     });
   });
 
-  it('has an accessible label on the per-row rename input', async () => {
+  it('Rename opens an input labelled with the character name', async () => {
     const { CharactersTab } = await import('@/components/CharactersTab');
 
     render(
@@ -172,7 +178,22 @@ describe('CharactersTab — Suggest voices action', () => {
       />
     );
 
-    expect(await screen.findByLabelText('Character name: Sheriff Boone')).toBeInTheDocument();
+    await pickAction('Sheriff Boone', 'Rename');
+    expect(await screen.findByLabelText('Character name: Sheriff Boone')).toHaveValue('Sheriff Boone');
+  });
+
+  it('Escape cancels a rename without saving it', async () => {
+    const { CharactersTab } = await import('@/components/CharactersTab');
+    render(<CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} />);
+
+    await pickAction('Sheriff Boone', 'Rename');
+    const input = await screen.findByLabelText('Character name: Sheriff Boone');
+    fireEvent.change(input, { target: { value: 'Deputy Boone' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    fireEvent.blur(input);
+
+    expect(await findRow('Sheriff Boone')).toBeInTheDocument();
+    expect(mockApi.updateCharacter).not.toHaveBeenCalled();
   });
 
   it('shows a toast when adding a character fails', async () => {
@@ -188,7 +209,7 @@ describe('CharactersTab — Suggest voices action', () => {
       />
     );
 
-    await waitFor(() => expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument());
+    await findRow('Sheriff Boone');
 
     fireEvent.change(screen.getByPlaceholderText('e.g. Wizard, Captain...'), { target: { value: 'New Guy' } });
     fireEvent.click(await screen.findByTitle('Create Character'));
@@ -209,14 +230,16 @@ describe('CharactersTab — Suggest voices action', () => {
       />
     );
 
-    const input = await screen.findByDisplayValue('Sheriff Boone');
+    await pickAction('Sheriff Boone', 'Rename');
+    const input = await screen.findByLabelText('Character name: Sheriff Boone');
     fireEvent.change(input, { target: { value: 'Deputy Boone' } });
     fireEvent.blur(input);
 
     await waitFor(() => expect(emitToastMock).toHaveBeenCalled());
+    expect(mockApi.updateCharacter).toHaveBeenCalledWith('char-1', 'Deputy Boone');
     // Reverted: loadCharacters() re-fetches and the original name reappears.
-    await waitFor(() => expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument());
-    expect(screen.queryByDisplayValue('Deputy Boone')).not.toBeInTheDocument();
+    expect(await findRow('Sheriff Boone')).toBeInTheDocument();
+    expect(queryRow('Deputy Boone')).not.toBeInTheDocument();
   });
 
   it('shows an undo toast immediately on delete, then defers the actual delete', async () => {
@@ -232,8 +255,7 @@ describe('CharactersTab — Suggest voices action', () => {
       />
     );
 
-    await waitFor(() => expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument());
-    fireEvent.click(screen.getByTitle('Delete Character'));
+    await pickAction('Sheriff Boone', 'Delete character');
 
     // The delete toast (with an Undo action) fires at once, the row hides, and
     // the actual api.deleteCharacter call is deferred.
@@ -241,12 +263,12 @@ describe('CharactersTab — Suggest voices action', () => {
       expect.stringContaining('Deleted'),
       expect.objectContaining({ label: 'Undo', onClick: expect.any(Function) })
     ));
-    expect(screen.queryByDisplayValue('Sheriff Boone')).not.toBeInTheDocument();
+    expect(queryRow('Sheriff Boone')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     // Still not sent at 9 s; sent once the 10 s window ends.
     await act(async () => { await vi.advanceTimersByTimeAsync(9000); });
     expect(mockApi.deleteCharacter).not.toHaveBeenCalled();
-    expect(screen.queryByDisplayValue('Sheriff Boone')).not.toBeInTheDocument();
+    expect(queryRow('Sheriff Boone')).not.toBeInTheDocument();
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
     expect(mockApi.deleteCharacter).toHaveBeenCalledWith('char-1');
 
@@ -266,8 +288,10 @@ describe('CharactersTab — Suggest voices action', () => {
       />
     );
 
-    await vi.waitFor(() => expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument());
-    fireEvent.click(screen.getByTitle('Delete Character'));
+    await vi.waitFor(() => expect(queryRow('Sheriff Boone')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Sheriff Boone' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete character' }));
 
     await vi.waitFor(() => expect(emitToastMock).toHaveBeenCalled());
     const [, action] = emitToastMock.mock.calls[emitToastMock.mock.calls.length - 1];
@@ -278,7 +302,7 @@ describe('CharactersTab — Suggest voices action', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
 
     expect(mockApi.deleteCharacter).not.toHaveBeenCalled();
-    expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument();
+    expect(queryRow('Sheriff Boone')).toBeInTheDocument();
 
     vi.useRealTimers();
   });
@@ -297,14 +321,16 @@ describe('CharactersTab — Suggest voices action', () => {
       />
     );
 
-    await vi.waitFor(() => expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument());
-    fireEvent.click(screen.getByTitle('Delete Character'));
+    await vi.waitFor(() => expect(queryRow('Sheriff Boone')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Sheriff Boone' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete character' }));
 
     await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
 
     expect(mockApi.deleteCharacter).toHaveBeenCalledWith('char-1');
     expect(emitToastMock).toHaveBeenCalledWith("Couldn't delete \"Sheriff Boone\"", expect.objectContaining({ label: 'Try again' }), expect.objectContaining({ tone: 'error' }));
-    expect(screen.getByDisplayValue('Sheriff Boone')).toBeInTheDocument();
+    expect(queryRow('Sheriff Boone')).toBeInTheDocument();
 
     vi.useRealTimers();
   });
@@ -322,14 +348,14 @@ describe('CharactersTab — Suggest voices action', () => {
       />
     );
 
-    await waitFor(() => expect(screen.getByDisplayValue('Chapter Extra')).toBeInTheDocument());
+    // The temp character's row carries a Temp capsule; only its menu offers Promote.
+    expect(await findRow('Chapter Extra')).toHaveAccessibleName(/, Temp$/);
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for Sheriff Boone' }));
+    expect(await screen.findByRole('button', { name: 'Delete character' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Promote to book cast' })).not.toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
 
-    // Only one temp badge / promote button, scoped to the chapter-scoped character.
-    expect(screen.getAllByTitle('Chapter-scoped temporary character')).toHaveLength(1);
-    const promoteButton = screen.getByTitle('Promote to a permanent book-level character');
-    expect(screen.getAllByTitle('Promote to a permanent book-level character')).toHaveLength(1);
-
-    fireEvent.click(promoteButton);
+    await pickAction('Chapter Extra', 'Promote to book cast');
 
     await waitFor(() => expect(mockApi.promoteCharacter).toHaveBeenCalledWith('char-2'));
   });
@@ -346,14 +372,94 @@ describe('CharactersTab — per-book counts', () => {
     });
     const { CharactersTab } = await import('@/components/CharactersTab');
     render(<CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} />);
-    expect(await screen.findByText('3 lines · 9 words · Uses the chapter voice')).toBeInTheDocument();
+    expect(await screen.findByText('Chapter voice · 3 lines')).toBeInTheDocument();
     const callsBefore = mockApi.fetchCharacterRollup.mock.calls.length;
 
-    fireEvent.click(screen.getByTitle('Delete Character'));
+    await pickAction('Sheriff Boone', 'Delete character');
     await vi.advanceTimersByTimeAsync(11000);
 
     await waitFor(() => expect(mockApi.deleteCharacter).toHaveBeenCalledWith('char-1'));
     await waitFor(() => expect(mockApi.fetchCharacterRollup.mock.calls.length).toBeGreaterThan(callsBefore));
     vi.useRealTimers();
+  });
+});
+
+
+describe('CharactersTab: cast rows', () => {
+  const rollupRow = (id: string, lines: number, chapters: number[], extra: Record<string, unknown> = {}) => ({
+    character_id: id, line_count: lines, word_count: lines * 4, overridden_line_count: 0, voice_source: 'book', chapters, ...extra,
+  });
+
+  it('names the real voice, counts lines, lists chapters and says where the voice comes from', async () => {
+    const own = { ...character, id: 'char-3', name: 'Mira', speaker_profile_name: 'Gravel Road - Default' };
+    mockApi.fetchCharacters.mockResolvedValue([character, own, tempCharacter]);
+    mockApi.fetchCharacterRollup.mockResolvedValue({
+      characters: [
+        rollupRow('char-1', 212, [1, 2, 3, 4, 5, 6, 7, 8, 9]),
+        rollupRow('char-3', 148, [2, 4, 7], { voice_source: 'character' }),
+        rollupRow('char-2', 6, [5]),
+      ],
+      narrator: { line_count: 0, word_count: 0, overridden_line_count: 0 },
+    });
+    const { CharactersTab } = await import('@/components/CharactersTab');
+    render(<CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} inheritedVoiceLabel="Marcus" />);
+
+    expect(await screen.findByText('Marcus · 212 lines · Ch 1 to 9')).toBeInTheDocument();
+    expect(await screen.findByText('Gravel Road · 148 lines · Ch 2, 4, 7')).toBeInTheDocument();
+    expect(await screen.findByText('Marcus · 6 lines · Ch 5 only')).toBeInTheDocument();
+    expect(await findRow('Sheriff Boone')).toHaveAccessibleName('Sheriff Boone, Marcus, 212 lines, Ch 1 to 9, Inherited');
+    expect(await findRow('Mira')).toHaveAccessibleName('Mira, Gravel Road, 148 lines, Ch 2, 4, 7, Own voice');
+    expect(await findRow('Chapter Extra')).toHaveAccessibleName('Chapter Extra, Marcus, 6 lines, Ch 5 only, Temp');
+    expect(screen.queryByRole('combobox', { name: 'Speaker' })).not.toBeInTheDocument();
+  });
+
+  it('sorts rows by line count, most first, and marks a character with no lines', async () => {
+    const lead = { ...character, id: 'char-9', name: 'Lead' };
+    mockApi.fetchCharacters.mockResolvedValue([character, lead]);
+    mockApi.fetchCharacterRollup.mockResolvedValue({
+      characters: [rollupRow('char-1', 0, []), rollupRow('char-9', 40, [1])],
+      narrator: { line_count: 0, word_count: 0, overridden_line_count: 0 },
+    });
+    const { CharactersTab } = await import('@/components/CharactersTab');
+    render(<CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} />);
+
+    expect(await screen.findByText('Book default · No lines yet')).toBeInTheDocument();
+    const list = await screen.findByRole('list', { name: 'Characters' });
+    const names = within(list).getAllByRole('combobox').map((node) => node.getAttribute('aria-label')?.split(',')[0]);
+    expect(names).toEqual(['Lead', 'Sheriff Boone']);
+  });
+
+  it('tapping a row opens the shared picker and choosing a voice assigns it', async () => {
+    mockApi.fetchCharacters.mockResolvedValue([character]);
+    const { CharactersTab } = await import('@/components/CharactersTab');
+    render(<CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} />);
+
+    fireEvent.click(await findRow('Sheriff Boone'));
+    fireEvent.click(await screen.findByRole('option', { name: /^Gravel Road/ }));
+
+    await waitFor(() => expect(mockApi.updateCharacter).toHaveBeenCalledWith('char-1', undefined, 'Gravel Road - Default'));
+    expect(await findRow('Sheriff Boone')).toHaveAccessibleName(/, Own voice$/);
+  });
+
+  it('notes lines that carry a one-line override', async () => {
+    mockApi.fetchCharacters.mockResolvedValue([character]);
+    mockApi.fetchCharacterRollup.mockResolvedValue({
+      characters: [rollupRow('char-1', 10, [4], { overridden_line_count: 3 })],
+      narrator: { line_count: 0, word_count: 0, overridden_line_count: 0 },
+    });
+    const { CharactersTab } = await import('@/components/CharactersTab');
+    render(<CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} />);
+    expect(await screen.findByText('3 lines use a one-line voice override.')).toBeInTheDocument();
+  });
+});
+
+describe('formatChapterRange', () => {
+  it('reads as one chapter, a run, a short list, or the first four and a count', async () => {
+    const { formatChapterRange } = await import('@/utils/chapterRange');
+    expect(formatChapterRange([])).toBe('');
+    expect(formatChapterRange([5])).toBe('Ch 5 only');
+    expect(formatChapterRange([1, 2, 3])).toBe('Ch 1 to 3');
+    expect(formatChapterRange([2, 4, 7])).toBe('Ch 2, 4, 7');
+    expect(formatChapterRange([1, 3, 5, 7, 9, 11])).toBe('Ch 1, 3, 5, 7 and 2 more');
   });
 });

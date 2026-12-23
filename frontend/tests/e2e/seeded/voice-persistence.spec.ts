@@ -23,9 +23,10 @@ test.beforeAll(async ({ request }) => {
 
 const picker = (page: Page) => page.getByLabel('Narrator default voice').getByRole('combobox');
 
-async function choose(page: Page, label: string | RegExp) {
+// An option's name is its title, then its subtitle when it has one ("E2E Bram, Male").
+async function choose(page: Page, label: RegExp) {
   await picker(page).click();
-  await page.getByRole('option', { name: label, exact: typeof label === 'string' }).click();
+  await page.getByRole('option', { name: label }).click();
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -39,7 +40,7 @@ test('a project voice saves to the backend', async ({ page, request }) => {
   const saved = page.waitForResponse(
     (r) => r.request().method() === 'PUT' && /\/api\/projects\//.test(r.url()),
   );
-  await choose(page, 'E2E Bram');
+  await choose(page, /^E2E Bram(,|$)/);
   expect((await saved).ok()).toBe(true);
   await expect(picker(page)).toContainText('E2E Bram');
   expect(await storedVoice(request)).toBe('E2E Bram');
@@ -66,6 +67,7 @@ test('a saved project voice survives a reload, and so does going back to default
   await page.reload();
 
   await appReady(page);
-  await expect(picker(page)).toContainText(/^Default Speaker/);
+  // The narrator row's subtitle names the voice it reads in.
+  await expect(picker(page)).toContainText(/Default Speaker/);
   await expect(picker(page)).not.toContainText('E2E Bram');
 });

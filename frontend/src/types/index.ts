@@ -599,6 +599,8 @@ export interface CharacterRollupRow extends CharacterRollupCounts {
   character_id: string;
   /** Where this character's voice comes from. */
   voice_source: 'character' | 'chapter' | 'book' | 'default' | 'mixed';
+  /** 1-based Contents positions of the chapters this character speaks in, ascending. */
+  chapters?: number[];
 }
 
 export interface CharacterRollup {

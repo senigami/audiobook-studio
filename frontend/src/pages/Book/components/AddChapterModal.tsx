@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Trash2, Upload } from 'lucide-react';
+import { Trash2, Upload, X } from 'lucide-react';
+import { SegmentedControl } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/SegmentedControl';
 import { emitToast } from '@/utils/toast';
 import { api } from '@/api';
 import { CHAPTER_IMPORT_ACCEPT, CHAPTER_IMPORT_TYPES_LABEL, getChapterImportError, isPlainTextChapterImportFile, isSupportedChapterImportFile } from '@/pages/Book/lib/chapterImport';
@@ -62,10 +63,27 @@ interface AddChapterModalProps {
    */
   onImportFiles?: (files: File[]) => void | File[] | Promise<void | File[]>;
   submitting: boolean;
+  /** Prefilled, selected title (for example "Chapter 12"), so typing replaces it. */
+  defaultTitle?: string;
 }
 
-export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClose, onSubmit, onStartBlank, onImportFiles, submitting }) => {
-  const [title, setTitle] = React.useState('');
+type StartMode = 'blank' | 'upload' | 'paste';
+
+const START_OPTIONS: { value: StartMode; label: string }[] = [
+  { value: 'blank', label: 'Start blank' },
+  { value: 'upload', label: 'Upload' },
+  { value: 'paste', label: 'Paste' },
+];
+
+const fieldLabel: React.CSSProperties = { fontSize: 'var(--type-caption)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.5rem', display: 'block' };
+
+export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClose, onSubmit, onStartBlank, onImportFiles, submitting, defaultTitle = '' }) => {
+  const [title, setTitle] = React.useState(defaultTitle);
+  const [mode, setMode] = React.useState<StartMode>('blank');
+  const titleRef = useRef<HTMLInputElement>(null);
+  // Read when the sheet opens; a later change (the chapter list reloading) never overwrites typing.
+  const defaultTitleRef = useRef(defaultTitle);
+  defaultTitleRef.current = defaultTitle;
   const [text, setText] = React.useState('');
   const [file, setFile] = React.useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -73,7 +91,19 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
   const [staged, setStaged] = React.useState<StagedFile[]>([]);
   const [importBusy, setImportBusy] = React.useState(false);
   useFocusTrap(dialogRef, isOpen, onClose);
-  React.useEffect(() => { if (!isOpen) { setStaged([]); setImportBusy(false); } }, [isOpen]);
+  React.useEffect(() => {
+    if (!isOpen) {
+      setStaged([]);
+      setImportBusy(false);
+      setMode('blank');
+      setText('');
+      setFile(null);
+      return;
+    }
+    // Each opening starts from the suggested title, selected so typing replaces it.
+    setTitle(defaultTitleRef.current);
+    requestAnimationFrame(() => titleRef.current?.select());
+  }, [isOpen]);
 
   const stageFiles = (incoming: FileList | File[] | null | undefined) => {
     const list = incoming ? Array.from(incoming) : [];
@@ -136,20 +166,51 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
   const trimmedTitle = title.trim();
   const readyFiles = staged.filter((r) => r.supported && !r.unreadable && r.words !== null);
   const reading = staged.some((r) => r.supported && r.words === null);
-  const importing = staged.length > 0;
-  const submitDisabled = submitting || importBusy || (importing ? reading || readyFiles.length === 0 : !trimmedTitle);
-  const submitLabel = submitting || importBusy ? 'Saving...' : importing ? `Add ${readyFiles.length} ${readyFiles.length === 1 ? 'chapter' : 'chapters'}` : 'Add Chapter';
+  const importing = mode === 'upload' && staged.length > 0;
+  // Dropped files are titled from their names, so the title field steps aside.
+  const multiImport = mode === 'upload' && Boolean(onImportFiles);
+  const needsContent = (mode === 'paste' && !text.trim()) || (mode === 'upload' && !file);
+  const submitDisabled = submitting || importBusy || (multiImport ? reading || readyFiles.length === 0 : !trimmedTitle || needsContent);
+  const submitLabel = submitting || importBusy ? 'Saving...' : importing ? `Add ${readyFiles.length} ${readyFiles.length === 1 ? 'chapter' : 'chapters'}` : 'Create';
+
+  const submit = () => {
+    if (submitDisabled) return;
+    if (multiImport) {
+      void importStaged(readyFiles.map((r) => r.file));
+      return;
+    }
+    if (mode === 'blank') {
+      if (onStartBlank) onStartBlank(trimmedTitle);
+      else onSubmit(trimmedTitle, '', null);
+      return;
+    }
+    if (mode === 'paste') {
+      onSubmit(trimmedTitle, text, null);
+      return;
+    }
+    onSubmit(trimmedTitle, '', file);
+  };
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--overlay-backdrop)', backdropFilter: 'blur(4px)' }}>
-        <motion.div ref={dialogRef} role="dialog" aria-modal="true" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="glass-panel" style={{ width: '100%', maxWidth: '600px', padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem', border: '1px solid var(--border)' }}>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 600 }}>{onImportFiles ? 'Add chapters' : 'Add New Chapter'}</h3>
-            <form onSubmit={(e) => { e.preventDefault(); if (importing) { if (!submitDisabled) void importStaged(readyFiles.map((r) => r.file)); return; } if (!trimmedTitle) return; onSubmit(trimmedTitle, text, file); }} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                {!importing && (<div>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', marginBottom: '0.5rem', display: 'block' }}>Chapter Title *</label>
-                    <input autoFocus required value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Chapter 1" style={{ background: 'var(--surface-light)', border: '1px solid var(--border)', color: 'var(--text-primary)', padding: '0.75rem', borderRadius: '8px', width: '100%', outline: 'none' }} />
+        <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="add-chapter-title" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="glass-panel" style={{ width: '100%', maxWidth: '560px', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem', border: '1px solid var(--border)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <h3 id="add-chapter-title" style={{ fontSize: 'var(--type-headline)', fontWeight: 600 }}>New chapter</h3>
+                <button type="button" className="workspace-toolbar__icon-btn" onClick={onClose} aria-label="Close new chapter">
+                    <X size={16} aria-hidden="true" />
+                </button>
+            </div>
+            <form onSubmit={(e) => { e.preventDefault(); submit(); }} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                {!multiImport && (<div>
+                    <label htmlFor="add-chapter-title-input" style={fieldLabel}>Chapter title</label>
+                    <input id="add-chapter-title-input" ref={titleRef} autoFocus required value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Chapter 1" aria-describedby={trimmedTitle ? undefined : 'add-chapter-title-hint'} style={{ background: 'var(--surface-light)', border: '1px solid var(--border)', color: 'var(--text-primary)', padding: '0.75rem', borderRadius: '8px', width: '100%', outline: 'none' }} />
+                    {!trimmedTitle && <p id="add-chapter-title-hint" style={{ margin: '0.375rem 0 0', fontSize: 'var(--type-caption)', color: 'var(--text-muted)' }}>Give the chapter a title.</p>}
                 </div>)}
-                {onImportFiles && (
+                <SegmentedControl<StartMode> label="How to start" testId="chapter-start-mode" fill value={mode} onChange={setMode} options={START_OPTIONS} />
+                {mode === 'blank' && (
+                  <p style={{ margin: 0, fontSize: 'var(--type-callout)', color: 'var(--text-muted)' }}>Opens in Write so you can start typing.</p>
+                )}
+                {mode === 'upload' && onImportFiles && (
                   <div>
                     <input type="file" ref={fileInputRef} multiple aria-label="Choose manuscript files" onChange={e => { stageFiles(e.target.files); e.target.value = ''; }} accept={CHAPTER_IMPORT_ACCEPT} style={{ display: 'none' }} />
                     <div
@@ -164,6 +225,7 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
                       <div>{CHAPTER_IMPORT_TYPES_LABEL}, several at once</div>
                       <button type="button" className="btn-ghost" onClick={() => fileInputRef.current?.click()}>or browse</button>
                     </div>
+                    <p style={{ margin: '0.5rem 0 0', fontSize: 'var(--type-caption)', color: 'var(--text-muted)' }}>Each file becomes a chapter named after the file.</p>
                     {staged.length > 0 && (
                       <ul aria-label="Files to add" style={{ listStyle: 'none', margin: '0.75rem 0 0', padding: 0, maxHeight: '200px', overflowY: 'auto', border: '1px solid var(--border)', borderRadius: '12px', background: 'var(--surface)' }}>
                         {staged.map((r, i) => (
@@ -183,25 +245,22 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
                     )}
                   </div>
                 )}
-                {!onImportFiles && <div>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', marginBottom: '0.5rem', display: 'block' }}>Upload Manuscript (Optional)</label>
+                {mode === 'upload' && !onImportFiles && <div>
+                    <label style={fieldLabel}>Manuscript file</label>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                        <input type="file" ref={fileInputRef} onChange={e => handleFileChange(e.target.files?.[0] || null)} accept={CHAPTER_IMPORT_ACCEPT} style={{ display: 'none' }} />
-                        <button type="button" onClick={() => fileInputRef.current?.click()} className="btn-ghost" style={{ border: '1px dashed var(--border)', padding: '0.75rem 1.5rem' }}>{file ? file.name : 'Choose a .docx, .txt or .md file...'}</button>
-                        {file && <button type="button" onClick={() => setFile(null)} className="btn-danger" style={{ padding: '0.5rem' }}><Trash2 size={16} /></button>}
+                        <input type="file" ref={fileInputRef} aria-label="Choose a manuscript file" onChange={e => handleFileChange(e.target.files?.[0] || null)} accept={CHAPTER_IMPORT_ACCEPT} style={{ display: 'none' }} />
+                        <button type="button" onClick={() => fileInputRef.current?.click()} className="btn-ghost" style={{ border: '1px dashed var(--border)', padding: '0.75rem 1.5rem' }}>{file ? file.name : `Choose a ${CHAPTER_IMPORT_TYPES_LABEL} file...`}</button>
+                        {file && <button type="button" onClick={() => setFile(null)} className="btn-danger" aria-label={`Remove ${file.name}`} style={{ padding: '0.5rem' }}><Trash2 size={16} aria-hidden="true" /></button>}
                     </div>
                 </div>}
-                {!file && !importing && (
+                {mode === 'paste' && (
                     <div>
-                        <label style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', marginBottom: '0.5rem', display: 'block' }}>Or Paste Text</label>
-                        <textarea value={text} onChange={e => setText(e.target.value)} placeholder="Paste your chapter text here..." rows={6} style={{ background: 'var(--surface-light)', border: '1px solid var(--border)', color: 'var(--text-primary)', padding: '0.75rem', borderRadius: '8px', width: '100%', outline: 'none', resize: 'vertical', fontFamily: 'monospace' }} />
+                        <label htmlFor="add-chapter-paste" style={fieldLabel}>Chapter text</label>
+                        <textarea id="add-chapter-paste" value={text} onChange={e => setText(e.target.value)} placeholder="Paste your chapter text here..." rows={6} style={{ background: 'var(--surface-light)', border: '1px solid var(--border)', color: 'var(--text-primary)', padding: '0.75rem', borderRadius: '8px', width: '100%', outline: 'none', resize: 'vertical', fontFamily: 'inherit' }} />
                     </div>
                 )}
-                <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
+                <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
                     <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>
-                    {onStartBlank && !importing && (
-                      <button type="button" disabled={submitting || !trimmedTitle} onClick={() => onStartBlank(trimmedTitle)} className="btn-ghost" title="Create an empty chapter and start writing">Start blank</button>
-                    )}
                     <button type="submit" disabled={submitDisabled} className="btn-primary" style={{ minWidth: '100px' }}>{submitLabel}</button>
                 </div>
             </form>

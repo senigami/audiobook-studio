@@ -9,10 +9,11 @@ vi.mock('@/pages/Book/BookDataContext', () => ({
 }));
 
 vi.mock('@/components/CharactersTab', () => ({
-  CharactersTab: ({ pinnedRow }: { pinnedRow?: React.ReactNode | ((rollup: unknown) => React.ReactNode) }) => (
+  CharactersTab: ({ pinnedRow, inheritedVoiceLabel }: { pinnedRow?: React.ReactNode | ((rollup: unknown) => React.ReactNode); inheritedVoiceLabel?: string }) => (
     <section aria-label="Character roster">
-      {typeof pinnedRow === 'function' ? pinnedRow({ characters: [], narrator: { line_count: 3, word_count: 12, overridden_line_count: 0 } }) : pinnedRow}
+      <ul>{typeof pinnedRow === 'function' ? pinnedRow({ characters: [], narrator: { line_count: 3, word_count: 12, overridden_line_count: 0 } }) : pinnedRow}</ul>
       <div>Characters &amp; Voices</div>
+      <div>Inherited voice: {inheritedVoiceLabel}</div>
     </section>
   ),
 }));
@@ -84,9 +85,10 @@ describe('CastingStage', () => {
     render(<CastingStage />);
 
     const narratorRow = screen.getByLabelText('Narrator default voice');
-    expect(within(narratorRow).getByText('Narrator (default)')).toBeInTheDocument();
-    expect(within(narratorRow).getByText('fallback for any unassigned line')).toBeInTheDocument();
-    expect(within(narratorRow).getByText('3 lines · 12 words')).toBeInTheDocument();
+    expect(within(narratorRow).getByText('Narrator')).toBeInTheDocument();
+    expect(within(narratorRow).getByText('Default Speaker (Narrator) · 3 lines · 12 words')).toBeInTheDocument();
+    // The whole row is the picker's trigger, named for the row.
+    expect(within(narratorRow).getByRole('combobox')).toHaveAccessibleName('Narrator, Default Speaker (Narrator), 3 lines, 12 words');
 
     // The narrator is now the pinned first entry of the roster (not a separate block above it).
     const roster = screen.getByRole('region', { name: 'Character roster' });
@@ -111,5 +113,7 @@ describe('CastingStage', () => {
     render(<CastingStage />);
     const narratorRow = screen.getByLabelText('Narrator default voice');
     expect(within(narratorRow).getByRole('combobox')).toHaveTextContent('Alternate');
+    // Characters without a voice of their own inherit the book's.
+    expect(screen.getByText('Inherited voice: Alternate')).toBeInTheDocument();
   });
 });

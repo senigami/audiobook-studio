@@ -57,10 +57,13 @@ type Row =
 
 const SECTION_TITLES: Record<Row['section'], string> = {
   default: 'Narrator',
-  book: 'Characters in this book',
+  book: 'In this book',
   other: 'From other chapters',
-  library: 'Voices in your library',
+  library: 'Library',
 };
+
+/** Library rows shown before "Show all voices" while nothing is typed. */
+const LIBRARY_PREVIEW_COUNT = 20;
 
 // Mirrors .add-voice-sheet width and max-height, for placement only.
 const SHEET_WIDTH = 340;
@@ -104,6 +107,7 @@ export function AddVoiceSheet({
   const [query, setQuery] = useState('');
   const [highlight, setHighlight] = useState(0);
   const [stockVoices, setStockVoices] = useState<VoiceChoice[]>([]);
+  const [showAll, setShowAll] = useState(false);
   const [draft, setDraft] = useState<{ voice: VoiceChoice; name: string; scope: 'book' | 'chapter' } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -149,6 +153,7 @@ export function AddVoiceSheet({
     };
   }).filter((voice): voice is Extract<VoiceChoice, { kind: 'library' }> => voice !== null), [speakers, speakerProfiles]);
 
+  const allVoices = useMemo(() => [...libraryVoices, ...stockVoices], [libraryVoices, stockVoices]);
   const rows = useMemo<Row[]>(() => {
     const needle = query.trim().toLowerCase();
     const out: Row[] = [];
@@ -162,15 +167,17 @@ export function AddVoiceSheet({
         .filter((char) => char.chapter_id && char.chapter_id !== currentChapterId && matches(needle, char.name, char.speaker_profile_name))
         .forEach((char) => out.push({ key: `other-${char.id}`, section: 'other', char }));
     }
-    [...libraryVoices, ...stockVoices]
+    allVoices
       .filter((voice) => matches(needle, voice.name, voice.engineLabel))
+      .filter((_voice, index) => Boolean(needle) || showAll || index < LIBRARY_PREVIEW_COUNT)
       .forEach((voice) => out.push({
         key: voice.kind === 'library' ? `lib-${voice.profileName}` : `stock-${voice.engineId}-${voice.voiceId}`,
         section: 'library',
         voice,
       }));
     return out;
-  }, [query, mode, characters, inChapterIds, currentChapterId, libraryVoices, stockVoices]);
+  }, [query, mode, characters, inChapterIds, currentChapterId, allVoices, showAll]);
+  const libraryCut = !query.trim() && !showAll && allVoices.length > LIBRARY_PREVIEW_COUNT;
 
   useEffect(() => {
     setHighlight((current) => Math.min(current, Math.max(rows.length - 1, 0)));
@@ -374,6 +381,13 @@ export function AddVoiceSheet({
                 </li>
               );
             })}
+            {libraryCut && (
+              <li role="presentation">
+                <button type="button" className="btn-ghost add-voice-sheet__show-all" onClick={() => { setShowAll(true); searchRef.current?.focus(); }}>
+                  Show all voices ({allVoices.length})
+                </button>
+              </li>
+            )}
           </ul>
         </>
       )}
