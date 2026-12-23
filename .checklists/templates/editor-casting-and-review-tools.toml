@@ -7,6 +7,7 @@ text = "#428 A word fixed from the text changes every occurrence on the next ren
 done_when = "#428 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 428 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "audition-line-across-voices"
@@ -14,6 +15,7 @@ text = "#430 A user compares one line in two to four voices and assigns the winn
 done_when = "#430 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 430 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "ai-casting-per-studio-agent-proposal"
@@ -21,6 +23,7 @@ text = "#429 AI casting is built as the AI studio agent proposal (design-docs/pl
 done_when = "#429 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 429 --json state -q .state | grep -qx CLOSED"
+settled = true
 
 [[item]]
 id = "listening-notes-queue-rerenders"
@@ -28,3 +31,4 @@ text = "#450 Notes anchored to a section while listening can queue a re-render, 
 done_when = "#450 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 450 --json state -q .state | grep -qx CLOSED"
+settled = true
