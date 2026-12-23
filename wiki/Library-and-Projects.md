@@ -5,7 +5,7 @@ Everything about a book, from the shelf to the finished file. Open **Library** i
 ## The Library
 
 - **Browse:** books show as a grid of covers or as a list. In the grid the cover is the book: its title, author and a status label (No chapters, Drafting, Casting or Ready to publish) sit under it. Square and portrait covers both show whole. A book with no cover gets a plain cover with its title.
-- **One toolbar:** at the top of the window, next to the Library title: grid or list, **Sort** (Recent, Date added, Series, Title, Title Z to A), **In progress** (only books still being drafted or cast), a search box that matches title, author or series, and **New book**. On a phone these sit at the top of the page.
+- **One toolbar:** at the top of the window, next to the Library title: grid or list, **Sort** (Recent, Date added, Series, Title, Title Z to A), **In progress** (only books still being drafted or cast), a search box that matches title, author or series, and **New book**. In a narrow window or on a phone these sit at the top of the page.
 - **Continue:** up to two books you're partway through, with how many chapters are rendered. Click one to open it.
 - **New book:** the Series field suggests series you already have and the next number in it, so book four doesn't need you to remember how you spelled book three.
 - **Play and More:** point at a cover (or tab to it) to show a play button and a **...** menu with Open, **Book details** (opens the book's **Book** tab) and Delete.

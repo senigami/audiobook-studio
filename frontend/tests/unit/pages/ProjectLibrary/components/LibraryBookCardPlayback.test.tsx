@@ -1,22 +1,20 @@
 /**
- * ProjectCard.test.tsx — task 003 (north_star_screen_parity) + chapter-by-
- * chapter continuous playback wiring.
+ * LibraryBookCard playback and menu wiring (moved from the ProjectCard test
+ * when the Library grid card was rebuilt for M2, issue 536).
  *
  * Covers:
- *  - ActionMenu now receives an `items` array with "Open" (reusing the card's
- *    own click-to-navigate handler) and "Delete" (existing behavior).
- *  - A hover-reveal play-button overlay on the cover thumbnail that drives
- *    chapter-by-chapter continuous playback (playBookContinuous) built from
- *    the project's rendered chapters, and is disabled with a "Nothing
- *    rendered yet" tooltip when no chapter has been rendered — never a
- *    silent redirect to Publish.
- *  - The "Details" button remains present/unchanged (INV-1).
+ *  - The More menu: "Open" reuses the card's open handler, "Book details"
+ *    opens the Book stage, "Delete" passes the id and name.
+ *  - The hover play button drives chapter-by-chapter continuous playback
+ *    (playBookContinuous) from the book's rendered chapters, is disabled
+ *    with "Nothing rendered yet" when nothing is rendered (never a silent
+ *    redirect to Publish), and pauses or resumes when this book is loaded.
  */
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// Mock the playerBus boundary (audio owner) — R2, mock only the boundary.
+// Mock the playerBus boundary (audio owner): R2, mock only the boundary.
 vi.mock('@/store/playerBus', () => ({
     usePlayerBus: vi.fn(() => ({ scope: null, audioUrl: null, bookId: null, playing: false })),
     play: vi.fn(),
@@ -24,7 +22,7 @@ vi.mock('@/store/playerBus', () => ({
 }));
 
 // Mock the bookContinuousPlayback boundary, but keep the real
-// buildChapterQueue implementation via importActual (R2 — mock only the
+// buildChapterQueue implementation via importActual (R2: mock only the
 // true external boundary; buildChapterQueue is pure logic worth exercising
 // for real).
 vi.mock('@/store/bookContinuousPlayback', async () => {
@@ -64,8 +62,8 @@ vi.mock('@/api', () => ({
     },
 }));
 
-import { ProjectCard } from '@/pages/ProjectDetail/components/ProjectCard';
-import { usePlayerBus } from '@/store/playerBus';
+import { LibraryBookCard } from '@/pages/ProjectLibrary/components/LibraryBookCard';
+import { usePlayerBus, pause, play } from '@/store/playerBus';
 import { playBookContinuous, useAutoSaveResumePosition, buildChapterQueue } from '@/store/bookContinuousPlayback';
 import { api } from '@/api';
 import type { Project, Chapter } from '@/types';
@@ -108,13 +106,12 @@ const baseProps = {
     project,
     isHovered: true,
     onHover: vi.fn(),
-    onClick: vi.fn(),
+    onOpen: vi.fn(),
     onOpenDetails: vi.fn(),
     onDelete: vi.fn(),
-    formatDate: (t: number) => String(t),
 };
 
-describe('ProjectCard', () => {
+describe('LibraryBookCard playback and menu', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         (usePlayerBus as ReturnType<typeof vi.fn>).mockReturnValue({ scope: null, audioUrl: null, bookId: null, playing: false });
@@ -122,24 +119,34 @@ describe('ProjectCard', () => {
     });
 
     // -------------------------------------------------------------------
-    // Action menu: Open + Delete
+    // Action menu: Open, Book details, Delete
     // -------------------------------------------------------------------
 
     it('names the card in its overflow menu: "More actions for <book>" (#501)', async () => {
-        render(<ProjectCard {...baseProps} />);
+        render(<LibraryBookCard {...baseProps} />);
         await waitFor(() => expect(api.fetchChapters).toHaveBeenCalled());
         expect(screen.getByTestId('action-menu')).toHaveAttribute('data-entity-label', 'The Whispering Vale');
     });
 
-    it('"Open" reuses the same navigation as clicking the card body', async () => {
-        render(<ProjectCard {...baseProps} />);
+    it('"Open" reuses the same navigation as clicking the cover', async () => {
+        render(<LibraryBookCard {...baseProps} />);
         await waitFor(() => expect(api.fetchChapters).toHaveBeenCalled());
         fireEvent.click(screen.getByTestId('menu-item-Open'));
-        expect(baseProps.onClick).toHaveBeenCalledWith('proj-1');
+        expect(baseProps.onOpen).toHaveBeenCalledWith('proj-1');
+        fireEvent.click(screen.getByRole('button', { name: 'Open The Whispering Vale' }));
+        expect(baseProps.onOpen).toHaveBeenCalledTimes(2);
+    });
+
+    it('"Book details" opens the book details, not the book', async () => {
+        render(<LibraryBookCard {...baseProps} />);
+        await waitFor(() => expect(api.fetchChapters).toHaveBeenCalled());
+        fireEvent.click(screen.getByTestId('menu-item-Book details'));
+        expect(baseProps.onOpenDetails).toHaveBeenCalledWith('proj-1');
+        expect(baseProps.onOpen).not.toHaveBeenCalled();
     });
 
     it('"Delete" calls onDelete with the project id and name, unchanged', async () => {
-        render(<ProjectCard {...baseProps} />);
+        render(<LibraryBookCard {...baseProps} />);
         await waitFor(() => expect(api.fetchChapters).toHaveBeenCalled());
         fireEvent.click(screen.getByTestId('menu-item-Delete'));
         expect(baseProps.onDelete).toHaveBeenCalledWith('proj-1', 'The Whispering Vale');
@@ -153,7 +160,7 @@ describe('ProjectCard', () => {
         (api.fetchChapters as ReturnType<typeof vi.fn>).mockResolvedValue([
             makeChapter({ audio_file_path: null }),
         ]);
-        render(<ProjectCard {...baseProps} />);
+        render(<LibraryBookCard {...baseProps} />);
 
         const btn = await screen.findByRole('button', { name: /play the whispering vale/i });
         expect(btn).toBeDisabled();
@@ -166,7 +173,7 @@ describe('ProjectCard', () => {
             makeChapter({ id: 'ch-2', title: 'Chapter Two', sort_order: 1, audio_file_path: null }),
         ];
         (api.fetchChapters as ReturnType<typeof vi.fn>).mockResolvedValue(chapters);
-        render(<ProjectCard {...baseProps} />);
+        render(<LibraryBookCard {...baseProps} />);
 
         const btn = await screen.findByRole('button', { name: /play the whispering vale/i });
         expect(btn).not.toBeDisabled();
@@ -183,7 +190,7 @@ describe('ProjectCard', () => {
     it('calls useAutoSaveResumePosition with the project id and built queue', async () => {
         const chapters = [makeChapter({ id: 'ch-1', audio_file_path: 'ch-1.wav' })];
         (api.fetchChapters as ReturnType<typeof vi.fn>).mockResolvedValue(chapters);
-        render(<ProjectCard {...baseProps} />);
+        render(<LibraryBookCard {...baseProps} />);
 
         await waitFor(() => expect(api.fetchChapters).toHaveBeenCalled());
         await waitFor(() => {
@@ -191,7 +198,7 @@ describe('ProjectCard', () => {
         });
     });
 
-    it('treats playerBus.bookId matching this project as "this book loaded" for the pause/resume toggle', async () => {
+    it('pauses when this book is the one playing, instead of starting it again', async () => {
         (usePlayerBus as ReturnType<typeof vi.fn>).mockReturnValue({
             scope: 'chapter',
             audioUrl: '/api/projects/proj-1/chapters/ch-2/assets/audio?filename=ch-2.wav',
@@ -200,13 +207,28 @@ describe('ProjectCard', () => {
         });
         const chapters = [makeChapter({ id: 'ch-1', audio_file_path: 'ch-1.wav' })];
         (api.fetchChapters as ReturnType<typeof vi.fn>).mockResolvedValue(chapters);
-        render(<ProjectCard {...baseProps} />);
+        render(<LibraryBookCard {...baseProps} />);
 
-        const btn = await screen.findByRole('button', { name: /play the whispering vale/i });
-        // Playing this book's continuous queue -> clicking should pause, not
-        // start a new playBookContinuous call.
+        const btn = await screen.findByRole('button', { name: 'Pause The Whispering Vale' });
         fireEvent.click(btn);
 
+        expect(pause).toHaveBeenCalledTimes(1);
+        expect(playBookContinuous).not.toHaveBeenCalled();
+    });
+
+    it('resumes when this book is loaded but paused', async () => {
+        (usePlayerBus as ReturnType<typeof vi.fn>).mockReturnValue({
+            scope: 'chapter',
+            audioUrl: '/api/projects/proj-1/chapters/ch-1/assets/audio?filename=ch-1.wav',
+            bookId: 'proj-1',
+            playing: false,
+        });
+        (api.fetchChapters as ReturnType<typeof vi.fn>).mockResolvedValue([makeChapter({ id: 'ch-1', audio_file_path: 'ch-1.wav' })]);
+        render(<LibraryBookCard {...baseProps} />);
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Play The Whispering Vale' }));
+
+        expect(play).toHaveBeenCalledTimes(1);
         expect(playBookContinuous).not.toHaveBeenCalled();
     });
 
@@ -214,16 +236,12 @@ describe('ProjectCard', () => {
         (api.fetchChapters as ReturnType<typeof vi.fn>).mockResolvedValue([
             makeChapter({ id: 'ch-1', audio_file_path: 'ch-1.wav' }),
         ]);
-        render(<ProjectCard {...baseProps} />);
+        render(<LibraryBookCard {...baseProps} />);
 
         const btn = await screen.findByRole('button', { name: /play the whispering vale/i });
         fireEvent.click(btn);
 
-        expect(baseProps.onClick).not.toHaveBeenCalled();
+        expect(baseProps.onOpen).not.toHaveBeenCalled();
         expect(baseProps.onOpenDetails).not.toHaveBeenCalled();
     });
-
-    // -------------------------------------------------------------------
-    // Details button — must remain (INV-1)
-    // -------------------------------------------------------------------
 });

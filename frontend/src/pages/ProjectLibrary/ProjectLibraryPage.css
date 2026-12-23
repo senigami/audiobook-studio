@@ -439,7 +439,7 @@
   justify-content: center;
   padding: var(--space-3);
   background: linear-gradient(135deg, var(--cover-placeholder-from), var(--cover-placeholder-to));
-  color: var(--text-on-accent);
+  color: var(--cover-placeholder-text);
   font-size: var(--type-body);
   font-weight: 600;
   line-height: 1.3;
@@ -574,6 +574,7 @@
   justify-content: center;
   min-width: 2.25rem;
   min-height: 1.75rem;
+  padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-compact);
   background: transparent;
@@ -608,6 +609,8 @@
 }
 
 .library-toolbar__sort select {
+  min-height: 0;
+  padding: 0 var(--space-1) 0 0;
   border: 0;
   background: transparent;
   color: inherit;
@@ -620,6 +623,7 @@
 .library-toolbar__filter {
   min-height: 1.875rem;
   padding: 0 var(--space-3);
+  font-weight: 500;
   border: 0;
   border-radius: var(--radius-button);
   background: var(--glass-hover);
@@ -651,7 +655,8 @@
 
 .library-toolbar__search input {
   width: 11rem;
-  min-height: 1.875rem;
+  min-height: 0;
+  height: 1.875rem;
   padding: 0 var(--space-2) 0 1.75rem;
   border: 0;
   border-radius: var(--radius-button);
@@ -663,9 +668,49 @@
 }
 
 .library-toolbar__new {
+    min-height: 44px;
+  }
+
+/* Narrower desktop windows: keep the toolbar row on one line. Below 1024px
+   the row moves into the page (ToolbarActions). */
+@media (max-width: 1180px) {
+  .library-toolbar__sort-prefix {
+    display: none;
+  }
+
+  .library-toolbar__search input {
+    width: 7.5rem;
+  }
+}
+
+/* Phone width: controls are 44 px touch targets. */
+@media (max-width: 768px) {
+  .library-toolbar__segment,
+  .library-toolbar__sort,
+  .library-toolbar__filter,
+  
+  .library-toolbar__segment {
+    min-width: 44px;
+  }
+
+  .library-toolbar__search input {
+    height: 44px;
+  }
+}
+
+/* In the page row (1024px and below) the search field takes the slack. */
+main .library-toolbar__search {
+  flex: 1 1 8rem;
+}
+
+main .library-toolbar__search input {
+  width: 100%;
+}
+
+.library-toolbar__new {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   min-height: 1.875rem;
   padding: 0 var(--space-3);
   font-size: var(--type-callout);

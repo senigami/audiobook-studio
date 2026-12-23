@@ -12,7 +12,8 @@ describe('ProjectLibrary toolbar', () => {
             name: 'Project Alpha',
             series: 'Series A',
             author: 'Author A',
-            created_at: 1000,
+            // Added last but updated first: Date added and Recent differ.
+            created_at: 3000,
             updated_at: 1000,
             cover_image_path: null,
             status: 'rendered'
@@ -51,7 +52,7 @@ describe('ProjectLibrary toolbar', () => {
                 <ProjectLibrary onSelectProject={vi.fn()} />
             </MemoryRouter>
         )
-        await screen.findByText('Project Alpha')
+        await screen.findByRole('heading', { level: 3, name: 'Project Alpha' })
     }
 
     const bookTitles = () => screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)
@@ -107,7 +108,7 @@ describe('ProjectLibrary toolbar', () => {
         await waitFor(() => expect(bookTitles()).toEqual(['Project Zulu', 'Project Alpha']))
 
         fireEvent.change(sortSelect, { target: { value: 'created-desc' } })
-        await waitFor(() => expect(bookTitles()).toEqual(['Project Zulu', 'Project Alpha']))
+        await waitFor(() => expect(bookTitles()).toEqual(['Project Alpha', 'Project Zulu']))
     })
 
     it('the In progress filter keeps drafting and casting books and retitles the section', async () => {

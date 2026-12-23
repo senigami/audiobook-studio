@@ -82,8 +82,10 @@ describe('LibraryBookCard (M2, #536)', () => {
     it('opens the book from the cover and from the text under it', () => {
         const onOpen = vi.fn();
         renderCard(makeProject(), { onOpen });
-        fireEvent.click(screen.getByRole('button', { name: 'Open The Lantern on Briar Hill' }));
-        fireEvent.click(screen.getByRole('heading', { level: 3 }));
+        const cover = screen.getByRole('button', { name: 'Open The Lantern on Briar Hill' });
+        const title = screen.getByRole('heading', { level: 3 });
+        fireEvent.click(cover);
+        fireEvent.click(title);
         expect(onOpen).toHaveBeenCalledTimes(2);
         expect(onOpen).toHaveBeenCalledWith('p1');
     });

@@ -13,14 +13,17 @@ const ToolbarSlotContext = createContext<HTMLElement | null | undefined>(undefin
 export const ToolbarSlotProvider = ToolbarSlotContext.Provider;
 
 /**
- * A page's toolbar controls. On desktop they sit in the window toolbar
- * beside the page title, as in a macOS window; at phone width, where the
- * toolbar holds the navigation button and the brand, they render in place
- * as the page's own toolbar row.
+ * A page's toolbar controls. On a wide window they sit in the window
+ * toolbar beside the page title, as in a macOS window. At 1024 px and below
+ * (the sidebar leaves too little room, and at phone width the toolbar holds
+ * the navigation button and the brand) they render in place as the page's
+ * own toolbar row.
  */
+export const TOOLBAR_INLINE_QUERY = '(max-width: 1024px)';
+
 export function ToolbarActions({ label, children }: { label: string; children: ReactNode }) {
   const slot = useContext(ToolbarSlotContext);
-  const isPhone = useMediaQuery('(max-width: 768px)');
+  const isNarrow = useMediaQuery(TOOLBAR_INLINE_QUERY);
 
   const row = (
     <div className="page-toolbar" role="group" aria-label={label}>
@@ -28,7 +31,7 @@ export function ToolbarActions({ label, children }: { label: string; children: R
     </div>
   );
 
-  if (slot === undefined || isPhone) return row;
+  if (slot === undefined || isNarrow) return row;
   if (slot === null) return null;
   return createPortal(row, slot);
 }

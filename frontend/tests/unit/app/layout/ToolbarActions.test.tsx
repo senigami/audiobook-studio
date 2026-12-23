@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
-import { ToolbarActions, ToolbarSlotProvider } from '@/app/layout/ToolbarActions';
+import { ToolbarActions, ToolbarSlotProvider, TOOLBAR_INLINE_QUERY } from '@/app/layout/ToolbarActions';
 
-function setPhone(matches: boolean) {
+function setNarrow(matches: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === '(max-width: 768px)' ? matches : false,
+    matches: query === TOOLBAR_INLINE_QUERY ? matches : false,
     media: query,
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -32,8 +32,8 @@ describe('ToolbarActions', () => {
     vi.unstubAllGlobals();
   });
 
-  it('puts the controls in the window toolbar slot on desktop', async () => {
-    setPhone(false);
+  it('puts the controls in the window toolbar slot on a wide window', async () => {
+    setNarrow(false);
     render(
       <Shell>
         <ToolbarActions label="Library controls">
@@ -47,8 +47,12 @@ describe('ToolbarActions', () => {
     expect(screen.getByTestId('page')).not.toContainElement(group);
   });
 
-  it('renders the controls in the page at phone width', () => {
-    setPhone(true);
+  it('uses a 1024 px breakpoint, so a narrow window with the sidebar keeps every control', () => {
+    expect(TOOLBAR_INLINE_QUERY).toBe('(max-width: 1024px)');
+  });
+
+  it('renders the controls in the page at 1024 px and below', () => {
+    setNarrow(true);
     render(
       <Shell>
         <ToolbarActions label="Library controls">
@@ -63,7 +67,7 @@ describe('ToolbarActions', () => {
   });
 
   it('renders in place when there is no shell', () => {
-    setPhone(false);
+    setNarrow(false);
     render(
       <ToolbarActions label="Library controls">
         <button type="button">New book</button>
@@ -74,7 +78,7 @@ describe('ToolbarActions', () => {
   });
 
   it('renders nothing while the shell slot is absent, so the controls never show twice', () => {
-    setPhone(false);
+    setNarrow(false);
     render(
       <ToolbarSlotProvider value={null}>
         <ToolbarActions label="Library controls">
