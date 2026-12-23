@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TopBar } from '@/app/layout/TopBar';
 import { createStudioShellState } from '@/app/layout/StudioShell';
 
@@ -12,7 +12,20 @@ function LocationProbe() {
 const shell = (connected: boolean, isReconnecting: boolean) =>
   createStudioShellState({ pathname: '/voices', loading: false, connected, isReconnecting });
 
+function setPhone(matches: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(max-width: 768px)' ? matches : false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
 describe('TopBar', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('has no Queue button: the queue moved to the sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/voices']}>
@@ -86,7 +99,19 @@ describe('TopBar', () => {
     expect(screen.getByRole('tablist', { name: 'Book stages' })).toBeTruthy();
   });
 
-  it('navigates home when the brand button is clicked', async () => {
+  it('leaves the brand to the sidebar on desktop', () => {
+    setPhone(false);
+    render(
+      <MemoryRouter initialEntries={['/voices']}>
+        <TopBar />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Audiobook Studio home' })).toBeNull();
+  });
+
+  it('navigates home when the phone brand button is clicked', async () => {
+    setPhone(true);
     render(
       <MemoryRouter initialEntries={['/voices']}>
         <LocationProbe />

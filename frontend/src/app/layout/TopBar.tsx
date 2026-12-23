@@ -3,6 +3,7 @@ import { getActiveNavId } from '@/app/layout/navData';
 import type { ReactNode } from 'react';
 import { BrandLogo } from '@/components/layout/BrandLogo';
 import { BookToolbar } from '@/app/layout/BookToolbar';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { StudioShellState } from '@/app/navigation/model';
 
 type TopBarShellState = Pick<StudioShellState, 'navigation' | 'hydration'>;
@@ -62,6 +63,9 @@ function getConnectionState(status?: TopBarShellState['hydration']['status']): {
  */
 export function TopBar({ title, mobileNavButton, shellState }: TopBarProps) {
   const navigate = useNavigate();
+  // The sidebar holds the brand on desktop; render this one only when the
+  // sidebar is hidden so assistive tech never meets two home links.
+  const isPhone = useMediaQuery('(max-width: 768px)');
   const { pathname } = useLocation();
   const inBook = Boolean(useMatch('/book/:bookId/*'));
   const defaultTitle = getDefaultTitle(pathname);
@@ -95,14 +99,16 @@ export function TopBar({ title, mobileNavButton, shellState }: TopBarProps) {
     <header className="top-bar">
       {mobileNavButton}
 
-      <button
-        type="button"
-        className="top-bar__brand-btn"
-        aria-label="Audiobook Studio home"
-        onClick={() => navigate('/')}
-      >
-        <BrandLogo scale={0.7} showIcon />
-      </button>
+      {isPhone ? (
+        <button
+          type="button"
+          className="top-bar__brand-btn"
+          aria-label="Audiobook Studio home"
+          onClick={() => navigate('/')}
+        >
+          <BrandLogo scale={0.7} showIcon />
+        </button>
+      ) : null}
 
       {pageTitle ? <div className="top-bar__title">{pageTitle}</div> : null}
 
