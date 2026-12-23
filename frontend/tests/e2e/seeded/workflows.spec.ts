@@ -14,7 +14,7 @@ import {
 
 // Real backend, seeded by seeded_backend.py. No API mocking. The core workflows
 // beyond the project-voice stories in voice-persistence.spec.ts:
-// a chapter voice override, queueing from the project and chapter pages, the
+// a chapter voice override, queueing from Contents and the chapter page, the
 // blocked state, and voice state across navigation and reload.
 //
 // E2E Cora is the one seeded voice on a ready engine (Mixed). The orchestrator is
@@ -59,9 +59,28 @@ async function castMode(page: Page) {
   await tab.click();
   await expect(tab).toHaveAttribute('aria-selected', 'true');
 }
-const detailsUrl = () => `/project/${book.id}/details`;
+// The book voice is set on the Cast stage's narrator row; chapters are listed on
+// Contents (the old project details screen was retired in #501).
+const castUrl = () => `/book/${book.id}/cast`;
+const contentsUrl = () => `/book/${book.id}/contents`;
+const bookVoicePicker = (page: Page) => page.getByLabel('Narrator default voice').getByRole('combobox');
 const narratorRow = (page: Page) => page.getByTestId('cast-row-narrator');
-const chapterRow = (page: Page, title: string) => page.getByRole('listitem').filter({ hasText: title });
+
+async function chooseBookVoice(page: Page, name: string) {
+  await page.goto(castUrl());
+  await appReady(page);
+  const saved = waitForPut(page, /^\/api\/projects\//);
+  await bookVoicePicker(page).click();
+  await page.getByRole('option', { name, exact: true }).click();
+  expect((await saved).ok()).toBe(true);
+}
+
+async function openChapterFromContents(page: Page, title: string) {
+  await page.goto(contentsUrl());
+  await appReady(page);
+  await page.getByRole('button', { name: `Open ${title}` }).click();
+  await appReady(page);
+}
 
 async function expectAccepted(req: import('@playwright/test').Request) {
   const res = await req.response();
@@ -113,25 +132,22 @@ test('a chapter voice override survives a reload, and so does going back to the 
   expect(await storedProjectVoice(request, book.id)).toBe('E2E Cora');
 });
 
-test('queueing from the project page sends the chosen voice and shows Queued without a reload', async ({ page, request }) => {
-  await page.goto(detailsUrl());
-  await appReady(page);
-  const picker = page.getByRole('combobox').first();
-  const saved = waitForPut(page, /^\/api\/projects\//);
-  await picker.click();
-  await page.getByRole('option', { name: 'E2E Cora', exact: true }).click();
-  expect((await saved).ok()).toBe(true);
+test('queueing from Contents renders with the book voice and shows Queued without a reload', async ({ page, request }) => {
+  await chooseBookVoice(page, 'E2E Cora');
 
-  const row = chapterRow(page, 'Chapter One');
+  await page.goto(contentsUrl());
+  await appReady(page);
+  const row = page.getByTestId(`chapter-table-row-${one}`);
   const sent = queuePost(page);
-  await row.getByRole('button', { name: 'Queue Chapter' }).click();
+  await row.getByRole('button', { name: 'More actions for Chapter One' }).click();
+  await page.getByRole('button', { name: 'Queue Chapter' }).click();
   const request_ = await sent;
-  expect(formFields(request_.postData())).toMatchObject({ project_id: book.id, chapter_id: one, speaker_profile: 'E2E Cora' });
+  // Contents sends no voice; the server resolves the book voice (Cora, on Mixed).
+  expect(formFields(request_.postData())).toMatchObject({ project_id: book.id, chapter_id: one });
   await expectAccepted(request_);
 
   // No reload: the row picks up the queued state itself.
   await expect(row).toContainText(/queued/i);
-  await expect(row.getByRole('button', { name: 'Processing' })).toBeDisabled();
 
   const queue = await (await request.get('/api/processing_queue')).json();
   expect(queue.filter((j: { chapter_id: string; status: string }) => j.chapter_id === one && j.status !== 'cancelled')).toEqual([
@@ -201,22 +217,15 @@ test('the chapter page blocks rendering with a voice whose engine is unavailable
   await expect(render).toBeEnabled();
 });
 
-test('voice state stays consistent moving between the project and chapter pages', async ({ page, request }) => {
-  await page.goto(detailsUrl());
-  await appReady(page);
-  const picker = page.getByRole('combobox').first();
-  const saved = waitForPut(page, /^\/api\/projects\//);
-  await picker.click();
-  await page.getByRole('option', { name: 'E2E Cora', exact: true }).click();
-  expect((await saved).ok()).toBe(true);
+test('voice state stays consistent moving between the book and chapter pages', async ({ page, request }) => {
+  await chooseBookVoice(page, 'E2E Cora');
 
-  await chapterRow(page, 'Chapter Two').getByRole('button', { name: 'Open chapter editor' }).click();
-  await appReady(page);
+  await openChapterFromContents(page, 'Chapter Two');
   await castMode(page);
   await expect(page).toHaveURL(new RegExp(`/book/${book.id}/chapter/${two}`));
   await expect(narratorRow(page)).toContainText('Book default · E2E Cora');
 
-  // Override here, then the project page must still show the book voice.
+  // Override here, then the Cast stage must still show the book voice.
   const sheet = await openNarratorSheet(page);
   const overridden = waitForPut(page, new RegExp(`^/api/chapters/${two}$`));
   await sheet.getByRole('option', { name: /^E2E Aria/ }).click();
@@ -225,17 +234,16 @@ test('voice state stays consistent moving between the project and chapter pages'
   await appReady(page);
   await expect(narratorRow(page)).toContainText('Chapter voice · E2E Aria');
 
-  await page.goto(detailsUrl());
+  await page.goto(castUrl());
 
   await appReady(page);
-  await expect(page.getByRole('combobox').first()).toContainText('E2E Cora');
+  await expect(bookVoicePicker(page)).toContainText('E2E Cora');
   await page.reload();
   await appReady(page);
-  await expect(page.getByRole('combobox').first()).toContainText('E2E Cora');
+  await expect(bookVoicePicker(page)).toContainText('E2E Cora');
 
   // And Chapter One, never overridden, still follows the book voice.
-  await chapterRow(page, 'Chapter One').getByRole('button', { name: 'Open chapter editor' }).click();
-  await appReady(page);
+  await openChapterFromContents(page, 'Chapter One');
   await castMode(page);
   await expect(narratorRow(page)).toContainText('Book default · E2E Cora');
 });

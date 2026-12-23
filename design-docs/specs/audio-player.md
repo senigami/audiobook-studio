@@ -1,10 +1,10 @@
 # Global Audio Player
 
 ```
-spec_version: 1.6.10
+spec_version: 1.6.11
 status: active
 created: 2026-06-13
-updated: 2026-12-19
+updated: 2026-12-23
 sources:
   - design-docs/plans/reference/site_experience_north_star.md
   - design-docs/plans/proposals/audio_player_scrubbing_waveform_proposal.md
@@ -20,6 +20,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.6.11 | 2026-12-23 | The Contents table's per-row play button is named for its chapter ("Play chapter audio: <title>", #501); the deleted legacy `ChapterList.tsx` is dropped from the consumer table. No player behaviour change. |
 | 1.6.10 | 2026-12-19 | The player bar offers a persistent cycling playback speed control. |
 | 1.6.9   | 2026-07-12 | **Whole-book playback now chapter-sequenced (§4.2), fixing a crash + a stale-spec drift.** "Continue Listening"/hover-play previously loaded the single assembled audiobook file as one clip — contradicting this doc's own long-standing "book playback (chapters sequenced via `onEnded`)" line (§4.1), and risking a tab crash on multi-hour books via the §3 unknown-duration bootstrap window (confirmed against a real 14h24m/426.6MB book). New `bookContinuousPlayback.ts` engine sequences the book's rendered chapters via normal chapter-scope `loadAndPlay` calls; resume position persists via a new `kind: 'auto'` bookmark (`bookmarks.ts`) filtered out of all user-facing bookmark UI. Added `PlayerBusState.bookId` (§2.1) and `LoadAndPlayOptions.initialDuration`/`.bookId` (§2.2) — the latter also independently fixes the same crash risk for any caller that already knows a large file's duration up front. Documented `'book'` in the `scope` enum (§2.1), which existed in code but was missing from this table pre-1.6.9. |
 | 1.0.0   | 2026-06-13 | Initial target contract for the global single-owner audio player (Phase R4) |
@@ -65,7 +66,7 @@ There MUST be exactly **one** owner of audio playback state for the whole app: t
 | `title` | `string` | Primary label of the loaded source |
 | `subtitle` | `string \| undefined` | Optional secondary label |
 | `audioUrl` | `string \| null` | Source URL of the currently-loaded audio; `null` when nothing is loaded |
-| `bookId` | `string \| null` | (1.6.9) Set whenever the currently-loaded chapter is part of a book's continuous auto-advance queue (§4.2); `loadAndPlay` always sets it explicitly (`opts.bookId ?? null`) so it never leaks from a prior load. `null` for any one-off chapter/segment/preview play that doesn't pass it (e.g. `ChapterTable.tsx`'s single "Play Chapter Audio" button). Consumers use `bookId === <own id>` to detect "is my book's queue the active player" — NOT `scope`/`audioUrl` matching, since the URL changes on every auto-advance. |
+| `bookId` | `string \| null` | (1.6.9) Set whenever the currently-loaded chapter is part of a book's continuous auto-advance queue (§4.2); `loadAndPlay` always sets it explicitly (`opts.bookId ?? null`) so it never leaks from a prior load. `null` for any one-off chapter/segment/preview play that doesn't pass it (e.g. `ChapterTable.tsx`'s single per-row play button, named "Play chapter audio: <title>"). Consumers use `bookId === <own id>` to detect "is my book's queue the active player" — NOT `scope`/`audioUrl` matching, since the URL changes on every auto-advance. |
 | `playing` | `boolean` | Whether the element is currently playing |
 | `position` | `number` | Current playhead position in seconds |
 | `duration` | `number` | Total duration in seconds (from `loadedmetadata`, or seeded up front via `initialDuration` — §4.2) |
@@ -120,7 +121,7 @@ Every existing player converts into a thin **bus client**. The audio element and
 | Consumer | Today | Becomes |
 |---|---|---|
 | Studio VCR (`PlaybackControls.tsx` + `useChapterPlayback.ts`) | `new Audio()` per segment; owns sequencing, wav→mp3 fallback, `onended`→next, skim, space-to-play | Keeps sequencing/fallback/skim/highlight; calls `loadAndPlay({ scope:'segment', … })`, drives advance from the bus `onEnded`. The in-page VCR is removed; the PlayerBar is the transport. Public hook shape preserved. |
-| Inline chapter player (`ChapterHeader.tsx`, legacy `ChapterList.tsx`) | Native `<audio>` on the row/header | A play button that calls `loadAndPlay({ scope:'chapter', audioUrl, title:'Ch N · Title' })`, reflecting play/pause from `usePlayerBus()`. |
+| Inline chapter player (`ChapterHeader.tsx`, `ChapterTable.tsx`) | Native `<audio>` on the row/header | A play button that calls `loadAndPlay({ scope:'chapter', audioUrl, title:'Ch N · Title' })`, reflecting play/pause from `usePlayerBus()`. |
 | Voice preview/sample (`VariantEditor.tsx`, Voices callsites) | `<audio>` per preview | `loadAndPlay({ scope:'preview', … })`. Recording capture stays as-is. |
 | Review follow-along panel (`FollowAlongPanel.tsx`) | Owned its own transport | Text-tracking + re-render surface only; transport is the global `PlayerBar`. Keeps the chapter label, segment indicator, "Regenerate Segment" + states, a **play** affordance (§4.1), and tap-to-seek. |
 
@@ -151,7 +152,7 @@ Prior to 1.6.9, "Continue Listening" (Book tab) and the Library hover-play overl
 - `frontend/src/store/bookContinuousPlayback.ts` is the engine. `buildChapterQueue(chapters)` derives an ordered queue of only the book's *rendered* chapters (those with an audio file), building each chapter's URL the same way `ChapterTable.tsx`'s per-chapter play button does. `playBookContinuous(bookId, bookTitle, queue)` loads the queue's first (or resumed — see below) entry with `scope: 'chapter'` + `bookId` set, and wires `onPrev`/`onNext`/`onEnded` to walk the queue by index — each transition is a normal chapter-scoped `loadAndPlay`, so every existing chapter-scope behavior (peaks sidecar / tape eligibility, bounded duration, no crash risk) applies for free. Reaching the end of the last rendered chapter stops playback rather than looping back to chapter 1.
 - The assembled audiobook file is untouched and still serves its one remaining purpose: the separate **Download** affordance (offline listening), independently gated on that artifact existing — it is no longer used for in-app playback at all.
 - **Resume position** is persisted via the existing bookmarks store (`frontend/src/store/bookmarks.ts`), reusing its data model rather than inventing a parallel one: a `Bookmark` may carry `kind: 'auto'` (vs. the default/omitted `'user'`) plus `positionSeconds`. While a book's queue is the active player (`playerBus.bookId === bookId && playing`), `useAutoSaveResumePosition` throttles updates to at most once per ~5s via `upsertAutoResumeBookmark`. On the next "Continue Listening," `getAutoResumeBookmark` resolves which chapter + offset to resume at (falling back to chapter 1 / position 0 if no marker exists, or if the marked chapter is no longer in the rendered queue). The `kind: 'auto'` marker is filtered out of every user-facing bookmark list (`useBookBookmarks`, `LibraryBookmarksPanel.tsx`) — it must never appear as a visible bookmark a user could rename/navigate via the ordinary bookmark UI.
-- Consumers distinguish "this chapter is part of a book's continuous queue" from an unrelated one-off chapter play (e.g. `ChapterTable.tsx`'s own "Play Chapter Audio" button, which is untouched and never sets `bookId`) via the `bookId` bus field (§2.1) — never via `scope`/`audioUrl` matching, since the URL changes on every auto-advance.
+- Consumers distinguish "this chapter is part of a book's continuous queue" from an unrelated one-off chapter play (e.g. `ChapterTable.tsx`'s own per-row play button, "Play chapter audio: <title>", which is untouched and never sets `bookId`) via the `bookId` bus field (§2.1) — never via `scope`/`audioUrl` matching, since the URL changes on every auto-advance.
 
 ---
 

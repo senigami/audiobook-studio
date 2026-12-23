@@ -233,7 +233,7 @@ describe('IconUpload', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Copy icon generation prompt' }));
 
       await waitFor(() => {
-        expect(screen.getByRole('alert')).toHaveTextContent(/could not copy/i);
+        expect(screen.getByRole('alert')).toHaveTextContent(/^Could not copy\. Allow clipboard access and try again\.$/);
       });
     });
   });

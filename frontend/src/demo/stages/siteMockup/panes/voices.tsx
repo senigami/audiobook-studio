@@ -233,13 +233,13 @@ const getVoiceClass = (voice: Voice) => getVoicePill(voice, 'class') ?? 'Narrato
 // ---------------------------------------------------------------------------
 // Variant dot-menu
 
-const VariantDotMenu: React.FC<{ variantName: string }> = ({ variantName: _variantName }) => {
+const VariantDotMenu: React.FC<{ variantName: string }> = ({ variantName }) => {
   const [open, setOpen] = useState(false);
   return (
     <div style={{ position: 'relative', flexShrink: 0 }}>
       <button
         onClick={() => setOpen(o => !o)}
-        aria-label="Variant options"
+        aria-label={`More actions for ${variantName}`}
         style={{
           background: 'none',
           border: 'none',
@@ -357,7 +357,7 @@ const MyVoiceCard: React.FC<{
             e.stopPropagation();
             setMenuOpen(o => !o);
           }}
-          aria-label="Voice options"
+          aria-label={`More actions for ${voice.name}`}
           style={{
             background: 'var(--surface-alt)',
             border: 'var(--hairline)',

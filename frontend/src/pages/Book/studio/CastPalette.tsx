@@ -321,7 +321,7 @@ export function CastPalette({
         const main = row?.querySelector<HTMLButtonElement>('.cast-row__main');
         const color = row?.querySelector<HTMLButtonElement>('.color-swatch-picker__dot');
         const preview = row?.querySelector<HTMLButtonElement>('.cast-row__icon-btn:not(:disabled)');
-        const menu = row?.querySelector<HTMLButtonElement>('button[aria-label="More actions"]');
+        const menu = row?.querySelector<HTMLButtonElement>('button[aria-label^="More actions"]');
         const actions = [main, color, preview, menu].filter((button): button is HTMLButtonElement => Boolean(button));
         const index = actions.indexOf(document.activeElement as HTMLButtonElement);
         const next = index + (event.key === 'ArrowRight' ? 1 : -1);
@@ -355,6 +355,7 @@ export function CastPalette({
           {renderPreview(char, activeProfile)}
           {isTemp && (onPromoteCharacter || onDeleteCharacter) && (
             <ActionMenu
+              entityLabel={char.name}
               tabIndex={-1}
               trigger={<MoreHorizontal size={14} aria-hidden="true" className="cast-row__menu-icon" />}
               items={[

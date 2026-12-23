@@ -97,7 +97,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
             {renameError && <span role="alert">{renameError}</span>}
           </form>
         ) : (
-          <ToolbarMenu label="Chapter actions" trigger={<Ellipsis size={16} aria-hidden="true" />} align="start"
+          <ToolbarMenu label={chapterTitle ? `Chapter actions: ${chapterTitle}` : 'Chapter actions'} trigger={<Ellipsis size={16} aria-hidden="true" />} align="start"
             entries={[{ kind: 'item', id: 'rename-chapter', label: 'Rename chapter', onSelect: () => {
               setTitleDraft(chapterTitle); setRenameError(''); setRenaming(true);
             } }]} />

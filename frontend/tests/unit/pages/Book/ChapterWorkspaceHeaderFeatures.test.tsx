@@ -135,6 +135,28 @@ afterEach(() => {
   _resetCache();
 });
 
+// ── Icon buttons name their chapter (#501) ───────────────────────────────────
+
+describe('chapter icon buttons name the chapter they act on', () => {
+  it('reads "Previous chapter: <title>", "Next chapter: <title>", the jump target and the bookmarked chapter', async () => {
+    vi.mocked(api.fetchChapters).mockResolvedValue(CHAPTERS_MIXED);
+    renderWorkspaceRoute('/book/book-1/chapter/ch-partial');
+
+    expect(await screen.findByRole('button', { name: 'Previous chapter: Done Chapter' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next chapter: Unrendered Chapter' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Jump to next unrendered chapter: Unrendered Chapter' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bookmark this chapter: Partial Chapter' })).toBeInTheDocument();
+  });
+
+  it('keeps the plain name when there is no chapter on that side', async () => {
+    vi.mocked(api.fetchChapters).mockResolvedValue(CHAPTERS_MIXED);
+    renderWorkspaceRoute('/book/book-1/chapter/ch-done');
+
+    expect(await screen.findByRole('button', { name: 'Next chapter: Partial Chapter' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous chapter' })).toBeDisabled();
+  });
+});
+
 // ── Jump to next unrendered ───────────────────────────────────────────────────
 
 describe('Jump to next unrendered chapter', () => {
@@ -148,10 +170,10 @@ describe('Jump to next unrendered chapter', () => {
     // fetch, since a click on a still-disabled button is a silent no-op.
     // Wait for the settled (enabled) state instead (R4).
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Jump to next unrendered chapter' })).not.toBeDisabled();
+      expect(screen.getByRole('button', { name: /^Jump to next unrendered chapter/ })).not.toBeDisabled();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Jump to next unrendered chapter' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Jump to next unrendered chapter/ }));
 
     await waitFor(() => {
       expect(screen.getByTestId('pathname')).toHaveTextContent('/book/book-1/chapter/ch-partial');
@@ -168,10 +190,10 @@ describe('Jump to next unrendered chapter', () => {
     // enabled, not just present — the button renders disabled until
     // fetchChapters resolves (R4).
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Jump to next unrendered chapter' })).not.toBeDisabled();
+      expect(screen.getByRole('button', { name: /^Jump to next unrendered chapter/ })).not.toBeDisabled();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Jump to next unrendered chapter' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Jump to next unrendered chapter/ }));
 
     // Wrapping from ch-unrendered: next candidates in order are ch-done (rendered, skip),
     // then ch-partial (not rendered -> match).
@@ -185,7 +207,7 @@ describe('Jump to next unrendered chapter', () => {
     renderWorkspaceRoute('/book/book-1/chapter/c1');
 
     await waitFor(() => {
-      const btn = screen.getByRole('button', { name: 'Jump to next unrendered chapter' });
+      const btn = screen.getByRole('button', { name: /^Jump to next unrendered chapter/ });
       expect(btn).toBeDisabled();
       expect(btn).toHaveAttribute('title', 'All chapters rendered');
     });
@@ -204,10 +226,10 @@ describe('Jump to next unrendered chapter', () => {
     // See "navigates to the next unrendered chapter..." above: wait for
     // enabled, not just present (R4).
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Jump to next unrendered chapter' })).not.toBeDisabled();
+      expect(screen.getByRole('button', { name: /^Jump to next unrendered chapter/ })).not.toBeDisabled();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Jump to next unrendered chapter' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Jump to next unrendered chapter/ }));
 
     await waitFor(() => {
       expect(screen.getByTestId('pathname')).toHaveTextContent('/book/book-1/chapter/c3');
@@ -226,10 +248,10 @@ describe('Jump to next unrendered chapter', () => {
     // See "navigates to the next unrendered chapter..." above: wait for
     // enabled, not just present (R4).
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Jump to next unrendered chapter' })).not.toBeDisabled();
+      expect(screen.getByRole('button', { name: /^Jump to next unrendered chapter/ })).not.toBeDisabled();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Jump to next unrendered chapter' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Jump to next unrendered chapter/ }));
 
     await waitFor(() => {
       expect(screen.getByTestId('pathname')).toHaveTextContent('/book/book-1/chapter/ch-pending');
@@ -255,7 +277,7 @@ describe('Bookmarks', () => {
       expect(screen.getByText('Done Chapter')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bookmark this chapter' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Bookmark this chapter/ }));
 
     // Open the bookmarks panel
     fireEvent.click(await screen.findByRole('button', { name: 'Show bookmarks' }));
@@ -280,10 +302,10 @@ describe('Bookmarks', () => {
     });
 
     // Bookmark ch-done
-    fireEvent.click(screen.getByRole('button', { name: 'Bookmark this chapter' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Bookmark this chapter/ }));
 
     // Navigate to a different chapter
-    fireEvent.click(await screen.findByRole('button', { name: 'Next chapter' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Next chapter/ }));
     await waitFor(() => {
       expect(screen.getByTestId('pathname')).toHaveTextContent('/book/book-1/chapter/ch-partial');
     });
@@ -312,7 +334,7 @@ describe('Bookmarks', () => {
       expect(screen.getByText('Done Chapter')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bookmark this chapter' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Bookmark this chapter/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Show bookmarks' }));
 
     await waitFor(() => {

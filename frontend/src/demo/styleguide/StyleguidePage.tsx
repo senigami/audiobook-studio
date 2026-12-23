@@ -1434,6 +1434,7 @@ const OverlaysSection: React.FC = () => {
         </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
           <ActionMenu
+            entityLabel="Chapter 3"
             onOpenChange={setMenuOpenState}
             items={[
               { label: 'Rename' },

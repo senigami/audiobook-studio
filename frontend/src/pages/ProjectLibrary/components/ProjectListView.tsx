@@ -131,6 +131,7 @@ export const ProjectListView: React.FC<ProjectListViewProps> = ({
                             <td className="list-cell-actions" style={{ padding: '1rem 1.5rem', textAlign: 'right' }}>
                                 <div style={{ display: 'flex', justifyContent: 'flex-end' }} onClick={e => e.stopPropagation()}>
                                     <ActionMenu
+                                        entityLabel={project.name}
                                         onDelete={() => onDelete(project.id, project.name)}
                                         items={[
                                             { label: 'Project Details', icon: BookOpen, onClick: () => onOpenDetails(project.id) },

@@ -51,7 +51,7 @@ export function useIconUpload({
         try {
             await navigator.clipboard.writeText(buildIconPrompt(metadata ?? null));
         } catch {
-            setCopyError('Could not copy — clipboard unavailable.');
+            setCopyError('Could not copy. Allow clipboard access and try again.');
         }
     };
 

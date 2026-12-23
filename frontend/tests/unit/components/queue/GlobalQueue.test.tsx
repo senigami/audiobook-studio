@@ -266,7 +266,8 @@ describe('GlobalQueue', () => {
     it('calls clear completed from ActionMenu', async () => {
         render(<GlobalQueue queue={mockJobs as any[]} />)
         
-        const menuBtn = await screen.findByRole('button', { name: /more actions/i }) // The kebab button
+        // The kebab names what it acts on (#501).
+        const menuBtn = await screen.findByRole('button', { name: 'More actions for the queue' })
         fireEvent.click(menuBtn)
         
         const clearCompletedBtn = await screen.findByText(/Clear Completed/i)

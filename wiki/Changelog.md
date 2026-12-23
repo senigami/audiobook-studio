@@ -23,6 +23,16 @@ All notable changes to this project will be documented in this file.
 ### Voices
 
 - **Test voice and Rebuild make real audio for ElevenLabs voices:** for an ElevenLabs voice that already has a sample, Test voice and Rebuild now go through ElevenLabs instead of a handler that could report done without making any audio.
+- **A clearer copy error in the voice details:** when a prompt can't be copied, the message is easier to read and says what to do: "Could not copy. Allow clipboard access and try again."
+
+### Library and books
+
+- **The old project details screen is gone:** Details in the library now opens the book's Book page (title, author, cover). An old bookmark to `/project/<id>/details` opens the same Book page.
+
+### Accessibility
+
+- **Every "more" menu names its row:** screen readers hear "More actions for Chapter 3" (or the book, voice, variant or cast member) instead of the same "More actions" on every row.
+- **Chapter buttons name their chapter:** previous, next, jump to next unrendered, bookmark and play now say which chapter they act on, for example "Previous chapter: Chapter 3".
 
 ## [Fixed] - 2026-12-22
 

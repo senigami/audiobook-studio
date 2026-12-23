@@ -214,6 +214,7 @@ export const NarratorCard: React.FC<NarratorCardProps> = ({
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <ActionMenu
+                        entityLabel={speaker.name}
                         items={[
                             {
                                 label: 'Set as Default',

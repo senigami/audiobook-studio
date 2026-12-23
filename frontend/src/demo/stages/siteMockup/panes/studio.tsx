@@ -1777,7 +1777,7 @@ export const StudioPane: React.FC<{
                   disabled={prevChapterN == null}
                   onClick={() => { if (prevChapterN != null && setActiveChapter) setActiveChapter(prevChapterN); }}
                   title={prevChapterN != null ? `Ch ${prevChapterN}` : 'No previous chapter'}
-                  aria-label="Previous chapter"
+                  aria-label={prevChapterN != null ? `Previous chapter: ${CHAPTERS[currentChapterIdx - 1].title}` : 'Previous chapter'}
                   style={{
                     fontSize: 'var(--type-micro)', padding: '3px var(--space-2)',
                     borderRadius: 'var(--radius-button) 0 0 var(--radius-button)',
@@ -1795,7 +1795,7 @@ export const StudioPane: React.FC<{
                   disabled={nextChapterN == null}
                   onClick={() => { if (nextChapterN != null && setActiveChapter) setActiveChapter(nextChapterN); }}
                   title={nextChapterN != null ? `Ch ${nextChapterN}` : 'No next chapter'}
-                  aria-label="Next chapter"
+                  aria-label={nextChapterN != null ? `Next chapter: ${CHAPTERS[currentChapterIdx + 1].title}` : 'Next chapter'}
                   style={{
                     fontSize: 'var(--type-micro)', padding: '3px var(--space-2)',
                     borderRadius: '0 var(--radius-button) var(--radius-button) 0',

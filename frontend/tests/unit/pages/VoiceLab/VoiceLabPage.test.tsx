@@ -340,7 +340,7 @@ describe('VoiceLabPage', () => {
         // H-2 (2026-07-15 follow-up): Publish is now inside the header's
         // single overflow ActionMenu, not a standalone button.
         const headerActions = container.querySelector('.voice-detail-header__actions') as HTMLElement;
-        const menuTrigger = within(headerActions).getByRole('button', { name: 'More actions' });
+        const menuTrigger = within(headerActions).getByRole('button', { name: 'More actions for Aria Nova' });
         await user.click(menuTrigger);
 
         const publishBtn = await screen.findByRole('button', { name: /publish to hugging face/i });
@@ -361,7 +361,7 @@ describe('VoiceLabPage', () => {
     describe('header overflow menu (2026-07-15 follow-up)', () => {
         function getHeaderMenuTrigger(container: HTMLElement) {
             const headerActions = container.querySelector('.voice-detail-header__actions') as HTMLElement;
-            return within(headerActions).getByRole('button', { name: 'More actions' });
+            return within(headerActions).getByRole('button', { name: 'More actions for Aria Nova' });
         }
 
         it('voice delete leaves at once for the Voices page with the delete handed over (undo window lives there), no confirm, no request yet', async () => {

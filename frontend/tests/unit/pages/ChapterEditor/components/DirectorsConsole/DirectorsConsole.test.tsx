@@ -170,14 +170,14 @@ describe('DirectorsConsole workspace', () => {
     const user = userEvent.setup();
     const rename = vi.fn().mockResolvedValue(undefined);
     renderConsole({ chapterTitle: 'Old chapter', onRenameChapter: rename });
-    await user.click(screen.getByRole('button', { name: 'Chapter actions' }));
+    await user.click(screen.getByRole('button', { name: 'Chapter actions: Old chapter' }));
     await user.click(screen.getByRole('menuitem', { name: 'Rename chapter' }));
     const input = screen.getByRole('textbox', { name: 'Chapter title' });
     expect(input).toHaveValue('Old chapter');
     await user.clear(input);
     await user.type(input, 'New chapter{Enter}');
     expect(rename).toHaveBeenCalledWith('New chapter');
-    await user.click(screen.getByRole('button', { name: 'Chapter actions' }));
+    await user.click(screen.getByRole('button', { name: /^Chapter actions/ }));
     await user.click(screen.getByRole('menuitem', { name: 'Rename chapter' }));
     await user.type(screen.getByRole('textbox', { name: 'Chapter title' }), ' ignored{Escape}');
     expect(rename).toHaveBeenCalledTimes(1);
@@ -188,7 +188,7 @@ describe('DirectorsConsole workspace', () => {
     const user = userEvent.setup();
     const rename = vi.fn().mockRejectedValue(new Error('network'));
     renderConsole({ chapterTitle: 'Old chapter', onRenameChapter: rename });
-    await user.click(screen.getByRole('button', { name: 'Chapter actions' }));
+    await user.click(screen.getByRole('button', { name: /^Chapter actions/ }));
     await user.click(screen.getByRole('menuitem', { name: 'Rename chapter' }));
     await user.type(screen.getByRole('textbox', { name: 'Chapter title' }), ' revised{Enter}');
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not rename chapter');

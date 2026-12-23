@@ -451,6 +451,21 @@ describe('App', () => {
     expect(search.has('tab')).toBe(false)
   })
 
+  it('sends an old project details bookmark to the Book stage (#501)', async () => {
+    render(
+      <MemoryRouter initialEntries={['/project/p1/details']}>
+        <LocationProbe />
+        <App />
+      </MemoryRouter>
+    )
+
+    // The screen is gone; its path redirects to the Book stage.
+    await waitFor(() => {
+      expect(screen.getByTestId('location-probe')).toHaveTextContent('/book/p1/book')
+    })
+    expect(screen.getByTestId('location-probe')).not.toHaveTextContent('/details')
+  })
+
   it('redirects chapter routes into the chapter workspace with the chapter path', async () => {
     render(
       <MemoryRouter initialEntries={['/chapter/c1?foo=bar']}>
