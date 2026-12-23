@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.12.1
+spec_version: 1.13.0
 updated: 2026-12-23
 status: active
 sources:
@@ -25,6 +25,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.13.0  | 2026-12-23 | **Saving engine settings verifies again, and turning an engine on keeps its verification (#568).** The settings hash in an engine's saved verification no longer includes the `enabled` switch, so an engine verified and then turned on (or off) stays verified at the next TTS Server start; before, every engine enabled after verifying showed as unverified after a restart. A `state.json` saved with the old hash (`enabled` included) is accepted when only that difference remains, and its metadata is rewritten in the new form (`legacy_settings_hash`). `PUT /engines/{id}/settings` now returns `verification_cleared` (true when a setting other than `enabled` changed). The Engines page runs verification itself after a save that cleared it and shows the progress and result on the engine card; the card says "Needs verification" with the reason whenever the engine is `unverified`; the settings form and its fields stay visible while unverified (the plugin `x-ui` flags `hide_settings_when_unverified` and a field's `hide_when_unverified` are ignored); and the Engines page shows the same needs-verification notice as the app-wide banner, from one shared rule (`needsVerification`: enabled and `unverified`). The notice gives the reason from `verification_error` when `health_message` is empty. Tests: `tests/tts_server/test_settings_reverify.py`, `frontend/tests/unit/pages/Engines/components/EngineCard.test.tsx`, `frontend/tests/unit/app/EngineVerifyBanner.test.tsx`, `frontend/tests/unit/pages/Engines/EnginesPage.test.tsx` (R1 revert-checked). |
 | 1.12.1  | 2026-12-23 | **Refresh during a render says why (#560).** When `POST /api/engines/refresh` answers 409 because a render is running, the Engines page shows the server's reason instead of the generic "Plugin refresh failed.", which stays for other failures. |
 | 1.12.0  | 2026-12-23 | **The engine test result lives in plugin data (#477).** `POST /api/engines/{engine_id}/test` wrote `last_test.json` into the installed plugin folder (`tts_<id>/assets/`), which can be a pinned checkout and ignores a `PLUGIN_DATA_DIR` redirect. Studio now writes and reads it at `PLUGIN_DATA_DIR/<engine_id>/last_test.json` (`app/engines/test_metadata.py`, id validated first); `describe_registry` reads it from there for `last_test`. Uninstall (`DELETE /engines/{engine_id}` on the TTS Server) deletes that file with the plugin folder, so a reinstall never shows the old install's result; the engine's `settings.json` in the same directory is kept. A result left in an old plugin folder is no longer read; the next test writes a new one. The SDK still writes the test audio to the plugin's `assets/test_output.wav` (engine side, unchanged). Tests: `tests/api/test_api_engines.py::test_engine_test_writes_last_test_into_plugin_data_not_plugin_folder`, `tests/engines/test_bridge_tts_server.py::TestBridgeDescribeRegistry::test_describe_registry_enriches_with_test_metadata`, `tests/tts_server/test_builtin_uninstall.py::test_uninstall_drops_the_engine_test_result_but_keeps_settings` (R1 revert-checked). |
 | 1.11.0  | 2026-12-21 | **Website row in an expanded official plugin.** The Engines page reads `GET /api/engines/registry` and, for an official plugin (`tts_<engine_id>`), shows a `Website` row in the expanded card using the registry `homepage` (else `repo_url`). Only http(s) addresses become links, opened with `rel="noopener noreferrer"`; the compact row shows no link. |
@@ -77,7 +78,7 @@ Ownership split — these boundaries MUST NOT bleed into each other:
 | GET | `/engines` | All loaded plugins with metadata |
 | GET | `/engines/{id}` | Single engine detail |
 | GET | `/engines/{id}/settings` | Persisted settings dict for engine |
-| PUT | `/engines/{id}/settings` | Update settings; validated against `settings_schema()` |
+| PUT | `/engines/{id}/settings` | Update settings; validated against `settings_schema()`. Returns `{ok, settings, verification_cleared}`; `verification_cleared` is true when the save changed a setting other than `enabled` and so dropped the engine's verification |
 | DELETE | `/engines/{id}/settings/{key}` | Clear a read-only setting |
 | POST | `/synthesize` | Generate audio; requires `status="ready"` |
 | POST | `/preview` | Lightweight test synthesis |
@@ -135,9 +136,13 @@ trusts it for production work.
 4. **Verification invalidation:** a saved verification is also dropped at load when the
    plugin version, `requirements.txt` hash or settings hash differs from the saved
    metadata; the loader records the reason in `verification_error` so the user is told
-   why. **Settings invalidation:** any `PUT /engines/{id}/settings` call resets the engine
-   from `ready` to `unverified` and MUST prompt re-verification before synthesis is
-   allowed.
+   why. The settings hash leaves out read-only computed values and the `enabled` switch:
+   turning an engine on or off MUST NOT drop its verification. **Settings invalidation:**
+   a `PUT /engines/{id}/settings` call that changes any setting other than `enabled`
+   resets the engine from `ready` to `unverified`, answers `verification_cleared: true`,
+   and MUST prompt re-verification before synthesis is allowed. The Engines page answers
+   that by running verification at once and showing its progress and result on the
+   engine card; the settings form stays visible while the engine is unverified.
 5. `verify` vs `run_test`: `verify(req)` is a lightweight, request-scoped readiness
    check (MUST NOT render audio); `run_test()` is the full self-contained test and is
    the gate for `ready` status.

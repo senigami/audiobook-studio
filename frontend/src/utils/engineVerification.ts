@@ -1,0 +1,19 @@
+import type { TtsEngine } from '@/types';
+
+/**
+ * An engine that is switched on but cannot be used until it is verified again
+ * (it lost its saved verification, or was never verified). The app-wide
+ * banner and the Engines page both use this one rule so they never disagree.
+ */
+export function needsVerification(engine: Pick<TtsEngine, 'enabled' | 'status'>): boolean {
+  return Boolean(engine.enabled) && engine.status === 'unverified';
+}
+
+/**
+ * Why the engine needs verifying, when the server said. The TTS Server puts a
+ * lost verification's reason (updated, requirements or settings changed) in
+ * `verification_error`; `health_message` is only set for setup problems.
+ */
+export function verificationReason(engine: Pick<TtsEngine, 'health_message' | 'verification_error'>): string | null {
+  return engine.health_message || engine.verification_error || null;
+}

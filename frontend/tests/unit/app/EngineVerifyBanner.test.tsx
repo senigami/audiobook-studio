@@ -59,6 +59,18 @@ describe('EngineVerifyBanner', () => {
     expect(banner).not.toHaveTextContent(/again|no longer applies/);
   });
 
+  it('gives the reason the TTS Server records in verification_error (#568)', () => {
+    renderBanner([
+      engine({
+        health_message: undefined,
+        verification_error: 'Engine settings changed since it was last verified. Please re-verify.',
+      }),
+    ]);
+    const banner = screen.getByTestId('engine-verify-banner');
+    expect(banner).toHaveTextContent('Engine settings changed since it was last verified.');
+    expect(banner).not.toHaveTextContent('It has not been verified yet.');
+  });
+
   it('lists every engine that lost its verification', () => {
     renderBanner([engine({}), engine({ engine_id: 'voxtral', display_name: 'Voxtral', health_message: 'Engine settings changed since it was last verified. Please re-verify.' })]);
     const banner = screen.getByTestId('engine-verify-banner');

@@ -474,7 +474,13 @@ def update_engine_settings(
 
     # NOTE: if logging is ever added for the merged dict, use
     # redact_secret_settings(merged, schema) before writing to logs.
-    return {"ok": True, "settings": redact_secret_settings(merged, schema)}
+    # verification_cleared tells the client this save left the engine needing
+    # a fresh verification, so it can run one at once (#568).
+    return {
+        "ok": True,
+        "settings": redact_secret_settings(merged, schema),
+        "verification_cleared": sensitive_changed,
+    }
 
 
 @app.delete("/engines/{engine_id}/settings/{setting_key}")

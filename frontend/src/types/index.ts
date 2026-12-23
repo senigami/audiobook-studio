@@ -54,6 +54,8 @@ export interface TtsEngine {
   enablement_message?: string;
   setup_message?: string;
   health_message?: string;
+  /** Why verification failed or was lost (TTS Server engine detail). */
+  verification_error?: string | null;
   health_details?: Record<string, any>;
   dependencies_satisfied?: boolean;
   missing_dependencies?: string[];

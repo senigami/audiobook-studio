@@ -5,6 +5,7 @@ import { api } from '@/api';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { PluginTrustModal, type PluginPreviewInfo } from '@/components/overlays/PluginTrustModal';
 import { EngineCard } from '@/pages/Engines/components/EngineCard';
+import { EngineVerifyNotice } from '@/app/EngineVerifyBanner';
 import { safeHttpUrl } from '@/utils/safeUrl';
 import { OfficialRegistryPanel } from '@/pages/Engines/components/OfficialRegistryPanel';
 import { useLiveTtsLogLines } from '@/hooks/useLiveTtsLogLines';
@@ -290,6 +291,8 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
           {error}
         </div>
       )}
+      {/* Same rule and wording as the app-wide banner, from this page's live list (#568). */}
+      <EngineVerifyNotice engines={engines} onRefresh={refreshAppState} onEnginesPage />
       {engines.map((engine) => (
         <EngineCard
           key={engine.engine_id}

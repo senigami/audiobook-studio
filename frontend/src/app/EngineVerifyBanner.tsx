@@ -3,10 +3,16 @@ import { Link, useLocation } from 'react-router-dom';
 import { AlertTriangle, Loader2, ShieldCheck, X } from 'lucide-react';
 import { api } from '@/api';
 import type { TtsEngine } from '@/types';
+import { needsVerification, verificationReason } from '@/utils/engineVerification';
 
 interface EngineVerifyBannerProps {
   engines: TtsEngine[];
   onRefresh: () => void | Promise<unknown>;
+}
+
+interface EngineVerifyNoticeProps extends EngineVerifyBannerProps {
+  /** Rendered on the Engines page itself: no link back to that page. */
+  onEnginesPage?: boolean;
 }
 
 interface VerifyResult {
@@ -22,14 +28,24 @@ interface VerifyResult {
  */
 export function EngineVerifyBanner({ engines, onRefresh }: EngineVerifyBannerProps) {
   const location = useLocation();
+  // The Engines page renders its own notice from its live engine list.
+  if (location.pathname.startsWith('/engines')) return null;
+  return <EngineVerifyNotice engines={engines} onRefresh={onRefresh} />;
+}
+
+/**
+ * The notice itself, with no routing of its own, so the Engines page can show
+ * it under the same rule and wording as the app-wide banner (#568).
+ */
+export function EngineVerifyNotice({ engines, onRefresh, onEnginesPage = false }: EngineVerifyNoticeProps) {
   const [dismissed, setDismissed] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [results, setResults] = useState<Record<string, VerifyResult>>({});
 
-  const needing = engines.filter((e) => e.enabled && e.status === 'unverified');
+  const needing = engines.filter(needsVerification);
   const resultEntries = Object.entries(results);
 
-  if (dismissed || location.pathname.startsWith('/engines')) return null;
+  if (dismissed) return null;
   if (needing.length === 0 && resultEntries.length === 0) return null;
 
   const verifyAll = async () => {
@@ -79,7 +95,7 @@ export function EngineVerifyBanner({ engines, onRefresh }: EngineVerifyBannerPro
               {needing.map((e) => (
                 <li key={e.engine_id}>
                   {needing.length > 1 ? `${e.display_name}: ` : ''}
-                  {e.health_message || 'It has not been verified yet.'}
+                  {verificationReason(e) || 'It has not been verified yet.'}
                 </li>
               ))}
             </ul>
@@ -99,7 +115,7 @@ export function EngineVerifyBanner({ engines, onRefresh }: EngineVerifyBannerPro
               {' '}{verifying ? 'Verifying…' : 'Verify now'}
             </button>
           )}
-          <Link to="/engines" style={{ color: 'var(--action-primary)' }}>Open the Engines page</Link>
+          {!onEnginesPage && <Link to="/engines" style={{ color: 'var(--action-primary)' }}>Open the Engines page</Link>}
         </div>
       </div>
       <button

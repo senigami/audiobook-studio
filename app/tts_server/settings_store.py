@@ -206,18 +206,34 @@ def calculate_verification_metadata(plugin_dir: Path, manifest: dict[str, Any]) 
         metadata["requirements_hash"] = "none"
 
     # Hash settings.json, but ignore computed read-only values so resets do not
-    # force a re-verify.
-    settings_file = _runtime_file(plugin_dir, "settings.json")
-    if settings_file.is_file():
-        settings = load_settings(plugin_dir)
-        schema = _load_settings_schema(plugin_dir)
-        normalized = _strip_read_only_settings(settings, schema)
-        settings_blob = json.dumps(normalized, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-        metadata["settings_hash"] = hashlib.sha256(settings_blob.encode("utf-8")).hexdigest()
-    else:
-        metadata["settings_hash"] = "none"
+    # force a re-verify, and the on/off switch, which is not a setting the
+    # verification tested (#568: enabling a verified engine used to cost its
+    # verification at the next load).
+    metadata["settings_hash"] = _settings_hash(plugin_dir, include_enabled=False)
 
     return metadata
+
+
+def legacy_settings_hash(plugin_dir: Path) -> str:
+    """Settings hash as saved before #568, when ``enabled`` was still hashed.
+
+    The plugin loader accepts a saved verification whose hash matches this so
+    an upgrade does not ask for a re-verify of every enabled engine.
+    """
+    return _settings_hash(plugin_dir, include_enabled=True)
+
+
+def _settings_hash(plugin_dir: Path, *, include_enabled: bool) -> str:
+    settings_file = _runtime_file(plugin_dir, "settings.json")
+    if not settings_file.is_file():
+        return "none"
+    settings = load_settings(plugin_dir)
+    schema = _load_settings_schema(plugin_dir)
+    normalized = _strip_read_only_settings(settings, schema)
+    if not include_enabled:
+        normalized.pop("enabled", None)
+    settings_blob = json.dumps(normalized, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(settings_blob.encode("utf-8")).hexdigest()
 
 
 def _load_settings_schema(plugin_dir: Path) -> dict[str, Any]:
