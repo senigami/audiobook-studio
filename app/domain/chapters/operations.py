@@ -303,9 +303,25 @@ def save_script_assignments(
                     ],
                 )
 
+            if stale_segment_ids:
+                # The chapter audio no longer matches its lines: mark it stale
+                # the way a text edit does, and keep the file until a new
+                # render replaces it (#527). Deleting it here lost a finished
+                # chapter on one repainted line, with nothing to undo.
+                cursor.execute(
+                    """
+                    UPDATE chapters
+                       SET text_last_modified = ?,
+                           audio_status = CASE WHEN audio_status = 'done' THEN 'unprocessed' ELSE audio_status END
+                     WHERE id = ?
+                    """,
+                    (time.time(), chapter_id),
+                )
+
             project_id = chapter_row.get("project_id")
 
-    # Delete stale audio files from disk outside the lock (mirrors update_segment).
+    # Delete the repainted lines' stale audio outside the lock; the chapter
+    # files stay (remove_superseded_chapter_audio drops them after a re-render).
     if stale_segment_ids and project_id:
         try:
             from app.db.chapters_cleanup import cleanup_chapter_audio_files
@@ -314,6 +330,7 @@ def save_script_assignments(
                 chapter_id,
                 stale_segment_ids,
                 explicit_files=stale_audio_files or None,
+                delete_chapter_outputs=False,
             )
         except Exception:
             import logging

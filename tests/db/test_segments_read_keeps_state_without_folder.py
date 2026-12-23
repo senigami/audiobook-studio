@@ -36,11 +36,11 @@ def _stored(ids):
     return {row["id"]: (row["audio_status"], row["audio_file_path"]) for row in rows}
 
 
-def test_missing_segments_folder_keeps_finished_lines():
-    """R1: a missing folder counted as "every file missing" and the read
-    wrote every done line back to unprocessed with a NULL path."""
+def test_missing_chapter_folder_keeps_finished_lines():
+    """R1: a folder that cannot be seen (an unmounted drive) counted as "every
+    file missing" and the read wrote every done line back to unprocessed."""
     cid, seg_dir, ids = _finished_chapter()
-    shutil.rmtree(seg_dir)
+    shutil.rmtree(seg_dir.parent)
 
     rows = get_chapter_segments(cid)
 

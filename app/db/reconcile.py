@@ -5,6 +5,15 @@ from ..utils.subprocess_utils import probe_audio_duration
 
 logger = logging.getLogger(__name__)
 
+def chapter_audio_is_stale(text_last_modified, audio_generated_at) -> bool:
+    """Whether a chapter's text or lines changed after its audio was rendered.
+
+    The same test the page uses for the stale badge (StatusOrb). A chapter
+    with no render time has no rendered audio to be stale.
+    """
+    return bool(text_last_modified and audio_generated_at and text_last_modified > audio_generated_at)
+
+
 def reconcile_project_audio(project_id: str):
     """
     Scans the project's audio directories and updates the database if audio files exist
@@ -17,14 +26,23 @@ def reconcile_project_audio(project_id: str):
         with get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                "SELECT id, audio_status, audio_length_seconds, audio_file_path FROM chapters WHERE project_id = ?",
+                """
+                SELECT id, audio_status, audio_length_seconds, audio_file_path,
+                       text_last_modified, audio_generated_at
+                FROM chapters WHERE project_id = ?
+                """,
                 (project_id,),
             )
             chapters = cursor.fetchall()
 
-            for cid, status, length, current_path in chapters:
+            for cid, status, length, current_path, text_modified, audio_generated in chapters:
                 if status not in ("done", "unprocessed"):
                     continue  # Never reconcile while a job is active or failed
+                if status == "unprocessed" and chapter_audio_is_stale(text_modified, audio_generated):
+                    # The chapter changed after its audio was rendered. The old
+                    # file is kept, but it is not current: finding it on disk
+                    # must not flip the chapter back to done (#528).
+                    continue
 
                 # 1. Resolve the current asset
                 resolved = storage.resolve_chapter_asset_path(

@@ -109,11 +109,14 @@ def add_to_queue(project_id: str, chapter_id: str, split_part: int = 0):
             """, (queue_id, project_id, chapter_id, split_part, now))
 
             # Mark the chapter as actively queued without touching segment-level progress.
+            # audio_generated_at stays: it is the render time of the chapter audio
+            # still on disk. Clearing it hid that audio's staleness, so a render
+            # that then failed or was cancelled let the old file come back as
+            # current (#528).
             cursor.execute("""
                 UPDATE chapters
                 SET audio_status = 'processing',
                     audio_file_path = NULL,
-                    audio_generated_at = NULL,
                     audio_length_seconds = NULL
                 WHERE id = ?
             """, (chapter_id,))

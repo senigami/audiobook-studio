@@ -154,9 +154,11 @@ def api_update_audiobook_metadata(project_id: str, filename: str, description: s
 def assemble_project(
     project_id: str,
     background_tasks: BackgroundTasks,
-    chapter_ids: Optional[str] = Form(None)
+    chapter_ids: Optional[str] = Form(None),
+    allow_stale: bool = Form(False),
 ):
     import json
+    from ...db.reconcile import chapter_audio_is_stale
 
     from ...storage.manager import get_storage_manager
     storage = get_storage_manager()
@@ -190,8 +192,17 @@ def assemble_project(
         return JSONResponse({"error": "No valid chapters selected for assembly"}, status_code=400)
 
     chapter_list = []
+    stale_titles = []
     for c in chapters:
-        if c['audio_status'] == 'done' and c['audio_file_path']:
+        stale = bool(c['audio_file_path']) and chapter_audio_is_stale(
+            c.get('text_last_modified'), c.get('audio_generated_at'),
+        )
+        if stale and not allow_stale:
+            # The chapter changed after its audio was rendered: its file is
+            # the old audio. Refused unless the caller asks for it (#528).
+            stale_titles.append(c['title'])
+            continue
+        if (c['audio_status'] == 'done' or stale) and c['audio_file_path']:
             full_path = storage.resolve_chapter_asset_path(project_id, c['id'], 'audio', filename=c['audio_file_path'])
             if full_path and full_path.exists():
                 chapter_list.append({
@@ -206,6 +217,14 @@ def assemble_project(
             return JSONResponse({
                 "error": f"Chapter '{c['title']}' is not processed yet or audio is missing."
             }, status_code=400)
+
+    if stale_titles:
+        return JSONResponse({
+            "error": "These chapters changed after their audio was rendered: "
+                     + ", ".join(f"'{title}'" for title in stale_titles)
+                     + ". Render them again, or assemble with the old audio.",
+            "stale_chapters": stale_titles,
+        }, status_code=409)
 
     book_title = project['name']
     timestamp = time.strftime("%Y-%m-%d_%H-%M-%S")
