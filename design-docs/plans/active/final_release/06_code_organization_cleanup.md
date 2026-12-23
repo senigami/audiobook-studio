@@ -4,7 +4,7 @@
 > tracked in #325 (the #300 line) and #194; 4.6 and 4.7 are obsolete (both files are under 500 lines).
 > **2026-12-23 (#325):** 4.3, 4.4 and 4.8 done. `VoicesModals.tsx` (a 267-line composite, not a bare
 > re-export) moved to `pages/Voices/components/`; `CharactersTab.tsx` and `ProjectBackupsPanel.tsx` moved
-> to `pages/Book/components/`; every JSON read in `api/index.ts` goes through `parseApiResponse`, which
+> to `pages/Book/components/`; every success-path JSON read in `api/index.ts` goes through `parseApiResponse`, which
 > no longer leaks the JSON parser's message on a non-JSON body. 4.9 stays with #194 (C2).
 
 Phase 12 final polish. Execute items in the order shown: safe deletions first, then moves, then refactors. Each step lists exact paths, the action, and an acceptance criterion.
