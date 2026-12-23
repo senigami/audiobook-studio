@@ -74,13 +74,13 @@ def test_malformed_version_is_rejected():
 
 
 def test_shipped_manifests_declare_a_loadable_sdk_version():
-    """The three in-tree plugin manifests must pass the derived check."""
+    """The bundled plugin manifests must pass the derived check."""
     import json
-    from pathlib import Path
 
-    engines_dir = Path(__file__).parents[2] / "tts_engines"
-    manifests = sorted(engines_dir.glob("*/manifest.json"))
-    assert manifests, "no in-tree plugin manifests found"
+    from tests.engines.bundled_engines import bundled_manifests
+
+    manifests = bundled_manifests()
+    assert manifests, "no bundled plugin manifests found"
     for path in manifests:
         declared = json.loads(path.read_text(encoding="utf-8")).get("sdk_version")
         _validate(str(declared))

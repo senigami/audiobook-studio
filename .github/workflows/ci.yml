@@ -172,6 +172,8 @@ jobs:
         run: ruff check .
 
       - name: Run quick backend tests
+        env:
+          TMPDIR: ${{ runner.temp }}  # the fixed-/tmp test guard only runs when temp is not /tmp
         run: |
           pytest -q \
             tests/api \
@@ -205,6 +207,8 @@ jobs:
         run: ruff check .
 
       - name: Test with pytest
+        env:
+          TMPDIR: ${{ runner.temp }}  # the fixed-/tmp test guard only runs when temp is not /tmp
         run: pytest
 
       - name: Run the on-demand checks (source scans kept out of the default run)
