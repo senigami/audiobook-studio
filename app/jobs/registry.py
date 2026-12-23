@@ -83,16 +83,11 @@ def initialize_default_handlers():
 
     reg = get_handler_registry()
 
-    # 1. Voice/Sample handlers. Live fallback, not dead code: an installed
-    # engine without its own worker_logic (Voxtral, ElevenLabs) runs its
-    # sample_build and sample_test jobs through handle_voice_job.
-    from .worker_voice import handle_voice_job
-    reg.register_kind("voice_build", handle_voice_job)
-    reg.register_kind("voice_test", handle_voice_job)
-    reg.register_kind("sample_build", handle_voice_job)
-    reg.register_kind("sample_test", handle_voice_job)
+    # No built-in kind handlers. Sample tasks run their own run() unless the
+    # engine's plugin registers a handler; a host fallback here would catch
+    # them first and skip synthesis whenever a sample file already exists.
 
-    # 2. Plugin discovery
+    # Plugin discovery
     if not PLUGINS_DIR.is_dir():
         logger.debug("Plugins directory not found at %s", PLUGINS_DIR)
         return

@@ -234,22 +234,49 @@ def test_failure_code_takes_the_last_coded_suffix():
     assert failure_code_from_message("Voice named timeout failed. [Engine: x]") is None
 
 
-@pytest.mark.parametrize("kind", ["voice_build", "voice_test", "sample_build", "sample_test"])
-def test_engine_without_own_handler_falls_back_to_handle_voice_job(tmp_path, kind):
-    """An installed engine with no worker_logic still gets its voice jobs run.
 
-    Pins the built-in kind registrations so nobody deletes them as dead: with
-    no plugin overriding them, every voice and sample kind resolves to
-    handle_voice_job.
-    """
+class _LocalSampleTask(MockTask):
+    """Shaped like SampleTestTask: runs locally, task_type sample_test."""
+
+    def __init__(self, task_id, engine_id):
+        super().__init__(task_id, engine_id=engine_id)
+        self.local = True
+
+    def describe(self):
+        return TaskContext(
+            task_id=self.task_id,
+            task_type="sample_test",
+            payload={"engine_id": self.engine_id, "speaker_profile": "Narrator"},
+        )
+
+
+@pytest.mark.parametrize("kind", ["voice_build", "voice_test", "sample_build", "sample_test"])
+def test_host_registers_no_voice_kind_handlers(tmp_path, kind):
     from types import SimpleNamespace
     from app.jobs import registry as registry_mod
-    from app.jobs.worker_voice import handle_voice_job
 
     fresh = JobHandlerRegistry()
     with patch.object(registry_mod, "_registry", fresh), \
          patch("app.core.config.PLUGINS_DIR", tmp_path):
         registry_mod.initialize_default_handlers()
-        handler = fresh.get_handler(SimpleNamespace(engine="voxtral", kind=kind))
 
-    assert handler is handle_voice_job
+    assert fresh.get_handler(SimpleNamespace(engine="elevenlabs", kind=kind)) is None
+
+
+def test_sample_task_for_engine_without_handler_runs_its_own_run(orchestrator, tmp_path):
+    """An engine with no worker_logic must reach SampleTestTask.run(), which
+    synthesises. A host kind handler used to intercept it and report done
+    without synthesising when the profile already had a sample."""
+    from app.jobs import registry as registry_mod
+
+    fresh = JobHandlerRegistry()
+    with patch.object(registry_mod, "_registry", fresh), \
+         patch("app.core.config.PLUGINS_DIR", tmp_path):
+        registry_mod.initialize_default_handlers()
+
+    task = _LocalSampleTask("sample-1", engine_id="elevenlabs")
+    with patch("app.orchestration.scheduler.orchestrator_helpers.get_handler_registry", return_value=fresh):
+        result = orchestrator._dispatch(task=task, context=task.describe())
+
+    assert result.status == "completed"
+    assert result.message == "task.run called"

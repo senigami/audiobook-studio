@@ -20,7 +20,7 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 
 | Version | Date       | Summary                                                     |
 |---------|------------|-------------------------------------------------------------|
-| 1.5.4   | 2026-12-22 | **`app/jobs/` described as it is.** Section 3.8 no longer calls it a legacy worker loop: it is the job-handler registry plus `worker_voice.handle_voice_job`, which is live twice over (the SDK wraps it for the `tts_xtts` `voice_adapter`, and it is the registered fallback for voice and sample jobs from installed engines without their own `worker_logic`, such as Voxtral and ElevenLabs). Corrects the 1.5.2 note that it remained only for `voice_adapter`. |
+| 1.5.4   | 2026-12-22 | **`app/jobs/` described as it is.** Section 3.8 no longer calls it a legacy worker loop: it is the job-handler registry plus `worker_voice.handle_voice_job`, which stays only as the target the SDK wraps for the `tts_xtts` `voice_adapter`. The registry no longer registers `handle_voice_job` as a host handler for the `voice_build`, `voice_test`, `sample_build` and `sample_test` kinds: no task produces the `voice_*` kinds, and for an engine without its own `worker_logic` (ElevenLabs) the `sample_*` registrations intercepted `SampleBuildTask`/`SampleTestTask` before their own `run()`, then skipped synthesis whenever a sample file already existed. Corrects the 1.5.2 note. |
 | 1.5.3   | 2026-12-17 | **Installed engines land in `tts_engines/` but are not tracked.** Voxtral and ElevenLabs left the checkout (they install from their own repos, see engines-and-plugins.md 1.8.0); `.gitignore` ignores `tts_engines/*` except `__init__.py`, `tts_xtts` and `tts_mixed`, and §4 lists only those two as shipped. |
 | 1.5.2   | 2026-12-09 | **Legacy and v1 surface cleanup.** Retired `app/infra/`, the four duplicate `app/studio_plugin_sdk/{_import_utils,context,errors,plugin_utils}.py` shims (only `app/studio_plugin_sdk/__init__.py` remains as a host-compatibility shim), the unused `app/jobs/worker_metrics.py` module, `app/domain/voices/{preview,samples}.py`, the shadowed chapter-cancel route, and the frontend marker/stub factories (`editor-session.ts`, `notifications.ts`, throwing `api/client.ts` and `api/queries/index.ts` factories, null route/provider/shell factories) plus the eleven unprefixed v1 Vite proxies. `app.jobs.worker_voice` remains only as the live host dispatch target for `tts_xtts`'s `voice_adapter`. |
 | 1.5.1   | 2026-10-06 | **§5.1 clarified.** The file allowlist applies to the tour build only; `build:demo:full` still uses all of `frontend/public`. The stage index also sits behind the `demoExtras` seam, so the tour bundle carries no index or styleguide text, and `check_demo_build.py` flags it. |
@@ -165,13 +165,15 @@ untrusted and routed through a helper from this module.
 
 ### 3.8 `app/jobs/` (job-handler registry)
 
-`app/jobs/` holds the job-handler registry (`registry.py`) and the host voice
-handler `worker_voice.handle_voice_job`. The registry maps an engine id, then a
-job kind, to a handler; `handle_voice_job` is the built-in fallback for the
-`voice_build`, `voice_test`, `sample_build` and `sample_test` kinds, so an
-installed engine without its own `worker_logic` still gets voice jobs run.
-The v1 worker loop is gone. Studio 2.0 routes all background work through
-`app/orchestration/`, which calls the registry from its dispatch step.
+`app/jobs/` holds the job-handler registry (`registry.py`) and
+`worker_voice.handle_voice_job`. The registry is filled only from plugin
+manifests (`worker_logic`): it maps an engine id, then a job kind, to a
+handler, with the `voice_task` and `standard` kind fallbacks after that. The
+host registers no handlers of its own, so a task whose engine has none runs its
+own `run()`. `handle_voice_job` stays only as the target the SDK wraps for the
+`tts_xtts` `voice_adapter`. The v1 worker loop is gone. Studio 2.0 routes all
+background work through `app/orchestration/`, which calls the registry from its
+dispatch step.
 
 New modules MUST NOT import `app/jobs/` for task dispatch.
 
@@ -315,11 +317,11 @@ Default per-test timeout: 15 seconds.  Override with
 New Studio 2.0 modules MUST NOT import:
 
 - `app.api.web` directly (except from `run.py` and test monkeypatching).
-- `app.jobs` worker-loop modules for task dispatch.
+- `app.jobs` modules other than `registry` for task dispatch.
 
-**Carve-out:** `app.jobs.registry` (the handler registry, not the worker loop) MAY be imported
+**Carve-out:** `app.jobs.registry` (the handler registry) MAY be imported
 for re-export as patch targets (as in `app/orchestration/scheduler/orchestrator_helpers.py`).
-The worker-loop modules (`app.jobs.worker_voice`, etc.) remain banned.
+The other `app.jobs` modules (`worker_voice`, `worker_helpers`) remain banned.
 
 ### 8.2 Engine-ID branching prohibition
 
@@ -386,7 +388,7 @@ attempts MUST be rejected, not silently corrected.
 
 **MUST NOT:**
 
-- I9. New Studio 2.0 modules MUST NOT import `app.api.web` or `app.jobs` worker-loop modules for task dispatch. `app.jobs.registry` (handler registry) is permitted for re-export as patch targets.
+- I9. New Studio 2.0 modules MUST NOT import `app.api.web` or `app.jobs` modules other than `registry` for task dispatch. `app.jobs.registry` (handler registry) is permitted for re-export as patch targets.
 - I10. Core code MUST NOT branch on engine IDs for core behavior.
 - I11. Page-owned subcomponents MUST NOT be imported by other pages; use `components/` for shared UI.
 - I12. `app/db/__init__.py` MUST NOT auto-migrate on import.
