@@ -26,6 +26,11 @@ describe('EngineMetadataPanel links', () => {
     expect(consoleLink.getAttribute('rel')).toContain('noreferrer');
   });
 
+  it('drops a help link that is not http(s)', () => {
+    renderPanel({ summary: 'Cloud voices.', help_url: 'javascript:alert(1)', help_label: 'Help' });
+    expect(screen.queryByRole('link', { name: 'Help' })).toBeNull();
+  });
+
   it('drops a link that is not http(s) or has no label', () => {
     renderPanel({
       summary: 'Cloud voices.',

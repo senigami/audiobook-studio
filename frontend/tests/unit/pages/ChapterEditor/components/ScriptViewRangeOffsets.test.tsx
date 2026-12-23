@@ -77,6 +77,26 @@ describe('ScriptView range offsets', () => {
     expect(container.querySelector('.selection-assign-btn')).toBeNull();
   });
 
+  it('offers no range assignment when the selection ends in a line whose safe text differs', () => {
+    const data: ScriptViewResponse = {
+      ...dataWith(span('s1', 'Run now please.')),
+      paragraphs: [{ id: 'p1', span_ids: ['s1', 's2'] }],
+      spans: [span('s1', 'Run now please.'), span('s2', 'Use 3/4 cup now.', { sanitized_text: 'Use 3 out of 4 cup now.' })],
+    } as ScriptViewResponse;
+    const { container } = render(
+      <ScriptView data={data} characters={[]} pendingSpanIds={new Set()} activeCharacterId="marcus" onAssignRange={vi.fn()} showSafeText />,
+    );
+    const range = document.createRange();
+    range.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
+    range.setStart(textNodeOf('s1'), 5);
+    range.setEnd(textNodeOf('s2'), 2);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    fireEvent.mouseUp(container.querySelector('.script-view-container')!);
+
+    expect(container.querySelector('.selection-assign-btn')).toBeNull();
+  });
+
   it('still offers range assignment with safe text shown when the line is unchanged by it', () => {
     const onAssignRange = vi.fn();
     const { container } = render(

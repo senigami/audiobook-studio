@@ -23,14 +23,14 @@ export const EngineMetadataPanel: React.FC<{
   unframed?: boolean;
 }> = ({ engine, schema, getBadgeStyles, unframed }) => {
   const ui = getEngineUi(schema);
-  const helpUrl = ui?.help_url;
+  const helpUrl = safeHttpUrl(ui?.help_url);
   const links = extraLinks(ui);
   const helpLabel = ui?.help_label || 'Open instructions';
   const panelTitle = ui?.panel_title || `${engine.display_name} Settings`;
   const summary = ui?.summary || schema?.description || engine.homepage || '';
   const privacyNotice = ui?.privacy_notice;
   const privacyTone = ui?.privacy_tone === 'warning' ? 'warning' : 'info';
-  const showPanel = Boolean(summary || ui?.help_url || links.length || privacyNotice || !engine.verified)
+  const showPanel = Boolean(summary || helpUrl || links.length || privacyNotice || !engine.verified)
     && ui?.hidden !== true
     && !(ui?.hide_metadata_when_verified === true && engine.verified)
     && !(ui?.hide_metadata_when_not_ready === true && engine.status !== 'ready')
@@ -77,8 +77,8 @@ export const EngineMetadataPanel: React.FC<{
               {helpLabel}
             </a>
           )}
-          {links.map((link) => (
-            <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" style={linkStyle}>
+          {links.map((link, index) => (
+            <a key={`${index}-${link.url}`} href={link.url} target="_blank" rel="noopener noreferrer" style={linkStyle}>
               <ExternalLink size={14} />
               {link.label}
             </a>

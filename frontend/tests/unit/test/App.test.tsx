@@ -162,7 +162,9 @@ describe('App', () => {
     }) as any
   })
 
-  it('renders a lazy-loaded route on its first commit, with no Suspense fallback to wait out', async () => {
+  // Guards this file's setup, not the app: if the lazy preload stops working,
+  // the tests below go back to waiting on real time.
+  it('test setup: a lazy-loaded route renders on its first commit, with no Suspense fallback to wait out', async () => {
     expect(routeModules.length).toBeGreaterThan(0)
     await act(async () => {
       render(
