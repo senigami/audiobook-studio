@@ -102,3 +102,24 @@ def test_loader_warns_and_clears_self_declared_built_in(tmp_path, caplog):
         loaded = plugin_loader.discover_plugins(tmp_path)
     assert any("not a bundled engine id" in r.message for r in caplog.records)
     assert all(not p.manifest.get("built_in") for p in loaded)
+
+
+def test_uninstall_drops_the_engine_test_result_but_keeps_settings(client):
+    """#477: the test result describes the removed install, so it goes with it.
+
+    Since last_test.json moved to plugin data it outlived the plugin folder (and
+    the test audio inside it), so a reinstall showed the old version's passed test.
+    """
+    from unittest.mock import patch
+
+    c, tmp_path = client
+    data_dir = tmp_path / "plugin_data" / "ordinary"
+    data_dir.mkdir(parents=True)
+    (data_dir / "last_test.json").write_text("{}")
+    (data_dir / "settings.json").write_text("{}")
+
+    with patch("app.core.config.PLUGIN_DATA_DIR", tmp_path / "plugin_data"):
+        assert c.delete("/engines/ordinary").status_code == 200
+
+    assert not (data_dir / "last_test.json").exists()
+    assert (data_dir / "settings.json").exists()

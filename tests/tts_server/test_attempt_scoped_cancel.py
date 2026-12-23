@@ -133,6 +133,7 @@ def test_user_cancel_survives_a_late_finishing_attempt(tmp_path):
 
     plugin = _make_verified_plugin("mock_cancel", _Engine(), tmp_path / "tts_mock_cancel")
     server._cancelled_tasks.clear()
+    server._live_task_attempts.clear()
 
     async def _run():
         with patch("app.tts_server.server._plugins", [plugin]), \
@@ -157,8 +158,14 @@ def test_user_cancel_survives_a_late_finishing_attempt(tmp_path):
                 release["a2"].set()
                 await retry
 
-    asyncio.run(_run())
-    assert saw_cancel == {"a1": True, "a2": True}
-    # Once no attempt is live the whole-task marker is cleared as before.
-    assert ("seg-1", "") not in server._cancelled_tasks
-    server._cancelled_tasks.clear()
+    try:
+        asyncio.run(_run())
+        assert saw_cancel == {"a1": True, "a2": True}
+        # Once no attempt is live the whole-task marker is cleared as before.
+        assert ("seg-1", "") not in server._cancelled_tasks
+        assert "seg-1" not in server._live_task_attempts
+    finally:
+        for ev in release.values():
+            ev.set()
+        server._cancelled_tasks.clear()
+        server._live_task_attempts.clear()
