@@ -2,7 +2,7 @@
  * LexiconPanel — reusable per-book pronunciation lexicon UI.
  *
  * Used in two places:
- *   1. LexiconStage (the /book/:id/lexicon tab) — wraps this component.
+ *   1. LexiconStage (the /book/:id/pronunciation stage) — wraps this component.
  *   2. ChapterWorkspace dockable panel — first of the "dockable workspace panels" pattern.
  *
  * Props: { projectId } — the book's project ID.  All API calls are scoped to it.

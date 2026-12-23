@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BookToolbar } from '@/app/layout/BookToolbar';
@@ -78,21 +78,21 @@ describe('BookToolbar', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Cast' }));
 
-    expect(await screen.findByTestId('location')).toHaveTextContent('/book/b1/cast?chapter=c2');
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/book/b1/cast?chapter=c2'));
   });
 
   it('moves between stages with the arrow, Home and End keys', async () => {
     renderAt('/book/b1/contents');
 
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Contents' }), { key: 'ArrowRight' });
-    expect(await screen.findByTestId('location')).toHaveTextContent('/book/b1/cast');
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/book/b1/cast'));
     expect(document.activeElement).toHaveTextContent('Cast');
 
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Cast' }), { key: 'End' });
-    expect(await screen.findByTestId('location')).toHaveTextContent('/book/b1/publish');
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/book/b1/publish'));
 
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Publish' }), { key: 'ArrowRight' });
-    expect(await screen.findByTestId('location')).toHaveTextContent('/book/b1/book');
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/book/b1/book'));
   });
 
   it('goes back to the Library from the back button', async () => {
@@ -100,7 +100,7 @@ describe('BookToolbar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to Library' }));
 
-    expect(await screen.findByTestId('location')).toHaveTextContent('/library');
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/library'));
   });
 
   it('holds Backups in the More menu, not in the stages', async () => {
@@ -110,7 +110,7 @@ describe('BookToolbar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Backups' }));
 
-    expect(await screen.findByTestId('location')).toHaveTextContent('/book/b1/backups');
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/book/b1/backups'));
   });
 
   it('selects no stage on Backups but keeps one tab reachable', () => {
@@ -131,7 +131,7 @@ describe('BookToolbar', () => {
     expect(current).toHaveAttribute('aria-checked', 'true');
 
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Pronunciation' }));
-    expect(await screen.findByTestId('location')).toHaveTextContent('/book/b1/pronunciation');
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/book/b1/pronunciation'));
   });
 
   it('shows no stage control in the chapter editor, which has its own toolbar', () => {

@@ -55,4 +55,9 @@ describe('navData', () => {
     expect(getActiveBookId('/book/abc/chapter/c1')).toBe('abc');
     expect(getActiveBookId('/library')).toBeNull();
   });
+
+  it('decodes the book id and survives a malformed escape', () => {
+    expect(getActiveBookId('/book/a%20b/contents')).toBe('a b');
+    expect(getActiveBookId('/book/%zz/contents')).toBe('%zz');
+  });
 });

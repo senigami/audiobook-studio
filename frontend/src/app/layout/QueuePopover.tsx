@@ -18,6 +18,13 @@ export interface QueuePopoverProps {
   onRefresh?: () => void | Promise<void>;
 }
 
+/**
+ * Marks every button that toggles the popover (the sidebar panel's Queue item
+ * and the hover overlay's copy). A mousedown on one is not an outside click:
+ * closing there would let the click that follows reopen the popover.
+ */
+export const QUEUE_POPOVER_TRIGGER_ATTR = 'data-queue-popover-trigger';
+
 type DisplayItem = ProcessingQueueItem & Partial<Job>;
 
 const STATUS_WORDS: Record<string, string> = {
@@ -101,6 +108,7 @@ export function QueuePopover({ open, onClose, anchorRef, queue, jobs = {}, pause
     const handlePointer = (event: MouseEvent) => {
       const target = event.target as Node;
       if (panelRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
+      if (target instanceof Element && target.closest(`[${QUEUE_POPOVER_TRIGGER_ATTR}]`)) return;
       onClose();
     };
     document.addEventListener('mousedown', handlePointer);
@@ -121,10 +129,17 @@ export function QueuePopover({ open, onClose, anchorRef, queue, jobs = {}, pause
     setLocalPaused(target);
     try {
       await api.toggleQueuePause(target);
-      await onRefresh?.();
     } catch {
       setLocalPaused(!target);
       setPauseError(target ? 'Could not pause the queue.' : 'Could not resume the queue.');
+      setPauseBusy(false);
+      return;
+    }
+    // The toggle took effect; a failed refresh afterwards must not undo it on screen.
+    try {
+      await onRefresh?.();
+    } catch {
+      // The live queue sync catches up on its own.
     } finally {
       setPauseBusy(false);
     }

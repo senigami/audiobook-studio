@@ -125,6 +125,40 @@ describe('NavRail', () => {
     expect(screen.queryByRole('dialog', { name: 'Queue' })).toBeNull();
   });
 
+  it('closes the Queue popover from the hover overlay\'s own Queue item', async () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem(RAIL_STORAGE_KEY, 'true');
+      render(
+        <MemoryRouter initialEntries={['/library']}>
+          <NavRail queue={[]} />
+        </MemoryRouter>,
+      );
+
+      fireEvent.mouseEnter(screen.getByRole('navigation', { name: 'Primary' }));
+      act(() => {
+        vi.advanceTimersByTime(220);
+      });
+      vi.useRealTimers();
+      const overlay = document.querySelector('.nav-rail__overlay') as HTMLElement;
+      const overlayQueue = within(overlay).getByRole('button', { name: 'Queue' });
+
+      // A real click is mousedown then click: the outside-click handler sees
+      // the mousedown first, so the trigger must not count as "outside".
+      fireEvent.mouseDown(overlayQueue);
+      fireEvent.click(overlayQueue);
+      expect(await screen.findByRole('dialog', { name: 'Queue' })).toBeTruthy();
+
+      fireEvent.mouseDown(overlayQueue);
+      fireEvent.click(overlayQueue);
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: 'Queue' })).toBeNull();
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('closes the Queue popover when the page changes', async () => {
     render(
       <MemoryRouter initialEntries={['/library']}>

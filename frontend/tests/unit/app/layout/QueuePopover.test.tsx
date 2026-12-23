@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueuePopover } from '@/app/layout/QueuePopover';
@@ -116,6 +116,18 @@ describe('QueuePopover', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not pause the queue.');
     expect(await screen.findByRole('button', { name: 'Pause' })).toBeTruthy();
+  });
+
+  it('keeps Resume when the pause worked but the refresh after it failed', async () => {
+    vi.mocked(api.toggleQueuePause).mockResolvedValue({});
+    const onRefresh = vi.fn().mockRejectedValue(new Error('refresh failed'));
+    render(<Harness queue={[row({ status: 'queued' })]} onRefresh={onRefresh} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+
+    await waitFor(() => expect(onRefresh).toHaveBeenCalled());
+    expect(await screen.findByRole('button', { name: 'Resume' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('opens the Queue page from Show all', async () => {

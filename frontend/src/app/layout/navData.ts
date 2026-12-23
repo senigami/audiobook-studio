@@ -125,5 +125,12 @@ export function getActiveNavId(pathname: string): string {
 /** The book id when the route is inside a book (`/book/:bookId/...`), else null. */
 export function getActiveBookId(pathname: string): string | null {
   const match = /^\/book\/([^/]+)/.exec(pathname || '');
-  return match ? decodeURIComponent(match[1]) : null;
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    // A malformed escape typed into the address bar (`/book/%zz`) must not
+    // crash the sidebar; it simply matches no recent book.
+    return match[1];
+  }
 }

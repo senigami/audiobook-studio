@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '@/components/layout/BrandLogo';
 import { buildNavModel, getActiveBookId, getActiveNavId, type NavGroup, type NavItem } from '@/app/layout/navData';
 import { LAYERS } from '@/app/layout/layering';
-import { QueuePopover } from '@/app/layout/QueuePopover';
+import { QUEUE_POPOVER_TRIGGER_ATTR, QueuePopover } from '@/app/layout/QueuePopover';
 import { getRecentBooks, subscribeRecentBooks } from '@/app/layout/recentBooks';
 import {
   closeQueuePopover,
@@ -70,6 +70,19 @@ export function NavRail({ queueCount, queue = NO_QUEUE, jobs, paused = false, on
   const recentBooks = useSyncExternalStore(subscribeRecentBooks, getRecentBooks, getRecentBooks);
   const queuePopoverOpen = useSyncExternalStore(subscribeQueuePopover, getQueuePopoverOpen, getQueuePopoverOpen);
   const queueButtonRef = useRef<HTMLButtonElement | null>(null);
+  // The popover sits beside the Queue item that opened it: the panel's, or the
+  // hover overlay's when the rail is collapsed. Falls back to the panel's item
+  // (pages open the popover too, and the overlay unmounts on mouse leave).
+  const queueTriggerRef = useRef<HTMLElement | null>(null);
+  const popoverAnchorRef = useMemo(
+    () => ({
+      get current(): HTMLElement | null {
+        const clicked = queueTriggerRef.current;
+        return clicked && clicked.isConnected ? clicked : queueButtonRef.current;
+      },
+    }),
+    [],
+  );
 
   // A page change closes the Queue popover (Show all, a sidebar item, a link).
   useEffect(() => {
@@ -179,7 +192,11 @@ export function NavRail({ queueCount, queue = NO_QUEUE, jobs, paused = false, on
           aria-haspopup="dialog"
           aria-expanded={queuePopoverOpen}
           title={compact ? item.label : undefined}
-          onClick={() => toggleQueuePopover()}
+          {...{ [QUEUE_POPOVER_TRIGGER_ATTR]: '' }}
+          onClick={(event) => {
+            queueTriggerRef.current = event.currentTarget;
+            toggleQueuePopover();
+          }}
         >
           <item.icon aria-hidden="true" size={18} strokeWidth={isActive ? 2.4 : 2} />
           {showLabels ? <span className="nav-rail__label">{item.label}</span> : null}
@@ -376,7 +393,7 @@ export function NavRail({ queueCount, queue = NO_QUEUE, jobs, paused = false, on
       <QueuePopover
         open={queuePopoverOpen}
         onClose={closeQueuePopover}
-        anchorRef={queueButtonRef}
+        anchorRef={popoverAnchorRef}
         queue={queue}
         jobs={jobs}
         paused={paused}
