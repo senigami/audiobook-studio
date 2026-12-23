@@ -135,22 +135,24 @@ def test_settings_post_updates_parallel_cap(clean_db, client):
 
     Keyed by the real, manifest-declared engine_id ("voxtral") — not the plugin
     directory name ("tts_voxtral") — now that issue #235's allowlist validates
-    tts_engine_caps keys against the live plugin registry.
+    tts_engine_caps keys against the live plugin registry. Voxtral's manifest
+    allows 1 at a time, so 1 is the only override it accepts (#387 F1 refuses a
+    value above the ceiling instead of saving it and clamping it silently).
     """
     response = client.post("/api/settings", json={
         "tts_parallel_cap": 3,
-        "tts_engine_caps": {"voxtral": 4},
+        "tts_engine_caps": {"voxtral": 1},
     })
     assert response.status_code == 200
     data = response.json()["settings"]
     assert data["tts_parallel_cap"] == 3
-    assert data["tts_engine_caps"] == {"voxtral": 4}
+    assert data["tts_engine_caps"] == {"voxtral": 1}
 
     # Persisted — a fresh GET reflects the same values.
     follow_up = client.get("/api/home")
     settings = follow_up.json()["settings"]
     assert settings["tts_parallel_cap"] == 3
-    assert settings["tts_engine_caps"] == {"voxtral": 4}
+    assert settings["tts_engine_caps"] == {"voxtral": 1}
 
 
 def test_default_speaker_setting(clean_db, client, tmp_path, monkeypatch):

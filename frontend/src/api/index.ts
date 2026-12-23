@@ -25,6 +25,8 @@ export interface EngineConcurrencyEntry {
   manifest_max: number;
   requested_cap: number;
   effective_cap: number;
+  /** Why effective_cap is below requested_cap: memory right now, or the engine's own ceiling. */
+  limited_by?: 'memory' | 'engine' | null;
   active_count: number;
   safe_max: number;
   hard_max: number;
@@ -32,6 +34,8 @@ export interface EngineConcurrencyEntry {
 
 export interface EngineConcurrencyResponse {
   global_cap: number;
+  /** What new renders start under right now: the saved cap clamped to the hard limit (#286). */
+  global_running_cap?: number;
   global_safe_max: number;
   global_hard_max: number;
   global_cap_is_auto: boolean;

@@ -333,7 +333,7 @@ async def save_settings(
                         except (TypeError, ValueError, OverflowError):
                             raise cap_guard.invalid_cap_error(f"tts_engine_caps.{engine_key}", raw_cap) from None
                     # Null clears that engine's override. Dropped here so the guard checks
-                    # exactly what is stored (an emptied map falls back to TTS_ENGINE_CAPS).
+                    # exactly what is stored (an emptied map means no overrides, #387 F5).
                     updates["tts_engine_caps"] = {
                         key: value for key, value in body["tts_engine_caps"].items() if value is not None
                     }

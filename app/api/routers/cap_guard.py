@@ -37,6 +37,8 @@ INVALID_CAP_MESSAGE = (
     "Enter a whole number, such as 1 or 2."
 )
 
+CAP_OUT_OF_RANGE = "cap_out_of_range"
+
 _CAP_FIELDS = ("tts_parallel_cap", "tts_engine_caps")
 
 # Held across check AND write on both routes, so two individually safe saves
@@ -116,14 +118,62 @@ def _violations_for(build_updates: Callable[[dict], dict]) -> tuple[list[CapViol
     return violations, sample
 
 
+def _out_of_range_error(message: str, maximum: int) -> HTTPException:
+    return HTTPException(
+        status_code=422,
+        detail={
+            "code": CAP_OUT_OF_RANGE,
+            "message": message,
+            "correlation_id": new_correlation_id(),
+            "maximum": maximum,
+        },
+    )
+
+
+def refuse_if_out_of_range(updates: Mapping[str, Any]) -> None:
+    """Refuse a cap that could never take effect, instead of clamping it silently (#387 F1).
+
+    The global cap cannot exceed the global backstop (``MAX_GLOBAL_CONCURRENT_SYNTHESIS``)
+    and an engine override cannot exceed that engine's manifest ceiling, the same rule
+    ``PUT /api/engines/{id}/concurrency`` already applies. Only values the request
+    changes are checked, so an old stored value sent back unchanged never blocks a save.
+    """
+    # Lazy: the scheduler and task stack are heavy, and only cap saves need them.
+    from ...orchestration.scheduler.resources import MAX_GLOBAL_CONCURRENT_SYNTHESIS  # noqa: PLC0415
+    from ...orchestration.tasks.synthesis import _manifest_resource_claim  # noqa: PLC0415
+
+    current = get_settings() or {}
+    global_cap = updates.get("tts_parallel_cap")
+    if (
+        global_cap is not None
+        and int(global_cap) != current.get("tts_parallel_cap")
+        and int(global_cap) > MAX_GLOBAL_CONCURRENT_SYNTHESIS
+    ):
+        raise _out_of_range_error(
+            f"cap must be between 1 and {MAX_GLOBAL_CONCURRENT_SYNTHESIS}", MAX_GLOBAL_CONCURRENT_SYNTHESIS
+        )
+    engine_caps = updates.get("tts_engine_caps")
+    if isinstance(engine_caps, dict):
+        stored = current.get("tts_engine_caps")
+        stored = stored if isinstance(stored, dict) else {}
+        for engine_id in sorted(engine_caps):
+            if stored.get(str(engine_id)) == int(engine_caps[engine_id]):
+                continue  # unchanged: a stored value is never rewritten or re-judged
+            manifest_max = int(_manifest_resource_claim(str(engine_id)).manifest_max)
+            if int(engine_caps[engine_id]) > manifest_max:
+                raise _out_of_range_error(f"{engine_id} cap must be between 1 and {manifest_max}", manifest_max)
+
+
 def refuse_if_unsafe_settings(updates: Mapping[str, Any]) -> None:
     """For ``POST /api/settings``: raise a 422 when the cap fields in *updates* are unsafe.
 
     ``updates["tts_engine_caps"]`` replaces the stored map wholesale, exactly as
     ``update_settings`` will apply it, so the candidate matches what is stored.
+    A value above its fixed ceiling is refused first, as ``cap_out_of_range``.
     """
     if not any(field in updates for field in _CAP_FIELDS):
         return
+    refuse_if_out_of_range(updates)
     violations, sample = _violations_for(
         lambda _current: {field: updates[field] for field in _CAP_FIELDS if field in updates}
     )

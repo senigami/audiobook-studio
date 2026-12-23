@@ -303,3 +303,83 @@ def test_cap1_is_serial():
     assert not errors, f"Thread errors: {errors}"
     assert len(results) == 2, f"Expected 2 completions, got {results}"
     assert not overlap_detected[0], "cap=1 must serialize jobs — overlap detected"
+
+
+# ---------------------------------------------------------------------------
+# #250: the pool shrinks when the scheduler's cap is lowered mid-render
+# ---------------------------------------------------------------------------
+
+
+_filling: list[threading.Barrier | None] = [None]
+
+
+def _pooled_worker() -> MagicMock:
+    """A fake worker that meets the others in flight while the pool is being filled."""
+
+    def run_job(job, on_output, cancel_check):
+        barrier = _filling[0]
+        if barrier is not None:
+            barrier.wait()
+        return 0
+
+    return _make_fake_worker(run_job_fn=run_job)
+
+
+def _fill_pool(mgr: WarmWorkerManager, n: int) -> None:
+    """Run n jobs at once so the pool grows to n workers (the cap was n)."""
+    _filling[0] = threading.Barrier(n, timeout=4)
+    threads = [
+        threading.Thread(target=mgr.run_job, args=(_noop_job(), lambda _: None, lambda: False))
+        for _ in range(n)
+    ]
+    try:
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=5)
+    finally:
+        _filling[0] = None
+
+
+def test_pool_shrinks_to_the_workers_still_used_after_the_cap_is_lowered(monkeypatch):
+    """Cap 3 -> 1 mid-render: jobs now arrive one at a time. The extra warm workers
+    each hold a loaded model; they must retire once they sit unused, not live until
+    the whole render ends. Pre-fix the free-list rotated every worker (FIFO), so none
+    ever went unused and the pool stayed at 3 (R1)."""
+    from tts_engines.tts_xtts.plugin.core import warm_worker
+
+    now = [1000.0]
+    monkeypatch.setattr(warm_worker, "_now", lambda: now[0], raising=False)
+    mgr = _make_manager(cap=3, spawn_fn=_pooled_worker)
+    try:
+        _fill_pool(mgr, 3)
+        assert len(mgr._pool) == 3
+        extras = list(mgr._pool)
+
+        for _ in range(4):  # one job at a time, a minute apart
+            now[0] += 61
+            assert mgr.run_job(_noop_job(), on_output=lambda _: None, cancel_check=lambda: False) == 0
+
+        assert len(mgr._pool) == 1
+        retired = [w for w in extras if w not in mgr._pool]
+        assert len(retired) == 2
+        for w in retired:
+            w.shutdown.assert_called_once()
+    finally:
+        mgr.shutdown()
+
+
+def test_workers_in_steady_use_are_not_retired(monkeypatch):
+    """Two jobs at a time keep both workers busy: neither sits unused, so both stay warm."""
+    from tts_engines.tts_xtts.plugin.core import warm_worker
+
+    now = [1000.0]
+    monkeypatch.setattr(warm_worker, "_now", lambda: now[0], raising=False)
+    mgr = _make_manager(cap=2, spawn_fn=_pooled_worker)
+    try:
+        for _ in range(3):
+            now[0] += 61
+            _fill_pool(mgr, 2)
+        assert len(mgr._pool) == 2
+    finally:
+        mgr.shutdown()

@@ -26,6 +26,8 @@ interface GeneralSettingsPanelProps {
   globalHardMax?: number | null;
   /** The global cap in force, saved or automatic (null until the server answers). */
   globalCap?: number | null;
+  /** What new renders start under right now; below a saved cap when memory is short (#286). */
+  globalRunningCap?: number | null;
   /** True when no number is set in settings or the environment (false until the server answers). */
   globalCapIsAuto?: boolean;
   memoryMeasurable?: boolean;
@@ -42,6 +44,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
   globalSafeMax = null,
   globalHardMax = null,
   globalCap = null,
+  globalRunningCap = null,
   globalCapIsAuto = false,
   memoryMeasurable = true,
   onLimitsRefresh,
@@ -60,8 +63,17 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
   const parallelCapSaved = settings?.tts_parallel_cap != null;
   const showAutomatic = !!settings && !parallelCapSaved && globalCapIsAuto;
   const parallelCapWarning = capWarning({ value: parallelCapValue, safeMax: globalSafeMax, memoryMeasurable });
+  // A saved cap is clamped to the hard limit when a render is admitted; say so instead of
+  // letting the shown number and the running number disagree silently.
+  // A number saved above the fixed ceiling (before it was refused) is held there, not by memory.
+  const parallelCapRunning =
+    !parallelCapSaved || globalRunningCap == null || globalRunningCap >= parallelCapValue
+      ? null
+      : globalRunningCap < Math.min(parallelCapValue, MAX_GLOBAL_PARALLEL_CAP)
+        ? PARALLEL_CAP_COPY.runningBelowSaved(parallelCapValue, globalRunningCap)
+        : PARALLEL_CAP_COPY.runningAtCeiling(parallelCapValue, globalRunningCap);
   const parallelCapDescribedBy =
-    [showAutomatic ? 'parallel-cap-automatic' : null, parallelCapHint ? 'parallel-cap-hint' : null, parallelCapWarning ? 'parallel-cap-warning' : null, capRefusal ? 'parallel-cap-error' : null]
+    [showAutomatic ? 'parallel-cap-automatic' : null, parallelCapRunning ? 'parallel-cap-running' : null, parallelCapHint ? 'parallel-cap-hint' : null, parallelCapWarning ? 'parallel-cap-warning' : null, capRefusal ? 'parallel-cap-error' : null]
       .filter(Boolean)
       .join(' ') || undefined;
   const [theme, setTheme] = useState<Theme>(loadThemePref);
@@ -372,6 +384,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
                 {showAutomatic && (
                   <CapHintText id="parallel-cap-automatic">{PARALLEL_CAP_COPY.automaticState}</CapHintText>
                 )}
+                {parallelCapRunning && <CapHintText id="parallel-cap-running">{parallelCapRunning}</CapHintText>}
                 {parallelCapHint && <CapHintText id="parallel-cap-hint">{parallelCapHint}</CapHintText>}
                 {parallelCapWarning && <CapWarningMessage id="parallel-cap-warning">{parallelCapWarning}</CapWarningMessage>}
                 {capRefusal && <CapRefusalMessage id="parallel-cap-error">{capRefusal}</CapRefusalMessage>}

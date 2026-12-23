@@ -1,10 +1,13 @@
 # Plan — harden the cap-resolution / admission clamp chain
 
-**Status (2026-12-19):** F3 and F4 fixed (#199, #395). F1, F5 and the #286 admission clamp remain,
-tracked in #387 and #286 inside the release-cd run. Owner rulings 2026-12-19: F5 approved as written
-(an explicitly cleared cap map beats the env var); the #286 trade is approved (the clamp reads the
-saved cap against the hard limit at admission, new admissions only); the per-chapter cap stays in
-FUTURE_WORK. F2 (the stale lesson) is corrected in the lessons database. Earlier status: DRAFT.
+**Status (2026-12-23):** all findings built. F3 and F4 fixed (#199, #395). F1, F5 and the #286
+admission clamp built on branch `fix/286-387-250-cap-hardening` (with #250, the XTTS warm-worker
+pool shrink). F1 refuses at the write boundary (`cap_out_of_range` above the global backstop or an
+engine's manifest ceiling) and shows the running cap next to the saved one (`global_running_cap`,
+`limited_by`). F5: a stored empty `tts_engine_caps` map beats `TTS_ENGINE_CAPS`. The malformed
+`tts_parallel_cap` sub-variant of F5 is unreachable (normalization drops an unreadable value) and
+was not built. F2 (the stale lesson) is corrected in the lessons database. The per-chapter cap stays
+in FUTURE_WORK.
 **Feeds from:** an adversarial review (AD-2, 2026-07-18) — 5 findings (F1-F5) plus F6 (sound
 axes, not touched here).
 

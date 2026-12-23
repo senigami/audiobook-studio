@@ -12,6 +12,12 @@ export const PARALLEL_CAP_COPY = {
     `How many segments this engine may render at once, up to ${limit}. Changes apply right away, no restart needed.`,
   inheritsGlobal: (n: number): string =>
     `Left empty, this engine uses the Parallel Segment Rendering setting, which is ${n} right now.`,
+  runningBelowSaved: (saved: number, running: number): string =>
+    `Running ${running} at a time right now instead of ${saved}, because this computer is short on memory. Renders already going are not stopped.`,
+  runningAtCeiling: (saved: number, ceiling: number): string =>
+    `Running ${ceiling} at a time instead of ${saved}: Studio renders at most ${ceiling} at once.`,
+  engineCeiling: (n: number): string =>
+    `This engine can render at most ${n} at a time, so it runs ${n} even though the Parallel Segment Rendering setting is higher.`,
   useAutomatic: 'Use automatic',
   automaticState: "Automatic: Studio picks a number that fits this computer's memory.",
   genericSaveError: 'Settings update failed. Please try again.',

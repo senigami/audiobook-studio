@@ -4,7 +4,7 @@ No I/O and no import-time work. Callers pass in the memory sample and the
 per-engine limits; this module never reads settings, the registry or psutil.
 The safe maximum is the guide (20% reserve); the hard maximum is the wall a save
 is refused above (no reserve). Used at save time, and by cap_default for the live automatic
-limit when no cap is set; an explicit cap is admitted as saved.
+limit when no cap is set and for the admission clamp of a saved cap (#286).
 """
 
 from __future__ import annotations

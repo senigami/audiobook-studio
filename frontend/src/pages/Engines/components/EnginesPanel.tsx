@@ -18,7 +18,7 @@ interface EnginesPanelProps {
 }
 
 export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, onRefresh, startupReady = true, settings }) => {
-  const { engineCaps, safeMax, hardMax, memoryMeasurable, refresh: refreshLimits } = useEngineConcurrency();
+  const { engineCaps, requestedCaps, limitedBy, safeMax, hardMax, memoryMeasurable, refresh: refreshLimits } = useEngineConcurrency();
   const [engines, setEngines] = useState<TtsEngine[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -297,6 +297,8 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
           safeMax={safeMax[engine.engine_id]}
           hardMax={hardMax[engine.engine_id]}
           effectiveCap={engineCaps[engine.engine_id]}
+          requestedCap={requestedCaps[engine.engine_id]}
+          limitedBy={limitedBy[engine.engine_id]}
           memoryMeasurable={memoryMeasurable}
           onLimitsRefresh={refreshLimits}
           websiteUrl={websiteFor(engine.engine_id)}

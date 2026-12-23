@@ -20,6 +20,7 @@ import type { TtsEngine } from '@/types';
 import { api } from '@/api';
 import { ParallelCapRefusedError } from '@/api/capRefusal';
 import { refusalFixture, refusalResponse } from '../../../../helpers/capSafetyFixtures';
+import { PARALLEL_CAP_COPY } from '@/utils/parallelCapCopy';
 
 vi.mock('@/api', () => ({
   api: {
@@ -200,6 +201,40 @@ describe('EngineCard concurrency cap override', () => {
     render(<EngineCard engine={xttsEngine} onUpdate={vi.fn()} safeMax={1} hardMax={2} effectiveCap={2} settings={{ tts_engine_caps: { xtts: 1 } } as any} />);
     openCard();
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  describe('running below the requested cap (#286, #387 F1)', () => {
+    it('explains a saved override running lower because memory is short', () => {
+      render(
+        <EngineCard engine={xttsEngine} onUpdate={vi.fn()} effectiveCap={2} requestedCap={4} limitedBy="memory" settings={{ tts_engine_caps: { xtts: 4 } } as any} />
+      );
+      openCard();
+      expect(document.getElementById('engine-cap-limit-xtts')).toHaveTextContent(PARALLEL_CAP_COPY.runningBelowSaved(4, 2));
+      expect(screen.getByLabelText('XTTS concurrent render cap').getAttribute('aria-describedby')).toContain('engine-cap-limit-xtts');
+    });
+
+    it('explains an engine held to its own ceiling below the global setting', () => {
+      render(
+        <EngineCard engine={xttsEngine} onUpdate={vi.fn()} effectiveCap={1} requestedCap={4} limitedBy="engine" settings={{ tts_engine_caps: {} } as any} />
+      );
+      openCard();
+      expect(document.getElementById('engine-cap-limit-xtts')).toHaveTextContent(PARALLEL_CAP_COPY.engineCeiling(1));
+    });
+
+    it('names the setting itself in the inherit line, not the lowered running number', () => {
+      render(
+        <EngineCard engine={xttsEngine} onUpdate={vi.fn()} effectiveCap={2} requestedCap={4} limitedBy="memory" settings={{ tts_engine_caps: {} } as any} />
+      );
+      openCard();
+      expect(document.getElementById('engine-cap-inherit-xtts')).toHaveTextContent(PARALLEL_CAP_COPY.inheritsGlobal(4));
+      expect(document.getElementById('engine-cap-limit-xtts')).toHaveTextContent(PARALLEL_CAP_COPY.runningBelowSaved(4, 2));
+    });
+
+    it('shows no limit line when the engine runs as requested', () => {
+      render(<EngineCard engine={xttsEngine} onUpdate={vi.fn()} effectiveCap={2} requestedCap={2} settings={{ tts_engine_caps: {} } as any} />);
+      openCard();
+      expect(document.getElementById('engine-cap-limit-xtts')).toBeNull();
+    });
   });
 
   describe('inherit line while the override is empty', () => {
