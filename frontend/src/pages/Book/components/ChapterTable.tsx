@@ -237,7 +237,7 @@ export function ChapterTable({
                         type="button"
                         className="btn-ghost chapter-table__play-btn"
                         data-testid={`chapter-table-play-btn-${chapter.id}`}
-                        aria-label={`${isChapterPlaying ? 'Pause' : 'Play'} chapter audio: ${chapter.title}`}
+                        aria-label={`${isChapterPlaying ? 'Pause' : 'Play'} chapter audio${chapter.title ? `: ${chapter.title}` : ''}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           if (isCurrentChapterAudio) {

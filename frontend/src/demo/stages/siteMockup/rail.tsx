@@ -317,7 +317,7 @@ export const Rail: React.FC<{
                                               onClick={e => { e.stopPropagation(); setChapterMenuOpen(m => !m); }}
                                               style={{ display: 'flex', alignItems: 'center', color: 'var(--text-muted)', cursor: 'pointer', padding: '0 2px', lineHeight: 1, flexShrink: 0, border: 0, background: 'transparent', fontFamily: 'inherit' }}
                                               title="Chapter actions"
-                                              aria-label="Chapter actions"
+                                              aria-label={`More actions for ${ch.title}`}
                                             >
                                               <MoreHorizontal size={10} strokeWidth={2} />
                                             </button>

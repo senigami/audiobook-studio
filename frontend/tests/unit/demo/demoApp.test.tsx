@@ -269,7 +269,7 @@ describe('DemoApp routing', () => {
 
     const studioCard = screen.getByText('Studio Voice').closest('.ns-voice-card');
     expect(studioCard).not.toBeNull();
-    fireEvent.click(within(studioCard as HTMLElement).getByLabelText('Voice options'));
+    fireEvent.click(within(studioCard as HTMLElement).getByLabelText('More actions for Studio Voice'));
     fireEvent.click(within(studioCard as HTMLElement).getByRole('button', { name: 'Edit metadata' }));
 
     const metadataDialog = await screen.findByRole('dialog', { name: 'Edit Voice Metadata' });
