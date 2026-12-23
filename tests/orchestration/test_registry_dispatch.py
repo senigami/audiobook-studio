@@ -232,3 +232,24 @@ def test_failure_code_takes_the_last_coded_suffix():
         "Voice (made_up, ref ab12) said no. (timeout, ref 0123abcd4567) [Engine: mixed | Kind: synthesis]"
     ) == "timeout"
     assert failure_code_from_message("Voice named timeout failed. [Engine: x]") is None
+
+
+@pytest.mark.parametrize("kind", ["voice_build", "voice_test", "sample_build", "sample_test"])
+def test_engine_without_own_handler_falls_back_to_handle_voice_job(tmp_path, kind):
+    """An installed engine with no worker_logic still gets its voice jobs run.
+
+    Pins the built-in kind registrations so nobody deletes them as dead: with
+    no plugin overriding them, every voice and sample kind resolves to
+    handle_voice_job.
+    """
+    from types import SimpleNamespace
+    from app.jobs import registry as registry_mod
+    from app.jobs.worker_voice import handle_voice_job
+
+    fresh = JobHandlerRegistry()
+    with patch.object(registry_mod, "_registry", fresh), \
+         patch("app.core.config.PLUGINS_DIR", tmp_path):
+        registry_mod.initialize_default_handlers()
+        handler = fresh.get_handler(SimpleNamespace(engine="voxtral", kind=kind))
+
+    assert handler is handle_voice_job

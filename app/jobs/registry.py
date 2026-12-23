@@ -83,7 +83,9 @@ def initialize_default_handlers():
 
     reg = get_handler_registry()
 
-    # 1. Voice/Sample handlers
+    # 1. Voice/Sample handlers. Live fallback, not dead code: an installed
+    # engine without its own worker_logic (Voxtral, ElevenLabs) runs its
+    # sample_build and sample_test jobs through handle_voice_job.
     from .worker_voice import handle_voice_job
     reg.register_kind("voice_build", handle_voice_job)
     reg.register_kind("voice_test", handle_voice_job)

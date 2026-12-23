@@ -348,7 +348,7 @@ def test_list_profiles_does_not_mark_legacy_preview_out_of_date_without_preview_
     assert profiles[0]["is_rebuild_required"] is False
 
 def test_get_speaker_settings_prefers_base_folder_over_variant(clean_voices):
-    from app.db.speakers import get_speaker_settings, get_profile_wavs as get_speaker_wavs
+    from app.db.speakers import get_speaker_settings, get_profile_wavs
 
     base = _new_voice_profile_dir("Dracula")
     base.mkdir(parents=True, exist_ok=True)
@@ -362,7 +362,7 @@ def test_get_speaker_settings_prefers_base_folder_over_variant(clean_voices):
     settings = get_speaker_settings("Dracula")
     assert settings["variant_name"] == "Default"
 
-    wavs = get_speaker_wavs("Dracula")
+    wavs = get_profile_wavs("Dracula")
     assert wavs is not None
     assert str(base / "voice.wav") in wavs
     assert str(angry / "sample.wav") not in wavs
