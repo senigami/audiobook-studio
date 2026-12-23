@@ -543,6 +543,10 @@ def write_back_segment_audio_guarded(
                 if live is None or decode_performance_data(live["performance_data"]) != decode_performance_data(fp.get("performance_data")):
                     stale.append(seg_id)
                     continue
+                # The voice compared is the line's own, else its character's:
+                # the value the fingerprint captured (chunk_groups.guard_profile_name).
+                # Comparing the raw column alone rejected every line voiced
+                # through its character, whose own column is NULL (#523).
                 cursor.execute(
                     """
                     UPDATE chapter_segments
@@ -552,7 +556,11 @@ def write_back_segment_audio_guarded(
                      WHERE id = ?
                        AND text_hash = ?
                        AND character_id IS ?
-                       AND speaker_profile_name IS ?
+                       AND COALESCE(
+                             NULLIF(speaker_profile_name, ''),
+                             NULLIF((SELECT c.speaker_profile_name FROM characters c
+                                      WHERE c.id = chapter_segments.character_id), '')
+                           ) IS ?
                     """,
                     (
                         filename,

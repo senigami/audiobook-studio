@@ -61,6 +61,20 @@ def load_chunk_segments(chapter_id: str) -> list[dict]:
         return [dict(row) for row in cursor.fetchall()]
 
 
+def guard_profile_name(segment: dict) -> str | None:
+    """The voice the write-back guard checks for a row: its own, else its character's.
+
+    Matches ``write_back_segment_audio_guarded``'s SQL, which reads the same
+    value off the live row. The chapter default is left out: the row does
+    not store it, so the guard cannot see it change.
+    """
+    return (
+        segment.get("speaker_profile_name")
+        or segment.get("character_speaker_profile_name")
+        or None
+    )
+
+
 def resolve_segment_profile_name(segment: dict, default_profile: str | None) -> str | None:
     return (
         segment.get("speaker_profile_name")
@@ -408,15 +422,16 @@ def build_script_entry_for_group(
     # Write-back fingerprint guard (#232 Task 003, INV-2): capture, per
     # member segment, the exact (text_hash, character_id,
     # speaker_profile_name, performance_data) the guard will re-check at write-back time.
-    # speaker_profile_name is the RAW column (not the resolved
-    # engine/profile above) -- comparing raw-to-raw at both ends is what
-    # makes the guard correct for a fallback-voiced segment whose column is
-    # NULL (see 003's task file for why comparing raw-vs-resolved is wrong).
+    # speaker_profile_name is the line's own voice, else its character's
+    # (never the chapter default, which the row does not store). The guard
+    # reads the same value off the live row. Rows from get_chapter_segments
+    # already carry the character's voice in speaker_profile_name; raw rows
+    # carry it in character_speaker_profile_name. Both fingerprint the same (#523).
     fingerprints = {
         s["id"]: {
             "text_hash": segment_text_hash(s.get("text_content") or ""),
             "character_id": s.get("character_id"),
-            "speaker_profile_name": s.get("speaker_profile_name"),
+            "speaker_profile_name": guard_profile_name(s),
             # Decoded, so a row read raw or decoded fingerprints the same and
             # a cue or stage-direction change mid-render is caught at write-back.
             "performance_data": decode_performance_data(s.get("performance_data")),

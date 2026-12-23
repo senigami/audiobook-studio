@@ -245,3 +245,71 @@ def test_mid_render_cue_change_is_caught_as_stale(db_path, tmp_path, monkeypatch
     assert result == {"applied": [], "stale": [seg_id]}
     with get_connection() as conn:
         assert _fetch_segment(conn, seg_id)["audio_status"] != "done"
+
+
+def _seed_character_line(tmp_path, monkeypatch, *, character_profile="AliceVoice"):
+    """A line voiced through its character: character_id set, own voice NULL."""
+    from app.db.chapters import create_chapter
+    from app.db.projects import create_project
+    from app.db.segments import get_chapter_segments, sync_chapter_segments
+
+    monkeypatch.setattr("app.core.config.PROJECTS_DIR", tmp_path)
+    pid = create_project("P-char", "/tmp")
+    cid = create_chapter(pid, "C-char", "Alice speaks.")
+    sync_chapter_segments(cid, "Alice speaks.")
+    seg_id = get_chapter_segments(cid)[0]["id"]
+    char_id = str(uuid.uuid4())
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO characters (id, project_id, name, speaker_profile_name) VALUES (?, ?, ?, ?)",
+            (char_id, pid, "Alice", character_profile),
+        )
+        conn.execute(
+            "UPDATE chapter_segments SET character_id = ?, speaker_profile_name = NULL WHERE id = ?",
+            (char_id, seg_id),
+        )
+        conn.commit()
+    return pid, cid, seg_id, char_id
+
+
+def test_line_voiced_through_its_character_passes_the_guard(db_path, tmp_path, monkeypatch):
+    """#523, R1: get_chapter_segments fills speaker_profile_name with the
+    character's voice, so the fingerprint carried "AliceVoice" while the guard
+    compared it with the NULL column and rejected every such line."""
+    from app.api.routers.generation_shared import _build_script_for_chapter
+
+    pid, cid, seg_id, _char_id = _seed_character_line(tmp_path, monkeypatch)
+    script = _build_script_for_chapter(cid, pid, default_profile="Narrator", safe_mode=False)
+
+    result = write_back_segment_audio_guarded(script[0]["fingerprints"], "/tmp/alice.wav", cid)
+
+    assert result == {"applied": [seg_id], "stale": []}
+    with get_connection() as conn:
+        assert _fetch_segment(conn, seg_id)["audio_status"] == "done"
+
+
+def test_raw_rows_fingerprint_the_same_as_resolved_rows(db_path, tmp_path, monkeypatch):
+    """#523: a script built from raw rows (load_chunk_segments, where the
+    character's voice sits in character_speaker_profile_name) passes too."""
+    from app.core.config import get_chapter_dir
+    from app.domain.chunk_groups import build_script_entry_for_group, load_chunk_segments, rows_as_groups
+
+    pid, cid, seg_id, _char_id = _seed_character_line(tmp_path, monkeypatch)
+    group = rows_as_groups(load_chunk_segments(cid), "Narrator")[0]
+    entry = build_script_entry_for_group(group, get_chapter_dir(pid, cid), default_profile="Narrator", safe_mode=False)
+
+    assert write_back_segment_audio_guarded(entry["fingerprints"], "/tmp/alice.wav", cid)["applied"] == [seg_id]
+
+
+def test_character_voice_change_mid_render_is_stale(db_path, tmp_path, monkeypatch):
+    """#523: the guard now sees the voice the line actually renders with, so
+    recasting its character while the render is in flight discards it."""
+    from app.api.routers.generation_shared import _build_script_for_chapter
+
+    pid, cid, seg_id, char_id = _seed_character_line(tmp_path, monkeypatch)
+    script = _build_script_for_chapter(cid, pid, default_profile="Narrator", safe_mode=False)
+    with get_connection() as conn:
+        conn.execute("UPDATE characters SET speaker_profile_name = 'BobVoice' WHERE id = ?", (char_id,))
+        conn.commit()
+
+    assert write_back_segment_audio_guarded(script[0]["fingerprints"], "/tmp/alice.wav", cid)["stale"] == [seg_id]
