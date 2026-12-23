@@ -34,7 +34,7 @@ from app.orchestration.progress.service import create_progress_service, get_prog
 from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
 
 from .policies import choose_next_task
-from .recovery import derive_output_path, load_recoverable_task_contexts, write_queue_failure
+from .recovery import derive_output_path, load_recoverable_task_contexts, write_queue_terminal
 from .resources import forget_waiter, reserve_task_resources, release_task_resources, set_admission_order
 
 from .orchestrator_helpers import OrchestratorHelpersMixin, _claim_to_dict
@@ -758,16 +758,11 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
 
             if decision == "reuse":
                 # All batches are still valid — complete without re-rendering.
-                self.progress_service.publish(
-                    job_id=task_id,
+                self._settle_recovered_terminal(
+                    context,
                     status="completed",
-                    progress=1.0,
-                    parent_job_id=context.project_id,
-                    chapter_id=context.chapter_id,
                     message="All artifacts already valid — recovery complete without re-synthesis.",
                     reason_code="recovery_reused",
-                    force=True,
-                    has_segment_support=has_segment_support,
                 )
                 logger.info("Recovery: task %s — all artifacts valid, skipped.", task_id)
                 recovered_ids.append(task_id)
@@ -836,14 +831,11 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
                                 _task_id,
                             )
                             try:
-                                self.progress_service.publish(
-                                    job_id=_task_id,
+                                self._settle_recovered_terminal(
+                                    _context,
                                     status="failed",
-                                    parent_job_id=_context.project_id,
-                                    chapter_id=_context.chapter_id,
                                     message=failure_message(exc, where=f"Recovery: task {_task_id} submission failed", generic="Recovery failed."),
                                     reason_code="recovery_submission_failed",
-                                    force=True,
                                 )
                             except Exception:
                                 logger.exception(
@@ -859,12 +851,49 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
                     logger.info("Recovery: task %s — submission triggered in background.", task_id)
                 else:
                     logger.warning("Recovery: task %s — could not reconstruct task object; skipping submission.", task_id)
+                    # It was just published as re-queued; end it, or the job
+                    # and its row stay waiting for work that never runs (#556).
+                    self._settle_recovered_terminal(
+                        context,
+                        status="failed",
+                        message="This job could not be resumed after the restart.",
+                        reason_code="recovery_submission_failed",
+                    )
             except Exception:
                 logger.exception("Recovery: task %s — failed to trigger re-submission.", task_id)
 
             recovered_ids.append(task_id)
 
         return recovered_ids
+
+    def _settle_recovered_terminal(
+        self, context: TaskContext, *, status: str, message: str, reason_code: str,
+    ) -> None:
+        """End a recovered job: its queue row, its job row and its frame agree.
+
+        The one path every recovery terminal takes (#556). Startup
+        reconciliation has already cancelled the queue row and the job object
+        did not survive the restart; publishing to the ProgressService alone
+        latched a terminal (#336) that the rows never showed, and the latch
+        then refused any later frame that could have corrected them. The
+        queue row is written first, then ``_publish`` writes the job row and
+        the frame together.
+        """
+        row_status = "done" if status == "completed" else status
+        try:
+            # The chapter row is left to the chapter reconcile, which reads
+            # the audio on disk; this only settles the queue row.
+            write_queue_terminal(context.task_id, row_status, message if row_status != "done" else None)
+        except Exception:
+            logger.exception("Recovery: task %s — could not write its queue row.", context.task_id)
+        self._publish(
+            context=context,
+            status=status,
+            progress=1.0 if status == "completed" else None,
+            message=message,
+            reason_code=reason_code,
+            force=True,
+        )
 
     def _fail_interrupted_assembly(self, context: TaskContext) -> None:
         """End an assembly the restart killed; it is never resumed as a render."""
@@ -878,18 +907,11 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
                 cleanup_interrupted_assembly(context.project_id)
             except Exception:
                 logger.exception("Recovery: task %s — cleanup of interrupted assembly failed.", context.task_id)
-        # Startup reconciliation may already have cancelled this row, and the
-        # job object does not survive a restart, so write the terminal state
-        # to the queue row directly as well as publishing it.
-        write_queue_failure(context.task_id, INTERRUPTED_MESSAGE)
-        self.progress_service.publish(
-            job_id=context.task_id,
+        self._settle_recovered_terminal(
+            context,
             status="failed",
-            parent_job_id=context.project_id,
-            chapter_id=context.chapter_id,
             message=INTERRUPTED_MESSAGE,
             reason_code="assembly_interrupted",
-            force=True,
         )
         logger.info("Recovery: task %s — interrupted assembly failed and cleaned up.", context.task_id)
 

@@ -132,8 +132,8 @@ def derive_output_path(context: TaskContext) -> str:
     return str(Path(get_chapter_dir(project_id, context.chapter_id)) / name)
 
 
-def write_queue_failure(job_id: str, message: str) -> None:
-    """Record a terminal failure on a queue row that has no live job object."""
+def write_queue_terminal(job_id: str, status: str, message: str | None = None) -> None:
+    """Record a terminal status on a queue row that has no live job object."""
     from app.db.queue import update_queue_item  # noqa: PLC0415
 
-    update_queue_item(job_id, "failed", error=message, chapter_scoped=False)
+    update_queue_item(job_id, status, error=message, chapter_scoped=False)
