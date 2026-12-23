@@ -1,35 +1,26 @@
-# Local Wiki Preview
+# Wiki source
 
-This folder contains the source files for the GitHub Wiki. You can preview them locally before uploading.
+This folder holds the source pages for the project's GitHub Wiki. Preview them here before publishing.
 
-## 🚀 How to Preview
+## Preview
 
-### Option A: VS Code (Recommended)
+**VS Code:** open this folder, open any page (such as `Home.md`), and press `Cmd+Shift+V` (Mac) or `Ctrl+Shift+V` (Windows). Wiki links like `[[Concepts]]` only resolve on GitHub.
 
-1. Open the `/wiki` folder in VS Code.
-2. Open any file (e.g., `Home.md`).
-3. Press `Cmd + Shift + V` (Mac) or `Ctrl + Shift + V` (Windows) to toggle the built-in preview.
-4. Links like `[[Concepts]]` are GitHub-specific and may not resolve automatically in standard Markdown viewers unless converted.
-
-### Option B: Simple Python Server
-
-If you want to view them as a mini-website:
+**A quick local server:**
 
 ```bash
 cd wiki
 python3 -m http.server 8888
 ```
 
-Then visit `http://localhost:8888` in your browser. Note that this will serve raw text; for rendered views, a dedicated Markdown viewer is required.
+Then open `http://localhost:8888`. This shows raw Markdown; use a Markdown viewer for rendered pages.
 
-## 📤 Publishing to GitHub Wiki
+## Publish to the GitHub Wiki
 
-1. Go to your repository on GitHub.
-2. Click the **Wiki** tab.
-3. If the Wiki is not yet created, create a dummy page.
-4. Clone the wiki repository (it usually ends in `.wiki.git`).
-5. Copy all files from this `/wiki` folder into the cloned wiki repo.
-6. Commit and push.
+1. Open the repository on GitHub and click **Wiki**. If it's empty, create any page first.
+2. Clone the wiki repository (its URL ends in `.wiki.git`).
+3. Copy every file from this folder into the clone.
+4. Commit and push.
 
 ---
 

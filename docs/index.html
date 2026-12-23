@@ -6,7 +6,7 @@
     <title>Audiobook Studio 2.0 | Local-First AI Audiobook Production</title>
     <meta
       name="description"
-      content="Audiobook Studio 2.0 — a local-first app that turns manuscripts into finished audiobooks with AI voice cloning. A managed plugin TTS Server, installable engines, a shareable voice library, and AI voice casting. Coming soon."
+      content="Audiobook Studio 2.0 turns manuscripts into finished audiobooks with AI voice cloning, on your own computer. Installable engines, a shareable voice library, and per-character casting. Coming soon."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -23,7 +23,7 @@
         <span>Audiobook&nbsp;Studio</span>
       </a>
       <div class="nav-links">
-        <a href="#whats-new">What's New</a>
+        <a href="#whats-new">What's in 2.0</a>
         <a href="coming-soon-developers.html">For Developers</a>
         <a href="coming-soon-hobbyists.html">For Everyone</a>
         <a href="handbook/index.html">Handbook</a>
@@ -43,24 +43,25 @@
           Audiobook Studio runs on your machine. You assign voices to characters,
           repair individual lines, and assemble a finished audiobook without sending
           your manuscript or cloned voices to a paid cloud service.
-          A full 600,000-character book costs $99+ per production cycle on hosted tools like ElevenLabs.
-          Here, corrections cost nothing extra.
+          A full 600,000-character book costs $99 or more per production cycle on hosted tools like ElevenLabs.
+          Here, the fifth take of a line costs the same as the first: nothing.
         </p>
         <div class="btn-row">
-          <a class="btn btn-primary" href="demo/">▶ Try the interactive demo — no install</a>
+          <a class="btn btn-primary" href="demo/">▶ Try the interactive demo (no install)</a>
           <a class="btn btn-ghost" href="https://beta.pinokio.co/apps/github-com-senigami-audiobook-studio-pinokio">Install with Pinokio</a>
-          <a class="btn btn-ghost" href="#whats-new">What's new in 2.0</a>
+          <a class="btn btn-ghost" href="#whats-new">What's in 2.0</a>
         </div>
       </header>
 
       <!-- WHAT'S NEW -->
       <section class="section" id="whats-new">
         <div class="section-header">
-          <span class="badge">The 2.0 rearchitecture</span>
-          <h2>What's new in 2.0</h2>
+          <span class="badge">Studio 2.0</span>
+          <h2>What's in 2.0</h2>
           <p>
-            Studio 2.0 moves synthesis into a managed, crash-isolated TTS Server and
-            opens up engines and voices as installable, shareable bundles.
+            Voice engines run in their own managed server, engines and voices install
+            and share like bundles, and every chapter gets a workspace built for
+            fixing one line without disturbing the rest.
           </p>
         </div>
 
@@ -83,30 +84,28 @@
           </div>
           <div class="card">
             <div class="ico">⬇️</div>
-            <h3>Install engines like Stable Diffusion</h3>
+            <h3>Engines you install</h3>
             <p>
-              Browse a tag, clone a repo, and the engine is installed. <strong>XTTS</strong> is the local
-              default; cloud engines are opt-in.
+              <strong>XTTS</strong> runs locally and comes with Studio. Install Voxtral or
+              ElevenLabs from the Engines page with one click, or add a community engine
+              from a GitHub link.
             </p>
-            <span class="tag">Planned for 2.0</span>
           </div>
           <div class="card">
             <div class="ico">🎙️</div>
             <h3>A real voice library</h3>
             <p>
-              Voices carry an icon, a playable sample, a description, and rich tags.
-              Browse, download, and share them as portable bundles.
+              Voices carry an icon, a playable sample, a description, and tags.
+              Export them as portable bundles, or find and publish voices on Hugging Face.
             </p>
-            <span class="tag">Planned for 2.0</span>
           </div>
           <div class="card">
             <div class="ico">🤖</div>
-            <h3>AI voice casting</h3>
+            <h3>Voice suggestions</h3>
             <p>
-              Describe a character and get matched to a voice from your library, with
-              a reason for every pick. You keep final say.
+              Ask for suggestions on a character and Studio ranks the voices in your
+              library, with a reason for every pick. You keep the final say.
             </p>
-            <span class="tag">Planned for 2.0</span>
           </div>
           <div class="card">
             <div class="ico">🔒</div>
@@ -128,16 +127,16 @@
             <div class="ico">📦</div>
             <h3>Plugin SDK</h3>
             <p>
-              Five methods and a manifest file let anyone wrap a new engine
-              and share it. Built-in engines use the same contract.
+              Five methods and a manifest file wrap a new engine so anyone can
+              share it. The built-in engine uses the same contract.
             </p>
           </div>
           <div class="card">
             <div class="ico">♻️</div>
             <h3>Queue and recovery</h3>
             <p>
-              Progress is reliable, unchanged audio gets reused, and work recovers
-              cleanly after a restart.
+              Renders pick up after a restart and skip the lines already done.
+              Re-rendering keeps the old audio until the new audio is ready.
             </p>
           </div>
         </div>
@@ -201,10 +200,10 @@
       <section class="section">
         <div class="callout soon">
           <span class="badge badge-soon">Coming soon</span>
-          <h2>2.0 is in development — 1.x is available today</h2>
+          <h2>Studio 2.0 is coming soon</h2>
           <p>
-            The interactive demo runs in your browser right now with no install.
-            Or install the current version with Pinokio and start making audio.
+            Take the tour in your browser now, with nothing to install.
+            Or install the current release with Pinokio and start making audio.
           </p>
           <div class="btn-row" style="justify-content: center;">
             <a class="btn btn-primary" href="demo/">▶ Try the interactive demo</a>
@@ -216,11 +215,12 @@
     </div>
 
     <footer class="site-footer">
-      &copy; 2026 Audiobook Studio · Local-first, professional audiobook production.<br />
+      &copy; 2026 Audiobook Studio · Local-first audiobook production, published by
+      <a href="https://brightodditypress.com/">Bright Oddity Press</a>.<br />
       <a href="https://github.com/senigami/audiobook-studio">GitHub</a> ·
       <a href="coming-soon-developers.html">Developers</a> ·
       <a href="coming-soon-hobbyists.html">Everyone</a> ·
-      <a href="v1.html">1.x demo</a>
+      <a href="v1.html">Showcase</a>
     </footer>
   </body>
 </html>

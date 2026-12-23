@@ -1,69 +1,71 @@
 # Concepts
 
-Understanding how Audiobook Studio organizes data is key to a smooth workflow.
+The handful of ideas that make the rest of Studio make sense.
 
-## Hierarchy
+## How content nests
 
-- **Library**: The collection of all your projects, shown at **CREATE > Library** in the left rail.
-- **Project / Book**: Represents a single audiobook or collection. Contains metadata (Author, Series, Cover).
-- **Chapter**: A logical division of a project. Contains the text and its generated audio.
-- **Segment**: A single sentence or paragraph within a chapter. This is the smallest text unit stored in the database.
-- **Chunk Group**: The displayed Performance/Production unit. One chunk can contain several adjacent stored segments when they belong together.
-- **Character**: A persona assigned to segments. Chapters are narrated by a "Narrator" by default, but you can assign specific "Characters" to dialogue.
+- **Library**: every book you have.
+- **Book** (also called a project): one audiobook, with its title, author, series and cover.
+- **Chapter**: a piece of the book's text and the audio made from it.
+- **Segment**: one sentence or short passage in a chapter. It is the smallest piece of text Studio stores and renders.
+- **Character**: who speaks a line. Every line belongs to the **Narrator** unless you cast it to a character.
 
-## Book Pipeline
+## The book tabs
 
-Projects open into a routed set of book tabs at `/book/:id/<tab>`:
+A book opens at `/book/<id>/<tab>`:
 
-| Tab | Purpose |
-|-----|---------|
-| **Book** | The project's front door: edit its identity (title, author, series, description, cover) and pick up playback via Continue Listening |
-| **Contents** | The chapter board: add, import, reorder, and open chapters |
-| **Cast** | Assign narrator (pinned) and character voices |
-| **Lexicon** | Per-book pronunciation overrides |
-| **Publish** | Assemblies and final export |
-| **Backups** | Dated ZIP snapshots of the project |
+| Tab | What it's for |
+|-----|---------------|
+| **Book** | Title, author, series, description, cover, and Continue listening |
+| **Contents** | Add, import, reorder and open chapters |
+| **Cast** | The narrator and every character, with their voices |
+| **Lexicon** | How this book's tricky words should be pronounced |
+| **Publish** | Assemble and download the finished audiobook |
+| **Backups** | Saved ZIP snapshots of the book |
 
-Opening a chapter from Contents enters the **Chapter Workspace** at `/book/:id/chapter/:chapterId`. The old separate **Studio** and **Review** stages have been merged into this one workspace, switched between via the Director's Console's four tools (Cast, Booth, Revise, Write) instead of a top-level tab.
+Opening a chapter takes you to the **chapter workspace** at `/book/<id>/chapter/<chapterId>`. It has four modes:
 
-## Left Rail Navigation
+- **Write**: edit the chapter's text.
+- **Cast**: choose a voice and paint it onto words, sentences or paragraphs.
+- **Revise**: fix one line (edit it, split it, re-render it) without touching the rest.
+- **Listen**: play the chapter and follow along in the text.
 
-The persistent left rail groups destinations into four sections:
+**Stage view** shows the chapter as a play script, with speaker names in capitals and stage directions in parentheses.
 
-| Group | Destinations |
-|-------|-------------|
-| **CREATE** | Library, Voices |
-| **MONITOR** | Activity |
-| **PLATFORM** | Engines, Integrations |
-| **MANAGE** | Settings |
+## Voices
 
-The rail collapses to icon-only mode. Inside a book, it shows a contextual block with stage links and the chapter list.
+- **Voice**: an identity you cast, such as "Dracula".
+- **Variant**: one performance of that voice, such as "Calm" or "Shouting". Every voice has at least one.
+- **Sample**: reference audio a cloned variant is built from.
+- **Engine**: what turns text into speech for that variant. XTTS comes with Studio; Voxtral and ElevenLabs install from the Engines page.
 
-## AI Voice Lab
+**Voices** (`/voices`) shows every voice as a card. Click one to open its **Voice Lab** (`/voices/<id>`).
 
-- **Voice**: A higher-level identity (e.g., "Dracula"). This is what you assign to Characters in your projects.
-- **Variant**: A specific stylistic or emotional performance of a Voice (e.g., "Main - Calm", "Main - Shouting").
-- **Sample**: High-quality `.wav` reference audio used to clone a Voice.
-- **Engine**: The synthesis path attached to a profile, `XTTS (Local)` ships with Studio; `Voxtral (Cloud)` and `ElevenLabs (Cloud)` install from the Engines page.
+## Which voice reads a line
 
-The Voices catalog (`/voices`) shows cards for all voices. Clicking a card opens the **Voice Lab** (`/voices/:id`), a full-page editor for that voice.
+Studio looks for a voice in this order and uses the first one it finds:
 
-## Generation Workflow
+1. The voice cast on the line (its character's voice).
+2. The chapter's own narrator voice, if it has one.
+3. The book's narrator voice.
+4. The default voice in **Settings**.
 
-1. **Analysis**: The system scans your text for long sentences (over 500 characters) and automatically splits them to ensure high-quality TTS.
-2. **Casting**: Narrator and character voices are assigned in the Casting stage.
-3. **Queuing**: When you click "Generate" in the Studio stage, displayed chunk groups are added to a background queue.
-4. **Synthesis**: XTTS, Voxtral, or a mixed chunk-aware path processes each queued chunk based on its assigned voice profiles.
-5. **Baking**: After all chunks in a chapter are generated, they are stitched into a master WAV and simultaneously encoded into a high-quality **M4A chapter cache**.
-6. **Assembly**: Finally, the system performs **Lossless Concatenation** of the M4A chapter files into a standard `.m4b` container. Because the encodes are cached, rebuilding the audiobook is nearly instantaneous.
+## From text to audiobook
 
-## Mixed Generation
+1. **Split**: the chapter is split into segments. Sentences over the engine's limit (500 characters for XTTS) are split at natural breaks.
+2. **Cast**: lines get their voices.
+3. **Queue**: rendering a chapter adds it to the background queue.
+4. **Render**: each segment goes to its voice's engine. Segments already rendered and unchanged are kept.
+5. **Bake**: the segments are joined into one chapter WAV.
+6. **Assemble**: the chapters are encoded and joined into one `.m4b` with chapter markers.
 
-A chapter can use more than one voice engine, for example XTTS for one character and Voxtral for another. When you generate it, Studio renders the chunk groups of that chapter with whichever engine each assigned voice uses. In the queue this shows up as a **Mixed Generation** job. See [[Queue and Jobs]] for how jobs appear and progress.
+## Mixed generation
 
-## Player Bar
+A chapter can use more than one engine, for example XTTS for the narrator and ElevenLabs for one character. Studio sends each segment to its own voice's engine and joins the results. The queue shows this as a **Mixed Generation** job. See [[Queue and Jobs]].
 
-A full-width bottom dock provides global audio playback. It is hidden when no audio is loaded and appears when you play chapter or segment audio from any stage. The scope chip lets you cycle between chapter and section playback scope.
+## Player bar
+
+A bar along the bottom plays chapter or segment audio from anywhere in the app. It stays hidden until something is playing.
 
 ---
 

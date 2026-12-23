@@ -1,102 +1,60 @@
 # Audiobook Studio Wiki
 
-Welcome to the Audiobook Studio documentation.
+Audiobook Studio turns a manuscript into a finished audiobook on your own computer. You give each character a voice, fix the lines that come out wrong, and export a chaptered `.m4b`. The narrator never asks for a break, and a second take costs nothing.
 
-This wiki is meant to help both new users and contributors understand how the app works, how to get started, and what has changed across release lines.
+This wiki covers setup, the everyday workflow and the parts under the hood.
 
-## Recommended Starting Point
+## Start here
 
-Choose the setup path that matches your comfort level:
+- **Easiest install:** [Audiobook Studio on Pinokio](https://beta.pinokio.co/apps/github-com-senigami-audiobook-studio-pinokio). Pinokio sets everything up and can add a demo library so you have something to play with right away.
+- **Look before you install:** the [interactive demo](https://senigami.github.io/audiobook-studio/demo/) is a tour of the real screens, running in your browser. See [[Live-Demos]].
+- **Hear it first:** the [showcase page](https://senigami.github.io/audiobook-studio/) has audio samples.
+- **Want the source:** the [GitHub project](https://github.com/senigami/audiobook-studio) has the launcher scripts and everything else.
 
-### Easiest install for most people
+New to GitHub or the terminal? Start with Pinokio.
 
-**[Use Audiobook Studio on Pinokio](https://beta.pinokio.co/apps/github-com-senigami-audiobook-studio-pinokio)**  
-Pinokio handles setup and launch for you, and can optionally install demo content for a faster first look.
+![The demo project in the Library](images/demoproject.png)
 
-### Want to preview before installing?
+## What you get
 
-**[Try the Interactive Demo](https://senigami.github.io/audiobook-studio/demo/)**  
-A guided tour of the real Audiobook Studio screens, running live in your browser. No backend, no install required. See [[Live-Demos]] for the deep link and technical notes.
+- **A book workspace** with six tabs: Book, Contents, Cast, Lexicon, Publish and Backups.
+- **A chapter workspace** with four modes: Write, Cast, Revise and Listen, plus a Stage view that reads the chapter like a play script.
+- **Voices** you clone from samples, record in the app, or pick from a cloud engine's ready-made list.
+- **Engines as plugins.** XTTS runs locally and comes with Studio. Voxtral and ElevenLabs are optional cloud engines you install from the Engines page.
+- **A queue that survives restarts.** Renders pick up where they stopped and skip lines that are already done.
+- **Undo instead of "are you sure?"** for most deletes.
 
-**[Open the Showcase Page](https://senigami.github.io/audiobook-studio/)**  
-Hear audio samples, review features, and see how the workflow works before installing anything.
+## Pages
 
-### Want the full repo and scripts?
+- [[Getting Started]]: install and your first chapter
+- [[Concepts]]: how books, chapters, voices and engines fit together
+- [[Library and Projects]]: the book tabs and the chapter workspace
+- [[Voices and Voice Profiles]]: Voices, Voice Lab, variants and bundles
+- [[Queue and Jobs]]: what the queue shows and how rendering works
+- [[Settings]]: the Settings, Engines and Integrations pages
+- [[Theming and Responsive]]: light, dark and small screens
+- [[Recording Guide]]: getting clean voice samples
+- [[File Formats and Audio Guidance]]: what goes in and what comes out
+- [[Comparison and Cost]]: local versus hosted, with the numbers
+- [[Troubleshooting and FAQ]]: when something acts possessed
+- [[Changelog]]: what changed, by date
 
-**[Use the Main GitHub Project](https://github.com/senigami/audiobook-studio)**  
-Best for developers and advanced users who want direct control over setup and files.
+## Five-minute quick start
 
-If you are new to GitHub or terminal setup, start with **Pinokio**.
-
-![Visual Flow](images/demoproject.png)
-
-## Release Information
-
-The current Studio 2.0 release line is the best place to begin. It carries forward the stable local XTTS workflow, adds the plugin-based engine system, and ships the Studio 2.0 UI redesign:
-
-- left-rail grouped navigation (CREATE / MONITOR / PLATFORM / MANAGE)
-- five-stage book pipeline (Manuscript, Casting, Studio, Review, Publish)
-- global bottom player bar
-- Activity page for queue monitoring
-- Voice Lab page (`/voices/:id`) for per-voice editing
-- Engines and Integrations as dedicated pages
-- plugin-based engine management
-- engine-per-voice assignment
-- voice portability and bundles
-- audiobook download flow
-
-## Quick Links
-
-- **[Pinokio Install](https://beta.pinokio.co/apps/github-com-senigami-audiobook-studio-pinokio)** - Easiest install path
-- **[Interactive Demo](https://senigami.github.io/audiobook-studio/demo/)** - Live UI components running against a scripted session (no install)
-- **[Live Demo / Showcase](https://senigami.github.io/audiobook-studio/)** - Hear audio samples and review features
-- **[Live Demos](https://github.com/senigami/audiobook-studio/wiki/Live-Demos)** - The demo link and technical notes
-- **[Getting Started](https://github.com/senigami/audiobook-studio/wiki/Getting-Started)** - Recommended setup and first run
-- **[Concepts](https://github.com/senigami/audiobook-studio/wiki/Concepts)** - Core architecture and terminology
-- **[Library and Projects](https://github.com/senigami/audiobook-studio/wiki/Library-and-Projects)** - Managing books and the book pipeline
-- **[Voices and Voice Profiles](https://github.com/senigami/audiobook-studio/wiki/Voices-and-Voice-Profiles)** - AI Voice Lab guide
-- **[Queue and Jobs](https://github.com/senigami/audiobook-studio/wiki/Queue-and-Jobs)** - Monitoring generation and repair work
-- **[Theming and Responsive Layout](https://github.com/senigami/audiobook-studio/wiki/Theming-and-Responsive)** - Light, dark, and narrow-screen behavior
-- **[Comparison and Cost](https://github.com/senigami/audiobook-studio/wiki/Comparison-and-Cost)** - Hosted vs local tradeoffs
-- **[Recording Guide](https://github.com/senigami/audiobook-studio/wiki/Recording-Guide)** - Best practices for clean voice samples
-- **[Troubleshooting and FAQ](https://github.com/senigami/audiobook-studio/wiki/Troubleshooting-and-FAQ)** - Help when something acts possessed
-
-## 5-Minute Quick Start
-
-1. Run `./run.sh` on macOS/Linux or `run.ps1` on Windows.
+1. Run `./run.sh` (macOS or Linux) or `run.ps1` (Windows).
 2. Open `http://127.0.0.1:8123`.
-3. Create a project from the Library (CREATE > Library in the left rail).
-4. Open the book and add a chapter in the Manuscript stage.
-5. Build or import a voice profile (CREATE > Voices).
-6. Assign narration and character voices in the Casting stage.
-7. Generate chapter audio in the Studio stage.
-8. Listen and annotate in the Review stage.
-9. Assemble the audiobook in the Publish stage.
+3. In **Library**, create a book.
+4. On the book's **Contents** tab, add a chapter (start blank, upload a file, or paste text).
+5. Under **Voices**, build a voice or use one from the demo library.
+6. On the **Cast** tab, pick the narrator's voice and give characters their own.
+7. Open the chapter, cast any dialogue lines, and render.
+8. Use **Listen** to hear it back and **Revise** to fix a line.
+9. On **Publish**, assemble the audiobook.
 
-## Suggested First Demo
-
-If you want a simple onboarding project, create a short 2-3 chapter sample and assign:
-
-- one narrator voice
-- one younger dialogue voice
-- one older or contrasting dialogue voice
-
-That gives you the clearest first impression of:
-
-- chapter editing in the Manuscript stage
-- casting voices in the Casting stage
-- segment repair in the Studio stage
-- follow-along playback in the Review stage
-- final audiobook export from the Publish stage
-
-## Local Preview
-
-To preview these docs locally before pushing to GitHub:
-
-1. Open this folder in VS Code.
-2. Open `Home.md`.
-3. Press `Cmd+Shift+V` on Mac or `Ctrl+Shift+V` on Windows to open Markdown Preview.
+A good first project is a short two or three chapter story with a narrator and two characters who sound nothing alike. That shows off casting, line repair and the final export in about an evening.
 
 ---
 
 [[Concepts]] | [[Getting Started]] | [[Voices and Voice Profiles]]
+
+Audiobook Studio is published by [Bright Oddity Press](https://brightodditypress.com/).

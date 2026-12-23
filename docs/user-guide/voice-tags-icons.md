@@ -1,8 +1,8 @@
 # Voice Tags and Icons
 
-Every voice in the AI Voice Lab can carry structured metadata: controlled-vocabulary
-attributes, free-form tags, and a square icon image. This metadata powers catalog search,
-facet filtering, and the AI casting assistant that suggests voices for characters.
+A library of forty voices called "Voice 1" through "Voice 40" is a library nobody can cast from.
+Every voice can carry attributes from a fixed list, free tags, and a square picture. They power
+search, filtering, and the **Suggest voices** ranking on the Cast tab.
 
 ---
 
@@ -26,12 +26,11 @@ below lists each field, its cardinality, and the accepted values.
 | `quality[]` | many, optional | `studio-quality` `clean` `denoised` `hi-fi` `phone-quality` `vintage` `multilingual` `expressive` `fast-inference` |
 
 `language[]` is a catalog-search facet (e.g. "voices that can deliver Spanish") and is separate
-from the top-level `languages[]` array on `voice.json`, which drives the AI casting hard-filter.
+from the top-level `languages[]` array on `voice.json` (BCP-47 language codes).
 
 `class`, `gender`, and `age` are required for a voice to be considered fully tagged and
-to participate in AI casting with full confidence. A voice that is missing any of these
-three shows a **"Not tagged"** badge on its NarratorCard and is excluded from attribute
-filtering until it is tagged.
+to rank well in voice suggestions. A voice that is missing any of these three shows a
+**"Not tagged"** chip on its card and is left out of attribute filtering until it is tagged.
 
 In addition to controlled attributes, `tags[]` holds any number of free-form strings such
 as `cowboy`, `wizard`, or `grandmother`. Free tags follow the pattern `^[a-z0-9][a-z0-9-]*$`
@@ -39,7 +38,7 @@ as `cowboy`, `wizard`, or `grandmother`. Free tags follow the pattern `^[a-z0-9]
 `class`) is not a recognized enum value, the loader demotes it to a free tag rather than
 dropping it, so no data is lost on import.
 
-The `use_case` field maps to HF bundle tags with the prefix `as-use-`, for example
+The `use_case` field maps to Hugging Face tags with the prefix `as-use-`, for example
 `audiobook` becomes `as-use-audiobook` in the exported README YAML front-matter.
 
 ---
@@ -50,12 +49,12 @@ Each voice can have a square cover image stored as `icon.png` in the voice folde
 server enforces these rules on upload:
 
 - **Format:** PNG (the server normalizes other common formats to PNG on save).
-- **Aspect ratio:** exactly 1:1. Uploads that are not square return HTTP 422. The Voice Lab
-  upload UI shows a crop step before sending.
-- **Recommended size:** 512x512 px minimum; the Voice Lab displays at 64x64 and 128x128.
+- **Aspect ratio:** exactly 1:1. Uploads that are not square return HTTP 422. The upload
+  shows a crop step before sending.
+- **Recommended size:** 512x512 px or larger.
 
 The `image` field in `voice.json` holds the relative path, typically `"icon.png"`. If the
-field is absent or the file is missing, the Voice Lab shows a placeholder avatar.
+field is absent or the file is missing, Studio shows a placeholder avatar.
 
 ---
 
@@ -63,14 +62,14 @@ field is absent or the file is missing, the Voice Lab shows a placeholder avatar
 
 ### Spotting an untagged voice
 
-When a voice is missing `class`, `gender`, or `age`, its NarratorCard shows a small
+When a voice is missing `class`, `gender`, or `age`, its card on the Voices page shows a small
 **"Not tagged"** chip below the voice name. Clicking the chip opens the Edit Metadata
 modal directly.
 
 ### Opening the editor
 
-1. Expand the voice card in the AI Voice Lab.
-2. Open the kebab menu (three-dot icon, top-right of the card header).
+1. Find the voice on the **Voices** page, or open it in the Voice Lab.
+2. Open its menu (the three-dot button).
 3. Select **Edit Metadata**.
 
 The Edit Metadata modal has three sections: **Description**, **Attributes**, and
@@ -94,13 +93,12 @@ confirm a tag. Tags that contain uppercase letters or spaces are normalized auto
 ### Uploading an icon
 
 1. Click the avatar placeholder or the **Upload icon** button in the modal.
-2. If the image is not square, a crop dialog appears. Drag to frame the crop area and click
-   **Accept**.
+2. If the image is not square, a crop step appears. Frame the picture and confirm.
 3. Click **Save** to write `icon.png` to the voice folder and update `voice.json`.
 
 ### Saving
 
-Click **Save**. The modal closes and the Voice Lab card updates immediately. The "Not
+Click **Save**. The modal closes and the voice's card updates straight away. The "Not
 tagged" chip disappears once all three required attributes (`class`, `gender`, `age`) are
 set.
 
@@ -108,7 +106,7 @@ set.
 
 ## Search and filtering
 
-The Voice Lab search bar filters by `name`, `description`, and `tags[]` simultaneously.
+The Voices page search filters by `name`, `description`, and `tags[]` simultaneously.
 Attribute filter pills above the voice list let you narrow by `class`, `gender`, `age`,
 and `use_case`. Multiple values within one field are treated as OR; values across different
 fields are treated as AND. Voices that have no attributes set still appear in unfiltered
@@ -116,12 +114,11 @@ views but are excluded when any attribute filter is active.
 
 ---
 
-## AI casting
+## Voice suggestions
 
-When you open the character assignment panel in the chapter editor and click **Suggest
-voices**, Studio calls the casting endpoint with the character's inferred attributes and
-returns a ranked list of voices with one-line reasons. Voices that are fully tagged rank
-higher because the scoring engine can match `class`, `gender`, `age`, `accent`, and `tone`
-directly. Untagged voices fall back to description-text similarity and have a lower
-confidence ceiling. No voice is ever assigned automatically; you click a card to confirm
+On the book's **Cast** tab, open a character's menu and choose **Suggest voices**. Studio
+scores your library against the character and lists the best matches with a short reason
+for each. `class`, `gender` and `age` matches count most; `tone`, `timbre` and `accent`
+words that appear in the character's description add a little. A voice with none of that
+but a description gets a small fallback score. No voice is ever assigned automatically; you click a card to confirm
 the choice.

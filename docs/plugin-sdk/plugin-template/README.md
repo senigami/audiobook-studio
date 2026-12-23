@@ -9,7 +9,7 @@ To use this template for your own plugin:
 3. Adjust `settings_schema.json` to reflect your engine's configuration (must be a JSON object at the root).
 4. Replace the mock synthesis logic in `plugin/server/engine.py` with your actual API calls.
 5. List your dependencies in `requirements.txt`.
-6. **To install**: Compress the folder into a `.zip` file and use the **Import Plugin (.zip)** button in Studio Settings. Alternatively, copy it manually to `tts_engines/tts_<your_engine>/` and click **Refresh Plugins**.
+6. **To install**: Compress the folder into a `.zip` file and use the **Import Plugin (.zip)** button on Studio's Engines page. Alternatively, copy it manually to `tts_engines/tts_<your_engine>/` and click **Refresh Plugins**.
 7. Keep the template as a concrete example of the declared-hook model, not as a collection of no-op stubs.
 
 ## Features Demonstrated
@@ -22,7 +22,7 @@ To use this template for your own plugin:
 - **Environment Checks**: Early validation of API keys or model files.
 - **Flexible Internals**: `plugin/server`, `plugin/studio`, and `plugin/core` are recommended folders, not mandatory API.
 
-`plugin/studio/handler.py` is *not* wired into this template's `manifest.json` — it's an
+`plugin/studio/handler.py` is *not* wired into this template's `manifest.json`; it's an
 illustration of the SDK-facade shape for custom job handlers (segment-level control beyond
 plain `synthesize()`/`preview()`), not something every plugin needs. Read its module docstring
 before copying it into a real plugin; the exact call signature Studio's dispatcher uses today
