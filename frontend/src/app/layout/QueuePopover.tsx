@@ -6,6 +6,11 @@ import type { Job, ProcessingQueueItem } from '@/types';
 import { isMainQueueSegmentItem } from '@/utils/jobSelection';
 import { HAS_LIVE_ETA_STATUSES, isPendingJobStatus } from '@/utils/jobStatus';
 import { LAYERS } from '@/app/layout/layering';
+import {
+  getProgressMemoryKey,
+  getRememberedProgress,
+  rememberProgress,
+} from '@/components/progress/PredictiveProgressBar/progressMemory';
 
 export interface QueuePopoverProps {
   open: boolean;
@@ -50,7 +55,8 @@ function titleOf(item: DisplayItem): string {
  * now with its progress, how many wait behind it, Pause or Resume, how many
  * finished today, and "Show all" for the full Queue page.
  *
- * Progress is the job's own reported fraction; nothing is estimated here.
+ * Progress is the job's reported fraction, floored at what the Queue page bar
+ * last showed for the same run (the shared progress store), so the two agree.
  */
 export function QueuePopover({ open, onClose, anchorRef, queue, jobs = {}, paused, onRefresh }: QueuePopoverProps) {
   const navigate = useNavigate();
@@ -71,7 +77,19 @@ export function QueuePopover({ open, onClose, anchorRef, queue, jobs = {}, pause
         .filter((item) => !isMainQueueSegmentItem(item))
         .map((item) => {
           const live = jobs[item.id];
-          return live ? ({ ...item, ...live } as DisplayItem) : (item as DisplayItem);
+          if (!live) return item as DisplayItem;
+          // Same reading as the Queue page row (QueueItem): the queue row's start
+          // time first, and the further of the two progress values, so a stale
+          // copy in one store never pulls the bar back.
+          const progresses = [item.progress, live.progress].filter(
+            (value): value is number => typeof value === 'number' && Number.isFinite(value),
+          );
+          return {
+            ...item,
+            ...live,
+            started_at: item.started_at ?? live.started_at,
+            progress: progresses.length ? Math.max(...progresses) : undefined,
+          } as DisplayItem;
         }),
     [queue, jobs],
   );
@@ -85,6 +103,19 @@ export function QueuePopover({ open, onClose, anchorRef, queue, jobs = {}, pause
     (item) => item.status === 'done' && typeof item.completed_at === 'number' && item.completed_at >= dayStart,
   ).length;
   const hasWork = active.length + pending.length > 0;
+
+  // The popover mounts fresh on every open, so it reads the run's last
+  // shown progress from the shared floor store the Queue page bars use, and
+  // records its own reading there, instead of restarting at the raw value.
+  const currentIsLive = !!current && HAS_LIVE_ETA_STATUSES.has(current.status);
+  const reportedFraction = current && typeof current.progress === 'number' && Number.isFinite(current.progress)
+    ? Math.min(1, Math.max(0, current.progress))
+    : null;
+  const progressKey = currentIsLive && current ? getProgressMemoryKey(current.id, current.started_at) : undefined;
+  useEffect(() => {
+    if (!open || !progressKey || reportedFraction === null) return;
+    rememberProgress(progressKey, Math.max(reportedFraction, getRememberedProgress(progressKey)));
+  }, [open, progressKey, reportedFraction]);
 
   useLayoutEffect(() => {
     if (!open) return undefined;
@@ -145,9 +176,9 @@ export function QueuePopover({ open, onClose, anchorRef, queue, jobs = {}, pause
     }
   };
 
-  const progressFraction = current && typeof current.progress === 'number' && Number.isFinite(current.progress)
-    ? Math.min(1, Math.max(0, current.progress))
-    : null;
+  const progressFraction = reportedFraction === null
+    ? null
+    : Math.max(reportedFraction, getRememberedProgress(progressKey));
   const percent = progressFraction === null ? null : Math.round(progressFraction * 100);
   const currentStatus = current ? STATUS_WORDS[current.status] ?? 'Waiting' : '';
   const statusLine = current

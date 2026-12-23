@@ -35,6 +35,10 @@ All notable changes to this project will be documented in this file.
 
 ### Rendering and voices
 
+- **Stock voices render in a whole chapter too:** a line voiced by an ElevenLabs stock voice no longer fails in a chapter render with "Choose an ElevenLabs voice for this voice profile in Voice Lab." when the same line generates fine on its own. A chapter render now uses each voice's own settings, including its speed.
+- **A finished line stops pulsing:** after a render ends, a line that rendered fine no longer keeps pulsing as if it were still being prepared, and it stays still after a reload.
+- **Queue progress holds when you reopen it:** closing and reopening the Queue in the sidebar, or going back to the Queue page, shows the render where it was instead of starting again at 0%.
+- **A removed render leaves every queue view at once:** when you remove a render on the Queue page, it also leaves the sidebar Queue and its count right away. Undo still brings it back within 10 seconds, and the render stops when that window ends.
 - **A finished job stays finished:** once a render is done, failed or cancelled, a late message can no longer flip it to another state (a cancelled render can't turn into a red failure afterwards), and a job you removed from the queue can't reappear. If you cancel a chapter in the moment after it finished, it shows Done instead of staying stuck as running.
 - **Outside API jobs name their engine:** in the Queue history, jobs sent through the outside API show the engine that rendered them (for example "XTTS Synthesis") and still sit under the API filter.
 - **A saved parallel-render number can't overload a short-on-memory computer:** new renders start at the most your computer can take right now, even when the saved number is higher (for example one saved before the limit existed). Settings and the engine card say when that happens. Renders already going are not stopped, and the saved number is kept.

@@ -32,6 +32,7 @@ from typing import Any, Callable
 from app.orchestration.failure_message import FAILURE_CODES, failure_code_from_message, failure_message as safe_failure_message
 from app.orchestration.scheduler.resources import ResourceClaim
 from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
+from app.orchestration.tasks.segment_voice_settings import profile_synthesis_settings
 from app.orchestration.tasks.synthesis import _manifest_resource_claim
 # Single source of truth for the active_segments_map emission gate (C2
 # contract) — flipped on in orchestrator_helpers.py (W-PAR 008).
@@ -248,6 +249,8 @@ class _SyntheticSegmentTask(StudioTask):
         lexicon_entries: list | None = None,
         stop_event: threading.Event | None = None,
         on_segment_tick: Callable[..., None] | None = None,
+        group_profile_id: str | None = None,
+        synthesis_settings: dict[str, Any] | None = None,
     ) -> None:
         self.task_id = task_id
         self.engine_id = engine_id
@@ -257,6 +260,10 @@ class _SyntheticSegmentTask(StudioTask):
         self.chapter_dir = chapter_dir
         self.safe_mode = safe_mode
         self.voice_profile_id = voice_profile_id
+        # The group's own voice profile and its settings (stock voice id,
+        # model, speed). The chapter default above is only a fallback.
+        self.group_profile_id = group_profile_id
+        self.synthesis_settings = dict(synthesis_settings or {})
         self.lexicon_entries = lexicon_entries
         # Event-driven live active_segments_map (2026-07-05, escaped defect
         # fix): threaded from the parent ChapterSynthesisTask's
@@ -384,12 +391,15 @@ class _SyntheticSegmentTask(StudioTask):
 
         entry = self.script_entry
         return {
+            # The profile's own settings first, so the request's core fields
+            # below always win.
+            **self.synthesis_settings,
             "engine_id": self.engine_id,
             "script_text": entry.get("text", ""),
             "output_path": entry.get("save_path", ""),
             "project_id": self.project_id,
             "chapter_id": self.chapter_id,
-            "voice_profile_id": self.voice_profile_id,
+            "voice_profile_id": self.group_profile_id or self.voice_profile_id,
             "reference_audio_path": entry.get("speaker_wav"),
             "language": "en",
             "source": self.source,
@@ -453,6 +463,7 @@ def make_dispatch_segment_bridge_call(orchestrator: Any) -> Callable[[SegmentSyn
         script_entry = build_script_entry_for_group(
             child.group, chapter_dir, default_profile=voice_profile_id, safe_mode=safe_mode,
         )
+        group_profile_id = (child.group or {}).get("profile_name") or voice_profile_id
 
         synthetic = _SyntheticSegmentTask(
             task_id=child.task_id,
@@ -466,6 +477,8 @@ def make_dispatch_segment_bridge_call(orchestrator: Any) -> Callable[[SegmentSyn
             lexicon_entries=lexicon_entries,
             stop_event=child.stop_event,
             on_segment_tick=on_segment_tick,
+            group_profile_id=group_profile_id,
+            synthesis_settings=profile_synthesis_settings(child.engine_id, group_profile_id),
         )
         synthetic.group = child.group
 

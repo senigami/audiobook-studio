@@ -137,6 +137,37 @@ def apply_terminal_eta_cleanup(updates: Dict[str, Any], j: Dict[str, Any]) -> Di
     return result
 
 
+def apply_terminal_segment_map_cleanup(updates: Dict[str, Any], j: Dict[str, Any]) -> Dict[str, Any]:
+    """Keep only ``failed`` entries in a finished job's ``active_segments_map``.
+
+    A finished job renders nothing, so a ``preparing`` or ``rendering`` entry it
+    still carries is stale: the editor would keep pulsing that line as if it
+    were rendering, even after a reload. Failed entries stay; they are outcomes
+    the editor offers recovery for. Applies to the map in this update, or to the
+    stored map when this update is the one that ends the job.
+    """
+    target_status = updates.get("status") or j.get("status")
+    if target_status not in TERMINAL_STATUSES:
+        return updates
+    if "active_segments_map" in updates:
+        source = updates.get("active_segments_map")
+    elif updates.get("status") in TERMINAL_STATUSES:
+        source = j.get("active_segments_map")
+    else:
+        return updates
+    if not isinstance(source, dict):
+        return updates
+    kept = {
+        sid: entry for sid, entry in source.items()
+        if isinstance(entry, dict) and entry.get("phase") == "failed"
+    }
+    if len(kept) == len(source):
+        return updates
+    result = dict(updates)
+    result["active_segments_map"] = kept
+    return result
+
+
 # ---------------------------------------------------------------------------
 # 5. Terminal-reset detection
 # ---------------------------------------------------------------------------

@@ -1,18 +1,19 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.32.0
+spec_version: 1.33.0
 status: active
 updated: 2026-12-23
 created: 2026-06-10
 sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/state_job_guards.py, app/db/queue.py,
          app/orchestration/scheduler/{orchestrator,orchestrator_helpers,policies,resources,recovery,cap_settings,cap_default,cap_limits}.py,
-         app/orchestration/tasks/{synthesis,segment_synthesis}.py,
+         app/orchestration/tasks/{synthesis,segment_synthesis,segment_voice_settings}.py,
          tts_engines/tts_xtts/plugin/studio/standard_handler.py,
          tts_engines/tts_mixed/handler.py,
          app/orchestration/progress/eta.py, app/db/chapters_cleanup.py, app/core/boot.py, app/api/web.py,
          app/db/performance.py, app/db/state_settings.py, app/api/routers/engines.py,
-         frontend/src/components/queue/QueueItem.tsx,
+         frontend/src/components/queue/QueueItem.tsx, frontend/src/store/queueRemovals.ts,
+         frontend/src/hooks/useGlobalQueue.ts, frontend/src/app/layout/AppShell.tsx,
          tests/db/test_state_rules.py, test_state_job_guards.py, test_state_jobs_broadcast.py, test_db_reconcile.py,
          tests/orchestration/test_submit.py, tests/orchestration/test_queue_admission.py,
          tests/orchestration/test_recovery_db_integration.py,
@@ -30,6 +31,7 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
 
 ## Changelog
 
+| 1.33.0  | 2026-12-23 | **Chapter renders send each group's own voice settings; finished jobs keep no in-flight segment entries; a removed row leaves every queue view at once (#561, #562, #564).** (1) #561 (§3.10): `make_dispatch_segment_bridge_call` resolves the group's own voice profile (`group["profile_name"]`, the chapter default only as a fallback) and its synthesis settings through `profile_synthesis_settings` (`segment_voice_settings.py`: `get_speaker_settings` then the manifest-driven `extract_engine_settings`, the same reading the mixed handler's single-segment generate uses). `_SyntheticSegmentTask.to_bridge_request` sends those settings (the stock voice id `voice_asset_id`, `model`, `speed`) and the group's profile as `voice_profile_id`; the request's core fields still win. Before this a batch sent only the chapter default profile and no voice settings, so a stock-voice engine refused the request ("Choose an ElevenLabs voice for this voice profile in Voice Lab.") while the same line generated fine on its own. A side effect to know: a chapter render now also honors the group profile's `speed`, as a single generate already did. (2) #562: `update_job` applies `apply_terminal_segment_map_cleanup` (`state_job_guards.py`): when a job ends, or when a write lands on a job that has ended, its `active_segments_map` keeps only `failed` entries. A single-segment generate used to finish `done` with `{seg: preparing, SEGMENT_PENDING}` stored, which the editor read as a line still preparing. (3) #564 (§10.3): rows the user removed on the Queue page and that are still in the undo window live in a shared set (`queueRemovals.ts`, mirrored by `useGlobalQueue`); `AppShell` drops them from the sidebar Queue count, the popover and the phone menu count, so every view agrees the moment the user removes a row. A failed remove puts the row back everywhere. The cancel itself still goes out when the 10 s undo window ends. The `cancel(...): task not found in active or waiting registry` warning in the owner's log is the second of two cancels in one removal: `cancelChapterGeneration` cancels the task, then `DELETE /api/processing_queue/{id}` calls `cancel` again and finds nothing; it is benign. |
 | 1.32.0  | 2026-12-23 | **§10 presentation surfaces follow the M1 app shell (#534).** The queue drawer is gone. The glance surface is the sidebar Queue popover (current job and its reported progress, Pause or Resume, Finished today, Show all); the depth surface is the Queue page at `/queue`, which the Activity page folded into (`/activity` redirects). `/queue` is a real page now, not a drawer bounce. One name, "Queue", on every surface. Job data and row authority are unchanged. |
 | 1.31.0  | 2026-12-23 | **The first terminal status is final; queue rows carry a `kind` apart from `engine` (#336, #337).** (1) #336: one bounded per-job latch in `ProgressService` (`EmitGateMixin._terminal_latch`, FIFO cap `TERMINAL_LATCH_CAP` = 4096), fed by `publish()` and by the websocket path (`ws._terminal_latched` now delegates to it; the module-level set is gone). After a job's first terminal (`completed` counts as `done`) only a `queued`/`preparing` re-entry or a repeat of the same terminal passes; `failed` or `done` after `cancelled`, `cancelled` after `done`, and every running/progress frame are dropped. `delete_jobs` no longer clears it; `clear_all_jobs` (full reset) still does. `_publish` checks it before the service and the job row: a refused frame writes nothing, a latched job whose row is gone is never recreated by the first-seen `put_job`, and a `cancelling`/`cancelled`/`failed` that races a job which already reached a different terminal while its row still shows it active settles the row on that first terminal (a cancel landing after `ChapterSynthesisTask` published `completed` leaves the row `done`, not `running`). A cancel that lands after the stitch step's `update_job(done)` leaves the row `done`; before, the forced `cancelled` overwrote it (§3.4a, cancel racing completion). (2) #337: `Job.kind` (closed vocabulary in `app/db/job_kind.py`) says what the job does; `engine` is the engine. Every `queue.items` frame and `GET /processing_queue` row carries `kind`. A `synthesis` task on the mixed engine is `kind: "mixed"`, the same kind a route-created row resolves to. A gateway job's stub row and first frame carry the real engine id from the payload and `kind: "api_synthesis"`. The History chips, `formatQueueContext` and the finalizing hold switch on `kind`. `processing_queue` has no `kind` column: rows keep the legacy kind value in `engine` and `resolve_job_kind` reads it back (one removable adapter); the column migration is held for the owner. Tests: `tests/orchestration/test_terminal_status_final.py`, `tests/orchestration/test_queue_kind_field.py`, `frontend/tests/unit/utils/queueKindWire.test.ts` and kind cases in `queueLabels`, `hydration`, `GlobalQueue` tests (R1 revert-checked). |
 | 1.30.0  | 2026-12-23 | **A saved cap is clamped to the hard limit at admission; a cleared engine-cap map beats the env; caps that could never apply are refused (#286, #387 F1, F5).** (1) `cap_default.resolve_live_effective_cap` clamps a cap read from the settings store (a `tts_engine_caps` entry, or `tts_parallel_cap` for an engine without one) to the engine's hard limit (`engine_hard_max`, no reserve, running renders added back) when the cap is above 1; the chapter pool is clamped to `global_hard_max`. New admissions only: a lowered limit never evicts a running render. The hard limit is cached 30 s per engine like the automatic value. An env cap (`TTS_PARALLEL_CAP`, `TTS_ENGINE_CAPS`) applies as set; unmeasurable memory or a sampler failure leaves the saved cap as saved. (2) A stored `tts_engine_caps` map wins even when empty, so clearing every override no longer falls back to `TTS_ENGINE_CAPS`; the store always materializes the map, so the env var now applies only when the store cannot be read. (3) `POST /api/settings` refuses `tts_parallel_cap` above `MAX_GLOBAL_CONCURRENT_SYNTHESIS` and a `tts_engine_caps` value above that engine's manifest ceiling with 422 `cap_out_of_range` (`maximum` in the detail) before the memory check, instead of saving a value that is silently clamped. The chapter pool is clamped over the engines that inherit the global cap only. (4) `GET /api/engines/concurrency` adds top-level `global_running_cap` and per-engine `limited_by` (`memory`, `engine` or null); the PUT response carries `limited_by` too. Settings and the engine card say when a cap runs below the one asked for. |
@@ -548,7 +550,11 @@ branch (`orchestrator.voice_bridge.synthesize`) — enforced by
 `_SyntheticSegmentTask.skip_registry_dispatch = True`, which makes
 `_dispatch_segment`'s step-1 legacy per-engine registry lookup a no-op for
 these children (escaped defect, fixed 2026-07-05 — see the 1.11.3 changelog
-row below). `handle_mixed_job` itself is
+row below). A bridge-routed child sends its group's own voice profile as
+`voice_profile_id` and that profile's synthesis settings (`voice_asset_id`,
+`model`, `speed`, whatever the engine's manifest declares), read the same way
+the mixed handler reads them for a single-segment generate (1.33.0, #561).
+`handle_mixed_job` itself is
 UNCHANGED for any other caller (its sequential loop now calls
 `render_one_group` internally, same behavior). The stitch barrier
 (`ChapterSynthesisTask._stitch_fn`, `run()`) fires exactly once after ALL
@@ -1194,7 +1200,10 @@ same job data:
 Both surfaces render from the same job state described in §1–§2 and receive the
 same live updates. The popover and the Queue page are **views**, not stores:
 neither holds an independent copy of queue truth, and a job's status/progress/ETA
-shown in one MUST match the other. Live-row authority is unchanged — the
+shown in one MUST match the other. Both read one per-run progress floor
+(progress-presentation §3.5), and a row the user is removing (inside the undo
+window) is hidden from the Queue page, the sidebar count and the popover alike
+(`frontend/src/store/queueRemovals.ts`). Live-row authority is unchanged — the
 `queue.items` topic is the sole row authority and every other topic is overlay-
 only on existing rows (see [live-events.md](live-events.md) §"Queue row
 authority" / `QUEUE_OVERLAY_FIELDS`). Chapter-status and progress presentation

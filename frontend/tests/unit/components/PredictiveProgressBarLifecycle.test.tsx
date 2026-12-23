@@ -280,14 +280,13 @@ describe('PredictiveProgressBar - Lifecycle', () => {
         dateSpy.mockRestore()
     })
 
-    // COR-F-5: previously progressMemory's floor for a bar was only evicted by the
-    // terminal-status effect. A bar unmounted while still ACTIVE (non-terminal) left its
-    // floor entry orphaned in the module-global map forever, where the 100-entry FIFO cap
-    // could later evict OTHER, still-live bars' floors to make room for it.
-    it('evicts its progressMemory floor on unmount so a later bar reusing the same key is not falsely floored', () => {
+    // #563 (reverses COR-F-5's unmount eviction): a queue surface that closes and
+    // reopens mounts a fresh bar for the same run. The floor must survive the
+    // unmount, or the reopened bar restarts at 0 until the next backend update.
+    it('keeps its floor across an unmount while the run is still active, so a reopened bar resumes', () => {
         vi.useFakeTimers()
         vi.setSystemTime(500_000)
-        const memoryKey = 'job-unmount-evict-test'
+        const memoryKey = 'job-reopen-keeps-floor'
         const startedAt = (Date.now() - 10_000) / 1000
 
         const { unmount, container } = render(
@@ -301,15 +300,13 @@ describe('PredictiveProgressBar - Lifecycle', () => {
             />
         )
         const fill = () => container.querySelector('[data-testid="progress-bar"] > div:last-child > div') as HTMLElement
-        // Bar established a >=60% floor while active (non-terminal).
         expect(parseFloat(fill().style.width)).toBeGreaterThanOrEqual(60)
 
-        // Unmount WHILE STILL ACTIVE — not via a terminal status transition.
+        // Panel closed while the render is still going.
         unmount()
 
-        // A brand-new bar instance mounts with the SAME persistenceKey+startedAt (so the same
-        // memoryKey) but at progress=0. If the unmounted bar's floor were still present,
-        // allowBackwardProgress=false would clamp this fresh bar up to the stale ~60% floor.
+        // Reopened: same run (same key and start time), and the job record it
+        // reads still says 0 because no new update has arrived yet.
         const { container: container2 } = render(
             <PredictiveProgressBar
                 progress={0}
@@ -321,12 +318,46 @@ describe('PredictiveProgressBar - Lifecycle', () => {
             />
         )
         const fill2 = () => container2.querySelector('[data-testid="progress-bar"] > div:last-child > div') as HTMLElement
-        expect(parseFloat(fill2().style.width)).toBe(0)
+        expect(parseFloat(fill2().style.width)).toBeGreaterThanOrEqual(60)
 
         vi.useRealTimers()
     })
 
-    it('keeps the terminal-status eviction path working (no regression from the unmount cleanup addition)', () => {
+    it('does not floor a new run of the same job at the old run\'s progress', () => {
+        vi.useFakeTimers()
+        vi.setSystemTime(500_000)
+        const memoryKey = 'job-new-run-own-floor'
+        const firstStart = (Date.now() - 10_000) / 1000
+
+        const { unmount } = render(
+            <PredictiveProgressBar
+                progress={0.6}
+                startedAt={firstStart}
+                persistenceKey={memoryKey}
+                status="running"
+                showEta={false}
+                allowBackwardProgress={false}
+            />
+        )
+        unmount()
+
+        const { container } = render(
+            <PredictiveProgressBar
+                progress={0}
+                startedAt={firstStart + 60}
+                persistenceKey={memoryKey}
+                status="running"
+                showEta={false}
+                allowBackwardProgress={false}
+            />
+        )
+        const fill = () => container.querySelector('[data-testid="progress-bar"] > div:last-child > div') as HTMLElement
+        expect(parseFloat(fill().style.width)).toBe(0)
+
+        vi.useRealTimers()
+    })
+
+    it('still evicts the floor when the run reaches a terminal status', () => {
         vi.useFakeTimers()
         vi.setSystemTime(500_000)
         const memoryKey = 'job-terminal-evict-still-works'

@@ -23,6 +23,13 @@ import {
     type PredictiveProgressDebugSnapshot,
 } from '@/components/progress/PredictiveProgressBar/predictiveProgressBarDebug';
 import { useEtaConfidence } from '@/components/progress/PredictiveProgressBar/useEtaConfidence';
+import {
+    forgetProgress,
+    getProgressMemoryKey,
+    getRememberedProgress,
+    rememberProgress,
+    resetPredictiveProgressMemory,
+} from '@/components/progress/PredictiveProgressBar/progressMemory';
 import { recordExternalHandoffEvent } from '@/hooks/useSegmentHandoffQueue';
 import {
     type ProgressLane,
@@ -87,41 +94,9 @@ export interface PredictiveProgressBarProps {
     indeterminate?: boolean;
 }
 
-const progressMemory = new Map<string, number>();
-
-const PROGRESS_MEMORY_MAX = 100;
-
-const progressMemorySet = (key: string, value: number) => {
-    const isNew = !progressMemory.has(key);
-    progressMemory.set(key, value);
-    if (isNew && progressMemory.size > PROGRESS_MEMORY_MAX) {
-        // Map preserves insertion order; delete oldest entries until within cap
-        const excess = progressMemory.size - PROGRESS_MEMORY_MAX;
-        let count = 0;
-        for (const k of progressMemory.keys()) {
-            if (count >= excess) break;
-            progressMemory.delete(k);
-            count++;
-        }
-    }
-};
-
-export const resetPredictiveProgressMemory = (persistenceKey?: string) => {
-    if (!persistenceKey) {
-        progressMemory.clear();
-        return;
-    }
-    for (const key of Array.from(progressMemory.keys())) {
-        if (key.startsWith(`${persistenceKey}:`)) {
-            progressMemory.delete(key);
-        }
-    }
-};
-
-const getProgressMemoryKey = (persistenceKey?: string, startedAt?: number) =>
-    persistenceKey ? `${persistenceKey}:${startedAt ?? 0}` : undefined;
-const getRememberedProgress = (memoryKey?: string) =>
-    memoryKey ? (progressMemory.get(memoryKey) ?? 0) : 0;
+// The floor store lives in its own module so queue surfaces that mount fresh
+// bars (or no bar at all, like the Queue popover) share one value.
+export { resetPredictiveProgressMemory };
 
 export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
     progress,
@@ -155,14 +130,6 @@ export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
     const presentationState = state ?? status;
     const effectiveAllowBackward = allowBackwardProgress ?? !authoritativeFloor;
     const memoryKey = getProgressMemoryKey(persistenceKey, startedAt);
-    // Latest memoryKey, readable from the unmount-only cleanup effect below without adding
-    // memoryKey as a dep (which would fire that cleanup on every key change, not just unmount).
-    const memoryKeyRef = useRef(memoryKey);
-    memoryKeyRef.current = memoryKey;
-    // Tracks whether the terminal-status effect below already deleted this bar's progressMemory
-    // entry, so the unmount cleanup effect doesn't need to (and can't accidentally interfere with
-    // a different bar that has since reused the same key).
-    const memoryFinalizedRef = useRef(false);
     // Queue bar with a positive ETA renders DETERMINATE even during preparing/indeterminate:
     // the predictive fill starts at ETA-arrival and progresses continuously into running,
     // eliminating the "hidden catch-up jump" at the START_SYNTHESIS transition.
@@ -540,32 +507,18 @@ export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
         if (!memoryKey) return;
         if (isTerminalStatus(presentationState)) {
             // Bar has reached a terminal state; evict its own key to avoid unbounded growth
-            progressMemory.delete(memoryKey);
-            memoryFinalizedRef.current = true;
+            forgetProgress(memoryKey);
             return;
         }
-        memoryFinalizedRef.current = false;
         const currentFloor = !effectiveAllowBackward ? Math.max(getRememberedProgress(memoryKey), displayProgress) : clamp01(displayProgress);
-        progressMemorySet(memoryKey, currentFloor);
+        rememberProgress(memoryKey, currentFloor);
     }, [memoryKey, displayProgress, effectiveAllowBackward, presentationState]);
 
-    // COR-F-5: the effect above only evicts this bar's progressMemory floor when it reaches a
-    // TERMINAL status. A bar that unmounts while still active (e.g. its row/segment disappears
-    // from a filtered list, or the surface it lives in is navigated away from) never runs that
-    // path, so its floor entry is orphaned in the module-global `progressMemory` map forever —
-    // and the 100-entry FIFO cap in `progressMemorySet` can then evict OTHER, still-live bars'
-    // floors to make room for entries that will never be cleaned up. Delete this bar's own key
-    // on unmount too, unless the terminal-status effect already finalized (and deleted) it.
-    useEffect(() => {
-        return () => {
-            const key = memoryKeyRef.current;
-            if (key && !memoryFinalizedRef.current) {
-                progressMemory.delete(key);
-            }
-        };
-        // Intentionally empty deps: this must run its cleanup ONLY on true unmount, reading the
-        // latest memoryKey via ref rather than re-running (and re-deleting) on every key change.
-    }, []);
+    // A bar that unmounts while its run is still active keeps its floor in
+    // the shared store, so the next bar for the same run (the Queue page or the
+    // popover reopened) starts where this one was instead of at 0. Growth is
+    // bounded by the store's cap, which evicts the least recently written run
+    // first, so a live bar's floor is not the one dropped.
 
     // Fire onDisplayProgress with localProgress — the exact value rendered as the bar width —
     // on every render where it changes. Throttled to 4 decimal places to prevent infinite loops.
