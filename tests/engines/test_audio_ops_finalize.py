@@ -107,6 +107,24 @@ def test_ffmpeg_concat_entry_escapes_apostrophe(tmp_path):
     assert '"' not in entry  # never emit double-quoted paths (S11)
 
 
+def test_stitch_segments_writes_an_escaped_concat_list_for_an_apostrophe_filename(tmp_path):
+    from app.engines.audio_ops import stitch_segments
+
+    plain, apostrophe = tmp_path / "plain.wav", tmp_path / "O'Brien.wav"
+    listed: list[str] = []
+
+    def runner(cmd, on_output, cancel_check, env=None):
+        listed.append(Path(cmd[cmd.index("-i") + 1]).read_text())
+        return 0
+
+    with patch("app.engines.proc_utils.run_cmd_stream", runner):
+        rc = stitch_segments(tmp_path, [plain, apostrophe], tmp_path / "out.wav", lambda _s: None, lambda: False)
+
+    assert rc == 0
+    assert listed and "O'\\''Brien.wav'" in listed[0]
+
+
+@pytest.mark.ondemand
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
 def test_stitch_segments_handles_apostrophe_filename(tmp_path):
     """End-to-end: stitch_segments concatenates an apostrophe-named wav via the

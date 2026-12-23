@@ -144,7 +144,8 @@ class TestD7DeadlockAvoidance:
         def thread_update_job():
             job_state = {"jobs": {"job-listener-d7": {"id": "job-listener-d7", "status": "preparing", "progress": 0.0}}}
             # Use mocked state so update_job has a job to find.
-            with patch("app.db.state_jobs._load_state_no_lock", return_value=job_state), \
+            with patch("app.db.state_jobs._load_state_for_update_no_lock", return_value=job_state), \
+                 patch("app.db.state_jobs._commit_state_no_lock"), \
                  patch("app.db.state_jobs._atomic_write_text"), \
                  patch("app.db.state_jobs.prune_completed_jobs"):
                 update_job("job-listener-d7", status="running", progress=0.4)
@@ -177,6 +178,7 @@ class TestD7DeadlockAvoidance:
             except ValueError:
                 pass
 
+        assert listener_entered.is_set(), "update_job never fired the listener, so the lock path was not exercised"
         assert results.get("update_job") is True, "update_job thread did not complete — possible deadlock"
         assert results.get("publish") is True, "publish thread did not complete — possible deadlock"
 
