@@ -71,19 +71,17 @@ export function usePeaks(
   _audioEl: HTMLAudioElement,
   suppliedPeaks?: number[] | null,
 ): number[] | null {
-  const [peaks, setPeaks] = useState<number[] | null>(null);
+  // Decoded peaks remember the URL they came from. A render for a new URL (or
+  // the first render after supplied peaks drop away) must not show an older
+  // clip's waveform for the frame before the decode effect clears it.
+  const [decoded, setDecoded] = useState<{ url: string; peaks: number[] } | null>(null);
   const hasSuppliedPeaks = !!suppliedPeaks && suppliedPeaks.length > 0;
 
   useEffect(() => {
     if (hasSuppliedPeaks) return;
+    if (!audioUrl) return;
 
     let cancelled = false;
-    setPeaks(null);
-
-    if (!audioUrl) {
-      setPeaks([]);
-      return;
-    }
 
     (async () => {
       try {
@@ -92,19 +90,19 @@ export function usePeaks(
         const AudioContextCtor =
           window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
         if (!AudioContextCtor) {
-          if (!cancelled) setPeaks([]);
+          if (!cancelled) setDecoded({ url: audioUrl, peaks: [] });
           return;
         }
         const ctx = new AudioContextCtor();
         try {
           const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
           if (cancelled) return;
-          setPeaks(downsampleToPeaks(audioBuffer, PEAKS_COUNT));
+          setDecoded({ url: audioUrl, peaks: downsampleToPeaks(audioBuffer, PEAKS_COUNT) });
         } finally {
           void ctx.close?.();
         }
       } catch {
-        if (!cancelled) setPeaks([]);
+        if (!cancelled) setDecoded({ url: audioUrl, peaks: [] });
       }
     })();
 
@@ -113,7 +111,9 @@ export function usePeaks(
     };
   }, [audioUrl, hasSuppliedPeaks]);
 
-  return hasSuppliedPeaks ? (suppliedPeaks as number[]) : peaks;
+  if (hasSuppliedPeaks) return suppliedPeaks as number[];
+  if (!audioUrl) return [];
+  return decoded && decoded.url === audioUrl ? decoded.peaks : null;
 }
 
 /**

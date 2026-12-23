@@ -183,6 +183,46 @@ describe('usePeaks', () => {
     await waitFor(() => expect(decodeAudioDataMock).toHaveBeenCalledTimes(2));
   });
 
+  it('never returns the previous clip\'s peaks on the first render for a new audioUrl', async () => {
+    installAudioContextMock(makeMockAudioBuffer(new Array(100).fill(0.5)));
+
+    const seen: { url: string; peaks: number[] | null }[] = [];
+    const Harness: React.FC<{ url: string }> = ({ url }) => {
+      seen.push({ url, peaks: usePeaks(url, makeAudioEl()) });
+      return null;
+    };
+    const { rerender } = render(<Harness url="https://example.com/first.mp3" />);
+    await waitFor(() => expect(seen.at(-1)?.peaks).not.toBeNull());
+
+    // Hold the second clip's fetch open so only the switch itself is observed.
+    (global.fetch as ReturnType<typeof vi.fn>).mockReturnValue(new Promise(() => {}));
+    rerender(<Harness url="https://example.com/second.mp3" />);
+
+    const secondRenders = seen.filter((entry) => entry.url === 'https://example.com/second.mp3');
+    expect(secondRenders.length).toBeGreaterThan(0);
+    expect(secondRenders.map((entry) => entry.peaks)).toEqual(secondRenders.map(() => null));
+  });
+
+  it('does not show stale decoded peaks when supplied peaks drop away for a new clip', async () => {
+    installAudioContextMock(makeMockAudioBuffer(new Array(100).fill(0.5)));
+
+    const seen: { url: string; peaks: number[] | null }[] = [];
+    const Harness: React.FC<{ url: string; supplied?: number[] | null }> = ({ url, supplied }) => {
+      seen.push({ url, peaks: usePeaks(url, makeAudioEl(), supplied) });
+      return null;
+    };
+    const { rerender } = render(<Harness url="https://example.com/a.mp3" />);
+    await waitFor(() => expect(seen.at(-1)?.peaks).not.toBeNull());
+
+    rerender(<Harness url="https://example.com/b.mp3" supplied={[0.9, 0.9]} />);
+    (global.fetch as ReturnType<typeof vi.fn>).mockReturnValue(new Promise(() => {}));
+    rerender(<Harness url="https://example.com/c.mp3" supplied={null} />);
+
+    const cRenders = seen.filter((entry) => entry.url === 'https://example.com/c.mp3');
+    expect(cRenders.length).toBeGreaterThan(0);
+    expect(cRenders.map((entry) => entry.peaks)).toEqual(cRenders.map(() => null));
+  });
+
   // ---------------------------------------------------------------------------
   // Task 008 — suppliedPeaks seam (backward-compatible third argument)
   // ---------------------------------------------------------------------------

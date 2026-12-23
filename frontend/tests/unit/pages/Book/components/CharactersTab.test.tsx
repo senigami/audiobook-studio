@@ -112,7 +112,7 @@ describe('CharactersTab — Suggest voices action', () => {
   });
 
   it('opens the casting modal for the clicked character and calls api.castVoices with its brief + the voice catalog', async () => {
-    const { CharactersTab } = await import('@/components/CharactersTab');
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
 
     render(
       <CharactersTab
@@ -139,7 +139,7 @@ describe('CharactersTab — Suggest voices action', () => {
   });
 
   it('confirming a suggestion assigns through the existing real api.updateCharacter mutation', async () => {
-    const { CharactersTab } = await import('@/components/CharactersTab');
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
 
     render(
       <CharactersTab
@@ -167,7 +167,7 @@ describe('CharactersTab — Suggest voices action', () => {
   });
 
   it('Rename opens an input labelled with the character name', async () => {
-    const { CharactersTab } = await import('@/components/CharactersTab');
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
 
     render(
       <CharactersTab
@@ -183,7 +183,7 @@ describe('CharactersTab — Suggest voices action', () => {
   });
 
   it('Escape cancels a rename without saving it', async () => {
-    const { CharactersTab } = await import('@/components/CharactersTab');
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
     render(<CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} />);
 
     await pickAction('Sheriff Boone', 'Rename');
@@ -197,7 +197,7 @@ describe('CharactersTab — Suggest voices action', () => {
   });
 
   it('ending a rename with Enter or Escape puts focus back on the row', async () => {
-    const { CharactersTab } = await import('@/components/CharactersTab');
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
     render(<CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} />);
 
     await pickAction('Sheriff Boone', 'Rename');
@@ -217,7 +217,7 @@ describe('CharactersTab — Suggest voices action', () => {
 
   it('shows a toast when adding a character fails', async () => {
     mockApi.createCharacter.mockRejectedValueOnce(new Error('create failed'));
-    const { CharactersTab } = await import('@/components/CharactersTab');
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
 
     render(
       <CharactersTab
@@ -238,7 +238,7 @@ describe('CharactersTab — Suggest voices action', () => {
 
   it('shows a toast and reverts the optimistic update when renaming a character fails', async () => {
     mockApi.updateCharacter.mockRejectedValueOnce(new Error('rename failed'));
-    const { CharactersTab } = await import('@/components/CharactersTab');
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
 
     render(
       <CharactersTab
@@ -262,7 +262,7 @@ describe('CharactersTab — Suggest voices action', () => {
   });
 
   it('shows an undo toast immediately on delete, then defers the actual delete', async () => {
-    const { CharactersTab } = await import('@/components/CharactersTab');
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
     vi.useFakeTimers({ shouldAdvanceTime: true });
 
     render(
@@ -295,7 +295,7 @@ describe('CharactersTab — Suggest voices action', () => {
   });
 
   it('clicking Undo cancels the deferred delete — the character is never removed', async () => {
-    const { CharactersTab } = await import('@/components/CharactersTab');
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
     vi.useFakeTimers();
 
     render(
@@ -328,7 +328,7 @@ describe('CharactersTab — Suggest voices action', () => {
 
   it('lets the deferred delete commit if Undo is never clicked, and shows a failure toast if it fails', async () => {
     mockApi.deleteCharacter.mockRejectedValueOnce(new Error('delete failed'));
-    const { CharactersTab } = await import('@/components/CharactersTab');
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
     vi.useFakeTimers();
 
     render(
@@ -356,7 +356,7 @@ describe('CharactersTab — Suggest voices action', () => {
 
   it('renders a Promote action only for chapter-scoped temp characters, and promotes via api.promoteCharacter', async () => {
     mockApi.fetchCharacters.mockResolvedValue([character, tempCharacter]);
-    const { CharactersTab } = await import('@/components/CharactersTab');
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
 
     render(
       <CharactersTab
@@ -389,7 +389,7 @@ describe('CharactersTab — per-book counts', () => {
       characters: [{ character_id: 'char-1', line_count: 3, word_count: 9, overridden_line_count: 0, voice_source: 'chapter' }],
       narrator: { line_count: 5, word_count: 60, overridden_line_count: 0, voice_source: 'book' },
     });
-    const { CharactersTab } = await import('@/components/CharactersTab');
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
     render(<CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} />);
     expect(await screen.findByText('Chapter voice · 3 lines')).toBeInTheDocument();
     const callsBefore = mockApi.fetchCharacterRollup.mock.calls.length;
@@ -420,7 +420,7 @@ describe('CharactersTab: cast rows', () => {
       ],
       narrator: { line_count: 0, word_count: 0, overridden_line_count: 0 },
     });
-    const { CharactersTab } = await import('@/components/CharactersTab');
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
     render(<CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} inheritedVoiceLabel="Marcus" />);
 
     expect(await screen.findByText('Marcus · 212 lines · Ch 1 to 9')).toBeInTheDocument();
@@ -439,7 +439,7 @@ describe('CharactersTab: cast rows', () => {
       characters: [rollupRow('char-1', 0, []), rollupRow('char-9', 40, [1])],
       narrator: { line_count: 0, word_count: 0, overridden_line_count: 0 },
     });
-    const { CharactersTab } = await import('@/components/CharactersTab');
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
     render(<CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} />);
 
     expect(await screen.findByText('Book default · No lines yet')).toBeInTheDocument();
@@ -450,7 +450,7 @@ describe('CharactersTab: cast rows', () => {
 
   it('tapping a row opens the shared picker and choosing a voice assigns it', async () => {
     mockApi.fetchCharacters.mockResolvedValue([character]);
-    const { CharactersTab } = await import('@/components/CharactersTab');
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
     render(<CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} />);
 
     fireEvent.click(await findRow('Sheriff Boone'));
@@ -466,7 +466,7 @@ describe('CharactersTab: cast rows', () => {
       characters: [rollupRow('char-1', 10, [4], { overridden_line_count: 3 })],
       narrator: { line_count: 0, word_count: 0, overridden_line_count: 0 },
     });
-    const { CharactersTab } = await import('@/components/CharactersTab');
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
     render(<CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} />);
     expect(await screen.findByText('3 lines use a one-line voice override.')).toBeInTheDocument();
   });

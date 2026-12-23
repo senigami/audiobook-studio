@@ -1,5 +1,5 @@
 import { AlertTriangle, ChevronRight, Mic } from 'lucide-react';
-import { CharactersTab } from '@/components/CharactersTab';
+import { CharactersTab } from '@/pages/Book/components/CharactersTab';
 import { VoiceProfileSelect } from '@/pages/ChapterEditor/components/VoiceProfileSelect';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 

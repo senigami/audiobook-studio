@@ -20,6 +20,12 @@ All notable changes to this project will be documented in this file.
 - **Assigning a voice to selected words after an emoji picks the right words:** selecting words in the book view, or painting a word with the word brush, no longer lands one word off for each emoji or rare CJK character earlier in the line.
 - **No mis-assigned selections in safe text:** while safe text is shown and a line reads differently from its source, selecting part of that line no longer offers Assign (it could assign the wrong words). Turn safe text off to assign part of the line, or use the word brush, which still maps words correctly.
 
+### Playback
+
+- **Space starts at the top of the chapter:** in the chapter view, pressing Space with nothing playing starts at the first block in the chapter, not at the first rendered group further down. In a partly rendered chapter, Next and the end of a clip now move on to the rendered group that follows instead of stopping.
+- **No flash of the last waveform:** when the player moves to a new clip, the waveform no longer shows the previous clip's shape for a moment before the new one loads.
+- **Clearer messages when the server answers oddly:** if the server or something in front of it answers with a web page instead of data, Studio says the request failed instead of showing a "not valid JSON" parser message.
+
 ### Rendering and voices
 
 - **A finished job stays finished:** once a render is done, failed or cancelled, a late message can no longer flip it to another state (a cancelled render can't turn into a red failure afterwards), and a job you removed from the queue can't reappear. If you cancel a chapter in the moment after it finished, it shows Done instead of staying stuck as running.

@@ -3,8 +3,9 @@ import logging
 import re
 import os
 import threading
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Optional, Literal
+from typing import Iterator, Optional, Literal
 from fastapi import APIRouter, HTTPException, Depends
 from fastapi.responses import JSONResponse, FileResponse
 
@@ -23,13 +24,38 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-_peaks_locks: dict[str, threading.Lock] = {}
+class _PeaksLockEntry:
+    """A per-WAV lock plus the number of requests holding or waiting on it."""
+
+    __slots__ = ("lock", "users")
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.users = 0
+
+
+# Only WAVs with a compute in flight have an entry; the last request out
+# removes it, so the map stays bounded by concurrent requests, not by every
+# WAV the server has ever served.
+_peaks_locks: dict[str, _PeaksLockEntry] = {}
 _peaks_locks_guard = threading.Lock()
 
 
-def _get_peaks_lock(key: str) -> threading.Lock:
+@contextmanager
+def _peaks_lock(key: str) -> Iterator[None]:
     with _peaks_locks_guard:
-        return _peaks_locks.setdefault(key, threading.Lock())
+        entry = _peaks_locks.get(key)
+        if entry is None:
+            entry = _peaks_locks[key] = _PeaksLockEntry()
+        entry.users += 1
+    try:
+        with entry.lock:
+            yield
+    finally:
+        with _peaks_locks_guard:
+            entry.users -= 1
+            if entry.users == 0 and _peaks_locks.get(key) is entry:
+                del _peaks_locks[key]
 
 
 def _load_or_compute_peaks_sidecar(wav_path: Path, sidecar_path: Path) -> Optional[dict]:
@@ -58,8 +84,7 @@ def _load_or_compute_peaks_sidecar(wav_path: Path, sidecar_path: Path) -> Option
         return fresh
 
     # Serialize concurrent misses on the same WAV so they compute at most once.
-    lock = _get_peaks_lock(str(wav_path))
-    with lock:
+    with _peaks_lock(str(wav_path)):
         return ensure_peaks_sidecar(wav_path, sidecar_path)
 
 

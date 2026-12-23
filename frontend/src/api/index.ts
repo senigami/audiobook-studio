@@ -44,7 +44,21 @@ export interface EngineConcurrencyResponse {
 }
 
 const parseApiResponse = async (res: Response) => {
-  const data = await res.json();
+  // A proxy or crash page can answer with HTML. Reading it as JSON would
+  // surface the parser's own text and drop the HTTP status, so a body that
+  // is not JSON reads as "no data" and the status decides.
+  let parsed = true;
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    parsed = false;
+  }
+  if (res.ok && !parsed) {
+    const error = new Error('Unexpected response from the server') as Error & { status?: number };
+    error.status = res.status;
+    throw error;
+  }
   if (!res.ok || data?.status === 'error') {
     const error = new Error(data?.message || data?.detail || 'Request failed') as Error & { status?: number };
     error.status = res.status;
@@ -633,7 +647,7 @@ export const api = {
       body: JSON.stringify({ tts_parallel_cap: cap }),
     });
     if (!res.ok) return failCapSave(res);
-    return res.json();
+    return parseApiResponse(res);
   },
   saveEngineCap: async (engineId: string, cap: number | null): Promise<any> => {
     const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/concurrency`, {
@@ -642,7 +656,7 @@ export const api = {
       body: JSON.stringify({ cap }),
     });
     if (!res.ok) return failCapSave(res);
-    return res.json();
+    return parseApiResponse(res);
   },
 
   // --- Pronunciation Lexicon ---

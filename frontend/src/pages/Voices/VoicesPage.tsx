@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { Job, Settings, TtsEngine, SpeakerProfile, VoiceMetadata } from '@/types';
 import { useVoiceManagement } from '@/hooks/useVoiceManagement';
-import { VoicesModals } from '@/components/VoicesModals';
+import { VoicesModals } from '@/pages/Voices/components/VoicesModals';
 import { useVoicesTabState } from '@/hooks/useVoicesTabState';
 import { useVoicesData } from '@/hooks/useVoicesData';
 import { useVoicesTabActions } from '@/hooks/useVoicesTabActions';

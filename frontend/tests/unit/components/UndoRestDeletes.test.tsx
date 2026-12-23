@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ProjectBackupsPanel } from '@/components/ProjectBackupsPanel';
+import { ProjectBackupsPanel } from '@/pages/Book/components/ProjectBackupsPanel';
 import { AssemblyPanel } from '@/pages/ProjectDetail/components/AssemblyPanel';
 import { APP_TOAST_EVENT } from '@/utils/toast';
 
