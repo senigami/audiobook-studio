@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { Menu } from 'lucide-react';
+import { useMatch } from 'react-router-dom';
 import type { StudioShellState } from '@/app/navigation/model';
 import type { Job, ProcessingQueueItem } from '@/types';
 import { MobileNavDrawer } from '@/app/layout/MobileNavDrawer';
@@ -43,6 +44,9 @@ export const AppShell: React.FC<AppShellProps> = ({
   );
   // The window toolbar's trailing slot, where a page puts its own controls.
   const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
+  // The chapter editor fills the content column edge to edge, like a
+  // document window: its toolbar is the window toolbar (M3).
+  const flush = Boolean(useMatch('/book/:bookId/chapter/:chapterId'));
 
   const mobileNavButton = (
     <button
@@ -79,21 +83,27 @@ export const AppShell: React.FC<AppShellProps> = ({
           <TopBar mobileNavButton={mobileNavButton} shellState={shellState} actionsRef={setToolbarSlot} />
 
           <div className="shell-column__scroll">
-            <main
-              className="mobile-padding"
-              style={{
-                flex: 1,
-                width: '100%',
-                position: 'relative',
-                display: 'flex',
-                flexDirection: 'column',
-                padding: '3rem 2.5rem',
-              }}
-            >
-              <div style={{ maxWidth: '1600px', width: '100%', margin: '0 auto' }}>
+            {flush ? (
+              <main className="shell-main shell-main--flush">
                 <ToolbarSlotProvider value={toolbarSlot}>{children}</ToolbarSlotProvider>
-              </div>
-            </main>
+              </main>
+            ) : (
+              <main
+                className="mobile-padding"
+                style={{
+                  flex: 1,
+                  width: '100%',
+                  position: 'relative',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  padding: '3rem 2.5rem',
+                }}
+              >
+                <div style={{ maxWidth: '1600px', width: '100%', margin: '0 auto' }}>
+                  <ToolbarSlotProvider value={toolbarSlot}>{children}</ToolbarSlotProvider>
+                </div>
+              </main>
+            )}
           </div>
         </div>
       </div>

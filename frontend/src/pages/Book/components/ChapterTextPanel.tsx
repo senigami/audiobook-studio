@@ -92,11 +92,11 @@ function formatDuration(seconds?: number | null): string {
 }
 
 function SaveChip({ state }: { state: ReturnType<typeof useChapterText>['saveState'] }) {
-  if (state === 'saving') return <span className="chapter-text-panel__chip">saving…</span>;
-  if (state === 'saved') return <span className="chapter-text-panel__chip chapter-text-panel__chip--saved">editing — autosaved <Check size={12} aria-hidden="true" /></span>;
+  if (state === 'saving') return <span className="chapter-text-panel__chip">Saving…</span>;
+  if (state === 'saved') return <span className="chapter-text-panel__chip chapter-text-panel__chip--saved">Editing, autosaved <Check size={12} aria-hidden="true" /></span>;
   if (state === 'conflict') return <span className="chapter-text-panel__chip chapter-text-panel__chip--error">Not saved: changed elsewhere</span>;
   if (state === 'error') return <span className="chapter-text-panel__chip chapter-text-panel__chip--error">Autosave failed</span>;
-  return <span className="chapter-text-panel__chip">editing</span>;
+  return <span className="chapter-text-panel__chip">Editing</span>;
 }
 
 export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'gated', showTitle = true }: ChapterTextPanelProps) {
@@ -164,7 +164,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
         </div>
         {!canEditDirectly && (
           <button type="button" className="btn-ghost" onClick={() => setShowUnlockWarning(true)} data-testid="write-lock">
-            Edit Text
+            Edit text
           </button>
         )}
         {canEditDirectly && !chapterText.isProduced && <SaveChip state={chapterText.saveState} />}
@@ -173,9 +173,9 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
       {showUnlockWarning && !unlocked && (
         <div className="chapter-text-panel__warning" role="alert">
           <AlertTriangle size={18} />
-          <p>Editing re-analyzes this chapter. Voice assignments are matched best-effort — some may be lost.</p>
+          <p>Editing re-analyzes this chapter. Voice assignments are matched best-effort, so some may be lost.</p>
           <button type="button" className="btn-primary" onClick={() => { setUnlocked(true); setShowUnlockWarning(false); }}>
-            Edit Anyway
+            Edit anyway
           </button>
           <button type="button" className="btn-ghost" onClick={() => setShowUnlockWarning(false)}>
             Cancel
@@ -187,7 +187,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
         variant === 'immediate' ? (
           <div className="chapter-text-panel__info-banner" role="status">
             <Info size={16} aria-hidden="true" />
-            <p>Editing the full source. Committing re-syncs voice assignments — you'll preview what's kept before anything changes.</p>
+            <p>Editing the full source. Committing re-syncs voice assignments; you'll preview what's kept before anything changes.</p>
           </div>
         ) : (
           <div className="chapter-text-panel__unlock-strip">
@@ -234,7 +234,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
               <span className="chapter-text-panel__analysis-value chapter-text-panel__analysis-value--accent">
                 {formatDuration(estimatedGeneration)}
               </span>
-              <span className="chapter-text-panel__analysis-label-text">Est. Gen.</span>
+              <span className="chapter-text-panel__analysis-label-text">Est. render</span>
             </div>
           </>
         )}
@@ -256,7 +256,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
             onClick={() => void handleCommitProduced()}
             disabled={!chapterText.hasTextChanges || chapterText.previewLoading || chapterText.resyncing}
           >
-            Commit Changes
+            Commit changes
           </button>
         </div>
       )}

@@ -15,6 +15,7 @@ import {
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import { isRailCollapsed, setRailCollapsed } from '@/utils/railState';
 import type { Job } from '@/types';
+import { setDevModeEnabled } from '@/utils/devMode';
 
 // ConfirmModal animates its exit; a synchronous stub keeps the guard tests
 // deterministic.
@@ -40,6 +41,7 @@ const castExport = vi.fn();
 const castSaveNext = vi.fn();
 const castComplete = vi.fn();
 const castRender = vi.fn();
+const castBlock: { reason?: string } = {};
 
 function CastToolMockBody() {
   const { setDirty } = useDirtyGuard();
@@ -52,6 +54,8 @@ function CastToolMockBody() {
     onComplete: castComplete,
     onRender: castRender,
     renderLabel: 'Render chapter',
+    renderDisabled: Boolean(castBlock.reason),
+    renderBlockedReason: castBlock.reason,
   });
   return (
     <div data-testid="cast-tool-mock" data-view={view.viewMode} data-safe={String(view.showSafeText)} data-numbers={String(view.showNumbers)}>
@@ -109,18 +113,22 @@ describe('DirectorsConsole workspace', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    castBlock.reason = undefined;
     vi.mocked(useBookDataContext).mockReturnValue({ chapters: [{ id: 'c1', title: 'One' }], reload: vi.fn() } as any);
   });
 
-  it('shows one toolbar with the four modes, View, Play, More and the inspector toggle, and no tool rail', () => {
+  it('shows one toolbar with the title, the four modes, Play, More and the inspector toggle, and nothing else', () => {
     renderConsole();
     const toolbar = screen.getByTestId('workspace-toolbar');
     expect(within(toolbar).getByText('Chapter nav')).toBeInTheDocument();
     expect(within(screen.getByTestId('mode-switch')).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Cast', 'Listen', 'Revise', 'Write']);
-    expect(within(toolbar).getByRole('button', { name: 'View options' })).toBeInTheDocument();
     expect(within(toolbar).getByRole('button', { name: 'Play chapter' })).toBeDisabled();
     expect(within(toolbar).getByRole('button', { name: 'More' })).toBeInTheDocument();
     expect(screen.getByTestId('inspector-toggle')).toBeInTheDocument();
+    // View options and the chapter-actions menu moved into More and the title menu.
+    expect(within(toolbar).queryByRole('button', { name: 'View options' })).not.toBeInTheDocument();
+    expect(within(toolbar).queryByRole('button', { name: /^Chapter actions/ })).not.toBeInTheDocument();
+    expect(within(toolbar).getAllByRole('button')).toHaveLength(3);
     expect(screen.queryByRole('tablist', { name: "Director's Console tools" })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Casting Call' })).not.toBeInTheDocument();
   });
@@ -169,16 +177,14 @@ describe('DirectorsConsole workspace', () => {
   it('renames a chapter with Enter and cancels with Escape', async () => {
     const user = userEvent.setup();
     const rename = vi.fn().mockResolvedValue(undefined);
-    renderConsole({ chapterTitle: 'Old chapter', onRenameChapter: rename });
-    await user.click(screen.getByRole('button', { name: 'Chapter actions: Old chapter' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Rename chapter' }));
+    renderConsole({ chapterTitle: 'Old chapter', onRenameChapter: rename, leading: undefined });
+    await user.click(screen.getByRole('button', { name: 'Rename chapter' }));
     const input = screen.getByRole('textbox', { name: 'Chapter title' });
     expect(input).toHaveValue('Old chapter');
     await user.clear(input);
     await user.type(input, 'New chapter{Enter}');
     expect(rename).toHaveBeenCalledWith('New chapter');
-    await user.click(screen.getByRole('button', { name: /^Chapter actions/ }));
-    await user.click(screen.getByRole('menuitem', { name: 'Rename chapter' }));
+    await user.click(screen.getByRole('button', { name: 'Rename chapter' }));
     await user.type(screen.getByRole('textbox', { name: 'Chapter title' }), ' ignored{Escape}');
     expect(rename).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('textbox', { name: 'Chapter title' })).not.toBeInTheDocument();
@@ -187,46 +193,63 @@ describe('DirectorsConsole workspace', () => {
   it('keeps the rename field and shows an error when saving fails', async () => {
     const user = userEvent.setup();
     const rename = vi.fn().mockRejectedValue(new Error('network'));
-    renderConsole({ chapterTitle: 'Old chapter', onRenameChapter: rename });
-    await user.click(screen.getByRole('button', { name: /^Chapter actions/ }));
-    await user.click(screen.getByRole('menuitem', { name: 'Rename chapter' }));
+    renderConsole({ chapterTitle: 'Old chapter', onRenameChapter: rename, leading: undefined });
+    await user.click(screen.getByRole('button', { name: 'Rename chapter' }));
     await user.type(screen.getByRole('textbox', { name: 'Chapter title' }), ' revised{Enter}');
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not rename chapter');
     expect(screen.getByRole('textbox', { name: 'Chapter title' })).toHaveValue('Old chapter revised');
   });
 
+  it('hands a leading render function the rename action, so the title menu can start a rename', async () => {
+    const user = userEvent.setup();
+    const rename = vi.fn().mockResolvedValue(undefined);
+    renderConsole({
+      chapterTitle: 'Old chapter',
+      onRenameChapter: rename,
+      leading: ({ onRename }) => <button type="button" onClick={onRename}>Menu rename</button>,
+    });
+    await user.click(screen.getByRole('button', { name: 'Menu rename' }));
+    const input = screen.getByRole('textbox', { name: 'Chapter title' });
+    await user.clear(input);
+    await user.type(input, 'Renamed{Enter}');
+    expect(rename).toHaveBeenCalledWith('Renamed');
+  });
+
   describe('every old header and rail function is reachable from the toolbar menus', () => {
-    it('View menu switches Book, Screenplay and Stage and toggles safe text and section numbers', async () => {
+    it('the View section of More switches Book, Screenplay and Stage and toggles safe text and section numbers', async () => {
       const user = userEvent.setup();
       renderConsole();
-      let menu = await openMenu(user, 'View options');
+      let menu = await openMenu(user, 'More');
       expect(within(menu).getByRole('menuitemradio', { name: 'Book' })).toHaveAttribute('aria-checked', 'true');
       const stageItem = within(menu).getByRole('menuitemradio', { name: 'Stage' });
       expect(stageItem).not.toHaveAttribute('aria-disabled', 'true');
       await user.click(within(menu).getByRole('menuitemradio', { name: 'Screenplay' }));
       expect(screen.getByTestId('cast-tool-mock')).toHaveAttribute('data-view', 'script');
 
-      menu = await openMenu(user, 'View options');
+      menu = await openMenu(user, 'More');
       await user.click(within(menu).getByRole('menuitemradio', { name: 'Stage' }));
       expect(screen.getByTestId('cast-tool-mock')).toHaveAttribute('data-view', 'stage');
-      menu = await openMenu(user, 'View options');
+      menu = await openMenu(user, 'More');
       expect(within(menu).getByRole('menuitemradio', { name: 'Stage' })).toHaveAttribute('aria-checked', 'true');
       await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Safe text' }));
-      menu = await openMenu(user, 'View options');
+      menu = await openMenu(user, 'More');
       await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Section numbers' }));
       expect(screen.getByTestId('cast-tool-mock')).toHaveAttribute('data-safe', 'true');
       expect(screen.getByTestId('cast-tool-mock')).toHaveAttribute('data-numbers', 'true');
     });
 
-    it('More menu offers export, save and next, complete, full reader, lexicon and the three tools', async () => {
+    it('More menu offers export, save and next, complete, full reader and Pronunciation, and no placeholder tools', async () => {
       const onOpenFullReader = vi.fn();
       const user = userEvent.setup();
       renderConsole({ onOpenFullReader });
       let menu = await openMenu(user, 'More');
-      for (const label of ['Export WAV', 'Export MP3', 'Save and next', 'Complete render', 'Open full reader', 'Casting Call', 'Script Supervisor', 'Plugin']) {
+      for (const label of ['Export WAV', 'Export MP3', 'Save and next', 'Complete render', 'Open full reader']) {
         expect(within(menu).getByRole('menuitem', { name: label })).toBeInTheDocument();
       }
-      expect(within(menu).getByRole('menuitemcheckbox', { name: 'Lexicon' })).toBeInTheDocument();
+      expect(within(menu).getByRole('menuitemcheckbox', { name: 'Pronunciation' })).toBeInTheDocument();
+      for (const label of ['Casting Call', 'Script Supervisor', 'Plugin']) {
+        expect(within(menu).queryByRole('menuitem', { name: label })).not.toBeInTheDocument();
+      }
 
       await user.click(within(menu).getByRole('menuitem', { name: 'Export MP3' }));
       expect(castExport).toHaveBeenCalledWith('mp3');
@@ -241,14 +264,35 @@ describe('DirectorsConsole workspace', () => {
       expect(onOpenFullReader).toHaveBeenCalledTimes(1);
 
       menu = await openMenu(user, 'More');
-      await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Lexicon' }));
+      await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Pronunciation' }));
       expect(within(screen.getByTestId('inspector')).getByTestId('lexicon-stub')).toBeVisible();
-      await user.click(screen.getByRole('button', { name: 'Close Lexicon panel' }));
+      await user.click(screen.getByRole('button', { name: 'Close Pronunciation panel' }));
       expect(screen.queryByTestId('lexicon-stub')).not.toBeInTheDocument();
+    });
 
+    it('offers the View section only in Cast, the mode that reads it', async () => {
+      const user = userEvent.setup();
+      renderConsole();
+      let menu = await openMenu(user, 'More');
+      expect(within(menu).getByRole('menuitemradio', { name: 'Screenplay' })).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      await user.click(modeTab('Listen'));
       menu = await openMenu(user, 'More');
+      expect(within(menu).queryByRole('menuitemradio', { name: 'Screenplay' })).not.toBeInTheDocument();
+      expect(within(menu).getByRole('menuitemcheckbox', { name: 'Pronunciation' })).toBeInTheDocument();
+    });
+
+    it('lists the placeholder tools in More only in developer mode', async () => {
+      setDevModeEnabled(true);
+      const user = userEvent.setup();
+      renderConsole();
+      const menu = await openMenu(user, 'More');
+      for (const label of ['Casting Call', 'Script Supervisor', 'Plugin']) {
+        expect(within(menu).getByRole('menuitem', { name: label })).toBeInTheDocument();
+      }
       await user.click(within(menu).getByRole('menuitem', { name: 'Casting Call' }));
       expect(screen.getByRole('tabpanel')).toHaveTextContent('Coming soon');
+      setDevModeEnabled(false);
     });
   });
 
@@ -297,6 +341,35 @@ describe('DirectorsConsole workspace', () => {
       await user.click(modeTab('Write'));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(modeTab('Write')).toHaveAttribute('aria-selected', 'true');
+    });
+  });
+
+  describe('blocked render', () => {
+    it('keeps the Render chapter label, disables it and shows the reason with an Open Engines fix', async () => {
+      castBlock.reason = 'All voice engines are turned off.';
+      const onOpenEngineSettings = vi.fn();
+      const user = userEvent.setup();
+      renderConsole({ onOpenEngineSettings });
+      expect(screen.getByTestId('render-chapter')).toHaveTextContent('Render chapter');
+      expect(screen.getByTestId('render-chapter')).toBeDisabled();
+      const banner = screen.getByTestId('render-blocked-banner');
+      expect(banner).toHaveTextContent('All voice engines are turned off.');
+      await user.click(within(banner).getByRole('button', { name: 'Open Engines' }));
+      expect(onOpenEngineSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows no banner when the mode can render, even with a host reason', () => {
+      renderConsole({ renderBlockedReason: 'The chapter voice is unavailable.' });
+      // The Cast stand-in reports onRender and no reason: the mode's word wins.
+      expect(screen.queryByTestId('render-blocked-banner')).not.toBeInTheDocument();
+      expect(screen.getByTestId('render-chapter')).not.toBeDisabled();
+    });
+
+    it('shows the host reason in a mode that reports no render action', async () => {
+      const user = userEvent.setup();
+      renderConsole({ renderBlockedReason: 'The chapter voice is unavailable.' });
+      await user.click(modeTab('Listen'));
+      expect(screen.getByTestId('render-blocked-banner')).toHaveTextContent('The chapter voice is unavailable.');
     });
   });
 

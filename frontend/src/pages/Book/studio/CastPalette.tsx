@@ -1,10 +1,11 @@
-import { useMemo, useRef, type ReactNode } from 'react';
-import { ArrowUpCircle, Clapperboard, MoreHorizontal, MousePointer2, Pause, Pipette, Play, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
+import { ArrowUpCircle, ChevronDown, Clapperboard, MoreHorizontal, MousePointer2, Pause, Pipette, Play, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { ColorSwatchPicker } from '@/components/forms/ColorSwatchPicker';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { usePlayerBus, loadAndPlay, pause as pauseBus } from '@/store/playerBus';
 import { useRovingTabindex } from '@/hooks/useRovingTabindex';
 import { SegmentedControl } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/SegmentedControl';
+import { ToolbarMenu } from '@/pages/ChapterEditor/components/DirectorsConsole/ToolbarMenu';
 import { isStageDirection, type BrushSize, type CastToolKind } from '@/pages/ChapterEditor/castBrush';
 import type { Character, ChapterSegment, ScriptSpan, Speaker, SpeakerProfile, TtsEngine } from '@/types';
 import type { VoiceOption } from '@/utils/voiceProfiles';
@@ -58,6 +59,11 @@ interface CastPaletteProps {
   onBrushSizeChange?: (size: BrushSize) => void;
   matchVoiceArmed?: boolean;
   onMatchVoiceChange?: (armed: boolean) => void;
+  /**
+   * `list` (default): the full inspector. `chips`: the phone's collapsed voice
+   * sheet, one capsule per voice in this chapter plus "+ Voice" (M3).
+   */
+  layout?: 'list' | 'chips';
 }
 
 const TOOL_OPTIONS: { value: CastToolKind; label: string }[] = [
@@ -108,10 +114,11 @@ function engineProblem(profile: SpeakerProfile | undefined, engines: TtsEngine[]
 }
 
 /**
- * The Cast inspector: tool and brush size at the top, then the cast as one
- * inset list (Narrator first, as the book default), the selected row being
- * the loaded brush with its variation switch under it, then the two pinned
- * annotation brushes, then adding to the cast.
+ * The Cast inspector: the tool control at the top (one segmented control),
+ * then the cast as one inset list (Narrator first, as the book default), the
+ * selected row being the loaded brush with its variation switch under it,
+ * then the two pinned annotation brushes and the brush-size menu. On a phone
+ * the collapsed sheet shows the cast as capsules instead.
  */
 export function CastPalette({
   characters,
@@ -143,6 +150,7 @@ export function CastPalette({
   onBrushSizeChange,
   matchVoiceArmed = false,
   onMatchVoiceChange,
+  layout = 'list',
 }: CastPaletteProps) {
   const playerBus = usePlayerBus();
   const voiceTool = !tool || tool === 'voice';
@@ -371,6 +379,69 @@ export function CastPalette({
   };
 
 
+  const brushLabel = BRUSH_OPTIONS.find((option) => option.value === (brushSize ?? 'sentence'))?.label ?? 'Sentence';
+  const brushMenu = onBrushSizeChange ? (
+    <div className="cast-inspector__brush">
+      <span>Brush size</span>
+      <ToolbarMenu
+        label={`Brush size: ${brushLabel}`}
+        triggerClassName="cast-inspector__brush-trigger"
+        testId="brush-size"
+        align="start"
+        trigger={<><span>{brushLabel}</span><ChevronDown size={12} aria-hidden="true" /></>}
+        entries={BRUSH_OPTIONS.map((option) => ({
+          kind: 'check' as const,
+          id: `brush-${option.value}`,
+          role: 'menuitemradio' as const,
+          label: option.label,
+          checked: option.value === (brushSize ?? 'sentence'),
+          onSelect: () => onBrushSizeChange(option.value),
+        }))}
+      />
+    </div>
+  ) : null;
+
+  if (layout === 'chips') {
+    return (
+      <div className="cast-chips" role="group" aria-label="Voices" data-testid="cast-chips">
+        <button
+          type="button"
+          className={`cast-chip cast-chip--narrator${narratorArmed ? ' cast-chip--armed' : ''}`}
+          aria-pressed={narratorArmed}
+          onClick={armNarrator}
+        >
+          Narrator
+        </button>
+        {castRows.map((char) => {
+          const armed = voiceTool && selectedCharacterId === char.id;
+          return (
+            <button
+              key={char.id}
+              type="button"
+              className={`cast-chip${armed ? ' cast-chip--armed' : ''}`}
+              style={char.color ? ({ '--chip-color': char.color } as CSSProperties) : undefined}
+              aria-pressed={armed}
+              onClick={() => armCharacter(char)}
+            >
+              <span className="cast-chip__dot" aria-hidden="true" />
+              {char.name}
+            </button>
+          );
+        })}
+        {onOpenAddVoice && (
+          <button
+            type="button"
+            className="cast-chip cast-chip--add"
+            aria-haspopup="dialog"
+            onClick={(event) => onOpenAddVoice(anchorFrom(event.currentTarget))}
+          >
+            <Plus size={12} aria-hidden="true" /> Voice
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="cast-inspector" aria-label="Cast">
       {onToolChange && (
@@ -400,17 +471,6 @@ export function CastPalette({
             </button>
           )}
         </div>
-      )}
-      {onBrushSizeChange && (
-        <SegmentedControl<BrushSize>
-          label="Brush size"
-          testId="brush-size"
-          fill
-          className="cast-inspector__brush"
-          value={brushSize ?? 'sentence'}
-          onChange={onBrushSizeChange}
-          options={BRUSH_OPTIONS}
-        />
       )}
 
       <h3 className="cast-inspector__caption">In this chapter</h3>
@@ -544,6 +604,7 @@ export function CastPalette({
           <MousePointer2 size={12} aria-hidden="true" /> Pick a voice or a brush, then click lines in the text.
         </p>
       )}
+      {brushMenu}
     </div>
   );
 }

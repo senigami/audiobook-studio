@@ -107,6 +107,8 @@ describe('Chapter Workspace bookmarks dropdown theming', () => {
     addBookmark({ bookId: 'book-1', chapterId: 'ch-1', label: 'Chapter One' });
     renderWorkspaceRoute('/book/book-1/chapter/ch-1');
 
+    // Bookmarks opens from the chapter menu (M3).
+    fireEvent.click(await screen.findByRole('button', { name: /^Chapter menu/ }));
     const trigger = await screen.findByRole('button', { name: 'Show bookmarks' });
     fireEvent.click(trigger);
 
@@ -127,6 +129,8 @@ describe('Chapter Workspace bookmarks dropdown theming', () => {
     addBookmark({ bookId: 'book-1', chapterId: 'ch-1', label: 'Chapter One' });
     renderWorkspaceRoute('/book/book-1/chapter/ch-1');
 
+    // Bookmarks opens from the chapter menu (M3).
+    fireEvent.click(await screen.findByRole('button', { name: /^Chapter menu/ }));
     const trigger = await screen.findByRole('button', { name: 'Show bookmarks' });
     fireEvent.click(trigger);
 
@@ -145,6 +149,8 @@ describe('Chapter Workspace bookmarks dropdown theming', () => {
     addBookmark({ bookId: 'book-2', chapterId: 'ch-9', label: 'The Beginning' });
     renderWorkspaceRoute('/book/book-1/chapter/ch-1');
 
+    // Bookmarks opens from the chapter menu (M3).
+    fireEvent.click(await screen.findByRole('button', { name: /^Chapter menu/ }));
     const trigger = await screen.findByRole('button', { name: 'Show bookmarks' });
     fireEvent.click(trigger);
 

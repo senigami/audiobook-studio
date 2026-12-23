@@ -189,15 +189,18 @@ test('queueing from the chapter page uses the effective voice: the override, els
 });
 
 test('the chapter page blocks rendering with a voice whose engine is unavailable', async ({ page, request }) => {
-  // Bram names no engine. As the book voice he raises the alert and blocks render.
+  // Bram names no engine. As the book voice he blocks render: the button keeps
+  // its name and the banner above the text says why, with the Engines fix.
   await setProjectVoice(request, book.id, 'E2E Bram');
   await page.goto(chapterUrl(two));
   await appReady(page);
   await castMode(page);
   await expect(narratorRow(page)).toContainText('Book default · E2E Bram');
-  await expect(page.getByRole('alert').filter({ hasText: 'Project Default Voice Engine Unavailable' })).toBeVisible();
+  const banner = page.getByTestId('render-blocked-banner');
+  await expect(banner).toContainText('Can’t render yet');
+  await expect(banner.getByRole('button', { name: 'Open Engines' })).toBeVisible();
   const render = page.getByTestId('render-chapter');
-  await expect(render).toHaveText('Unavailable');
+  await expect(render).toHaveText('Render chapter');
   await expect(render).toBeDisabled();
 
   // As a chapter override he blocks render too, though the book voice is ready.
@@ -206,7 +209,8 @@ test('the chapter page blocks rendering with a voice whose engine is unavailable
   await page.reload();
   await appReady(page);
   await expect(narratorRow(page)).toContainText('Chapter voice · E2E Bram');
-  await expect(render).toHaveText('Unavailable');
+  await expect(banner).toBeVisible();
+  await expect(render).toHaveText('Render chapter');
   await expect(render).toBeDisabled();
 
   // Back on the ready book voice, render is offered again.
@@ -214,6 +218,7 @@ test('the chapter page blocks rendering with a voice whose engine is unavailable
   await page.reload();
   await appReady(page);
   await expect(narratorRow(page)).toContainText('Book default · E2E Cora');
+  await expect(banner).toHaveCount(0);
   await expect(render).toHaveText('Render chapter');
   await expect(render).toBeEnabled();
 });

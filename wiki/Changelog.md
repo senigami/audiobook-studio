@@ -14,6 +14,8 @@ All notable changes to this project will be documented in this file.
 - **Add chapters from Word and Markdown files:** the Add chapters sheet and the import bar take .docx, .txt and .md files. Word files are read as plain paragraphs; Markdown marks such as # and ** are left out so they are not read aloud. Any other file type is skipped with "Use .docx, .txt or .md".
 - **Cancelled renders say where they stopped:** in the Queue history, a cancelled chapter shows a grey Cancelled label and a line such as "Stopped at 12 of 40 segments", instead of the last progress message in red. Done and Failed are labelled the same way, in green and red.
 - **See what the outside API answers:** Integrations has a "Try it" row under Allow outside apps. It shows "Off · 403" while the switch is off and "On · key needed" when it is on, by asking the server without your key.
+- **A calmer chapter workspace:** the chapter's toolbar is now the window's toolbar: back, the chapter title, the four modes, Play, **...** and the panel button. Previous, next, jump to the next unrendered chapter, bookmarks and Rename are in the menu under the chapter title; the View choices are in **...**, where Lexicon is now Pronunciation. The panel on the right runs the full height of the window, brush size is a small menu, Revise shows the line you picked, and only lines with a voice colour are underlined. Write uses the same book typeface as the other modes, without a box around it. Cast's Stage view no longer repeats the voice list. The unfinished tools (Casting Call, Script Supervisor, Plugin) show only in developer mode.
+- **Chapter workspace on a phone:** all four modes are in a bar at the bottom, the panel is a sheet above it (Cast shows your voices as buttons), and Render chapter is in **...**.
 - **Wiki and handbook brought up to date:** the wiki pages and the online handbook now describe the book tabs, the chapter workspace modes, Stage view, cloud engines and their voice lists, Undo, and queue recovery as they work today.
 
 ## [Fixed] - 2026-12-23
@@ -27,6 +29,8 @@ All notable changes to this project will be documented in this file.
 - **Refresh Plugins during a render says why:** the server waits until the render ends before refreshing plugins, and the page now says so instead of showing "Plugin refresh failed."
 
 ### Chapter editor
+
+- **Render chapter says why it can't run:** when no voice engine is on and ready, or the engine for the chapter's voice is off, the button keeps its name and is greyed out, and a note above the text gives the reason with an **Open Engines** button. It used to read "Disabled" with no reason.
 
 - **Assigning a voice to selected words after an emoji picks the right words:** selecting words in the book view, or painting a word with the word brush, no longer lands one word off for each emoji or rare CJK character earlier in the line.
 - **No mis-assigned selections in safe text:** while safe text is shown and a line reads differently from its source, selecting part of that line no longer offers Assign (it could assign the wrong words). Turn safe text off to assign part of the line, or use the word brush, which still maps words correctly.

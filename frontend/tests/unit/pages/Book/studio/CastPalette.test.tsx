@@ -187,10 +187,14 @@ describe('Cast inspector list', () => {
     expect(getSnapshot().scope).toBe('preview');
   });
 
-  it('tool switch, brush size and the pinned Stage Direction and Performance Cue entries drive the same tool state', () => {
+  it('tool switch, brush size and the pinned Stage Direction and Performance Cue entries drive the same tool state', async () => {
     render(<Harness />);
-    fireEvent.click(within(screen.getByTestId('brush-size')).getByRole('radio', { name: 'Word' }));
+    // Brush size is a pop-up menu under the cast list (M3), not a second segmented control.
+    fireEvent.click(screen.getByTestId('brush-size'));
+    const brushMenu = await screen.findByRole('menu', { name: 'Brush size: Sentence' });
+    fireEvent.click(within(brushMenu).getByRole('menuitemradio', { name: 'Word' }));
     expect(shell.brush).toBe('word');
+    expect(screen.getByTestId('brush-size')).toHaveAccessibleName('Brush size: Word');
     fireEvent.click(rowButton('cast-row-stage'));
     expect(shell.tool).toBe('stage');
     expect(within(screen.getByTestId('cast-tool-switch')).getByRole('radio', { name: 'Stage' })).toHaveAttribute('aria-checked', 'true');
@@ -243,5 +247,27 @@ describe('Cast inspector list', () => {
     fireEvent.click(within(screen.getByTestId('cast-row-maren')).getByRole('button', { name: 'More actions for Maren' }));
     fireEvent.click(await screen.findByText('Promote to book cast'));
     expect(onPromoteCharacter).toHaveBeenCalledWith('maren');
+  });
+});
+
+describe('Cast voices as chips (the phone sheet, collapsed)', () => {
+  it('shows Narrator, this chapter’s cast and + Voice as capsules that arm the brush', () => {
+    const onOpenAddVoice = vi.fn();
+    render(<Harness layout="chips" onOpenAddVoice={onOpenAddVoice} />);
+    const chips = screen.getByTestId('cast-chips');
+    const names = within(chips).getAllByRole('button').map((b) => b.textContent?.trim());
+    expect(names).toEqual(['Narrator', 'Marcus', 'Maren', 'Voice']);
+    // No full list, no brush menu in the compact sheet.
+    expect(screen.queryByRole('list', { name: 'Cast' })).toBeNull();
+    expect(screen.queryByTestId('brush-size')).toBeNull();
+
+    const marcusChip = within(chips).getByRole('button', { name: 'Marcus' });
+    fireEvent.click(marcusChip);
+    expect(shell.selected).toBe('marcus');
+    expect(shell.tool).toBe('voice');
+    expect(within(screen.getByTestId('cast-chips')).getByRole('button', { name: 'Marcus' })).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(within(chips).getByRole('button', { name: 'Voice' }));
+    expect(onOpenAddVoice).toHaveBeenCalledTimes(1);
   });
 });

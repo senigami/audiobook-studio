@@ -120,14 +120,14 @@ describe('ChapterTextPanel', () => {
     });
     expect(screen.queryByLabelText('Chapter manuscript text')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit text' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Editing re-analyzes this chapter');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Anyway' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit anyway' }));
     fireEvent.change(await screen.findByLabelText('Chapter manuscript text'), {
       target: { value: 'Updated rendered text' },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Commit Changes' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Commit changes' }));
 
     await waitFor(() => {
       expect(api.previewSourceTextResync).toHaveBeenCalledWith('chapter-rendered', 'Updated rendered text');
@@ -144,8 +144,8 @@ describe('ChapterTextPanel', () => {
     });
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Text' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Anyway' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit text' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit anyway' }));
 
     fireEvent.change(await screen.findByLabelText('Chapter manuscript text'), {
       target: { value: 'Updated rendered text' },
@@ -154,7 +154,7 @@ describe('ChapterTextPanel', () => {
       expect(onDirtyChange).toHaveBeenLastCalledWith(true);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Commit Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Commit changes' }));
     await waitFor(() => {
       expect(api.previewSourceTextResync).toHaveBeenCalled();
     });
@@ -189,12 +189,12 @@ describe('ChapterTextPanel', () => {
     await waitFor(() => {
       expect(screen.getByText('Original rendered text')).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Text' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Anyway' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit text' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit anyway' }));
     fireEvent.change(await screen.findByLabelText('Chapter manuscript text'), {
       target: { value: 'Updated rendered text' },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Commit Changes' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Commit changes' }));
     return screen.findByRole('dialog', { name: 'Apply these changes?' });
   }
 
@@ -229,8 +229,8 @@ describe('ChapterTextPanel', () => {
       expect(screen.getByText('Original rendered text')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Text' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Anyway' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit text' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit anyway' }));
     fireEvent.change(await screen.findByLabelText('Chapter manuscript text'), {
       target: { value: 'Updated rendered text' },
     });
@@ -249,11 +249,11 @@ describe('ChapterTextPanel', () => {
       expect(screen.getByText('Original rendered text')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Text' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Anyway' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit text' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit anyway' }));
 
     expect(await screen.findByRole('button', { name: 'Discard' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Commit Changes' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Commit changes' })).toBeDisabled();
   });
 
   it('Write mode (variant="immediate") skips the Edit Text/Edit Anyway click-through for a produced chapter', async () => {
@@ -262,14 +262,14 @@ describe('ChapterTextPanel', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('Chapter manuscript text')).toBeInTheDocument();
     });
-    expect(screen.queryByRole('button', { name: 'Edit Text' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit text' })).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByText(/Editing the full source\. Committing re-syncs voice assignments/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Chapter manuscript text'), {
       target: { value: 'Updated rendered text' },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Commit Changes' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Commit changes' }));
 
     await waitFor(() => {
       expect(api.previewSourceTextResync).toHaveBeenCalledWith('chapter-rendered', 'Updated rendered text');
@@ -322,7 +322,7 @@ describe('ChapterTextPanel', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Voice assignments are matched best-effort');
       expect(screen.queryByLabelText('Chapter manuscript text')).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Edit Anyway' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Edit anyway' }));
       expect(await screen.findByLabelText('Chapter manuscript text')).toBeInTheDocument();
     });
   });

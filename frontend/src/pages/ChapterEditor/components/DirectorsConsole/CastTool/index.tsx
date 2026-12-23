@@ -22,6 +22,7 @@ import { useDirtyGuard } from '../DirtyGuardContext';
 import type { DirectorsTool } from '../types';
 import {
   InspectorContent,
+  useCompactInspector,
   useModeExit,
   useWorkspaceActions,
   useWorkspaceStatus,
@@ -30,6 +31,7 @@ import {
 import { PaintingHud } from '../PaintingHud';
 import { ACTIVE_STATUSES } from '@/utils/jobStatus';
 import { changedSpanIds, snapshotAssignments, type AssignmentSnapshot } from './modeExitRender';
+import { castRenderAction } from './renderAction';
 import { CueEditor } from './CueEditor';
 import type { LineAnchor } from '@/pages/ChapterEditor/components/ScriptView';
 import {
@@ -91,6 +93,8 @@ const CastToolBody: React.FC = () => {
   const { chapterId: routeChapterId } = useParams<{ chapterId?: string }>();
   // View, safe text and section numbers live in the workspace toolbar's View menu.
   const { viewMode, setViewMode, showSafeText, setShowSafeText, showNumbers, setShowNumbers } = useWorkspaceView();
+  // Phone width with the sheet collapsed: the cast shows as voice chips.
+  const compactInspector = useCompactInspector();
   const [voiceSheet, setVoiceSheet] = useState<{ mode: 'cast' | 'narrator'; anchor: SheetAnchor | null } | null>(null);
   const [extraInChapterIds, setExtraInChapterIds] = useState<ReadonlySet<string>>(() => new Set());
   const [tool, setTool] = useState<CastToolKind>('select');
@@ -274,13 +278,7 @@ const CastToolBody: React.FC = () => {
   });
 
   const jobActive = Boolean(job && ACTIVE_STATUSES.has(job.status));
-  const renderLabel = queueButtonLabel === 'Rebuild'
-    ? 'Re-render chapter'
-    : queueButtonLabel === 'Complete'
-      ? 'Complete render'
-      : queueButtonLabel === 'Queue'
-        ? 'Render chapter'
-        : queueButtonLabel;
+  const renderAction = castRenderAction(queueButtonLabel, queueButtonTitle);
   useWorkspaceActions({
     onExport: (format) => void handleExportAudio(format),
     exportingFormat,
@@ -289,8 +287,9 @@ const CastToolBody: React.FC = () => {
     onCommitText: hasUnsavedChanges ? handleRequestResyncPreview : undefined,
     onRender: handleQueue,
     onComplete: queueButtonLabel === 'Complete' ? handleQueue : undefined,
-    renderLabel,
-    renderDisabled: submitting || saving || queueButtonLabel === 'Disabled' || queueButtonLabel === 'Unavailable',
+    renderLabel: renderAction.label,
+    renderDisabled: submitting || saving || Boolean(renderAction.blockedReason),
+    renderBlockedReason: renderAction.blockedReason,
     onStopRender: jobActive ? handleStopAll : undefined,
   });
 
@@ -587,11 +586,13 @@ const CastToolBody: React.FC = () => {
 
   return (
     <section className="book-stage-studio" data-testid="stage-studio" aria-label="Studio">
-      {!projectVoiceStatus.enabled && projectVoiceStatus.message && (
+      {/* A blocked render is explained by the workspace banner; this note is
+          for the book's default voice when this chapter can still render. */}
+      {!renderAction.blockedReason && !projectVoiceStatus.enabled && projectVoiceStatus.message && (
         <div className="studio-stage__engine-warning" role="alert">
           <AlertTriangle size={18} aria-hidden="true" />
           <div>
-            <strong>Project Default Voice Engine Unavailable</strong>
+            <strong>The book&rsquo;s default voice can&rsquo;t render</strong>
             <span>{projectVoiceStatus.message}</span>
           </div>
         </div>
@@ -657,6 +658,7 @@ const CastToolBody: React.FC = () => {
               showNumbers={showNumbers}
               onShowNumbersChange={setShowNumbers}
               hideToolbarControls
+              showStageVoices={false}
             />
           ) : (
             <ScriptViewFallback loading={scriptViewLoading} textContent={chapter?.text_content || ''} />
@@ -696,9 +698,10 @@ const CastToolBody: React.FC = () => {
           localVoice={studio.localVoice}
           availableVoices={availableVoices}
           chapterDefaultVoiceName={chapterDefaultVoiceName}
+          layout={compactInspector ? 'chips' : 'list'}
         />
         {/* Live render progress only; Render and Complete live in the status bar. */}
-        <div className="cast-tool__render-controls">
+        <div className="cast-tool__render-controls" hidden={compactInspector}>
         <RenderControlsStrip
           progressOnly
           chapter={chapter as any}

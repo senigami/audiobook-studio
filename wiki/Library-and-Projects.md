@@ -73,7 +73,16 @@ Open a chapter from Contents to get its workspace at `/book/<id>/chapter/<chapte
 | **Revise** | E | Fix one line: edit it, split it in two, or render it again. The rest of the chapter keeps its audio. |
 | **Write** | W | Edit the chapter's text. Writing in a chapter that is already cast or rendered asks before it unlocks. |
 
-**Stage view** shows the chapter as a play script: speaker names in capitals, variant names when a line isn't using the default, and stage directions in parentheses. It opens with a list of the chapter's voices, each with a play button.
+The toolbar at the top of the window holds, from left to right: a back button to Contents, the chapter's title (click it for the chapter menu), the four modes, **Play**, **...** (More) and the button that shows or hides the panel on the right.
+
+- **Chapter menu:** Previous chapter, Next chapter, Next unrendered chapter, Bookmark this chapter, your Bookmarks, Rename chapter, and the list of chapters.
+- **More (...):** export, save and next, the **View** choices (Book, Screenplay, Stage, Safe text, Section numbers), Open full reader and **Pronunciation**.
+- **Brush size** (Word, Sentence, Paragraph) is the small menu under the cast list in Cast.
+- When a chapter can't render yet, **Render chapter** stays greyed out and a note above the text says why, with an **Open Engines** button.
+
+**Stage view** shows the chapter as a play script: speaker names in capitals, variant names when a line isn't using the default, and stage directions in parentheses. Outside Cast it opens with a list of the chapter's voices, each with a play button.
+
+On a phone, the four modes sit in a bar at the bottom of the screen, the panel becomes a sheet above it (in Cast it shows your voices as buttons; drag or tap the handle for the full list), and **Render chapter** is in **...**.
 
 ### Saving and conflicts
 

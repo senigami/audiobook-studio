@@ -40,8 +40,9 @@ describe('chapter rename through the workspace', () => {
       <Route path="/book/:bookId/chapter/:chapterId" element={<BookLayout />} />
     </Routes></MemoryRouter>);
     await screen.findByText('Old title');
-    fireEvent.click(screen.getByRole('button', { name: 'Chapter actions: Old title' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename chapter' }));
+    // Rename lives in the chapter menu that opens from the title (M3).
+    fireEvent.click(screen.getByRole('button', { name: 'Chapter menu: Old title' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename chapter' }));
     const input = await screen.findByRole('textbox', { name: 'Chapter title' });
     fireEvent.change(input, { target: { value: 'New title' } });
     fireEvent.submit(input.closest('form')!);

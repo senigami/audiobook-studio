@@ -129,11 +129,7 @@ describe('ChapterWorkspace', () => {
   it('selecting a chapter from the dropdown navigates to that chapter route', async () => {
     renderWorkspaceRoute('/book/book-1/chapter/c2');
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Switch chapter' })).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Switch chapter' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Chapter menu: Chapter Two' }));
     fireEvent.click(await screen.findByRole('option', { name: /Chapter Three/i }));
 
     await waitFor(() => {
@@ -145,16 +141,21 @@ describe('ChapterWorkspace', () => {
     renderWorkspaceRoute('/book/book-1/chapter/c2');
 
     // Wait for chapter data to load and effect to run
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Switch chapter' })).toBeInTheDocument();
-    });
+    await screen.findByRole('button', { name: 'Chapter menu: Chapter Two' });
 
     expect(localStorage.getItem('studio.book.book-1.lastChapter')).toBe('c2');
   });
 
   // ── Prev / Next navigation ──────────────────────────────────────────────────
+  // Previous and next live in the chapter menu, opened from the title (M3).
+  async function openChapterMenu(title: string) {
+    fireEvent.click(await screen.findByRole('button', { name: `Chapter menu: ${title}` }));
+    return screen.findByRole('dialog', { name: 'Chapter menu' });
+  }
+
   it('Previous chapter button is disabled for the first chapter', async () => {
     renderWorkspaceRoute('/book/book-1/chapter/c1');
+    await openChapterMenu('Chapter One');
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Previous chapter' })).toBeInTheDocument();
@@ -165,6 +166,7 @@ describe('ChapterWorkspace', () => {
 
   it('Next chapter button is disabled for the last chapter', async () => {
     renderWorkspaceRoute('/book/book-1/chapter/c3');
+    await openChapterMenu('Chapter Three');
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Next chapter' })).toBeInTheDocument();
@@ -175,6 +177,7 @@ describe('ChapterWorkspace', () => {
 
   it('clicking Next navigates to the next chapter route', async () => {
     renderWorkspaceRoute('/book/book-1/chapter/c1');
+    await openChapterMenu('Chapter One');
 
     // The Next/Previous buttons render immediately (before chapters have
     // loaded from the mocked async fetchChapters), disabled until the
@@ -195,6 +198,7 @@ describe('ChapterWorkspace', () => {
 
   it('clicking Previous navigates to the previous chapter route', async () => {
     renderWorkspaceRoute('/book/book-1/chapter/c3');
+    await openChapterMenu('Chapter Three');
 
     // See "clicking Next navigates..." above: wait for enabled, not just present.
     await waitFor(() => {
@@ -238,10 +242,10 @@ describe('ChapterWorkspace', () => {
 
   async function toggleLexiconFromMenu() {
     fireEvent.click(await screen.findByRole('button', { name: 'More' }));
-    fireEvent.click(await within(await screen.findByRole('menu', { name: 'More' })).findByRole('menuitemcheckbox', { name: 'Lexicon' }));
+    fireEvent.click(await within(await screen.findByRole('menu', { name: 'More' })).findByRole('menuitemcheckbox', { name: 'Pronunciation' }));
   }
 
-  it('choosing Lexicon from the More menu opens the panel in the inspector', async () => {
+  it('choosing Pronunciation from the More menu opens the panel in the inspector', async () => {
     renderWorkspaceRoute('/book/book-1/chapter/c1');
     await toggleLexiconFromMenu();
     const panel = await screen.findByTestId('lexicon-panel-stub');
@@ -253,12 +257,12 @@ describe('ChapterWorkspace', () => {
     await toggleLexiconFromMenu();
     expect(await screen.findByTestId('lexicon-panel-stub')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Close Lexicon panel/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Close Pronunciation panel/i }));
 
     expect(screen.queryByTestId('lexicon-panel-stub')).not.toBeInTheDocument();
   });
 
-  it('choosing Lexicon again closes the panel', async () => {
+  it('choosing Pronunciation again closes the panel', async () => {
     renderWorkspaceRoute('/book/book-1/chapter/c1');
     await toggleLexiconFromMenu();
     expect(await screen.findByTestId('lexicon-panel-stub')).toBeInTheDocument();

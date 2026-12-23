@@ -115,6 +115,14 @@ function renderWorkspaceRoute(initialEntry: string) {
   );
 }
 
+// Previous, next, jump and the bookmark commands live in the chapter menu
+// (M3), which opens from the chapter title. Waiting for the titled trigger
+// waits for the chapters to load (R4).
+async function openChapterMenu(title: string) {
+  fireEvent.click(await screen.findByRole('button', { name: `Chapter menu: ${title}` }));
+  return screen.findByRole('dialog', { name: 'Chapter menu' });
+}
+
 // ── Setup / teardown ──────────────────────────────────────────────────────────
 
 beforeEach(() => {
@@ -141,6 +149,7 @@ describe('chapter icon buttons name the chapter they act on', () => {
   it('reads "Previous chapter: <title>", "Next chapter: <title>", the jump target and the bookmarked chapter', async () => {
     vi.mocked(api.fetchChapters).mockResolvedValue(CHAPTERS_MIXED);
     renderWorkspaceRoute('/book/book-1/chapter/ch-partial');
+    await openChapterMenu('Partial Chapter');
 
     expect(await screen.findByRole('button', { name: 'Previous chapter: Done Chapter' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Next chapter: Unrendered Chapter' })).toBeInTheDocument();
@@ -151,6 +160,7 @@ describe('chapter icon buttons name the chapter they act on', () => {
   it('keeps the plain name when there is no chapter on that side', async () => {
     vi.mocked(api.fetchChapters).mockResolvedValue(CHAPTERS_MIXED);
     renderWorkspaceRoute('/book/book-1/chapter/ch-done');
+    await openChapterMenu('Done Chapter');
 
     expect(await screen.findByRole('button', { name: 'Next chapter: Partial Chapter' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Previous chapter' })).toBeDisabled();
@@ -164,6 +174,7 @@ describe('Jump to next unrendered chapter', () => {
     vi.mocked(api.fetchChapters).mockResolvedValue(CHAPTERS_MIXED);
     // Start on ch-done (fully rendered), next unrendered in forward order is ch-partial
     renderWorkspaceRoute('/book/book-1/chapter/ch-done');
+    await openChapterMenu('Done Chapter');
 
     // The button renders (disabled) before chapters have loaded from the
     // mocked async fetchChapters — waiting for mere presence races the
@@ -185,6 +196,7 @@ describe('Jump to next unrendered chapter', () => {
     // Start on ch-unrendered (last). Next unrendered wrapping from ch-unrendered+1 = ch-done? No,
     // ch-done is rendered. So it wraps to ch-partial (index 1).
     renderWorkspaceRoute('/book/book-1/chapter/ch-unrendered');
+    await openChapterMenu('Unrendered Chapter');
 
     // See "navigates to the next unrendered chapter..." above: wait for
     // enabled, not just present — the button renders disabled until
@@ -205,6 +217,7 @@ describe('Jump to next unrendered chapter', () => {
   it('is disabled with "All chapters rendered" title when all chapters are done', async () => {
     vi.mocked(api.fetchChapters).mockResolvedValue(CHAPTERS_ALL_DONE);
     renderWorkspaceRoute('/book/book-1/chapter/c1');
+    await openChapterMenu('Chapter One');
 
     await waitFor(() => {
       const btn = screen.getByRole('button', { name: /^Jump to next unrendered chapter/ });
@@ -222,6 +235,7 @@ describe('Jump to next unrendered chapter', () => {
     ];
     vi.mocked(api.fetchChapters).mockResolvedValue(chapters);
     renderWorkspaceRoute('/book/book-1/chapter/c2');
+    await openChapterMenu('Chapter Two');
 
     // See "navigates to the next unrendered chapter..." above: wait for
     // enabled, not just present (R4).
@@ -244,6 +258,7 @@ describe('Jump to next unrendered chapter', () => {
     ];
     vi.mocked(api.fetchChapters).mockResolvedValue(chapters);
     renderWorkspaceRoute('/book/book-1/chapter/ch-seg-done');
+    await openChapterMenu('Seg Done');
 
     // See "navigates to the next unrendered chapter..." above: wait for
     // enabled, not just present (R4).
@@ -273,9 +288,7 @@ describe('Bookmarks', () => {
     // and handleAddBookmark falls back to the raw chapterId. Wait for the
     // header to show the real title (proof chapters have loaded) before
     // clicking, rather than a longer timeout (R4).
-    await waitFor(() => {
-      expect(screen.getByText('Done Chapter')).toBeInTheDocument();
-    });
+    await openChapterMenu('Done Chapter');
 
     fireEvent.click(screen.getByRole('button', { name: /^Bookmark this chapter/ }));
 
@@ -297,9 +310,7 @@ describe('Bookmarks', () => {
     // chapters to have actually loaded (real title, not the raw id) before
     // the first click — both the bookmark label and the enabled state of
     // Next chapter below depend on it (R4).
-    await waitFor(() => {
-      expect(screen.getByText('Done Chapter')).toBeInTheDocument();
-    });
+    await openChapterMenu('Done Chapter');
 
     // Bookmark ch-done
     fireEvent.click(screen.getByRole('button', { name: /^Bookmark this chapter/ }));
@@ -311,6 +322,7 @@ describe('Bookmarks', () => {
     });
 
     // Open bookmarks and navigate back
+    await openChapterMenu('Partial Chapter');
     fireEvent.click(screen.getByRole('button', { name: 'Show bookmarks' }));
     await waitFor(() => {
       expect(screen.getByRole('menu', { name: 'Bookmarks' })).toBeInTheDocument();
@@ -330,9 +342,7 @@ describe('Bookmarks', () => {
 
     // See "clicking Bookmark this chapter persists..." above: wait for the
     // real title (chapters loaded) before clicking (R4).
-    await waitFor(() => {
-      expect(screen.getByText('Done Chapter')).toBeInTheDocument();
-    });
+    await openChapterMenu('Done Chapter');
 
     fireEvent.click(screen.getByRole('button', { name: /^Bookmark this chapter/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Show bookmarks' }));

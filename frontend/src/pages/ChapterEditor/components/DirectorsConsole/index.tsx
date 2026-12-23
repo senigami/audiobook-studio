@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpenText, ClipboardList, Download, Puzzle, Radar, SkipBack, SkipForward, Square, X, Zap, CheckCheck } from 'lucide-react';
+import { BookOpenText, ClipboardList, Download, Play, Puzzle, Radar, SkipBack, SkipForward, Square, X, Zap, CheckCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Job } from '@/types';
 import { directorsConsoleTools } from './registry';
@@ -7,11 +7,12 @@ import { DirtyGuardProvider } from './DirtyGuardContext';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { MobileModeSwitcher } from './MobileModeSwitcher';
-import { WorkspaceToolbar } from './WorkspaceToolbar';
+import { WorkspaceToolbar, type ToolbarLeading } from './WorkspaceToolbar';
 import type { ToolbarMenuEntry } from './ToolbarMenu';
 import { Inspector } from './Inspector';
 import { StatusBar } from './StatusBar';
 import { FailedLinesBanner } from './FailedLinesBanner';
+import { RenderBlockedBanner } from './RenderBlockedBanner';
 import { OnAirIndicator } from '../AmbientStatus';
 import {
   WorkspaceProvider,
@@ -23,15 +24,17 @@ import {
 } from './WorkspaceContext';
 import { loadAndPlay, pause, play, usePlayerBus } from '@/store/playerBus';
 import { requestRailAutoCollapse } from '@/utils/railState';
+import { useDevMode } from '@/utils/devMode';
+import { ToolbarPortal } from '@/app/layout/ToolbarActions';
 
 interface DirectorsConsoleProps {
   /** Tool id to activate initially. Defaults to the first registered tool. */
   initialToolId?: string;
   /** Called when the user switches mode, so the host can remember it. */
   onToolChange?: (toolId: string) => void;
-  /** Chapter wayfinding rendered at the toolbar's leading edge. */
-  leading?: React.ReactNode;
-  /** Lexicon panel content; when given, the overflow menu offers Lexicon. */
+  /** Chapter wayfinding rendered at the toolbar's leading edge; a function receives the rename starter. */
+  leading?: ToolbarLeading;
+  /** Pronunciation (lexicon) panel content; when given, the More menu offers Pronunciation. */
   lexicon?: React.ReactNode;
   chapterTitle?: string;
   chapterId?: string;
@@ -46,6 +49,11 @@ interface DirectorsConsoleProps {
   chapterAudioUrl?: string | null;
   /** Fallback for Render chapter when the active tool offers none. */
   onRenderChapter?: () => void;
+  /**
+   * Why the chapter cannot render, when the host already knows (engines off,
+   * book voice unavailable). The active tool's own reason wins.
+   */
+  renderBlockedReason?: string;
   onOpenFullReader?: () => void;
 }
 
@@ -54,9 +62,6 @@ interface DirtyState {
   message?: string;
 }
 
-// Only Listen works at phone width (INV-MAP-4: the others are filtered out
-// of the data, never just hidden with CSS).
-const MOBILE_ELIGIBLE_TOOL_IDS = new Set(['booth']);
 const HOME_TOOL_ID = 'cast';
 const TOOL_ICONS: Record<string, LucideIcon> = {
   'casting-call': Radar,
@@ -73,9 +78,12 @@ function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * The chapter workspace: one toolbar (wayfinding, mode switch, View, Play,
- * overflow, inspector toggle), a centered reading canvas with the active
- * mode inside it, the inspector on the right, and the status bar below.
+ * The chapter workspace (M3): one toolbar, which is the window toolbar
+ * (title with its chapter menu, mode switch, Play, one More menu, inspector
+ * toggle), a banner when Render chapter is blocked, a centered reading canvas
+ * with the active mode inside it, the full-height inspector on the right,
+ * and the status bar below. At phone width the modes move to a bottom bar,
+ * the inspector becomes a sheet above it, and Render chapter moves into More.
  *
  * Modes report up through WorkspaceContext (status numbers, overflow
  * commands, inspector content, a leave-mode hook) and DirtyGuardContext
@@ -95,13 +103,19 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   onOpenEngineSettings,
   chapterAudioUrl,
   onRenderChapter,
+  renderBlockedReason: hostBlockedReason,
   onOpenFullReader,
 }) => {
-  const tools = directorsConsoleTools;
+  const devMode = useDevMode();
+  // Placeholder tools (Casting Call, Script Supervisor, Plugin) do nothing
+  // yet, so they exist only in developer mode (the devMode convention).
+  const tools = useMemo(
+    () => directorsConsoleTools.filter((tool) => devMode || !tool.demoPlaceholder),
+    [devMode],
+  );
   const isMobile = useMediaQuery('(max-width: 640px)');
   const modeTools = useMemo(() => tools.filter((tool) => (tool.group ?? 'mode') === 'mode'), [tools]);
   const utilityTools = useMemo(() => tools.filter((tool) => tool.group === 'tool'), [tools]);
-  const mobileEligibleTools = useMemo(() => tools.filter((tool) => MOBILE_ELIGIBLE_TOOL_IDS.has(tool.id)), [tools]);
   const initialIndex = Math.max(0, tools.findIndex((tool) => tool.id === initialToolId));
   const [activeToolId, setActiveToolId] = useState<string>(tools[initialIndex]?.id ?? tools[0]?.id);
 
@@ -187,17 +201,22 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isMobile, modeTools, pendingToolId, requestSwitch]);
 
-  // Crossing into phone width on a desktop-only mode lands on Listen. The
-  // guard is bypassed: the old mode's controls are leaving the DOM, so there
-  // is nothing left to confirm against.
+  // Every mode works at phone width (M3: a bottom mode bar). A utility tool
+  // has no place there, so phone width (or developer mode turning off) lands
+  // on Cast. The guard is bypassed: that tool's controls are leaving.
   useEffect(() => {
-    if (!isMobile) return;
-    if (MOBILE_ELIGIBLE_TOOL_IDS.has(activeToolId)) return;
-    const fallback = mobileEligibleTools[0]?.id;
+    const isUtility = !modeTools.some((tool) => tool.id === activeToolId);
+    if (!isUtility || (!isMobile && tools.some((tool) => tool.id === activeToolId))) return;
+    const fallback = modeTools.find((tool) => tool.id === HOME_TOOL_ID)?.id ?? modeTools[0]?.id;
     if (fallback) setActiveToolId(fallback);
     setDirtyState({ isDirty: false });
     setPendingToolId(null);
-  }, [isMobile, activeToolId, mobileEligibleTools]);
+  }, [isMobile, activeToolId, modeTools, tools]);
+
+  // The inspector is a sheet at phone width; it starts collapsed and
+  // collapses again on a mode change.
+  const [sheetExpanded, setSheetExpanded] = useState(false);
+  useEffect(() => { setSheetExpanded(false); }, [activeToolId]);
 
   useEffect(() => {
     if (!focusMode) return;
@@ -213,7 +232,8 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
     canvasHudTarget,
     focusMode,
     setFocusMode,
-  }), [viewMode, showSafeText, showNumbers, registerModeExit, inspectorTarget, canvasHudTarget, focusMode]);
+    compactInspector: isMobile && !sheetExpanded,
+  }), [viewMode, showSafeText, showNumbers, registerModeExit, inspectorTarget, canvasHudTarget, focusMode, isMobile, sheetExpanded]);
 
   const playerBus = usePlayerBus();
   const isThisChapterLoaded = Boolean(chapterAudioUrl) && playerBus.audioUrl === chapterAudioUrl;
@@ -228,7 +248,17 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
     loadAndPlay({ scope: 'chapter', title: chapterTitle, audioUrl: chapterAudioUrl, autoplay: true });
   };
 
+  const renderAction = actions?.onRender ?? onRenderChapter;
+  // The active tool's reason wins; the host's applies to tools that report none.
+  const blockedReason = actions ? (actions.renderBlockedReason ?? (actions.onRender ? undefined : hostBlockedReason)) : hostBlockedReason;
+  const renderLabel = actions?.renderLabel ?? 'Render chapter';
+  const renderDisabled = Boolean(actions?.renderDisabled) || Boolean(blockedReason);
+
   const overflowEntries: ToolbarMenuEntry[] = [];
+  // At phone width there is no status bar; Render chapter lives here.
+  if (isMobile) {
+    overflowEntries.push({ kind: 'item', id: 'render', label: renderLabel, icon: Play, disabled: !renderAction || renderDisabled, onSelect: () => renderAction?.() });
+  }
   if (actions?.onExport) {
     const busy = Boolean(actions.exportingFormat);
     overflowEntries.push(
@@ -245,18 +275,30 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   if (actions?.onCommitText) {
     overflowEntries.push({ kind: 'item', id: 'commit-text', label: 'Commit text changes', icon: Zap, onSelect: () => actions.onCommitText?.() });
   }
-  if (actions?.onComplete) {
+  // On a phone the Render entry above already reads "Complete render" then.
+  if (actions?.onComplete && !(isMobile && renderLabel === 'Complete render')) {
     overflowEntries.push({ kind: 'item', id: 'complete', label: 'Complete render', icon: CheckCheck, onSelect: () => actions.onComplete?.() });
   }
   if (actions?.onStopRender) {
     overflowEntries.push({ kind: 'item', id: 'stop-render', label: 'Stop rendering', icon: Square, onSelect: () => actions.onStopRender?.() });
   }
   if (overflowEntries.length > 0) overflowEntries.push({ kind: 'separator', id: 'sep-chapter' });
+  // View: how Cast shows the text (the toolbar has no separate View button).
+  // Only Cast reads it, so the other modes leave it out.
+  if (activeToolId === HOME_TOOL_ID) overflowEntries.push(
+    { kind: 'heading', id: 'view-heading', label: 'View' },
+    { kind: 'check', id: 'view-book', role: 'menuitemradio', label: 'Book', checked: viewMode === 'book', onSelect: () => setViewMode('book') },
+    { kind: 'check', id: 'view-script', role: 'menuitemradio', label: 'Screenplay', checked: viewMode === 'script', onSelect: () => setViewMode('script') },
+    { kind: 'check', id: 'view-stage', role: 'menuitemradio', label: 'Stage', checked: viewMode === 'stage', onSelect: () => setViewMode('stage') },
+    { kind: 'check', id: 'view-safe', label: 'Safe text', checked: showSafeText, onSelect: () => setShowSafeText((value) => !value) },
+    { kind: 'check', id: 'view-numbers', label: 'Section numbers', checked: showNumbers, onSelect: () => setShowNumbers((value) => !value) },
+    { kind: 'separator', id: 'sep-view' },
+  );
   if (onOpenFullReader) {
     overflowEntries.push({ kind: 'item', id: 'full-reader', label: 'Open full reader', icon: BookOpenText, onSelect: onOpenFullReader });
   }
   if (lexicon) {
-    overflowEntries.push({ kind: 'check', id: 'lexicon', label: 'Lexicon', checked: lexiconOpen, onSelect: () => setLexiconOpen((open) => !open) });
+    overflowEntries.push({ kind: 'check', id: 'lexicon', label: 'Pronunciation', checked: lexiconOpen, onSelect: () => setLexiconOpen((open) => !open) });
   }
   if (!isMobile && utilityTools.length > 0) {
     overflowEntries.push({ kind: 'separator', id: 'sep-tools' }, { kind: 'heading', id: 'tools-heading', label: 'Tools' });
@@ -264,16 +306,18 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
       overflowEntries.push({ kind: 'item', id: `tool-${tool.id}`, label: tool.label, icon: TOOL_ICONS[tool.id], onSelect: () => requestSwitch(tool.id) });
     });
   }
+  while (overflowEntries[overflowEntries.length - 1]?.kind === 'separator') overflowEntries.pop();
 
-  const visibleModes = (isMobile ? [] : modeTools).map((tool) => ({ id: tool.id, label: tool.label, shortcut: tool.shortcut }));
-  const inspectorHidden = isMobile || (!lexiconOpen && (!inspectorOpen || focusMode));
-  const renderAction = actions?.onRender ?? onRenderChapter;
+  const visibleModes = modeTools.map((tool) => ({ id: tool.id, label: tool.label, shortcut: tool.shortcut }));
+  const inspectorHidden = isMobile
+    ? focusMode && !lexiconOpen
+    : !lexiconOpen && (!inspectorOpen || focusMode);
 
   const lexiconOverlay = lexicon && lexiconOpen ? (
-    <section className="workspace-inspector__section" aria-label="Lexicon">
+    <section className="workspace-inspector__section" aria-label="Pronunciation">
       <header className="workspace-inspector__header">
-        <span>Lexicon</span>
-        <button type="button" className="workspace-toolbar__icon-btn" onClick={() => setLexiconOpen(false)} aria-label="Close Lexicon panel">
+        <span>Pronunciation</span>
+        <button type="button" className="workspace-toolbar__icon-btn" onClick={() => setLexiconOpen(false)} aria-label="Close Pronunciation panel">
           <X size={14} aria-hidden="true" />
         </button>
       </header>
@@ -283,33 +327,36 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
 
   return (
     <WorkspaceProvider value={bridge}>
-      <div className={`workspace${focusMode ? ' workspace--focus' : ''}`} data-testid="directors-console" data-mode={activeTool?.id}>
-        <WorkspaceToolbar
-          leading={leading}
-          chapterTitle={chapterTitle}
-          chapterId={chapterId}
-          onRenameChapter={onRenameChapter}
-          modes={visibleModes}
-          activeModeId={activeTool?.id ?? ''}
-          onSelectMode={requestSwitch}
-          showModeSwitch={!isMobile}
-          view={bridge.view}
-          canPlay={Boolean(chapterAudioUrl)}
-          isPlaying={isPlaying}
-          onTogglePlay={handleTogglePlay}
-          overflowEntries={overflowEntries}
-          inspectorOpen={!inspectorHidden}
-          onToggleInspector={() => {
-            if (inspectorHidden) {
-              setInspectorOpen(true);
-              setFocusMode(false);
-            } else {
-              setLexiconOpen(false);
-              setInspectorOpen(false);
-            }
-          }}
-          showDesktopControls={!isMobile}
-        />
+      <div className={`workspace${focusMode ? ' workspace--focus' : ''}${isMobile ? ' workspace--phone' : ''}`} data-testid="directors-console" data-mode={activeTool?.id}>
+        <ToolbarPortal>
+          <WorkspaceToolbar
+            leading={leading}
+            chapterTitle={chapterTitle}
+            chapterId={chapterId}
+            onRenameChapter={onRenameChapter}
+            modes={visibleModes}
+            activeModeId={activeTool?.id ?? ''}
+            onSelectMode={requestSwitch}
+            showModeSwitch={!isMobile}
+            canPlay={Boolean(chapterAudioUrl)}
+            isPlaying={isPlaying}
+            onTogglePlay={handleTogglePlay}
+            overflowEntries={overflowEntries}
+            inspectorOpen={!inspectorHidden}
+            onToggleInspector={() => {
+              if (inspectorHidden) {
+                setInspectorOpen(true);
+                setFocusMode(false);
+              } else {
+                setLexiconOpen(false);
+                setInspectorOpen(false);
+              }
+            }}
+            showDesktopControls={!isMobile}
+          />
+        </ToolbarPortal>
+
+        <RenderBlockedBanner reason={blockedReason} onOpenEngines={onOpenEngineSettings} />
 
         <div className="workspace__body">
           <div className="workspace-canvas" role="tabpanel" aria-label={activeTool?.label}>
@@ -324,26 +371,39 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
             hidden={inspectorHidden}
             slotRef={setInspectorTarget}
             overlay={lexiconOverlay}
-            label={lexiconOpen ? 'Lexicon' : `${activeTool?.label ?? ''} inspector`}
+            label={lexiconOpen ? 'Pronunciation' : `${activeTool?.label ?? ''} inspector`}
+            presentation={isMobile ? 'sheet' : 'column'}
+            expanded={sheetExpanded || Boolean(lexiconOverlay)}
+            onExpandedChange={(next) => {
+              // Pronunciation holds the sheet open; collapsing it closes the panel.
+              if (!next && lexiconOverlay) setLexiconOpen(false);
+              setSheetExpanded(next);
+            }}
           />
         </div>
 
         <FailedLinesBanner job={failedJob} onSwitchVoice={() => requestSwitch(HOME_TOOL_ID)} onOpenEngineSettings={onOpenEngineSettings} />
 
-        <StatusBar
-          words={wordCount}
-          lines={status?.lines}
-          byNarrator={status?.byNarrator}
-          saveState={status?.saveState}
-          onAir={<OnAirIndicator job={chapterJob} />}
-          onRender={renderAction}
-          renderLabel={actions?.renderLabel}
-          renderDisabled={actions?.renderDisabled}
-        />
+        {!isMobile && (
+          <StatusBar
+            words={wordCount}
+            lines={status?.lines}
+            byNarrator={status?.byNarrator}
+            saveState={status?.saveState}
+            onAir={<OnAirIndicator job={chapterJob} />}
+            onRender={renderAction}
+            renderLabel={renderLabel}
+            renderDisabled={renderDisabled}
+          />
+        )}
+
+        {isMobile && (
+          <div className="workspace-phone-status"><OnAirIndicator job={chapterJob} /></div>
+        )}
 
         {isMobile && (
           <MobileModeSwitcher
-            tools={mobileEligibleTools.map((tool) => ({ id: tool.id, label: tool.label, icon: tool.icon as LucideIcon }))}
+            tools={modeTools.map((tool) => ({ id: tool.id, label: tool.label, icon: tool.icon as LucideIcon }))}
             activeToolId={activeToolId}
             onSelect={requestSwitch}
           />

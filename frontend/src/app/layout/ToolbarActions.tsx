@@ -35,3 +35,16 @@ export function ToolbarActions({ label, children }: { label: string; children: R
   if (slot === null) return null;
   return createPortal(row, slot);
 }
+
+/**
+ * Puts a page's whole toolbar into the window toolbar at every width. The
+ * chapter editor uses it so its toolbar is the window toolbar (M3): one row,
+ * not the book toolbar with the editor's own toolbar under it. With no shell
+ * (a unit test) it renders in place.
+ */
+export function ToolbarPortal({ children }: { children: ReactNode }) {
+  const slot = useContext(ToolbarSlotContext);
+  if (slot === undefined) return <>{children}</>;
+  if (slot === null) return null;
+  return createPortal(children, slot);
+}

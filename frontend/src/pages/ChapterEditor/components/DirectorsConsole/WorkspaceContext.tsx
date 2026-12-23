@@ -44,6 +44,8 @@ export interface WorkspaceActions {
   onComplete?: () => void;
   renderLabel?: string;
   renderDisabled?: boolean;
+  /** Why Render chapter cannot run (engines off, voice unavailable); shown in a banner. */
+  renderBlockedReason?: string;
   onStopRender?: () => void;
 }
 
@@ -58,6 +60,8 @@ export interface WorkspaceBridge {
   canvasHudTarget: HTMLElement | null;
   focusMode: boolean;
   setFocusMode: (value: boolean) => void;
+  /** Phone width with the inspector sheet collapsed: tools show their compact form (Cast's voice chips). */
+  compactInspector: boolean;
 }
 
 const WorkspaceContext = createContext<WorkspaceBridge | null>(null);
@@ -70,7 +74,12 @@ export function useWorkspaceBridge(): WorkspaceBridge | null {
   return useContext(WorkspaceContext);
 }
 
-/** View settings from the toolbar's View menu; local state outside a workspace. */
+/** True when the active tool should show its compact inspector (phone, sheet collapsed). */
+export function useCompactInspector(): boolean {
+  return useContext(WorkspaceContext)?.compactInspector ?? false;
+}
+
+/** View settings from the More menu's View section; local state outside a workspace. */
 export function useWorkspaceView(): WorkspaceView {
   const bridge = useContext(WorkspaceContext);
   const [viewMode, setViewMode] = useState<ScriptViewMode>('book');
@@ -114,6 +123,7 @@ export function useWorkspaceActions(actions: WorkspaceActions): void {
     Boolean(actions.onComplete),
     actions.renderLabel ?? null,
     Boolean(actions.renderDisabled),
+    actions.renderBlockedReason ?? null,
     Boolean(actions.onStopRender),
   ].join('|');
 
@@ -132,6 +142,7 @@ export function useWorkspaceActions(actions: WorkspaceActions): void {
       onComplete: call('onComplete') as WorkspaceActions['onComplete'],
       renderLabel: current.renderLabel,
       renderDisabled: current.renderDisabled,
+      renderBlockedReason: current.renderBlockedReason,
       onStopRender: call('onStopRender') as WorkspaceActions['onStopRender'],
     });
     // shape captures every field that changes what the shell shows
