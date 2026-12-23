@@ -167,6 +167,20 @@ def test_category_terminal_does_not_add_duplicate():
     assert result == "Already done."
 
 
+def test_category_terminal_promotes_trailing_comma():
+    assert _apply_only("terminal", "Trailing comma,") == "Trailing comma."
+
+
+def test_sanitize_keeps_trailing_pause_markers():
+    """#486: a title ending in ';;' must still reach the engine with both pauses.
+
+    The terminal step used to read the last ';' as soft punctuation and turn it
+    into '.', so 'Nothing.;;' arrived as 'Nothing;.' and XTTS never paused.
+    """
+    result = sanitize_text("Chapter 1: The King of Nothing.;;")
+    assert result == "Chapter 1: The King of Nothing.;;"
+
+
 def test_category_punct_spacing_collapses_spaces():
     result = _apply_only("punct_spacing", "Too   many   spaces")
     assert "  " not in result

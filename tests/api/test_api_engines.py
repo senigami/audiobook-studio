@@ -177,6 +177,32 @@ def test_engine_test_endpoint_delegates_run_test(clean_db, client, tmp_path):
     bridge.run_test.assert_called_once_with("mockengine")
 
 
+def test_engine_test_writes_last_test_into_plugin_data_not_plugin_folder(clean_db, client, tmp_path):
+    """#477: last_test.json belongs to Studio's plugin data dir, never the plugin checkout."""
+    bridge = MagicMock()
+    bridge.run_test.return_value = {"ok": True, "message": "Test passed"}
+    registration = SimpleNamespace(
+        manifest=SimpleNamespace(module_path="tts_engines.tts_mock.plugin.server.engine")
+    )
+    plugin_dir = tmp_path / "tts_engines" / "tts_mock"
+    assets_dir = plugin_dir / "assets"
+    assets_dir.mkdir(parents=True)
+    (assets_dir / "test_output.wav").write_bytes(b"wav content")
+    plugin_data = tmp_path / "plugin_data"
+
+    with patch("app.api.routers.engines_test.create_voice_bridge", return_value=bridge), \
+         patch("app.engines.registry.load_engine_registry", return_value={"mockengine": registration}), \
+         patch("app.core.config.PLUGINS_DIR", tmp_path / "tts_engines"), \
+         patch("app.core.config.PLUGIN_DATA_DIR", plugin_data):
+        response = client.post("/api/engines/mockengine/test")
+
+    assert response.status_code == 200
+    assert not (assets_dir / "last_test.json").exists()
+    import json
+    stored = json.loads((plugin_data / "mockengine" / "last_test.json").read_text(encoding="utf-8"))
+    assert stored == response.json()
+
+
 def test_engine_test_endpoint_handles_tts_server_registry_shape(clean_db, client, tmp_path):
     bridge = MagicMock()
     bridge.run_test.return_value = {"ok": True, "message": "Test passed"}

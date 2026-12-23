@@ -88,14 +88,14 @@ class VoiceBridge:
                 data["health_message"] = data["health"]["message"]
                 data["setup_message"] = data["health"]["message"]
 
-        # Enrich with the latest plugin-local test metadata.
-        from app.core.config import PLUGINS_DIR  # noqa: PLC0415
+        # Enrich with the latest self-test result kept in plugin data.
+        from app.engines.test_metadata import last_test_path  # noqa: PLC0415
         for data in results:
             engine_id = data.get("engine_id")
-            if not engine_id:
+            try:
+                meta_path = last_test_path(engine_id)
+            except ValueError:
                 continue
-            safe_id = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in str(engine_id))
-            meta_path = PLUGINS_DIR / f"tts_{safe_id}" / "assets" / "last_test.json"
             if meta_path.exists():
                 try:
                     data["last_test"] = json.loads(meta_path.read_text(encoding="utf-8"))

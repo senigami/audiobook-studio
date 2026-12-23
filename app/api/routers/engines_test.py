@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse, FileResponse
 from ...engines.bridge import create_voice_bridge
+from ...engines.test_metadata import last_test_path as engine_last_test_path
 from ...utils.pathing import contained_path
 from .engines_shared import _check_engine_id, _safe_resolve_plugin_dir
 
@@ -79,7 +80,7 @@ def test_engine(engine_id: str):
             return err
         try:
             output_path = contained_path(plugin_dir, "assets", "test_output.wav")
-            last_test_path = contained_path(plugin_dir, "assets", "last_test.json")
+            last_test_path = engine_last_test_path(engine_id)
         except ValueError:
             return JSONResponse({"ok": False, "message": "Could not resolve plugin directory"}, status_code=404)
 
