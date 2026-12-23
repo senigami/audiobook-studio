@@ -8,6 +8,7 @@ test) rather than anything inside the route/helper itself.
 import json
 import os
 import threading
+from contextlib import contextmanager
 
 import pytest
 from fastapi.testclient import TestClient
@@ -288,34 +289,25 @@ def test_peaks_route_concurrent_requests_compute_at_most_once(clean_db, client, 
 
     monkeypatch.setattr(audio_ops_module, "compute_peaks_sidecar", fake_compute)
 
-    lock = chapters_assets_module._get_peaks_lock(str(wav_resolved))
-    real_get_lock = chapters_assets_module._get_peaks_lock
+    key = str(wav_resolved)
+    real_peaks_lock = chapters_assets_module._peaks_lock
     reached_lock = threading.Event()
     contended = {"blocked": None}
 
-    class _SignalingLock:
+    @contextmanager
+    def _signaling_lock(lock_key):
         """Wraps the lock the route really asks for, and records whether the request had to
         queue on it. A lock keyed on anything but this WAV path is free, so it never blocks."""
+        entry = chapters_assets_module._peaks_locks.get(lock_key)
+        contended["blocked"] = entry is not None and entry.lock.locked()
+        reached_lock.set()
+        with real_peaks_lock(lock_key):
+            yield
 
-        def __init__(self, key):
-            self._lock = real_get_lock(key)
+    monkeypatch.setattr(chapters_assets_module, "_peaks_lock", _signaling_lock)
 
-        def __enter__(self):
-            if self._lock.acquire(blocking=False):
-                contended["blocked"] = False
-                reached_lock.set()
-            else:
-                contended["blocked"] = True
-                reached_lock.set()
-                self._lock.acquire()
-            return self
-
-        def __exit__(self, *exc):
-            self._lock.release()
-
-    monkeypatch.setattr(chapters_assets_module, "_get_peaks_lock", _SignalingLock)
-
-    lock.acquire()
+    holder = real_peaks_lock(key)
+    holder.__enter__()
     result_holder = {}
     try:
         def worker():
@@ -333,10 +325,82 @@ def test_peaks_route_concurrent_requests_compute_at_most_once(clean_db, client, 
         assert t.is_alive()
         assert call_count["n"] == 0
     finally:
-        lock.release()
+        holder.__exit__(None, None, None)
 
     t.join(timeout=5)
     assert not t.is_alive()
     assert call_count["n"] == 1
     assert result_holder["response"].status_code == 200
     assert wav_path.with_suffix(".peaks.json").exists()
+
+
+def test_peaks_lock_map_is_empty_after_compute_on_miss(clean_db, client, monkeypatch):
+    """The per-WAV lock entry is dropped once no request holds or waits on it, so
+    the map does not grow with every WAV the server has ever computed peaks for."""
+    pid = create_project("P1")
+    cid = create_chapter(pid, "C1", "T1")
+    _make_chapter_wav(pid, cid)
+    monkeypatch.setattr(audio_ops_module, "compute_peaks_sidecar", lambda path: _sidecar_for(path))
+    chapters_assets_module._peaks_locks.clear()
+
+    response = client.get(
+        f"/api/projects/{pid}/chapters/{cid}/assets/peaks",
+        params={"filename": "chapter.wav"},
+    )
+
+    assert response.status_code == 200
+    assert chapters_assets_module._peaks_locks == {}
+
+
+def test_peaks_lock_entry_survives_while_a_waiter_remains(clean_db):
+    """Dropping the entry while another request still waits on it would let a third
+    request mint a fresh lock and compute concurrently; the entry stays until the last
+    user leaves."""
+    chapters_assets_module._peaks_locks.clear()
+    key = "/tmp/some.wav"
+    outer = chapters_assets_module._peaks_lock(key)
+    outer.__enter__()
+    entry = chapters_assets_module._peaks_locks[key]
+    real_lock = entry.lock
+    waiting = threading.Event()
+    entered = threading.Event()
+
+    class _SignalingLock:
+        """Signals once the waiter has registered on the entry and is about to block."""
+
+        def __enter__(self):
+            waiting.set()
+            real_lock.acquire()
+
+        def __exit__(self, *exc):
+            real_lock.release()
+
+    entry.lock = _SignalingLock()
+
+    leave = threading.Event()
+
+    def waiter():
+        with chapters_assets_module._peaks_lock(key):
+            entered.set()
+            leave.wait(timeout=5)
+
+    t = threading.Thread(target=waiter)
+    t.start()
+    try:
+        assert waiting.wait(timeout=5)
+        assert entry.users == 2
+        assert chapters_assets_module._peaks_locks[key] is entry
+        assert not entered.is_set()
+    finally:
+        outer.__exit__(None, None, None)
+    try:
+        # The first holder has left but the waiter now holds the lock: a third
+        # request must still find this entry, not mint a second lock.
+        assert entered.wait(timeout=5)
+        assert chapters_assets_module._peaks_locks.get(key) is entry
+        assert entry.users == 1
+    finally:
+        leave.set()
+    t.join(timeout=5)
+    assert not t.is_alive()
+    assert chapters_assets_module._peaks_locks == {}

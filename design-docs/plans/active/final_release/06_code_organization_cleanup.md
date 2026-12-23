@@ -2,6 +2,10 @@
 > **Status (2026-12-19):** mostly done. Wave 2 G landed as #374 and the 2026-12-09 audit replaced
 > this list, so the unticked boxes below are stale, not open work. The residue that is still open is
 > tracked in #325 (the #300 line) and #194; 4.6 and 4.7 are obsolete (both files are under 500 lines).
+> **2026-12-23 (#325):** 4.3, 4.4 and 4.8 done. `VoicesModals.tsx` (a 267-line composite, not a bare
+> re-export) moved to `pages/Voices/components/`; `CharactersTab.tsx` and `ProjectBackupsPanel.tsx` moved
+> to `pages/Book/components/`; every success-path JSON read in `api/index.ts` goes through `parseApiResponse`, which
+> no longer leaks the JSON parser's message on a non-JSON body. 4.9 stays with #194 (C2).
 
 Phase 12 final polish. Execute items in the order shown: safe deletions first, then moves, then refactors. Each step lists exact paths, the action, and an acceptance criterion.
 
@@ -230,12 +234,12 @@ Per the policy banner, these are NOT legacy-migration code and must not be kept 
 
 **Verified:** `frontend/src/components/VoicesModals.tsx` imports from `@/pages/Voices/components` and re-exports. It is not a standalone implementation.
 
-- [ ] Find all import sites of `VoicesModals` (from the components path):
+- [x] Find all import sites of `VoicesModals` (from the components path):
   ```
   grep -rn "VoicesModals" frontend/src --include="*.tsx" --include="*.ts"
   ```
-- [ ] Update each import site to point directly to `@/pages/Voices/components/VoiceModals` (or the canonical export from that module).
-- [ ] `git rm frontend/src/components/VoicesModals.tsx`
+- [x] Update each import site to point directly to `@/pages/Voices/components/VoiceModals` (or the canonical export from that module).
+- [x] ~~`git rm frontend/src/components/VoicesModals.tsx`~~ Moved to `pages/Voices/components/VoicesModals.tsx` instead: it composes the modals with props, so it is not a pass-through (2026-12-23).
 - **Acceptance:** `npm run build` passes; no import references the deleted file.
 
 ### 4.4 Move misfiled feature panels
@@ -244,13 +248,13 @@ Per the policy banner, these are NOT legacy-migration code and must not be kept 
 - `CharactersTab.tsx` — belongs with ChapterEditor or Characters page
 - `ProjectBackupsPanel.tsx` — belongs with a project-level page
 
-- [ ] Determine owning page for each:
+- [x] Determine owning page for each:
   ```
   grep -rn "CharactersTab\|ProjectBackupsPanel" frontend/src --include="*.tsx" | grep import
   ```
-- [ ] `git mv frontend/src/components/CharactersTab.tsx frontend/src/pages/<OwningPage>/components/CharactersTab.tsx`
-- [ ] `git mv frontend/src/components/ProjectBackupsPanel.tsx frontend/src/pages/<OwningPage>/components/ProjectBackupsPanel.tsx`
-- [ ] Update all import paths.
+- [x] `git mv frontend/src/components/CharactersTab.tsx frontend/src/pages/<OwningPage>/components/CharactersTab.tsx`
+- [x] `git mv frontend/src/components/ProjectBackupsPanel.tsx frontend/src/pages/<OwningPage>/components/ProjectBackupsPanel.tsx`
+- [x] Update all import paths.
 - **Acceptance:** `npm run build` passes; `frontend/src/components/` no longer contains feature-specific panels.
 
 ### 4.5 Gate dev-only routes
@@ -299,9 +303,9 @@ These are dev tools, not production features.
 
 **Verified:** Lines 17–121 mix `parseApiResponse` (which checks `!res.ok`) with raw `res.json()` calls that do not check status.
 
-- [ ] Audit every method in `frontend/src/api/index.ts` that calls `res.json()` without a `!res.ok` guard.
-- [ ] Replace each raw `res.json()` call with `parseApiResponse(res)`.
-- [ ] Re-run `npm test` (or the frontend test suite).
+- [x] Audit every method in `frontend/src/api/index.ts` that calls `res.json()` without a `!res.ok` guard.
+- [x] Replace each raw `res.json()` call with `parseApiResponse(res)`.
+- [x] Re-run `npm test` (or the frontend test suite).
 - **Acceptance:** `grep "return res.json()" frontend/src/api/index.ts` returns zero results; all API methods use `parseApiResponse`.
 
 ### 4.9 Unify input styles

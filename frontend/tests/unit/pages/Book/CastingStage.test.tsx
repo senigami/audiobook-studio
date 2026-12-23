@@ -8,7 +8,7 @@ vi.mock('@/pages/Book/BookDataContext', () => ({
   useBookDataContext: vi.fn(),
 }));
 
-vi.mock('@/components/CharactersTab', () => ({
+vi.mock('@/pages/Book/components/CharactersTab', () => ({
   CharactersTab: ({ pinnedRow, inheritedVoiceLabel }: { pinnedRow?: React.ReactNode | ((rollup: unknown) => React.ReactNode); inheritedVoiceLabel?: string }) => (
     <section aria-label="Character roster">
       <ul>{typeof pinnedRow === 'function' ? pinnedRow({ characters: [], narrator: { line_count: 3, word_count: 12, overridden_line_count: 0 } }) : pinnedRow}</ul>

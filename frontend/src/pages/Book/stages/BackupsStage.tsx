@@ -1,5 +1,5 @@
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
-import { ProjectBackupsPanel } from '@/components/ProjectBackupsPanel';
+import { ProjectBackupsPanel } from '@/pages/Book/components/ProjectBackupsPanel';
 
 export function BackupsStage() {
   const { actions, project } = useBookDataContext();

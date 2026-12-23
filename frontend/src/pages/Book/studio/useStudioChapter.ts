@@ -6,6 +6,7 @@ import { useRenderGroups } from '@/hooks/useRenderGroups';
 import { useDeferredWhileHeld } from '@/hooks/useDeferredWhileHeld';
 import { useChapterStatus } from '@/pages/ChapterEditor/components/ChapterHeader';
 import { buildChunkGroups } from '@/utils/chunkGroups';
+import { buildPlaybackBlocks } from '@/utils/playbackBlocks';
 import { buildVoiceOptions, getDefaultVoiceProfileName, getVoiceOptionLabel, resolveBookDefaultVoice } from '@/utils/voiceProfiles';
 import { getRawActiveRenderProgress } from '@/utils/chapterRenderProgress';
 import { resolveVoiceEngineStatus, downloadBlob, formatExportFilename } from '@/utils/chapterEditorHelpers';
@@ -489,22 +490,12 @@ export function useStudioChapter({
     return `${speakerName}: ${seg.text_content.slice(0, 40)}${seg.text_content.length > 40 ? '...' : ''}`;
   }, [playingSegmentId, segments, characters]);
 
-  const playbackBlockStartIds = useMemo(() => {
-    const queueSet = new Set(playbackQueue);
-    const consumed = new Set<string>();
-    const blockStarts: string[] = [];
-    const audioGroups = [...(scriptViewData?.audio_groups || [])].sort((a, b) => a.order_index - b.order_index);
-    audioGroups.forEach((group) => {
-      const groupIds = group.span_ids.filter((spanId) => queueSet.has(spanId));
-      if (groupIds.length === 0) return;
-      blockStarts.push(groupIds[0]);
-      groupIds.forEach((spanId) => consumed.add(spanId));
-    });
-    playbackQueue.forEach((segmentId) => {
-      if (!consumed.has(segmentId)) blockStarts.push(segmentId);
-    });
-    return blockStarts;
-  }, [playbackQueue, scriptViewData?.audio_groups]);
+  // Same block definition the playback hook navigates by (AudioGroup, then
+  // ChunkGroup, then the segment alone), so Space starts where Next/Prev agree.
+  const playbackBlockStartIds = useMemo(
+    () => buildPlaybackBlocks(playbackQueue, scriptViewData?.audio_groups || [], chunkGroups).leaders,
+    [playbackQueue, scriptViewData?.audio_groups, chunkGroups],
+  );
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -532,15 +523,6 @@ export function useStudioChapter({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [confirmConfig, isPlaying, playingSegmentId, playbackBlockStartIds, playbackQueue, togglePause, playSegment, stopPlayback]);
 
-  const currentPlaybackBlockIndex = useMemo(() => {
-    if (!playingSegmentId) return -1;
-    return playbackBlockStartIds.findIndex((startId) => {
-      if (startId === playingSegmentId) return true;
-      return scriptViewData?.audio_groups?.some((group) => (
-        group.span_ids.includes(startId) && group.span_ids.includes(playingSegmentId)
-      ));
-    });
-  }, [playbackBlockStartIds, playingSegmentId, scriptViewData?.audio_groups]);
 
   useEffect(() => {
     if (loading) return;
@@ -1047,7 +1029,6 @@ export function useStudioChapter({
     playbackQueue,
     activePlaybackLabel,
     playbackBlockStartIds,
-    currentPlaybackBlockIndex,
     handleRequestResyncPreview,
     handleConfirmResync,
     handleExportAudio,

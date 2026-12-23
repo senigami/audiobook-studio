@@ -44,4 +44,55 @@ describe('api error handling — unchecked res.ok', () => {
 
     await expect(api.fetchProject('missing-id')).rejects.toThrow('Project not found');
   });
+
+  it('rejects with the HTTP status, not a JSON parser message, when an error body is HTML', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 502,
+        json: async () => {
+          throw new SyntaxError("Unexpected token '<', \"<html>\" is not valid JSON");
+        },
+      })
+    );
+
+    const failure = await api.fetchProjects().catch((error: Error & { status?: number }) => error);
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toBe('Request failed');
+    expect((failure as Error & { status?: number }).status).toBe(502);
+  });
+
+  it('rejects a 200 whose body is not JSON with a plain message and the status', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => {
+          throw new SyntaxError('Unexpected end of JSON input');
+        },
+      })
+    );
+
+    const failure = await api.fetchProjects().catch((error: Error & { status?: number }) => error);
+    expect((failure as Error).message).toBe('Unexpected response from the server');
+    expect((failure as Error & { status?: number }).status).toBe(200);
+  });
+
+  it.each([
+    ['saveParallelCap', () => api.saveParallelCap(2)],
+    ['saveEngineCap', () => api.saveEngineCap('xtts', 2)],
+  ])('%s rejects a 200 body that reports an error instead of resolving it as data', async (_name, call) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'error', message: 'Cap not saved' }),
+      })
+    );
+
+    await expect(call()).rejects.toThrow('Cap not saved');
+  });
 });

@@ -1,7 +1,7 @@
 # API Conventions
 
 ```
-spec_version: 1.6.0
+spec_version: 1.6.1
 status: active
 updated: 2026-12-23
 sources:
@@ -20,6 +20,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.6.1   | 2026-12-23 | **Client reading of the envelope (#325).** Every success-path JSON read in `frontend/src/api/index.ts` goes through `parseApiResponse` (the two cap saves included, after their own refusal handling); only the 409 revision-conflict branches read their body directly, to keep the revision fields. A body that is not JSON (a proxy or crash page) no longer surfaces the JSON parser's message: a non-2xx rejects with `Request failed` and the HTTP status, a 2xx rejects with `Unexpected response from the server`. |
 | 1.6.0   | 2026-12-23 | **Manuscript import types (#503).** `POST /api/projects/{id}/chapters` with a `file` reads `.docx`, `.txt` and `.md` (text-processing.md Stage 0) and answers `400 {status: "error", message}` with nothing stored for any other type or an unreadable file (it used to decode every upload as UTF-8 text). New `POST /api/chapters/import-preview` (multipart `file`) reads the file the same way and returns `{status: "ok", word_count}`; it stores nothing and refuses the same files with the same 400. The Add chapters sheet uses it for `.docx` and `.md` rows. |
 | 1.5.0   | 2026-12-22 | **Chapter text saves carry a base revision (#468).** Chapter payloads (`GET /api/chapters/{id}` and the `PUT` response) carry `text_revision`, the first 16 hex characters of the SHA-256 of the LF-normalized `text_content`. `PUT /api/chapters/{id}` accepts an optional `base_revision` form field; with a `text_content` write, the stored text's revision is compared inside the same `_db_lock` hold as the write, and a mismatch returns `409 {status: "conflict", message, current_revision}` with nothing written. The `PUT` response's `text_revision` is the revision of the text that save wrote (computed inside the lock), even if a later writer's text is already visible in the returned `text_content`, so the editor's next save is refused rather than based on text it never saw. No `base_revision` keeps the old unconditional write (restore, scripts); the editor never sends a text save without one. |
 | 1.4.0   | 2026-12-21 | **External API switch (#270):** no open mode (enabled with no key is 403); `GET /api/settings/tts-api`, `GET /api/settings/tts-api-key`, `POST /api/settings/tts-api-key/regenerate`; see security.md 1.7.0. |
@@ -62,6 +63,8 @@ All error responses follow a single envelope:
 | `HTTPException` | FastAPI default shape |
 
 Error messages MUST NOT include exception class names, stack traces, or internal path fragments. See the security note in `app/api/web.py`.
+
+**Client side.** `frontend/src/api/index.ts` reads every success-path JSON body through `parseApiResponse`, which rejects on a non-2xx status or a `status: "error"` body, with the envelope's `message` (or `detail`) and the HTTP status on the error. A body that is not JSON rejects with `Request failed` (non-2xx) or `Unexpected response from the server` (2xx), never the parser's own text.
 
 ---
 

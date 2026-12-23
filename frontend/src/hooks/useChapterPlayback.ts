@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import type { ChapterSegment, AudioGroup } from '@/types';
 import type { ChunkGroup } from '@/utils/chunkGroups';
 import { usePlayerBus, loadAndPlay, play, pause, stop, seek } from '@/store/playerBus';
+import { buildPlaybackBlocks, getBlockMembers } from '@/utils/playbackBlocks';
 
 export function useChapterPlayback(
   projectId: string,
@@ -23,7 +24,7 @@ export function useChapterPlayback(
   const pendingPlaybackRef = useRef<{ segmentId: string; queue: string[] } | null>(null);
   const skimIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Full per-block segment membership, keyed by block-leader id. Populated
-  // once per playSegment() call (see buildBlockQueue) so playFromIndex can
+  // once per playSegment() call (see buildPlaybackBlocks) so playFromIndex can
   // recover a block's full membership (for playingSegmentIds highlighting
   // and missing-audio detection) even though playbackQueueRef.current itself
   // only holds one (leader) entry per block.
@@ -73,7 +74,7 @@ export function useChapterPlayback(
 
     // queue is now the block-leader queue (one entry per block), so it can no
     // longer be filtered directly for a block's full membership — recover the
-    // full membership captured at buildBlockQueue time instead.
+    // full membership captured at buildPlaybackBlocks time instead.
     const groupIds = blockMembersRef.current.get(currentId) ?? [currentId];
 
     setPlayingSegmentId(currentId);
@@ -211,51 +212,15 @@ export function useChapterPlayback(
     }
   };
 
-  const getGroupSegmentIds = (idx: number, queue: string[]): string[] => {
-    if (idx >= queue.length) return [];
-    const segId = queue[idx];
-
-    if (audioGroupsRef.current && audioGroupsRef.current.length > 0) {
-      const group = audioGroupsRef.current.find(g => g.span_ids.includes(segId));
-      if (group) {
-        return queue.filter(qid => group.span_ids.includes(qid));
-      }
-    }
-
-    const group = chunkGroupsRef.current.find(g => g.segments.some(segment => segment.id === segId));
-    if (!group) return [segId];
-    const groupIds = group.segments.map(segment => segment.id);
-    return queue.filter(qid => groupIds.includes(qid));
-  };
-
-  // Normalize a raw per-segment queue down to one entry per block, using each
-  // block's leader (first-encountered) segment id. getGroupSegmentIds is the
-  // single source of truth for block membership (audioGroups first, falling
-  // back to chunkGroups) — walking fullQueue once and marking each block's
-  // full membership as consumed keeps every later entry from re-emitting.
-  // Also returns the full membership captured per leader, since the
-  // block-leader queue itself no longer carries non-leader ids.
-  const buildBlockQueue = (fullQueue: string[]): { blockQueue: string[]; membersByLeader: Map<string, string[]> } => {
-    const consumed = new Set<string>();
-    const blockQueue: string[] = [];
-    const membersByLeader = new Map<string, string[]>();
-    fullQueue.forEach((segId, idx) => {
-      if (consumed.has(segId)) return;
-      blockQueue.push(segId);
-      const memberIds = getGroupSegmentIds(idx, fullQueue);
-      membersByLeader.set(segId, memberIds);
-      memberIds.forEach(memberId => consumed.add(memberId));
-    });
-    return { blockQueue, membersByLeader };
-  };
-
   const playSegment = async (segmentId: string, fullQueue: string[]) => {
     // segmentId may be a non-leader member of its block (e.g. a span deep
     // inside an AudioGroup) — resolve to the block's leader id up front so
     // both the toggle-pause guard below and the navigation queue agree on
     // "which id represents this block".
     const rawIndex = fullQueue.indexOf(segmentId);
-    const memberIds = rawIndex !== -1 ? getGroupSegmentIds(rawIndex, fullQueue) : [segmentId];
+    const memberIds = rawIndex !== -1
+      ? getBlockMembers(segmentId, fullQueue, audioGroupsRef.current, chunkGroupsRef.current)
+      : [segmentId];
     const leaderId = memberIds[0] ?? segmentId;
 
     if (playingSegmentId === leaderId && playerBusState.scope === 'segment') {
@@ -266,7 +231,11 @@ export function useChapterPlayback(
     stopPlayback();
     isPlayingRef.current = true;
 
-    const { blockQueue, membersByLeader } = buildBlockQueue(fullQueue);
+    const { leaders: blockQueue, membersByLeader } = buildPlaybackBlocks(
+      fullQueue,
+      audioGroupsRef.current,
+      chunkGroupsRef.current,
+    );
     playbackQueueRef.current = blockQueue;
     blockMembersRef.current = membersByLeader;
 
