@@ -1724,7 +1724,7 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                 # would otherwise resurrect audio_status='done' and make the next
                 # render reuse stale audio. Drop it. (Mirrored in the xtts handler's
                 # chapter_on_output for the in-thread write path.)
-                if getattr(task, "_cancelled", False):
+                if _task_cancelled(task):
                     return
                 try:
                     # [SEGMENT_SAVED] {path}
@@ -1905,7 +1905,7 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                 # Cancelled renders must not attribute partial/garbage work
                 # to the real engine's calibration baseline (mirrors the
                 # SEGMENT_SAVED cancellation guard above).
-                if getattr(task, "_cancelled", False):
+                if _task_cancelled(task):
                     return
                 try:
                     tokens = line.split("[SEGMENT_ENGINE_SAMPLE]")[1].strip().split()
@@ -2045,7 +2045,7 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                     "jid": context.task_id,
                     "j": j,
                     "on_output": self._relay_output_wrapper(task),
-                    "cancel_check": lambda: getattr(task, "_cancelled", False),
+                    "cancel_check": lambda: _task_cancelled(task),
                 }
                 has_kwargs = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
                 if "text" in sig.parameters or has_kwargs:
@@ -2216,6 +2216,23 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
         finally:
             if wd:
                 wd.unregister_log_listener(log_listener)
+
+
+def _task_cancelled(task: object) -> bool:
+    """Whether a dispatched task has been cancelled.
+
+    A fan-out child's synthetic task is cancelled through the chapter's shared
+    stop event, which its ``_is_cancelled()`` reads; its own ``_cancelled``
+    flag is never set by a chapter cancel. Reading the flag alone let a
+    cancelled line's [SEGMENT_SAVED] write land (#525).
+    """
+    is_cancelled = getattr(task, "_is_cancelled", None)
+    if callable(is_cancelled):
+        try:
+            return bool(is_cancelled())
+        except Exception:
+            logger.warning("Cancel check raised for task %r.", task, exc_info=True)
+    return bool(getattr(task, "_cancelled", False))
 
 
 def _claim_to_dict(claim: object | None) -> dict[str, object]:

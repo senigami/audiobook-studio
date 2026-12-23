@@ -249,6 +249,7 @@ def _build_chapter_synthesis_task(
         )
 
     from ...db.segments import get_chapter_segments as _get_chapter_segments
+    from ...domain.chunk_groups import load_chunk_segments
     from ...orchestration.tasks.synthesis import _manifest_resource_claim
     from tts_engines.tts_mixed.handler import _group_needs_render, _group_ready_audio_path
 
@@ -290,10 +291,14 @@ def _build_chapter_synthesis_task(
 
     def stitch_fn(paths: list[str]) -> None:
         from tts_engines.tts_mixed.handler import stitch_segments, _persist_mixed_chapter_output
-        from ...db import get_connection as _get_connection, update_segments_status_bulk
+        from ...db import update_segments_status_bulk
         from ...db.state import update_job
+        from ...domain.chunk_groups import check_stitch_matches_live_rows
         import time
 
+        # Only the lines this render produced, still as they are now, may be
+        # stitched and called current (#522). Raises before any file is written.
+        unspoken_ids = check_stitch_matches_live_rows(chapter_id, paths)
         out_wav = Path(output_path)
         rc = stitch_segments(chapter_dir, [Path(p) for p in paths], out_wav, lambda _line: None, lambda: False)
         if rc != 0 or not out_wav.exists():
@@ -307,11 +312,9 @@ def _build_chapter_synthesis_task(
             logger.warning("Chapter %s: stitch failed (rc=%s) for task %s.", chapter_id, rc, task_id)
             raise RuntimeError(f"Stitching failed (rc={rc}).")
 
-        with _get_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute("SELECT id FROM chapter_segments WHERE chapter_id = ?", (chapter_id,))
-            sids = [row["id"] for row in cursor.fetchall()]
-            update_segments_status_bulk(sids, chapter_id, "done")
+        # Spoken lines are already done through the guarded write-back; only
+        # the lines the audiobook does not speak are marked here.
+        update_segments_status_bulk(unspoken_ids, chapter_id, "done")
 
         _persist_mixed_chapter_output(task_id, chapter_id, out_wav)
         update_job(task_id, status="done", finished_at=time.time(), progress=1.0, output_wav=out_wav.name)
@@ -323,6 +326,9 @@ def _build_chapter_synthesis_task(
         project_id=project_id,
         output_path=output_path,
         script=segments,
+        # The rows are read again when the render starts, so edits made while
+        # the chapter waited in the queue are what renders (#522).
+        script_loader=lambda: load_chunk_segments(chapter_id),
         voice_profile_id=active_profile,
         max_concurrent_workers=max_concurrent_workers,
         safe_mode=safe_mode,

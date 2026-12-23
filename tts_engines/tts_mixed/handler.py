@@ -292,6 +292,7 @@ def render_one_group(
     *,
     chapter_id: str | None = None,
     lexicon_entries: list | None = None,
+    persist_done: bool = True,
 ) -> RenderGroupResult:
     """Render exactly ONE chunk group and persist its own segment state.
 
@@ -323,6 +324,10 @@ def render_one_group(
         safe_mode: Whether to sanitize/split text before synthesis.
         lexicon_entries: Pre-loaded project lexicon entries (loaded once by
             the caller — zero-impact when empty/``None``).
+        persist_done: Write the group's rows done when it renders. The
+            chapter fan-out passes False and writes them through the
+            write-back guard itself, so an edit made during the render is
+            never overwritten with the old audio (#522).
 
     Returns:
         RenderGroupResult: ``"completed"`` with ``output_path`` set on
@@ -403,16 +408,17 @@ def render_one_group(
         f"[SEGMENT_ENGINE_SAMPLE] {segment_id} {engine} {len(chunk_text)} {segment_render_seconds:.3f}\n"
     )
 
-    generated_at = time.time()
-    group_sids = [gs["id"] for gs in group["segments"]]
-    update_segments_bulk(
-        group_sids,
-        audio_status="done",
-        audio_file_path=seg_out.name,
-        audio_generated_at=generated_at,
-    )
-    if chapter_id:
-        clear_duplicate_segment_audio_paths(chapter_id, group_sids, seg_out.name)
+    if persist_done:
+        generated_at = time.time()
+        group_sids = [gs["id"] for gs in group["segments"]]
+        update_segments_bulk(
+            group_sids,
+            audio_status="done",
+            audio_file_path=seg_out.name,
+            audio_generated_at=generated_at,
+        )
+        if chapter_id:
+            clear_duplicate_segment_audio_paths(chapter_id, group_sids, seg_out.name)
 
     return RenderGroupResult(status="completed", output_path=seg_out)
 

@@ -75,6 +75,39 @@ def guard_profile_name(segment: dict) -> str | None:
     )
 
 
+CHAPTER_CHANGED_MESSAGE = "The chapter changed while it was rendering. Render it again to include the changes."
+
+
+class ChapterChangedDuringRender(RuntimeError):
+    """A chapter's lines changed between the start of its render and the stitch.
+
+    The message is fixed and client-safe, so the render reports it as is.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(CHAPTER_CHANGED_MESSAGE)
+
+
+def check_stitch_matches_live_rows(chapter_id: str, paths: Iterable[str]) -> list[str]:
+    """Confirm the stitch is about to join exactly the chapter's current lines.
+
+    Every spoken row must be done through the guarded write-back and point at
+    the file stitched in its place, in manuscript order. A line edited,
+    recast, added or removed after the render started fails this, so the old
+    audio is never marked current (#522). Returns the ids of the rows the
+    audiobook does not speak; they have no audio and the caller marks them
+    done. Raises ``ChapterChangedDuringRender`` on any mismatch.
+    """
+    rows = load_chunk_segments(chapter_id)
+    spoken = [row for row in rows if is_engine_spoken(row)]
+    stitched = [Path(p).name for p in paths]
+    current = [row.get("audio_file_path") for row in spoken]
+    if any(row.get("audio_status") != "done" for row in spoken) or stitched != current:
+        raise ChapterChangedDuringRender()
+    spoken_ids = {row["id"] for row in spoken}
+    return [row["id"] for row in rows if row["id"] not in spoken_ids]
+
+
 def resolve_segment_profile_name(segment: dict, default_profile: str | None) -> str | None:
     return (
         segment.get("speaker_profile_name")

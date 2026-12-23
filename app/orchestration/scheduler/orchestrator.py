@@ -989,6 +989,8 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
             from app.utils.chapter_files import chapter_wav_filename
             output_path = str(chapter_dir / chapter_wav_filename(payload.get("split_part")))
 
+            from app.domain.chunk_groups import load_chunk_segments
+
             chapter_task = ChapterSynthesisTask(
                 task_id=context.task_id,
                 engine_id=engine_id,
@@ -996,6 +998,7 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
                 project_id=project_id,
                 output_path=output_path,
                 script=segments,
+                script_loader=lambda: load_chunk_segments(chapter_id),
                 voice_profile_id=voice_profile_id,
                 max_concurrent_workers=1,
                 safe_mode=bool(payload.get("safe_mode", True)),
@@ -1029,7 +1032,13 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         """
         from tts_engines.tts_mixed.handler import stitch_segments, _persist_mixed_chapter_output
         from app.db.state import update_job
+        from app.domain.chunk_groups import check_stitch_matches_live_rows
 
+        # Same check as the live stitch (#522): never call changed lines current.
+        unspoken_ids = (
+            check_stitch_matches_live_rows(context.chapter_id, [str(p) for p in segment_paths])
+            if context.chapter_id else []
+        )
         rc = stitch_segments(chapter_dir, segment_paths, output_path, lambda _line: None, lambda: False)
         if rc != 0 or not output_path.exists():
             # Raise-on-failure contract (review fix, W-PAR 008): the parent
@@ -1044,12 +1053,8 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
 
         if context.chapter_id:
             try:
-                from app.db import get_connection, update_segments_status_bulk
-                with get_connection() as conn:
-                    cursor = conn.cursor()
-                    cursor.execute("SELECT id FROM chapter_segments WHERE chapter_id = ?", (context.chapter_id,))
-                    sids = [row["id"] for row in cursor.fetchall()]
-                    update_segments_status_bulk(sids, context.chapter_id, "done")
+                from app.db import update_segments_status_bulk
+                update_segments_status_bulk(unspoken_ids, context.chapter_id, "done")
             except Exception:
                 logger.exception("Recovery: failed to mark segments done for chapter %s.", context.chapter_id)
 
@@ -1161,7 +1166,11 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         # resource admission never acquired a slot (submit()'s own admission
         # loop notices stop_event and releases/skips instead), so there is
         # nothing to release here for it.
-        if resources_reserved:
+        # A chapter fan-out keeps its slot until its children return: lines
+        # already rendering finish or stop first, and freeing the slot now let
+        # the next chapter start while the engine was still busy (#525).
+        # _dispatch_admitted's finally releases it once run() returns.
+        if resources_reserved and not getattr(task, "is_chapter_fanout", False):
             claim_dict = _claim_to_dict(getattr(task, "resource_claim", None))
             claim_dict["task_id"] = task_id
             release_task_resources(task_id=task_id, resource_claims=claim_dict)
