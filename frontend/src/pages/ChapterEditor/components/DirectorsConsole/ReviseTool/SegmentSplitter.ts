@@ -86,3 +86,11 @@ export function findSplitOffset(text: string, maxChars: number, minFloor: number
   while (offset < text.length && /\s/.test(text[offset])) offset++;
   return offset > 0 && offset < text.length ? offset : null;
 }
+
+/**
+ * The server slices Python strings, which count code points; a JS index
+ * counts UTF-16 units, so every emoji before `index` would shift the cut.
+ */
+export function toCodePointOffset(text: string, index: number): number {
+  return Array.from(text.slice(0, index)).length;
+}

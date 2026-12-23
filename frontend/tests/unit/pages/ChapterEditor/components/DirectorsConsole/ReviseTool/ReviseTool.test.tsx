@@ -21,8 +21,10 @@ vi.mock('@/api', () => ({
   },
 }));
 
+const mockReloadBook = vi.fn();
 vi.mock('@/pages/Book/BookDataContext', () => ({
   useBookDataContext: () => ({
+    reload: mockReloadBook,
     bookId: 'proj-123',
     chapters: [{ id: 'chap-1', title: 'Chapter 1' }],
     characters: [{ id: 'marcus', project_id: 'proj-123', name: 'Marcus', speaker_profile_name: 'Marcus Reed', default_emotion: null, color: '#7f77dd', chapter_id: null }],
@@ -232,6 +234,53 @@ describe('Revise', () => {
     fireEvent.click(within(screen.getByTestId('revise-split')).getByRole('button', { name: 'Split in two' }));
     await waitFor(() => expect(mockSplitSegment).toHaveBeenCalledWith('s2', SENTENCE_A.length + 1));
     expect(mockUpdateSegment).not.toHaveBeenCalled();
+  });
+
+  // The server slices Python strings (code points); an emoji is two UTF-16
+  // units in the browser but one code point there.
+  const EMOJI_A = `\u{1F389}\u{1F680} ${SENTENCE_A}`;
+  const LONG_EMOJI = `${EMOJI_A} ${SENTENCE_B}`;
+  const EMOJI_SPLIT_CODE_POINTS = SENTENCE_A.length + 4;
+
+  it('splits an edited line with emoji at the code-point offset the server counts', async () => {
+    mockSplitSegment = vi.fn().mockResolvedValue({ segments: [{ id: 's1' }, { id: 's1b' }] });
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Edit line text' }), { target: { value: LONG_EMOJI } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(mockSplitSegment).toHaveBeenCalledWith('s1', EMOJI_SPLIT_CODE_POINTS));
+  });
+
+  it('the inspector splits a saved line with emoji at the code-point offset', async () => {
+    mockFetchScriptView = vi.fn().mockResolvedValue(script([span('s1', FIRST), span('s2', LONG_EMOJI)]));
+    mockSplitSegment = vi.fn().mockResolvedValue({ segments: [{ id: 's2' }, { id: 's2b' }] });
+    renderRevise();
+    await screen.findByText(FIRST);
+    act(() => line('s2').focus());
+    fireEvent.click(within(screen.getByTestId('revise-split')).getByRole('button', { name: 'Split in two' }));
+    await waitFor(() => expect(mockSplitSegment).toHaveBeenCalledWith('s2', EMOJI_SPLIT_CODE_POINTS));
+  });
+
+  it('a saved text edit refreshes the book so its word and character counts follow', async () => {
+    mockReloadBook.mockClear();
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Edit line text' }), { target: { value: 'Changed words' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(mockReloadBook).toHaveBeenCalledTimes(1));
+  });
+
+  it('a cancelled edit does not refresh the book', async () => {
+    mockReloadBook.mockClear();
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Edit line text' }), { target: { value: 'Changed words' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByTestId('line-editor-s1')).toBeNull());
+    expect(mockReloadBook).not.toHaveBeenCalled();
   });
 
   it('the lines are one tab stop; arrow keys move and Enter opens the editor', async () => {
