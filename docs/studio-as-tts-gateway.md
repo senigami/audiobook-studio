@@ -1,109 +1,100 @@
 # Studio as a Local TTS Gateway
 
-Audiobook Studio can be used as a high-performance, local-first TTS gateway for other applications (e.g., Home Assistant, automation scripts, or local AI tools). 
+Your scripts, Home Assistant or a local assistant can ask Studio for speech over HTTP, using the engines you have installed. Requests share the queue with Studio's own work.
 
-This guide explains how to configure and use the public Studio TTS API.
+## Turning it on
 
-## 🚀 Getting Started
+The gateway is off until you turn it on:
 
-The TTS API is disabled by default. To enable it:
-1. Open Audiobook Studio.
-2. Go to **Settings > TTS API**.
-3. Toggle **Enable External TTS API** to ON.
+1. Open **Integrations** in the left rail.
+2. Turn on **Allow outside apps**. Studio makes an access key.
+3. Press **Show** or **Copy** to get the key. **Regenerate** makes a new one and stops the old one.
 
-### OpenAPI Documentation
-Studio generates interactive documentation for the API:
-- **Swagger UI**: [http://localhost:8123/api/v1/tts/docs](http://localhost:8123/api/v1/tts/docs)
-- **OpenAPI JSON**: [http://localhost:8123/api/v1/tts/openapi](http://localhost:8123/api/v1/tts/openapi)
+Only the computer running Studio can turn the gateway on, or show or change its key. The **Try it** row on the same page shows what the server answers a caller with no key.
 
----
+Interactive docs (they need the key too):
 
-## 🔒 Security and Access
+- Swagger UI: `http://localhost:8123/api/v1/tts/docs`
+- OpenAPI JSON: `http://localhost:8123/api/v1/tts/openapi`
 
-### Authentication
-If you are running Studio on your local machine and only accessing it from that same machine, you can leave the **API Key** empty for open access.
+## Security
 
-To secure the gateway (especially when using LAN binding):
-1. Enter a strong secret in **Settings > TTS API Key**.
-2. Include it in your requests as a Bearer token: `Authorization: Bearer <your-key>`.
+- **A key on every request.** Send `Authorization: Bearer <your-key>`. There is no keyless mode: with the gateway off, or with no key set, every call gets 403.
+- **Rate limit.** Each caller address gets 30 requests a minute; more returns 429.
+- **Other machines.** Studio listens on your network by default, so other devices can call the gateway with the key. Start Studio with `--host 127.0.0.1` (`-BindHost 127.0.0.1` on Windows) to keep it to this computer, and put a reverse proxy with TLS in front of it for anything beyond your own network.
 
-### LAN Binding
-By default, the API only accepts requests from the loopback address (`127.0.0.1` or `localhost`). 
+## Usage
 
-To allow other devices on your network to use the gateway:
-1. Enable **Allow LAN Binding** in Settings.
-2. Ensure your firewall allows traffic on the Studio port (default 8123).
-
-### Rate Limiting
-The API includes a basic sliding-window rate limiter (default: 30 requests per minute) to prevent resource flooding. This can be adjusted in Settings.
-
----
-
-## 🛠️ Usage Examples
-
-### 1. Discover Engines
-List all installed and verified TTS engines available for use.
+### List engines
 
 ```bash
 curl http://localhost:8123/api/v1/tts/engines \
   -H "Authorization: Bearer your-api-key"
 ```
 
-### 2. Synthesize Audio
-Submit text for synthesis. 
-- **Inline**: Short requests (< 500 characters) return the audio file directly in the response.
-- **Queued**: Longer requests return a `job_id` for polling.
+### Synthesize
 
-#### Example (Inline)
+`POST /api/v1/tts/synthesize` takes:
+
+| Field | Meaning |
+| --- | --- |
+| `engine_id` | Required. Which engine, such as `xtts`. |
+| `text` | Required. Up to 100,000 characters. |
+| `voice_ref` | A voice profile name (or reference audio path). |
+| `language` | Defaults to `en`. |
+| `output_format` | `wav` (default), `mp3`, `ogg` or `flac`. |
+| `settings` | Engine-specific overrides. |
+
+Text under 500 characters comes back as the audio file. If the queue is paused you get 503; if the render takes too long, 504.
+
 ```bash
 curl -X POST http://localhost:8123/api/v1/tts/synthesize \
   -H "Authorization: Bearer your-api-key" \
   -H "Content-Type: application/json" \
-  -d '{
-    "engine_id": "xtts",
-    "text": "Hello, this is Audiobook Studio.",
-    "output_format": "wav"
-  }' --output output.wav
+  -d '{"engine_id": "xtts", "text": "Hello from Audiobook Studio.", "voice_ref": "Gravel Road"}' \
+  --output hello.wav
 ```
 
-### 3. Polling for Long Requests
-For long text, you will receive a `job_id`. Poll the status until it is `completed`.
+`POST /api/v1/tts/preview` takes the same body for a quick inline preview (text under 500 characters).
+
+### Long text: poll, then download
+
+At 500 characters or more you get `{"job_id": ..., "status": "queued", "poll_url": ...}`. Poll until `status` is `done`, then fetch the audio.
 
 ```python
-import requests
 import time
+import requests
 
-API_URL = "http://localhost:8123/api/v1/tts"
+API = "http://localhost:8123/api/v1/tts"
 HEADERS = {"Authorization": "Bearer your-api-key"}
 
-# 1. Submit
-res = requests.post(f"{API_URL}/synthesize", json={
+job = requests.post(f"{API}/synthesize", headers=HEADERS, json={
     "engine_id": "xtts",
-    "text": "A very long text that requires background processing..."
-}, headers=HEADERS).json()
+    "voice_ref": "Gravel Road",
+    "text": "A long passage that needs background rendering...",
+}).json()
 
-job_id = res["job_id"]
-
-# 2. Poll
 while True:
-    status = requests.get(f"{API_URL}/jobs/{job_id}", headers=HEADERS).json()
-    if status["status"] == "completed":
-        print("Done!")
-        # 3. Download
-        audio = requests.get(f"{API_URL}/jobs/{job_id}/audio", headers=HEADERS)
+    status = requests.get(f"{API}/jobs/{job['job_id']}", headers=HEADERS).json()
+    if status["status"] == "done":
+        audio = requests.get(f"{API}/jobs/{job['job_id']}/audio", headers=HEADERS)
         with open("result.wav", "wb") as f:
             f.write(audio.content)
         break
-    elif status["status"] == "failed":
-        print(f"Error: {status.get('message')}")
+    if status["status"] in ("failed", "cancelled"):
+        print(status.get("message"))
         break
     time.sleep(1)
 ```
 
----
+The job status also carries `progress` and, once done, `download_url`.
 
-## ⚖️ Priority Policies
-API synthesis tasks participate in the same scheduling queue as Studio UI tasks. You can configure the priority in **Settings > API Priority Mode**:
-- **Studio First**: Studio UI tasks take precedence (default).
-- **Equal**: First-come, first-served.
-- **API First**: API requests jump to the front of the queue.
+## Priority
+
+Gateway jobs and Studio's own renders share one queue. Set `TTS_API_PRIORITY` in the environment (or `api_priority_mode` in Studio's settings, which wins) to choose who goes first:
+
+- `studio_first` (default): your own renders go first.
+- `equal`: first come, first served.
+- `api_first`: gateway jobs go first.
+
+The order is strict: under `studio_first`, a gateway job waits until no Studio job is waiting.

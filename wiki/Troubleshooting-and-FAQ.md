@@ -1,74 +1,74 @@
 # Troubleshooting and FAQ
 
-Common issues and how to resolve them.
+When something acts possessed, start here.
 
-## Frequently Asked Questions
+## Why did my render fail?
 
-### 1. Why did my job fail?
+Open the queue drawer (top bar) or **MONITOR > Activity** and read the failed row. In the chapter itself, the workspace says how many lines failed and why, in plain words, and offers the next step: retry those lines, open the engine's settings, or switch voice.
 
-Check the job row in the **Queue Drawer** (top bar button) or the **Activity** page (**MONITOR > Activity**). Common reasons include:
+Common causes:
 
-- Audio engine subprocess crashed (try restarting the app).
-- Segment exceeded character limit (re-analyze the text in the Manuscript stage).
-- Disk space is full.
+- The engine isn't installed, isn't verified, or lost its API key. Check **Engines**.
+- A cloud engine refused the request (wrong key, plan used up, too many requests). The message says which.
+- The engine rejected its own audio as cut off. Try the line again, or shorten it.
+- The disk is full.
 
-### 2. Why does the voice sound robotic?
+The full details are in `logs/studio.log`, under the reference code shown in the message.
 
-- Ensure your samples are clean and have no background noise.
-- Check if you recorded too close or too far from the mic.
-- Try a different set of samples and regenerate the preview in the Voice Lab.
+## Why does the voice sound robotic?
 
-### 3. Why is Voxtral missing from the UI?
+- Use clean samples with no background noise or music.
+- Keep the same distance from the microphone in every sample.
+- Try a different set of samples, rebuild, and test again in the Voice Lab. Version history keeps the old build if the new one is worse.
 
-- Voxtral installs from the Plugin Registry under **PLATFORM > Engines**; until you install it, it does not appear.
-- A voice already assigned to Voxtral says the engine is not installed and keeps its settings. Install the engine and the voice works again.
-- You can keep the key saved and still toggle Voxtral off if you want a cleaner local-only interface.
-- If you want a fully local workflow, stay on `XTTS (Local)`.
+See the [[Recording Guide]].
 
-### 4. How do I fix "Long Sentence" warnings?
+## Why can't I see Voxtral or ElevenLabs?
 
-- Open the book and go to the **Manuscript** stage.
-- Switch to the chapter with the warning and look for segments highlighted in yellow or red in the Script view.
-- Manually split the segment into two smaller ones using the editor.
+They don't come with Studio. Install them from the Plugin Registry on the **Engines** page. A voice already set to one of them keeps its settings and says the engine isn't installed until you do.
 
-### 5. Where did the old Settings tabs for Engines and API go?
+## How do I fix a "long sentence" warning?
 
-- Engine configuration moved to its own page: **PLATFORM > Engines** in the left rail.
-- API / gateway documentation moved to: **PLATFORM > Integrations** in the left rail.
-- The old URLs `/settings/engines` and `/settings/api` redirect automatically.
+Open the chapter, switch to **Revise**, and use **Split in two** on the long line. Or edit the text in **Write** and add a full stop somewhere sensible.
 
-### 6. Where are the old project and chapter URLs?
+## A phone on my network can look but not change anything
 
-- The old `/project/:id` and `/chapter/:id` URLs redirect to the new book pipeline at `/book/:id/manuscript` and the appropriate stage respectively. Old bookmarks still work.
+Turn on **LAN Access** under **Settings > General**, from the computer running Studio.
 
-## Common Workflows
+## My browser shows a page about a refused host
 
-### How to Retry a Failed Job
+Studio only answers to `localhost`, names ending in `.localhost`, IP addresses and this computer's own name. To use another name (a router DNS name, for example), add it to `allowed_hosts` in your settings, or start Studio with `AUDIOBOOK_STUDIO_ALLOWED_HOSTS` set to a comma-separated list.
 
-1. Open the **Queue Drawer** from the top bar button, or go to **MONITOR > Activity**.
-2. Find the failed job (highlighted in red).
-3. Click the **Requeue** icon (circular arrow).
+## Do old links still work?
 
-### How to Manually Rebuild a Voice
+Yes. `/project/<id>` and `/chapter/<id>` open the matching book tab or chapter, `/project/<id>/details` opens the book's **Book** tab, and `/settings/engines` and `/settings/api` go to **Engines** and **Integrations**.
 
-1. Go to **CREATE > Voices** in the left rail.
-2. Click the voice card to open the **Voice Lab**.
-3. Add or remove samples as needed.
-4. Click the **Rebuild** or **Regenerate Sample** action that appears for that profile.
+## How to
 
-### How to Enable Voxtral
+### Retry a failed job
 
-1. Go to **PLATFORM > Engines** in the left rail.
-2. In the Plugin Registry, install **Voxtral**, then expand its engine card.
-3. Enter your Mistral API key in the engine form and enable the plugin.
-4. Open the Voice Lab for a voice profile and switch its engine to `Voxtral (Cloud)`.
+1. Open the queue drawer, or **MONITOR > Activity**.
+2. Find the failed row (red label).
+3. Press **Retry**.
 
-### How to Assign Narrator and Character Voices
+### Rebuild a voice
 
-1. Open a book from the Library.
-2. Go to the **Casting** stage.
-3. The first pinned row is the Narrator — assign a voice there as the fallback for any unassigned line.
-4. Add character rows for dialogue voices as needed.
+1. Open **Voices** and click the voice.
+2. In the Voice Lab, add or remove samples.
+3. Press **Build** to rebuild, then **Test**.
+
+### Set up Voxtral
+
+1. Open **Engines**.
+2. In the Plugin Registry, install **Voxtral**, then expand its card.
+3. Enter your Mistral API key and press **Verify**.
+4. In the Voice Lab, set a voice's engine to Voxtral.
+
+### Cast the narrator and characters
+
+1. Open a book and go to its **Cast** tab.
+2. The first row is the Narrator. Its voice reads every line nobody else claims.
+3. Add characters for the dialogue and give each a voice, or press **Suggest voices** in a row's menu.
 
 ---
 

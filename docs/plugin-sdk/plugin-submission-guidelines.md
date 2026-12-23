@@ -1,22 +1,22 @@
 # Plugin Submission Guidelines
 
-Thank you for building a plugin for Audiobook Studio! We welcome third-party contributions that expand the ecosystem of high-performance local TTS engines.
+Thanks for building a plugin for Audiobook Studio. New engines are welcome, local or cloud.
 
-This document outlines the submission process, review criteria, and security expectations for plugins intended for inclusion in the official repository or recommended community lists.
+This page covers how to submit one, what review looks for, and the security bar, for plugins headed for the official registry or a recommended list.
 
-## 🚀 Submission Process
+## Submission process
 
 1.  **Preparation**: Ensure your plugin follows the [Plugin Guide](plugin-guide.md) and passes the [Submission Checklist](plugin-guide.md#submission-checklist).
 2.  **Packaging**:
     *   **Folder plugin**: a `tts_<engine_id>` folder with a `manifest.json`, installed by zip or GitHub import. Pip entry-point plugins are not supported.
 3.  **Fork and PR**:
     *   Fork the repository.
-    *   Add your plugin to the `tts_engines/` directory, or update the documentation/links if it lives in its own repo.
+    *   Plugins live in their own repositories. Open a PR that proposes adding yours to the official registry (`app/engines/official_registry.json`), pinned to a commit.
     *   Submit a Pull Request (PR) with a clear description of the engine's capabilities and dependencies.
 
 ---
 
-## 🔍 Review Process
+## Review process
 
 Maintainers will review your plugin against three primary categories: **Safety**, **Stability**, and **Compatibility**.
 
@@ -26,7 +26,7 @@ Because plugins run as raw Python code, we perform a strict manual audit of the 
 *   **File Access**: No reads or writes outside the plugin's own folder or the requested `output_path`.
 *   **Network**: No unauthorized outbound network calls (e.g., telemetry or auto-updates) unless explicitly documented and user-disclosable.
 *   **Dependencies**: Review of `requirements.txt`. We avoid plugins that require conflicting versions of core dependencies (e.g., `torch`, `fastapi`).
-*   **Versioned manifest**: `manifest.json` must declare `studio_tts_manifest` ("1.0"), `contract_version`, `sdk_version`, `settings_schema_version`, and `event_envelope_version`. These are validated at load time — a plugin with missing or mismatched version fields is rejected before it ever reaches the safety/stability review. See [`design-docs/specs/plugin-contract.md`](../../design-docs/specs/plugin-contract.md) for the current required values.
+*   **Versioned manifest**: `manifest.json` must declare `studio_tts_manifest` ("1.0"), `contract_version`, `sdk_version`, `settings_schema_version`, and `event_envelope_version`. These are validated at load time; a plugin with missing or mismatched version fields is rejected before it ever reaches the safety/stability review. See [`design-docs/specs/plugin-contract.md`](https://github.com/senigami/audiobook-studio/blob/studio-2.0/design-docs/specs/plugin-contract.md) for the current required values.
 
 ### 2. Stability and Performance
 *   **Environment Check**: Does `check_env()` provide a clear and helpful error message if dependencies (like FFmpeg or GPU drivers) are missing?
@@ -40,17 +40,17 @@ Because plugins run as raw Python code, we perform a strict manual audit of the 
 
 ---
 
-## ✅ Acceptance Criteria
+## Acceptance criteria
 
-To be accepted into the official repository, a plugin should:
+To be accepted into the official registry, a plugin should:
 1.  **Pass all security audits**.
 2.  **Be self-contained**: It should not require manual system-level configuration beyond standard `pip install` (or a guided `check_env()` setup).
 3.  **Provide a "Good" default**: The default settings should produce high-quality audio out of the box.
-4.  **Have a clear license**: The plugin code must be compatible with the project's license (MIT/GPL), and the underlying TTS model must have a clear usage policy.
+4.  **Have a clear license**: The plugin code must be compatible with the project's licence (Apache License 2.0), and the underlying TTS model must have a clear usage policy.
 
-## ⚖️ Maintenance Expectation
+## Maintenance expectation
 
-By submitting a plugin to the official repository, you agree to:
+By submitting a plugin to the official registry, you agree to:
 *   **Fix breaking changes**: Keep the plugin updated as the Studio SDK evolves.
 *   **Respond to issues**: Help users who report engine-specific bugs.
 

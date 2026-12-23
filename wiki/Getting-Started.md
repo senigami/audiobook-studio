@@ -1,20 +1,20 @@
 # Getting Started
 
-This guide covers the current recommended first-run path for **Audiobook Studio**.
-
-## Best Starting Point
-
-If you are new to the project, start with the current Studio 2.0 release line or the latest `main` after that release. Studio 2.0 is the plugin-based release family for local XTTS production, optional Voxtral and ElevenLabs engines you install from the Engines page, mixed rendering, schema-driven engine settings, and the redesigned Studio 2.0 UI.
+From nothing to a narrated chapter. The first launch does most of the heavy lifting (and some downloading), so make a cup of something while it runs.
 
 ## Requirements
 
 - **Python 3.11+**
 - **Node.js 18+**
 - **FFmpeg**
-- macOS, Linux, or Windows (XTTS needs Apple Silicon on a Mac; an Intel Mac can run Studio but not XTTS)
-- NVIDIA GPU recommended for faster local synthesis
+- macOS, Linux or Windows. On a Mac, the local XTTS engine needs Apple Silicon; an Intel Mac runs Studio and the cloud engines, but not XTTS.
+- An NVIDIA GPU makes local synthesis much faster. It isn't required.
 
-## Recommended Setup
+## Install
+
+The easiest path is [Pinokio](https://beta.pinokio.co/apps/github-com-senigami-audiobook-studio-pinokio). It installs and launches Studio for you.
+
+To install from source:
 
 ### macOS / Linux
 
@@ -32,26 +32,23 @@ cd audiobook-studio
 powershell -ExecutionPolicy Bypass -File .\run.ps1
 ```
 
-The launcher scripts will:
+The launcher:
 
-- create or update the main `venv`
-- create or update the engine environments (default: `~/xtts-env`)
-- automatically repair stale environments if legacy package conflicts are detected
-- install frontend dependencies if needed
-- build the frontend if needed
-- start the app on `http://127.0.0.1:8123`
+- creates or updates the app's `venv`
+- creates or updates the XTTS environment (`~/xtts-env` by default)
+- installs and builds the frontend when needed
+- restores the demo library on a fresh install
+- starts Studio on `http://127.0.0.1:8123`
 
-Useful options:
+If the XTTS setup fails, the launcher prints a warning and starts Studio anyway, so you can still use cloud engines while you sort it out.
 
-### macOS / Linux
+### Launcher options
 
 ```bash
-./run.sh --setup-only
-./run.sh --reload
-./run.sh --port 9000
+./run.sh --setup-only   # install and build, don't start
+./run.sh --reload       # auto-reload for development (off by default)
+./run.sh --port 9000    # use another port
 ```
-
-### Windows PowerShell
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run.ps1 -SetupOnly
@@ -59,66 +56,48 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1 -Reload
 powershell -ExecutionPolicy Bypass -File .\run.ps1 -Port 9000
 ```
 
-## First Run
+## Your first chapter
 
-1. Launch the app with `./run.sh` or `run.ps1`.
-2. Open `http://127.0.0.1:8123`.
-3. Create a book from the Library (the rail on the left: **CREATE > Library**, then click **+ New Book**).
-4. Open the book — it opens to the **Manuscript** stage. Add or import chapter text here.
-5. Build or import a voice profile under **CREATE > Voices** in the left rail.
-6. Switch to the **Casting** stage to assign narration and dialogue voices.
-7. If you want cloud synthesis, open **PLATFORM > Engines**, install Voxtral or ElevenLabs from the Plugin Registry, then add your own API key.
-8. In the **Studio** stage, queue a chapter or generate individual segments.
-9. Use the **Review** stage to listen through and annotate sections.
-10. Assemble the finished audiobook from the **Publish** stage once chapter audio is ready.
+1. Open `http://127.0.0.1:8123`.
+2. Go to **Library** and create a book.
+3. On the book's **Contents** tab, add a chapter. The New chapter sheet lets you start blank, upload `.docx`, `.txt` or `.md` files, or paste text.
+4. Under **Voices**, build a voice from a few clean samples (see [[Recording Guide]]), or use a demo voice.
+5. On the **Cast** tab, set the narrator's voice. Add characters for anyone with lines.
+6. Open the chapter. In **Cast** mode, paint dialogue lines with a character's voice.
+7. Render the chapter and watch it in the queue.
+8. Switch to **Listen** to hear it back. Fix a bad line in **Revise**; only that line renders again.
+9. When every chapter is done, assemble the audiobook on the **Publish** tab.
 
-## The Left Rail
+An empty library shows a short checklist (pick a voice, add a manuscript, render your first chapter) to walk you through this.
 
-The persistent left rail is your main navigation:
+## Getting around
 
-| Group | Destinations |
-|-------|-------------|
-| **CREATE** | Library (your books), Voices |
-| **MONITOR** | Activity (queue depth, history, stats) |
+The left rail is the main navigation:
+
+| Group | Pages |
+|-------|-------|
+| **CREATE** | Library, Voices |
+| **MONITOR** | Activity |
 | **PLATFORM** | Engines, Integrations |
 | **MANAGE** | Settings |
 
-The rail collapses to icons. While you are inside a book, it also shows a contextual block with stage links and the chapter list.
+The rail collapses to icons. Inside a book, it also lists the book's tabs and chapters.
 
-## Exploring the Demo Library
+## The demo library
 
-On any fresh install where `projects/` and `voices/` are both empty, the launcher (`run.sh` / `run.ps1`) automatically restores demo content from `demo/demo.zip`. This happens regardless of how you installed Studio — via Pinokio, the launcher scripts, or a manual setup. The path to the zip is overridable via the `AUDIOBOOK_STUDIO_DEMO_ZIP` environment variable if you want to supply your own demo package.
+On a fresh install (no projects and no voices yet), the launcher restores a demo project and its voices from `demo/demo.zip`. It does this whether you installed with Pinokio or from source. Point `AUDIOBOOK_STUDIO_DEMO_ZIP` at another zip to use your own.
 
-**1. The Demo Project**  
-After a fresh install, the Demo Project appears in the Library, giving you a working layout to explore immediately.
+Open the demo book and click through its tabs to see a finished setup. The demo voices work in any book you make.
 
-**2. Inside the Book Pipeline**  
-Click into the demo project. The book opens to the **Manuscript** stage — click through the stage tabs (Manuscript, Casting, Studio, Review, Publish) to see the pipeline in action.
+## Engines
 
-**3. Included Voice Profiles**  
-Under **CREATE > Voices** you will find the bundled voices included with the demo project. These are pre-configured and can be used in any other project you create.
+- **XTTS** runs on your computer and comes with Studio. It is the default.
+- **Voxtral** (Mistral) and **ElevenLabs** are cloud engines. Install them from the Plugin Registry on the **Engines** page, then add your own API key.
+- Each voice has its own engine, so one chapter can mix an XTTS narrator with an ElevenLabs villain.
 
-## Starter Voices
+## Manual install
 
-Audiobook Studio supports lightweight starter voice bundles.
-
-A practical starter voice folder can contain:
-
-- `profile.json`
-- `latent.pth`
-- optional `sample.mp3`
-
-This allows a voice to remain usable for preview and generation without shipping every original source WAV in the repository.
-
-## XTTS And Voxtral
-
-- `XTTS (Local)` is still the default local-first workflow.
-- `Voxtral (Cloud)` and `ElevenLabs (Cloud)` are not part of the base install. Install them from the Plugin Registry under **PLATFORM > Engines**, then add your own API key.
-- Voices store their engine per profile, so one chapter can mix XTTS narration and Voxtral character voices when needed.
-
-## Manual Install
-
-If you need a manual path instead of the launcher script, follow the root `README.md`. The launcher scripts are now the preferred onboarding flow and should be considered the default setup path for new users.
+For a fully manual setup, follow the root `README.md`. The launcher is the recommended path.
 
 ---
 

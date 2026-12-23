@@ -6,7 +6,7 @@
     <title>Build on Audiobook Studio 2.0 | For Developers &amp; Integrators</title>
     <meta
       name="description"
-      content="Audiobook Studio 2.0 for developers: a local TTS gateway API, a five-method plugin SDK, GitHub engine bundles you install like Stable Diffusion, and Hugging Face voice bundles with a documented voice.json spec."
+      content="Audiobook Studio 2.0 for developers: a local TTS gateway API, a five-method plugin SDK, engines that install from GitHub, and Hugging Face voice bundles with a documented voice.json spec."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -38,11 +38,10 @@
         <span class="badge badge-soon">Studio 2.0 · Coming soon</span>
         <h1>Build on Audiobook Studio 2.0</h1>
         <p class="lede">
-          A local-first audiobook engine you can script, extend, and self-host.
-          Drive synthesis over HTTP with a real OpenAPI gateway, ship your own TTS
-          engine as a plugin using a five-method contract, and publish voices the
-          whole ecosystem can read via a documented bundle spec. Built-in engines
-          use the exact same path as community plugins.
+          A local audiobook studio you can script, extend and self-host. Call it over
+          HTTP through an OpenAPI gateway, wrap your own speech engine in a five-method
+          plugin, and share voices as bundles with a documented spec. The engine that
+          ships with Studio uses the same plugin contract as everyone else's.
         </p>
         <div class="btn-row">
           <a class="btn btn-primary" href="#sdk">See the plugin SDK</a>
@@ -56,22 +55,20 @@
         <div class="section-header">
           <span class="badge">TTS Gateway API</span>
           <h2>Studio as a local TTS backend</h2>
-          <p>Generate speech over HTTP through the engines you've installed — no cloud account required.</p>
+          <p>Generate speech over HTTP through the engines you've installed. No cloud account needed.</p>
         </div>
         <ul class="checklist">
-          <li>Local HTTP API with OpenAPI docs</li>
-          <li>Inline for short text; queued + pollable jobs for long text</li>
-          <li>Bearer-token auth and per-IP rate limiting for shared/LAN use</li>
-          <li>Routes through the same managed TTS Server as the app</li>
+          <li>Off until you turn on Allow outside apps on the Integrations page</li>
+          <li>Bearer key auth and per-IP rate limiting on every route, docs included</li>
+          <li>Text under 500 characters returns audio in the response; longer text becomes a job you poll</li>
+          <li>Runs through the same managed TTS Server and queue as the app</li>
         </ul>
-        <pre><code># Generate speech through your installed engine
+        <pre><code># Speak a line with the local engine
 curl -X POST http://127.0.0.1:8123/api/v1/tts/synthesize \
   -H "Authorization: Bearer $STUDIO_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"text": "Chapter one.", "voice": "gravel-road"}'</code></pre>
-        <p style="color: var(--text-secondary);">
-          API surface is firming up for 2.0; treat the snippet as illustrative.
-        </p>
+  -d '{"engine_id": "xtts", "text": "Chapter one.", "voice_ref": "Gravel Road"}' \
+  -o chapter-one.wav</code></pre>
       </section>
 
       <!-- PLUGIN SDK -->
@@ -79,46 +76,46 @@ curl -X POST http://127.0.0.1:8123/api/v1/tts/synthesize \
         <div class="section-header">
           <span class="badge">Plugin SDK</span>
           <h2>Wrap any engine in five methods</h2>
-          <p>Built-in engines use the exact same contract as community plugins — no privileged path.</p>
+          <p>The built-in engine uses the same contract as community plugins. There's no back door.</p>
         </div>
-        <pre><code>class MyEngine:           # StudioTTSEngine
-    def info(self): ...           # metadata for the registry
-    def check_env(self): ...      # can this engine run here?
+        <pre><code>class MyEngine(StudioTTSEngine):
+    def info(self): ...              # metadata for the registry
+    def check_env(self): ...         # can this engine run here?
     def check_request(self, r): ...  # pre-flight validation
-    def synthesize(self, r): ...     # write audio to r["output_path"]
-    def settings_schema(self): ...   # JSON Schema -> settings UI
-    # optional: preview(r), shutdown()</code></pre>
+    def synthesize(self, r): ...     # write audio to r.output_path
+    def settings_schema(self): ...   # JSON Schema for the settings form
+    # optional: preview(r), check_output(r, result), shutdown()</code></pre>
         <ul class="checklist">
-          <li>Runs in the crash-isolated TTS Server, never the app process</li>
-          <li>Schema-driven settings render automatically in the UI</li>
-          <li>Declares resources, languages, and asset types in a manifest</li>
-          <li>Copyable template + contract tests in the repo</li>
+          <li>Runs in the crash-isolated TTS Server, never in the app process</li>
+          <li>Settings forms are drawn from your schema; key fields stay masked</li>
+          <li>A manifest declares resources, languages, chunk limits and features</li>
+          <li>A copyable template, plus a fake context so handlers test without Studio</li>
         </ul>
       </section>
 
       <!-- ENGINES -->
       <section class="section narrow" id="engines">
         <div class="section-header">
-          <span class="badge">Engine Bundles · GitHub</span>
-          <h2>Install engines like Stable Diffusion</h2>
-          <p>An engine is just a GitHub repo. Browse a tag, clone it down, update with a pull.</p>
+          <span class="badge">Engine plugins</span>
+          <h2>An engine is a folder (or a repo)</h2>
+          <p>Install one from the Engines page three ways, and Studio checks it before any of its code runs.</p>
         </div>
         <div class="grid grid-2">
           <div class="card">
-            <h3>Discover</h3>
-            <p>Browse the GitHub topic <code>audiobook-studio-tts</code>, or paste a repo URL directly.</p>
+            <h3>Official registry</h3>
+            <p>Voxtral and ElevenLabs install with one click, each pinned to an exact commit the project has checked.</p>
           </div>
           <div class="card">
-            <h3>Install &amp; update</h3>
-            <p><code>git clone</code> to install, <code>git pull</code> to update. Updates surface as an alert in Settings → TTS Engines (notify-only).</p>
+            <h3>Any GitHub repo</h3>
+            <p>Paste a repository link to install a community engine. Studio shows where it comes from and every dependency first.</p>
           </div>
           <div class="card">
-            <h3>Self-host friendly</h3>
-            <p>Point at github.com or your own GitHub instance. Heavy model weights download separately, so clones stay small.</p>
+            <h3>Zip import</h3>
+            <p>Import a plugin from a <code>.zip</code> for offline or private engines.</p>
           </div>
           <div class="card">
-            <h3>Safe by design</h3>
-            <p>Strict manifest + folder-name validation before any code loads; engine code is isolated in the TTS Server.</p>
+            <h3>Checked before it loads</h3>
+            <p>Manifest, folder name and required Studio version are validated first. A plugin that needs a newer Studio is refused with a clear message.</p>
           </div>
         </div>
       </section>
@@ -127,46 +124,44 @@ curl -X POST http://127.0.0.1:8123/api/v1/tts/synthesize \
       <section class="section narrow" id="voices">
         <div class="section-header">
           <span class="badge">Voice Bundles · Hugging Face</span>
-          <h2>Voices the ecosystem can read</h2>
-          <p>A documented bundle shape that renders on Hugging Face <em>and</em> imports natively into Studio.</p>
+          <h2>Voices anyone can read</h2>
+          <p>One bundle shape that plays on Hugging Face <em>and</em> imports straight into Studio.</p>
         </div>
-        <pre><code>// voice.json — the canonical, engine-agnostic voice spec
+        <pre><code>// voice.json: the engine-agnostic voice spec
 {
   "spec": "audiobook-studio-voice",
   "spec_version": "1.0",
   "id": "gravel-road",
   "name": "Gravel Road",
   "image": "icon.png",
-  "samples": [{ "path": "samples/preview.wav", "primary": true }],
+  "samples": [{ "path": "samples/preview.mp3", "primary": true }],
   "languages": ["en-US"],
   "attributes": { "class": "human", "gender": "masculine",
                   "age": "senior", "accent": "us-southern" },
   "tags": ["cowboy", "weathered"]
 }</code></pre>
         <ul class="checklist">
-          <li>Plays a sample right on the Hugging Face page; carries an icon and tags</li>
-          <li>Discoverable by the tag <code>audiobook-studio-voice</code></li>
-          <li>Published JSON Schema + a copyable template in the repo</li>
-          <li>Rich, structured tags power AI voice casting</li>
+          <li>Plays its sample right on the Hugging Face page, with an icon and tags</li>
+          <li>Found by the tag <code>audiobook-studio-voice</code>, from Studio's Discover tab or the Hub</li>
+          <li>Published from the Voice Lab in one step</li>
+          <li>A JSON Schema and a copyable template in the repo</li>
         </ul>
         <div class="btn-row">
-          <a class="btn btn-ghost" href="https://github.com/senigami/audiobook-studio/tree/main/docs/specs">Browse the specs &amp; templates</a>
+          <a class="btn btn-ghost" href="https://github.com/senigami/audiobook-studio/tree/studio-2.0/design-docs/specs">Browse the specs &amp; templates</a>
         </div>
       </section>
 
       <section class="section">
         <div class="callout">
           <span class="badge badge-soon">Coming soon</span>
-          <h2>The specs and SDK template are readable now</h2>
+          <h2>The specs and the SDK template are readable now</h2>
           <p>
-            The plugin contract, voice bundle spec, and a copyable engine template are
-            already in the repo. The gateway API surface is firming up for 2.0 — the
-            snippet above is illustrative but the shape is stable. Follow the repo to
-            know when the first stable release lands.
+            The plugin contract, the voice bundle spec and a copyable engine template are
+            in the repo today. Follow the repo to hear when 2.0 is released.
           </p>
           <div class="btn-row" style="justify-content: center;">
-            <a class="btn btn-primary" href="https://github.com/senigami/audiobook-studio/tree/main/docs/specs">Read the specs</a>
-            <a class="btn btn-ghost" href="handbook/index.html#plugin-sdk/overview">Dev handbook</a>
+            <a class="btn btn-primary" href="https://github.com/senigami/audiobook-studio/tree/studio-2.0/design-docs/specs">Read the specs</a>
+            <a class="btn btn-ghost" href="handbook/index.html#plugin-sdk/overview">Developer handbook</a>
             <a class="btn btn-ghost" href="https://github.com/senigami/audiobook-studio">★ Follow on GitHub</a>
           </div>
         </div>
@@ -174,7 +169,8 @@ curl -X POST http://127.0.0.1:8123/api/v1/tts/synthesize \
     </div>
 
     <footer class="site-footer">
-      &copy; 2026 Audiobook Studio · Local-first, professional audiobook production.<br />
+      &copy; 2026 Audiobook Studio · Local-first audiobook production, published by
+      <a href="https://brightodditypress.com/">Bright Oddity Press</a>.<br />
       <a href="index.html">Home</a> ·
       <a href="coming-soon-hobbyists.html">For everyone</a> ·
       <a href="https://github.com/senigami/audiobook-studio">GitHub</a>

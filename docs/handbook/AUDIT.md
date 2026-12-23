@@ -1,4 +1,4 @@
-# Documentation Audit — Studio 2.0 (Phase 13, #111)
+# Documentation Audit: Studio 2.0 (Phase 13, #111)
 
 First deliverable of [#111](https://github.com/senigami/audiobook-studio/issues/111):
 classify every existing doc surface before writing new material, and map it to its

@@ -1,4 +1,4 @@
-/* Audiobook Studio 2.0 handbook — single source of truth for navigation.
+/* Audiobook Studio 2.0 handbook: single source of truth for navigation.
    Loaded via <script>, so it works on file:// and GitHub Pages with no AJAX/CORS.
    hb-nav.js reads window.HB_NAV and injects the shared chrome into every page,
    so the sidebar is defined ONCE here, never duplicated per page. */
@@ -35,33 +35,29 @@ window.HB_NAV = {
           { slug: "artifacts-recovery", title: "Artifacts, Reuse & Recovery" }
         ]},
         { dir: "user-guide", title: "User Guide", pages: [
-          { slug: "project-library", title: "Project Library", flag: "soon" },
-          { slug: "project-workspace", title: "Project Workspace" },
-          { slug: "chapters-tab", title: "Chapters" },
-          { slug: "characters-tab", title: "Characters" },
-          { slug: "assemblies-tab", title: "Assemblies & Export" },
+          { slug: "project-library", title: "Library" },
+          { slug: "project-workspace", title: "Book Tabs" },
+          { slug: "chapters-tab", title: "Contents" },
+          { slug: "characters-tab", title: "Cast" },
+          { slug: "assemblies-tab", title: "Publish & Export" },
           { slug: "backups-tab", title: "Backups" },
-          { slug: "chapter-editor", title: "Chapter Editor", flag: "soon" },
+          { slug: "chapter-editor", title: "Chapter Workspace" },
           { slug: "voice-lab", title: "Voice Lab" },
-          { slug: "voice-tags-icons", title: "Voice Icons & Tags", flag: "soon" },
-          { slug: "processing-queue", title: "Processing Queue", flag: "soon" },
-          { slug: "settings", title: "Settings" },
+          { slug: "voice-tags-icons", title: "Voice Icons & Tags" },
+          { slug: "processing-queue", title: "Queue & Activity" },
+          { slug: "settings", title: "Settings, Engines & Integrations" },
           { slug: "audio-formats", title: "Audio Guidance & Formats" },
           { slug: "troubleshooting", title: "Troubleshooting & FAQ" }
         ]},
         { dir: "engines", title: "Engines & Voice Cloning", pages: [
-          { slug: "xtts", title: "Local Engine (XTTS Default)" },
-          { slug: "voxtral", title: "Cloud Engines (e.g. Voxtral)" },
-          { slug: "composite", title: "Composite Synthesis" },
+          { slug: "xtts", title: "Local Engine (XTTS)" },
+          { slug: "voxtral", title: "Cloud Engines (Voxtral, ElevenLabs)" },
+          { slug: "composite", title: "Mixed-Engine Chapters" },
           { slug: "engine-settings", title: "Engine Settings & Verification" },
           { slug: "voice-quality", title: "Voice Cloning Quality" }
         ]},
-        { dir: "whats-new", title: "What's New in 2.0", pages: [
-          { slug: "at-a-glance", title: "1.x → 2.0 at a Glance" },
-          { slug: "architectural-shifts", title: "Architectural Shifts" },
-          { slug: "new-capabilities", title: "New Capabilities" },
-          { slug: "migration", title: "Migration Notes" },
-          { slug: "pr-talking-points", title: "PR Talking Points" },
+        { dir: "whats-new", title: "Updates", pages: [
+          { slug: "migration", title: "Upgrading from 1.x" },
           { slug: "changelog", title: "Changelog" }
         ]},
         { dir: "reference", title: "Reference", pages: [
@@ -80,11 +76,11 @@ window.HB_NAV = {
           { slug: "manifest", title: "manifest.json Reference" },
           { slug: "engine-contract", title: "Engine Contract & Hooks" },
           { slug: "behavior-metadata", title: "Behavior Metadata" },
-          { slug: "compatibility", title: "Compatibility & Versioning", flag: "soon" },
-          { slug: "plugin-context", title: "Plugin Context Contract", flag: "soon" },
-          { slug: "standalone-repos", title: "Portable Core & Standalone Repos", flag: "soon" },
-          { slug: "dev-mode", title: "Studio Dev Mode Preview", flag: "soon" },
-          { slug: "install-import", title: "Installing & Updating Engines", flag: "soon" },
+          { slug: "compatibility", title: "Compatibility & Versioning" },
+          { slug: "plugin-context", title: "Plugin Context Contract" },
+          { slug: "standalone-repos", title: "Standalone Engine Repos" },
+          { slug: "dev-mode", title: "Studio Dev Mode Preview" },
+          { slug: "install-import", title: "Installing Engines" },
           { slug: "template", title: "Using the Template" },
           { slug: "testing", title: "Testing Your Plugin" },
           { slug: "submission", title: "Submission Guidelines" }
@@ -95,8 +91,7 @@ window.HB_NAV = {
           { slug: "endpoints", title: "Endpoints Reference" },
           { slug: "sync-vs-queued", title: "Inline vs Queued + Polling" },
           { slug: "priority", title: "Priority Policies" },
-          { slug: "examples", title: "Examples" },
-          { slug: "llm-controllers", title: "LLM / Controller Readiness", flag: "future" }
+          { slug: "examples", title: "Examples" }
         ]},
         { dir: "architecture", title: "Architecture", pages: [
           { slug: "overview", title: "Architecture Overview" },
@@ -123,7 +118,7 @@ window.HB_NAV = {
         ]},
         { dir: "contributing", title: "Contributing & Project Info", pages: [
           { slug: "workflow", title: "Contribution Workflow" },
-          { slug: "agent-rules", title: "Repository Agent Rules" },
+          { slug: "agent-rules", title: "Engineering Rules" },
           { slug: "testing-verification", title: "Testing & Verification" },
           { slug: "security", title: "Security Policy" },
           { slug: "license", title: "License" }

@@ -1,6 +1,6 @@
 {
  "title": "The XTTS Environment",
- "desc": "Maintaining the separate engine install.",
- "lede": "The local engine lives in its own environment. Occasionally you'll update or rebuild it.",
- "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>What lives in the engine environment.</li><li>An update script keeps it current.</li><li>Recreate it if dependencies go stale.</li></ul></div>\n        <h2>What lives there</h2>\n        <p><strong>The local engine and its heavy dependencies</strong> live separately from the app to avoid conflicts. See <a href=\"#getting-started/environments\">The Two Environments</a>.</p>\n        <h2>Updating &amp; recreating</h2>\n        <p><strong>An update script refreshes the engine environment.</strong> If dependencies get into a bad state, recreate it without touching the app.</p>"
+ "desc": "Looking after XTTS's separate environment.",
+ "lede": "XTTS lives in its own Python environment. Now and then you'll update or rebuild it.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li><code>~/xtts-env</code> by default.</li><li>The launcher keeps it current.</li><li>Rebuild it if its packages go bad.</li></ul></div>\n        <h2>What lives there</h2>\n        <p><strong>XTTS and its heavy packages</strong>, kept apart from the app. See <a href=\"#getting-started/environments\">The Two Environments</a>.</p>\n        <h2>Updating and rebuilding</h2>\n        <p><strong>The launcher updates it each time it runs</strong>, with package versions capped at the ones tested together. <code>scripts/update_xtts.sh</code> does the same on its own. If it gets into a bad state, delete the folder and run the launcher to rebuild it without touching the app.</p>"
 }

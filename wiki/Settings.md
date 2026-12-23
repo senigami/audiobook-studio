@@ -1,85 +1,97 @@
 # Settings
 
-Global configuration for Audiobook Studio. **Settings** is reached from the left rail under **MANAGE > Settings**. It has three tabs (General, About, and Developer when Developer Mode is on).
+Studio keeps its knobs in three places: **Settings** for the app, **Engines** for voice engines, and **Integrations** for the outside API. Settings is the small one on purpose.
 
-Engine and API configuration live on their own dedicated pages in the rail under **PLATFORM** — not in Settings. Settings is intentionally thin.
+## Settings (MANAGE > Settings)
 
-## General
+Settings has a **General** tab, an **About** tab, and a **Developer** tab when Developer Mode is on.
 
-- **Theme**: System, Light, or Dark. System follows your OS preference and reacts to OS changes live. The choice persists across restarts. See [[Theming and Responsive]] for details.
-- **Stability Mode**: A more conservative text-cleanup path before synthesis. Engines that declare text sanitization use it to normalize quotes, dashes, unicode, and similar trouble spots that can derail TTS engines.
-- **Default Engine** and **Default Voice**: The bottom of the voice cascade. A chapter uses its own voice if set, then the project default, then these.
-- **Parallel Segment Rendering**: How many segments Studio may render at the same time. More at once can finish a chapter sooner, but each voice engine needs a lot of memory, and too many can freeze your computer. Next to the setting, Studio shows two numbers: how many it can render comfortably, and the most it can go to; between the two is allowed but may make your computer feel slow, and above the most Studio will not save the number. On a new install, until you choose a number, Studio starts at the comfortable number, or 2, whichever is lower; a number saved on an earlier version stays as it was. Going above the comfortable number is your call: the page shows a short note that Studio then uses memory it normally keeps free, so your computer may feel slow while rendering. Above the most, Studio does not save the change and tells you the highest number to use. One at a time is always allowed, and lowering the number or saving any other setting always works. These numbers can change from visit to visit as other apps use memory, and closing other apps can raise it. If Studio cannot check free memory, it will not let you raise the number above 1 for now, and the number you already saved stays as it is. Studio never changes a number you have already saved.
-- **LAN Access** (Network): Lets other devices on your network, such as a phone, make changes: editing books, starting renders, changing voices. They can always open and browse Studio without it. Off by default, and it can only be turned on from the computer running Studio.
-- **Developer Mode**: Reveals the Developer tab (links to the internal testing pages: progress-bar harness, event stream, design spec sheet, and the TTS API docs) and enables the debug copy buttons in the chapter toolbar and queue items. Off by default; intended for plugin authors and troubleshooting sessions.
+### General
 
-## About
+- **Theme:** System, Light or Dark. System follows your computer and switches when it does. See [[Theming and Responsive]].
+- **LAN Access:** lets other devices on your network (a phone, another computer) make changes: edit books, start renders, change voices. Without it they can still open and browse Studio. It's off by default and can only be turned on from the computer running Studio.
+- **Developer Mode:** shows the Developer tab and the debug copy buttons in the chapter toolbar and queue rows. Off by default; meant for plugin authors and bug hunts.
+- **Stability Mode:** a more careful text cleanup before rendering. Engines that use it tidy quotes, dashes, unusual characters and other things that trip up speech engines.
+- **Default Engine** and **Default Voice:** the last stop when Studio picks a voice. A line uses its character's voice, then the chapter's, then the book's, then these.
+- **Parallel Segment Rendering:** how many segments Studio renders at once (see below).
+- **Hugging Face Access Token:** needed to publish voices to Hugging Face from the Voice Lab. Make a token with write access on Hugging Face.
 
-The **About** tab shows the installed Studio version, the TTS server runtime status, and health information for each loaded engine plugin. Use it to confirm the server is running and that engine plugins loaded cleanly after an upgrade or plugin import.
+### Parallel Segment Rendering
 
-## Developer (when Developer Mode is on)
+More segments at once can finish a chapter sooner, but every voice engine needs a lot of memory, and too many can freeze your computer. So Studio shows two numbers next to the setting:
 
-The **Developer** tab links to the internal testing pages:
+- **Comfortable:** what your computer can handle without strain.
+- **Most:** the highest it will allow. Between the two is allowed, but your computer may feel slow while rendering.
 
-- Progress-bar harness
-- Live event stream viewer
-- Design spec sheet / styleguide
-- TTS API interactive docs
+How it behaves:
 
-It also enables debug copy buttons in the chapter toolbar and queue items.
+- Until you choose a number, Studio uses the comfortable number or 2, whichever is lower.
+- Above the most, Studio won't save the number and tells you the highest one to use.
+- One at a time is always allowed, and lowering the number always works.
+- The numbers change from visit to visit as other apps use memory. Closing other apps can raise them.
+- **Use automatic** appears once you've saved a number. It hands the choice back to Studio.
+- If Studio can't check free memory, it holds every engine to one at a time and keeps the number you saved.
+- Studio never changes a number you saved.
 
-## TTS Engines
+### About
 
-Engine configuration lives at **PLATFORM > Engines** — a dedicated page in the left rail. From there you can:
+Shows the Studio version, whether the TTS server is running, the health of each engine, and a **Credits** card: the licence, a reminder that each voice engine has its own terms (check them before selling audio made with it), the Studio Narrator credit with a **Copy Credit** button, and the maker credit.
 
-- View engine diagnostics and health.
-- Configure schema-driven engine settings (forms generated from each plugin's `settings_schema.json`).
-- Configure text-cleanup category overrides per engine.
-- Set output QA thresholds (e.g. XTTS max plausible speech rate).
-- Reset calibration.
-- Import, refresh, install dependencies for, or remove plugins.
-- Set how many segments one engine may render at once (**Concurrent Renders**). The same two-number rule applies as for Parallel Segment Rendering in Settings, General.
+### Developer (when Developer Mode is on)
 
-The `/settings/engines` URL redirects to `/engines` for any existing bookmarks.
+Links to the internal testing pages (the progress-bar test, the live event stream, the design spec sheet) and the TTS API docs.
 
-### Plugin Trust
+## Engines (PLATFORM > Engines)
 
-**Plugins run unsandboxed** with the same permissions as Studio: full file system and network access. Installing a plugin means executing third-party Python code.
+Everything about voice engines:
 
-When you import a plugin zip or click **Install Deps**, Studio shows a confirmation dialog listing the engine name, version, and every dependency line before anything is installed. Dependency lines that reference a remote URL (`git+`, `http://`, `https://`) are marked **REMOTE** because they pull and execute code from the internet at install time.
+- **Plugin Registry:** install the official engines (Voxtral, ElevenLabs) at the exact version the project has checked. An engine you have shows **Installed**.
+- **Install from GitHub:** paste a repository link to install a community plugin. Community plugins aren't reviewed and install the latest code.
+- **Import Plugin (.zip):** install a plugin from a zip file.
+- **Engine cards:** settings (each engine supplies its own form), **Verify**, **Run Test**, diagnostics and logs, enable or disable, and **Uninstall**. An official engine shows a **Website** link.
+- **Concurrent Renders:** how many segments one engine may render at once. The same comfortable and most numbers apply.
+- **Reset calibration** for an engine's speed estimates.
+- **Refresh Plugins:** picks up newly added plugins and drops deleted ones. Engines that stay installed keep running, so a render isn't interrupted.
+- **Restart server:** restarts the voice server.
+
+On an Intel Mac or a PC without an NVIDIA card, the page explains that XTTS is a poor fit there and that cloud engines still work.
+
+If an engine you turned on needs verifying again (it was updated, or its settings changed), a notice at the top of the app names it and offers **Verify now**.
+
+### Plugin trust
+
+**Plugins aren't sandboxed.** They run with the same access as Studio, including your files and the network. Installing one means running someone else's Python code.
+
+Before anything installs, Studio shows the engine's name, version, where it comes from, and every dependency. Dependencies that download from a web address (`git+`, `http://`, `https://`) are marked **REMOTE**. A plugin that needs a newer Studio is refused with a message naming both versions.
 
 Only install plugins from sources you trust.
 
-## API / Integrations
+## Integrations (PLATFORM > Integrations)
 
-The TTS gateway (the built-in `/api/v1/tts` endpoint) is documented at **PLATFORM > Integrations** — a dedicated page in the left rail. It covers:
+The outside TTS API (`/api/v1/tts`) lets your own scripts and apps use Studio's engines.
 
-- **Allow outside apps** switch: the API is off until you turn it on. Turning it on makes an access key for you.
-- Access key: masked until you press Show, with Copy key. **Regenerate key** makes a new key and revokes the old one (apps using it stop working). There is no keyless mode, and only the computer running Studio can show or change the key.
-- Rate limiting
-- Queue priority (`TTS_API_PRIORITY` environment variable)
-- Network exposure
+- **Allow outside apps:** the API is off until you turn this on. Turning it on makes an access key.
+- **Access key:** hidden until you press **Show**, with **Copy**. **Regenerate** makes a new key and stops the old one working. There's no keyless mode, and only the computer running Studio can show or change the key.
+- **Try it:** asks the server without your key and shows the answer: "Off · 403" while the switch is off, "On · key needed" when it's on.
+- The page also covers rate limiting, the endpoints, and queue priority (`TTS_API_PRIORITY`).
 
-The `/settings/api` URL redirects to `/integrations` for any existing bookmarks.
+## What gets rendered
 
-## Rendering Output
+Chapter audio renders as WAV. MP3 is made only when you ask (an export, an assembly, or an API request). Voice samples and previews are the exception: they render as WAV and are saved as MP3 so voice bundles stay small and portable.
 
-Studio renders chapter audio as WAV. MP3 is produced only by explicit export, assembly, or external TTS API requests, never as a hidden background step. Voice samples and previews are the exception: they render as WAV and then convert to `sample.mp3` automatically so voice bundles stay portable.
+## Privacy
 
-## Privacy Note
+A cloud engine sends the text it reads, and any reference audio it needs, to its provider (Mistral for Voxtral, ElevenLabs for ElevenLabs). For a fully local workflow, keep your voices on XTTS.
 
-If you enable `Voxtral (Cloud)`, the text being synthesized and any selected reference audio for that request are sent to Mistral. If you want a fully local workflow, keep your voices on `XTTS (Local)`.
+## Where your files live
 
-## Storage Locations
+Inside the Studio folder:
 
-By default, the application stores data in the following folders:
-
-- `/projects/`: Current primary storage for project text, audio, and assembled books.
-- `/voices/`: Current voice models and profile metadata.
-- `/chapters/`: Default loose chapter-text folder for fresh installs when you use legacy text-file flows.
-- `/xtts_audio/`: Historical/global audio output root. Preserved only as a migration-only legacy import source for older workspaces.
-- `/audiobooks/`: Historical/global assembled `.m4b` output root. Preserved only for legacy import compatibility.
-- `/logs/studio.log`: A rolling server log (up to about 30 MB total, oldest trimmed automatically). If Studio crashes or freezes, this file is what to attach to a bug report, since the terminal text is gone once the window closes. Passwords and API keys are masked before they are written.
+- `projects/`: your books, their text, audio and assembled audiobooks
+- `voices/`: your voices and their samples
+- `tts_engines/`: installed engine plugins
+- `plugin_data/`: engine settings and data Studio keeps for plugins
+- `logs/studio.log`: a rolling log (about 30 MB at most, oldest trimmed). If Studio crashes or freezes, attach this to the bug report; passwords and API keys are masked.
 
 ---
 

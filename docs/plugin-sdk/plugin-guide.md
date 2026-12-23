@@ -18,9 +18,9 @@ If a behavior is not supported, declare it as unsupported or return an explicit 
 1. Copy `docs/plugin-sdk/plugin-template/` to a new folder and customize it.
 2. Update `manifest.json` with your `engine_id`, `display_name`, and `entry_class`.
 3. Compress your plugin folder into a **.zip** file (ensure `manifest.json` is at the root of the zip).
-4. In Studio, go to **Settings > TTS Engines** and click **Import Plugin (.zip)**.
+4. In Studio, open **Engines** in the left rail and click **Import Plugin (.zip)**.
 5. Verify the plugin appears in the list and passes initial discovery.
-6. Once ready for distribution, authors can also submit plugins for inclusion as built-in engines.
+6. To share it, put the folder in its own GitHub repo; anyone can install it with **Install from GitHub** on the Engines page.
 7. Treat the template as the canonical example of the declared-hook model, not as a no-op stub library.
 
 ## Plugin Layout
@@ -83,7 +83,7 @@ The plugin owns:
 If a behavior is specific to one encoder, keep it in the plugin. If Studio would need to know about it for a second plugin, that is a hook.
 
 For the live event stream and queue lifecycle contract, read
-[`design-docs/specs/event-stream-processing-schema.md`](file:///Users/stevendunn/GitHub-Steven/audiobook-factory/design-docs/specs/event-stream-processing-schema.md).
+[`design-docs/specs/event-stream-processing-schema.md`](https://github.com/senigami/audiobook-studio/blob/studio-2.0/design-docs/specs/event-stream-processing-schema.md).
 That document spells out the required queue row sequence, the voice-test
 exception, and which topics own state versus diagnostics.
 
@@ -91,7 +91,7 @@ exception, and which topics own state versus diagnostics.
 
 - **One queue authority.** Update job state only through `update_job(...)`
   (`app.db.state`). Never write `processing_queue` rows directly from plugin
-  code — the shared path keeps the durable row, `state.json`, and the
+  code. The shared path keeps the durable row, `state.json`, and the
   `queue.items` websocket topic in sync. (`design-docs/specs/queue-jobs.md`)
 - **Topic ownership.** `queue.items` is the only topic with queue-row
   authority on the frontend; progress topics (`chapters.progress`,
@@ -341,21 +341,21 @@ Use this hook to ensure users have provided all required model inputs before the
 
 ## Installation and Lifecycle
 
-Studio supports two main ways to install plugins:
+Studio installs plugins four ways: from the official **Plugin Registry** (pinned to a checked commit), with **Install from GitHub** (paste a `https://github.com/<owner>/<repo>` link), by zip import, or by dropping a folder in by hand. Every route validates the manifest before the plugin loads, and the registry, GitHub and zip routes show a confirmation listing the engine, its source and its dependencies first.
 
 ### 1. Manual Drop-in
-Copy the plugin folder into the `tts_engines/` directory. The folder name **must** follow the pattern `tts_[a-z][a-z0-9_]{1,14}`. After copying, click **Refresh Plugins** in the Studio UI.
+Copy the plugin folder into the `tts_engines/` directory. The folder name **must** match `^tts_[a-z][a-z0-9]{1,14}$`. After copying, click **Refresh Plugins** on the Engines page.
 
 ### 2. Zip Import (Recommended)
-Users can upload a `.zip` file containing the plugin via the **Import Plugin (.zip)** button in Settings.
+Users can upload a `.zip` file containing the plugin via the **Import Plugin (.zip)** button on the Engines page.
 - **Safety**: Studio validates the zip for path traversal attacks and ensures `manifest.json` is present and valid before extraction.
 - **Root Level**: `manifest.json` must be at the top level of the zip file.
 - **Conflicts**: Studio will reject the import if a plugin with the same `engine_id` already exists.
 
 ### Uninstalling
-Plugins can be uninstalled directly from their Engine Card in Settings.
+Plugins can be uninstalled from their card on the Engines page.
 - **Atomic Deletion**: Studio shuts down the engine instance, deletes the plugin folder, and refreshes the registry.
-- **Built-in Protection**: Plugins marked with `"built_in": true` in their manifest cannot be uninstalled via the UI.
+- **Built-in Protection**: the built-in mixed engine cannot be uninstalled through the UI.
 
 ## Settings Schema Tips
 
@@ -387,7 +387,7 @@ Suggested test order:
 
 1. Start Studio
 2. Refresh plugins (this loads new folders only; it does not reload a plugin whose files changed in place, so restart the TTS Server or reinstall through the Engines page to pick up edits)
-3. Confirm your engine appears in Settings > TTS Engines
+3. Confirm your engine appears on the Engines page
 4. Verify the engine status badge and settings schema render correctly
 5. Run a preview/test synthesis
 6. Run a full synthesis
@@ -421,7 +421,7 @@ Audiobook Studio uses a **User-Trust Model** for plugins, similar to systems lik
 ### Key Security Principles
 
 1.  **Process Isolation**: Plugins run in the **TTS Server subprocess**, not the main web server process. If a plugin crashes or leaks memory, it affects the synthesis worker but does not take down the entire Studio application or the database.
-2.  **No Automatic Execution**: Studio discovers plugins but does not enable them automatically. Users must intentionally enable a plugin in the Settings UI.
+2.  **No Automatic Execution**: Studio discovers plugins but does not enable them automatically. Users must intentionally turn a plugin on, and verify it, on the Engines page.
 3.  **No Studio Core Imports**: Plugins are strictly forbidden from importing `app.*` or accessing Studio's internal database and domain services. They interact with Studio exclusively through the defined SDK contract.
 4.  **Narrow File Access**: While not strictly sandboxed by the OS, the contract requires that plugins:
     *   Only write audio output to the requested `output_path`.
@@ -458,7 +458,7 @@ If you are extending Studio itself, the relevant code paths are:
 - `app/engines/registry.py` for discovery metadata
 - `app/engines/models.py` for manifest and registry models
 - `app/api/routers/engines.py` for settings and refresh endpoints
-- `frontend/src/features/settings/routes/SettingsRoute.tsx` for the engine cards and schema-driven settings UI
+- `frontend/src/pages/Engines/EnginesPage.tsx` for the engine cards and schema-driven settings UI
 
 ## Developer Scenarios
 

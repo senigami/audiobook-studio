@@ -1,438 +1,131 @@
-# Audiobook Studio Handbook — Outline
+# Audiobook Studio Handbook: Outline
 
-Master table of contents for the static documentation site in this folder.
-Open `index.html` to browse it. The handbook is split into two parts — **For Users** and **For Developers & Integrators**. Legend: **[soon]** = landing in Phase 12 · **[future]** = planned/post-release.
+The table of contents for the handbook in this folder, one line per page with its summary. Open `index.html` to browse it. The handbook has two parts: **For Users** and **For Developers & Integrators**.
 
 ## For Users
 
-_Install, create projects, build voices, and produce finished audiobooks._
-
 ### 1. Overview
 
-- [What Is Audiobook Studio](overview/what-is-audiobook-studio.html) — A local-first app that turns manuscripts into finished audiobooks with AI voice cloning.
-  - The production-surface philosophy (not one-click TTS)
-  - Multi-voice narration, segment repair, assembly & export
-  - How the pieces fit together at a glance
-- [Studio 2.0 at a Glance](overview/studio-2-at-a-glance.html) — The headline of the 2.0 rearchitecture: a managed plugin-based TTS Server and task orchestrator.
-  - Managed TTS Server + plugins
-  - Task orchestration replacing the worker loop
-  - Engine registry & voice bridge
-  - Pointer to “What's New” for the full story
-- [Who It's For & Use Cases](overview/use-cases.html) — Indie authors, narrators, and hobbyists producing long-form audio locally.
-  - Full-book production
-  - Iterative correction without per-edit cost
-  - Multi-character dialogue
-  - Studio-as-a-TTS-backend for automation
-- [Local-First & Privacy](overview/privacy-model.html) — Your manuscript, samples, and output stay on your machine; cloud is explicit and opt-in.
-  - What stays local (the default local engine)
-  - What leaves the machine only if you enable an optional cloud engine
-  - Data ownership & no recurring usage cost
-- [Feature Highlights](overview/feature-highlights.html) — A scannable tour of the capabilities documented in this handbook.
-  - Voices, variants & cloning
-  - Queue, progress & recovery
-  - Assembly/export to M4B/MP3
-  - Plugin SDK & external API
+- [What Is Audiobook Studio](index.html#overview/what-is-audiobook-studio): A local app that turns a manuscript into a finished, multi-voice audiobook with AI voice cloning.
+- [Studio 2.0 at a Glance](index.html#overview/studio-2-at-a-glance): The shape of Studio 2.0: a managed plugin TTS Server, a task orchestrator, installable engines and shareable voices.
+- [Who It's For & Use Cases](index.html#overview/use-cases): Who Audiobook Studio is for (indie authors, narrators, hobbyists, developers) and the work it's built for.
+- [Local-First & Privacy](index.html#overview/privacy-model): How Audiobook Studio keeps your manuscript, samples and audio on your machine, and what a cloud engine sends.
+- [Feature Highlights](index.html#overview/feature-highlights): A quick tour of what Audiobook Studio does: voices, the chapter workspace, the queue, assembly, plugins and the API.
 
 ### 2. Getting Started
 
-- [Requirements](getting-started/requirements.html) — Hardware and software you need before installing.
-  - OS support (macOS / Linux / Windows)
-  - Python 3.11, Node 18+, ffmpeg
-  - GPU recommendations for the local engine
-- [Installation Paths](getting-started/installation.html) — Pick the path that matches your comfort level.
-  - Pinokio (easiest)
-  - From source (developers)
-  - One-command launcher setup
-  - Demo library option
-- [Launcher Scripts (run.sh / run.ps1)](getting-started/launchers.html) — What the one-command launchers do and the flags they accept.
-  - Provisioning venv + ~/xtts-env + frontend build
-  - Flags: --setup-only, --reload, --no-reload, --port
-  - Windows run.ps1 equivalents
-- [The Two Environments](getting-started/environments.html) — Why XTTS lives in a separate Python environment from the web app.
-  - ./venv — the app
-  - ~/xtts-env — heavy XTTS deps
-  - Dependency-conflict isolation
-- [First Run](getting-started/first-run.html) — Starting the server and opening the app on port 8123.
-  - uvicorn run:app
-  - First-run model downloads
-  - Folders created on first launch
-- [Demo Library](getting-started/demo-library.html) — Optional sample project and voices to explore the workflow immediately.
-  - Installing the demo bundle
-  - What it includes
-  - Removing it later
-- [5-Minute Workflow Tour](getting-started/quick-tour.html) — End-to-end: project -> chapters -> voices -> generate -> assemble.
-  - Create a project & add a chapter
-  - Build/assign a voice
-  - Generate & review
-  - Assemble the audiobook
-- [Platform Support & Install Validation](getting-started/platform-validation.html) — Per-platform install/launch notes and the first-run smoke-test matrix.
-  - macOS / Windows / Linux install & launch
-  - Pinokio install & launch flow
-  - First-run: deps, TTS Server startup, plugin discovery, default local engine install
-  - Smoke test: sample project, test voice, synthesis, relaunch
-  - Platform-specific prerequisites & known limitations
+- [Requirements](index.html#getting-started/requirements): The hardware and software you need before installing Audiobook Studio.
+- [Installation Paths](index.html#getting-started/installation): Pinokio for most people, or from source for developers.
+- [Launcher Scripts](index.html#getting-started/launchers): What run.sh and run.ps1 do, and the options they take.
+- [The Two Environments](index.html#getting-started/environments): Why the local engine has its own Python environment.
+- [First Run](index.html#getting-started/first-run): Starting Studio on port 8123 and what happens the first time.
+- [Demo Library](index.html#getting-started/demo-library): The sample book and voices that make a fresh install useful straight away.
+- [5-Minute Workflow Tour](index.html#getting-started/quick-tour): From an empty book to a finished audiobook: chapters, voices, casting, rendering, fixing and assembling.
+- [Platform Support & Validation](index.html#getting-started/platform-validation): Platform notes and a quick check that a new install works.
 
 ### 3. Core Concepts
 
-- [Content Hierarchy](concepts/content-hierarchy.html) — How content nests: Library -> Project -> Chapter -> Block/Segment -> Chunk.
-  - What each level owns
-  - Segments vs production blocks
-  - Chunks & the character limit
-- [Characters & Narrators](concepts/characters-narrators.html) — Assigning distinct voices to narration and dialogue.
-  - The default narrator
-  - Project characters & colors
-  - How assignment drives rendering
-- [Voices, Variants & Samples](concepts/voices.html) — The Voice Lab model: a Voice has Variants, built from Samples, bound to an Engine.
-  - Voice vs variant
-  - Samples & rebuilds
-  - Engine-per-voice
-  - Portable voice profiles
-- [Engines Overview](concepts/engines-overview.html) — Local vs cloud engines, and how Studio routes to them.
-  - Local engines — XTTS is the only engine installed by default
-  - Cloud engines — optional and opt-in, enabled with an API key (e.g. Voxtral)
-  - Composite (mixed) synthesis
-  - Add more engines as plugins
-- [The Production Pipeline](concepts/production-pipeline.html) — The stages a chapter passes through to become audio.
-  - Analysis -> Queue -> Synthesis -> Bake -> Assembly
-  - What happens at each stage
-  - Where progress comes from
-- [Artifacts, Reuse & Recovery](concepts/artifacts-recovery.html) — Why completion is decided by validated artifact metadata, not raw files.
-  - Validated artifacts vs file existence
-  - Reuse of unchanged audio
-  - Restart recovery & reconciliation
-  - Immutable shared cache
+- [Content Hierarchy](index.html#concepts/content-hierarchy): How content nests: Library, Book, Chapter, Segment.
+- [Characters & Narrators](index.html#concepts/characters-narrators): How the narrator and characters get their voices.
+- [Voices, Variants & Samples](index.html#concepts/voices): A voice has variants, each built from samples or picked from an engine, and each tied to one engine.
+- [Engines Overview](index.html#concepts/engines-overview): Local and cloud engines, and how Studio routes to them.
+- [The Production Pipeline](index.html#concepts/production-pipeline): The steps a chapter goes through to become an audiobook.
+- [Artifacts, Reuse & Recovery](index.html#concepts/artifacts-recovery): Why Studio decides what's done from validated audio, not from files that happen to exist.
 
 ### 4. User Guide
 
-- [Project Library](user-guide/project-library.html) **[soon]** — Browse, create, and manage your audiobook projects.
-  - Grid & list view, sorting
-  - Create project (title/author/series/cover)
-  - Open & delete projects
-- [Project Workspace](user-guide/project-workspace.html) — The project view, its header, and sub-navigation tabs.
-  - Editing project metadata & cover
-  - Sub-nav: Chapters / Characters / Assemblies / Backups
-- [Chapters](user-guide/chapters-tab.html) — Add and manage the chapters in a project.
-  - Add chapter (upload .txt or paste)
-  - Chapter status & stats
-  - Reorder & delete
-- [Characters](user-guide/characters-tab.html) — Define project characters and assign each a voice and color.
-  - Create a character
-  - Assign a voice profile/variant
-  - Color coding
-- [Assemblies & Export](user-guide/assemblies-tab.html) — Combine rendered chapters into finished audiobook files.
-  - Assemble a project
-  - Download M4B / manage outputs
-  - Editable descriptions & stats
-- [Backups](user-guide/backups-tab.html) — Snapshot a project (optionally with audio samples) and restore later.
-  - Create a backup (+ comment)
-  - Include audio samples toggle
-  - Download / restore / delete
-- [Chapter Editor](user-guide/chapter-editor.html) **[soon]** — Edit, assign, generate, and review a chapter — now centered on the Script tab.
-  - Script tab: assignment, batch assign, generation & progress
-  - VCR playback: play / pause / stop / next / previous
-  - Edit tab: raw text + resync preview
-  - Note: Production/Performance/Preview tabs are folding into Script
-- [Voice Lab](user-guide/voice-lab.html) — Create, configure, sample, test, and share voices.
-  - Create a voice & pick an engine
-  - Variants: add / rename / move / speed / test text
-  - Samples: upload, manage, rebuild
-  - Test & preview
-  - Import / export voice bundles
-  - Recording Guide prompt packs
-- [Voice Icons & Tags](user-guide/voice-tags-icons.html) **[soon]** — Identify and search voices with images and category tags.
-  - Upload a 1:1 voice icon
-  - Tags (male/female/deep/narrator/accent/…)
-  - Searching & filtering by tag
-  - Per-voice plugin settings
-- [Processing Queue](user-guide/processing-queue.html) **[soon]** — Monitor and control all background rendering and assembly jobs.
-  - Queue stats & ETA
-  - Per-job output metadata (duration)
-  - Reorder, pause/resume, clear
-  - Job history
-  - Live updates over WebSocket
-- [Settings](user-guide/settings.html) — Configure defaults, engines, the external API, and view diagnostics.
-  - General (safe mode, default engine/speaker)
-  - Engines (enable/configure, install/import & delete plugins, logs)
-  - API panel
-  - About / diagnostics
-- [Audio Guidance & File Formats](user-guide/audio-formats.html) — Supported inputs/outputs and quality guidance.
-  - Input text & audio formats
-  - Internal vs output formats
-  - Bitrate & normalization tips
-  - Per-segment character limits
-- [Troubleshooting & FAQ](user-guide/troubleshooting.html) — Common issues and how to resolve them.
-  - Failed jobs & retries
-  - Voice quality
-  - Enabling an optional cloud engine
-  - Long-sentence warnings
+- [Library](index.html#user-guide/project-library): Browse, create and manage your books.
+- [Book Tabs](index.html#user-guide/project-workspace): The six tabs of an open book.
+- [Contents](index.html#user-guide/chapters-tab): Add, import, reorder and manage a book's chapters.
+- [Cast](index.html#user-guide/characters-tab): The narrator and characters, their voices, and voice suggestions.
+- [Publish & Export](index.html#user-guide/assemblies-tab): Assemble rendered chapters into a finished audiobook.
+- [Backups](index.html#user-guide/backups-tab): Save ZIP snapshots of a book.
+- [Chapter Workspace](index.html#user-guide/chapter-editor): Write, cast, revise and listen to a chapter, plus Stage view.
+- [Voice Lab](index.html#user-guide/voice-lab): Create, build, test, version and share a voice.
+- [Voice Icons & Tags](index.html#user-guide/voice-tags-icons): Pictures, tags, search and Hugging Face sharing for voices.
+- [Queue & Activity](index.html#user-guide/processing-queue): Watch and control background rendering and assembly.
+- [Settings, Engines & Integrations](index.html#user-guide/settings): App settings, engine management and the outside API.
+- [Audio Guidance & Formats](index.html#user-guide/audio-formats): What goes in, what comes out, and how to keep quality high.
+- [Troubleshooting & FAQ](index.html#user-guide/troubleshooting): Common problems and how to clear them.
 
 ### 5. Engines & Voice Cloning
 
-- [Local Engine (XTTS Default)](engines/xtts.html) — The private, local cloning engine — the only engine installed by default. XTTS is the bundled example.
-  - Why a local engine is the default
-  - What XTTS is & GPU needs
-  - Latents & the voice profile
-  - Strengths and tuning
-- [Cloud Engines (e.g. Voxtral)](engines/voxtral.html) — Optional, opt-in cloud engines you enable with an API key — none are installed by default. Voxtral (Mistral-hosted) is one example.
-  - Why cloud engines are optional & opt-in
-  - Enabling a cloud engine with an API key
-  - What data leaves your machine
-  - Voxtral as a worked example
-- [Composite Synthesis](engines/composite.html) — Combining multiple engines/voices within one chapter.
-  - When chapters mix engines
-  - How composite rendering stitches output
-  - Note: formerly “mixed”
-- [Engine Settings & Verification](engines/engine-settings.html) — Per-engine configuration and the verification/self-test flow.
-  - Schema-driven engine settings
-  - Verification & test runs
-  - Enable/disable & status
-- [Voice Cloning Quality](engines/voice-quality.html) — Why quality varies and how to get the best clone.
-  - Sample selection heuristics
-  - Recording quality factors
-  - Variant strategies
+- [Local Engine (XTTS)](index.html#engines/xtts): The private, local voice-cloning engine, and the only engine installed by default.
+- [Cloud Engines (Voxtral, ElevenLabs)](index.html#engines/voxtral): Optional cloud engines you install from the Engines page and enable with your own API key.
+- [Mixed-Engine Chapters](index.html#engines/composite): One chapter, more than one engine.
+- [Engine Settings & Verification](index.html#engines/engine-settings): Per-engine settings, Verify and Run Test, and engine status.
+- [Voice Cloning Quality](index.html#engines/voice-quality): Why clones vary, and how to get a good one.
 
-### 6. What's New in 2.0
+### 6. Updates
 
-- [1.x -> 2.0 at a Glance](whats-new/at-a-glance.html) — The short version of what changed and why it matters.
-  - Headline changes
-  - What users feel day-to-day
-  - What developers gain
-- [Architectural Shifts](whats-new/architectural-shifts.html) — The structural changes under the hood.
-  - One-shot subprocess -> managed TTS Server
-  - Worker loop -> orchestrator
-  - Engine-ID branches -> plugin manifests
-  - Raw-file checks -> validated artifacts
-- [New Capabilities](whats-new/new-capabilities.html) — Features that didn't exist in 1.x.
-  - Plugin SDK & external TTS API
-  - Composite engine, project backups
-  - Predictive progress, VCR playback
-  - Voice tags & icons
-- [Migration Notes](whats-new/migration.html) — What changes for existing 1.x workspaces.
-  - state.json -> SQLite migration
-  - Folder/compatibility notes
-  - What carries over
-- [PR Talking Points](whats-new/pr-talking-points.html) — Benefit-framed messaging for announcements and marketing.
-  - Reliability & recovery story
-  - Extensibility (plugins/API) story
-  - Polish (playback, progress, voices) story
-- [Changelog](whats-new/changelog.html) — Dated record of shipped behavior changes.
-  - 2.0 highlights
-  - Recent patch lines
-  - Pointer to wiki Changelog
+- [Upgrading from 1.x](index.html#whats-new/migration): What happens to a 1.x workspace when Studio 2.0 starts.
+- [Changelog](index.html#whats-new/changelog): Where to find the dated record of changes.
 
 ### 7. Reference
 
-- [Glossary](reference/glossary.html) — Definitions for the terms used throughout the handbook.
-  - Project / chapter / segment / chunk
-  - Voice / variant / sample / engine
-  - Task / job / artifact
-- [File Formats](reference/file-formats.html) — Supported input/output formats in one place.
-  - Text inputs
-  - Audio inputs (samples)
-  - Outputs (WAV/MP3/M4B)
-- [UI Cheat Sheet](reference/ui-cheat-sheet.html) — Quick reference for navigation and shortcuts.
-  - Main navigation map
-  - Common actions
-  - Keyboard shortcuts
+- [Glossary](index.html#reference/glossary): Short definitions for the words used across the handbook.
+- [File Formats](index.html#reference/file-formats): What Studio reads and writes.
+- [UI Cheat Sheet](index.html#reference/ui-cheat-sheet): Where things are and the shortcuts worth knowing.
 
 ## For Developers & Integrators
 
-_Extend Studio with engine plugins, drive it over the external API, and run it._
-
 ### 8. Plugin SDK
 
-- [Plugin Architecture](plugin-sdk/overview.html) — How engines plug into Studio through the TTS Server.
-  - Folder plugins & discovery
-  - Studio-owns vs plugin-owns
-  - The declared-hook model
-- [Anatomy of a Plugin](plugin-sdk/anatomy.html) — The files that make up a self-contained plugin mini-repo.
-  - manifest.json, interface.py
-  - plugin/ (core + studio + server)
-  - settings_schema.json, requirements.txt, tests/
-- [manifest.json Reference](plugin-sdk/manifest.html) — Every manifest field and what it controls.
-  - engine_id, entry_class, capabilities
-  - behavior (text_chunk_limit, progress_pattern)
-  - resource (gpu/vram), local/cloud/network, languages
-- [Engine Contract & Hooks](plugin-sdk/engine-contract.html) — The callables Studio expects an engine to implement.
-  - check_env()
-  - synthesize(request)
-  - verify / run_test / build_voice_asset
-- [Behavior Metadata](plugin-sdk/behavior-metadata.html) — Driving core behavior from manifest metadata instead of engine-ID branches.
-  - text_chunk_limit / split target
-  - progress_pattern parsing
-  - settings_schema.json + x-ui rendering hints
-  - Per-voice settings declaration
-- [Compatibility & Contract Versioning](plugin-sdk/compatibility.html) **[soon]** — Verifying a plugin matches the Studio plugin contract before use.
-  - Contract version (v1)
-  - Expected callable existence & signatures
-  - Compatibility checks at load
-- [Studio Plugin Context Contract](plugin-sdk/plugin-context.html) **[soon]** — How plugins reach Studio services without importing app persistence.
-  - Why plugin/core must stay portable
-  - Context passed into plugin/studio adapters
-  - Persistence stays Studio-owned
-- [Portable Core & Standalone Repos](plugin-sdk/standalone-repos.html) **[soon]** — First-party engines as standalone repos that also run from a CLI.
-  - Engine repo layout (XTTS as the example)
-  - CLI entry point & dependency path
-  - The standalone CLI Builder Harness (static page)
-- [Studio Dev Mode Preview](plugin-sdk/dev-mode.html) **[soon]** — The authoritative UI preview path for plugin development.
-  - What Dev Mode previews
-  - Scenario fixtures from the plugin
-  - Using it while building
-- [Installing, Importing & Deleting Plugins](plugin-sdk/install-import.html) **[soon]** — Managing plugins from the UI and by zip import.
-  - Dependency-install feedback
-  - Zip import/delete flows
-  - Refreshing plugin state
-  - Note: in-app GitHub/HF download is post-release
-- [Using the Template](plugin-sdk/template.html) — Start from the bundled plugin template.
-  - Copy docs/plugin-sdk/plugin-template
-  - Update manifest & schema
-  - Implement the interface
-- [Testing Your Plugin](plugin-sdk/testing.html) — Keeping tests and fixtures inside the plugin folder.
-  - Plugin-local tests/ collected by pytest
-  - Contract test
-  - Fixtures & generated outputs
-- [Submission Guidelines](plugin-sdk/submission.html) — What a plugin needs to be accepted.
-  - Security & safety review
-  - Stability/performance
-  - Self-contained & licensed
+- [Plugin Architecture](index.html#plugin-sdk/overview): How engines plug into Studio through the managed TTS Server.
+- [Anatomy of a Plugin](index.html#plugin-sdk/anatomy): The files that make up a plugin folder.
+- [manifest.json Reference](index.html#plugin-sdk/manifest): The manifest fields and what they control.
+- [Engine Contract & Hooks](index.html#plugin-sdk/engine-contract): The methods Studio expects an engine to implement.
+- [Behavior Metadata](index.html#plugin-sdk/behavior-metadata): Driving Studio's handling of an engine from manifest data.
+- [Compatibility & Versioning](index.html#plugin-sdk/compatibility): How Studio checks a plugin matches what it supports before loading it.
+- [Plugin Context Contract](index.html#plugin-sdk/plugin-context): How a plugin reaches Studio's services without importing Studio.
+- [Standalone Engine Repos](index.html#plugin-sdk/standalone-repos): Engines that live in their own repositories.
+- [Studio Dev Mode Preview](index.html#plugin-sdk/dev-mode): Previewing a plugin inside Studio while you build it.
+- [Installing Engines](index.html#plugin-sdk/install-import): Installing engines from the registry, a GitHub link, or a zip.
+- [Using the Template](index.html#plugin-sdk/template): Start from the bundled engine template.
+- [Testing Your Plugin](index.html#plugin-sdk/testing): Keeping tests and fixtures with the plugin.
+- [Submission Guidelines](index.html#plugin-sdk/submission): What a plugin needs before it's shared.
 
 ### 9. TTS Gateway API
 
-- [Gateway Overview & Enabling](api/overview.html) — Use Studio as an external TTS backend over HTTP.
-  - What the gateway is
-  - Enabling it in Settings
-  - OpenAPI docs at /api/v1/tts/docs
-- [Authentication & Rate Limiting](api/auth.html) — Securing the gateway for LAN or shared use.
-  - API key (Bearer) auth
-  - LAN binding considerations
-  - Per-IP rate limiting
-- [Endpoints Reference](api/endpoints.html) — The routes exposed under /api/v1/tts.
-  - GET /engines, /engines/{id}
-  - POST /synthesize, /preview
-  - GET /jobs/{id}, /jobs/{id}/audio
-- [Inline vs Queued + Polling](api/sync-vs-queued.html) — Short text returns inline; long text queues a job you poll.
-  - Inline threshold
-  - Job response & poll URL
-  - Polling for completion
-- [Priority Policies](api/priority.html) — How API jobs are scheduled relative to Studio's own work.
-  - TTS_API_PRIORITY modes
-  - studio_first / equal / api_first
-  - Avoiding starvation
-- [Examples](api/examples.html) — Copy-paste curl and automation snippets.
-  - Discover engines
-  - Synthesize inline & queued
-  - Poll & download audio
-- [LLM / Controller Readiness](api/llm-controllers.html) **[future]** — Forward-looking: the API surface for future LLM/controller plugins.
-  - What a controller would need
-  - Current gaps being verified
-  - Not built yet — planning only
+- [Gateway Overview & Enabling](index.html#api/overview): Use Studio as a local text-to-speech backend over HTTP.
+- [Authentication & Rate Limiting](index.html#api/auth): The key, the rate limit, and using the API from other machines.
+- [Endpoints Reference](index.html#api/endpoints): The routes under /api/v1/tts.
+- [Inline vs Queued + Polling](index.html#api/sync-vs-queued): Short text comes back inline; long text becomes a job you poll.
+- [Priority Policies](index.html#api/priority): How API jobs share the queue with Studio's own work.
+- [Examples](index.html#api/examples): curl calls to copy and paste.
 
 ### 10. Architecture
 
-- [Architecture Overview](architecture/overview.html) — The big-picture map of Studio 2.0 subsystems and ownership.
-  - Ownership split: orchestrator / watchdog / bridge
-  - Request flow end to end
-  - No import-time side effects
-- [TTS Server & Watchdog](architecture/tts-server.html) — The long-lived TTS Server subprocess and its supervisor.
-  - tts_server.py & READY signal
-  - watchdog spawn/health/restart
-  - Circuit breaker
-- [VoiceBridge](architecture/voice-bridge.html) — The single routing point from a voice request to an engine.
-  - Routing over HTTP
-  - bridge_remote & tts_client
-  - Engine enablement
-- [Task Orchestration](architecture/orchestration.html) — How background work is scheduled and executed.
-  - StudioTask abstraction & task types
-  - orchestrator: submit/cancel/recover
-  - policies / resources / recovery
-  - job-handler registry, JobKind/TaskType
-- [Progress Services](architecture/progress.html) — Centralized progress math, ETA, reconciliation, and broadcasting.
-  - Rounded to 2 decimals, >=1% to broadcast
-  - ETA estimation
-  - Reconciliation as truth
-- [Boot Sequence](architecture/boot.html) — The one explicit place startup side effects are allowed.
-  - boot_studio() & boot_tts_server()
-  - Migrations then watchdog
-  - Idempotent, off the request path
-- [State: state.json + SQLite](architecture/state.html) — The live state store and the persistent database.
-  - state.json: live jobs/settings
-  - SQLite: projects/chapters/segments/queue history
-  - StorageManager direction
-- [Web & API Layer](architecture/web-api.html) — The FastAPI app, routers, WebSocket, and the gateway sub-app.
-  - web.py mounts & lifecycle
-  - Domain routers
-  - ws.py broadcasts
-  - jobs REST -> WebSocket migration
-- [Paths & Security](architecture/paths-security.html) — Treating filesystem paths as an untrusted security surface.
-  - safe_join / secure_join_flat / find_secure_file
-  - Containment pattern
-  - CodeQL alignment
-- [Frontend Architecture](architecture/frontend.html) — How the React app is organized.
-  - pages / components / hooks / store / theme
-  - Canonical data vs live overlays
-  - Tests under frontend/tests
-- [Internal HTTP API Reference](architecture/internal-api.html) — The internal domain route groups behind the UI.
-  - projects / chapters / voices / queue
-  - generation / jobs / settings / system
-  - analysis / migration / engines
+- [Architecture Overview](index.html#architecture/overview): The map of Studio 2.0's subsystems and who owns what.
+- [TTS Server & Watchdog](index.html#architecture/tts-server): The long-lived TTS Server process and its supervisor.
+- [VoiceBridge](index.html#architecture/voice-bridge): The single route from a voice request to an engine.
+- [Task Orchestration](index.html#architecture/orchestration): How background work is scheduled and run.
+- [Progress Services](index.html#architecture/progress): Progress math, time estimates and broadcasting in one place.
+- [Boot Sequence](index.html#architecture/boot): The one place startup side effects happen.
+- [State: state.json + SQLite](index.html#architecture/state): Live state in a JSON file, durable data in SQLite.
+- [Web & API Layer](index.html#architecture/web-api): The FastAPI app, its routers, the live-update socket and the gateway.
+- [Paths & Security](index.html#architecture/paths-security): Treating file paths as untrusted input.
+- [Frontend Architecture](index.html#architecture/frontend): How the React app is organized.
+- [Internal HTTP API Reference](index.html#architecture/internal-api): The internal routes behind the UI.
 
 ### 11. Operations & Configuration
 
-- [Launcher Options](operations/launcher-options.html) — Running the app for different scenarios.
-  - run.sh / run.ps1 flags
-  - Generic plugin setup loop
-  - Port & reload control
-- [Environment Variables](operations/env-vars.html) — Configurable env vars resolved in app/core/config.py.
-  - AUDIOBOOK_BASE_DIR & storage roots
-  - PLUGINS_DIR / PLUGIN_DATA_DIR
-  - XTTS_ENV_DIR, ports, test-mode flags
-- [Storage Layout](operations/storage-layout.html) — Where Studio keeps projects, voices, uploads, and transient data.
-  - projects/<id>/{audio,text,m4b,cover,trash}
-  - voices/ & plugin_data/
-  - transient & trash
-- [The XTTS Environment](operations/xtts-env.html) — Maintaining the separate ~/xtts-env install.
-  - What lives in xtts-env
-  - update_xtts script
-  - Recreating on stale deps
-- [Maintenance Scripts](operations/scripts.html) — The helper scripts in scripts/.
-  - backfill_stats / sync_durations
-  - recover_projects_from_disk
-  - install_hooks / dev.sh
-- [Backups & Recovery](operations/backups-recovery.html) — Protecting and restoring project data.
-  - Project backups
-  - Disk-based project recovery
-  - Startup reconciliation
-- [Headless & LAN Exposure](operations/headless-lan.html) — Running without the UI in focus and exposing on a network.
-  - Serving on a LAN address
-  - Securing the gateway
-  - Reverse-proxy notes
-- [Performance & GPU Tuning](operations/performance.html) — Getting the most throughput from local synthesis.
-  - GPU/VRAM considerations
-  - CPS auto-tuning & ETA
-  - Large-book load performance
+- [Launcher Options](index.html#operations/launcher-options): Every launcher option.
+- [Environment Variables](index.html#operations/env-vars): Environment variables Studio reads.
+- [Storage Layout](index.html#operations/storage-layout): Where Studio keeps books, voices, plugins and temporary files.
+- [The XTTS Environment](index.html#operations/xtts-env): Looking after XTTS's separate environment.
+- [Maintenance Scripts](index.html#operations/scripts): The helper scripts in scripts/.
+- [Backups & Recovery](index.html#operations/backups-recovery): Protecting and restoring book data.
+- [Headless & LAN Exposure](index.html#operations/headless-lan): Reaching Studio from other devices, safely.
+- [Performance & GPU Tuning](index.html#operations/performance): Getting the most out of local rendering.
 
 ### 12. Contributing & Project Info
 
-- [Contribution Workflow](contributing/workflow.html) — How to propose changes to the project.
-  - Fork & PR workflow
-  - Squash-merge & focused PRs
-  - Review expectations
-- [Engineering Rules](contributing/agent-rules.html) — The design-docs/engineering-rules router and what each rule set covers.
-  - rules.md router & task map
-  - Key constraints (modular_architecture)
-  - verification before “done”
-- [Testing & Verification](contributing/testing-verification.html) — How to verify a change end to end.
-  - pytest (tests/ + tts_engines/)
-  - ruff
-  - frontend vitest/build
-  - TDD expectation
-- [Security Policy](contributing/security.html) — Supported versions and how to report vulnerabilities.
-  - Supported versions
-  - Private reporting
-  - Response expectations
-- [License](contributing/license.html) — How the project is licensed.
-  - Apache-2.0 license
-  - Third-party/engine licenses
+- [Contribution Workflow](index.html#contributing/workflow): How to propose a change.
+- [Engineering Rules](index.html#contributing/agent-rules): The rules every change follows.
+- [Testing & Verification](index.html#contributing/testing-verification): How to check a change before calling it done.
+- [Security Policy](index.html#contributing/security): How to report a vulnerability.
+- [License](index.html#contributing/license): How Audiobook Studio and the things it uses are licensed.
 
 ---
-_12 sections · 90 topic pages._
+_12 sections, 85 pages._

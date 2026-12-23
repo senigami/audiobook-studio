@@ -1,6 +1,6 @@
 {
  "title": "Testing &amp; Verification",
- "desc": "How to verify a change end to end.",
- "lede": "Before a change is done, it's verified — backend, lint, and frontend.",
- "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>pytest across <code>tests/</code> and plugins.</li><li>ruff for linting.</li><li>Frontend vitest / build.</li><li>Tests expected with changes.</li></ul></div>\n        <h2>What to run</h2>\n        <ul><li><strong>pytest</strong> — backend and plugin-local tests.</li><li><strong>ruff</strong> — Python linting.</li><li><strong>vitest / build</strong> — frontend tests and build.</li></ul>\n        <h2>Expectation</h2>\n        <p><strong>Changes ship with tests and a clean verification run.</strong> Plugin tests live with their plugin — see <a href=\"#plugin-sdk/testing\">Testing Your Plugin</a>.</p>"
+ "desc": "How to check a change before calling it done.",
+ "lede": "A change is done when it's verified: backend, lint and frontend.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>pytest for the backend and plugins.</li><li>ruff for Python lint.</li><li>vitest and the build for the frontend.</li><li>Bug fixes come with a test that fails without the fix.</li></ul></div>\n        <h2>What to run</h2>\n        <ul><li><strong>pytest:</strong> backend and plugin tests.</li><li><strong>ruff:</strong> Python lint.</li><li><strong>vitest and the build:</strong> frontend tests (run the files you touched, not the whole suite at once).</li></ul>\n        <h2>The bar</h2>\n        <p><strong>Changes ship with tests.</strong> A bug-fix test must fail when the fix is reverted. Mock only at boundaries, and never wait on fixed sleeps. The full standard is in <code>design-docs/specs/testing-standards.md</code>. Plugin tests live with their plugin; see <a href=\"#plugin-sdk/testing\">Testing Your Plugin</a>.</p>"
 }

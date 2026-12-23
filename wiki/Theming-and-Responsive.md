@@ -1,6 +1,6 @@
 # Theming and Responsive Layout
 
-How Audiobook Studio looks in light and dark, and what changes on a narrow screen.
+Light, dark, and what happens when you open Studio on your phone at midnight.
 
 ## Themes
 

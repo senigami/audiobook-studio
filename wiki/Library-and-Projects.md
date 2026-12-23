@@ -1,110 +1,99 @@
 # Library and Projects
 
-The Library is your control center for all audiobooks in progress. Reach it from the left rail under **CREATE > Library**.
+Everything about a book, from the shelf to the finished file. Open **Library** in the left rail to start.
 
-## Managing the Library
+## The Library
 
-- **Browse**: View all projects as cards in the Library grid.
-- **Sort**: Use the Library controls to sort projects by the current project metadata instead of hunting through cards manually.
-- **New Book**: Use the **+ New Book** button to start a new book. The Series field suggests existing series names as you type, with a next-number hint for the position field, so continuing a series doesn't mean retyping its name.
-- **Delete**: Projects can be removed via the context menu on the project card. _Warning: This removes all associated audio and text._
+- **Browse:** every book shows as a card. Sort them by the book details.
+- **New Project:** the Series field suggests series you already have and the next number in it, so book four doesn't need you to remember how you spelled book three.
+- **Details:** opens the book's **Book** tab.
+- **Delete:** from the card's menu. The book disappears at once and an **Undo** appears. Deleting a book removes its text and audio.
 
-## Opening a Book
+An empty library shows a three-step checklist to get you going.
 
-Clicking a book card opens it into the book's tab bar. The URL changes to `/book/:id/<tab>` (for example `/book/abc123/contents`). Each tab is a dedicated route:
+## The book tabs
 
-| Tab | Route segment | Purpose |
-|-----|--------------|---------|
-| Book | `book` | Project identity (title, author, series, description, cover) and Continue Listening |
-| Contents | `contents` | Chapter board: add, import, reorder, and open chapters |
-| Cast | `cast` | Assign narrator and character voices |
-| Lexicon | `lexicon` | Per-book pronunciation overrides |
-| Publish | `publish` | Assemblies and final export |
-| Backups | `backups` | Dated ZIP snapshots of the project |
+Opening a book takes you to `/book/<id>/<tab>`. It reopens on the tab you used last.
 
-Opening a chapter from Contents enters the **Chapter Workspace** at its own route, `/book/:id/chapter/:chapterId`.
+| Tab | Route | What it's for |
+|-----|-------|---------------|
+| Book | `book` | Title, author, series, description, cover, and Continue listening |
+| Contents | `contents` | Add, import, reorder and open chapters |
+| Cast | `cast` | The narrator and characters, with their voices |
+| Lexicon | `lexicon` | Pronunciation fixes for this book |
+| Publish | `publish` | Assemble and download the audiobook |
+| Backups | `backups` | ZIP snapshots of the book |
 
-Legacy `/project/:id` and `/chapter/:id` URLs still work — they redirect to the corresponding book pipeline route so bookmarks are not broken.
+Old `/project/<id>` and `/chapter/<id>` links still work and land on the matching book tab or chapter.
 
-## Contents Tab
+## Book
 
-The Contents tab is where you manage the structure of your book.
+Edit the book's title, author, series, description and cover here. These become the audiobook's metadata when you assemble it. **Continue listening** picks up playback where you left off.
 
-- **Add Chapter**: Upload a `.txt` file or paste text directly.
-- **Reorder**: Drag and drop chapters to change their sequence.
-- **Text Analysis**: The analysis strip shows segment counts and flags long sentences for review.
-- **Chapter Status Orbs**: Each chapter row displays a **Status Orb** with integrated render-state indicators (see below).
+## Contents
 
-### Status Indicators (Status Orb)
+- **New chapter:** suggests the next chapter number and gives you three ways in: **Start blank** (opens the chapter in Write), **Upload**, or **Paste**.
+- **Add chapters from files:** drop several `.docx`, `.txt` or `.md` files on the Add chapters sheet or the import bar. Each file gets a row marked Ready, Reading or Not supported, and one button adds them all. Word files come in as plain paragraphs. Markdown marks such as `#` and `**` are left out so the narrator doesn't read them aloud.
+- **Reorder:** drag chapters into place.
+- **Chapter menu:** queue the chapter, export a video sample, download its audio, reset its audio, or delete it (with Undo).
 
-Each chapter features a **Status Orb** that provides instant visual feedback and common actions:
+### The status orb
 
-- **Central Fill**: Shows the state of the master WAV (Green = Success, Orange = Out of Sync, Spinner = Rendering).
-- **Integrated Arcs**: Two subtle arcs on the outer ring show the availability of distribution formats:
-  - **Top-Left Arc**: M4A availability.
-  - **Top-Right Arc**: MP3 availability.
-- **Opacity States**: Present formats are bold; missing formats appear as light grey placeholders.
+Each chapter row has a small orb that shows where its audio stands:
 
-**Pro Tip**: Click any non-rendering Orb to access a contextual action menu (e.g., "Rebuild Audio", "Queue Remaining").
+- **Blue arc:** how many of the chapter's segments are rendered.
+- **Green check:** the chapter WAV is rendered and matches the text.
+- **Gold:** the chapter has also been encoded for the audiobook (M4A).
+- **Orange warning:** the text or a voice changed since the last render, or a render was interrupted. It needs a rebuild.
 
-## Cast Tab
+Click an orb (when the chapter isn't rendering) for quick actions such as queueing the remaining segments.
 
-The Cast tab is where you assign voices to narrators and characters.
+## Cast
 
-- **Narrator (default)**: The first pinned row is always the Narrator — the fallback voice for any unassigned line.
-- **Assign Profiles**: Link a project character to a Voice profile from your Voice Library.
-- **Character Rows**: Additional characters in the cast are listed below the Narrator.
+The Cast tab lists the narrator first, then one row per character. Each row shows the character's voice, how many lines and words it has, which chapters it speaks in, and where its voice comes from:
 
-## Chapter Workspace: the Director's Console
+- **Own voice:** the character has its own voice.
+- **Inherited:** it uses the narrator's voice.
+- **Temp:** a temporary character made for one chapter.
 
-The Chapter Workspace replaced the old separate Studio and Review stages with a single left-rail console offering four tools. Switch tools without losing your place — playback position carries over between them.
+Click a row to change its voice. The row's menu has **Rename**, **Suggest voices** and **Delete**. Suggest voices ranks voices from your library against the character, with a reason for each pick; it never assigns one without you.
 
-- **Cast**: Paint voice assignments directly onto text. Load a character as your "brush," then click or drag across segments to assign it. This is the same paint-assignment workflow the old Studio stage used.
-- **Booth**: A karaoke-style follow-along listening view — the currently-playing text highlights as it plays, and you can flag or annotate sections and trigger a re-render from here. This is the old Review stage's listening/flagging workflow.
-- **Revise**: Edit a paragraph's text in place without leaving the console.
-- **Write**: A full chapter source editor for larger text changes — edit the whole chapter as raw text rather than paragraph by paragraph.
+Voice pickers list the voices your cast already uses first, then the rest of your library. Long libraries show 20 voices and a **Show all voices** row. Each voice has a play button.
 
-Other things you'll still find inside the Chapter Workspace:
+## The chapter workspace
 
-- **Analysis Strip**: Per-chapter text stats and flags at a glance.
-- **Section Annotations**: Annotate sections by number (§N) from Booth. Annotations attach to sections, never to timestamps, so they survive re-renders.
-- **Global Player Bar**: The full-width bottom dock plays chapter audio while you work in any tool.
+Open a chapter from Contents to get its workspace at `/book/<id>/chapter/<chapterId>`. The toolbar switches between four modes, and each chapter remembers the one you used last (Write is the default):
 
-See [[Queue and Jobs]] for details on how generation jobs flow through the system.
+| Mode | Shortcut | What it does |
+|------|----------|--------------|
+| **Cast** | V | Pick a voice and paint it onto words, sentences or paragraphs. Add stage directions and performance cues as you go. |
+| **Listen** | R | Play the chapter and follow along in the text. Add notes and session pins, and change the speed. |
+| **Revise** | E | Fix one line: edit it, split it in two, or render it again. The rest of the chapter keeps its audio. |
+| **Write** | W | Edit the chapter's text. Writing in a chapter that is already cast or rendered asks before it unlocks. |
 
-## Publish Tab
+**Stage view** shows the chapter as a play script: speaker names in capitals, variant names when a line isn't using the default, and stage directions in parentheses. It opens with a list of the chapter's voices, each with a play button.
 
-The Publish tab is where you assemble and export the final audiobook.
+### Saving and conflicts
 
-- **Identity Strip**: A slim, read-only summary of the book's identity (title, author, series, cover). Editing happens on the **Book** tab, not here.
-- **Assemblies**: A receipt-style history of every past assembly, including duration, file size, and a "Latest" badge.
-- **Assemble Audiobook**: Compiles the final `.m4b` from the cached M4A chapter files.
+The editor saves 1.5 seconds after you stop typing, and again when you leave the chapter or close the tab. If the chapter changed in another tab or window, the editor keeps what you typed, tells you, and offers **Load server copy** rather than overwriting either version.
 
-Backups moved to their own **Backups** tab (see below).
+### Editing a rendered chapter
 
-### Assembly History
+When you change the text of a chapter that already has audio, a preview lists what changes: lines that lose their voice (and which character they had) and lines that need a new render. **Apply and render** renders only those lines; **Apply** saves without rendering.
 
-The Assemblies panel shows:
+### When lines fail
 
-- **Relative Time**: How long ago the export was generated.
-- **Metadata**: File duration and file size.
-- **Latest Badge**: Marks the most recent export for quick identification.
+If lines fail to render, the workspace says how many and why, in plain words (timed out, engine unavailable, the voice can't read the text). From there you can retry only those lines, open the engine's settings, or switch voice. **Show failed lines** lists them, even after a reload.
 
-### M4B Production
+## Publish
 
-Assembly uses **Incremental Concatenation** — it stitches existing M4A chapter encodes together without re-encoding. Subsequent assemblies after partial chapter updates are fast.
+Pick which rendered chapters go into the book, then assemble. Studio encodes each chapter once and joins the encodes into one `.m4b`, so later assemblies after a small fix are quick. Past assemblies are listed with their date, length and size, and can be downloaded or deleted (with Undo).
 
-## Backups Tab
+Cancelling an assembly stops it and cleans up the half-built file. A book appears in the list only when it is complete.
 
-The Backups tab lets you save or download dated ZIP snapshots of the project.
+## Backups
 
-- **Save**: Writes a backup to the `backups/` folder inside the project directory.
-- **Download**: Creates the same ZIP and sends it to your browser immediately.
-- Saved backups are listed with their timestamp and comment; each row has a download link.
-
-## Covers and Metadata
-
-Book cover and metadata (title, author, series, description) are edited on the **Book** tab. The Publish tab shows them read-only in its identity strip.
+Save a ZIP snapshot of the book, with an optional comment. **Include audio** (on by default) adds the rendered chapter audio but not the segment files. Each saved backup can be downloaded, have its comment edited, or be deleted (with Undo).
 
 ---
 

@@ -1,6 +1,6 @@
 # Live Demos
 
-Audiobook Studio ships an interactive demo: a guided tour of the real Studio screens. There is no backend and nothing to install.
+Want to poke around before installing anything? The interactive demo is a tour of the real Studio screens, running in your browser. No server, no install, and no way to break it.
 
 ## What the tour shows
 
@@ -11,25 +11,27 @@ Audiobook Studio ships an interactive demo: a guided tour of the real Studio scr
 - Integrations
 - Settings
 
-REST reads come from static fixtures, so the demo makes no network calls.
+Everything it reads comes from built-in sample data, so it makes no network calls.
 
 ## Links
 
 | What | URL |
 |------|-----|
 | Interactive demo (app tour) | https://senigami.github.io/audiobook-studio/demo/ |
-| Deep link to the tour | https://senigami.github.io/audiobook-studio/demo/#/stage/site-mockup |
+| Straight to the tour | https://senigami.github.io/audiobook-studio/demo/#/stage/site-mockup |
 
-Append `?embed=1` to hide the demo header.
+Add `?embed=1` to hide the demo header.
 
-## Technical notes
+## For developers
 
-The demo is a separate Vite build (`frontend/vite.demo.config.ts`) that outputs to `docs/demo/` and is served under the `/audiobook-studio/demo/` base path on GitHub Pages.
-
-To rebuild the demo from source:
+The demo is its own Vite build (`frontend/vite.demo.config.ts`). It writes to `docs/demo/` and is served from `/audiobook-studio/demo/` on GitHub Pages. To rebuild it:
 
 ```bash
 npm -C frontend run build:demo
 ```
 
-This builds the tour only. `build:demo:full` is the internal five-stage showcase.
+That builds the tour only, which is what the public site serves. `build:demo:full` adds internal testing screens and is never published.
+
+---
+
+[[Home]] | [[Getting Started]]

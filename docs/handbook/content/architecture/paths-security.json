@@ -1,6 +1,6 @@
 {
  "title": "Paths &amp; Security",
- "desc": "Treating filesystem paths as an untrusted security surface.",
- "lede": "User-influenced paths are treated as hostile input. Studio contains them with dedicated helpers.",
- "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li><code>safe_join</code> / <code>secure_join_flat</code> / <code>find_secure_file</code>.</li><li>A containment pattern for all path building.</li><li>Aligned with static analysis (CodeQL).</li></ul></div>\n        <h2>Containment</h2>\n        <p><strong>Never join user input into a path directly.</strong> The secure-join helpers keep resolved paths inside their intended root, blocking traversal.</p>\n        <h2>Why it matters</h2>\n        <p><strong>Paths are an untrusted surface.</strong> Treating them consistently — and keeping aligned with CodeQL findings — prevents a whole class of vulnerabilities.</p>"
+ "desc": "Treating file paths as untrusted input.",
+ "lede": "Any path that comes from a request, the database, an upload or a name you typed is treated as hostile until proven otherwise.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li><code>safe_join</code>, <code>secure_join_flat</code>, <code>find_secure_file</code>.</li><li>Traversal is rejected, never quietly fixed.</li><li>Kept in line with CodeQL.</li></ul></div>\n        <h2>Containment</h2>\n        <p><strong>Never join outside input into a path directly.</strong> The secure-join helpers keep every resolved path inside its intended folder and reject anything that tries to climb out.</p>\n        <h2>Why it matters</h2>\n        <p><strong>Paths are an attack surface.</strong> Handling them the same way everywhere, and keeping CodeQL clean, closes off a whole class of bugs. Error messages never include file paths either.</p>"
 }

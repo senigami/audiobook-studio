@@ -1,8 +1,8 @@
-/* Audiobook Studio 2.0 handbook — jQuery SPA.
+/* Audiobook Studio 2.0 handbook: jQuery SPA.
    The design lives in the shell (index.html) + studio2.css/handbook.css.
    Content lives as unstyled JSON in handbook/content/<section>/<slug>.json.
    This app routes by URL hash, loads the matching JSON, and renders it into the
-   central design. Restyling later means editing CSS/this renderer only — the
+   central design. Restyling later means editing CSS/this renderer only; the
    content JSON never changes.
 
    Note: loads JSON via AJAX, so it needs to be served over http(s)
@@ -32,7 +32,7 @@
       '<div class="nav-links"><a href="#">Handbook</a><a href="../index.html">Site</a><a href="' + GH + '">GitHub</a></div>';
   }
   function footer() {
-    return "&copy; 2026 Audiobook Studio · Local-first, professional audiobook production.<br />" +
+    return '&copy; 2026 Audiobook Studio · Local-first audiobook production, published by <a href="https://brightodditypress.com/">Bright Oddity Press</a>.<br />' +
       '<a href="#">Handbook</a> · <a href="../index.html">Site</a> · <a href="' + GH + '">GitHub</a>';
   }
   function sidebar(curDir, curSlug) {
@@ -74,7 +74,7 @@
         window.scrollTo(0, 0);
       })
       .fail(function () {
-        $("#hb-article").html("<h1>Coming soon</h1><p class=\"lede\">This page hasn't been written yet. Use the sidebar to browse what's available.</p>");
+        $("#hb-article").html("<h1>Page not found</h1><p class=\"lede\">This page isn't here. Use the sidebar to find what you need.</p>");
         $("#hb-sidebar").html(sidebar(dir, slug));
         document.title = "Handbook | Audiobook Studio 2.0";
       });
@@ -109,37 +109,37 @@
         '<div class="mk-grid">' + rep(6, '<div class="mk-card"><div class="mk-cover"></div><div class="mk-l1"></div><div class="mk-l2 short"></div></div>') + "</div>";
     },
     chapters: function () {
-      return '<div class="mk-head"><span class="mk-h">Chapters</span><span class="mk-btn">+ Add chapter</span></div>' +
+      return '<div class="mk-head"><span class="mk-h">Contents</span><span class="mk-btn">+ New chapter</span></div>' +
         '<div class="mk-rows">' + rep(4, '<div class="mk-row"><span class="mk-num">1</span><div class="mk-rowtext"><div class="mk-l1"></div><div class="mk-l2 short"></div></div><span class="mk-pill ok">Ready</span></div>') + "</div>";
     },
     voicelab: function () {
-      return '<div class="mk-head"><span class="mk-h">Voice Lab</span><span class="mk-btn">+ New Voice</span></div>' +
+      return '<div class="mk-head"><span class="mk-h">Voices</span><span class="mk-btn">+ New Voice</span></div>' +
         '<div class="mk-vgrid">' + rep(6, '<div class="mk-vcard"><div class="mk-ico"></div><div class="mk-l1" style="width:70%"></div><div class="mk-tags"><i></i><i></i></div></div>') + "</div>";
     },
     voicepanel: function () {
-      return '<div class="mk-head"><span class="mk-h">Gravel Road</span><span class="mk-btn">Build variant</span></div>' +
+      return '<div class="mk-head"><span class="mk-h">Gravel Road</span><span class="mk-btn">Build</span></div>' +
         '<div class="mk-cols"><div class="mk-col"><div class="mk-sub">Samples</div>' +
         rep(3, '<div class="mk-srow"><span class="mk-wave"></span><div class="mk-rowtext"><div class="mk-l2"></div></div></div>') +
         '<div class="mk-drop">Drop audio to add a sample</div></div>' +
-        '<div class="mk-col"><div class="mk-sub">Test &amp; preview</div><div class="mk-field">The sun went down slow over the dry creek.</div><span class="mk-btn" style="align-self:flex-start">▶ Preview</span><div class="mk-wavebig"></div></div></div>';
+        '<div class="mk-col"><div class="mk-sub">Test</div><div class="mk-field">The sun went down slow over the dry creek.</div><span class="mk-btn" style="align-self:flex-start">▶ Preview</span><div class="mk-wavebig"></div></div></div>';
     },
     editor: function () {
       var lines = '<div class="mk-line"><span class="mk-dot nar"></span><div class="mk-l1"></div></div>' +
         '<div class="mk-line sel"><span class="mk-dot ch1"></span><div class="mk-l1" style="width:80%"></div></div>' +
         '<div class="mk-line"><span class="mk-dot nar"></span><div class="mk-l1" style="width:90%"></div></div>' +
         '<div class="mk-line"><span class="mk-dot ch2"></span><div class="mk-l1" style="width:60%"></div></div>';
-      return '<div class="mk-head"><span class="mk-h">Chapter 1 · Script</span><span class="mk-btn">Generate</span></div>' +
+      return '<div class="mk-head"><span class="mk-h">Chapter 1 · Cast</span><span class="mk-btn">Render</span></div>' +
         '<div class="mk-script">' + lines + "</div>" +
         '<div class="mk-vcr"><span>⏮</span><span class="big">▶</span><span>⏭</span><div class="mk-seek"><i></i></div></div>';
     },
     queue: function () {
       function q(w, pct, done) { return '<div class="mk-qrow"><div class="mk-rowtext"><div class="mk-l1" style="width:' + w + '"></div></div><div class="mk-prog"><i style="width:' + pct + '"></i></div><span class="mk-pct">' + (done ? "✓" : pct) + "</span></div>"; }
-      return '<div class="mk-head"><span class="mk-h">Processing Queue</span><span class="mk-meta">ETA 3:20</span></div>' +
+      return '<div class="mk-head"><span class="mk-h">Queue</span><span class="mk-meta">About 3 min left</span></div>' +
         '<div class="mk-rows">' + q("70%", "100%", true) + q("85%", "80%") + q("60%", "45%") + q("75%", "0%") + "</div>" +
-        '<div class="mk-qctrls"><span class="mk-btn ghost">Pause</span><span class="mk-btn ghost">Reorder</span></div>';
+        '<div class="mk-qctrls"><span class="mk-btn ghost">Pause</span><span class="mk-btn ghost">Resume</span></div>';
     },
     assemblies: function () {
-      return '<div class="mk-head"><span class="mk-h">Assemblies</span><span class="mk-btn">Assemble</span></div>' +
+      return '<div class="mk-head"><span class="mk-h">Publish</span><span class="mk-btn">Assemble</span></div>' +
         '<div class="mk-rows"><div class="mk-row"><span class="mk-file">📕</span><div class="mk-rowtext"><div class="mk-l1" style="width:60%"></div><div class="mk-l2 short"></div></div><span class="mk-btn ghost">Download M4B</span></div>' +
         rep(2, '<div class="mk-row"><span class="mk-file">📗</span><div class="mk-rowtext"><div class="mk-l1" style="width:50%"></div><div class="mk-l2 short"></div></div><span class="mk-pill ok">Done</span></div>') + "</div>";
     }
