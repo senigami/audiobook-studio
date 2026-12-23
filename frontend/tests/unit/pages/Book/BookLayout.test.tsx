@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { BookIndexRedirect, BookLayout } from '@/pages/Book';
+import { getRecentBooks, resetRecentBooksCacheForTests } from '@/app/layout/recentBooks';
 
 vi.mock('@/api', () => ({
   api: {
@@ -45,6 +46,11 @@ function LocationProbe() {
   return <div data-testid="pathname">{location.pathname}</div>;
 }
 
+function SearchProbe() {
+  const location = useLocation();
+  return <div data-testid="href">{location.pathname + location.search}</div>;
+}
+
 function renderBookRoute(initialEntry: string) {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
@@ -84,6 +90,7 @@ describe('BookLayout', () => {
   beforeEach(() => {
     ensureLocalStorage();
     localStorage.clear();
+    resetRecentBooksCacheForTests();
     vi.mocked(api.fetchProject).mockResolvedValue({
       id: 'book-1',
       name: 'Book One',
@@ -106,16 +113,44 @@ describe('BookLayout', () => {
     localStorage.clear();
   });
 
-  it('renders the book tabs and contents stage for the current stage', () => {
+  it('renders the contents stage as the tab panel, with no in-page tab bar', () => {
     renderBookRoute('/book/book-1/contents');
 
-    expect(screen.getByRole('link', { name: 'Book' })).toHaveAttribute('href', '/book/book-1/book');
-    expect(screen.getByRole('link', { name: 'Contents' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'Cast' })).toHaveAttribute('href', '/book/book-1/cast');
-    expect(screen.getByRole('link', { name: 'Publish' })).toHaveAttribute('href', '/book/book-1/publish');
-    expect(screen.getByRole('link', { name: 'Backups' })).toHaveAttribute('href', '/book/book-1/backups');
-    expect(screen.getByRole('region', { name: 'Contents' })).toBeInTheDocument();
+    // Stages are switched from the window toolbar (BookToolbar), not the page.
+    expect(screen.queryByRole('navigation', { name: 'Book tabs' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Backups' })).not.toBeInTheDocument();
+    const panel = screen.getByRole('tabpanel', { name: 'Contents' });
+    expect(panel).toHaveAttribute('id', 'book-stage-panel');
     expect(screen.getByRole('region', { name: 'Manuscript chapters' })).toBeInTheDocument();
+  });
+
+  it('renders Backups (reached from the More menu) as a plain region, not a tab panel', async () => {
+    renderBookRoute('/book/book-1/backups');
+
+    expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Backups' })).toBeInTheDocument();
+  });
+
+  it('redirects the old Lexicon stage to Pronunciation, keeping the query', async () => {
+    render(
+      <MemoryRouter initialEntries={['/book/book-1/lexicon?chapter=c1']}>
+        <SearchProbe />
+        <Routes>
+          <Route path="/book/:bookId/:stage" element={<BookLayout />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByTestId('href')).toHaveTextContent('/book/book-1/pronunciation?chapter=c1');
+    expect(await screen.findByRole('tabpanel', { name: 'Pronunciation' })).toBeInTheDocument();
+  });
+
+  it('records the open book in Recent books once it loads', async () => {
+    renderBookRoute('/book/book-1/contents');
+
+    await waitFor(() => {
+      expect(getRecentBooks()).toEqual([{ id: 'book-1', title: 'Book One', coverUrl: null }]);
+    });
   });
 
   it('gives each book stage exactly one h1 naming the stage', () => {
@@ -150,12 +185,12 @@ describe('BookLayout', () => {
     });
   });
 
-  it('persists the selected stage when a stage tab is clicked', () => {
-    renderBookRoute('/book/book-1/contents');
+  it('persists the stage the route shows, so /book/:id returns to it', async () => {
+    renderBookRoute('/book/book-1/cast');
 
-    fireEvent.click(screen.getByRole('link', { name: 'Cast' }));
-
-    expect(localStorage.getItem('studio.book.book-1.lastStage')).toBe('cast');
+    await waitFor(() => {
+      expect(localStorage.getItem('studio.book.book-1.lastStage')).toBe('cast');
+    });
   });
 
   it('redirects invalid stages back to the book index redirect', async () => {

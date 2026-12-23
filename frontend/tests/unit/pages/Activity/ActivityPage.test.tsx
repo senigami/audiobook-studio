@@ -41,7 +41,7 @@ describe('ActivityPage', () => {
     vi.clearAllMocks();
   });
 
-  it('has exactly one h1, naming the page Activity', () => {
+  it('has exactly one h1, naming the page Queue', () => {
     render(
       <MemoryRouter>
         <ActivityPage paused={false} queue={[]} jobs={{}} engines={[]} loading={false} onRefresh={vi.fn()} />
@@ -50,7 +50,7 @@ describe('ActivityPage', () => {
 
     const headings = screen.getAllByRole('heading', { level: 1 });
     expect(headings).toHaveLength(1);
-    expect(headings[0]).toHaveTextContent('Activity');
+    expect(headings[0]).toHaveTextContent('Queue');
   });
 
   it('renders the full queue surface with stats and history controls', async () => {
@@ -183,7 +183,7 @@ describe('ActivityPage', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText('Global Queue')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Queue' })).toBeTruthy();
     expect(screen.getByText('Stats')).toBeTruthy();
     expect(screen.getByText('Engine calibration')).toBeTruthy();
     expect(screen.getByText(/Pause All Jobs/i)).toBeTruthy();

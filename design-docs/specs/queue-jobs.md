@@ -1,7 +1,7 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.31.0
+spec_version: 1.32.0
 status: active
 updated: 2026-12-23
 created: 2026-06-10
@@ -30,6 +30,7 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
 
 ## Changelog
 
+| 1.32.0  | 2026-12-23 | **§10 presentation surfaces follow the M1 app shell (#534).** The queue drawer is gone. The glance surface is the sidebar Queue popover (current job and its reported progress, Pause or Resume, Finished today, Show all); the depth surface is the Queue page at `/queue`, which the Activity page folded into (`/activity` redirects). `/queue` is a real page now, not a drawer bounce. One name, "Queue", on every surface. Job data and row authority are unchanged. |
 | 1.31.0  | 2026-12-23 | **The first terminal status is final; queue rows carry a `kind` apart from `engine` (#336, #337).** (1) #336: one bounded per-job latch in `ProgressService` (`EmitGateMixin._terminal_latch`, FIFO cap `TERMINAL_LATCH_CAP` = 4096), fed by `publish()` and by the websocket path (`ws._terminal_latched` now delegates to it; the module-level set is gone). After a job's first terminal (`completed` counts as `done`) only a `queued`/`preparing` re-entry or a repeat of the same terminal passes; `failed` or `done` after `cancelled`, `cancelled` after `done`, and every running/progress frame are dropped. `delete_jobs` no longer clears it; `clear_all_jobs` (full reset) still does. `_publish` checks it before the service and the job row: a refused frame writes nothing, a latched job whose row is gone is never recreated by the first-seen `put_job`, and a `cancelling`/`cancelled`/`failed` that races a job which already reached a different terminal while its row still shows it active settles the row on that first terminal (a cancel landing after `ChapterSynthesisTask` published `completed` leaves the row `done`, not `running`). A cancel that lands after the stitch step's `update_job(done)` leaves the row `done`; before, the forced `cancelled` overwrote it (§3.4a, cancel racing completion). (2) #337: `Job.kind` (closed vocabulary in `app/db/job_kind.py`) says what the job does; `engine` is the engine. Every `queue.items` frame and `GET /processing_queue` row carries `kind`. A `synthesis` task on the mixed engine is `kind: "mixed"`, the same kind a route-created row resolves to. A gateway job's stub row and first frame carry the real engine id from the payload and `kind: "api_synthesis"`. The History chips, `formatQueueContext` and the finalizing hold switch on `kind`. `processing_queue` has no `kind` column: rows keep the legacy kind value in `engine` and `resolve_job_kind` reads it back (one removable adapter); the column migration is held for the owner. Tests: `tests/orchestration/test_terminal_status_final.py`, `tests/orchestration/test_queue_kind_field.py`, `frontend/tests/unit/utils/queueKindWire.test.ts` and kind cases in `queueLabels`, `hydration`, `GlobalQueue` tests (R1 revert-checked). |
 | 1.30.0  | 2026-12-23 | **A saved cap is clamped to the hard limit at admission; a cleared engine-cap map beats the env; caps that could never apply are refused (#286, #387 F1, F5).** (1) `cap_default.resolve_live_effective_cap` clamps a cap read from the settings store (a `tts_engine_caps` entry, or `tts_parallel_cap` for an engine without one) to the engine's hard limit (`engine_hard_max`, no reserve, running renders added back) when the cap is above 1; the chapter pool is clamped to `global_hard_max`. New admissions only: a lowered limit never evicts a running render. The hard limit is cached 30 s per engine like the automatic value. An env cap (`TTS_PARALLEL_CAP`, `TTS_ENGINE_CAPS`) applies as set; unmeasurable memory or a sampler failure leaves the saved cap as saved. (2) A stored `tts_engine_caps` map wins even when empty, so clearing every override no longer falls back to `TTS_ENGINE_CAPS`; the store always materializes the map, so the env var now applies only when the store cannot be read. (3) `POST /api/settings` refuses `tts_parallel_cap` above `MAX_GLOBAL_CONCURRENT_SYNTHESIS` and a `tts_engine_caps` value above that engine's manifest ceiling with 422 `cap_out_of_range` (`maximum` in the detail) before the memory check, instead of saving a value that is silently clamped. The chapter pool is clamped over the engines that inherit the global cap only. (4) `GET /api/engines/concurrency` adds top-level `global_running_cap` and per-engine `limited_by` (`memory`, `engine` or null); the PUT response carries `limited_by` too. Settings and the engine card say when a cap runs below the one asked for. |
 | 1.29.0  | 2026-12-23 | **A cancelled queue row says where it stopped (#503).** `get_queue` adds `cancelled_segments_done` and `cancelled_segments_total` to a `cancelled` row when it is the newest row of its chapter: the chapter's `chapter_segments` rows (only the job's `segment_ids` when it has them) and how many have `audio_status = 'done'`. The count reads segment metadata only (set by the fingerprint-guarded render write-back), never files on disk. An older cancelled row of a chapter that has run again, and a chapter with no segment rows, get neither field. The Queue history shows "Stopped at N of M segments" from them and no longer shows the last progress message for a cancel (it read like an error). Tests: `tests/db/test_queue_cancel_stop_point.py` (R1 revert-checked). |
@@ -1157,34 +1158,26 @@ data**. Neither surface is a separate source of truth.
 
 | Surface | Posture | Where | Audience question |
 |---|---|---|---|
-| Queue drawer | Glance | Slide-over, openable from anywhere | "What's happening right now — without losing my place?" |
-| Activity page | Depth | Routed page | "Show me everything: in-flight, history, calibration, totals." |
+| Queue popover | Glance | Popover from the sidebar Queue item | "What's happening right now, without losing my place?" |
+| Queue page | Depth | Routed page at `/queue` | "Show me everything: in-flight, history, calibration, totals." |
 
-### 10.1 Queue drawer (glance)
+### 10.1 Queue popover (glance)
 
-The queue drawer is a slide-over for **at-a-glance monitoring from anywhere**
-without navigating away from the current page. It is opened from the shell's
-Queue button (which reflects the live queue count — see
-[site-shell-and-book-pipeline.md](site-shell-and-book-pipeline.md) §2.3) and
-**survives the redesign** intact: it is genuinely useful precisely because it
-does not cost the user their place.
+The Queue popover (`frontend/src/app/layout/QueuePopover.tsx`) opens from the
+sidebar's Queue item, which carries the live queue count (see
+[site-shell-and-book-pipeline.md](site-shell-and-book-pipeline.md) §2.4.1). It
+shows the job running now (else the first waiting one) with the job's own
+reported `progress`, how many wait behind it, Pause or Resume, how many jobs
+finished today, and **Show all**, which opens the Queue page. It is scoped to
+monitoring; the user does not lose their place. At phone width there is no
+sidebar, so callers open the Queue page instead.
 
-It shows a compact, live view of active and recently-terminal jobs: per-row
-status, progress, ETA, and per-job cancel. It is scoped to monitoring, not
-analysis — for history, calibration, and totals the user opens the Activity
-page.
+### 10.2 Queue page (depth)
 
-**Dead `/queue` URL (legacy behavior):** the old `/queue` route no longer owns a
-page. Navigating to `/queue` **opens the drawer and bounces back** to the prior
-route (`replace`), so the URL never settles on `/queue`. (Source:
-`frontend/src/app/App.tsx` — the `/queue` effect sets the drawer open and
-`navigate(prevPath, { replace: true })`.)
-
-### 10.2 Activity page (depth)
-
-The Activity page (`frontend/src/pages/Activity/ActivityPage.tsx`, reached from
-the rail's MONITOR group) is the **depth view** — the global "what's going on"
-surface. It composes four panels, all derived from the same job data:
+The Queue page (`/queue`; component `frontend/src/pages/Activity/ActivityPage.tsx`)
+is the **depth view**. The former Activity page folded into it, and
+`/activity` redirects to `/queue`. It composes four panels, all derived from the
+same job data:
 
 - **Now / in-flight + ETA** — active jobs with progress and ETA, via the
   `GlobalQueue` component (non-compact mode).
@@ -1194,13 +1187,12 @@ surface. It composes four panels, all derived from the same job data:
   characters-per-second and confidence percentage per engine, derived from
   render-performance samples (the same calibration the ETA model in §8 consumes).
 - **Production Tally** (`ProductionTallyCard`): cumulative audio rendered,
-  word/character counts, render time spent, and per-engine breakdown — the
-  long-run "X hours generated" totals, formerly buried in Settings → About.
+  word/character counts, render time spent, and per-engine breakdown.
 
 ### 10.3 Shared data; no duplicate authority
 
 Both surfaces render from the same job state described in §1–§2 and receive the
-same live updates. The drawer and the Activity page are **views**, not stores:
+same live updates. The popover and the Queue page are **views**, not stores:
 neither holds an independent copy of queue truth, and a job's status/progress/ETA
 shown in one MUST match the other. Live-row authority is unchanged — the
 `queue.items` topic is the sole row authority and every other topic is overlay-

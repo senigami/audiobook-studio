@@ -7,11 +7,14 @@ export type { BookDataContextValue, UseBookDataOptions } from '@/pages/Book/useB
 export {
   BOOK_STAGE_LABELS,
   BOOK_STAGES,
+  TOOLBAR_STAGES,
   getBookStageStorageKey,
   getLastChapter,
   getLastChapterStorageKey,
   getLastStage,
   isBookStage,
+  isToolbarStage,
+  resolveLegacyStage,
   setLastChapter,
   setLastStage,
 } from '@/pages/Book/lib/stages';

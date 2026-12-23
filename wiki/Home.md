@@ -17,7 +17,7 @@ New to GitHub or the terminal? Start with Pinokio.
 
 ## What you get
 
-- **A book workspace** with six tabs: Book, Contents, Cast, Lexicon, Publish and Backups.
+- **A book workspace** with five stages: Book, Contents, Cast, Pronunciation and Publish, plus Backups in the More menu.
 - **A chapter workspace** with four modes: Write, Cast, Revise and Listen, plus a Stage view that reads the chapter like a play script.
 - **Voices** you clone from samples, record in the app, or pick from a cloud engine's ready-made list.
 - **Engines as plugins.** XTTS runs locally and comes with Studio. Voxtral and ElevenLabs are optional cloud engines you install from the Engines page.

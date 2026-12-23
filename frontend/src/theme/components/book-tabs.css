@@ -157,7 +157,7 @@
 /* ==========================================================================
    Lexicon Stage — pronunciation replacement table
    Used in two places:
-     1. LexiconStage (the /book/:id/lexicon tab) — fills the book content area
+     1. LexiconStage (the /book/:id/pronunciation stage) — fills the book content area
      2. WorkspacePanel (dockable side panel) — fills a narrow scrollable column
    ========================================================================== */
 

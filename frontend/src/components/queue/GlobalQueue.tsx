@@ -316,13 +316,11 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                 gap: compact ? 'var(--space-4)' : '0'
             }}>
                 <div className="global-queue-header__title">
-                    {/* When rendered compact inside the queue Drawer, the Drawer's own
-                        header already carries the title ("Processing Queue") + dialog
-                        landmark — repeating "Global Queue" here was a redundant double
-                        title. Only render this heading on the full-page route. */}
+                    {/* Only the full-page route shows this heading; a compact host
+                        carries its own title. One name everywhere: "Queue". */}
                     {!compact && (
                         <h2 style={{ fontSize: '1.75rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
-                            <Layers size={24} strokeWidth={2} color="var(--action-primary)" /> Global Queue
+                            <Layers size={24} strokeWidth={2} color="var(--action-primary)" /> Queue
                         </h2>
                     )}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', marginTop: 'var(--space-1)' }}>

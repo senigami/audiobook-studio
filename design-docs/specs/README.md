@@ -95,4 +95,4 @@ internet connection is required during synthesis.
 | Frontend shell & book pipeline | `site-shell-and-book-pipeline.md` | `code-organization.md` (placement), `progress-presentation.md` (status UI), `queue-jobs.md` (job/queue coupling), `design-system.md` (chrome styling) |
 | Design system & theming | `design-system.md` | `voice-bundles.md` (pill taxonomy values), `progress-presentation.md` (PredictiveProgressBar primitive), `site-shell-and-book-pipeline.md` (shell chrome) |
 | Audio playback (player bar) | `audio-player.md` | `site-shell-and-book-pipeline.md` (shell mount, Review), `progress-presentation.md` (audio availability), `queue-jobs.md` (rendered audio jobs) |
-| Queue presentation surfaces | `queue-jobs.md` | `live-events.md` (row authority), `progress-presentation.md` (bars), `site-shell-and-book-pipeline.md` (Activity page) |
+| Queue presentation surfaces | `queue-jobs.md` | `live-events.md` (row authority), `progress-presentation.md` (bars), `site-shell-and-book-pipeline.md` (Queue popover and page) |

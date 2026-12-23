@@ -1,7 +1,7 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.13.0
+spec_version: 1.14.0
 updated: 2026-12-15
 status: active
 sources:
@@ -15,7 +15,8 @@ sources:
   - frontend/src/components/queue/QueueItem.tsx
   - frontend/src/components/queue/ReorderableQueueItem.tsx
   - frontend/src/components/ui/StatusOrb.tsx
-  - frontend/src/app/layout/RailBookBlock.tsx
+  - frontend/src/app/layout/bookToolbarModel.ts
+  - frontend/src/app/layout/QueuePopover.tsx
   - frontend/src/pages/Book/components/ChapterTable.tsx
   - frontend/src/hooks/useSegmentHandoffQueue.ts
   - frontend/src/store/live-jobs.ts
@@ -39,6 +40,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.14.0  | 2026-12-23 | **Shell surfaces renamed (#534).** `RailBookBlock` is gone; its chapter glance is the book toolbar subtitle (`summarizeChapterProgress`, "N of M chapters rendered, K rendering": only `preparing`/`running`/`finalizing` count as rendering; waiting jobs are not counted). The chapter-level bar surfaces are the Queue popover (a native `<progress>` from `job.progress`, shown only once the job has started) and the Queue page, which replaced the queue drawer and the Activity page. No new signal, no estimated value. |
 | 1.13.0  | 2026-12-15 | **Queued and parked chapters read as waiting, never as rendering (owner-approved wording).** A job that has not started (`queued` or `waiting_for_resources`, which includes every pending job while the queue is paused) shows: one status word per Book-page row (`ChapterTable` hides the progress bar's own lowercase label for these; the bar's right-hand "Queued" stays); a still queued-clock `StatusOrb` (no `Loader2` spinner, no "Rendering..." tooltip, no running ring); `RailBookBlock` counting it as "N queued" and only `preparing`/`running`/`finalizing` jobs as "N rendering"; and a small "Waiting to start" line under the title of a parked (`waiting_for_resources`) row in the Global Queue Up Next list. No new signal, no progress value invented. |
 | 1.12.0  | 2026-08-27 | **§7A render monitor is now batch-granular, never sentence-granular (owner ruling, `glossary.md` 1.1.0 — "segment batches are as fine grained as this gets").** `useSegmentInventory.ts` (`frontend/src/hooks/`) now aggregates the per-span merge into one `SegmentRenderMonitorSegment` per **render batch**, using `ScriptViewResponse.render_batches` (already computed server-side by `get_script_view_payload`, same grouping rule as the real synthesis-time `build_chunk_groups` — no new backend endpoint or schema change needed). A batch's phase is `'failed'` if any member span failed, else `'rendering'` if any member is live, else `'done'` only when every member is done, else `'preparing'`; its progress is the char-weighted fraction across members (same math as M1); `batchSpanIds` is returned alongside so a caller can resolve a batch id back to its member span ids. `SegmentRenderMonitor`, `SegmentBlockRow`, and `SegmentPeekStrip` are unchanged (they were already generic over whatever `segments` array they're handed) — the whole fix is upstream, in what the hook hands them. `QueueItem.handleSegmentRetry` now retries every span in the clicked batch (`api.generateSegments(batchSpanIds[batchId])` — the existing multi-id generate endpoint already accepted several ids in one call; that call **was** the batch-retry capability, it just wasn't being fed a batch's full member list before), not just the batch's leader span. All user-visible copy ("Segment detail (N)" → "Batch detail (N)", per-segment aria-labels, the milestone `aria-live` announcements) now says "batch", never "segment" — new invariant **M6**. |
 | 1.11.0  | 2026-07-16 | **`StatusOrb` adopts the §2.7 preparing tier + shows the live segment arc during active renders (PR 01, closes the deferred W-MIX visual-check item).** The chapter `StatusOrb` (`frontend/src/components/ui/StatusOrb.tsx`) previously collapsed to the running spinner (`Loader2 .animate-spin`) for any active job, indistinguishable from the model-load window, and its completed-vs-total segment arc rendered only in idle "stable" states. Two changes: **(1) preparing tier** — a live job whose signal is preparing (same predicate as `useStudioChapter`: `reason_code ∈ {SEGMENT_PENDING, LOADING_MODEL}` or `indeterminate === true`) now renders a distinct dimmed, spinner-less orb: a static center dot + a calm dimmed ring pulse (`orb-preparing-pulse`, opacity band 0.35→0.65, `.is-preparing`), tooltip "Preparing… loading voice model". Precedence sits **above** the running branch (both are true during the load window). Derived entirely from fields already on the `Job` the orb receives — no new signal, no call-site prop threading. **(2) live segment arc** — the existing `--accent` progress arc (real `doneSegments/totalSegments`, a discrete manuscript count, not a fabricated progress value) now also renders during `running` and `preparing`, not only idle; it reflects last-known done/total and does not animate a fake advance during the indeterminate window (no-fabrication holds). Reduced motion: the orb pulse rides the same essential-state exemption as the ScriptView preparing pulse (re-enabled in `base.css` as a calm opacity breathe, no movement). No backend/wire/ETA change. |
@@ -107,9 +109,9 @@ A progress broadcast fires **only when progress advances by ≥ 1%** relative to
 | Scope           | Source field        | Used for                           |
 |-----------------|---------------------|------------------------------------|
 | Segment         | `segments.progress` | Per-chunk synthesis progress only  |
-| Chapter / job   | `job.progress`      | Chapter-level bar (queue drawer and Activity page) |
+| Chapter / job   | `job.progress`      | Chapter-level bar (Queue popover and Queue page) |
 
-Callers that render a chapter-level bar MUST source progress from `job.progress` or the equivalent job-level event field. The chapter-level bar surfaces in the **queue drawer** and the **Activity page**; both consume the same `job.progress` field (the §7 segment-handoff fill is a separate, ScriptView-scoped display concern).
+Callers that render a chapter-level bar MUST source progress from `job.progress` or the equivalent job-level event field. The chapter-level bar surfaces in the **Queue popover** and the **Queue page**; both consume the same `job.progress` field (the §7 segment-handoff fill is a separate, ScriptView-scoped display concern).
 
 > **Scope note (1.4.0).** This separation is about **progress**. The **ETA and confidence** are a different concern: a per-segment ETA *does* compose into the displayed chapter ETA via the share-weighted blend in **§4A.3**. Keeping progress scopes separate does NOT mean the chapter ETA ignores the active segment's clock.
 

@@ -3,17 +3,15 @@ import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 're
 import { AppShell } from '@/app/layout/AppShell';
 import { ProjectLibrary } from '@/pages/ProjectLibrary/ProjectLibraryPage';
 import { WelcomePage } from '@/pages/Welcome/WelcomePage';
-import { GlobalQueue } from '@/components/queue/GlobalQueue';
 import { useJobs } from '@/hooks/useJobs';
 import { useQueueSync } from '@/hooks/useQueueSync';
 import { useStudioSocketTransport } from '@/hooks/useStudioSocketTransport';
 import { useInitialData } from '@/hooks/useInitialData';
 import { useChapterRedirect } from '@/hooks/useChapterRedirect';
 import { createStudioShellState } from '@/app/layout/StudioShell';
-import { QueueRoute } from '@/pages/Queue/QueueRoute';
 import type { Chapter } from '@/types';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useQueueDrawer, QueueDrawerHost } from '@/app/QueueDrawerHost';
+import { openQueuePopover } from '@/app/layout/queuePopoverStore';
 import { useNotifications, NotificationsHost } from '@/app/NotificationsHost';
 import { StartupGate } from '@/app/StartupGate';
 import { EngineVerifyBanner } from '@/app/EngineVerifyBanner';
@@ -26,7 +24,7 @@ const BookIndexRedirect = lazy(() => import('@/pages/Book').then(m => ({ default
 const ReaderPage = lazy(() => import('@/pages/Book').then(m => ({ default: m.ReaderPage })));
 const EnginesPage = lazy(() => import('@/pages/Engines').then(m => ({ default: m.EnginesPage })));
 const IntegrationsPage = lazy(() => import('@/pages/Integrations').then(m => ({ default: m.IntegrationsPage })));
-const ActivityPage = lazy(() => import('@/pages/Activity/ActivityPage'));
+const QueuePage = lazy(() => import('@/pages/Activity/ActivityPage'));
 const SettingsRoute = lazy(() => import('@/pages/Settings').then(m => ({ default: m.SettingsRoute })));
 
 function RouteFallback() {
@@ -193,7 +191,16 @@ function App() {
   );
 
   const notifications = useNotifications();
-  const queueDrawer = useQueueDrawer();
+  // "Queue remaining" and similar actions show the live queue without leaving
+  // the page: the sidebar's Queue popover on desktop, the Queue page on a
+  // phone, where the sidebar is hidden.
+  const openQueue = useCallback(() => {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 768px)').matches) {
+      navigate('/queue');
+      return;
+    }
+    openQueuePopover();
+  }, [navigate]);
 
   const handleRefresh = async () => {
     setRefreshingSource('refresh');
@@ -237,8 +244,10 @@ function App() {
       <AppShell
         queueCount={queueCount}
         shellState={shellState}
-        onToggleQueue={queueDrawer.toggle}
-        isQueueOpen={queueDrawer.isOpen}
+        queue={mergedQueue}
+        jobs={jobs}
+        paused={initialData?.paused || false}
+        onRefreshQueue={() => refreshQueue('refresh')}
       >
         <div style={{
           flex: 1,
@@ -272,7 +281,7 @@ function App() {
                   refreshTrigger={queueRefreshTrigger}
                   segmentUpdate={segmentUpdate}
                   chapterUpdate={chapterUpdate}
-                  onOpenQueue={queueDrawer.open}
+                  onOpenQueue={openQueue}
                 />
               } />
               <Route path="/book/:bookId/chapter/:chapterId" element={
@@ -286,7 +295,7 @@ function App() {
                   refreshTrigger={queueRefreshTrigger}
                   segmentUpdate={segmentUpdate}
                   chapterUpdate={chapterUpdate}
-                  onOpenQueue={queueDrawer.open}
+                  onOpenQueue={openQueue}
                 />
               } />
               <Route path="/book/:bookId/chapter/:chapterId/reader" element={<ReaderPage />} />
@@ -300,26 +309,10 @@ function App() {
                   search={location.search}
                 />
               } />
+              {/* The Queue page: live queue and history. The old Activity page
+                  folded into it; its address redirects here. */}
               <Route path="/queue" element={
-                <QueueRoute
-                  loading={queueLoading}
-                  connected={connected}
-                  isReconnecting={isReconnecting}
-                  refreshingSource={activeSource || refreshingSource}
-                >
-                  {() => (
-                    <GlobalQueue
-                      paused={initialData?.paused || false}
-                      jobs={jobs}
-                      queue={mergedQueue}
-                      loading={queueLoading}
-                      onRefresh={() => refreshQueue('refresh')}
-                    />
-                  )}
-                </QueueRoute>
-              } />
-              <Route path="/activity" element={
-                <ActivityPage
+                <QueuePage
                   paused={initialData?.paused || false}
                   jobs={jobs}
                   queue={mergedQueue}
@@ -330,6 +323,7 @@ function App() {
                   isReconnecting={isReconnecting}
                 />
               } />
+              <Route path="/activity" element={<Navigate to="/queue" replace />} />
               <Route path="/engines" element={
                 <EnginesPage
                   startupReady={initialData?.system_info?.startup_ready !== false}
@@ -389,16 +383,6 @@ function App() {
         startupMessage={startupMessage}
         startupDetail={startupDetail}
         onRetry={() => refetchHome()}
-      />
-
-      <QueueDrawerHost
-        isOpen={queueDrawer.isOpen}
-        onClose={queueDrawer.close}
-        paused={initialData?.paused || false}
-        jobs={jobs}
-        queue={mergedQueue}
-        loading={queueLoading}
-        onRefresh={() => refreshQueue('refresh')}
       />
 
       <NotificationsHost

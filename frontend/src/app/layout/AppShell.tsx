@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Menu } from 'lucide-react';
 import type { StudioShellState } from '@/app/navigation/model';
-import { BookIdentityLine } from '@/app/layout/BookIdentityLine';
+import type { Job, ProcessingQueueItem } from '@/types';
 import { MobileNavDrawer } from '@/app/layout/MobileNavDrawer';
 import { NavRail } from '@/app/layout/NavRail';
 import { TopBar } from '@/app/layout/TopBar';
@@ -11,12 +11,35 @@ interface AppShellProps {
   children: React.ReactNode;
   queueCount?: number;
   shellState?: Pick<StudioShellState, 'navigation' | 'hydration'>;
-  onToggleQueue?: () => void;
-  isQueueOpen?: boolean;
+  /** Live queue rows, job overlays and pause state for the sidebar Queue popover. */
+  queue?: ProcessingQueueItem[];
+  jobs?: Record<string, Job>;
+  paused?: boolean;
+  onRefreshQueue?: () => void | Promise<void>;
 }
 
-export const AppShell: React.FC<AppShellProps> = ({ children, queueCount, shellState, onToggleQueue, isQueueOpen }) => {
+export const AppShell: React.FC<AppShellProps> = ({
+  children,
+  queueCount,
+  shellState,
+  queue,
+  jobs,
+  paused,
+  onRefreshQueue,
+}) => {
   const [navOpen, setNavOpen] = useState(false);
+
+  const mobileNavButton = (
+    <button
+      type="button"
+      className="burger"
+      aria-label="Open navigation"
+      aria-expanded={navOpen}
+      onClick={() => setNavOpen((open) => !open)}
+    >
+      <Menu aria-hidden="true" size={20} />
+    </button>
+  );
 
   return (
     <div
@@ -24,52 +47,39 @@ export const AppShell: React.FC<AppShellProps> = ({ children, queueCount, shellS
       data-shell-hydration={shellState?.hydration.status || 'unknown'}
       style={{ display: 'flex', flexDirection: 'column', height: '100dvh', width: '100vw', overflow: 'hidden', backgroundColor: 'var(--bg)' }}
     >
-      <TopBar
-        mobileNavButton={
-          <button
-            type="button"
-            className="burger"
-            aria-label="Open navigation"
-            aria-expanded={navOpen}
-            onClick={() => setNavOpen((open) => !open)}
-          >
-            <Menu aria-hidden="true" size={20} />
-          </button>
-        }
-        shellState={shellState}
-        identitySlot={<BookIdentityLine />}
-        queueCount={queueCount}
-        isQueueOpen={isQueueOpen}
-        onToggleQueue={onToggleQueue}
-      />
-
-      {/* shell-grid + PlayerBar are both flex children of this column
-          (flexDirection: column on the root above). PlayerBar is docked —
-          a normal-flow sibling with its own natural height (flex-shrink: 0,
-          see .player-bar) — not a fixed overlay, so it never covers content.
-          shell-grid's `flex: 1 1 auto; min-height: 0` (core.css) lets it
-          shrink to make room whenever PlayerBar grows (e.g. the tape
-          opening), and the inner content column's own `overflow-y: auto`
-          keeps scrolling working within whatever space remains. */}
+      {/* The sidebar runs the full height; the window toolbar (TopBar) sits
+          at the top of the content column beside it, as in a macOS window.
+          shell-grid + PlayerBar are flex children of the root column, so the
+          docked PlayerBar never covers content (see core.css). */}
       <div className="shell-grid">
-        <NavRail queueCount={queueCount} />
+        <NavRail
+          queueCount={queueCount}
+          queue={queue}
+          jobs={jobs}
+          paused={paused}
+          onRefreshQueue={onRefreshQueue}
+        />
 
-        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, overflowY: 'auto' }}>
-          <main
-            className="mobile-padding"
-            style={{
-              flex: 1,
-              width: '100%',
-              position: 'relative',
-              display: 'flex',
-              flexDirection: 'column',
-              padding: '3rem 2.5rem',
-            }}
-          >
-            <div style={{ maxWidth: '1600px', width: '100%', margin: '0 auto' }}>
-              {children}
-            </div>
-          </main>
+        <div className="shell-column">
+          <TopBar mobileNavButton={mobileNavButton} shellState={shellState} />
+
+          <div className="shell-column__scroll">
+            <main
+              className="mobile-padding"
+              style={{
+                flex: 1,
+                width: '100%',
+                position: 'relative',
+                display: 'flex',
+                flexDirection: 'column',
+                padding: '3rem 2.5rem',
+              }}
+            >
+              <div style={{ maxWidth: '1600px', width: '100%', margin: '0 auto' }}>
+                {children}
+              </div>
+            </main>
+          </div>
         </div>
       </div>
 
@@ -79,4 +89,3 @@ export const AppShell: React.FC<AppShellProps> = ({ children, queueCount, shellS
     </div>
   );
 };
-

@@ -79,7 +79,7 @@ const ActivityPage: React.FC<ActivityPageProps> = ({
 
   return (
     <div className="activity-page" data-connection-state={connectionState}>
-      <h1 className="sr-only">Activity</h1>
+      <h1 className="sr-only">Queue</h1>
       <div className="activity-page__columns">
         <div className="activity-page__main">
           {/*
@@ -105,7 +105,7 @@ const ActivityPage: React.FC<ActivityPageProps> = ({
           />
         </div>
 
-        <aside className="activity-page__stats" aria-label="Activity stats">
+        <aside className="activity-page__stats" aria-label="Queue stats">
           <div className="activity-page__stats-panel">
             <h2 className="activity-page__stats-title">Stats</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>

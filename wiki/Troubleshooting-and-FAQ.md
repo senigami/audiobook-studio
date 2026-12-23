@@ -4,7 +4,7 @@ When something acts possessed, start here.
 
 ## Why did my render fail?
 
-Open the queue drawer (top bar) or **MONITOR > Activity** and read the failed row. In the chapter itself, the workspace says how many lines failed and why, in plain words, and offers the next step: retry those lines, open the engine's settings, or switch voice.
+Open the Queue page (**Queue** in the sidebar, then **Show all**) and read the failed row. In the chapter itself, the workspace says how many lines failed and why, in plain words, and offers the next step: retry those lines, open the engine's settings, or switch voice.
 
 Common causes:
 
@@ -47,7 +47,7 @@ Yes. `/project/<id>` and `/chapter/<id>` open the matching book tab or chapter, 
 
 ### Retry a failed job
 
-1. Open the queue drawer, or **MONITOR > Activity**.
+1. Open the Queue page: **Queue** in the sidebar, then **Show all**.
 2. Find the failed row (red label).
 3. Press **Retry**.
 

@@ -1,6 +1,8 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useSyncExternalStore } from 'react';
+import { BookOpen } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { buildNavGroups, getActiveNavId } from '@/app/layout/navData';
+import { buildNavModel, getActiveBookId, getActiveNavId, type NavGroup } from '@/app/layout/navData';
+import { getRecentBooks, subscribeRecentBooks } from '@/app/layout/recentBooks';
 import { useDevMode } from '@/utils/devMode';
 import { useThemeToggle } from '@/utils/theme';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
@@ -13,10 +15,12 @@ interface MobileNavDrawerProps {
 
 export function MobileNavDrawer({ open, onClose, queueCount }: MobileNavDrawerProps) {
   const devMode = useDevMode();
-  const groups = useMemo(() => buildNavGroups(devMode), [devMode]);
+  const model = useMemo(() => buildNavModel(devMode), [devMode]);
   const location = useLocation();
   const navigate = useNavigate();
   const activeNavId = getActiveNavId(location.pathname);
+  const activeBookId = getActiveBookId(location.pathname);
+  const recentBooks = useSyncExternalStore(subscribeRecentBooks, getRecentBooks, getRecentBooks);
   const { ThemeIcon, themeLabel, themeAriaLabel, handleThemeToggle } = useThemeToggle();
   const drawerRef = useRef<HTMLElement>(null);
   useFocusTrap(drawerRef, open);
@@ -29,6 +33,35 @@ export function MobileNavDrawer({ open, onClose, queueCount }: MobileNavDrawerPr
     navigate(path);
     onClose();
   };
+
+  // On a phone the Queue item goes straight to the Queue page: there is no
+  // sidebar for its popover to sit beside.
+  const renderGroup = (group: NavGroup) => (
+    <div key={group.id} className="mobile-nav-drawer__group" role="group" aria-label={group.label ?? undefined}>
+      {group.label ? <div className="mobile-nav-drawer__group-label" aria-hidden="true">{group.label}</div> : null}
+      <div className="mobile-nav-drawer__group-items">
+        {group.items.map((item) => {
+          const isActive = activeNavId === item.id;
+          const showBadge = item.badge === 'queue' && typeof queueCount === 'number' && queueCount > 0;
+
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={isActive ? 'mobile-nav-drawer__item mobile-nav-drawer__item--active' : 'mobile-nav-drawer__item'}
+              aria-current={isActive ? 'page' : undefined}
+              aria-label={showBadge ? `${item.label}, ${queueCount} active` : item.label}
+              onClick={() => handleItemClick(item.path)}
+            >
+              <item.icon aria-hidden="true" size={18} strokeWidth={isActive ? 2.4 : 2} />
+              <span className="mobile-nav-drawer__label">{item.label}</span>
+              {showBadge ? <span className="mobile-nav-drawer__badge" aria-hidden="true">{queueCount}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   return (
     <>
@@ -44,36 +77,34 @@ export function MobileNavDrawer({ open, onClose, queueCount }: MobileNavDrawerPr
         }}
       >
         <div className="mobile-nav-drawer__content">
-          {groups.map((group) => (
-            <section key={group.group} className="mobile-nav-drawer__group">
-              <div className="mobile-nav-drawer__group-label">{group.group}</div>
+          {model.top.map(renderGroup)}
+          {recentBooks.length > 0 ? (
+            <div className="mobile-nav-drawer__group" role="group" aria-label="Recent books">
+              <div className="mobile-nav-drawer__group-label" aria-hidden="true">Recent books</div>
               <div className="mobile-nav-drawer__group-items">
-                {group.items.map((item) => {
-                  const isActive = activeNavId === item.id;
-                  const isBadgeItem = item.badge === 'queue' && typeof queueCount === 'number' && queueCount > 0;
-
+                {recentBooks.map((book) => {
+                  const isActive = activeBookId === book.id;
                   return (
                     <button
-                      key={item.id}
+                      key={book.id}
                       type="button"
-                      className={
-                        isActive
-                          ? 'mobile-nav-drawer__item mobile-nav-drawer__item--active'
-                          : 'mobile-nav-drawer__item'
-                      }
+                      className={isActive ? 'mobile-nav-drawer__item mobile-nav-drawer__item--active' : 'mobile-nav-drawer__item'}
                       aria-current={isActive ? 'page' : undefined}
-                      aria-label={item.label}
-                      onClick={() => handleItemClick(item.path)}
+                      onClick={() => handleItemClick(`/book/${encodeURIComponent(book.id)}`)}
                     >
-                      <item.icon aria-hidden="true" size={18} strokeWidth={isActive ? 2.4 : 2} />
-                      <span className="mobile-nav-drawer__label">{item.label}</span>
-                      {isBadgeItem ? <span className="mobile-nav-drawer__badge">{queueCount}</span> : null}
+                      <span className="nav-rail__book-cover" aria-hidden="true">
+                        {book.coverUrl ? <img src={book.coverUrl} alt="" /> : <BookOpen size={12} />}
+                      </span>
+                      <span className="mobile-nav-drawer__label">{book.title}</span>
                     </button>
                   );
                 })}
               </div>
-            </section>
-          ))}
+            </div>
+          ) : null}
+          <div className="mobile-nav-drawer__pinned">
+            {model.bottom.map(renderGroup)}
+          </div>
         </div>
 
         <div className="mobile-nav-drawer__bottom">

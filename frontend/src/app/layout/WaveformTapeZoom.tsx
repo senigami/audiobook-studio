@@ -132,7 +132,7 @@ export const WaveformTapeZoom: React.FC<WaveformTapeZoomProps> = ({
         player.css) on the <button> itself. The visible glyph is a
         magnifying-glass-minus/plus icon (lucide-react's `ZoomOut`/`ZoomIn`,
         matching the icon convention already used elsewhere in this frontend,
-        e.g. TopBar.tsx, BookIdentityLine.tsx) sized independently of the
+        e.g. TopBar.tsx, BookToolbar.tsx) sized independently of the
         button's own min-width/min-height via the icon's `size` prop.
       */}
       <button

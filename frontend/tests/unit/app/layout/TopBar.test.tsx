@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TopBar } from '@/app/layout/TopBar';
 import { createStudioShellState } from '@/app/layout/StudioShell';
 
@@ -9,97 +9,109 @@ function LocationProbe() {
   return <div data-testid="pathname">{location.pathname}</div>;
 }
 
+const shell = (connected: boolean, isReconnecting: boolean) =>
+  createStudioShellState({ pathname: '/voices', loading: false, connected, isReconnecting });
+
+function setPhone(matches: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(max-width: 768px)' ? matches : false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
 describe('TopBar', () => {
-  it('fires the queue toggle and shows the queue badge', () => {
-    const onToggleQueue = vi.fn();
-
-    render(
-      <MemoryRouter>
-        <TopBar queueCount={2} isQueueOpen={true} onToggleQueue={onToggleQueue} />
-      </MemoryRouter>,
-    );
-
-    const queueButton = screen.getByRole('button', { name: /Queue/i });
-    fireEvent.click(queueButton);
-
-    expect(onToggleQueue).toHaveBeenCalledTimes(1);
-    // TopBar uses aria-expanded (toggle drawer), not aria-pressed
-    expect(queueButton).toHaveAttribute('aria-expanded', 'true');
-    expect(within(queueButton).getByText('2')).toBeTruthy();
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
-  it('renders the connection dot for ready and reconnecting states', () => {
-    const readyState = createStudioShellState({
-      pathname: '/',
-      loading: false,
-      connected: true,
-      isReconnecting: false,
-    });
-
-    const { rerender } = render(
-      <MemoryRouter>
-        <TopBar shellState={readyState} />
-      </MemoryRouter>,
-    );
-
-    const readyDot = screen.getByRole('status', { name: 'Connection ready' });
-    expect(readyDot).toHaveAttribute('data-state', 'success');
-    expect(readyDot).toHaveAttribute('title', 'Connection ready');
-
-    const reconnectingState = createStudioShellState({
-      pathname: '/',
-      loading: false,
-      connected: false,
-      isReconnecting: true,
-    });
-
-    rerender(
-      <MemoryRouter>
-        <TopBar shellState={reconnectingState} />
-      </MemoryRouter>,
-    );
-
-    const reconnectingDot = screen.getByRole('status', { name: 'Connection reconnecting' });
-    expect(reconnectingDot).toHaveAttribute('data-state', 'warning');
-    expect(reconnectingDot).toHaveAttribute('title', 'Connection reconnecting');
-  });
-
-  it('shows the section breadcrumb with no identity slot outside a book', () => {
-    const shellState = createStudioShellState({
-      pathname: '/voices',
-      loading: false,
-      connected: true,
-      isReconnecting: false,
-    });
-
+  it('has no Queue button: the queue moved to the sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/voices']}>
-        <TopBar shellState={shellState} />
+        <TopBar />
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('Voices')).toBeTruthy();
-    // The identity slot only exists inside a book, woven into the breadcrumb path.
-    expect(screen.queryByTestId('topbar-identity-slot')).toBeNull();
+    expect(screen.queryByRole('button', { name: /queue/i })).toBeNull();
   });
 
-  it('threads the identity slot and stage into the breadcrumb inside a book', () => {
+  it('names the connection state in words only when it is not fine', () => {
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/voices']}>
+        <TopBar shellState={shell(true, false)} />
+      </MemoryRouter>,
+    );
+
+    const ready = screen.getByRole('status');
+    expect(ready).toHaveAttribute('data-state', 'success');
+    // Fine: screen readers hear it, nothing is drawn.
+    expect(ready).toHaveTextContent('Connected');
+    expect(ready.querySelector('.top-bar__connection-dot')).toBeNull();
+
+    rerender(
+      <MemoryRouter initialEntries={['/voices']}>
+        <TopBar shellState={shell(false, true)} />
+      </MemoryRouter>,
+    );
+
+    const reconnecting = screen.getByRole('status');
+    expect(reconnecting).toHaveAttribute('data-state', 'warning');
+    expect(reconnecting).toHaveTextContent('Reconnecting');
+    expect(reconnecting.querySelector('.top-bar__connection-dot')).not.toBeNull();
+  });
+
+  it.each([
+    ['/library', 'Library'],
+    ['/voices', 'Voices'],
+    ['/queue', 'Queue'],
+    ['/settings/general', 'Settings'],
+  ])('titles %s as %s, with no breadcrumb', (path, title) => {
     render(
-      <MemoryRouter initialEntries={['/book/abc/studio']}>
-        <TopBar identitySlot={<span data-testid="id-content">Book identity</span>} />
+      <MemoryRouter initialEntries={[path]}>
+        <TopBar />
       </MemoryRouter>,
     );
 
-    // Continuous path: Library › [identity] › Studio
-    const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
-    expect(within(breadcrumb).getByRole('button', { name: 'Library' })).toBeTruthy();
-    const identitySlot = screen.getByTestId('topbar-identity-slot');
-    expect(within(identitySlot).getByTestId('id-content')).toBeTruthy();
-    // Stage segment (scope to the breadcrumb — "Studio" also appears in the brand wordmark).
-    expect(within(breadcrumb).getByText('Studio')).toBeTruthy();
+    expect(screen.getByText(title, { selector: '.top-bar__title' })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
   });
 
-  it('navigates home when the brand button is clicked', async () => {
+  it('shows no title on the Welcome splash', () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <TopBar />
+      </MemoryRouter>,
+    );
+
+    expect(container.querySelector('.top-bar__title')).toBeNull();
+  });
+
+  it('becomes the book toolbar inside a book, with no breadcrumb', () => {
+    render(
+      <MemoryRouter initialEntries={['/book/abc/contents']}>
+        <TopBar />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByTestId('book-toolbar')).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+    expect(screen.getByRole('tablist', { name: 'Book stages' })).toBeTruthy();
+  });
+
+  it('leaves the brand to the sidebar on desktop', () => {
+    setPhone(false);
+    render(
+      <MemoryRouter initialEntries={['/voices']}>
+        <TopBar />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Audiobook Studio home' })).toBeNull();
+  });
+
+  it('navigates home when the phone brand button is clicked', async () => {
+    setPhone(true);
     render(
       <MemoryRouter initialEntries={['/voices']}>
         <LocationProbe />

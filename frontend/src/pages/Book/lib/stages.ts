@@ -1,18 +1,35 @@
-export const BOOK_STAGES = ['book', 'contents', 'cast', 'lexicon', 'publish', 'backups'] as const;
+export const BOOK_STAGES = ['book', 'contents', 'cast', 'pronunciation', 'publish', 'backups'] as const;
 
 export type BookStage = (typeof BOOK_STAGES)[number];
+
+/** The stages the book toolbar's segmented control shows, in order. Backups lives in the More menu. */
+export const TOOLBAR_STAGES = ['book', 'contents', 'cast', 'pronunciation', 'publish'] as const satisfies readonly BookStage[];
 
 export const BOOK_STAGE_LABELS: Record<BookStage, string> = {
   book: 'Book',
   contents: 'Contents',
   cast: 'Cast',
-  lexicon: 'Lexicon',
+  pronunciation: 'Pronunciation',
   publish: 'Publish',
   backups: 'Backups',
 };
 
+export function isToolbarStage(stage: BookStage): boolean {
+  return (TOOLBAR_STAGES as readonly BookStage[]).includes(stage);
+}
+
+/** Stage ids that were renamed; old routes and stored choices map to the new id. */
+const LEGACY_STAGE_ALIASES: Record<string, BookStage> = {
+  lexicon: 'pronunciation',
+};
+
 export function isBookStage(value: string | undefined): value is BookStage {
   return BOOK_STAGES.includes(value as BookStage);
+}
+
+/** The current stage id for a renamed one (`lexicon` -> `pronunciation`), else undefined. */
+export function resolveLegacyStage(value: string | undefined): BookStage | undefined {
+  return value ? LEGACY_STAGE_ALIASES[value] : undefined;
 }
 
 export function getBookStageStorageKey(bookId: string): string {
@@ -31,7 +48,7 @@ export function getLastStage(bookId: string): BookStage {
       return storedStage;
     }
 
-    return 'book';
+    return resolveLegacyStage(storedStage) ?? 'book';
   } catch {
     return 'book';
   }

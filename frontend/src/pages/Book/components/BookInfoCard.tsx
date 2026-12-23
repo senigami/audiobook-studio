@@ -5,6 +5,7 @@ import { ContinueListeningCard } from '@/pages/Book/components/ContinueListening
 import { useDragDropHighlight } from '@/hooks/useDragDropHighlight';
 import { CoverImageModal } from '@/pages/ProjectDetail/components/ProjectModals';
 import type { Audiobook, Chapter, Project } from '@/types';
+import { formatLength } from '@/utils/format';
 
 interface BookInfoCardProps {
   project: Project;
@@ -22,6 +23,8 @@ export function BookInfoCard({
   chapters = [],
   hasRendered,
   hasUnrendered,
+  totalRuntime,
+  totalPredicted,
   audiobooks = [],
   onUpdateProject,
 }: BookInfoCardProps) {
@@ -124,11 +127,16 @@ export function BookInfoCard({
   };
 
   const { isDragging, dragDropProps } = useDragDropHighlight((files) => handleCoverChange(files[0]));
-  // Runtime/Predicted are already shown persistently in the app-shell breadcrumb
-  // (BookIdentityLine, frontend/src/app/layout/BookIdentityLine.tsx) across every
-  // stage tab, so this card only surfaces status/date to avoid showing the same
-  // numbers twice on one screen.
+  // The book's runtime lives here, on the Book page (#534): the window toolbar
+  // carries only the title and the render glance. A prediction shows only
+  // when there is one; "unavailable" is not worth a pill.
   const metadataPills = [
+    totalRuntime > 0
+      ? { label: `Runtime ${formatLength(totalRuntime)}`, tone: 'muted' as const }
+      : null,
+    typeof totalPredicted === 'number' && totalPredicted > 0
+      ? { label: `Predicted ${formatLength(totalPredicted)}`, tone: 'muted' as const }
+      : null,
     !hasRendered && hasUnrendered
       ? { label: 'No segments yet', tone: 'muted' as const }
       : null,

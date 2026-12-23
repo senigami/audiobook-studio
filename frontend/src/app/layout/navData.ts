@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  BarChart2,
   FlaskConical,
+  Layers,
   Library,
   Mic,
   Plug,
@@ -15,68 +15,79 @@ export interface NavItem {
   label: string;
   path: string;
   icon: LucideIcon;
+  /** Shows the live queue count as a badge. */
   badge?: 'queue';
+  /**
+   * In the desktop sidebar this item opens the Queue popover instead of
+   * navigating; `path` is where "Show all" (and the phone drawer) goes.
+   */
+  opensQueuePopover?: boolean;
 }
 
 export interface NavGroup {
-  group: string;
+  /** Stable key. */
+  id: string;
+  /** Visible heading, or null for an unlabelled group. */
+  label: string | null;
   items: NavItem[];
 }
 
-const BASE_NAV_GROUPS: NavGroup[] = [
-  {
-    group: 'CREATE',
-    items: [
-      { id: 'library', label: 'Library', path: '/library', icon: Library },
-      { id: 'voices', label: 'Voices', path: '/voices', icon: Mic },
-    ],
-  },
-  {
-    group: 'MONITOR',
-    items: [
-      { id: 'activity', label: 'Activity', path: '/activity', icon: BarChart2, badge: 'queue' },
-    ],
-  },
-  {
-    group: 'PLATFORM',
-    items: [
-      { id: 'engines', label: 'Engines', path: '/engines', icon: Puzzle },
-      { id: 'integrations', label: 'Integrations', path: '/integrations', icon: Plug },
-    ],
-  },
-  {
-    group: 'MANAGE',
-    items: [{ id: 'settings', label: 'Settings', path: '/settings', icon: Settings }],
-  },
-];
+/** The sidebar's two places: destinations at the top, setup pinned at the bottom. */
+export interface NavModel {
+  top: NavGroup[];
+  bottom: NavGroup[];
+}
+
+const STUDIO_GROUP: NavGroup = {
+  id: 'studio',
+  label: 'Studio',
+  items: [
+    { id: 'library', label: 'Library', path: '/library', icon: Library },
+    { id: 'voices', label: 'Voices', path: '/voices', icon: Mic },
+    { id: 'queue', label: 'Queue', path: '/queue', icon: Layers, badge: 'queue', opensQueuePopover: true },
+  ],
+};
+
+const SETUP_GROUP: NavGroup = {
+  id: 'setup',
+  label: null,
+  items: [
+    { id: 'engines', label: 'Engines', path: '/engines', icon: Puzzle },
+    { id: 'integrations', label: 'Integrations', path: '/integrations', icon: Plug },
+    { id: 'settings', label: 'Settings', path: '/settings', icon: Settings },
+  ],
+};
 
 const DEVELOPER_GROUP: NavGroup = {
-  group: 'DEVELOPER',
+  id: 'developer',
+  label: 'Developer',
   items: [
     { id: 'progress-test', label: 'Progress test', path: '/progress-test', icon: FlaskConical },
     { id: 'event-stream', label: 'Event stream', path: '/event-stream', icon: Radio },
   ],
 };
 
-export function buildNavGroups(devMode: boolean): NavGroup[] {
-  return devMode ? [...BASE_NAV_GROUPS, DEVELOPER_GROUP] : [...BASE_NAV_GROUPS];
+export function buildNavModel(devMode: boolean): NavModel {
+  return {
+    top: [STUDIO_GROUP],
+    bottom: devMode ? [DEVELOPER_GROUP, SETUP_GROUP] : [SETUP_GROUP],
+  };
 }
 
 export function getActiveNavId(pathname: string): string {
   const path = pathname || '/';
 
-  // The splash (index route) highlights nothing in the rail.
+  // The splash (index route) highlights nothing in the sidebar.
   if (path === '/') {
     return '';
   }
 
-  if (
-    path === '/library' ||
-    path.startsWith('/library') ||
-    path.startsWith('/project/') ||
-    path.startsWith('/chapter/') ||
-    path.startsWith('/book/')
-  ) {
+  // Inside a book the book's own row under "Recent books" is the selection.
+  if (path.startsWith('/book/')) {
+    return '';
+  }
+
+  if (path === '/library' || path.startsWith('/library') || path.startsWith('/project/') || path.startsWith('/chapter/')) {
     return 'library';
   }
 
@@ -84,8 +95,8 @@ export function getActiveNavId(pathname: string): string {
     return 'voices';
   }
 
-  if (path.startsWith('/activity') || path.startsWith('/queue')) {
-    return 'activity';
+  if (path.startsWith('/queue') || path.startsWith('/activity')) {
+    return 'queue';
   }
 
   if (path.startsWith('/engines')) {
@@ -109,4 +120,17 @@ export function getActiveNavId(pathname: string): string {
   }
 
   return 'library';
+}
+
+/** The book id when the route is inside a book (`/book/:bookId/...`), else null. */
+export function getActiveBookId(pathname: string): string | null {
+  const match = /^\/book\/([^/]+)/.exec(pathname || '');
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    // A malformed escape typed into the address bar (`/book/%zz`) must not
+    // crash the sidebar; it simply matches no recent book.
+    return match[1];
+  }
 }

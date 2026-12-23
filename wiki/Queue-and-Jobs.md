@@ -4,8 +4,8 @@ Rendering happens in the background, so you can keep editing chapter twelve whil
 
 ## Where to watch
 
-- **Queue drawer:** the queue button in the top bar opens it from any page. It shows what is processing now, what is up next, and recent history.
-- **Activity:** **MONITOR > Activity** in the left rail. A full page with the queue, job history and production stats.
+- **Queue in the sidebar:** click **Queue** (it shows how many jobs are active) from any page. It shows the job rendering now with its progress, how many wait behind it, Pause or Resume, and how many finished today.
+- **Queue page:** **Show all** in that popover, or `/queue`. A full page with the queue, job history and production stats. (This was the Activity page; old Activity links open it.)
 
 ## What a row can say
 

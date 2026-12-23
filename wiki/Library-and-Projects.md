@@ -11,20 +11,20 @@ Everything about a book, from the shelf to the finished file. Open **Library** i
 
 An empty library shows a three-step checklist to get you going.
 
-## The book tabs
+## The book stages
 
-Opening a book takes you to `/book/<id>/<tab>`. It reopens on the tab you used last.
+Opening a book takes you to `/book/<id>/<stage>`. It reopens on the stage you used last. Switch stages from the bar at the top of the window; Backups is in its **...** (More) menu.
 
-| Tab | Route | What it's for |
+| Stage | Route | What it's for |
 |-----|-------|---------------|
 | Book | `book` | Title, author, series, description, cover, and Continue listening |
 | Contents | `contents` | Add, import, reorder and open chapters |
 | Cast | `cast` | The narrator and characters, with their voices |
-| Lexicon | `lexicon` | Pronunciation fixes for this book |
+| Pronunciation | `pronunciation` | Pronunciation fixes for this book (old `lexicon` links still work) |
 | Publish | `publish` | Assemble and download the audiobook |
-| Backups | `backups` | ZIP snapshots of the book |
+| Backups | `backups` | ZIP snapshots of the book (in the More menu) |
 
-Old `/project/<id>` and `/chapter/<id>` links still work and land on the matching book tab or chapter.
+Old `/project/<id>` and `/chapter/<id>` links still work and land on the matching book stage or chapter.
 
 ## Book
 
