@@ -1077,7 +1077,7 @@ describe('useJobs', () => {
     });
 
     // The provenance also survives the stale-timestamp fast path.
-        // Seed job with a newer updated_at so the segments.progress event takes the stale-timestamp guard
+    // Seed job with a newer updated_at so the segments.progress event takes the stale-timestamp guard
     emit({
       type: 'jobs_snapshot',
       jobs: [{
@@ -1495,6 +1495,35 @@ describe('useJobs', () => {
     }, { jobId: 'job-conf', chapterId: 'chap-1' });
 
     expect(result.current.jobs['job-conf'].confidence).toBe(0.62);
+  });
+
+  it('Frontend adapter test: canonical camelCase payloads are consumed correctly without relying on duplicate snake_case fields', () => {
+    const mockEvent = {
+      topic: 'chapters.progress',
+      jobId: 'job-123',
+      projectId: 'proj-456',
+      chapterId: 'chap-789',
+      payload: {
+        status: 'running',
+        progress: 0.77,
+        groupedProgress: 0.6,
+        etaSeconds: 45,
+        etaUpdatedAt: 1500,
+        confidence: 0.92,
+        renderGroupCount: 8,
+        completedRenderGroups: 4,
+        hasSegmentSupport: true,
+      },
+    };
+    const updates = adaptEventToJobUpdates(mockEvent);
+    expect(updates.progress).toBe(0.77);
+    expect(updates.grouped_progress).toBe(0.6);
+    expect(updates.eta_seconds).toBe(45);
+    expect(updates.eta_updated_at).toBe(1500);
+    expect(updates.confidence).toBe(0.92);
+    expect(updates.render_group_count).toBe(8);
+    expect(updates.completed_render_groups).toBe(4);
+    expect(updates.has_segment_support).toBe(true);
   });
 
   it('subscription remains active after rerenders with new inline callbacks (no dropped events)', () => {

@@ -160,6 +160,21 @@ describe('CharactersTab — Suggest voices action', () => {
     });
   });
 
+  it('has an accessible label on the per-row rename input', async () => {
+    const { CharactersTab } = await import('@/components/CharactersTab');
+
+    render(
+      <CharactersTab
+        projectId="proj-1"
+        speakers={speakers}
+        speakerProfiles={speakerProfiles}
+        engines={engines}
+      />
+    );
+
+    expect(await screen.findByLabelText('Character name: Sheriff Boone')).toBeInTheDocument();
+  });
+
   it('shows a toast when adding a character fails', async () => {
     mockApi.createCharacter.mockRejectedValueOnce(new Error('create failed'));
     const { CharactersTab } = await import('@/components/CharactersTab');

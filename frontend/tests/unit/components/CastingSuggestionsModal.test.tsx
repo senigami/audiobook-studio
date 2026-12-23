@@ -5,8 +5,7 @@
  *  1. Calls POST /api/voices/cast with the casting contract shape (character brief + catalog)
  *  2. Renders ranked recommendations: voice name, score, reason
  *  3. Confirming a suggestion calls onAssign with the resolved speaker_profile_name — never auto-assigns
- *  4. needs_input: true renders the thin-description empty-state copy
- *  5. Unknown contract/card version (422) surfaces a sane error state
+ *  4. Unknown contract/card version (422) surfaces a sane error state
  */
 
 import React from 'react';
