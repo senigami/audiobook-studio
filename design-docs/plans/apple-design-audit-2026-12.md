@@ -20,25 +20,25 @@ Contrast ratios were judged from the screenshots, not computed. Every contrast r
 
 | Screen | Worst | Issue | Mockup |
 |---|---|---|---|
-| App shell and navigation | P1 | Design: App shell and navigation | M1 |
-| Chapter editor | P1 | Design: Chapter editor | M3 |
-| Reader | P1 | Design: Reader | none |
-| Voices library | P1 | Design: Voices library | M4 |
-| Publish stage | P1 | Design: Publish stage | none |
-| Voice editor | P2 | Design: Voice editor | M4 |
-| Library | P2 | Design: Library | M2 |
-| Book stage | P2 | Design: Book stage | M1 |
-| Contents stage and New chapter sheet | P2 | Design: Contents stage | M1 |
-| Cast stage | P2 | Design: Cast stage | none |
-| Queue drawer and Activity | P2 | Design: Queue and Activity | M1 |
-| Engines | P2 | Design: Engines | M5 |
-| Settings (General, About) | P2 | Design: Settings | M5 |
-| New book sheet | P3 | Design: New book sheet | none |
-| Integrations | P3 | Design: Integrations | M5 |
-| Welcome and onboarding | P3 | Design: Welcome and onboarding | none |
-| Lexicon stage | P3 | Design: Lexicon stage | none |
-| Backups stage | P3 | Design: Backups stage | none |
-| Startup and error states | P3 | Design: Startup and error states | none |
+| App shell and navigation | P1 | #534 Design: App shell and navigation | M1 |
+| Chapter editor | P1 | #544 Design: Chapter editor | M3 |
+| Reader | P1 | #545 Design: Reader | none |
+| Voices library | P1 | #547 Design: Voices library | M4 |
+| Publish stage | P1 | #542 Design: Publish stage | none |
+| Voice editor | P2 | #548 Design: Voice editor | M4 |
+| Library | P2 | #536 Design: Library | M2 |
+| Book stage | P2 | #538 Design: Book stage | M1 |
+| Contents stage and New chapter sheet | P2 | #539 Design: Contents stage | M1 |
+| Cast stage | P2 | #540 Design: Cast stage | none |
+| Queue drawer and Activity | P2 | #546 Design: Queue and Activity | M1 |
+| Engines | P2 | #549 Design: Engines | M5 |
+| Settings (General, About) | P2 | #551 Design: Settings | M5 |
+| New book sheet | P3 | #537 Design: New book sheet | none |
+| Integrations | P3 | #550 Design: Integrations | M5 |
+| Welcome and onboarding | P2 | #535 Design: Welcome and onboarding | none |
+| Lexicon stage | P3 | #541 Design: Lexicon stage | none |
+| Backups stage | P3 | #543 Design: Backups stage | none |
+| Startup and error states | P3 | #552 Design: Startup and error states | none |
 
 Severity: P1 blocks or misleads the user, P2 costs clarity on a main path, P3 polish that shows, P4 nit.
 
