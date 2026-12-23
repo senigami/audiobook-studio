@@ -135,13 +135,29 @@ def test_resolve_job_kind(kind, engine, expected):
     assert resolve_job_kind(kind=kind, engine=engine) == expected
 
 
-@pytest.mark.parametrize(("task_type", "expected"), [
-    ("api_synthesis", "api_synthesis"),
-    ("synthesis", "synthesis"),
-    ("assembly", "assembly"),
-    ("sample_test", "voice_test"),
-    ("sample_build", "voice_build"),
-    ("something_new", "synthesis"),
+@pytest.mark.parametrize(("task_type", "engine_id", "expected"), [
+    ("api_synthesis", "xtts", "api_synthesis"),
+    ("synthesis", "xtts", "synthesis"),
+    ("synthesis", None, "synthesis"),
+    # A synthesis task on the mixed engine gets the kind a route-created row has.
+    ("synthesis", "mixed", "mixed"),
+    ("assembly", None, "assembly"),
+    ("sample_test", "xtts", "voice_test"),
+    ("sample_build", None, "voice_build"),
+    ("something_new", None, "synthesis"),
 ])
-def test_kind_for_task_type(task_type, expected):
-    assert kind_for_task_type(task_type) == expected
+def test_kind_for_task_type(task_type, engine_id, expected):
+    assert kind_for_task_type(task_type, engine_id) == expected
+
+
+def test_first_seen_mixed_chapter_row_is_kind_mixed(harness):
+    """A recovered chapter task whose row is gone is re-created by the
+    first-seen put_job; it must keep the mixed kind (finalizing hold, label)."""
+    orch, frames = harness
+    ctx = TaskContext(task_id="mixed-1", task_type="synthesis", payload={"engine_id": "mixed"})
+
+    orch._publish(context=ctx, status="queued", message="Queued.")
+
+    row = get_jobs()["mixed-1"]
+    assert (row.engine, row.kind) == ("mixed", "mixed")
+    assert _queue_items(frames, "mixed-1")[0]["kind"] == "mixed"

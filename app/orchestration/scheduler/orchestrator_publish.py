@@ -294,7 +294,7 @@ class OrchestratorPublishMixin:
                 # cap=1, when the job/context payload carries no engine_id —
                 # e.g. voice-test/sample tasks — matching today's behavior).
                 engine_id=engine_id or None,
-                job_kind=kind_for_task_type(getattr(context, "task_type", None)),
+                job_kind=kind_for_task_type(getattr(context, "task_type", None), engine_id),
             )
 
             if ephemeral:
@@ -337,7 +337,7 @@ class OrchestratorPublishMixin:
                 job = Job(
                     id=context.task_id,
                     engine=engine_id or getattr(context, "task_type", "synthesis"),  # type: ignore[arg-type]
-                    kind=kind_for_task_type(getattr(context, "task_type", None)),  # type: ignore[arg-type]
+                    kind=kind_for_task_type(getattr(context, "task_type", None), engine_id),  # type: ignore[arg-type]
                     status=state_status,  # type: ignore[arg-type]
                     created_at=time.time(),
                     updated_at=updated_at,

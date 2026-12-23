@@ -55,9 +55,16 @@ _LEGACY_ENGINE_KINDS: dict[str, str] = {
 }
 
 
-def kind_for_task_type(task_type: Optional[str]) -> str:
-    """Kind of a job created for an orchestrator task type."""
-    return _TASK_TYPE_KINDS.get(str(task_type or ""), "synthesis")
+def kind_for_task_type(task_type: Optional[str], engine_id: Optional[str] = None) -> str:
+    """Kind of a job created for an orchestrator task type.
+
+    A ``synthesis`` task routed to the mixed engine is a ``mixed`` job, the same
+    kind ``resolve_job_kind`` gives a route-created row for it.
+    """
+    kind = _TASK_TYPE_KINDS.get(str(task_type or ""), "synthesis")
+    if kind == "synthesis":
+        return resolve_job_kind(engine=engine_id)
+    return kind
 
 
 def resolve_job_kind(*, kind: Optional[str] = None, engine: Optional[str] = None) -> str:

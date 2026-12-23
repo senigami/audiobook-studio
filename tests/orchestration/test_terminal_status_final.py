@@ -214,3 +214,36 @@ def test_cancel_racing_a_finished_chapter_settles_the_row_done(svc):
     assert job.status == "done"
     assert job.progress == 1.0
     assert "cancelled" not in _frame_statuses(frames, "j-race")
+
+
+def test_cancel_after_the_stitch_wrote_done_keeps_the_row_done(svc, monkeypatch):
+    """The stitch step writes ``done`` through ``update_job`` (websocket path,
+    which feeds the shared latch). A cancel that lands afterwards must not
+    overwrite it: before #336 the forced ``cancelled`` flipped a finished
+    chapter to cancelled."""
+    from app.db.state import update_job
+    from app.db.state_helpers import _JOB_LISTENERS, add_job_listener
+
+    service, frames = svc
+    ws_frames: list[dict] = []
+    monkeypatch.setattr(ws, "broadcast_studio_event", ws_frames.append)
+    add_job_listener(ws.broadcast_job_updated)
+    request_cleanup = lambda: _JOB_LISTENERS.remove(ws.broadcast_job_updated)  # noqa: E731
+    try:
+        _check_stitch_then_cancel(service, frames, ws_frames, update_job)
+    finally:
+        request_cleanup()
+
+
+def _check_stitch_then_cancel(service, frames, ws_frames, update_job) -> None:
+    _running_job("j-stitch")
+
+    update_job("j-stitch", status="done", progress=1.0, finished_at=time.time())
+
+    orch = _orchestrator(service)
+    ctx = _context("j-stitch")
+    orch._publish(context=ctx, status="cancelling", message="Cancellation requested.", force=True)
+    orch._publish(context=ctx, status="cancelled", message="Task cancelled.", force=True)
+
+    assert get_jobs()["j-stitch"].status == "done"
+    assert "cancelled" not in _frame_statuses(frames + ws_frames, "j-stitch")
