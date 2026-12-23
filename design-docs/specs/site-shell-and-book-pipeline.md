@@ -40,7 +40,7 @@ sources:
 | 1.10.3  | 2026-12-09 | Section 3.4: the visit is bound to each function when it is created for a render, so a load, save or other write kept from an earlier visit changes nothing; the delayed queue sync is cancelled on a chapter change. |
 | 1.10.4  | 2026-12-14 | Section 2.6: Settings > About also carries a static Credits card (publisher, Apache License link, engine-terms note with an Open Engines link, Studio Narrator credit with a Copy Credit button). It renders while the About data is loading or failed, calls no API, and is not on any main screen. About tab description now mentions credits and licenses. |
 | 1.11.0  | 2026-12-17 | Section 2.6: on app open the shell shows one non-blocking, session-dismissible engine-verification banner above the routed page when any enabled engine has status `unverified` (reused from `/api/home` engines; no new status). It names each engine with its `health_message` reason, offers **Verify now** (runs the existing verify action in place and shows each result inline, then refreshes engine data) and a link to the Engines page, and is hidden on `/engines`. Engine-problem copy elsewhere (disabled, needs setup, needs verification) sends the user to the Engines page, not Settings; the default engine and default voice stay in Settings. |
-| 1.13.0 | 2026-12-23 | Section 4: the legacy `/project/:id/details` screen and its route are deleted (#501). The path now falls to the catch-all and lands on the library; the library's Details button and Project Details menu item open the Book stage (`/book/:id/book`). |
+| 1.13.0 | 2026-12-23 | Section 4: the legacy `/project/:id/details` screen and its route are deleted (#501). The path now redirects to the Book stage (`/book/:id/book`); the library's Details button and Project Details menu item open the Book stage (`/book/:id/book`). |
 | 1.12.4 | 2026-12-19 | Enable the Stage view in the chapter editor view menu and ScriptView. |
 | 1.12.3 | 2026-12-19 | Restore chapter rename in workspace actions and map safe-text word painting to source words. |
 | 1.12.2 | 2026-12-19 | Document chapter editor shortcuts and stable derived character colors. |
@@ -272,13 +272,14 @@ The following legacy routes MUST keep working by redirecting into the book pipel
 - `/project/:id?tab=characters`
 - `/project/:id?tab=assemblies`
 - `/project/:id?tab=backups`
+- `/project/:id/details` (to `/book/:id/book`)
 - `/chapter/:id`
 
 `/project/:id` query parameters MUST be translated into the matching book stage. Unknown query parameters MUST be preserved unless they conflict with the redirect target.
 
 `/chapter/:id` MUST resolve the owning project before redirecting to the Studio stage with `?chapter=<id>`.
 
-The legacy project details screen (`/project/:id/details`) is deleted. Nothing in the app links to it; a library "Details" action opens the Book stage at `/book/:id/book`, and the old path falls to the catch-all redirect to `/library`. `frontend/src/pages/ProjectDetail/components/` still holds a few shared pieces (`ProjectCard`, `AssemblyPanel`, `AssemblyProgress`, `CoverImageModal`) used by the library and book stages; no page lives there.
+The legacy project details screen (`/project/:id/details`) is deleted. Nothing in the app links to it; a library "Details" action opens the Book stage at `/book/:id/book`, and the old path redirects there too, so old bookmarks land on the book. `frontend/src/pages/ProjectDetail/components/` still holds a few shared pieces (`ProjectCard`, `AssemblyPanel`, `AssemblyProgress`, `CoverImageModal`) used by the library and book stages; no page lives there.
 
 ---
 

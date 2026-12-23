@@ -83,6 +83,16 @@ function ProjectRedirectRoute() {
   return <Navigate replace to={navigateToBookStage(projectId, location.search)} />;
 }
 
+// The old project details screen is gone (#501); its bookmarks land on the
+// Book stage, which holds the book's details now.
+function ProjectDetailsRedirectRoute() {
+  const { projectId } = useParams<{ projectId: string }>();
+  if (!projectId) {
+    return <Navigate to="/library" replace />;
+  }
+  return <Navigate replace to={`/book/${projectId}/book`} />;
+}
+
 function ChapterRedirectRoute({
   chapterId,
   chapter,
@@ -281,6 +291,7 @@ function App() {
               } />
               <Route path="/book/:bookId/chapter/:chapterId/reader" element={<ReaderPage />} />
               <Route path="/project/:projectId" element={<ProjectRedirectRoute />} />
+              <Route path="/project/:projectId/details" element={<ProjectDetailsRedirectRoute />} />
               <Route path="/chapter/:chapterId" element={
                 <ChapterRedirectRoute
                   chapterId={chapterIdFromRoute || ''}

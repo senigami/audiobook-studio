@@ -27,7 +27,7 @@ All notable changes to this project will be documented in this file.
 
 ### Library and books
 
-- **The old project details screen is gone:** Details in the library now opens the book's Book page (title, author, cover). An old bookmark to `/project/<id>/details` lands on the library.
+- **The old project details screen is gone:** Details in the library now opens the book's Book page (title, author, cover). An old bookmark to `/project/<id>/details` opens the same Book page.
 
 ### Accessibility
 

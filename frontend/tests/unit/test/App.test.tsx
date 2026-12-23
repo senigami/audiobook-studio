@@ -451,7 +451,7 @@ describe('App', () => {
     expect(search.has('tab')).toBe(false)
   })
 
-  it('no longer opens the retired project details screen (#501)', async () => {
+  it('sends an old project details bookmark to the Book stage (#501)', async () => {
     render(
       <MemoryRouter initialEntries={['/project/p1/details']}>
         <LocationProbe />
@@ -459,9 +459,9 @@ describe('App', () => {
       </MemoryRouter>
     )
 
-    // The route is gone, so the catch-all sends the old path to the library.
+    // The screen is gone; its path redirects to the Book stage.
     await waitFor(() => {
-      expect(screen.getByTestId('location-probe')).toHaveTextContent('/library')
+      expect(screen.getByTestId('location-probe')).toHaveTextContent('/book/p1/book')
     })
     expect(screen.getByTestId('location-probe')).not.toHaveTextContent('/details')
   })
