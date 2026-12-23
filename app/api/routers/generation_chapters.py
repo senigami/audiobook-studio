@@ -295,12 +295,17 @@ def api_bake_chapter(chapter_id: str, background_tasks: BackgroundTasks):
     # or if we actually have mixed voices.
     queue_engine = "mixed" if mixed_engines or not supports_bake_rendering(resolved_engine) else resolved_engine
 
+    # Name the bake's files through the shared helper, the same way the
+    # chapter enqueue and a recovered bake row do (#462).
+    from ...utils.chapter_files import chapter_text_filename, chapter_wav_filename
+    from ...utils.pathing import secure_join_flat
+
     jid = f"bake-{uuid.uuid4().hex[:8]}"
     j = Job(
         id=jid,
         project_id=project_id,
         chapter_id=chapter_id,
-        chapter_file=f"{chapter_id}_0.txt",
+        chapter_file=chapter_text_filename(0),
         engine=queue_engine,
         status="queued",
         created_at=time.time(),
@@ -320,7 +325,7 @@ def api_bake_chapter(chapter_id: str, background_tasks: BackgroundTasks):
     )
 
     make_mp3 = bool(settings.get("make_mp3", False))
-    audio_filename = f"{chapter_id}_0.wav"
+    audio_filename = chapter_wav_filename(0)
 
     # Resolve voice directory/reference for single-engine bridge synthesis
     voice_ref = None
@@ -333,7 +338,7 @@ def api_bake_chapter(chapter_id: str, background_tasks: BackgroundTasks):
             synthesis_settings["voice_profile_dir"] = str(vdir)
 
     canonical_chapter_dir = get_chapter_dir(project_id, chapter_id)
-    output_path = str(canonical_chapter_dir / audio_filename)
+    output_path = str(secure_join_flat(canonical_chapter_dir, audio_filename))
 
     orchestrator = create_orchestrator()
     task = _build_chapter_synthesis_task(

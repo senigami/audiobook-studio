@@ -1,6 +1,6 @@
 # SP6 — Text Processing Spec
 
-**spec_version:** 1.2.0  
+**spec_version:** 1.3.0  
 **status:** active  
 **owner:** Studio 2.0
 
@@ -10,6 +10,7 @@
 
 | Version | Date       | Author      | Notes                         |
 |---------|------------|-------------|-------------------------------|
+| 1.3.0   | 2026-12-23 | Studio team | `;` pause markers survive to the engine and pause again (#486). (1) The `terminal` step set aside a trailing run of `;` as soft punctuation and turned its last one into `.`, so `Chapter 1: The King of Nothing.;;` reached XTTS as `...Nothing;.`. It now sets the run aside, gives the text before it its full stop, and puts the markers back (`Title;;` becomes `Title.;;`). A trailing `,` or `:` is still promoted to `.`. (2) XTTS turns every `;` into a 400 ms pause (`_pause_plan`): a leading or trailing run pauses before or after the speech, a sentence of bare markers (the splitter breaks `Title.;;` into `Title.` and `;;`) is silence instead of being dropped, and markers inside a sentence split it only when every spoken part has at least three words, as before. Tests: `tests/utils/test_sanitize_categories.py::test_sanitize_keeps_trailing_pause_markers`, `tts_engines/tts_xtts/tests/test_pause_markers.py` (R1 revert-checked). |
 | 1.2.0   | 2026-12-22 | Studio team | Render dispatch: one shared "has speakable text" rule (`has_speakable_text`: at least one Unicode letter or digit) decides, per render group, between "send to the engine" and "write silence". A group of only punctuation ("…", a bullet) is never sent to an engine; `render_silent_group` writes a 650 ms silent WAV (`SILENT_PAUSE_MS`, the XTTS paragraph pause) as the group's normal `segments/<leader id>.wav`, in the sample format of an already rendered segment (24 kHz mono 16-bit when none exists yet), and marks its rows done, so artifact validation (`group_needs_render`) reuses it on resume and a text edit invalidates it like any engine output. The stitch (`audio_ops.stitch_segments`, stream copy) first rewrites each silent pause to the format of the first spoken segment, keeping its length (`conform_silent_segments`), so a pause written before any engine output existed cannot change the chapter's speed or length. The XTTS engine also writes the 650 ms pause for a script entry with nothing to say, which covers its whole-script job handlers (bake, standard, segments). Engine-agnostic: no engine-id branch (#485) |
 | 1.1.2   | 2026-10-04 | Studio team | Stage 5: with a caller-owned `conn`, removed-segment audio is no longer deleted inside `sync_chapter_segments`; it returns `pending_cleanup` and the caller deletes after its commit succeeds (#248). `conn=None` path unchanged. I-10 reworded to match |
 | 1.1.1   | 2026-06-13 | Studio team | Staleness fix: refreshed the example "segment" count surface list (analysis strip, cast palette counts, script-view Numbers toggle) — the in-page character sidebar is removed by the site redesign (casting moves to a right-hand Cast palette); binding contract (counts derive from `build_chunk_groups`, not row cardinality) unchanged |
@@ -131,7 +132,9 @@ Stage 6 runs at render time.
 2. Removes all non-ASCII characters (`[^\x00-\x7F\n]+`).
 3. Collapses horizontal whitespace; normalizes multiple newlines to single `'\n'`.
 4. Promotes trailing soft punctuation (`,;:`) to `.` to avoid trailing-comma artifacts.
-5. Appends `"."` if the text does not already end with `[.!?]`.
+   A trailing run of `;` is a pause marker, not soft punctuation: it is set aside first
+   and put back after steps 4 and 5 (`Title;;` becomes `Title.;;`).
+5. Appends `"."` if the text does not already end with `[.!?]` (ignoring that run).
 - XTTS `safe_mode` rendering calls `sanitize_text` on the joined group text before
   synthesis (see Stage 6).
 
@@ -344,7 +347,7 @@ directly to the engine.
 | I-6  | `sync_chapter_segments` MUST use `.strip()` comparison on both sides when deciding whether to preserve an existing segment ID. |
 | I-7  | The `limit` passed to `pack_text_to_limit` MUST be sourced from `manifest.behavior.text_chunk_limit` via `get_text_chunk_limit(engine_id)`, not hardcoded. |
 | I-11 | The grouping budget in Stage 6 (`fits_limit` check) MUST be sourced from `get_text_chunk_limit(engine_id)` so that pack limit and group limit are always consistent. |
-| I-8  | `sanitize_text` MUST append `"."` if the output would otherwise lack terminal punctuation. |
+| I-8  | `sanitize_text` MUST append `"."` if the output would otherwise lack terminal punctuation; a trailing run of `;` pause markers stays after that `"."` and is never rewritten. |
 | I-9  | `split_sentences` MUST NOT use regex for its core split logic (it is a character scan); it is linear time. |
 | I-10 | Audio file cleanup MUST be triggered for any segment removed or whose path is invalidated by `sync_chapter_segments`: inline when sync owns the transaction, after the caller's commit otherwise. |
 

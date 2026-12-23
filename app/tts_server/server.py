@@ -175,6 +175,10 @@ _ready_port: int | None = None
 # Syntheses currently inside an engine call. A plugin refresh shuts the old
 # engines down, which would kill these mid-render, so refresh refuses instead.
 _active_syntheses = 0
+# task_id -> number of its attempts currently inside an engine call (#462).
+# A finishing attempt clears the whole-task cancel marker only when it was the
+# last live attempt, so a user cancel still stops a retry that is running.
+_live_task_attempts: dict[str, int] = {}
 
 
 def _is_task_cancelled(task_id: str, attempt_id: str = "") -> bool:
@@ -775,6 +779,8 @@ async def synthesize(body: SynthesizeRequest) -> dict[str, Any]:
     global _active_syntheses  # noqa: PLW0603
     with _state_lock:
         _active_syntheses += 1
+        if body.task_id:
+            _live_task_attempts[body.task_id] = _live_task_attempts.get(body.task_id, 0) + 1
     try:
         ok, msg = plugin.engine.check_request(req)
         if not ok:
@@ -798,10 +804,18 @@ async def synthesize(body: SynthesizeRequest) -> dict[str, Any]:
     finally:
         with _state_lock:
             _active_syntheses -= 1
-            # Cleanup cancellation flag after synthesis attempt
+            # Cleanup cancellation flags after this attempt: always its own
+            # marker; the whole-task marker only once no attempt of the task is
+            # still live, so a user cancel keeps stopping a running retry (#462).
             if body.task_id:
-                _cancelled_tasks.pop((body.task_id, body.attempt_id or ""), None)
+                remaining = _live_task_attempts.get(body.task_id, 1) - 1
+                if remaining > 0:
+                    _live_task_attempts[body.task_id] = remaining
+                else:
+                    _live_task_attempts.pop(body.task_id, None)
                 if body.attempt_id:
+                    _cancelled_tasks.pop((body.task_id, body.attempt_id), None)
+                if remaining <= 0:
                     _cancelled_tasks.pop((body.task_id, ""), None)
 
     if not result.ok:

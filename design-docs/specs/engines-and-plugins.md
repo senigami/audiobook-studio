@@ -1,14 +1,15 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.11.0
-updated: 2026-12-21
+spec_version: 1.12.0
+updated: 2026-12-23
 status: active
 sources:
   - app/tts_server/server.py
   - app/tts_server/plugin_loader.py
   - app/engines/watchdog.py
   - app/engines/bridge.py
+  - app/engines/test_metadata.py
   - app/engines/registry.py
   - app/engines/official_registry.py
   - app/engines/official_registry.json
@@ -24,6 +25,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.12.0  | 2026-12-23 | **The engine test result lives in plugin data (#477).** `POST /api/engines/{engine_id}/test` wrote `last_test.json` into the installed plugin folder (`tts_<id>/assets/`), which can be a pinned checkout and ignores a `PLUGIN_DATA_DIR` redirect. Studio now writes and reads it at `PLUGIN_DATA_DIR/<engine_id>/last_test.json` (`app/engines/test_metadata.py`, id validated first); `describe_registry` reads it from there for `last_test`. A result left in an old plugin folder is no longer read; the next test writes a new one. The SDK still writes the test audio to the plugin's `assets/test_output.wav` (engine side, unchanged). Tests: `tests/api/test_api_engines.py::test_engine_test_writes_last_test_into_plugin_data_not_plugin_folder`, `tests/engines/test_bridge_tts_server.py::TestBridgeDescribeRegistry::test_describe_registry_enriches_with_test_metadata` (R1 revert-checked). |
 | 1.11.0  | 2026-12-21 | **Website row in an expanded official plugin.** The Engines page reads `GET /api/engines/registry` and, for an official plugin (`tts_<engine_id>`), shows a `Website` row in the expanded card using the registry `homepage` (else `repo_url`). Only http(s) addresses become links, opened with `rel="noopener noreferrer"`; the compact row shows no link. |
 | 1.10.0  | 2026-12-21 | **Engines page says when this machine cannot run local engines well (#365).** `GET /api/system/hardware` returns `{system, machine, has_nvidia_gpu, notice}` from `app/engines/system_hardware.py` (detection runs on call, never at import). `notice` is `intel_mac` on macOS without arm64, `no_gpu` on Linux or Windows when `nvidia-smi` is missing or fails (an AMD card counts as none, matching the CPU torch fallback in `run.sh`), else null. The Engines page (`HardwareNotice`) shows one note at the top from the code alone, never an engine id: Intel Mac (warning tone) and no graphics card (information tone). The consent dialog for a GitHub install also shows the repo URL it installs from (`source_url`). Tests: `tests/api/test_system_hardware.py`, `frontend/tests/unit/pages/Engines/HardwareNotice.test.tsx`, `PluginTrustConsent.test.tsx`, `tests/engines/test_plugin_template_lifecycle.py`. |
 | 1.9.0   | 2026-12-18 | **Install source is shown, installed registry engines say so, and CI checks each pin (#390).** `POST /api/engines/preview_github` adds `official`: true only when the URL is a registry entry and the TTS Server's preview reports it staged that pinned commit (its GitHub preview now returns `commit`, set only for a pinned stage), so an older TTS Server that ignores the pin never earns the label. The consent dialog (`PluginTrustModal`) shows a source line from it: official (reviewed version, pinned commit) or community (not reviewed, latest code); a zip import has no source and shows none. A registry card whose `id` matches an installed engine (`tts_<engine_id>`) shows Installed instead of Install. `scripts/check_registry_pins.py` (CI job Validate plugin manifests) reads `manifest.json` from each entry's repository at its pinned commit and fails when the commit or file is missing, the commit is not on the repository's default branch (GitHub compare API; raw files also serve pull-request-only commits the installer cannot fetch), `tts_<engine_id>` differs from `id`, `version` differs, `distribution.git_url` names another repository, or `distribution.official` is not true. ElevenLabs moves to 1.0.1 (manifest now `official: true`). |
@@ -127,6 +129,8 @@ trusts it for production work.
    `run_test()` reads its reference voice from the plugin's own `assets/` folder, so
    verification never depends on a voice in the user's library. The SDK writes its output
    to `assets/test_output.wav`, which each plugin's `.gitignore` keeps out of git.
+   Studio records the latest test result in `PLUGIN_DATA_DIR/<engine_id>/last_test.json`,
+   never in the plugin folder.
 4. **Verification invalidation:** a saved verification is also dropped at load when the
    plugin version, `requirements.txt` hash or settings hash differs from the saved
    metadata; the loader records the reason in `verification_error` so the user is told

@@ -193,7 +193,35 @@ def test_bake_chapter_mixed_engines_use_mixed_worker(clean_db, client):
         job = mock_put_job.call_args.args[0]
         assert job.engine == "mixed"
         assert job.project_id == pid
-        assert job.chapter_file == f"{cid}_0.txt"
+        assert job.chapter_file == "chapter.txt"
+
+
+def test_live_bake_writes_the_output_a_recovered_bake_would(clean_db, client):
+    """#462: a live bake and a recovered bake row name the chapter WAV the same way.
+
+    The live route used to write ``{chapter_id}_0.wav`` while recovery derives
+    ``chapter.wav`` from the shared helper, so a recovered bake rendered a file
+    the live path never looked at.
+    """
+    from app.db.projects import create_project
+    from app.db.chapters import create_chapter
+    from app.db.segments import sync_chapter_segments
+    from app.orchestration.scheduler.recovery import derive_output_path
+    from app.orchestration.tasks.base import TaskContext
+
+    pid = create_project("P1")
+    cid = create_chapter(pid, "C1", "Hello world. Goodbye world.")
+    sync_chapter_segments(cid, "Hello world. Goodbye world.")
+
+    with patch("app.api.routers.generation_chapters.put_job"), \
+         patch("app.orchestration.scheduler.orchestrator.TaskOrchestrator.submit") as submit, \
+         patch("app.db.speakers.get_profile_engine", return_value="xtts"):
+        response = client.post(f"/api/generation/bake/{cid}")
+
+    assert response.status_code == 200, response.text
+    task = submit.call_args.args[0]
+    recovered = TaskContext(task_id="recovered", task_type="synthesis", project_id=pid, chapter_id=cid)
+    assert task.output_path == derive_output_path(recovered)
 
 
 def test_build_script_uses_chunk_group_engine_for_safe_text(monkeypatch, tmp_path):

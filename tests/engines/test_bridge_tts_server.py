@@ -275,14 +275,19 @@ class TestBridgeDescribeRegistry:
         ]
 
         import json
-        test_dir = tmp_path / "tts_engines" / "tts_xtts" / "assets"
+        # #477: the test metadata lives in plugin data, not the plugin folder.
+        test_dir = tmp_path / "plugin_data" / "xtts"
         test_dir.mkdir(parents=True)
         meta = {"ok": True, "generated_at": 123456789.0, "audio_url": "/test.wav"}
         (test_dir / "last_test.json").write_text(json.dumps(meta))
+        stale_dir = tmp_path / "tts_engines" / "tts_xtts" / "assets"
+        stale_dir.mkdir(parents=True)
+        (stale_dir / "last_test.json").write_text(json.dumps({"ok": False}))
 
         bridge = _make_bridge_with_client(mock_client)
 
-        with patch("app.core.config.PLUGINS_DIR", tmp_path / "tts_engines"):
+        with patch("app.core.config.PLUGINS_DIR", tmp_path / "tts_engines"), \
+             patch("app.core.config.PLUGIN_DATA_DIR", tmp_path / "plugin_data"):
             result = bridge.describe_registry()
 
         assert len(result) == 1

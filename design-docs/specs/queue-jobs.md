@@ -1,9 +1,9 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.27.0
+spec_version: 1.28.0
 status: active
-updated: 2026-12-22
+updated: 2026-12-23
 created: 2026-06-10
 sources: app/db/models.py, app/db/state_jobs.py, app/db/state_job_guards.py, app/db/queue.py,
          app/orchestration/scheduler/{orchestrator,orchestrator_helpers,policies,resources,recovery,cap_settings,cap_default,cap_limits}.py,
@@ -29,6 +29,7 @@ sources: app/db/models.py, app/db/state_jobs.py, app/db/state_job_guards.py, app
 
 ## Changelog
 
+| 1.28.0  | 2026-12-23 | **A live bake names its files like every other chapter render (#462).** The bake route (`POST /api/generation/bake/{chapter_id}`) named its text `<chapter_id>_0.txt` and its WAV `<chapter_id>_0.wav`, skipping `app/utils/chapter_files.py`, while a recovered bake row (no `split_part`) derives `chapter.wav`. The bake now takes both names from that helper (`chapter.txt`, `chapter.wav`, joined with `secure_join_flat`), so a live and a recovered bake write the same path. A chapter that already finished an older bake keeps playing: its row stores its own `audio_file_path`. Test: `tests/api/test_api_generation.py::test_live_bake_writes_the_output_a_recovered_bake_would` (R1 revert-checked). |
 | 1.25.0  | 2026-12-21 | **Resync re-renders only the changed segments; bake no longer overrides `force_rerender` (#424, #462).** (1) The chapter text resync commit queues with `force_rerender=False`: the sync keeps the rows and audio of unchanged lines and gives edited or new lines fresh unrendered rows, so the reuse gate (§3.7, validated artifact plus a done row) renders only those. Before, the editor queued the whole chapter with `force=true`. The preview (`POST /chapters/{id}/source-text/preview`) now also returns `lost_assignments` (segment id, text, old character), `changed_lines` (text, `edited` or `new`) and the counts `changed_lines_count` and `unchanged_lines_count`. (2) `_build_chapter_synthesis_task` honors `force_rerender` for a bake too: `needs_render_fn` is wired unless `force_rerender` is set, matching §3.7 and I18 (it used to wire it for every bake, so bake plus force skipped finished groups). Tests: `tests/orchestration/test_resync_queues_only_changed_segments.py`, `test_nonbake_resume_skips_done.py`, `tests/domain/test_chapter_resync_preview.py` (R1 revert-checked). |
 | 1.24.0  | 2026-12-21 | **Queue panel front-end fixes (release I).** (1) A failed first queue load keeps retrying on the 60 s fallback poll even while the socket is connected (`useQueueSync`). (2) Removing a job hides the row at once and the remove still runs if the page is left; a refusal restores the row with a red toast. (3) Clear All closes its dialog and shows a red toast when the server refuses. (4) A job's `message` becomes its `error` only when its status is `failed`; a cancelled job shows muted "Stopped: ..." text instead of a red "Reason:". |
 | 1.23.0  | 2026-12-21 | **Recovered chapter fan-out and non-bake resume (issues #396, #388).** (1) Chapter text and WAV names come from one helper, `app/utils/chapter_files.py` (`chapter.txt`/`chapter_<n>.txt`, `chapter.wav`/`chapter_<n>.wav`), used by live enqueue, the recovered queue row and the recovered `ChapterSynthesisTask`, so a recovered render writes the same path a live one does (the fan-out used to fall back to `<chapter_id>.wav`). (2) A non-bake chapter render now wires `needs_render_fn`/`resolve_existing_output_fn` too, so a resume skips groups whose artifact validates (valid WAV plus done row pointing at it); `force_rerender` still renders every group. |

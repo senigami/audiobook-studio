@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-23
+
+### Rendering and voices
+
+- **The ";" pause character pauses again:** a line ending in ";;", such as a chapter title, now gets a pause after it with XTTS. Each ";" is a short pause (about 0.4 seconds), at the end of a line as well as in the middle.
+- **Baked chapters use the same file name however they finish:** a bake that resumes after a restart now writes the same chapter file a bake started from the editor does.
+- **Cancelling a render stops its retry too:** if a slow attempt finished after you pressed cancel, a retry of the same line could keep rendering. It now stops.
+
+### Engines
+
+- **Engine test results stay out of the engine folder:** the result of an engine's "Test" button is saved with the app's plugin data instead of inside the installed engine's folder. A result saved before this update is not shown until the engine is tested again.
+
 ## [Fixed] - 2026-12-22
 
 ### Chapter editor
