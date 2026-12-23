@@ -18,6 +18,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-12-23
 
+### Engines
+
+- **Refresh Plugins during a render says why:** the server waits until the render ends before refreshing plugins, and the page now says so instead of showing "Plugin refresh failed."
+
 ### Chapter editor
 
 - **Assigning a voice to selected words after an emoji picks the right words:** selecting words in the book view, or painting a word with the word brush, no longer lands one word off for each emoji or rare CJK character earlier in the line.

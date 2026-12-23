@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.12.0
+spec_version: 1.12.1
 updated: 2026-12-23
 status: active
 sources:
@@ -25,6 +25,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.12.1  | 2026-12-23 | **Refresh during a render says why (#560).** When `POST /api/engines/refresh` answers 409 because a render is running, the Engines page shows the server's reason instead of the generic "Plugin refresh failed.", which stays for other failures. |
 | 1.12.0  | 2026-12-23 | **The engine test result lives in plugin data (#477).** `POST /api/engines/{engine_id}/test` wrote `last_test.json` into the installed plugin folder (`tts_<id>/assets/`), which can be a pinned checkout and ignores a `PLUGIN_DATA_DIR` redirect. Studio now writes and reads it at `PLUGIN_DATA_DIR/<engine_id>/last_test.json` (`app/engines/test_metadata.py`, id validated first); `describe_registry` reads it from there for `last_test`. Uninstall (`DELETE /engines/{engine_id}` on the TTS Server) deletes that file with the plugin folder, so a reinstall never shows the old install's result; the engine's `settings.json` in the same directory is kept. A result left in an old plugin folder is no longer read; the next test writes a new one. The SDK still writes the test audio to the plugin's `assets/test_output.wav` (engine side, unchanged). Tests: `tests/api/test_api_engines.py::test_engine_test_writes_last_test_into_plugin_data_not_plugin_folder`, `tests/engines/test_bridge_tts_server.py::TestBridgeDescribeRegistry::test_describe_registry_enriches_with_test_metadata`, `tests/tts_server/test_builtin_uninstall.py::test_uninstall_drops_the_engine_test_result_but_keeps_settings` (R1 revert-checked). |
 | 1.11.0  | 2026-12-21 | **Website row in an expanded official plugin.** The Engines page reads `GET /api/engines/registry` and, for an official plugin (`tts_<engine_id>`), shows a `Website` row in the expanded card using the registry `homepage` (else `repo_url`). Only http(s) addresses become links, opened with `rel="noopener noreferrer"`; the compact row shows no link. |
 | 1.10.0  | 2026-12-21 | **Engines page says when this machine cannot run local engines well (#365).** `GET /api/system/hardware` returns `{system, machine, has_nvidia_gpu, notice}` from `app/engines/system_hardware.py` (detection runs on call, never at import). `notice` is `intel_mac` on macOS without arm64, `no_gpu` on Linux or Windows when `nvidia-smi` is missing or fails (an AMD card counts as none, matching the CPU torch fallback in `run.sh`), else null. The Engines page (`HardwareNotice`) shows one note at the top from the code alone, never an engine id: Intel Mac (warning tone) and no graphics card (information tone). The consent dialog for a GitHub install also shows the repo URL it installs from (`source_url`). Tests: `tests/api/test_system_hardware.py`, `frontend/tests/unit/pages/Engines/HardwareNotice.test.tsx`, `PluginTrustConsent.test.tsx`, `tests/engines/test_plugin_template_lifecycle.py`. |

@@ -97,7 +97,10 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
       onShowNotification?.('Plugins refreshed successfully.');
     } catch (err) {
       console.error('Refresh failed', err);
-      onShowNotification?.('Plugin refresh failed.');
+      // A 409 carries the server's reason (a render is running); say that.
+      const status = (err as { status?: number } | null)?.status;
+      const reason = status === 409 && err instanceof Error ? err.message : '';
+      onShowNotification?.(reason || 'Plugin refresh failed.');
     } finally {
       setRefreshing(false);
     }
