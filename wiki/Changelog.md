@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file.
 - **Closing the tab keeps your last edits:** a pause under 1.5 seconds before closing no longer loses typing. Very long chapters (roughly 64 KB of text) can still miss that last save, because browsers cap what a closing page may send.
 - **Deleted chapters forget their remembered mode.**
 - **Splitting a line with emoji cuts in the right place:** Revise's "Split in two" no longer lands a few characters off when the line has emoji before the cut.
-- **Word and character counts follow line edits:** editing a line's text in the chapter editor now saves the chapter's new word count, character count and estimated length with the edit, instead of waiting for the next full re-sync.
+- **Word and character counts follow line edits:** editing a line's text in the chapter editor now updates the chapter's word count, character count and estimated length, and the book header and Contents show the new numbers without a reload. Chapters pasted or imported with Windows line endings no longer count an extra character per line.
 
 ### Rendering and voices
 

@@ -271,3 +271,18 @@ def test_split_offset_counts_code_points_for_emoji_lines(client):
     assert resp.status_code == 200
     left, right = resp.json()["segments"]
     assert (left["text_content"], right["text_content"]) == ("\U0001F389\U0001F680 Party time. ", "Then quiet.")
+
+
+def test_chapter_counts_ignore_windows_line_endings(client):
+    # Stored text is LF only, so the counts must not include the \r.
+    pid = create_project("CRLF Counts")
+    resp = client.post(
+        f"/api/projects/{pid}/chapters",
+        data={"title": "Chapter 1", "text_content": "Hello there.\r\nGeneral Kenobi."},
+    )
+    chapter = resp.json()["chapter"]
+    assert (chapter["char_count"], chapter["word_count"]) == (28, 4)
+
+    resp = client.put(f"/api/chapters/{chapter['id']}", data={"text_content": "One.\r\nTwo.\r\nThree."})
+    assert resp.status_code == 200
+    assert _counts(chapter["id"])[:2] == (16, 3)

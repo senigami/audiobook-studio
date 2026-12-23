@@ -21,8 +21,10 @@ vi.mock('@/api', () => ({
   },
 }));
 
+const mockReloadBook = vi.fn();
 vi.mock('@/pages/Book/BookDataContext', () => ({
   useBookDataContext: () => ({
+    reload: mockReloadBook,
     bookId: 'proj-123',
     chapters: [{ id: 'chap-1', title: 'Chapter 1' }],
     characters: [{ id: 'marcus', project_id: 'proj-123', name: 'Marcus', speaker_profile_name: 'Marcus Reed', default_emotion: null, color: '#7f77dd', chapter_id: null }],
@@ -258,6 +260,27 @@ describe('Revise', () => {
     act(() => line('s2').focus());
     fireEvent.click(within(screen.getByTestId('revise-split')).getByRole('button', { name: 'Split in two' }));
     await waitFor(() => expect(mockSplitSegment).toHaveBeenCalledWith('s2', EMOJI_SPLIT_CODE_POINTS));
+  });
+
+  it('a saved text edit refreshes the book so its word and character counts follow', async () => {
+    mockReloadBook.mockClear();
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Edit line text' }), { target: { value: 'Changed words' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(mockReloadBook).toHaveBeenCalledTimes(1));
+  });
+
+  it('a cancelled edit does not refresh the book', async () => {
+    mockReloadBook.mockClear();
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Edit line text' }), { target: { value: 'Changed words' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByTestId('line-editor-s1')).toBeNull());
+    expect(mockReloadBook).not.toHaveBeenCalled();
   });
 
   it('the lines are one tab stop; arrow keys move and Enter opens the editor', async () => {

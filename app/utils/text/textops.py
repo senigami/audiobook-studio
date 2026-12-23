@@ -48,7 +48,8 @@ def get_text_stats(text: str) -> dict:
 
 def compute_chapter_metrics(text: str) -> dict:
     """Legacy wrapper for DB updates, now uses centralized helper."""
-    stats = get_text_stats(text)
+    # Chapter text is stored with LF line endings; count what is stored.
+    stats = get_text_stats((text or "").replace("\r\n", "\n"))
     return {
         "char_count": stats["char_count"],
         "word_count": stats["word_count"],

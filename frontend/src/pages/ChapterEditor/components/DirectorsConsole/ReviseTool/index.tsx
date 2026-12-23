@@ -42,7 +42,7 @@ function excerpt(text: string, words = 8): string {
  * ignore clicks, so an edit is never abandoned by a stray click.
  */
 const ReviseToolBody: React.FC = () => {
-  const { chapters, characters: bookCharacters = [] } = useBookDataContext();
+  const { chapters, characters: bookCharacters = [], reload: reloadBook } = useBookDataContext();
   const [searchParams] = useSearchParams();
   const { setDirty } = useDirtyGuard();
   const resolvedChapterId = searchParams.get('chapter') || chapters[0]?.id || null;
@@ -146,6 +146,9 @@ const ReviseToolBody: React.FC = () => {
       if (!pendingSplit && newText !== editingSpan.text) {
         await api.updateSegment(id, { text_content: newText, audio_status: 'unprocessed' });
         replaceSpan(id, { text: newText, status: 'unprocessed' });
+        // The server recounts the chapter's words and characters with the
+        // edit; the book header and Contents read them from the book data.
+        void reloadBook();
       }
       if (splitOffset !== null) await splitLine(id, newText, splitOffset);
       else await api.generateSegments([id]);
