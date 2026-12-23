@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
-_MANIFESTS = sorted((Path(__file__).resolve().parents[2] / "tts_engines").glob("tts_*/manifest.json"))
+from tests.engines.bundled_engines import bundled_manifests
+
+_MANIFESTS = bundled_manifests()
 
 
 @pytest.mark.parametrize("path", _MANIFESTS, ids=lambda p: p.parent.name)

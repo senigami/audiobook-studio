@@ -16,9 +16,9 @@ import pytest
 
 from studio_plugin_sdk import StudioTTSEngine
 from studio_plugin_sdk.types import VerificationResult
+from tests.engines.bundled_engines import bundled_manifests
 
-_ENGINES_ROOT = Path(__file__).resolve().parents[2] / "tts_engines"
-_MANIFESTS = sorted(_ENGINES_ROOT.glob("*/manifest.json"))
+_MANIFESTS = bundled_manifests()
 
 NO_ASSET_ENGINES = {
     "tts_mixed": "delegates to the engines it mixes and has no test of its own",
@@ -51,6 +51,7 @@ def _search_order_for(manifest_path: Path):
 def test_manifests_are_discovered():
     names = {m.parent.name for m in _MANIFESTS}
     assert names == {"tts_xtts", "tts_mixed"}
+    assert all(m.is_file() for m in _MANIFESTS)
 
 
 @pytest.mark.parametrize("manifest_path", _MANIFESTS, ids=lambda p: p.parent.name)

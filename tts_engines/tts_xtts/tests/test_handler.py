@@ -31,7 +31,8 @@ def mock_job():
     )
 
 @pytest.fixture
-def mock_params():
+def mock_params(tmp_path):
+    pdir = tmp_path / "xtts"
     return {
         "jid": "test_jid",
         "start": time.time(),
@@ -39,9 +40,9 @@ def mock_params():
         "cancel_check": MagicMock(return_value=False),
         "default_sw": "default.wav",
         "speed": 1.0,
-        "pdir": Path("/tmp/xtts"),
-        "out_wav": Path("/tmp/xtts/c1.wav"),
-        "out_mp3": Path("/tmp/xtts/c1.mp3"),
+        "pdir": pdir,
+        "out_wav": pdir / "c1.wav",
+        "out_mp3": pdir / "c1.mp3",
         "text": "Fallback text"
     }
 
