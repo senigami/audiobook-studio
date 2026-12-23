@@ -1,10 +1,10 @@
 # SP9 — System Architecture Spec
 
 ```
-spec_version: 1.12.0
+spec_version: 1.12.1
 status: active
 created: 2026-06-10
-updated: 2026-12-15
+updated: 2026-12-22
 sources: run.py, tts_server.py, app/api/web.py, app/core/boot.py, app/core/log_file.py,
          app/engines/watchdog.py, app/engines/bridge.py,
          app/engines/bridge_remote.py, app/engines/tts_client.py,
@@ -21,6 +21,7 @@ sources: run.py, tts_server.py, app/api/web.py, app/core/boot.py, app/core/log_f
 ## Changelog
 
 | Version | Date       | Summary                                                    |
+| 1.12.1  | 2026-12-22 | I12 wording: `app.jobs` is the handler registry plus two helper modules, not a worker loop; the ban covers every `app.jobs` module except `registry` (matches code-organization.md 1.5.4). |
 | 1.12.0  | 2026-12-15 | **§4 recovery order and shutdown.** Pause state is restored first (step 6); startup recovery (step 9) now runs last in the `boot_studio()` background thread, after the TTS server has been started (or is retrying), so recovered tasks never start while the queue is paused. `shutdown_event` calls `stop_watchdog()` and so stops the TTS server. Boot-time first-spawn failure no longer abandons the watchdog (see `engines-and-plugins.md` 1.4.0). |
 | 1.11.0  | 2026-12-09 | **§4 step 1d: project layout migration (#357).** `startup_event` calls `run_project_layout_migration()` (`app/core/boot.py`) between the cover migration and the recovery snapshot. It moves v1 flat-layout projects to the v2 chapter folders before the server accepts requests, logs how many projects need it and how many finished, and runs only from `startup_event`, never from `boot_studio()`. See `data-model.md` Migration. |
 | 1.10.0  | 2026-10-03 | **§3.1a/§3.1c: the safe maximum is the guide, a hard limit is the wall (#285).** The guard compares a raised cap to a hard limit (the safe-maximum formula with the 20 percent reserve at zero) and refuses only above it; `GET /api/engines/concurrency` gains `hard_max`, `global_hard_max`, `global_cap` and `global_cap_is_auto`. An unset `tts_parallel_cap` is no longer seeded and resolves at read time to `min(2, safe max)` through the new `app/orchestration/scheduler/cap_default.py` (result cached per engine for 30 s; admission, the ETA bracket and the GET call it). Admission has no clamp to the hard limit. Contract in `queue-jobs.md` §7.3d. |
@@ -449,7 +450,7 @@ accidental ordering dependencies between imports.
 - I9. Core code (queue, routes, orchestrator) MUST NOT branch on engine IDs for core behavior.
 - I10. The watchdog MUST NOT make decisions about job lifecycle (cancel, re-queue).
 - I11. The orchestrator MUST NOT spawn, monitor, or restart the TTS Server process.
-- I12. New Studio 2.0 modules MUST NOT import `app.api.web` or the `app.jobs` worker loop directly.
+- I12. New Studio 2.0 modules MUST NOT import `app.api.web` or `app.jobs` modules other than `registry` directly.
 - I13. `boot_studio()` MUST NOT host destructive or expensive-at-scale reconciliation. Boot side effects re-run on every `uvicorn --reload` restart (the dev default), so a destructive sweep placed there fires on routine source edits. Such work belongs on an explicit on-demand trigger (e.g. segment-orphan GC runs per-book on `GET /api/projects/{id}`). See [ADR-0013](../decisions/ADR-0013-segment-orphan-reconciliation.md); refines [ADR-0006](../decisions/ADR-0006-explicit-boot-sequence.md).
 
 ---
