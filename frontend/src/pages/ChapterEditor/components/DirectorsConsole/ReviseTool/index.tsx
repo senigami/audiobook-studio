@@ -11,7 +11,7 @@ import { useDirtyGuard } from '../DirtyGuardContext';
 import { InspectorContent, useWorkspaceStatus } from '../WorkspaceContext';
 import { ChapterLines } from '../ChapterLines';
 import { useChapterScript } from '../useChapterScript';
-import { findSplitOffset } from './SegmentSplitter';
+import { findSplitOffset, toCodePointOffset } from './SegmentSplitter';
 
 // The engine's synthesis buffer (chapter-editor-modes.md §7, ~500 chars for
 // XTTS). The server derives a per-engine limit from the plugin manifest, but
@@ -114,12 +114,13 @@ const ReviseToolBody: React.FC = () => {
     }));
   };
 
-  // Splits a saved line at `offset` and re-renders both halves. The new
-  // lines come from the server, so the script is reloaded rather than guessed.
-  const splitLine = async (id: string, offset: number) => {
+  // Splits a saved line of `text` at the UTF-16 index `offset` and re-renders
+  // both halves. The new lines come from the server, so the script is
+  // reloaded rather than guessed.
+  const splitLine = async (id: string, text: string, offset: number) => {
     let ids = pendingSplit?.id === id ? pendingSplit.ids : null;
     if (!ids) {
-      const result = await api.splitSegment(id, offset);
+      const result = await api.splitSegment(id, toCodePointOffset(text, offset));
       ids = (result.segments ?? []).map((segment) => segment.id);
       setPendingSplit({ id, ids });
     }
@@ -146,7 +147,7 @@ const ReviseToolBody: React.FC = () => {
         await api.updateSegment(id, { text_content: newText, audio_status: 'unprocessed' });
         replaceSpan(id, { text: newText, status: 'unprocessed' });
       }
-      if (splitOffset !== null) await splitLine(id, splitOffset);
+      if (splitOffset !== null) await splitLine(id, newText, splitOffset);
       else await api.generateSegments([id]);
       setEditingId(null);
       setDraftText('');
@@ -162,7 +163,7 @@ const ReviseToolBody: React.FC = () => {
     setSplittingId(span.id);
     setSplitError(null);
     try {
-      await splitLine(span.id, offset);
+      await splitLine(span.id, span.text, offset);
       setFocusedId(null);
     } catch (error) {
       console.error('Failed to split line', error);

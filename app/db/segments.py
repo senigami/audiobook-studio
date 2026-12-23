@@ -11,6 +11,7 @@ from .chapter_locks import chapter_lock
 from .segment_contiguity import assert_chapter_contiguity
 from .segment_tombstones import has_tombstone, write_tombstone
 from ..utils.render_trace import trace
+from ..utils.text.textops import compute_chapter_metrics
 
 logger = logging.getLogger(__name__)
 SEGMENT_AUDIO_RE = re.compile(r"^(?P<segment_id>.+)\.(?:wav|mp3|m4a)$", re.IGNORECASE)
@@ -288,9 +289,14 @@ def _splice_segment_text_edit(conn, segment_id: str, new_text: str) -> None:
     with chapter_lock(conn, chapter_id, held_by="update_segment_text"):
         chapter = conn.execute("SELECT text_content FROM chapters WHERE id = ?", (chapter_id,)).fetchone()
         canon = (chapter["text_content"] if chapter else None) or ""
+        new_canon = canon[:start] + new_text + canon[old_end:]
+        metrics = compute_chapter_metrics(new_canon)
         conn.execute(
-            "UPDATE chapters SET text_content = ? WHERE id = ?",
-            (canon[:start] + new_text + canon[old_end:], chapter_id),
+            """
+            UPDATE chapters SET text_content = ?, char_count = ?, word_count = ?, predicted_audio_length = ?
+             WHERE id = ?
+            """,
+            (new_canon, metrics["char_count"], metrics["word_count"], metrics["predicted_audio_length"], chapter_id),
         )
         # ux_seg_start/ux_seg_end are checked row by row, so moving rows one at
         # a time can land on an offset another row still holds. Park every

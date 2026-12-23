@@ -223,3 +223,52 @@ def test_text_edit_to_empty_is_400(client):
     resp = client.put(f"/api/segments/{segs[0]['id']}", json={"text_content": ""})
     assert resp.status_code == 400
     assert get_chapter_segments(cid)[0]["text_content"] == segs[0]["text_content"]
+
+
+def _counted_chapter(text: str) -> tuple[str, list[dict]]:
+    from app.db.segments import sync_chapter_segments
+    from app.utils.text.textops import compute_chapter_metrics
+
+    cid = create_chapter(create_project("Counts Test"), "Chapter 1", text_content=text, **compute_chapter_metrics(text))
+    sync_chapter_segments(cid, text)
+    return cid, get_chapter_segments(cid)
+
+
+def _counts(cid: str) -> tuple[int, int, float]:
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT char_count, word_count, predicted_audio_length FROM chapters WHERE id = ?", (cid,)
+        ).fetchone()
+    return row["char_count"], row["word_count"], row["predicted_audio_length"]
+
+
+def test_text_edit_updates_chapter_word_and_character_counts(client):
+    from app.utils.text.textops import compute_chapter_metrics
+
+    cid, segs = _counted_chapter("First line. Second line. Third line.")
+    assert _counts(cid)[:2] == (36, 6)
+
+    resp = client.put(f"/api/segments/{segs[0]['id']}", json={"text_content": "The very first line, now longer. "})
+    assert resp.status_code == 200
+
+    text = _chapter_text(cid)
+    assert text == "The very first line, now longer. Second line. Third line."
+    assert _counts(cid) == (57, 10, compute_chapter_metrics(text)["predicted_audio_length"])
+
+
+def test_split_keeps_chapter_counts_in_step(client):
+    cid, segs = _counted_chapter("First line. Second line. Third line.")
+    before = _counts(cid)
+    assert client.post(f"/api/segments/{segs[0]['id']}/split", json={"offset": 6}).status_code == 200
+    assert _chapter_text(cid) == "First line. Second line. Third line."
+    assert _counts(cid) == before
+
+
+def test_split_offset_counts_code_points_for_emoji_lines(client):
+    # The browser converts its UTF-16 index to this code-point offset.
+    text = "\U0001F389\U0001F680 Party time. Then quiet."
+    cid, ids = _chapter([text])
+    resp = client.post(f"/api/segments/{ids[0]}/split", json={"offset": 15})
+    assert resp.status_code == 200
+    left, right = resp.json()["segments"]
+    assert (left["text_content"], right["text_content"]) == ("\U0001F389\U0001F680 Party time. ", "Then quiet.")

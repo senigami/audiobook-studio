@@ -234,6 +234,32 @@ describe('Revise', () => {
     expect(mockUpdateSegment).not.toHaveBeenCalled();
   });
 
+  // The server slices Python strings (code points); an emoji is two UTF-16
+  // units in the browser but one code point there.
+  const EMOJI_A = `\u{1F389}\u{1F680} ${SENTENCE_A}`;
+  const LONG_EMOJI = `${EMOJI_A} ${SENTENCE_B}`;
+  const EMOJI_SPLIT_CODE_POINTS = SENTENCE_A.length + 4;
+
+  it('splits an edited line with emoji at the code-point offset the server counts', async () => {
+    mockSplitSegment = vi.fn().mockResolvedValue({ segments: [{ id: 's1' }, { id: 's1b' }] });
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit line text' }), { target: { value: LONG_EMOJI } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(mockSplitSegment).toHaveBeenCalledWith('s1', EMOJI_SPLIT_CODE_POINTS));
+  });
+
+  it('the inspector splits a saved line with emoji at the code-point offset', async () => {
+    mockFetchScriptView = vi.fn().mockResolvedValue(script([span('s1', FIRST), span('s2', LONG_EMOJI)]));
+    mockSplitSegment = vi.fn().mockResolvedValue({ segments: [{ id: 's2' }, { id: 's2b' }] });
+    renderRevise();
+    await screen.findByText(FIRST);
+    act(() => line('s2').focus());
+    fireEvent.click(within(screen.getByTestId('revise-split')).getByRole('button', { name: 'Split in two' }));
+    await waitFor(() => expect(mockSplitSegment).toHaveBeenCalledWith('s2', EMOJI_SPLIT_CODE_POINTS));
+  });
+
   it('the lines are one tab stop; arrow keys move and Enter opens the editor', async () => {
     renderRevise();
     await screen.findByText(FIRST);
