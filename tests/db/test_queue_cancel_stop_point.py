@@ -140,3 +140,38 @@ def test_cancelled_plain_render_still_counts_lines_kept_from_before(db):
     update_queue_item("job-p", "running")
     update_queue_item("job-p", "cancelled")
     assert _row("job-p")["cancelled_segments_done"] == 30
+
+
+def test_queue_read_does_not_hold_the_db_lock_while_reading_jobs(db):
+    """R1: get_queue read the job state inside _db_lock while update_job holds
+    the state lock and then takes _db_lock, so the two could deadlock. The
+    fake get_jobs asks another thread whether _db_lock is free (no waiting)."""
+    import threading
+    from unittest.mock import patch
+    from app.db import queue as queue_module
+    from app.db.queue import update_queue_item, upsert_queue_row
+
+    pid, cid = _chapter_with_segments(["done", "unprocessed"])
+    upsert_queue_row("job-l", pid, cid, status="running")
+    update_queue_item("job-l", "cancelled")
+    lock_free_when_jobs_read: list[bool] = []
+
+    def get_jobs_probe():
+        result: list[bool] = []
+        probe = threading.Thread(target=lambda: result.append(_try_lock(queue_module._db_lock)))
+        probe.start()
+        probe.join()
+        lock_free_when_jobs_read.append(result[0])
+        return {}
+
+    with patch("app.db.state.get_jobs", get_jobs_probe):
+        queue_module.get_queue()
+
+    assert lock_free_when_jobs_read and all(lock_free_when_jobs_read)
+
+
+def _try_lock(lock) -> bool:
+    if lock.acquire(blocking=False):
+        lock.release()
+        return True
+    return False

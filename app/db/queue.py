@@ -136,6 +136,9 @@ def add_to_queue(project_id: str, chapter_id: str, split_part: int = 0, queue_id
 
 def get_queue() -> List[Dict[str, Any]]:
     from .core import get_studio_db_path
+    # Read the job state before taking _db_lock: update_job holds the state
+    # lock while it takes _db_lock, so the reverse order deadlocks.
+    forced_ids = _forced_rerender_job_ids()
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()
@@ -184,11 +187,11 @@ def get_queue() -> List[Dict[str, Any]]:
                 # legacy kind value out of engine (compatibility adapter).
                 item["kind"] = resolve_job_kind(engine=item.get("engine"))
                 queue_rows.append(item)
-            _attach_cancel_stop_points(cursor, queue_rows)
+            _attach_cancel_stop_points(cursor, queue_rows, forced_ids)
             return queue_rows
 
 
-def _attach_cancel_stop_points(cursor, queue_rows: List[Dict[str, Any]]) -> None:
+def _attach_cancel_stop_points(cursor, queue_rows: List[Dict[str, Any]], forced_ids: set) -> None:
     """Say where a cancelled render stopped: how many of its segments are rendered.
 
     Counts come from the segment rows' ``audio_status`` (set only by the guarded
@@ -205,7 +208,6 @@ def _attach_cancel_stop_points(cursor, queue_rows: List[Dict[str, Any]]) -> None
         if best is None or (item.get("created_at") or 0) > (best.get("created_at") or 0):
             newest_by_chapter[chapter_id] = item
 
-    forced_ids = None
     for item in queue_rows:
         chapter_id = item.get("chapter_id")
         if item.get("status") != "cancelled" or not chapter_id:
@@ -223,8 +225,6 @@ def _attach_cancel_stop_points(cursor, queue_rows: List[Dict[str, Any]]) -> None
         total = len(rows)
         if total == 0:
             continue
-        if forced_ids is None:
-            forced_ids = _forced_rerender_job_ids()
         if item["id"] in forced_ids:
             # A forced re-render renders every line again, so a line still done
             # from before it started was not rendered by this job. Counting it

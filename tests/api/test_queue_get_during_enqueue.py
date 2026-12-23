@@ -67,3 +67,20 @@ def test_forced_rerender_is_recorded_on_the_job():
         )
 
     assert get_jobs()[response.json()["queue_id"]].force_rerender is True
+
+
+def test_failed_enqueue_leaves_no_placeholder_job():
+    """The placeholder job goes when the queue insert itself fails, or the
+    chapter would read as generating forever."""
+    from app.db.state import get_jobs
+
+    pid = create_project("Insert fails")
+    cid = create_chapter(pid, "C", text_content="A line.")
+    before = set(get_jobs())
+    with patch(f"{ROUTE}._resolved_segment_profiles", return_value=["Narrator"]), \
+         patch(f"{ROUTE}._validate_generation_engines", return_value=None), \
+         patch(f"{ROUTE}.db_add_to_queue", side_effect=RuntimeError("disk full")):
+        response = client.post("/api/processing_queue", data={"project_id": pid, "chapter_id": cid})
+
+    assert response.status_code == 400
+    assert set(get_jobs()) == before
