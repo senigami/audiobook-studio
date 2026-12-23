@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { EnginesPage } from '@/pages/Engines/EnginesPage';
@@ -20,6 +20,30 @@ vi.mock('@/api', () => ({
 }));
 
 describe('EnginesPage', () => {
+  it('shows the server reason when a refresh is refused during a render', async () => {
+    vi.mocked(api.fetchEngines).mockResolvedValue([] as any);
+    const busy = "Plugins can't be refreshed while a render is in progress. Try again when the queue is idle.";
+    vi.mocked(api.refreshPlugins).mockRejectedValue(Object.assign(new Error(busy), { status: 409 }));
+    const notify = vi.fn();
+
+    render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={notify} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh Plugins' }));
+
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(busy));
+    expect(notify).not.toHaveBeenCalledWith('Plugin refresh failed.');
+  });
+
+  it('keeps the generic message when a refresh fails without a reason', async () => {
+    vi.mocked(api.fetchEngines).mockResolvedValue([] as any);
+    vi.mocked(api.refreshPlugins).mockRejectedValue(Object.assign(new Error('Request failed'), { status: 500 }));
+    const notify = vi.fn();
+
+    render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={notify} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh Plugins' }));
+
+    await waitFor(() => expect(notify).toHaveBeenCalledWith('Plugin refresh failed.'));
+  });
+
   it('warns on an engine card whose inherited cap is above the comfortable limit', async () => {
     vi.mocked(api.fetchEngineConcurrency).mockResolvedValue(
       concurrencyFixture({
