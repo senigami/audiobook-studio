@@ -1,9 +1,9 @@
 # API Conventions
 
 ```
-spec_version: 1.5.0
+spec_version: 1.6.0
 status: active
-updated: 2026-12-22
+updated: 2026-12-23
 sources:
   - app/api/web.py
   - app/api/tts_api.py
@@ -20,6 +20,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.6.0   | 2026-12-23 | **Manuscript import types (#503).** `POST /api/projects/{id}/chapters` with a `file` reads `.docx`, `.txt` and `.md` (text-processing.md Stage 0) and answers `400 {status: "error", message}` with nothing stored for any other type or an unreadable file (it used to decode every upload as UTF-8 text). New `POST /api/chapters/import-preview` (multipart `file`) reads the file the same way and returns `{status: "ok", word_count}`; it stores nothing and refuses the same files with the same 400. The Add chapters sheet uses it for `.docx` and `.md` rows. |
 | 1.5.0   | 2026-12-22 | **Chapter text saves carry a base revision (#468).** Chapter payloads (`GET /api/chapters/{id}` and the `PUT` response) carry `text_revision`, the first 16 hex characters of the SHA-256 of the LF-normalized `text_content`. `PUT /api/chapters/{id}` accepts an optional `base_revision` form field; with a `text_content` write, the stored text's revision is compared inside the same `_db_lock` hold as the write, and a mismatch returns `409 {status: "conflict", message, current_revision}` with nothing written. The `PUT` response's `text_revision` is the revision of the text that save wrote (computed inside the lock), even if a later writer's text is already visible in the returned `text_content`, so the editor's next save is refused rather than based on text it never saw. No `base_revision` keeps the old unconditional write (restore, scripts); the editor never sends a text save without one. |
 | 1.4.0   | 2026-12-21 | **External API switch (#270):** no open mode (enabled with no key is 403); `GET /api/settings/tts-api`, `GET /api/settings/tts-api-key`, `POST /api/settings/tts-api-key/regenerate`; see security.md 1.7.0. |
 | 1.3.1   | 2026-12-09 | **Retired legacy cover route, unified audiobook delete sidecar/guard rules, and saved-backup basename preflight:** `GET /out/covers/{filename}` is retired (returns 404; migrated covers are served at `/projects/{project_id}/cover/{filename}`). `DELETE /api/audiobook/{filename}` applies the same filename guard across scoped (`project_id` set) and unscoped modes (403 `{"status":"error","message":"Invalid filename"}`) and removes only the exact `.m4b`, `<filename>.description`, and `<stem>.{jpg,png,jpeg,webp}` cover sidecars in that project's `m4b` directory. All four saved-backup endpoints (`download`, `PATCH`, `DELETE`, `restore`) reject non-basename or invalid-extension names with 400 before lookup. |

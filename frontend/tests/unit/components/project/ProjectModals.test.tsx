@@ -64,15 +64,25 @@ describe('ProjectModals', () => {
         />
       );
 
-      const file = new File(['bad'], 'bad.docx', {
-        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      });
+      const file = new File(['bad'], 'bad.pdf', { type: 'application/pdf' });
       const input = container.querySelector('input[type="file"]') as HTMLInputElement;
 
       fireEvent.change(input, { target: { files: [file] } });
 
-      expect(toastSpy).toHaveBeenCalledWith(expect.stringContaining('Unsupported chapter file'));
-      expect(screen.queryByText('bad.docx')).not.toBeInTheDocument();
+      expect(toastSpy).toHaveBeenCalledWith("Studio can't import bad.pdf. Use .docx, .txt or .md.");
+      expect(screen.queryByText('bad.pdf')).not.toBeInTheDocument();
+    });
+
+    it('accepts a .docx manuscript in the single-file picker', async () => {
+      vi.restoreAllMocks();
+      const toastSpy = vi.spyOn(toast, 'emitToast').mockImplementation(() => undefined);
+      const { container } = render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} submitting={false} />);
+      const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+      expect(input.accept).toBe('.docx,.txt,.md');
+      const docx = new File(['PK'], 'ch08.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+      fireEvent.change(input, { target: { files: [docx] } });
+      expect(await screen.findByText('ch08.docx')).toBeInTheDocument();
+      expect(toastSpy).not.toHaveBeenCalled();
     });
   });
 

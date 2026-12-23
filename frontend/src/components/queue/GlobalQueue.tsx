@@ -2,6 +2,7 @@ import React from 'react';
 import { Reorder, motion, AnimatePresence } from 'framer-motion';
 import { Trash2, CheckCircle, Layers, Play, Pause, XCircle, Ban, ChevronDown, ChevronRight } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { StatusCapsule } from '@/components/ui/StatusCapsule';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { useGlobalQueue } from '@/hooks/useGlobalQueue';
 import { QueueItem } from '@/components/queue/QueueItem';
@@ -492,6 +493,13 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                                                 const audioLen = displayJob.produced_audio_length || displayJob.audio_length_seconds;
                                                 const charCount = displayJob.produced_chars || displayJob.char_count;
                                                 const segCount = displayJob.produced_segment_count;
+                                                // Where a cancelled render stopped, from the server's segment metadata
+                                                // (never the last progress message, which read like an error).
+                                                const stopDone = job.cancelled_segments_done;
+                                                const stopTotal = job.cancelled_segments_total;
+                                                const stopLine = typeof stopDone === 'number' && typeof stopTotal === 'number' && stopTotal > 0
+                                                    ? `Stopped at ${stopDone.toLocaleString()} of ${stopTotal.toLocaleString()} ${stopTotal === 1 ? 'segment' : 'segments'}`
+                                                    : null;
                                                 return (
                                                 <div key={job.id} onMouseEnter={() => setHoveredJobId(job.id)} onMouseLeave={() => setHoveredJobId(null)} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: 'var(--space-3) 1.25rem', display: 'flex', alignItems: 'flex-start', gap: '1.25rem', opacity: 0.8, transition: 'all 0.2s ease' }}>
                                                     <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: statusTint, display: 'flex', alignItems: 'center', justifyContent: 'center', color: statusColor, flexShrink: 0 }}>
@@ -513,7 +521,9 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                                                                     </span>
                                                                 </span>
                                                             )}
-                                                            <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: statusColor }}>{displayJob.status}</span>
+                                                            <StatusCapsule tone={isDone ? 'success' : isCancelled ? 'neutral' : 'error'} testId="queue-history-status">
+                                                                {isDone ? 'Done' : isCancelled ? 'Cancelled' : 'Failed'}
+                                                            </StatusCapsule>
                                                             {isDone && Boolean(audioLen) && (
                                                                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-1)' }}>
                                                                     <span style={{ width: '3px', height: '3px', borderRadius: '50%', background: 'var(--text-muted)' }} />
@@ -532,9 +542,14 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                                                                 </span>
                                                             )}
                                                         </div>
-                                                        {!isDone && (displayJob.error || displayJob.log) && (
-                                                            <div style={{ marginTop: '0.35rem', fontSize: 'var(--type-caption)', lineHeight: 1.45, color: displayJob.status === 'cancelled' ? 'var(--text-muted)' : 'var(--error)', whiteSpace: 'normal' }}>
-                                                                {displayJob.status === 'cancelled' ? 'Stopped: ' : 'Reason: '}{displayJob.error || displayJob.log}
+                                                        {isCancelled && stopLine && (
+                                                            <div data-testid="queue-history-stopped" style={{ marginTop: '0.35rem', fontSize: 'var(--type-caption)', lineHeight: 1.45, color: 'var(--text-muted)', whiteSpace: 'normal' }}>
+                                                                {stopLine}
+                                                            </div>
+                                                        )}
+                                                        {!isDone && !isCancelled && (displayJob.error || displayJob.log) && (
+                                                            <div style={{ marginTop: '0.35rem', fontSize: 'var(--type-caption)', lineHeight: 1.45, color: 'var(--error)', whiteSpace: 'normal' }}>
+                                                                Reason: {displayJob.error || displayJob.log}
                                                             </div>
                                                         )}
                                                     </div>

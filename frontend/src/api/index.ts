@@ -217,6 +217,14 @@ export const api = {
     const res = await fetch(`/api/projects/${projectId}/chapters`, { method: 'POST', body: formData });
     return parseApiResponse(res);
   },
+  /** Reads a manuscript file the way chapter import would and returns its word count; stores nothing. */
+  previewManuscriptImport: async (file: File): Promise<number> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await fetch('/api/chapters/import-preview', { method: 'POST', body: formData });
+    const body = await parseApiResponse(res);
+    return Number(body.word_count) || 0;
+  },
   // base_revision is the text_revision the edit started from: the server refuses
   // the text write (409) when the stored text has moved on. keepalive lets the
   // request outlive a closing tab.
@@ -599,6 +607,15 @@ export const api = {
     const res = await fetch('/api/settings/tts-api-key', { cache: 'no-store' });
     const body = await parseApiResponse(res);
     return String(body.key || '');
+  },
+  /**
+   * Asks the external API what it answers right now, the way an outside app would
+   * but with no key: 403 means off, 401 means on (a key is needed). Never sends
+   * the key or any cookie. Resolves to the HTTP status.
+   */
+  probeTtsApi: async (): Promise<number> => {
+    const res = await fetch('/api/v1/tts/engines', { cache: 'no-store', credentials: 'omit' });
+    return res.status;
   },
   regenerateTtsApiKey: async (): Promise<string> => {
     const res = await fetch('/api/settings/tts-api-key/regenerate', { method: 'POST' });

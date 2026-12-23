@@ -2,7 +2,8 @@ import React, { useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Trash2, Upload } from 'lucide-react';
 import { emitToast } from '@/utils/toast';
-import { getChapterImportError, isSupportedChapterImportFile } from '@/pages/Book/lib/chapterImport';
+import { api } from '@/api';
+import { CHAPTER_IMPORT_ACCEPT, CHAPTER_IMPORT_TYPES_LABEL, getChapterImportError, isPlainTextChapterImportFile, isSupportedChapterImportFile } from '@/pages/Book/lib/chapterImport';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useDragDropHighlight } from '@/hooks/useDragDropHighlight';
 
@@ -22,6 +23,12 @@ let stagedId = 0;
 
 function countWords(text: string): number {
   return text.trim() ? text.trim().split(/\s+/).length : 0;
+}
+
+/** Word count for a staged file: .txt is counted here, .docx and .md are read by the server the way import reads them. */
+async function countFileWords(file: File): Promise<number> {
+  if (!isPlainTextChapterImportFile(file)) return api.previewManuscriptImport(file);
+  return countWords(await readFileText(file));
 }
 
 function readFileText(file: File): Promise<string> {
@@ -89,8 +96,8 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
     if (rows.length === 0) return;
     setStaged((prev) => [...prev, ...rows]);
     rows.filter((r) => r.supported).forEach((r) => {
-      readFileText(r.file).then(
-        (t) => setStaged((prev) => prev.map((x) => (x.id === r.id ? { ...x, words: countWords(t) } : x))),
+      countFileWords(r.file).then(
+        (words) => setStaged((prev) => prev.map((x) => (x.id === r.id ? { ...x, words } : x))),
         () => setStaged((prev) => prev.map((x) => (x.id === r.id ? { ...x, words: 0, unreadable: true } : x))),
       );
     });
@@ -136,7 +143,7 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--overlay-backdrop)', backdropFilter: 'blur(4px)' }}>
         <motion.div ref={dialogRef} role="dialog" aria-modal="true" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="glass-panel" style={{ width: '100%', maxWidth: '600px', padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem', border: '1px solid var(--border)' }}>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 600 }}>Add New Chapter</h3>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 600 }}>{onImportFiles ? 'Add chapters' : 'Add New Chapter'}</h3>
             <form onSubmit={(e) => { e.preventDefault(); if (importing) { if (!submitDisabled) void importStaged(readyFiles.map((r) => r.file)); return; } if (!trimmedTitle) return; onSubmit(trimmedTitle, text, file); }} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                 {!importing && (<div>
                     <label style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', marginBottom: '0.5rem', display: 'block' }}>Chapter Title *</label>
@@ -144,7 +151,7 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
                 </div>)}
                 {onImportFiles && (
                   <div>
-                    <input type="file" ref={fileInputRef} multiple aria-label="Choose manuscript files" onChange={e => { stageFiles(e.target.files); e.target.value = ''; }} accept=".txt" style={{ display: 'none' }} />
+                    <input type="file" ref={fileInputRef} multiple aria-label="Choose manuscript files" onChange={e => { stageFiles(e.target.files); e.target.value = ''; }} accept={CHAPTER_IMPORT_ACCEPT} style={{ display: 'none' }} />
                     <div
                       {...dragDropProps}
                       role="group"
@@ -154,7 +161,7 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
                     >
                       <Upload size={18} aria-hidden="true" />
                       <div><strong>{isDragging ? 'Release to add' : 'Drop files here'}</strong></div>
-                      <div>.txt, several at once</div>
+                      <div>{CHAPTER_IMPORT_TYPES_LABEL}, several at once</div>
                       <button type="button" className="btn-ghost" onClick={() => fileInputRef.current?.click()}>or browse</button>
                     </div>
                     {staged.length > 0 && (
@@ -164,7 +171,7 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
                             <div style={{ minWidth: 0 }}>
                               <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.file.name}</div>
                               <div style={{ fontSize: 'var(--type-micro)', color: 'var(--text-muted)' }}>
-                                {!r.supported ? 'Use .txt' : r.unreadable ? "Couldn't read this file" : r.words === null ? 'Reading...' : `${r.words.toLocaleString()} ${r.words === 1 ? 'word' : 'words'}`}
+                                {!r.supported ? `Use ${CHAPTER_IMPORT_TYPES_LABEL}` : r.unreadable ? "Couldn't read this file" : r.words === null ? 'Reading...' : `${r.words.toLocaleString()} ${r.words === 1 ? 'word' : 'words'}`}
                               </div>
                             </div>
                             <span style={{ ...capsuleBase, ...(!r.supported || r.unreadable ? capsuleStyles.unsupported : r.words === null ? capsuleStyles.reading : capsuleStyles.ready) }}>
@@ -179,8 +186,8 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
                 {!onImportFiles && <div>
                     <label style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', marginBottom: '0.5rem', display: 'block' }}>Upload Manuscript (Optional)</label>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                        <input type="file" ref={fileInputRef} onChange={e => handleFileChange(e.target.files?.[0] || null)} accept=".txt" style={{ display: 'none' }} />
-                        <button type="button" onClick={() => fileInputRef.current?.click()} className="btn-ghost" style={{ border: '1px dashed var(--border)', padding: '0.75rem 1.5rem' }}>{file ? file.name : 'Choose .txt File...'}</button>
+                        <input type="file" ref={fileInputRef} onChange={e => handleFileChange(e.target.files?.[0] || null)} accept={CHAPTER_IMPORT_ACCEPT} style={{ display: 'none' }} />
+                        <button type="button" onClick={() => fileInputRef.current?.click()} className="btn-ghost" style={{ border: '1px dashed var(--border)', padding: '0.75rem 1.5rem' }}>{file ? file.name : 'Choose a .docx, .txt or .md file...'}</button>
                         {file && <button type="button" onClick={() => setFile(null)} className="btn-danger" style={{ padding: '0.5rem' }}><Trash2 size={16} /></button>}
                     </div>
                 </div>}

@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Upload } from 'lucide-react';
 import { useDragDropHighlight } from '@/hooks/useDragDropHighlight';
+import { CHAPTER_IMPORT_ACCEPT, CHAPTER_IMPORT_TYPES_LABEL } from '@/pages/Book/lib/chapterImport';
 
 type ImportFilesHandler = (files: FileList | File[] | null | undefined) => void | Promise<void>;
 
@@ -40,7 +41,7 @@ export function ChapterImportBar({
           ref={importInputRef}
           type="file"
           multiple
-          accept=".txt"
+          accept={CHAPTER_IMPORT_ACCEPT}
           className="sr-only"
           aria-label="Import manuscript file"
           onChange={(event) => void handleImportFiles(event.target.files)}
@@ -118,7 +119,7 @@ export function ChapterImportBar({
     >
       <div>
         <strong>Import manuscript file</strong>
-        <span>.txt only</span>
+        <span>{CHAPTER_IMPORT_TYPES_LABEL}</span>
       </div>
       <div
         style={{
@@ -134,7 +135,7 @@ export function ChapterImportBar({
           ref={importInputRef}
           type="file"
           multiple
-          accept=".txt"
+          accept={CHAPTER_IMPORT_ACCEPT}
           className="sr-only"
           aria-label="Import manuscript file"
           onChange={(event) => void handleImportFiles(event.target.files)}
@@ -178,7 +179,7 @@ export function ChapterImportBar({
               {isDragging ? 'Drop to import' : 'Drop files here'}
             </strong>
             <span style={{ fontSize: compact ? '0.7rem' : '0.78rem', color: 'inherit', opacity: 0.85 }}>
-              {isDragging ? 'Release to add the manuscript files' : 'Drag and drop .txt files'}
+              {isDragging ? 'Release to add the manuscript files' : `Drag and drop ${CHAPTER_IMPORT_TYPES_LABEL} files`}
             </span>
           </span>
           <span
