@@ -12,12 +12,24 @@ holding ``self._lock``) is preserved verbatim.
 
 from __future__ import annotations
 
+from collections import OrderedDict
+
 _TERMINAL = frozenset({"done", "failed", "cancelled"})
 # "completed" is the status ChapterSynthesisTask sends straight to the service.
 # It ends a frame stream, but may not follow another terminal frame (a late
 # completed after a cancel must not publish).
 _ENDS_STREAM = _TERMINAL | {"completed"}
 _MAY_FOLLOW_TERMINAL = _TERMINAL | {"queued", "preparing"}
+# Statuses that start a job over and so lift its terminal latch (#336).
+_REENTRY = frozenset({"queued", "preparing"})
+# Bound on the terminal latch. The oldest entry is evicted first; an evicted
+# job is one whose terminal frame is thousands of jobs in the past.
+TERMINAL_LATCH_CAP = 4096
+
+
+def _final_status(status: object) -> object:
+    """The terminal a status counts as: "completed" is the task-level "done"."""
+    return "done" if status == "completed" else status
 
 
 def _revives_terminal(previous: dict[str, object] | None, payload: dict[str, object]) -> bool:
@@ -29,6 +41,78 @@ def _revives_terminal(previous: dict[str, object] | None, payload: dict[str, obj
 
 class EmitGateMixin:
     """Atomic emit-gate: decide whether to emit AND reserve throttle state."""
+
+    # --- Terminal latch (#336) ---------------------------------------------
+    # The first terminal status of a job is final. ``_terminal_latch`` maps a
+    # job id to that status (``OrderedDict`` for bounded FIFO eviction) and is
+    # fed by both frame producers: ``publish()`` through ``_claim_emit_slot``
+    # and the websocket path through ``observe_status``. Once latched, only a
+    # re-entry (queued/preparing) or a repeat of the SAME terminal status
+    # passes; a different terminal (failed or done after cancelled) and every
+    # running/progress frame are dropped. Deleting a job does not clear it, so
+    # a late publish cannot resurrect a deleted row. ``_lock`` guards it (D7
+    # leaf lock: nothing here calls into state_jobs).
+
+    def _terminal_latch_store(self) -> "OrderedDict[str, object]":
+        latch = getattr(self, "_terminal_latch", None)
+        if latch is None:
+            latch = OrderedDict()
+            self._terminal_latch = latch
+        return latch
+
+    def _latch_blocks_unlocked(self, job_id: str, status: object) -> bool:
+        if status in _REENTRY:
+            return False
+        latched = self._terminal_latch_store().get(job_id)
+        if latched is None:
+            return False
+        return _final_status(status) != latched
+
+    def _record_status_unlocked(self, job_id: str, status: object) -> None:
+        latch = self._terminal_latch_store()
+        if status in _REENTRY:
+            latch.pop(job_id, None)
+        elif status in _ENDS_STREAM and job_id not in latch:
+            latch[job_id] = _final_status(status)
+            while len(latch) > TERMINAL_LATCH_CAP:
+                latch.popitem(last=False)
+
+    def terminal_status(self, job_id: str) -> object | None:
+        """The latched terminal status of a job, or ``None`` when not latched."""
+        with self._lock:
+            return self._terminal_latch_store().get(str(job_id))
+
+    def blocks_after_terminal(self, job_id: str, status: object) -> bool:
+        """True when a frame with ``status`` must be dropped: the job already
+        reached a different terminal status and ``status`` is not a re-entry."""
+        with self._lock:
+            return self._latch_blocks_unlocked(str(job_id), status)
+
+    def observe_status(self, job_id: str, status: object) -> bool:
+        """Check-and-feed for producers outside ``publish()`` (the websocket
+        path). Returns True when the frame must be dropped; otherwise records a
+        terminal status (or lifts the latch on a re-entry) and returns False."""
+        job_id = str(job_id)
+        with self._lock:
+            if self._latch_blocks_unlocked(job_id, status):
+                return True
+            self._record_status_unlocked(job_id, status)
+            return False
+
+    def latch_terminal(self, job_id: str, status: object) -> None:
+        """Latch ``status`` for a job when it is terminal and none is latched."""
+        with self._lock:
+            if status in _ENDS_STREAM:
+                self._record_status_unlocked(str(job_id), status)
+
+    def clear_terminal_latch(self, job_id: str | None = None) -> None:
+        """Drop the latch for one job, or for every job (full state reset)."""
+        with self._lock:
+            latch = self._terminal_latch_store()
+            if job_id is None:
+                latch.clear()
+            else:
+                latch.pop(str(job_id), None)
 
     def _claim_emit_slot(
         self,
@@ -72,6 +156,13 @@ class EmitGateMixin:
         with self._lock:
             previous = self._last_payload_by_job.get(job_id)
             last_emit_tick = self._last_emit_tick_by_job.get(job_id)
+            status = payload.get("status")
+
+            # #336: the first terminal status is final (see _terminal_latch).
+            if self._latch_blocks_unlocked(job_id, status):
+                return False, previous
+            if status in _REENTRY:
+                self._record_status_unlocked(job_id, status)
 
             if _revives_terminal(previous, payload):
                 return False, previous
@@ -80,6 +171,7 @@ class EmitGateMixin:
                 # Reserve both tick and payload atomically.
                 self._last_emit_tick_by_job[job_id] = float(self.monotonic_clock())
                 self._last_payload_by_job[job_id] = payload
+                self._record_status_unlocked(job_id, status)
                 return True, previous
 
             should = self._should_emit_unlocked(
@@ -93,6 +185,7 @@ class EmitGateMixin:
                 # D7: monotonic_clock is injected (no lock nesting); no state_jobs call.
                 self._last_emit_tick_by_job[job_id] = float(self.monotonic_clock())
                 self._last_payload_by_job[job_id] = payload
+                self._record_status_unlocked(job_id, status)
             return should, previous
 
     def _should_emit_unlocked(

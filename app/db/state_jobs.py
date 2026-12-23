@@ -529,9 +529,9 @@ def delete_jobs(job_ids: list[str]) -> None:
             if jid in jobs:
                 del jobs[jid]
         _commit_state_no_lock(state)
-    from ..api.ws import clear_terminal_latch
-    for jid in job_ids:
-        clear_terminal_latch(jid)
+    # #336: the terminal latch is NOT cleared here. It outlives the row so a
+    # late terminal publish cannot recreate a deleted job; a re-entry
+    # (queued/preparing) is what lifts it.
 
 
 def clear_all_jobs() -> None:

@@ -7,6 +7,7 @@ gating for the live websocket path.
 from __future__ import annotations
 
 import threading
+from collections import OrderedDict
 import time
 import sys
 from collections.abc import Callable, Mapping
@@ -142,6 +143,8 @@ class ProgressService(EmitGateMixin):
         # calling into app.db.state_jobs or any function that acquires _STATE_LOCK;
         # see D7 deadlock constraint in the task spec).
         self._lock = threading.RLock()
+        # #336 terminal latch: job_id -> first terminal status (EmitGateMixin).
+        self._terminal_latch: OrderedDict[str, object] = OrderedDict()
 
     def reconcile(
         self,
