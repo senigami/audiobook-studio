@@ -5,7 +5,6 @@ import atexit
 import signal
 import faulthandler
 import shutil
-import sys
 from pathlib import Path
 
 import psutil
@@ -69,60 +68,42 @@ _DEFAULT_TEST_TIMEOUT_SECONDS = _TEST_TIMEOUT_SECONDS
 _PYTEST_LOCK_FILE = None
 
 
-# A test that writes to a fixed path under /tmp collides with the same test
-# running from another checkout. Only enforceable where the system temp dir is
-# not /tmp itself (macOS); on Linux tmp_path also lives under /tmp.
-_FIXED_TMP_ROOTS = ("/tmp/", "/private/tmp/")
-_SYSTEM_TEMP = os.path.realpath(tempfile.gettempdir()) + os.sep
-_FIXED_TMP_GUARD_ACTIVE = not _SYSTEM_TEMP.startswith(_FIXED_TMP_ROOTS)
-_WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
-_fixed_tmp_writes: list[str] = []
-_PATH_EVENTS = frozenset({"sqlite3.connect", "os.mkdir", "os.remove", "os.rename", "os.replace", "os.rmdir"})
+from tests import fixed_tmp_guard  # noqa: E402
 
-
-def _fixed_tmp_targets(event: str, args: tuple) -> tuple:
-    if event == "open":
-        path, mode, flags = args[:3]
-        if mode is not None:
-            writes = any(c in mode for c in "wax+")
-        else:
-            writes = bool(flags & _WRITE_FLAGS)
-        return (path,) if writes else ()
-    if event in ("os.rename", "os.replace"):
-        return args[:2]
-    return args[:1]
-
-
-def _audit_fixed_tmp_writes(event: str, args: tuple) -> None:
-    if event != "open" and event not in _PATH_EVENTS:
-        return
-    try:
-        for path in _fixed_tmp_targets(event, args):
-            if isinstance(path, (bytes, os.PathLike)):
-                path = os.fsdecode(path)
-            if isinstance(path, str) and path.startswith(_FIXED_TMP_ROOTS):
-                _fixed_tmp_writes.append(f"{event} {path}")
-    except Exception:  # an audit hook that raises would break the open it observes
-        pass
-
-
-if _FIXED_TMP_GUARD_ACTIVE:
-    sys.addaudithook(_audit_fixed_tmp_writes)
+fixed_tmp_guard.install()
 
 
 @pytest.fixture(autouse=True)
 def no_fixed_tmp_writes():
     """Fail a test that wrote to a fixed /tmp path; use tmp_path instead."""
-    _fixed_tmp_writes.clear()
+    writes = fixed_tmp_guard.fixed_tmp_writes
+    if writes:
+        found = sorted(set(writes))
+        writes.clear()
+        pytest.fail(
+            "Something wrote to a fixed path under /tmp outside a test (collection, import "
+            f"or a wider-scoped fixture); use tmp_path: {found}",
+            pytrace=False,
+        )
     yield
-    if _fixed_tmp_writes:
-        found = sorted(set(_fixed_tmp_writes))
-        _fixed_tmp_writes.clear()
+    if writes:
+        found = sorted(set(writes))
+        writes.clear()
         pytest.fail(
             "Test wrote to a fixed path under /tmp, which collides across checkouts; "
             f"use tmp_path: {found}",
             pytrace=False,
         )
+
+
+def pytest_ignore_collect(collection_path, config):
+    """Skip the tests of engines installed locally from the Engines page."""
+    from tests.engines.bundled_engines import ENGINES_ROOT, bundled_engine_names
+
+    if collection_path.parent == ENGINES_ROOT and collection_path.name.startswith("tts_"):
+        if collection_path.name not in bundled_engine_names():
+            return True
+    return None
 
 
 @pytest.fixture

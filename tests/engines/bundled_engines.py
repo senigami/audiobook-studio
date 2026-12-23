@@ -11,7 +11,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ENGINES_ROOT = REPO_ROOT / "tts_engines"
 
-_ALLOW_LINE = re.compile(r"^!/tts_engines/(tts_[a-z0-9]+)/$")
+_ALLOW_LINE = re.compile(r"^!/?tts_engines/(tts_[a-z][a-z0-9]{1,14})/?$")
 
 
 def bundled_engine_names() -> list[str]:

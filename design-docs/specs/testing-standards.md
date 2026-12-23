@@ -17,7 +17,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
-| 1.0.7   | 2026-12-23 | Any test file, not only a database, goes under `tmp_path`; the root conftest fails a test that writes to a fixed `/tmp` path (active where the system temp dir is not `/tmp`, so macOS). Tests that scan `tts_engines/` cover the bundled engines only (`tests/engines/bundled_engines.py`), never a local install |
+| 1.0.7   | 2026-12-23 | Any test file, not only a database, goes under `tmp_path`; the root conftest fails a test that writes to a fixed `/tmp` path (active where the system temp dir is not `/tmp`; CI sets `TMPDIR`). Tests that scan `tts_engines/` cover the bundled engines only (`tests/engines/bundled_engines.py`), and a local install's tests are not collected |
 | 1.0.6   | 2026-12-23 | CI runs both on-demand sets as their own steps (backend and frontend jobs), so the import-boundary scans still gate merges |
 | 1.0.5   | 2026-12-22 | On-demand sweeps: frontend source/CSS scans live in `frontend/tests/ondemand/`, excluded from the default vitest run; run with `npm run test:ondemand` |
 | 1.0.4   | 2026-12-22 | On-demand sweeps: pytest marker `ondemand` is deselected by default (`addopts -m "not ondemand"`); run with `pytest -m ondemand` |
@@ -203,9 +203,9 @@ def test_job_timeout_recovery():
 
 The local lint rule `local/no-sync-query-after-fire-event` (`frontend/eslint-rules/`) warns when a `fireEvent` statement is followed directly by a synchronous `getBy*`/`getAllBy*` query. It is a warning, not an error, until the existing sites are converted.
 
-**Backend test files and databases:** a fixture builds every file path (databases included) from `tmp_path`, never a fixed path under `/tmp`, so parallel or repeated runs cannot share a file. The root `conftest.py` enforces this with an audit hook: a test that opens for writing, connects SQLite to, creates, removes or renames a path under `/tmp` fails with the paths it touched. The hook only runs where the system temp dir is not `/tmp` (macOS, where parallel checkouts collided); on Linux `tmp_path` itself lives under `/tmp`. A string like `"/tmp/out.wav"` handed to a mock is fine as long as nothing writes it.
+**Backend test files and databases:** a fixture builds every file path (databases included) from `tmp_path`, never a fixed path under `/tmp`, so parallel or repeated runs cannot share a file. The root `conftest.py` enforces this with an audit hook (`tests/fixed_tmp_guard.py`): a test fails, listing the paths, when it opens for writing, connects SQLite to, makes a directory in, removes, truncates, renames into, or links into a path under `/tmp` outside the system temp dir. A write during collection or in a wider-scoped fixture fails the next test. The hook only runs where the system temp dir is not `/tmp` itself (macOS, and CI, which sets `TMPDIR` to the runner temp dir). Child processes are not watched. A string like `"/tmp/out.wav"` handed to a mock is fine as long as nothing writes it.
 
-**Engine scans:** a test that checks every engine in `tts_engines/` takes the list from `tests/engines/bundled_engines.py` (the `.gitignore` allow-list), not a glob of the folder. Engines installed from the Engines page land in the same folder and are gitignored, so a glob judges whatever the developer has installed.
+**Engine scans:** a test that checks every engine in `tts_engines/` takes the list from `tests/engines/bundled_engines.py` (the `.gitignore` allow-list), not a glob of the folder. Engines installed from the Engines page land in the same folder and are gitignored, so a glob judges whatever the developer has installed. For the same reason the root `conftest.py` does not collect a local install's own `tests/`.
 
 
 ---

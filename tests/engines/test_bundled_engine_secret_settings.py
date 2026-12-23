@@ -7,13 +7,16 @@ from pathlib import Path
 
 import pytest
 
-ENGINES_DIR = Path(__file__).resolve().parents[2] / "tts_engines"
+from tests.engines.bundled_engines import bundled_engine_dirs
+
 CREDENTIAL_NAME = re.compile(r"(api_key|token|secret|password)$")
 
 
 def _schemas():
-    for path in sorted(ENGINES_DIR.glob("*/settings_schema.json")):
-        yield pytest.param(path, id=path.parent.name)
+    for engine_dir in bundled_engine_dirs():
+        path = engine_dir / "settings_schema.json"
+        if path.is_file():
+            yield pytest.param(path, id=engine_dir.name)
 
 
 @pytest.mark.parametrize("schema_path", list(_schemas()))
