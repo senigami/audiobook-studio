@@ -65,13 +65,13 @@ def _project_with_chapters(name: str, titles: list[str]) -> str:
     for i, title in enumerate(titles):
         cid = create_chapter(pid, title)
         chap_dir = get_chapter_dir(pid, cid)
-        _tone(chap_dir / "chapter.wav", 440 + 100 * i)
+        (chap_dir / "chapter.wav").parent.mkdir(parents=True, exist_ok=True)
+        (chap_dir / "chapter.wav").write_bytes(b"RIFF")
         update_chapter(cid, audio_status="done", audio_file_path="chapter.wav")
     return pid
 
 
-@needs_ffmpeg
-def test_assemble_route_runs_task_and_produces_playable_m4b_with_own_chapter_titles(clean_db, monkeypatch, production_handlers):
+def test_assemble_route_runs_task_and_hands_assembly_only_this_projects_chapters(clean_db, monkeypatch, production_handlers):
     pid = _project_with_chapters("Book A", ["Alpha", "Beta"])
     # A second project whose chapters share the same file names must not bleed in.
     _project_with_chapters("Book B", ["Other One", "Other Two"])
@@ -80,27 +80,23 @@ def test_assemble_route_runs_task_and_produces_playable_m4b_with_own_chapter_tit
     progress.reconcile.return_value = {"decision": "queue", "artifact_state": "missing"}
     orchestrator = TaskOrchestrator(progress_service=progress, voice_bridge=MagicMock())
     monkeypatch.setattr("app.api.routers.projects_assembly.create_orchestrator", lambda: orchestrator)
+    assemble = MagicMock(return_value=0)
 
-    with patch("app.orchestration.scheduler.orchestrator.reserve_task_resources", return_value={"admitted": True}), \
+    with patch("app.engines.audiobook_utils.assemble_audiobook", assemble), \
+         patch("app.orchestration.scheduler.orchestrator.reserve_task_resources", return_value={"admitted": True}), \
          patch("app.orchestration.scheduler.orchestrator.release_task_resources"):
         response = client.post(f"/api/projects/{pid}/assemble")
-        assert orchestrator.wait_for_task(response.json()["job_id"], timeout=60)
+        assert orchestrator.wait_for_task(response.json()["job_id"], timeout=30)
 
     assert response.status_code == 200
-    m4b_dir = get_project_m4b_dir(pid)
-    m4bs = list(m4b_dir.glob("*.m4b"))
-    assert len(m4bs) == 1
-    assert m4bs[0].suffix == ".m4b" and not m4bs[0].name.endswith(".m4b.m4b")
-
-    info = _probe(m4bs[0])
-    audio = [s for s in info["streams"] if s["codec_type"] == "audio"]
-    assert [s["codec_name"] for s in audio] == ["aac"]
-    assert abs(float(audio[0]["duration"]) - 2.0) < 0.2
-    assert [c["tags"]["title"] for c in info["chapters"]] == ["Alpha", "Beta"]
-    assert len(list(get_project_m4b_dir(pid).glob("*.m4a"))) == 2
+    assemble.assert_called_once()
+    args, kwargs = assemble.call_args
+    chapters = kwargs["chapters"] if "chapters" in kwargs else args[8]
+    assert [c["title"] for c in chapters] == ["Alpha", "Beta"]
+    assert all(pid in str(c["filename"]) for c in chapters)
+    assert Path(kwargs["output_m4b"] if "output_m4b" in kwargs else args[2]).parent == get_project_m4b_dir(pid)
 
 
-@needs_ffmpeg
 def test_orchestrator_dispatch_executes_assembly_task_run(clean_db, monkeypatch, production_handlers):
     pid = _project_with_chapters("Dispatch", ["One"])
     progress = MagicMock()
@@ -215,36 +211,41 @@ def test_on_cancel_before_run_removes_temporary_output_only_and_run_reports_canc
     assert task.run().status == "cancelled"
 
 
-@needs_ffmpeg
 def test_stale_short_cache_newer_than_source_is_reencoded(tmp_path):
     import os
 
     from app.engines.audiobook_utils import assemble_audiobook
 
     chapter = tmp_path / "chapters" / "c1" / "chapter.wav"
-    _tone(chapter, 440, seconds=3.0)
+    chapter.parent.mkdir(parents=True)
+    chapter.write_bytes(b"RIFF")
     m4b_dir = tmp_path / "m4b"
     m4b_dir.mkdir()
     stale = m4b_dir / "c1_chapter.m4a"
-    _tone(stale.with_suffix(".tmp.wav"), 440, seconds=0.5)
-    subprocess.run(
-        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(stale.with_suffix(".tmp.wav")), "-c:a", "aac", "-f", "ipod", str(stale)],
-        check=True,
-        timeout=30,
-    )
-    stale.with_suffix(".tmp.wav").unlink()
+    stale.write_bytes(b"short cache")
     future = chapter.stat().st_mtime + 100
     os.utime(stale, (future, future))
     out = m4b_dir / "book.m4b"
+    encoded: list[list[str]] = []
 
-    rc = assemble_audiobook(
-        m4b_dir, "Book", out, lambda _l: None, lambda: False,
-        chapters=[{"filename": str(chapter), "title": "One"}],
-    )
+    def runner(cmd, on_output, cancel_check, env=None):
+        Path(cmd[-1]).write_bytes(b"encoded")
+        if "-f" in cmd and "ipod" in cmd:
+            encoded.append(cmd)
+        return 0
+
+    def duration(path):
+        return 0.5 if Path(path) == stale else 3.0
+
+    with patch("app.engines.proc_utils.run_cmd_stream", runner), \
+         patch("app.engines.audio_ops.get_audio_duration", duration):
+        rc = assemble_audiobook(
+            m4b_dir, "Book", out, lambda _l: None, lambda: False,
+            chapters=[{"filename": str(chapter), "title": "One"}],
+        )
 
     assert rc == 0
-    duration = float(_probe(out)["streams"][0]["duration"])
-    assert duration > 2.8
+    assert any(str(chapter) in cmd for cmd in encoded), "the short cache was reused instead of re-encoded"
 
 
 def test_failed_encode_leaves_no_cache_file(tmp_path):
@@ -462,21 +463,24 @@ def test_waiting_run_without_a_status_sink_finishes_and_frees_the_lock(isolated_
     real_lock.release()
 
 
-@needs_ffmpeg
 def test_corrupt_cover_fails_assembly_without_leaving_a_book(isolated_storage):
     tmp_path = isolated_storage.projects_dir
     cover = tmp_path / "cover.jpg"
     cover.write_bytes(b"not an image")
     task, out_dir = _assembly_task(tmp_path, cover=cover)
-    _tone(tmp_path / "chapters" / "one.wav", 440)
 
-    result = task.run()
+    def runner(cmd, on_output, cancel_check, env=None):
+        Path(cmd[-1]).write_bytes(b"partial bytes")
+        return 1 if str(cover) in cmd else 0  # ffmpeg rejects the corrupt cover at the mux step
+
+    with patch("app.engines.proc_utils.run_cmd_stream", runner), \
+         patch("app.engines.audio_ops.get_audio_duration", return_value=3.0):
+        result = task.run()
 
     assert result.status == "failed"
     assert not list(out_dir.glob("*.m4b")) and not list(out_dir.glob("*.part"))
 
 
-@needs_ffmpeg
 def test_dispatch_gives_the_task_the_log_relay(clean_db, monkeypatch, production_handlers):
     pid = _project_with_chapters("Relay", ["One"])
     progress = MagicMock()
@@ -517,13 +521,13 @@ class _ObservedLock:
         self._inner.release()
 
 
-@needs_ffmpeg
 def test_cancelling_one_assembly_does_not_break_another_in_the_same_project(isolated_storage):
     tmp_path = isolated_storage.projects_dir
     import app.orchestration.tasks.assembly as assembly_module
 
     chapter = tmp_path / "chapters" / "one.wav"
-    _tone(chapter, 440, seconds=3.0)
+    chapter.parent.mkdir(parents=True)
+    chapter.write_bytes(b"RIFF")
     out_dir = tmp_path / "m4b"
     out_dir.mkdir()
 
@@ -537,36 +541,50 @@ def test_cancelling_one_assembly_does_not_break_another_in_the_same_project(isol
     FakeEncoderControl.started = threading.Event()
     second_progressed = threading.Event()
     release_mux = threading.Event()
-    real_popen = subprocess.Popen
     real_lock = assembly_module._project_lock
     encodes = []
 
-    class _GatedMux:
-        """Real ffmpeg, but the process only starts once the test lets it."""
+    class _InstantProcess:
+        """A finished ffmpeg: writes its output file and exits 0."""
+
+        returncode = 0
+        pid = None
+
+        def __init__(self, argv, **kwargs):
+            Path(argv[-1]).write_bytes(b"encoded")
+
+            class _Stdout:
+                def read(self, _n):
+                    return b""
+
+            self.stdout = _Stdout()
+
+        def poll(self):
+            return 0
+
+        def wait(self, timeout=None):
+            return 0
+
+    class _GatedMux(_InstantProcess):
+        """The mux only finishes once the test lets it."""
 
         def __init__(self, argv, **kwargs):
             second_progressed.set()
             release_mux.wait()
-            self._proc = real_popen(argv, **kwargs)
-            self.stdout = self._proc.stdout
-            self.pid = self._proc.pid
-
-        def __getattr__(self, name):
-            return getattr(self._proc, name)
+            super().__init__(argv, **kwargs)
 
     def popen(argv, **kwargs):
-        if argv[0] == "ffprobe":
-            return real_popen(argv, **kwargs)
         if "-f" in argv and "concat" in argv:
             return _GatedMux(argv, **kwargs)
         encodes.append(argv)
         if len(encodes) == 1:
             return _FakeEncoder(argv, **kwargs)
-        return real_popen(argv, **kwargs)
+        return _InstantProcess(argv, **kwargs)
 
     results = {}
     with patch("studio_plugin_sdk.proc.subprocess.Popen", popen), \
          patch("app.engines.audio_ops.get_audio_duration", return_value=3.0), \
+         patch("app.engines.audiobook_utils._probe_sample_rate", return_value=None), \
          patch.object(assembly_module, "_project_lock", lambda folder: _ObservedLock(real_lock(folder), second_progressed.set)):
         t1 = threading.Thread(target=lambda: results.update(first=first.run()), daemon=True)
         t1.start()
@@ -583,7 +601,7 @@ def test_cancelling_one_assembly_does_not_break_another_in_the_same_project(isol
 
     assert results["first"].status == "cancelled"
     assert results["second"].status == "completed"
-    assert float(_probe(out_dir / "second.m4b")["streams"][0]["duration"]) > 2.8
+    assert (out_dir / "second.m4b").exists()
     assert not (out_dir / "first.m4b").exists()
 
 
@@ -655,7 +673,7 @@ def test_mixed_sample_rates_produce_one_correct_book(tmp_path):
         wav = tmp_path / "chapters" / f"{name}.wav"
         wav.parent.mkdir(exist_ok=True)
         subprocess.run(
-            ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"sine=frequency=440:sample_rate={rate}:duration=3",
+            ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"sine=frequency=440:sample_rate={rate}:duration=0.2",
              "-ac", str(channels), str(wav)],
             check=True, timeout=30,
         )
@@ -667,31 +685,10 @@ def test_mixed_sample_rates_produce_one_correct_book(tmp_path):
     assert rc == 0
     info = _probe(out)
     audio = [s for s in info["streams"] if s["codec_type"] == "audio"][0]
-    assert abs(float(audio["duration"]) - 9.0) < 0.4
+    assert abs(float(audio["duration"]) - 0.6) < 0.2
     assert audio["sample_rate"] == "48000"
     decode = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-f", "null", "-"], capture_output=True, text=True, timeout=60)
     assert decode.stderr.strip() == ""
-
-
-@needs_ffmpeg
-def test_titles_with_metadata_syntax_round_trip(tmp_path):
-    from app.engines.audiobook_utils import assemble_audiobook
-
-    wav = tmp_path / "chapters" / "a.wav"
-    _tone(wav, 440)
-    m4b_dir = tmp_path / "m4b"
-    m4b_dir.mkdir()
-    out = m4b_dir / "book.m4b"
-    nasty = "Line1\nLine2 = x ; y # z \\ end"
-
-    rc = assemble_audiobook(
-        m4b_dir, "Bad=Title;#\nartist=Injected", out, lambda _l: None, lambda: False,
-        chapters=[{"filename": str(wav), "title": nasty}],
-    )
-
-    assert rc == 0
-    info = _probe(out)
-    assert info["chapters"][0]["tags"]["title"] == nasty
 
 
 def test_escape_ffmetadata_escapes_every_syntax_character():

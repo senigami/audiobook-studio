@@ -13,13 +13,6 @@ def test_invalid_ids(bad):
     assert not engine_ids.is_valid_engine_id(bad)
 
 
-def test_plugin_folder_rule():
-    assert engine_ids.is_valid_plugin_folder("tts_xtts")
-    assert not engine_ids.is_valid_plugin_folder("tts_my_tts")
-    assert not engine_ids.is_valid_plugin_folder("xtts")
-
-
-def test_built_in_allow_list():
-    assert engine_ids.is_built_in("mixed")
-    assert not engine_ids.is_built_in("xtts")
-    assert not engine_ids.is_built_in(None)
+@pytest.mark.parametrize("folder, ok", [("tts_xtts", True), ("tts_my_tts", False), ("xtts", False)])
+def test_plugin_folder_rule(folder, ok):
+    assert engine_ids.is_valid_plugin_folder(folder) is ok

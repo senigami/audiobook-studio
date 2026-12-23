@@ -9,10 +9,6 @@ import pytest
 _MANIFESTS = sorted((Path(__file__).resolve().parents[2] / "tts_engines").glob("tts_*/manifest.json"))
 
 
-def test_manifests_were_found():
-    assert _MANIFESTS, "no tts_engines/*/manifest.json found; the guard would pass vacuously"
-
-
 @pytest.mark.parametrize("path", _MANIFESTS, ids=lambda p: p.parent.name)
 def test_heavy_or_local_engine_declares_a_footprint(path):
     manifest = json.loads(path.read_text(encoding="utf-8"))

@@ -70,6 +70,9 @@ def _reset_semaphores(monkeypatch):
     # SAME engine can be admitted concurrently, matching the eventual W-PAR
     # enable-gate rather than the ships-dark single exclusive gate.
     monkeypatch.setenv("ENGINE_CLASS_ADMISSION", "1")
+    # An explicit global cap keeps the effective cap off the automatic path,
+    # which samples this machine's free memory and can resolve to 1.
+    monkeypatch.setenv("TTS_PARALLEL_CAP", "4")
     for sem in list(_res._engine_semaphores.values()):
         sem.reset()
     _res._global_cap_gate.reset()
@@ -224,12 +227,9 @@ class TestCancelJoinsAllInFlight:
 
         def _bridge_call(child):
             started.set()
-            deadline = time.monotonic() + 5
-            while time.monotonic() < deadline:
-                if child.stop_event.is_set():
-                    cancel_seen.set()
-                    return TaskResult(status="cancelled")
-                time.sleep(0.005)
+            if child.stop_event.wait(timeout=5):
+                cancel_seen.set()
+                return TaskResult(status="cancelled")
             writes_after_cancel.append(child.task_id)
             return TaskResult(status="completed", output_path="/out/late.wav")
 
@@ -697,6 +697,29 @@ class TestStuckSegmentHeartbeat:
 
         monkeypatch.setattr(seg_mod, "SEGMENT_STALL_TIMEOUT_SECONDS", 0.05)
 
+        # The monitor waits 1 s between ticks. Keep the real Event (and the real
+        # stall comparison) but shorten the tick, and count ticks so the test
+        # waits on a signal instead of polling.
+        ticks = [0]
+        two_ticks_done = threading.Event()
+
+        class _FastTickEvent(threading.Event):
+            def wait(self, timeout=None):
+                if timeout == 1.0:
+                    ticks[0] += 1
+                    if ticks[0] >= 3:
+                        two_ticks_done.set()
+                    timeout = 0.06
+                return super().wait(timeout)
+
+        class _ThreadingShim:
+            def __getattr__(self, name):
+                return getattr(threading, name)
+
+            Event = _FastTickEvent
+
+        monkeypatch.setattr(seg_mod, "threading", _ThreadingShim())
+
         hang = threading.Event()
         resume = threading.Event()
 
@@ -719,10 +742,8 @@ class TestStuckSegmentHeartbeat:
         t = threading.Thread(target=_run, daemon=True)
         t.start()
 
-        # Wait until the stall monitor has had time to flag segment 0.
-        deadline = time.monotonic() + 5
-        while time.monotonic() < deadline and not task.stalled_segments:
-            time.sleep(0.01)
+        # Wait until the stall monitor has run two full ticks past the threshold.
+        assert two_ticks_done.wait(timeout=5)
 
         assert task.stalled_segments, "hung segment must be flagged stalled after the threshold"
 
