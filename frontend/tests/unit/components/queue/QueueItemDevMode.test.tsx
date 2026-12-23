@@ -48,8 +48,11 @@ describe('QueueItem debug copy button dev mode gating', () => {
     localStorage.clear();
   });
 
-  it('does not render the debug copy button when dev mode is off', () => {
+  it.each([false, true])('debug copy button visible only in dev mode (devMode=%s)', (devMode) => {
+    if (devMode) localStorage.setItem(STORAGE_KEY, 'true');
     render(<QueueItem {...defaultProps} />);
-    expect(screen.queryByTestId('debug-copy-btn-job-42')).toBeNull();
+    const btn = screen.queryByTestId('debug-copy-btn-job-42');
+    if (devMode) expect(btn).not.toBeNull();
+    else expect(btn).toBeNull();
   });
 });

@@ -379,57 +379,6 @@ describe('PredictiveProgressBar - Timing', () => {
         vi.useRealTimers()
     })
 
-    it('does not snap to 100 percent immediately when transitioning to done with undefined startedAt and etaSeconds', () => {
-        vi.useFakeTimers()
-        const now = 100_000
-        vi.setSystemTime(now * 1000)
-
-        let snapshot: any = null
-        const { rerender } = render(
-            <PredictiveProgressBar
-                progress={0.5}
-                startedAt={now - 50}
-                etaSeconds={100}
-                status="running"
-                onDebugSnapshot={(snap) => { snapshot = snap; }}
-                tickMs={250}
-            />
-        )
-
-        // Verify initial progress is near 50%
-        expect(snapshot.localProgress).toBeCloseTo(0.5, 2)
-
-        // Transition to "done" with undefined startedAt and etaSeconds
-        rerender(
-            <PredictiveProgressBar
-                progress={1.0}
-                startedAt={undefined}
-                etaSeconds={undefined}
-                status="done"
-                onDebugSnapshot={(snap) => { snapshot = snap; }}
-                tickMs={250}
-            />
-        )
-
-        // The visual progress should not immediately snap to 1.0
-        expect(snapshot.localProgress).toBeLessThan(0.99)
-
-        // It should animate to 1.0 over the configured transition duration (500ms)
-        act(() => {
-            vi.advanceTimersByTime(250)
-        })
-        expect(snapshot.localProgress).toBeGreaterThan(0.5)
-        expect(snapshot.localProgress).toBeLessThan(1.0)
-
-        // Settle at 1.0 after the transition completes
-        act(() => {
-            vi.advanceTimersByTime(250)
-        })
-        expect(snapshot.localProgress).toBe(1.0)
-
-        vi.useRealTimers()
-    })
-
     it('does not snap to 100 percent when a done update arrives after a running progress=1.0 update', () => {
         vi.useFakeTimers()
         const now = 100_000

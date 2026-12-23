@@ -1,8 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { ConfirmModal } from '@/components/overlays/ConfirmModal'
 import { describe, it, expect, vi } from 'vitest'
-import { readFileSync } from 'fs'
-import { resolve } from 'path'
 
 function baseProps(overrides = {}) {
   return {

@@ -153,68 +153,44 @@ describe('WaveformTapeZoom', () => {
     expect(slider).toHaveAttribute('max', String(TAPE_ZOOM_PRESETS_SEC.length - 1));
   });
 
-  it('the "Zoom out" button steps one preset toward more seconds, not jump-to-extreme', () => {
+  // "Zoom in" is uncapped here (100000 peaks) so the step-by-one behaviour is
+  // isolated from the zoom-in-cap clamp below.
+  it.each([
+    ['Zoom out', 4000, 60], // one step from 30, not a jump to 120
+    ['Zoom in', 100000, 15], // one step from 30, not a jump to 8
+  ])('the "%s" button steps one preset, not jump-to-extreme', (label, availablePeaks, expected) => {
     const onZoomChange = vi.fn();
     render(
       <WaveformTapeZoom
         windowSec={30}
         onZoomChange={onZoomChange}
         duration={120}
-        availablePeaks={4000}
+        availablePeaks={availablePeaks}
         containerWidthPx={800}
       />,
     );
-    fireEvent.click(screen.getByLabelText('Zoom out'));
-    expect(onZoomChange).toHaveBeenCalledWith(60); // one step from 30, not a jump to 120
+    fireEvent.click(screen.getByLabelText(label));
+    expect(onZoomChange).toHaveBeenCalledWith(expected);
   });
 
-  it('the "Zoom in" button steps one preset toward fewer seconds, not jump-to-extreme', () => {
+  // Zoom out clamps at the widest preset; zoom in clamps at the zoom-in cap
+  // (index 4 = 30s with 24 peaks over 120s), not the raw index-0 floor.
+  it.each([
+    ['Zoom out', 120, 4000, 120],
+    ['Zoom in', 30, 24, 30],
+  ])('the "%s" button clamps at its limit and never selects a disabled preset', (label, windowSec, availablePeaks, expected) => {
     const onZoomChange = vi.fn();
     render(
       <WaveformTapeZoom
-        windowSec={30}
+        windowSec={windowSec}
         onZoomChange={onZoomChange}
         duration={120}
-        // Deliberately uncapped (zoomInCapIdx=0): 100000 peaks / 120s far exceeds
-        // what an 8s-wide, 800px window needs, so this test isolates the
-        // step-by-one behavior from the separate zoom-in-cap clamp below.
-        availablePeaks={100000}
+        availablePeaks={availablePeaks}
         containerWidthPx={800}
       />,
     );
-    fireEvent.click(screen.getByLabelText('Zoom in'));
-    expect(onZoomChange).toHaveBeenCalledWith(15); // one step from 30, not a jump to 8
-  });
-
-  it('the "Zoom out" button clamps at the widest preset (120s), it never overshoots', () => {
-    const onZoomChange = vi.fn();
-    render(
-      <WaveformTapeZoom
-        windowSec={120}
-        onZoomChange={onZoomChange}
-        duration={120}
-        availablePeaks={4000}
-        containerWidthPx={800}
-      />,
-    );
-    fireEvent.click(screen.getByLabelText('Zoom out'));
-    expect(onZoomChange).toHaveBeenCalledWith(120);
-  });
-
-  it('the "Zoom in" button clamps at the zoom-in cap, not the raw index-0 floor', () => {
-    // Same fixture as the zoom-in-cap test above: the cap lands on index 4 (30s).
-    const onZoomChange = vi.fn();
-    render(
-      <WaveformTapeZoom
-        windowSec={30}
-        onZoomChange={onZoomChange}
-        duration={120}
-        availablePeaks={24}
-        containerWidthPx={800}
-      />,
-    );
-    fireEvent.click(screen.getByLabelText('Zoom in'));
-    expect(onZoomChange).toHaveBeenCalledWith(30); // already at the cap; must not select a disabled preset
+    fireEvent.click(screen.getByLabelText(label));
+    expect(onZoomChange).toHaveBeenCalledWith(expected);
   });
 
   it('while peaks are still decoding (availablePeaks null) all presets are enabled', () => {

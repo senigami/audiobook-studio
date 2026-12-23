@@ -131,25 +131,13 @@ describe('progressBarContracts', () => {
   // Gap 1: busyLabel override for the model-load window.
   // R1 revert-check: pre-change buildSegmentProgressBarProps returns no busyLabel property at all
   // (or busyLabel===undefined) for LOADING_MODEL; post-change it returns busyLabel==='Preparing… / Loading voice model…'.
-  it('(BUSY-LABEL) buildSegmentProgressBarProps with LOADING_MODEL reasonCode returns busyLabel with model-specific text', () => {
+  it.each(['LOADING_MODEL', 'SEGMENT_PENDING'])('(BUSY-LABEL) buildSegmentProgressBarProps with %s reasonCode returns busyLabel with model-specific text', (reasonCode) => {
     const props = buildSegmentProgressBarProps({
       jobId: 'job-ml',
       segmentId: 'seg-ml',
       progress: 0,
       status: 'running',
-      reasonCode: 'LOADING_MODEL',
-    });
-    // R1: this fails pre-change because busyLabel is undefined
-    expect((props as Record<string, unknown>).busyLabel).toBe('Preparing… / Loading voice model…');
-  });
-
-  it('(BUSY-LABEL) buildSegmentProgressBarProps with SEGMENT_PENDING reasonCode returns busyLabel with model-specific text', () => {
-    const props = buildSegmentProgressBarProps({
-      jobId: 'job-sp',
-      segmentId: 'seg-sp',
-      progress: 0,
-      status: 'running',
-      reasonCode: 'SEGMENT_PENDING',
+      reasonCode,
     });
     // R1: this fails pre-change because busyLabel is undefined
     expect((props as Record<string, unknown>).busyLabel).toBe('Preparing… / Loading voice model…');

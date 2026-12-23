@@ -869,12 +869,9 @@ describe('useJobs', () => {
 
     expect(result.current.jobs['job-no-ts']?.status).toBe('done');
     expect(result.current.jobs['job-no-ts']?.progress).toBe(1.0);
-  });
 
-  it('updates active_segment_id and active_segment_progress from segments.progress even when the current job status is done and database timestamps are absent', async () => {
-    const { result } = renderHook(() => useJobs());
-    emit({ type: 'jobs_snapshot', jobs: [{ id: 'job-seg-done', status: 'done', progress: 1.0, updated_at: 100 } as any] });
-
+    // A segment overlay on the same done job still updates the active segment
+    // fields while database timestamps are absent (the terminal status stays).
     act(() => {
       publishStudioSocketMessage({
         type: 'studio_event',
@@ -882,22 +879,19 @@ describe('useJobs', () => {
         topic: 'segments.progress',
         eventKind: 'segment_progress',
         emittedAt: 150,
-        ids: { segmentId: 'seg-abc', jobId: 'job-seg-done', chapterId: 'chap-1' },
+        ids: { segmentId: 'seg-abc', jobId: 'job-no-ts', chapterId: 'chap-1' },
         payload: {
           status: 'running',
           progress: 0.85,
           segmentIndex: 1,
           segmentCount: 10,
-          message: 'active segment progress log',
           reasonCode: 'segment_progress_tick',
         },
       });
     });
 
-    const job = result.current.jobs['job-seg-done'];
-    expect(job).toBeDefined();
-    expect(job.active_segment_id).toBe('seg-abc');
-    expect(job.active_segment_progress).toBe(0.85);
+    expect(result.current.jobs['job-no-ts'].active_segment_id).toBe('seg-abc');
+    expect(result.current.jobs['job-no-ts'].active_segment_progress).toBe(0.85);
   });
 
   it('preserves project_id and chapter_id on segments.progress updates in the jobs store (overlay on existing job)', async () => {
@@ -1042,51 +1036,6 @@ describe('useJobs', () => {
     expect(job.segmentProgressSocketProvenance.selectedFields.etaSeconds).toBeNull();
   });
 
-  it('proves that a prior job/chapter started_at and eta_seconds survive a later segments.progress update, while segment-level ETA and startedAt are mapped to segment-specific fields', async () => {
-    const { result } = renderHook(() => useJobs());
-    emit({
-      type: 'jobs_snapshot',
-      jobs: [{
-        id: 'job-prior-both',
-        status: 'running',
-        progress: 0.3,
-        started_at: 1000000,
-        eta_seconds: 120,
-        eta_basis: 'remaining_from_update',
-      } as any],
-    });
-
-    act(() => {
-      publishStudioSocketMessage({
-        type: 'studio_event',
-        version: 1,
-        topic: 'segments.progress',
-        eventKind: 'segment_progress',
-        ids: { segmentId: 'seg-abc', jobId: 'job-prior-both', chapterId: 'chap-1' },
-        payload: {
-          status: 'running',
-          progress: 0.5,
-          etaSeconds: 15,
-          etaBasis: 'segment_basis',
-          startedAt: 2000000,
-        },
-      });
-    });
-
-    const job = result.current.jobs['job-prior-both'];
-    expect(job).toBeDefined();
-    // Overall job/chapter ETA and started_at must survive unchanged
-    expect(job.started_at).toBe(1000000);
-    expect(job.eta_seconds).toBe(120);
-    expect(job.eta_basis).toBe('remaining_from_update');
-    // Segment specific ETA fields must be populated with the segment ETA
-    expect(job.active_segment_eta_seconds).toBe(15);
-    expect(job.active_segment_eta_basis).toBe('segment_basis');
-    // Raw segment startedAt should be captured in debug provenance
-    expect(job.segmentProgressSocketProvenance).toBeDefined();
-    expect(job.segmentProgressSocketProvenance.selectedFields.started_at).toBe(2000000);
-  });
-
   it('populates segmentProgressSocketProvenance only for segments.progress events and includes raw/selected fields', async () => {
     const { result } = renderHook(() => useJobs());
     emit({ type: 'jobs_snapshot', jobs: [{ id: 'job-trace', status: 'running', progress: 0 }] });
@@ -1126,10 +1075,8 @@ describe('useJobs', () => {
       activeSegmentProgress: 0.8,
       etaSeconds: 30,
     });
-  });
 
-  it('preserves segmentProgressSocketProvenance through the stale-timestamp fast path', async () => {
-    const { result } = renderHook(() => useJobs());
+    // The provenance also survives the stale-timestamp fast path.
     // Seed job with a newer updated_at so the segments.progress event takes the stale-timestamp guard
     emit({
       type: 'jobs_snapshot',
@@ -1162,18 +1109,18 @@ describe('useJobs', () => {
       });
     });
 
-    const job = result.current.jobs['job-stale-prov'];
-    expect(job).toBeDefined();
+    const staleJob = result.current.jobs['job-stale-prov'];
+    expect(staleJob).toBeDefined();
     // active_segment fields should still be updated (existing behavior)
-    expect(job.active_segment_id).toBe('seg-new');
-    expect(job.active_segment_progress).toBe(0.88);
-    expect(job.active_segment_eta_seconds).toBe(20);
-    expect(job.active_segment_eta_basis).toBe('remaining_from_update');
-    expect(job.active_segment_updated_at).toBe(150);
+    expect(staleJob.active_segment_id).toBe('seg-new');
+    expect(staleJob.active_segment_progress).toBe(0.88);
+    expect(staleJob.active_segment_eta_seconds).toBe(20);
+    expect(staleJob.active_segment_eta_basis).toBe('remaining_from_update');
+    expect(staleJob.active_segment_updated_at).toBe(150);
     // segmentProgressSocketProvenance MUST survive the stale-timestamp fast path
-    expect(job.segmentProgressSocketProvenance).toBeDefined();
-    expect(job.segmentProgressSocketProvenance.consumedTopic).toBe('segments.progress');
-    expect(job.segmentProgressSocketProvenance.selectedFields.segmentId).toBe('seg-new');
+    expect(staleJob.segmentProgressSocketProvenance).toBeDefined();
+    expect(staleJob.segmentProgressSocketProvenance.consumedTopic).toBe('segments.progress');
+    expect(staleJob.segmentProgressSocketProvenance.selectedFields.segmentId).toBe('seg-new');
   });
 
   it('proves the history is bounded to the last 20 entries', async () => {
@@ -1230,7 +1177,10 @@ describe('useJobs', () => {
 
   it('proves chapter-level progress/ETA updates do not overwrite segment progress/ETA when active_segment_id is present', async () => {
     const { result } = renderHook(() => useJobs());
-    emit({ type: 'jobs_snapshot', jobs: [{ id: 'job-tdd-h', status: 'running', progress: 0 }] });
+    emit({
+      type: 'jobs_snapshot',
+      jobs: [{ id: 'job-tdd-h', status: 'running', progress: 0, started_at: 1000000, eta_seconds: 120, eta_basis: 'remaining_from_update' } as any],
+    });
 
     // 1. Emit segment progress update (sets segment-local progress and ETA fields)
     act(() => {
@@ -1245,11 +1195,18 @@ describe('useJobs', () => {
           progress: 0.77,
           etaSeconds: 15,
           updatedAt: 300,
+          startedAt: 2000000,
         },
       });
     });
 
     let job = result.current.jobs['job-tdd-h'];
+    // Job-level started_at / ETA survive a segment update; the segment's own
+    // startedAt is captured only in the debug provenance.
+    expect(job.started_at).toBe(1000000);
+    expect(job.eta_seconds).toBe(120);
+    expect(job.eta_basis).toBe('remaining_from_update');
+    expect(job.segmentProgressSocketProvenance.selectedFields.started_at).toBe(2000000);
     expect(job.active_segment_id).toBe('seg-active-tdd');
     expect(job.active_segment_progress).toBe(0.77);
     expect(job.active_segment_eta_seconds).toBe(15);

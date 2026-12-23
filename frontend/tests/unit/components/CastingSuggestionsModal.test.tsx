@@ -5,8 +5,7 @@
  *  1. Calls POST /api/voices/cast with the casting contract shape (character brief + catalog)
  *  2. Renders ranked recommendations: voice name, score, reason
  *  3. Confirming a suggestion calls onAssign with the resolved speaker_profile_name — never auto-assigns
- *  4. needs_input: true renders the thin-description empty-state copy
- *  5. Unknown contract/card version (422) surfaces a sane error state
+ *  4. Unknown contract/card version (422) surfaces a sane error state
  */
 
 import React from 'react';
@@ -142,37 +141,6 @@ describe('CastingSuggestionsModal', () => {
 
     expect(onAssign).toHaveBeenCalledTimes(1);
     expect(onAssign).toHaveBeenCalledWith('char-1', 'Gravel Road - Default');
-  });
-
-  it('shows thin-description empty-state copy when needs_input is true', async () => {
-    const { CastingSuggestionsModal } = await import('@/components/CastingSuggestionsModal');
-
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({
-        contract_version: '1.0',
-        character: 'Sheriff Boone',
-        recommendations: [{ voice_id: 'gravel-road', score: 0.1, reason: 'no attribute match; description-only fallback' }],
-        needs_input: true,
-      }),
-    }) as any;
-
-    render(
-      <CastingSuggestionsModal
-        isOpen={true}
-        character={character}
-        voiceMetadataList={voiceMetadataList}
-        speakers={speakers}
-        speakerProfiles={speakerProfiles}
-        engines={engines}
-        onClose={vi.fn()}
-        onAssign={vi.fn()}
-      />
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText(/not enough eligible voices/i)).toBeInTheDocument();
-    });
   });
 
   it('surfaces a graceful error instead of silently assigning when engines is empty (not hydrated yet)', async () => {

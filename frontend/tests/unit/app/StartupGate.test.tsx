@@ -5,15 +5,14 @@ import { StartupGate } from '@/app/StartupGate';
 const base = { hasInitialData: false, startupMessage: 'Starting voice engine', onRetry: vi.fn() };
 
 describe('StartupGate', () => {
-  it('renders nothing once loading clears', () => {
-    const { container } = render(<StartupGate {...base} loading={false} error={null} />);
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it('shows skeleton rows shaped like the library while loading', () => {
-    render(<StartupGate {...base} loading error={null} />);
-    expect(screen.getByText('Library')).toBeInTheDocument();
-    expect(screen.getAllByTestId('startup-skeleton-row')).toHaveLength(3);
+  it.each([true, false])('shows library-shaped skeleton rows only while loading (loading=%s)', (loading) => {
+    const { container } = render(<StartupGate {...base} loading={loading} error={null} />);
+    if (loading) {
+      expect(screen.getByText('Library')).toBeInTheDocument();
+      expect(screen.getAllByTestId('startup-skeleton-row')).toHaveLength(3);
+    } else {
+      expect(container).toBeEmptyDOMElement();
+    }
   });
 
   it('keeps the error indicator and retry button when startup fails', () => {

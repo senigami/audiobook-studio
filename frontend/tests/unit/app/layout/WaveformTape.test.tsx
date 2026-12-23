@@ -805,12 +805,11 @@ describe('WaveformTape — zoom + minimap wiring (task 007)', () => {
 // ---------------------------------------------------------------------------
 
 describe('computeTapeBarCount', () => {
-  it('falls back to TAPE_BAR_COUNT (180) when container width is not yet known', () => {
-    expect(computeTapeBarCount(7200, 600, 120, 0)).toBe(180);
-  });
-
-  it('falls back to TAPE_BAR_COUNT (180) when peak data is not yet available', () => {
-    expect(computeTapeBarCount(null, 600, 120, 1400)).toBe(180);
+  it.each([
+    ['container width is not yet known', 7200, 0],
+    ['peak data is not yet available', null, 1400],
+  ])('falls back to TAPE_BAR_COUNT (180) when %s', (_label, availablePeaks, containerWidthPx) => {
+    expect(computeTapeBarCount(availablePeaks, 600, 120, containerWidthPx)).toBe(180);
   });
 
   it('renders more bars at a wide zoom window than at the tightest zoom, for the same real peak density', () => {
@@ -831,26 +830,13 @@ describe('computeTapeBarCount', () => {
     expect(widest).toBeGreaterThan(tightest);
   });
 
-  it('never exceeds the pixel budget (never renders bars thinner than MIN_SLOT_PX)', () => {
-    const availablePeaks = 60 * 600;
-    const containerWidthPx = 400; // narrow container
-    const widest = computeTapeBarCount(availablePeaks, 600, 120, containerWidthPx);
-    // 400px / 2px-per-slot floor = 200 bars max.
-    expect(widest).toBeLessThanOrEqual(200);
-  });
+  it('never exceeds the pixel budget or invents resolution beyond the real peak density', () => {
+    // Narrow container: 400px / 2px-per-slot floor = 200 bars max.
+    expect(computeTapeBarCount(60 * 600, 600, 120, 400)).toBeLessThanOrEqual(200);
 
-  it('never fabricates: bar count growth reflects more REAL samples per bar, not invented resolution', () => {
-    // With only 500 real peaks total in a 600s clip (well under the sidecar
-    // density), widening the zoom should not be capped below the old floor,
-    // but it also must not be inflated past what a generous pixel budget
-    // allows — computeTapeBarCount only ever caps toward real density or
-    // pixel budget, it never adds a term that isn't one of those two.
-    const availablePeaks = 500;
-    const duration = 600;
-    const containerWidthPx = 1400;
-    const widest = computeTapeBarCount(availablePeaks, duration, 120, containerWidthPx);
-    const peaksPerSec = availablePeaks / duration;
-    const dataTarget = Math.round(120 * peaksPerSec);
-    expect(widest).toBe(Math.max(180, dataTarget));
+    // Sparse peaks (500 over 600s): never below the old floor, never past
+    // the real-sample target on a generous pixel budget.
+    const dataTarget = Math.round(120 * (500 / 600));
+    expect(computeTapeBarCount(500, 600, 120, 1400)).toBe(Math.max(180, dataTarget));
   });
 });
