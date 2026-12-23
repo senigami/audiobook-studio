@@ -13,7 +13,7 @@ import {
 } from './seed';
 
 // Real backend, seeded by seeded_backend.py. No API mocking. The core workflows
-// from #78 beyond the project-voice stories in voice-persistence.spec.ts:
+// beyond the project-voice stories in voice-persistence.spec.ts:
 // a chapter voice override, queueing from the project and chapter pages, the
 // blocked state, and voice state across navigation and reload.
 //
@@ -36,7 +36,7 @@ test.beforeAll(async ({ request }) => {
 });
 
 async function resetChapter(request: APIRequestContext, chapterId: string) {
-  // Per-chapter cancel removes its queue row and puts audio_status back.
+  // Per-chapter cancel marks its queue rows cancelled and puts a processing audio_status back to unprocessed.
   expect((await request.post(`/api/chapters/${chapterId}/cancel`)).ok()).toBe(true);
   await setChapterVoice(request, chapterId, null);
 }
