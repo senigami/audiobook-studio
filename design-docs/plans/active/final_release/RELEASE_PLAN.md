@@ -62,7 +62,7 @@ Each cluster is one `build` run and one PR into `studio-2.0`. Stop stage is `--u
 
 - **I. Frontend defects.** Queue never hydrates if the backend was down at page load; queue removal dropped if the drawer closes within 4 s; saves ignore HTTP status; bulk export opens one bundle; the eight P2s. Existing: #270.
 - **J. Accessibility and UX.** #321 (axe gate, h1s, labels), #322, #196.
-- **K. Tests.** #78, #192, #213, CI gaps (credit-check snippet not wired, checks present but not run).
+- **K. Tests.** #78, #192, #213, CI gaps (checks present but not run).
 
 ### Wave 4: ship (doc 08 Stage 6)
 
