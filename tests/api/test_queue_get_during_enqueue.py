@@ -1,0 +1,48 @@
+"""#524: a queue GET that lands while a chapter is being queued must not
+cancel it.
+
+The route wrote the queue row first and the job only after the slow engine
+checks; the GET treats an active row with no job as an orphan and cancels it.
+The engine registry calls are the faked boundary: the check that asks the TTS
+Server is where the GET is made to land.
+"""
+from __future__ import annotations
+
+from unittest.mock import MagicMock, patch
+
+from fastapi.testclient import TestClient
+
+from app.api.web import app
+from app.db.chapters import create_chapter, get_chapter
+from app.db.projects import create_project
+from app.db.queue import get_queue
+
+client = TestClient(app)
+ROUTE = "app.api.routers.generation_chapters"
+
+
+def test_queue_get_inside_the_enqueue_window_leaves_the_chapter_queued():
+    """R1: before the fix the GET cancelled the row and reset the chapter."""
+    pid = create_project("Enqueue window")
+    cid = create_chapter(pid, "C", text_content="A line.")
+    seen_during_enqueue: list[dict] = []
+
+    def engines_check_with_a_queue_get(_engine_ids):
+        response = client.get("/api/processing_queue")
+        seen_during_enqueue.extend(item for item in response.json() if item["chapter_id"] == cid)
+        return None
+
+    with patch(f"{ROUTE}._resolved_segment_profiles", return_value=["Narrator"]), \
+         patch(f"{ROUTE}._validate_generation_engines", return_value=None), \
+         patch(f"{ROUTE}.resolve_tts_engine_for_profiles", return_value=("xtts", False)), \
+         patch(f"{ROUTE}._engines_for_profiles", return_value=["xtts"]), \
+         patch(f"{ROUTE}._ensure_engines_enabled", side_effect=engines_check_with_a_queue_get), \
+         patch(f"{ROUTE}._build_chapter_synthesis_task", return_value=MagicMock(script=[])), \
+         patch(f"{ROUTE}.create_orchestrator", return_value=MagicMock()):
+        response = client.post("/api/processing_queue", data={"project_id": pid, "chapter_id": cid})
+
+    assert response.status_code == 200
+    assert [item["status"] for item in seen_during_enqueue] == ["queued"]
+    rows = [item for item in get_queue() if item["chapter_id"] == cid]
+    assert [row["status"] for row in rows] == ["queued"]
+    assert get_chapter(cid)["audio_status"] == "processing"

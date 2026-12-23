@@ -73,7 +73,16 @@ def get_jobs() -> Dict[str, Job]:
         return jobs
 
 
-def put_job(job: Job) -> None:
+_UNANNOUNCED_KEY = "_unannounced"
+
+
+def put_job(job: Job, *, announce: bool = True) -> None:
+    """Write a job and announce it to listeners.
+
+    ``announce=False`` writes it silently: a placeholder that exists only so
+    the job is never missing while its queue row is created (#524). The next
+    ``put_job`` of the same id is then announced as a brand-new job.
+    """
     with _STATE_LOCK:
         state = _load_state_for_update_no_lock()
         state.setdefault("jobs", {})
@@ -84,6 +93,8 @@ def put_job(job: Job) -> None:
 
         # Check for terminal-to-active reset
         existing_job = state["jobs"].get(job.id)
+        if existing_job and existing_job.get(_UNANNOUNCED_KEY):
+            existing_job = None
         is_terminal_reset = False
         _snapshot_existing_status = existing_job.get("status") if existing_job else None
         if existing_job:
@@ -108,7 +119,12 @@ def put_job(job: Job) -> None:
         _snapshot_status_changed = existing_job is None or _snapshot_existing_status != job.status
 
         state["jobs"][job.id] = asdict(job)
+        if not announce:
+            state["jobs"][job.id][_UNANNOUNCED_KEY] = True
         _commit_state_no_lock(state)
+
+    if not announce:
+        return
 
     if _snapshot_is_terminal_reset:
         try:

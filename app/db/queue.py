@@ -67,7 +67,7 @@ def upsert_queue_row(job_id: str, project_id: str = None, chapter_id: str = None
                 segment_ids=segment_ids,
             )
 
-def add_to_queue(project_id: str, chapter_id: str, split_part: int = 0):
+def add_to_queue(project_id: str, chapter_id: str, split_part: int = 0, queue_id: Optional[str] = None):
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()
@@ -101,7 +101,9 @@ def add_to_queue(project_id: str, chapter_id: str, split_part: int = 0):
                 )
                 cleanup_chapter_audio_files(project_id, chapter_id, stale_processing_ids)
 
-            queue_id = f"job-{uuid.uuid4()}"
+            # The caller may pass the id it already wrote a job under, so the
+            # row never exists without its job (#524).
+            queue_id = queue_id or f"job-{uuid.uuid4()}"
             now = time.time()
             cursor.execute("""
                 INSERT INTO processing_queue (id, project_id, chapter_id, split_part, status, created_at)
@@ -282,9 +284,13 @@ def update_queue_item(queue_id: str, status: str, audio_length_seconds: float = 
             cursor.execute("SELECT chapter_id, project_id, engine FROM processing_queue WHERE id = ?", (queue_id,))
             row = cursor.fetchone()
 
-            if row:
-                cid = row['chapter_id']
-                engine = row["engine"]
+            cid = row['chapter_id'] if row else None
+            if row is None and force_chapter_id and status in ('failed', 'cancelled'):
+                # The row was cleared while the job ran (cancel all, clear
+                # queue). The chapter must still leave 'processing' (#509).
+                cid = force_chapter_id
+            if cid:
+                engine = row["engine"] if row else None
                 if should_update_chapter:
                     if status == 'done':
                         cursor.execute("""
@@ -308,8 +314,17 @@ def update_queue_item(queue_id: str, status: str, audio_length_seconds: float = 
                                 output_file,
                                 audio_length_seconds,
                             )
-                    elif status == 'failed':
+                    elif status == 'failed' and row is not None:
                         cursor.execute("UPDATE chapters SET audio_status = 'unprocessed' WHERE id = ?", (cid,))
+                    elif status in ('failed', 'cancelled'):
+                        # A cancelled render (or one whose row is gone) leaves
+                        # the chapter as it was: never 'processing'. The kept
+                        # chapter audio, if any, is found again by the chapter
+                        # list's reconcile (#509).
+                        cursor.execute(
+                            "UPDATE chapters SET audio_status = 'unprocessed' WHERE id = ? AND audio_status = 'processing'",
+                            (cid,),
+                        )
                     elif status == 'running':
                         cursor.execute("UPDATE chapters SET audio_status = 'processing' WHERE id = ?", (cid,))
             conn.commit()
