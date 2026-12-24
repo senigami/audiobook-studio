@@ -73,7 +73,7 @@ export function ChapterImportBar({
           }}
         >
           <Upload size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
-          <strong style={{ fontSize: '0.85rem', lineHeight: 1.2, fontWeight: 700 }}>
+          <strong style={{ fontSize: 'var(--type-callout)', lineHeight: 1.2, fontWeight: 700 }}>
             {isDragging ? 'Release to import' : 'Import manuscript'}
           </strong>
           <span
@@ -175,17 +175,17 @@ export function ChapterImportBar({
         >
           <Upload size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
           <span style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem', minWidth: 0 }}>
-            <strong style={{ fontSize: compact ? '0.82rem' : '0.9rem', lineHeight: 1.2 }}>
+            <strong style={{ fontSize: 'var(--type-callout)', lineHeight: 1.2 }}>
               {isDragging ? 'Drop to import' : 'Drop files here'}
             </strong>
-            <span style={{ fontSize: compact ? '0.7rem' : '0.78rem', color: 'inherit', opacity: 0.85 }}>
+            <span style={{ fontSize: compact ? 'var(--type-micro)' : 'var(--type-caption)', color: 'inherit', opacity: 0.85 }}>
               {isDragging ? 'Release to add the manuscript files' : `Drag and drop ${CHAPTER_IMPORT_TYPES_LABEL} files`}
             </span>
           </span>
           <span
             style={{
               marginLeft: 'auto',
-              fontSize: compact ? 'var(--type-micro)' : '0.75rem',
+              fontSize: compact ? 'var(--type-micro)' : 'var(--type-caption)',
               fontWeight: 700,
               textTransform: 'uppercase',
               letterSpacing: '0.05em',

@@ -78,7 +78,7 @@ export const ChapterTopBar: React.FC<{
                       border: '1px solid var(--border)',
                       background: 'var(--surface)',
                       color: 'var(--text-primary)',
-                      fontSize: '1rem',
+                      fontSize: 'var(--type-reading)',
                       fontWeight: 700,
                       outline: 'none',
                   }}
@@ -102,12 +102,12 @@ export const ChapterTopBar: React.FC<{
                         <div style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-menu-scrim)' }} onClick={() => setExportOpen(false)} />
                         <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: '0.5rem', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '8px', boxShadow: 'var(--shadow-lg)', zIndex: 'var(--z-menu-inline)', minWidth: '160px', padding: '0.5rem' }}>
                             {onSaveWav && (
-                                <button onClick={() => { setExportOpen(false); onSaveWav(); }} disabled={exportingFormat !== null} className="btn-ghost" style={{ width: '100%', justifyContent: 'flex-start', padding: '0.5rem', fontSize: '0.85rem' }}>
+                                <button onClick={() => { setExportOpen(false); onSaveWav(); }} disabled={exportingFormat !== null} className="btn-ghost" style={{ width: '100%', justifyContent: 'flex-start', padding: '0.5rem', fontSize: 'var(--type-callout)' }}>
                                     Export WAV
                                 </button>
                             )}
                             {onSaveMp3 && (
-                                <button onClick={() => { setExportOpen(false); onSaveMp3(); }} disabled={exportingFormat !== null} className="btn-ghost" style={{ width: '100%', justifyContent: 'flex-start', padding: '0.5rem', fontSize: '0.85rem' }}>
+                                <button onClick={() => { setExportOpen(false); onSaveMp3(); }} disabled={exportingFormat !== null} className="btn-ghost" style={{ width: '100%', justifyContent: 'flex-start', padding: '0.5rem', fontSize: 'var(--type-callout)' }}>
                                     Export MP3
                                 </button>
                             )}

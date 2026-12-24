@@ -127,10 +127,10 @@ export const PublishToHuggingFaceModal: React.FC<PublishToHuggingFaceModalProps>
                     >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                             <div>
-                                <h3 id="publish-hf-modal-title" style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                                <h3 id="publish-hf-modal-title" style={{ margin: 0, fontSize: 'var(--type-headline)', fontWeight: 700, color: 'var(--text-primary)' }}>
                                     Publish to Hugging Face
                                 </h3>
-                                <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                                <p style={{ margin: '0.25rem 0 0 0', fontSize: 'var(--type-callout)', color: 'var(--text-muted)' }}>
                                     {voiceName}
                                 </p>
                             </div>
@@ -143,13 +143,13 @@ export const PublishToHuggingFaceModal: React.FC<PublishToHuggingFaceModalProps>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--success)' }}>
                                     <CheckCircle2 size={18} />
-                                    <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>Published</span>
+                                    <span style={{ fontWeight: 700, fontSize: 'var(--type-callout)' }}>Published</span>
                                 </div>
                                 <a
                                     href={`https://huggingface.co/${result.hubId}`}
                                     target="_blank"
                                     rel="noreferrer noopener"
-                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--action-primary)', fontSize: '0.85rem', fontWeight: 600 }}
+                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--action-primary)', fontSize: 'var(--type-callout)', fontWeight: 600 }}
                                 >
                                     huggingface.co/{result.hubId}
                                     <ExternalLink size={14} />
@@ -172,9 +172,9 @@ export const PublishToHuggingFaceModal: React.FC<PublishToHuggingFaceModalProps>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary)' }}>
                                     <Loader2 size={18} style={{ animation: 'spin 1s linear infinite' }} />
-                                    <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>Generating sample…</span>
+                                    <span style={{ fontWeight: 700, fontSize: 'var(--type-callout)' }}>Generating sample…</span>
                                 </div>
-                                <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                                <p style={{ margin: 0, fontSize: 'var(--type-callout)', color: 'var(--text-muted)' }}>
                                     {result.message}
                                 </p>
                                 <button onClick={handleClose} className="btn-ghost" style={{ padding: '0.65rem', borderRadius: 'var(--radius-button)' }}>
@@ -183,7 +183,7 @@ export const PublishToHuggingFaceModal: React.FC<PublishToHuggingFaceModalProps>
                             </div>
                         ) : (
                             <>
-                                <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                                <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: 'var(--type-callout)', color: 'var(--text-secondary)' }}>
                                     Hugging Face repo (namespace/repo-name)
                                     <input
                                         type="text"
@@ -198,7 +198,7 @@ export const PublishToHuggingFaceModal: React.FC<PublishToHuggingFaceModalProps>
                                             border: '1px solid var(--border)',
                                             background: 'var(--surface)',
                                             color: 'var(--text-primary)',
-                                            fontSize: '0.9rem',
+                                            fontSize: 'var(--type-callout)',
                                         }}
                                     />
                                 </label>
@@ -206,7 +206,7 @@ export const PublishToHuggingFaceModal: React.FC<PublishToHuggingFaceModalProps>
                                 {result?.status === 'error' && (
                                     <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '0.6rem 0.75rem', borderRadius: 'var(--radius-button)', background: 'var(--error-tint-bg)', border: '1px solid var(--error-tint-border)' }}>
                                         <AlertCircle size={16} style={{ color: 'var(--error)', flexShrink: 0, marginTop: '1px' }} />
-                                        <span style={{ fontSize: '0.82rem', color: 'var(--error-text)' }}>{result.message}</span>
+                                        <span style={{ fontSize: 'var(--type-callout)', color: 'var(--error-text)' }}>{result.message}</span>
                                     </div>
                                 )}
 

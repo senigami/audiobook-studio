@@ -124,7 +124,7 @@ export const ChapterScriptToolbar: React.FC<{
                             border: '1px solid var(--border)',
                             background: 'var(--surface)',
                             color: 'var(--text-primary)',
-                            fontSize: '0.85rem',
+                            fontSize: 'var(--type-callout)',
                         }}
                         title={isChapterPlaying ? 'Pause Chapter Audio' : 'Play Chapter Audio'}
                     >
@@ -141,7 +141,7 @@ export const ChapterScriptToolbar: React.FC<{
             disabled={status.effectiveQueueLocked}
             className="btn-primary"
             style={{
-                padding: '0.4rem 0.8rem', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem',
+                padding: '0.4rem 0.8rem', fontSize: 'var(--type-callout)', display: 'flex', alignItems: 'center', gap: '0.4rem',
                 opacity: status.effectiveQueueLocked ? 0.3 : 1,
                 cursor: status.effectiveQueueLocked ? 'not-allowed' : 'pointer'
             }}
@@ -157,7 +157,7 @@ export const ChapterScriptToolbar: React.FC<{
                 onClick={onCommitSourceText}
                 className="btn-primary"
                 style={{
-                    padding: '0.4rem 0.8rem', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem',
+                    padding: '0.4rem 0.8rem', fontSize: 'var(--type-callout)', display: 'flex', alignItems: 'center', gap: '0.4rem',
                     background: 'var(--success)', border: '1px solid var(--success-muted)'
                 }}
                 title="Commit Source Text changes and resync segments"
@@ -173,7 +173,7 @@ export const ChapterScriptToolbar: React.FC<{
                 className="btn-ghost"
                 style={{
                     padding: '0.4rem 0.6rem',
-                    fontSize: '0.8rem',
+                    fontSize: 'var(--type-caption)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.35rem',
@@ -301,7 +301,7 @@ export const ChapterScriptToolbar: React.FC<{
                 onClick={onStopAll}
                 className="btn-ghost"
                 style={{
-                    padding: '0.4rem 0.8rem', fontSize: '0.85rem', color: 'var(--error)',
+                    padding: '0.4rem 0.8rem', fontSize: 'var(--type-callout)', color: 'var(--error)',
                     border: '1px solid var(--error-muted)', borderRadius: '8px',
                     display: 'flex', alignItems: 'center', gap: '0.4rem'
                 }}
@@ -311,7 +311,7 @@ export const ChapterScriptToolbar: React.FC<{
         )}
 
         {!progressOnly && <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', background: 'var(--surface-light)', padding: '0.4rem 0.8rem', borderRadius: '8px', border: '1px solid var(--border)' }}>
-            <span style={{ fontSize: '0.8rem', color: saving ? 'var(--warning)' : (hasUnsavedChanges ? 'var(--action-primary)' : 'var(--success-text)'), display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <span style={{ fontSize: 'var(--type-caption)', color: saving ? 'var(--warning)' : (hasUnsavedChanges ? 'var(--action-primary)' : 'var(--success-text)'), display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 {saving ? <RefreshCw size={14} className="animate-spin" /> : (hasUnsavedChanges ? <Pencil size={14} /> : <CheckCircle size={14} color="var(--success)" />)}
                 {saving ? 'Saving...' : (hasUnsavedChanges ? 'Unsaved' : 'Saved')}
             </span>

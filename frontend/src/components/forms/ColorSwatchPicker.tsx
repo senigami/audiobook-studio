@@ -96,7 +96,7 @@ export const ColorSwatchPicker: React.FC<ColorSwatchPickerProps> = ({ value, onC
                     }}
                 >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                        <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Palette</span>
+                        <span style={{ fontSize: 'var(--type-micro)', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Palette</span>
                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                                 <Pipette size={14} style={{ color: 'var(--text-muted)', cursor: 'pointer' }} />

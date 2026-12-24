@@ -153,7 +153,7 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
                                     justifyContent: 'space-between',
                                     background: value === 'none' ? 'var(--accent-glow)' : 'transparent',
                                     color: value === 'none' ? 'var(--action-primary)' : 'var(--text-primary)',
-                                    fontSize: '0.9rem',
+                                    fontSize: 'var(--type-callout)',
                                     textAlign: 'left'
                                 }}
                                 className="dropdown-item-hover"
@@ -179,7 +179,7 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
                                         gap: '8px',
                                         background: value === 'new' ? 'var(--accent-glow)' : 'transparent',
                                         color: 'var(--action-primary)',
-                                        fontSize: '0.9rem',
+                                        fontSize: 'var(--type-callout)',
                                         fontWeight: 600,
                                         textAlign: 'left',
                                         marginTop: '2px'
@@ -195,7 +195,7 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
                                 <>
                                     <div style={{ 
                                         padding: '10px 12px 4px', 
-                                        fontSize: '0.7rem', 
+                                        fontSize: 'var(--type-micro)', 
                                         fontWeight: 700, 
                                         color: 'var(--text-muted)',
                                         textTransform: 'uppercase',
@@ -213,7 +213,7 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
                                     ))}
                                 </>
                             ) : search && (
-                                <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                                <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 'var(--type-callout)' }}>
                                     No speakers found matching "{search}"
                                 </div>
                             )}
@@ -246,7 +246,7 @@ const DropDownItem: React.FC<{
                 justifyContent: 'space-between',
                 background: isSelected ? 'var(--accent-glow)' : (isHovered ? 'var(--surface-light)' : 'transparent'),
                 color: isSelected ? 'var(--action-primary)' : 'var(--text-primary)',
-                fontSize: '0.9rem',
+                fontSize: 'var(--type-callout)',
                 textAlign: 'left',
                 marginTop: '2px',
                 transition: 'background 0.1s ease'

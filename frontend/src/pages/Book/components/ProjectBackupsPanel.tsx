@@ -85,9 +85,9 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>
-        <h3 style={{ fontSize: '1.25rem', fontWeight: 600 }}>Project Backups</h3>
+        <h3 style={{ fontSize: 'var(--type-headline)', fontWeight: 600 }}>Project Backups</h3>
         {!showCreate && (
-          <button onClick={() => setShowCreate(true)} className="btn-primary" style={{ fontSize: '0.85rem' }}>
+          <button onClick={() => setShowCreate(true)} className="btn-primary" style={{ fontSize: 'var(--type-callout)' }}>
             <Plus size={16} /> Create New Backup
           </button>
         )}
@@ -105,7 +105,7 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
           boxShadow: 'var(--shadow-lg)'
         }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>Backup Description (Optional)</label>
+            <label style={{ fontSize: 'var(--type-callout)', fontWeight: 600, color: 'var(--text-primary)' }}>Backup Description (Optional)</label>
             <input
               autoFocus
               value={comment}
@@ -120,7 +120,7 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
                 border: '1px solid var(--border)',
                 borderRadius: '8px',
                 padding: '0.75rem',
-                fontSize: '0.9rem',
+                fontSize: 'var(--type-callout)',
                 color: 'var(--text-primary)',
                 outline: 'none'
               }}
@@ -143,7 +143,7 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
                 {includeAudio ? <CheckSquare size={20} /> : <Square size={20} />}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>Include master chapter audio (WAV)</span>
+                <span style={{ fontSize: 'var(--type-callout)', fontWeight: 600, color: 'var(--text-primary)' }}>Include master chapter audio (WAV)</span>
                 <span style={{ fontSize: 'var(--type-caption)', color: 'var(--text-secondary)' }}>Preserves generated high-fidelity chapter audio. Does not include segment files.</span>
             </div>
           </div>
@@ -182,12 +182,12 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                       <Clock size={16} style={{ color: 'var(--text-muted)' }} />
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <span style={{ fontSize: '0.9rem', fontWeight: 500, color: 'var(--text-primary)' }}>{new Date(b.created_at).toLocaleString()}</span>
+                        <span style={{ fontSize: 'var(--type-callout)', fontWeight: 500, color: 'var(--text-primary)' }}>{new Date(b.created_at).toLocaleString()}</span>
                         <span style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)', fontFamily: 'monospace' }}>{b.filename}</span>
                       </div>
                     </div>
                   </td>
-                  <td style={{ padding: '1rem', fontSize: '0.9rem' }}>
+                  <td style={{ padding: '1rem', fontSize: 'var(--type-callout)' }}>
                     <InlineEdit
                         value={b.comment || ''}
                         onSave={(val) => handleUpdateComment(b.filename, val)}
@@ -198,7 +198,7 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
                         }}
                     />
                   </td>
-                  <td style={{ padding: '1rem', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{formatFileSize(b.size_bytes)}</td>
+                  <td style={{ padding: '1rem', fontSize: 'var(--type-callout)', color: 'var(--text-secondary)' }}>{formatFileSize(b.size_bytes)}</td>
                   <td style={{ padding: '1rem', textAlign: 'right' }}>
                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
                         <a
@@ -209,7 +209,7 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
                             alignItems: 'center',
                             gap: '6px',
                             color: 'var(--action-primary)',
-                            fontSize: '0.85rem',
+                            fontSize: 'var(--type-callout)',
                             fontWeight: 600,
                             padding: '0.5rem'
                           }}
@@ -249,8 +249,8 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
                 <Database size={32} />
             </div>
             <div>
-                <h4 style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)' }}>No backups saved yet</h4>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', maxWidth: '300px', margin: '0.5rem auto 0' }}>
+                <h4 style={{ fontSize: 'var(--type-headline)', fontWeight: 600, color: 'var(--text-primary)' }}>No backups saved yet</h4>
+                <p style={{ color: 'var(--text-secondary)', fontSize: 'var(--type-callout)', maxWidth: '300px', margin: '0.5rem auto 0' }}>
                     Create a dated backup to capture the current state of your project, including all chapters and character settings.
                 </p>
             </div>

@@ -37,7 +37,7 @@
 .live-output-page__subtitle {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: var(--type-callout);
 }
 
 .live-output-page__section {
@@ -52,7 +52,7 @@
   gap: 0.45rem;
   cursor: pointer;
   color: var(--text-primary);
-  font-size: 0.92rem;
+  font-size: var(--type-body);
   font-weight: 600;
   list-style: none;
 }
@@ -65,7 +65,7 @@
 
 .live-output-page__event-map-intro {
   color: var(--text-secondary);
-  font-size: 0.82rem;
+  font-size: var(--type-callout);
   line-height: 1.5;
 }
 
@@ -79,7 +79,7 @@
   grid-template-columns: 160px 1fr;
   gap: var(--space-3);
   align-items: start;
-  font-size: 0.82rem;
+  font-size: var(--type-callout);
 }
 
 .live-output-page__consumer-btn {
@@ -106,7 +106,7 @@
   display: grid;
   gap: var(--space-2);
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: var(--type-callout);
 }
 
 .live-output-page__trace-value {
@@ -124,6 +124,6 @@
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--text-primary);
-  font-size: 0.78rem;
+  font-size: var(--type-caption);
   line-height: 1.45;
 }

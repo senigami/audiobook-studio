@@ -89,7 +89,7 @@ export const ProjectListView: React.FC<ProjectListViewProps> = ({
                                     </div>
                                     <div style={{ minWidth: 0, flex: 1 }}>
                                         <div className="list-cell-title-row">
-                                            <h3 style={{ fontSize: '0.95rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>{project.name}</h3>
+                                            <h3 style={{ fontSize: 'var(--type-body)', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>{project.name}</h3>
                                             <span className="list-cell-status-mobile">
                                                 <BookStatusCapsule project={project} />
                                             </span>
@@ -97,7 +97,7 @@ export const ProjectListView: React.FC<ProjectListViewProps> = ({
                                         {project.author && (
                                             <div className="list-cell-meta" style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
                                                 <User size={12} color="var(--text-muted)" />
-                                                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{project.author}</span>
+                                                <span style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)' }}>{project.author}</span>
                                             </div>
                                         )}
                                     </div>
@@ -108,7 +108,7 @@ export const ProjectListView: React.FC<ProjectListViewProps> = ({
                             </td>
                             <td className="list-cell-series" style={{ padding: '1rem 1.5rem' }}>
                                 <span style={{
-                                    fontSize: '0.85rem',
+                                    fontSize: 'var(--type-callout)',
                                     color: project.series ? 'var(--text-primary)' : 'var(--text-muted)',
                                     fontStyle: project.series ? 'normal' : 'italic'
                                 }}>
@@ -116,13 +116,13 @@ export const ProjectListView: React.FC<ProjectListViewProps> = ({
                                 </span>
                             </td>
                             <td className="list-cell-created" style={{ padding: '1rem 1.5rem' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: 'var(--type-callout)' }}>
                                     <Calendar size={14} />
                                     {formatDate(project.created_at)}
                                 </div>
                             </td>
                             <td style={{ padding: '1rem 1.5rem' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: 'var(--type-callout)' }}>
                                     <Calendar size={14} />
                                     {formatDate(project.updated_at)}
                                 </div>

@@ -179,7 +179,7 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
                                     borderRadius: 'var(--radius-compact, 6px)',
                                     background: chipBg,
                                     color: chipColor,
-                                    fontSize: '0.8rem'
+                                    fontSize: 'var(--type-caption)'
                                 }}
                             >
                                 {opt.label}
@@ -255,7 +255,7 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
                                     />
                                 ))
                             ) : (
-                                <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                                <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 'var(--type-callout)' }}>
                                     No options available
                                 </div>
                             )}
@@ -289,7 +289,7 @@ const MultiSelectRow: React.FC<{
                 justifyContent: 'space-between',
                 background: isSelected ? 'var(--accent-glow)' : (isHighlighted ? 'var(--surface-light)' : 'transparent'),
                 color: isSelected ? 'var(--action-primary)' : 'var(--text-primary)',
-                fontSize: '0.9rem',
+                fontSize: 'var(--type-callout)',
                 textAlign: 'left',
                 marginTop: '2px',
                 transition: 'background 0.1s ease',

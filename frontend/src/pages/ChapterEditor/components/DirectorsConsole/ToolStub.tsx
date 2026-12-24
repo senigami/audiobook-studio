@@ -35,7 +35,7 @@ export const ToolStub: React.FC<ToolStubProps> = ({ icon: Icon, label }) => {
         <Icon size={22} aria-hidden="true" />
       </div>
       <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{label}</div>
-      <div style={{ fontSize: '0.85rem' }}>Coming soon</div>
+      <div style={{ fontSize: 'var(--type-callout)' }}>Coming soon</div>
     </div>
   );
 };

@@ -49,7 +49,7 @@ export const GhostButton: React.FC<GhostButtonProps> = ({
         justifyContent: 'center',
         transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
         fontWeight: 700,
-        fontSize: '0.9rem',
+        fontSize: 'var(--type-callout)',
         boxShadow: isActive ? 'var(--shadow-sm)' : 'none',
         ...style
     };

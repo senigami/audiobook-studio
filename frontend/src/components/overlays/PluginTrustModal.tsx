@@ -131,10 +131,10 @@ export const PluginTrustModal: React.FC<PluginTrustModalProps> = ({
 
             {/* Title + body */}
             <div>
-              <h3 id={titleId} style={{ margin: '0 0 0.4rem 0', fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              <h3 id={titleId} style={{ margin: '0 0 0.4rem 0', fontSize: 'var(--type-headline)', fontWeight: 700, color: 'var(--text-primary)' }}>
                 {mode === 'import' ? 'Trust this plugin?' : 'Install dependencies?'}
               </h3>
-              <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)', lineHeight: 1.55 }}>
+              <p style={{ margin: 0, fontSize: 'var(--type-callout)', color: 'var(--text-muted)', lineHeight: 1.55 }}>
                 Installing a plugin runs third-party code with the <strong>same permissions as Studio</strong> — including access to your files and network. Only install plugins you trust.
               </p>
             </div>
@@ -148,7 +148,7 @@ export const PluginTrustModal: React.FC<PluginTrustModalProps> = ({
                   gap: '0.5rem',
                   padding: '0.6rem 0.85rem',
                   borderRadius: '10px',
-                  fontSize: '0.85rem',
+                  fontSize: 'var(--type-callout)',
                   background: preview.official ? 'var(--accent-tint-bg)' : 'var(--warning-tint-bg)',
                   border: `1px solid ${preview.official ? 'var(--accent-tint-border)' : 'var(--warning-tint-border)'}`,
                   color: preview.official ? 'var(--action-primary)' : 'var(--warning-text)',
@@ -177,21 +177,21 @@ export const PluginTrustModal: React.FC<PluginTrustModalProps> = ({
             >
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline' }}>
                 <span style={{ fontSize: 'var(--type-caption)', fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Engine</span>
-                <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)' }}>{preview.display_name}</span>
+                <span style={{ fontSize: 'var(--type-body)', fontWeight: 800, color: 'var(--text-primary)' }}>{preview.display_name}</span>
               </div>
               {preview.source_url && (
                 <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline' }} data-testid="plugin-trust-repo">
                   <span style={{ fontSize: 'var(--type-caption)', fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Source</span>
-                  <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: '0.82rem', color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{preview.source_url}</span>
+                  <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 'var(--type-callout)', color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{preview.source_url}</span>
                 </div>
               )}
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline' }}>
                 <span style={{ fontSize: 'var(--type-caption)', fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>ID</span>
-                <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{preview.engine_id}</span>
+                <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 'var(--type-callout)', color: 'var(--text-secondary)' }}>{preview.engine_id}</span>
                 {preview.version && (
                   <>
                     <span style={{ color: 'var(--text-muted)' }}>·</span>
-                    <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>v{preview.version}</span>
+                    <span style={{ fontSize: 'var(--type-callout)', color: 'var(--text-secondary)' }}>v{preview.version}</span>
                   </>
                 )}
               </div>
@@ -203,7 +203,7 @@ export const PluginTrustModal: React.FC<PluginTrustModalProps> = ({
                 Dependencies ({preview.requirements.length})
               </div>
               {preview.requirements.length === 0 ? (
-                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>None declared.</p>
+                <p style={{ margin: 0, fontSize: 'var(--type-callout)', color: 'var(--text-muted)' }}>None declared.</p>
               ) : (
                 <div
                   style={{
@@ -222,7 +222,7 @@ export const PluginTrustModal: React.FC<PluginTrustModalProps> = ({
                         style={{
                           padding: '0.35rem 0.75rem',
                           fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                          fontSize: '0.78rem',
+                          fontSize: 'var(--type-caption)',
                           lineHeight: 1.5,
                           color: remote ? 'var(--warning)' : 'var(--text-code-muted)',
                           background: remote ? 'var(--warning-tint-bg)' : 'transparent',
@@ -256,14 +256,14 @@ export const PluginTrustModal: React.FC<PluginTrustModalProps> = ({
                 </div>
               )}
               {hasRemote && (
-                <p style={{ margin: '0.5rem 0 0 0', fontSize: '0.8rem', color: 'var(--warning-text)', lineHeight: 1.5 }}>
+                <p style={{ margin: '0.5rem 0 0 0', fontSize: 'var(--type-caption)', color: 'var(--warning-text)', lineHeight: 1.5 }}>
                   One or more dependencies pull code directly from a remote URL (highlighted above). These execute immediately at install time.
                 </p>
               )}
             </div>
 
             {/* Note about signing */}
-            <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+            <p style={{ margin: 0, fontSize: 'var(--type-caption)', color: 'var(--text-muted)', lineHeight: 1.5 }}>
               Plugins run unsandboxed. Plugin signing and verified-publisher trust indicators are planned for a future release.
             </p>
 
@@ -287,7 +287,7 @@ export const PluginTrustModal: React.FC<PluginTrustModalProps> = ({
                   border: 'none',
                   fontWeight: 700,
                   cursor: 'pointer',
-                  fontSize: '0.9rem',
+                  fontSize: 'var(--type-callout)',
                 }}
               >
                 {actionLabel}

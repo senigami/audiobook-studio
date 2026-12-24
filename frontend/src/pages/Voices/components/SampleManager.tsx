@@ -157,7 +157,7 @@ export const SampleManager: React.FC<SampleManagerProps> = ({
                                                 display: 'flex',
                                                 alignItems: 'center',
                                                 justifyContent: 'space-between',
-                                                fontSize: '0.8rem',
+                                                fontSize: 'var(--type-caption)',
                                                 padding: '6px 10px',
                                                 borderRadius: 'var(--radius-compact)',
                                                 background: idx % 2 === 0 ? 'var(--glass-subtle)' : 'transparent',

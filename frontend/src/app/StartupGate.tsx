@@ -45,7 +45,7 @@ export function StartupGate({ loading, error, hasInitialData, startupMessage, st
                 borderRadius: 999,
                 background: 'var(--surface-alt)',
                 color: 'var(--text-secondary)',
-                fontSize: '0.8125rem',
+                fontSize: 'var(--type-callout)',
                 fontWeight: 600,
               }}
             >
@@ -81,7 +81,7 @@ export function StartupGate({ loading, error, hasInitialData, startupMessage, st
             />
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', minWidth: 0 }}>
               <span>Couldn't reach Audiobook Studio</span>
-              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+              <span style={{ fontSize: 'var(--type-caption)', fontWeight: 600, color: 'var(--text-muted)' }}>
                 {/* The 1s startup poll only retries automatically before the first
                     successful load (!hasInitialData) - a later refetch failure (e.g. after
                     a job-complete event) does not re-arm it, so that copy is omitted then.

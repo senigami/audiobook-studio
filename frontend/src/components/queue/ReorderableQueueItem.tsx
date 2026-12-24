@@ -103,10 +103,10 @@ export const ReorderableQueueItem: React.FC<ReorderableQueueItemProps> = React.m
                 <Clock size={compact ? 14 : 18} strokeWidth={2} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-                <h4 style={{ fontWeight: 600, fontSize: compact ? '0.85rem' : '0.95rem', marginBottom: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{jobTitle}</h4>
-                <div style={{ fontSize: compact ? '0.7rem' : '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>{formatQueueContext(job, engines)}</div>
+                <h4 style={{ fontWeight: 600, fontSize: compact ? 'var(--type-callout)' : 'var(--type-body)', marginBottom: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{jobTitle}</h4>
+                <div style={{ fontSize: compact ? 'var(--type-micro)' : 'var(--type-caption)', color: 'var(--text-secondary)', fontWeight: 500 }}>{formatQueueContext(job, engines)}</div>
                 {job.status === 'waiting_for_resources' && (
-                    <div style={{ fontSize: compact ? '0.7rem' : '0.8rem', color: 'var(--text-muted)' }}>Waiting to start</div>
+                    <div style={{ fontSize: compact ? 'var(--type-micro)' : 'var(--type-caption)', color: 'var(--text-muted)' }}>Waiting to start</div>
                 )}
             </div>
             <button

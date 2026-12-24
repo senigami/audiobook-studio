@@ -64,7 +64,7 @@ const ActivityPage: React.FC<ActivityPageProps> = ({
               border: `1px solid ${active ? 'var(--action-primary)' : 'var(--border)'}`,
               background: active ? 'var(--accent-glow)' : 'var(--surface)',
               color: active ? 'var(--action-primary)' : 'var(--text-secondary)',
-              fontSize: '0.8rem',
+              fontSize: 'var(--type-caption)',
               fontWeight: 700,
               cursor: 'pointer',
               boxShadow: active ? 'var(--shadow-sm)' : 'none',

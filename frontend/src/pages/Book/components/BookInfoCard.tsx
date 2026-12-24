@@ -164,19 +164,19 @@ export function BookInfoCard({
     minWidth: '0',
   };
   const authorTypography = {
-    fontSize: '1.02rem',
+    fontSize: 'var(--type-reading)',
     fontStyle: 'normal',
     fontWeight: 600,
     lineHeight: 1.35,
   };
   const emptyAuthorTypography = {
-    fontSize: '1.02rem',
+    fontSize: 'var(--type-reading)',
     fontStyle: 'italic',
     fontWeight: 500,
     lineHeight: 1.35,
   };
   const seriesTypography = {
-    fontSize: '0.88rem',
+    fontSize: 'var(--type-callout)',
     fontStyle: 'normal',
     fontWeight: 650,
     lineHeight: 1.04,

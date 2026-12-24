@@ -35,7 +35,7 @@ export const JsonSchemaForm: React.FC<{
 
   if (!schema || !schema.properties || Object.keys(schema.properties).length === 0) {
     return (
-      <div style={{ fontStyle: 'italic', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+      <div style={{ fontStyle: 'italic', color: 'var(--text-muted)', fontSize: 'var(--type-callout)' }}>
         No configurable settings for this engine.
       </div>
     );
@@ -90,11 +90,11 @@ export const JsonSchemaForm: React.FC<{
               };
               return (
                 <div key={key} role="group" aria-labelledby={`schema-group-${key}`} style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                  <span id={`schema-group-${key}`} style={{ fontWeight: 800, fontSize: '0.82rem', color: 'var(--text-primary)' }}>
+                  <span id={`schema-group-${key}`} style={{ fontWeight: 800, fontSize: 'var(--type-callout)', color: 'var(--text-primary)' }}>
                     {prop.title || key}
                   </span>
                   {prop.description && (
-                    <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                    <p style={{ margin: 0, fontSize: 'var(--type-caption)', color: 'var(--text-muted)', lineHeight: 1.4 }}>
                       {prop.description}
                     </p>
                   )}
@@ -120,7 +120,7 @@ export const JsonSchemaForm: React.FC<{
                               disabled={false}
                               onClick={() => handleSubChange(subKey, !subValue)}
                             />
-                            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                            <span style={{ fontSize: 'var(--type-callout)', fontWeight: 700, color: 'var(--text-primary)' }}>
                               {subProp.title || subKey}
                             </span>
                           </div>
@@ -140,7 +140,7 @@ export const JsonSchemaForm: React.FC<{
             return (
           <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <label htmlFor={`setting-${key}`} style={{ fontWeight: 800, fontSize: '0.82rem', color: 'var(--text-primary)' }}>
+              <label htmlFor={`setting-${key}`} style={{ fontWeight: 800, fontSize: 'var(--type-callout)', color: 'var(--text-primary)' }}>
                 {prop.title || key}
               </label>
               {!isReadOnly && (prop.type === 'number' || prop.type === 'integer') && (
@@ -161,7 +161,7 @@ export const JsonSchemaForm: React.FC<{
                   borderRadius: '10px',
                   border: '1px solid var(--border)',
                   background: 'var(--surface-dim)',
-                  fontSize: '0.9rem',
+                  fontSize: 'var(--type-callout)',
                   fontWeight: 800,
                   color: 'var(--text-primary)',
                 }}
@@ -189,7 +189,7 @@ export const JsonSchemaForm: React.FC<{
                   disabled={isLocked}
                   onClick={() => handleChange(key, !(localValues[key] ?? prop.default))}
                 />
-                <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                <span style={{ fontSize: 'var(--type-callout)', color: 'var(--text-secondary)' }}>
                   {isReadOnly ? 'Computed by Studio' : (isLocked ? (propUi.locked_message || 'Verification required before this setting can be enabled.') : ((localValues[key] ?? prop.default) ? 'Enabled' : 'Disabled'))}
                 </span>
               </div>
@@ -221,7 +221,7 @@ export const JsonSchemaForm: React.FC<{
                   background: 'var(--background)',
                   color: 'var(--text-primary)',
                   colorScheme: 'light dark',
-                  fontSize: '0.85rem',
+                  fontSize: 'var(--type-callout)',
                   width: '100%',
                   cursor: isLocked ? 'not-allowed' : 'pointer'
                 }}
@@ -244,23 +244,23 @@ export const JsonSchemaForm: React.FC<{
                   borderRadius: '10px',
                   border: '1px solid var(--border)',
                   background: 'var(--background)',
-                  fontSize: '0.85rem',
+                  fontSize: 'var(--type-callout)',
                   width: '100%',
                 }}
               />
             )}
             {prop.description && (
-              <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+              <p style={{ margin: 0, fontSize: 'var(--type-caption)', color: 'var(--text-muted)', lineHeight: 1.4 }}>
                 {prop.description}
               </p>
             )}
             {isLocked && !isReadOnly && (
-              <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--warning-text-strong)', lineHeight: 1.4, fontWeight: 700 }}>
+              <p style={{ margin: 0, fontSize: 'var(--type-caption)', color: 'var(--warning-text-strong)', lineHeight: 1.4, fontWeight: 700 }}>
                 {propUi.locked_message || 'Verification required before enabling this setting.'}
               </p>
             )}
             {isReadOnly && (
-              <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.4, fontWeight: 700 }}>
+              <p style={{ margin: 0, fontSize: 'var(--type-caption)', color: 'var(--text-muted)', lineHeight: 1.4, fontWeight: 700 }}>
                 This value is computed from completed renders and saved to this plugin.
               </p>
             )}
@@ -282,7 +282,7 @@ export const JsonSchemaForm: React.FC<{
             className="btn-primary"
             disabled={busy}
             onClick={() => onSave(localValues)}
-            style={{ padding: '0.6rem 1.25rem', borderRadius: '10px', fontSize: '0.85rem', fontWeight: 900 }}
+            style={{ padding: '0.6rem 1.25rem', borderRadius: '10px', fontSize: 'var(--type-callout)', fontWeight: 900 }}
           >
             {busy ? 'Saving...' : 'Save Settings'}
           </button>

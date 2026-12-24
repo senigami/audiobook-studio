@@ -39,7 +39,7 @@ export const QueueNotice: React.FC<QueueNoticeProps> = ({ message }) => {
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
         <span style={{ fontWeight: 700 }}>Queued</span>
-        <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{message}</span>
+        <span style={{ fontSize: 'var(--type-callout)', color: 'var(--text-secondary)' }}>{message}</span>
       </div>
     </div>
   );

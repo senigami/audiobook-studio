@@ -228,7 +228,7 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, onDelete, trigger
                                         justifyContent: 'flex-start',
                                         color: item.disabled ? 'var(--text-muted)' : (item.isDestructive ? 'var(--error)' : 'var(--text-primary)'),
                                         opacity: item.disabled ? 0.5 : 1,
-                                        fontSize: '0.85rem',
+                                        fontSize: 'var(--type-callout)',
                                         fontWeight: 500,
                                         transition: 'all 0.1s ease'
                                     }}

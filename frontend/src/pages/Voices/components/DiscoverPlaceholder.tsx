@@ -21,7 +21,7 @@ export const DiscoverPlaceholder: React.FC = () => (
     >
         <div
             style={{
-                fontSize: '2.5rem',
+                fontSize: 'var(--type-display)',
                 lineHeight: 1,
                 marginBottom: '4px',
             }}
@@ -30,7 +30,7 @@ export const DiscoverPlaceholder: React.FC = () => (
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center' }}>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>Community Voices</h3>
+            <h3 style={{ fontSize: 'var(--type-headline)', fontWeight: 700, margin: 0 }}>Community Voices</h3>
             <span
                 style={{
                     fontSize: 'var(--type-micro)',

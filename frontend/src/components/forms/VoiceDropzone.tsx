@@ -138,7 +138,7 @@ export const VoiceDropzone: React.FC<VoiceDropzoneProps> = ({ files = [], onFile
                 </div>
                 <div>
                     <p style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Drop audio samples here, or <span style={{ color: 'var(--action-primary)' }}>Browse</span></p>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '4px' }}>WAV files only</p>
+                    <p style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)', marginTop: '4px' }}>WAV files only</p>
                 </div>
 
                 <AnimatePresence>
@@ -184,7 +184,7 @@ export const VoiceDropzone: React.FC<VoiceDropzoneProps> = ({ files = [], onFile
             </div>
 
             {skippedMessage && (
-                <p role="alert" style={{ marginTop: '8px', fontSize: '0.8rem', color: 'var(--warning-text)' }}>
+                <p role="alert" style={{ marginTop: '8px', fontSize: 'var(--type-caption)', color: 'var(--warning-text)' }}>
                     {skippedMessage}
                 </p>
             )}
@@ -198,7 +198,7 @@ export const VoiceDropzone: React.FC<VoiceDropzoneProps> = ({ files = [], onFile
                         style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '8px' }}
                     >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                            <span style={{ fontSize: 'var(--type-caption)', fontWeight: 600, color: 'var(--text-secondary)' }}>
                                 {selectedFiles.length} {selectedFiles.length === 1 ? 'file' : 'files'} selected
                             </span>
                         </div>
@@ -216,7 +216,7 @@ export const VoiceDropzone: React.FC<VoiceDropzoneProps> = ({ files = [], onFile
                                     background: 'var(--surface)',
                                     border: '1px solid var(--border)',
                                     borderRadius: 'var(--radius-button)',
-                                    fontSize: '0.85rem'
+                                    fontSize: 'var(--type-callout)'
                                 }}
                             >
                                 <FileAudio size={16} color="var(--action-primary)" />
@@ -257,7 +257,7 @@ export const VoiceDropzone: React.FC<VoiceDropzoneProps> = ({ files = [], onFile
                 border: '1px solid var(--accent-glow)'
             }}>
                 <CheckCircle2 size={14} color="var(--action-primary)" />
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                <span style={{ fontSize: 'var(--type-caption)', color: 'var(--text-secondary)', fontWeight: 500 }}>
                     Best results: 3–5 clean samples, 6–10 seconds each.
                 </span>
             </div>

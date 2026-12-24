@@ -51,8 +51,8 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>
-        <h3 style={{ fontSize: '1.25rem', fontWeight: 600 }}>Project Assemblies</h3>
-        <button onClick={onStartAssembly} className="btn-ghost" style={{ fontSize: '0.85rem', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <h3 style={{ fontSize: 'var(--type-headline)', fontWeight: 600 }}>Project Assemblies</h3>
+        <button onClick={onStartAssembly} className="btn-ghost" style={{ fontSize: 'var(--type-callout)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <Book size={16} /> Assemble Project
         </button>
       </div>
@@ -93,7 +93,7 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
                             )}
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
-                            <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <span style={{ fontSize: 'var(--type-callout)', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                 {a.title || a.filename}
                             </span>
                             <InlineEdit
@@ -113,10 +113,10 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
                         </div>
                     </div>
                   </td>
-                  <td style={{ padding: '1rem', fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+                  <td style={{ padding: '1rem', fontSize: 'var(--type-callout)', color: 'var(--text-primary)' }}>
                     {formatRelativeTime(a.created_at)}
                   </td>
-                  <td style={{ padding: '1rem', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                  <td style={{ padding: '1rem', fontSize: 'var(--type-callout)', color: 'var(--text-secondary)' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                         {a.duration_seconds && <span>{formatLength(a.duration_seconds)}</span>}
                         {a.size_bytes && <span style={{ fontSize: 'var(--type-caption)', opacity: 0.8 }}>{formatFileSize(a.size_bytes)}</span>}
@@ -172,8 +172,8 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
                 <CheckCircle size={32} />
             </div>
             <div>
-                <h4 style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)' }}>No assemblies yet</h4>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', maxWidth: '300px', margin: '0.5rem auto 0' }}>
+                <h4 style={{ fontSize: 'var(--type-headline)', fontWeight: 600, color: 'var(--text-primary)' }}>No assemblies yet</h4>
+                <p style={{ color: 'var(--text-secondary)', fontSize: 'var(--type-callout)', maxWidth: '300px', margin: '0.5rem auto 0' }}>
                     Assemblies are created from the Chapters tab.
                 </p>
             </div>

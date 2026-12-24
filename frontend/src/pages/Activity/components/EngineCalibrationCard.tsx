@@ -54,7 +54,7 @@ export const EngineCalibrationCard: React.FC<EngineCalibrationCardProps> = ({ en
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
         {engines.length === 0 ? (
-          <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: 1.5 }}>
+          <div style={{ color: 'var(--text-muted)', fontSize: 'var(--type-callout)', lineHeight: 1.5 }}>
             No engine calibration data yet.
           </div>
         ) : engines.map((engine) => {
@@ -80,12 +80,12 @@ export const EngineCalibrationCard: React.FC<EngineCalibrationCardProps> = ({ en
               }}
             >
               <div className="engine-calibration-row__name" style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                <div style={{ fontSize: 'var(--type-callout)', fontWeight: 800, color: 'var(--text-primary)' }}>
                   {engine.display_name}
                 </div>
               </div>
 
-              <div className="engine-calibration-row__speed" style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+              <div className="engine-calibration-row__speed" style={{ fontSize: 'var(--type-callout)', fontWeight: 700, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                 {speed}
               </div>
 
@@ -103,7 +103,7 @@ export const EngineCalibrationCard: React.FC<EngineCalibrationCardProps> = ({ en
                     flexShrink: 0,
                   }}
                 />
-                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                <span style={{ fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)' }}>
                   {engine.calibrated_cps == null ? 'confidence unavailable' : confidenceLabel}
                 </span>
               </div>

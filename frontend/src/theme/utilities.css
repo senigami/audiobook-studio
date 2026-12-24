@@ -368,7 +368,7 @@
 
 .text-2xl { font-size: var(--type-title); line-height: 2rem; }
 .text-lg { font-size: var(--type-headline); line-height: 1.75rem; }
-.text-base { font-size: 1rem; line-height: 1.5rem; }
+.text-base { font-size: var(--type-reading); line-height: 1.5rem; }
 .text-sm { font-size: var(--type-callout); line-height: 1.25rem; }
 .font-bold { font-weight: 700; }
 .mt-1 { margin-top: 0.25rem; }

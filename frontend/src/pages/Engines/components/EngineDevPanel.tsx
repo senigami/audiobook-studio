@@ -39,14 +39,14 @@ export const EngineDevPanel: React.FC<EngineDevPanelProps> = ({ engine, onScenar
     <div style={{ marginTop: '2rem', borderTop: '2px dashed var(--border)', paddingTop: '1.5rem' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1rem' }}>
         <ShieldAlert size={16} color="var(--action-primary)" />
-        <h4 style={{ margin: 0, fontSize: '0.85rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--action-primary)' }}>
+        <h4 style={{ margin: 0, fontSize: 'var(--type-callout)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--action-primary)' }}>
           Engine Developer Panel
         </h4>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '200px 1fr', gap: '1.5rem' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)' }}>SCENARIOS</span>
+          <span style={{ fontSize: 'var(--type-micro)', fontWeight: 700, color: 'var(--text-muted)' }}>SCENARIOS</span>
           <button
             onClick={() => handleScenarioSelect(null)}
             style={{
@@ -67,7 +67,7 @@ export const EngineDevPanel: React.FC<EngineDevPanelProps> = ({ engine, onScenar
           {loading ? (
             <div style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)' }}>Loading...</div>
           ) : error ? (
-            <div style={{ fontSize: '0.7rem', color: 'var(--error)', background: 'var(--error-glow)', padding: '0.4rem', borderRadius: '6px', border: '1px solid var(--error-tint-border)' }}>
+            <div style={{ fontSize: 'var(--type-micro)', color: 'var(--error)', background: 'var(--error-glow)', padding: '0.4rem', borderRadius: '6px', border: '1px solid var(--error-tint-border)' }}>
               {error}
             </div>
           ) : scenarios.map(s => (
@@ -93,10 +93,10 @@ export const EngineDevPanel: React.FC<EngineDevPanelProps> = ({ engine, onScenar
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)' }}>DEV CONSOLE</span>
+            <span style={{ fontSize: 'var(--type-micro)', fontWeight: 700, color: 'var(--text-muted)' }}>DEV CONSOLE</span>
             <button
               onClick={() => setShowJson(!showJson)}
-              style={{ background: 'none', border: 'none', color: 'var(--action-primary)', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer' }}
+              style={{ background: 'none', border: 'none', color: 'var(--action-primary)', fontSize: 'var(--type-micro)', fontWeight: 700, cursor: 'pointer' }}
             >
               {showJson ? 'View Logs' : 'View Raw JSON'}
             </button>
@@ -116,7 +116,7 @@ export const EngineDevPanel: React.FC<EngineDevPanelProps> = ({ engine, onScenar
               <pre style={{
                 margin: 0,
                 color: 'var(--text-code-info)',
-                fontSize: '0.7rem',
+                fontSize: 'var(--type-micro)',
                 fontFamily: 'monospace',
                 whiteSpace: 'pre-wrap',
                 overflowWrap: 'anywhere',
@@ -128,7 +128,7 @@ export const EngineDevPanel: React.FC<EngineDevPanelProps> = ({ engine, onScenar
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                 {logs.length === 0 && <div style={{ color: 'var(--text-muted)', fontSize: 'var(--type-caption)', fontStyle: 'italic' }}>No dev logs yet...</div>}
                 {logs.map((log, i) => (
-                  <div key={i} style={{ color: 'var(--text-code-muted)', fontSize: '0.7rem', fontFamily: 'monospace', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{log}</div>
+                  <div key={i} style={{ color: 'var(--text-code-muted)', fontSize: 'var(--type-micro)', fontFamily: 'monospace', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{log}</div>
                 ))}
               </div>
             )}

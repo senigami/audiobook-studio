@@ -35,7 +35,7 @@ export const EditTab: React.FC<EditTabProps> = ({
           <div style={{ 
               display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.75rem 1rem', 
               background: 'var(--warning-tint-bg)', border: '1px solid var(--warning-tint-border)',
-              borderRadius: '10px', color: 'var(--warning-text)', fontSize: '0.88rem'
+              borderRadius: '10px', color: 'var(--warning-text)', fontSize: 'var(--type-callout)'
           }}>
               <AlertTriangle size={18} style={{ flexShrink: 0 }} />
               <div>
@@ -54,7 +54,7 @@ export const EditTab: React.FC<EditTabProps> = ({
                 border: '1px solid var(--border)',
                 borderRadius: '12px',
                 padding: '1.5rem',
-                fontSize: '1.05rem',
+                fontSize: 'var(--type-reading)',
                 lineHeight: 1.6,
                 color: 'var(--text-primary)',
                 outline: 'none',
@@ -78,7 +78,7 @@ export const EditTab: React.FC<EditTabProps> = ({
             border: '1px solid var(--border)',
             borderRadius: '12px',
             padding: '1.5rem',
-            fontSize: '1.02rem',
+            fontSize: 'var(--type-reading)',
             lineHeight: 1.7,
             color: 'var(--text-primary)',
             overflow: 'auto',
@@ -106,7 +106,7 @@ export const EditTab: React.FC<EditTabProps> = ({
               { label: 'Segments', value: segmentsCount.toLocaleString() },
           ] as { label: string; value: string | number }[]).map(({ label, value }) => (
               <div key={label} style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
-                  <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>{value}</span>
+                  <span style={{ fontSize: 'var(--type-body)', fontWeight: 700, color: 'var(--text-primary)' }}>{value}</span>
                   <span style={{ fontSize: 'var(--type-micro)', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
               </div>
           ))}
@@ -115,7 +115,7 @@ export const EditTab: React.FC<EditTabProps> = ({
               <>
                   <div style={{ width: '1px', height: '16px', background: 'var(--border)', flexShrink: 0 }} />
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
-                      <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--action-primary)' }}>
+                      <span style={{ fontSize: 'var(--type-body)', fontWeight: 700, color: 'var(--action-primary)' }}>
                           {analysis.predicted_seconds >= 3600
                               ? `${Math.floor(analysis.predicted_seconds / 3600)}h ${Math.floor((analysis.predicted_seconds % 3600) / 60)}m`
                               : analysis.predicted_seconds >= 60
@@ -137,7 +137,7 @@ export const EditTab: React.FC<EditTabProps> = ({
                       borderRadius: '6px', padding: '0.2rem 0.5rem'
                   }}>
                       <AlertTriangle size={11} color={analysis.uncleanable === 0 ? 'var(--success-text)' : 'var(--warning)'} />
-                      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: analysis.uncleanable === 0 ? 'var(--success-text)' : 'var(--warning)' }}>
+                      <span style={{ fontSize: 'var(--type-micro)', fontWeight: 600, color: analysis.uncleanable === 0 ? 'var(--success-text)' : 'var(--warning)' }}>
                           {analysis.auto_fixed}/{analysis.raw_long_sentences} long sentences auto-fixed
                       </span>
                   </div>
@@ -150,7 +150,7 @@ export const EditTab: React.FC<EditTabProps> = ({
                           onClick={() => setAnalysis((prev: any) => ({ ...prev, _showUncleanable: !prev?._showUncleanable }))}
                       >
                           <AlertTriangle size={11} color="var(--error)" />
-                          <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--error)' }}>
+                          <span style={{ fontSize: 'var(--type-micro)', fontWeight: 600, color: 'var(--error)' }}>
                               ACTION REQUIRED: {analysis.uncleanable} unresolvable {analysis._showUncleanable ? <ChevronUp size={11} aria-hidden="true" /> : <ChevronDown size={11} aria-hidden="true" />}
                           </span>
                       </div>
@@ -170,7 +170,7 @@ export const EditTab: React.FC<EditTabProps> = ({
               flexDirection: 'column',
               gap: '0.5rem'
           }}>
-              <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--error)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <div style={{ fontSize: 'var(--type-micro)', fontWeight: 700, color: 'var(--error)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   !!! Action Required — These sentences are still too long after auto-split:
               </div>
               {(analysis.uncleanable_sentences || []).map((s: any, i: number) => (
@@ -183,7 +183,7 @@ export const EditTab: React.FC<EditTabProps> = ({
                       <div style={{ fontSize: 'var(--type-micro)', color: 'var(--error)', fontWeight: 600, marginBottom: '0.25rem' }}>
                           {s.length} characters — manually shorten or split this sentence:
                       </div>
-                      <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.5, fontFamily: 'serif' }}>
+                      <div style={{ fontSize: 'var(--type-callout)', color: 'var(--text-secondary)', lineHeight: 1.5, fontFamily: 'serif' }}>
                           {s.text}
                       </div>
                   </div>
