@@ -3,6 +3,25 @@ import time
 from unittest.mock import MagicMock, patch
 from app.db.state_jobs import update_job, Job
 
+
+def _seed_history(rows):
+    """Write calibration rows through the real recorder, as renders do."""
+    from app.db.performance import record_render_sample
+
+    for row in rows:
+        synthesis = float(row.get("synthesis_duration_seconds") or 1.0)
+        overhead = float(row.get("inter_group_overhead_seconds") or 0.0)
+        record_render_sample(
+            engine=row["engine"],
+            tts_model=row.get("tts_model"),
+            chars=int(row.get("chars", 1000)),
+            segment_count=int(row.get("segment_count", 1)),
+            cps=row["cps"],
+            duration_seconds=synthesis + overhead,
+            synthesis_duration_seconds=synthesis,
+            completed_at=row.get("completed_at"),
+        )
+
 def test_heartbeat_eta_stability():
     """Verify that progress heartbeats do not update or push out the estimated_end_at."""
     job_id = "eta_test_job"
@@ -102,26 +121,10 @@ def test_expected_duration_filters_history_by_plugin_model(tmp_path, monkeypatch
     save_settings(plugin_dir, {"model": "fast-model"})
 
     monkeypatch.setattr("app.core.config.PLUGINS_DIR", plugins_dir)
-    monkeypatch.setattr(
-        "app.db.state.get_performance_metrics",
-        lambda: {
-            "engine_cps": {},
-            "render_history": [
-                {
-                    "engine": "enginea",
-                    "tts_model": "slow-model",
-                    "cps": 1.0,
-                    "seconds_per_segment": 1.0,
-                },
-                {
-                    "engine": "enginea",
-                    "tts_model": "fast-model",
-                    "cps": 100.0,
-                    "seconds_per_segment": 1.0,
-                },
-            ],
-        },
-    )
+    _seed_history([
+        {"engine": "enginea", "tts_model": "slow-model", "cps": 1.0},
+        {"engine": "enginea", "tts_model": "fast-model", "cps": 100.0},
+    ])
 
     duration = StudioTask().get_expected_duration("x" * 1670, "enginea")
 
@@ -138,19 +141,10 @@ def test_expected_duration_uses_calibrated_overhead_and_cps(tmp_path, monkeypatc
     save_settings(plugin_dir, {"model": "custom-model"})
 
     monkeypatch.setattr("app.core.config.PLUGINS_DIR", plugins_dir)
-    monkeypatch.setattr(
-        "app.db.state.get_performance_metrics",
-        lambda: {
-            "render_history": [
-                {
-                    "engine": "engined",
-                    "tts_model": "custom-model",
-                    "cps": 50.0,
-                    "inter_group_overhead_seconds": 10.0,
-                }
-            ]
-        }
-    )
+    _seed_history([
+        {"engine": "engined", "tts_model": "custom-model", "cps": 50.0,
+         "synthesis_duration_seconds": 20.0, "inter_group_overhead_seconds": 10.0},
+    ])
 
     # Chars = 1000, CPS = 50.0 -> Synthesis = 20.0s
     # group_count = 1 -> overhead is (1 - 1) * 10 = 0.0s
@@ -204,11 +198,7 @@ def test_uncalibrated_model_suppresses_eta(tmp_path, monkeypatch):
     save_settings(plugin_dir, {"model": "uncalibrated-model"})
 
     monkeypatch.setattr("app.core.config.PLUGINS_DIR", plugins_dir)
-    # get_performance_metrics returns empty history
-    monkeypatch.setattr(
-        "app.db.state.get_performance_metrics",
-        lambda: {"engine_cps": {}, "render_history": []},
-    )
+    # No render history recorded for this engine.
 
     duration = StudioTask().get_expected_duration("x" * 1000, "enginec")
     # New honest contract: no calibration → None, not a fabricated baseline estimate.
@@ -247,10 +237,7 @@ def test_eta_behavior_unchanged_by_speed_multiplier_setting(tmp_path, monkeypatc
             "completed_at": now
         }
     ]
-    monkeypatch.setattr(
-        "app.db.state.get_performance_metrics",
-        lambda: {"engine_cps": {}, "render_history": mock_history},
-    )
+    _seed_history(mock_history)
 
     # Chars = 1000. Under robust mean, CPS is 50.0. Overhead is 0.0.
     # Expected synthesis time = 1000 / 50.0 = 20.0s.
@@ -286,10 +273,7 @@ def test_get_expected_duration_uses_real_group_count(tmp_path, monkeypatch):
             "completed_at": now
         }
     ]
-    monkeypatch.setattr(
-        "app.db.state.get_performance_metrics",
-        lambda: {"engine_cps": {}, "render_history": mock_history},
-    )
+    _seed_history(mock_history)
 
     # Mock chunk groups and segments
     mock_segments = [
@@ -360,10 +344,7 @@ def test_get_expected_duration_prefers_self_script(tmp_path, monkeypatch):
             "completed_at": now
         }
     ]
-    monkeypatch.setattr(
-        "app.db.state.get_performance_metrics",
-        lambda: {"engine_cps": {}, "render_history": mock_history},
-    )
+    _seed_history(mock_history)
 
     # If task has a script with 2 entries -> group_count = 2
     # Chars = 1000, CPS = 50.0 -> Synthesis = 20.0s

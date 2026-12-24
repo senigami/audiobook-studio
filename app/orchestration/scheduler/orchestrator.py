@@ -1000,8 +1000,26 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
             chapter_dir = get_chapter_dir(project_id, chapter_id)
             segments = get_chapter_segments(chapter_id)
 
+            # A forced whole-chapter render stays forced after a restart
+            # (#591): the queue row records the flag (migration 4). A line it
+            # already rendered before the restart (done since the row started)
+            # is kept; every other line renders again, valid or not.
+            force_rerender = bool(payload.get("force_rerender"))
+            forced_since = payload.get("started_at")
+
+            def _rendered_by_this_job(group: dict) -> bool:
+                if forced_since is None:
+                    return False
+                return all(
+                    segment.get("audio_status") == "done"
+                    and (segment.get("audio_generated_at") or 0) >= float(forced_since)
+                    for segment in group.get("segments") or []
+                )
+
             def needs_render_fn(group: dict) -> bool:
-                return _group_needs_render(group, chapter_dir)
+                if _group_needs_render(group, chapter_dir):
+                    return True
+                return force_rerender and not _rendered_by_this_job(group)
 
             def resolve_existing_output_fn(group: dict) -> str | None:
                 existing = _group_ready_audio_path(group, chapter_dir)

@@ -114,9 +114,8 @@ def _run_dispatch_with_markers(
          patch("app.api.ws.broadcast_tts_log_line", lambda **kw: None), \
          patch("app.db.state.update_job", lambda job_id, **kwargs: None), \
          patch("app.db.state.get_jobs", return_value={}), \
-         patch("app.db.state.get_performance_metrics", return_value={"render_history": []}), \
          patch("app.tts_server.performance_settings.resolve_engine_settings_model", return_value=None), \
-         patch("app.tts_server.performance_settings.filter_history_for_engine_model", return_value=[]), \
+         patch("app.tts_server.performance_settings.engine_model_render_history", return_value=[]), \
          patch("app.orchestration.scheduler.eta.get_calibrated_model_params", return_value=None):
         orchestrator._dispatch(task=task, context=context)
 

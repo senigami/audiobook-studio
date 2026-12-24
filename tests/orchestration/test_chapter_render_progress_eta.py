@@ -10,6 +10,7 @@ runs are counted by a wrapper that calls the real run.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import threading
 import time
@@ -71,7 +72,31 @@ def _reset_semaphores(monkeypatch):
     _res._global_cap_gate.reset()
 
 
-def _render(chapter_engine: str, voice_engines: dict[str, str], render_cap: int = CAP) -> list[tuple[int, dict]]:
+XTTS_SYNTHESIS_SECONDS = 3.0
+
+
+def _engine_timing() -> dict:
+    """What the TTS server returns for an engine that times its own render (XTTS)."""
+    finished = time.time()
+    started = finished - XTTS_SYNTHESIS_SECONDS
+    return {
+        "engine_activity_started_at": started,
+        "chapter_render_started_at": started,
+        "chapter_render_completed_at": finished,
+        "segments": [],
+        "model_load_seconds": 0.0,
+        "synthesis_duration_seconds": XTTS_SYNTHESIS_SECONDS,
+        "sum_segment_render_seconds": XTTS_SYNTHESIS_SECONDS,
+        "inter_group_overhead_seconds": 0.0,
+    }
+
+
+def _render(
+    chapter_engine: str,
+    voice_engines: dict[str, str],
+    render_cap: int = CAP,
+    timed_engines: frozenset[str] = frozenset(),
+) -> list[tuple[int, dict]]:
     """Render a SEGMENTS-line chapter; return (lines finished, frame) pairs for the parent job."""
     from app.api import ws
     from app.api.routers.generation_shared import _build_chapter_synthesis_task
@@ -113,6 +138,10 @@ def _render(chapter_engine: str, voice_engines: dict[str, str], render_cap: int 
             out = Path(request["output_path"])
             segment_id = (request.get("segment_ids") or ["x"])[0]
             _write_wav(out)
+            if timed_engines and request.get("engine_id") not in timed_engines:
+                # A cloud engine (ElevenLabs) returns its file with no timing
+                # and writes no segment markers.
+                return {"status": "ok", "output_path": str(out)}
             watchdog._drain_stream(None, "stdout", _Lines([
                 f"[START_SYNTHESIS] {task_id}\n",
                 f"[START_SEGMENT] {segment_id} {task_id}\n",
@@ -120,7 +149,10 @@ def _render(chapter_engine: str, voice_engines: dict[str, str], render_cap: int 
                 f"[PROGRESS] 100% {task_id}\n",
                 f"[SEGMENT_SAVED] {out} {task_id}\n",
             ]))
-            return {"status": "ok", "output_path": str(out)}
+            result = {"status": "ok", "output_path": str(out)}
+            if request.get("engine_id") in timed_engines:
+                result["timing"] = _engine_timing()
+            return result
 
         def cancel(self, _task_id):
             return None
@@ -140,6 +172,13 @@ def _render(chapter_engine: str, voice_engines: dict[str, str], render_cap: int 
     put_job(Job(id=task_id, project_id=project_id, chapter_id=chapter_id, engine=chapter_engine,
                 status="queued", created_at=time.time()))
 
+    # The lines render through this test's engine only when it times some
+    # engines; the other tests keep the app's own (mocked) bridge.
+    own_bridge = (
+        patch("app.api.routers.generation_shared.create_orchestrator", return_value=orchestrator)
+        if timed_engines else contextlib.nullcontext()
+    )
+
     def cap(_engine_id):
         return ResourceClaim(gpu=False, vram_mb=0, cpu_heavy=False, exclusive=False, engine_class="cloud", cap=render_cap)
 
@@ -153,7 +192,8 @@ def _render(chapter_engine: str, voice_engines: dict[str, str], render_cap: int 
              patch.object(segment_synthesis.SegmentSynthesisTask, "run",
                           counted_dispatch(segment_synthesis.SegmentSynthesisTask.run)), \
              patch("app.domain.chunk_groups.resolve_profile_engine",
-                   side_effect=lambda name, *_a, **_k: voice_engines.get(name, chapter_engine)):
+                   side_effect=lambda name, *_a, **_k: voice_engines.get(name, chapter_engine)), \
+             own_bridge:
             task = _build_chapter_synthesis_task(
                 task_id=task_id, engine_id=chapter_engine, chapter_id=chapter_id, project_id=project_id,
                 output_path=str(get_chapter_dir(project_id, chapter_id) / "chapter.wav"),
@@ -322,3 +362,32 @@ def test_mixed_chapter_countdown_follows_each_lines_own_engine_time():
     by_characters = int(round(start * (1 - 1 / SEGMENTS)))
     assert by_time != by_characters
     assert after_first_line == [by_time], (after_first_line, by_time, by_characters)
+
+
+def _sample_rows_by_engine() -> dict[str, list[float]]:
+    from app.db.core import get_studio_connection
+
+    with get_studio_connection() as conn:
+        rows = conn.execute(
+            "SELECT engine, synthesis_duration_seconds FROM render_performance_samples"
+        ).fetchall()
+    found: dict[str, list[float]] = {}
+    for row in rows:
+        found.setdefault(row["engine"], []).append(row["synthesis_duration_seconds"])
+    return found
+
+
+def test_mixed_chapter_records_one_speed_sample_per_line_under_its_own_engine():
+    """#609: every line a Mixed chapter renders records a sample under its own engine.
+
+    XTTS reports its own timing, so its rows keep that timing; ElevenLabs
+    reports none, so its rows are timed by the call.
+    """
+    frames = _render("mixed", {"Ava": "xtts", "Ben": "elevenlabs"}, timed_engines=frozenset({"xtts"}))
+
+    _assert_progress_covers_the_whole_chapter(frames)
+    samples = _sample_rows_by_engine()
+    assert sorted(samples) == ["elevenlabs", "xtts"]
+    assert samples["xtts"] == [XTTS_SYNTHESIS_SECONDS] * (SEGMENTS // 2)
+    assert len(samples["elevenlabs"]) == SEGMENTS // 2
+    assert all(0 < seconds < XTTS_SYNTHESIS_SECONDS for seconds in samples["elevenlabs"])

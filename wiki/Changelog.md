@@ -16,6 +16,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-12-24
 
+- **Mixed chapters get their countdown after one render:** lines a mixed chapter sent to ElevenLabs (or another cloud engine) never counted toward that engine's speed, so a mixed chapter never showed how long was left. Each line now counts toward its own engine, and each engine's speed is read from its own renders, so a long XTTS render no longer makes ElevenLabs look new again. A mixed chapter now shows a countdown once each of its engines has rendered a line or been verified on the Engines page. Single-engine XTTS chapters count down as before.
+
+- **Deleting a character marks its chapters out of date:** the character's lines were reset, but the chapter still looked finished and could be assembled with audio in the deleted character's voice. Those chapters now show as needing a re-render, the same as after a voice change. The old chapter audio stays until you re-render.
+
+- **A rebuild stays a rebuild after a restart:** if the app restarted in the middle of rebuilding a chapter, the rebuild carried on as a normal render and kept lines it was meant to redo. It now redoes the lines it had not reached and keeps the ones it already rebuilt.
+
+- **Stop catches a chapter that is starting or finishing:** stopping a chapter from the chapter editor while it was getting ready or wrapping up could leave its queue row looking active. Those rows are now stopped too.
+
 - **Mixed chapters keep every voice at its real speed:** in a chapter that mixes engines, lines from an engine that records at a different sample rate (ElevenLabs at 22050 Hz next to XTTS at 24000 Hz) used to play about 9% fast and a little higher in the finished chapter. The chapter build now converts those lines to the chapter's rate first, so every line keeps its real speed and the chapter's length matches its lines. Chapters from one engine build exactly as before.
 
 - **Screen readers find every page and control:** the empty Library and the Reader page now have a page heading, the play button in the variant editor says which variant it plays, and a voice's variant list no longer puts buttons inside buttons, so screen readers read each control on its own. Keyboard use and the look are unchanged.

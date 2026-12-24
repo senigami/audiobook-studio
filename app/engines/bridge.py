@@ -120,19 +120,15 @@ class VoiceBridge:
 
         # Enrich with operational speed calibration metrics
         try:
-            from app.db.state import get_performance_metrics  # noqa: PLC0415
             from app.tts_server.performance_settings import (  # noqa: PLC0415
                 computer_speed_multiplier_from_cps,
                 resolve_engine_settings_model,
-                filter_history_for_engine_model,
+                engine_model_render_history,
             )
             from app.orchestration.scheduler.eta import (  # noqa: PLC0415
                 get_calibrated_model_params,
                 get_calibration_confidence,
             )
-
-            perf = get_performance_metrics()
-            all_history = perf.get("render_history") or []
 
             for data in results:
                 engine_id = data.get("engine_id")
@@ -140,7 +136,7 @@ class VoiceBridge:
                     continue
                 try:
                     tts_model = resolve_engine_settings_model(engine_id)
-                    history = filter_history_for_engine_model(all_history, engine_id, tts_model)
+                    history = engine_model_render_history(engine_id, tts_model)
                     params = get_calibrated_model_params(history)
                     confidence = get_calibration_confidence(history)
                     current_settings = data.get("current_settings")

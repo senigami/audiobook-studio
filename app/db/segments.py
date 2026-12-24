@@ -133,23 +133,38 @@ def get_chapter_segments(chapter_id: str) -> List[Dict[str, Any]]:
             project_id = crow['project_id'] if crow else None
 
             processing_ids = [row["id"] for row in rows if row["audio_status"] == "processing"]
-            if processing_ids and not _chapter_has_active_generation(chapter_id):
-                placeholders = ",".join(["?"] * len(processing_ids))
+
+    # The job state is read with the database lock released (#573):
+    # update_job holds the state lock and then takes the database lock, so
+    # reading jobs while holding the database lock could deadlock.
+    if processing_ids and not _chapter_has_active_generation(chapter_id):
+        placeholders = ",".join(["?"] * len(processing_ids))
+        with _db_lock:
+            with get_connection() as conn:
+                cursor = conn.cursor()
+                # Only lines still processing: one finished since the read keeps its audio.
                 cursor.execute(
-                    f"""
-                    UPDATE chapter_segments
-                    SET audio_status = 'unprocessed',
-                        audio_file_path = NULL,
-                        audio_generated_at = NULL
-                    WHERE id IN ({placeholders})
-                    """,
+                    f"SELECT id FROM chapter_segments WHERE id IN ({placeholders}) AND audio_status = 'processing'",
                     processing_ids,
                 )
-                conn.commit()
-                for s in rows:
-                    if s["id"] in processing_ids:
-                        s["audio_status"] = "unprocessed"
-                        s["audio_file_path"] = None
+                reset_ids = {row["id"] for row in cursor.fetchall()}
+                if reset_ids:
+                    reset_placeholders = ",".join(["?"] * len(reset_ids))
+                    cursor.execute(
+                        f"""
+                        UPDATE chapter_segments
+                        SET audio_status = 'unprocessed',
+                            audio_file_path = NULL,
+                            audio_generated_at = NULL
+                        WHERE id IN ({reset_placeholders})
+                        """,
+                        list(reset_ids),
+                    )
+                    conn.commit()
+        for s in rows:
+            if s["id"] in reset_ids:
+                s["audio_status"] = "unprocessed"
+                s["audio_file_path"] = None
 
     # Rule 3: Disk as Source of Truth - Outside Lock
     from ..core import config

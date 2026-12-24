@@ -252,6 +252,9 @@ class _SyntheticSegmentTask(StudioTask):
 
     source: str = "ui"
     skip_registry_dispatch: bool = True
+    # One line per bridge call, so an engine that reports no timing still
+    # records that line's speed from the call's wall time (#609).
+    times_bridge_call_as_render: bool = True
 
     def __init__(
         self,

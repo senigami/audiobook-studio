@@ -145,6 +145,44 @@ def normalize_tts_model(tts_model: Any) -> str | None:
     return normalized or None
 
 
+def _engine_default_model(engine_id: str) -> str | None:
+    """The model the engine's settings schema names as its default, if any."""
+    from app.tts_server.plugin_loader import get_plugin_dir  # noqa: PLC0415
+    try:
+        plugin_dir = get_plugin_dir(engine_id)
+        if plugin_dir.is_dir():  # lgtm[py/path-injection]
+            schema_path = _contained_path(plugin_dir, "settings_schema.json")  # lgtm[py/path-injection]
+            if schema_path.is_file():
+                import json
+                schema = json.loads(schema_path.read_text(encoding="utf-8"))  # lgtm[py/path-injection]
+                return normalize_tts_model(schema.get("properties", {}).get("model", {}).get("default"))
+    except Exception:
+        pass
+    return None
+
+
+def _accepted_models(engine_id: str, tts_model: str | None) -> tuple[set[str], bool]:
+    """Which stored models count as ``tts_model`` for this engine.
+
+    Returns ``(models, accept_null)``: a row matches when its model is in
+    ``models``, or it has no model and ``accept_null`` is true. A row with no
+    model counts as the default model; asking for no model counts the
+    default model's rows.
+    """
+    target = normalize_tts_model(tts_model)
+    default = _engine_default_model(engine_id)
+    models: set[str] = set()
+    accept_null = False
+    if target is not None:
+        models.add(target)
+        accept_null = target == default
+    else:
+        accept_null = True
+        if default is not None:
+            models.add(default)
+    return models, accept_null
+
+
 def filter_history_for_engine_model(
     history: list[dict[str, Any]],
     engine_id: str,
@@ -160,33 +198,37 @@ def filter_history_for_engine_model(
     validate_engine_id(engine_id)
     if has_behavior(engine_id, "delegation_only"):
         return []
-    engine_history = [sample for sample in history if sample.get("engine") == engine_id]
-
-    # Resolve default model from settings schema to handle missing/historical model fields
-    default_model = None
-    from app.tts_server.plugin_loader import get_plugin_dir  # noqa: PLC0415
-    try:
-        plugin_dir = get_plugin_dir(engine_id)
-        if plugin_dir.is_dir():  # lgtm[py/path-injection]
-            schema_path = _contained_path(plugin_dir, "settings_schema.json")  # lgtm[py/path-injection]
-            if schema_path.is_file():
-                import json
-                schema = json.loads(schema_path.read_text(encoding="utf-8"))  # lgtm[py/path-injection]
-                default_model = schema.get("properties", {}).get("model", {}).get("default")
-    except Exception:
-        pass
-
-    normalized_target = normalize_tts_model(tts_model)
-    normalized_default = normalize_tts_model(default_model)
-
+    models, accept_null = _accepted_models(engine_id, tts_model)
     res = []
-    for sample in engine_history:
+    for sample in history:
+        if sample.get("engine") != engine_id:
+            continue
         sample_model = normalize_tts_model(sample.get("tts_model"))
-        if sample_model == normalized_target:
+        if sample_model in models or (sample_model is None and accept_null):
             res.append(sample)
-        elif normalized_target and normalized_target == normalized_default and sample_model is None:
-            res.append(sample)
-        elif normalized_target is None and sample_model == normalized_default:
-            res.append(sample)
-
     return res
+
+
+def engine_model_render_history(
+    engine_id: str,
+    tts_model: str | None,
+    limit: int = 100,
+) -> list[dict[str, Any]]:
+    """The newest ``limit`` render samples for this engine and model, oldest first.
+
+    Read per engine in SQL (#609): the shared newest-100 window let one long
+    render on another engine push an engine's rows out, so it read as
+    uncalibrated. Same matching rules as ``filter_history_for_engine_model``.
+    """
+    validate_engine_id(engine_id)
+    if has_behavior(engine_id, "delegation_only"):
+        return []
+    from app.db.performance import get_render_history  # noqa: PLC0415
+
+    models, accept_null = _accepted_models(engine_id, tts_model)
+    return get_render_history(
+        limit,
+        engine=engine_id,
+        tts_models=sorted(models),
+        include_null_model=accept_null,
+    )

@@ -182,9 +182,8 @@ class TestBridgeDescribeRegistry:
 
         bridge = _make_bridge_with_client(mock_client)
 
-        with patch("app.db.state.get_performance_metrics", return_value={"render_history": [{"engine": "xtts"}]}), \
-             patch("app.tts_server.performance_settings.resolve_engine_settings_model", return_value="xtts-v2"), \
-             patch("app.tts_server.performance_settings.filter_history_for_engine_model", return_value=[{"engine": "xtts", "tts_model": "xtts-v2"}]), \
+        with patch("app.tts_server.performance_settings.resolve_engine_settings_model", return_value="xtts-v2"), \
+             patch("app.tts_server.performance_settings.engine_model_render_history", return_value=[{"engine": "xtts", "tts_model": "xtts-v2"}]), \
              patch("app.orchestration.scheduler.eta.get_calibrated_model_params", return_value=(33.4, 0.9)):
             result = bridge.describe_registry()
 
@@ -208,9 +207,8 @@ class TestBridgeDescribeRegistry:
             {"engine": "xtts", "tts_model": "xtts-v2", "cps": 40.0, "completed_at": 1780329600.0},
         ]
 
-        with patch("app.db.state.get_performance_metrics", return_value={"render_history": history}), \
-             patch("app.tts_server.performance_settings.resolve_engine_settings_model", return_value="xtts-v2"), \
-             patch("app.tts_server.performance_settings.filter_history_for_engine_model", return_value=history), \
+        with patch("app.tts_server.performance_settings.resolve_engine_settings_model", return_value="xtts-v2"), \
+             patch("app.tts_server.performance_settings.engine_model_render_history", return_value=history), \
              patch("app.orchestration.scheduler.eta.get_calibrated_model_params", return_value=(33.4, 0.9)):
             result = bridge.describe_registry()
 
@@ -236,9 +234,8 @@ class TestBridgeDescribeRegistry:
             {"engine": "xtts", "tts_model": "xtts-v2", "cps": 22.0, "completed_at": 103.0},
             {"engine": "xtts", "tts_model": "xtts-v2", "cps": 20.0, "completed_at": 104.0},
         ]
-        with patch("app.db.state.get_performance_metrics", return_value={"render_history": history}), \
-             patch("app.tts_server.performance_settings.resolve_engine_settings_model", return_value="xtts-v2"), \
-             patch("app.tts_server.performance_settings.filter_history_for_engine_model", return_value=history):
+        with patch("app.tts_server.performance_settings.resolve_engine_settings_model", return_value="xtts-v2"), \
+             patch("app.tts_server.performance_settings.engine_model_render_history", return_value=history):
             result = bridge.describe_registry()
 
         assert result[0]["calibration_confidence_percent"] is not None
@@ -261,9 +258,8 @@ class TestBridgeDescribeRegistry:
             {"engine": "xtts", "tts_model": "xtts-v2", "cps": 19.0, "completed_at": 102.0},
             {"engine": "xtts", "tts_model": "xtts-v2", "cps": 22.0, "completed_at": 103.0},
         ]
-        with patch("app.db.state.get_performance_metrics", return_value={"render_history": history}), \
-             patch("app.tts_server.performance_settings.resolve_engine_settings_model", return_value="xtts-v2"), \
-             patch("app.tts_server.performance_settings.filter_history_for_engine_model", return_value=history):
+        with patch("app.tts_server.performance_settings.resolve_engine_settings_model", return_value="xtts-v2"), \
+             patch("app.tts_server.performance_settings.engine_model_render_history", return_value=history):
             result = bridge.describe_registry()
 
         assert result[0]["calibration_confidence_percent"] is None

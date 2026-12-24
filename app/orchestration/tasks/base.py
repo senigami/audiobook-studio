@@ -142,17 +142,14 @@ class StudioTask:
     def get_expected_duration(self, text: str, engine_id: str) -> float | None:
         """Estimate the expected duration of a synthesis task based on historical metrics."""
         try:
-            from app.db.state import get_performance_metrics  # noqa: PLC0415
             from app.orchestration.scheduler.eta import get_calibrated_model_params, calculate_chapter_startup_eta  # noqa: PLC0415
             from app.tts_server.performance_settings import (  # noqa: PLC0415
-                filter_history_for_engine_model,
+                engine_model_render_history,
                 resolve_engine_settings_model,
             )
 
-            perf = get_performance_metrics()
-            all_history = perf.get("render_history") or []
             tts_model = resolve_engine_settings_model(engine_id)
-            history = filter_history_for_engine_model(all_history, engine_id, tts_model)
+            history = engine_model_render_history(engine_id, tts_model)
 
             params = get_calibrated_model_params(history)
             if not params:

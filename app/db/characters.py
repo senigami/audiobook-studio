@@ -53,6 +53,11 @@ def delete_character(character_id: str) -> bool:
             # deleted character's voice is now stale, so invalidate it so the line
             # re-renders with the narrator/default voice.
             cursor.execute(
+                "SELECT DISTINCT chapter_id FROM chapter_segments WHERE character_id = ?",
+                (character_id,),
+            )
+            affected_chapter_ids = [row["chapter_id"] for row in cursor.fetchall() if row["chapter_id"]]
+            cursor.execute(
                 """
                 UPDATE chapter_segments
                 SET character_id = NULL,
@@ -64,6 +69,15 @@ def delete_character(character_id: str) -> bool:
                 """,
                 (character_id,),
             )
+            # Those chapters' audio no longer matches their cast: mark them
+            # stale the way a voice change does (#574, #527), keeping the file
+            # and its render time until a re-render replaces it.
+            if affected_chapter_ids:
+                placeholders = ",".join("?" for _ in affected_chapter_ids)
+                cursor.execute(
+                    f"UPDATE chapters SET text_last_modified = ?, audio_status = 'unprocessed' WHERE id IN ({placeholders})",
+                    (time.time(), *affected_chapter_ids),
+                )
             cursor.execute("DELETE FROM characters WHERE id = ?", (character_id,))
             conn.commit()
             return cursor.rowcount > 0
