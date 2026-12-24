@@ -31,7 +31,7 @@ Goal: plugins talk to Studio only through the versioned SDK.
 - [ ] **3a. Studio-side SDK (`StudioPluginContext`) + version validation** — doc 02 (sections 3, 4, 6). Includes `check_output`, contract-version enforcement, `_ensure_plugin_package_hierarchy` dedup.
 - [ ] **3b. Migrate the three plugins** off `app.*` imports — doc 02 §6 steps; acceptance: zero `app.*` imports under `plugins/` outside the SDK namespace.
   *Note (#313, accepted):* `tts_engines/tts_mixed/` keeps function-body `app.*` imports in `handler.py` and `engine.py`; the owner accepted them because the mixed engine is bundled (OD-0047). The zero-import rule applies to engines that ship from their own repos.
-- [ ] **3c. Plugin template** — doc 03 (`design-docs/specs/plugin_template/`), validated by `discover_plugins` + verification runner + the AST no-imports check.
+- [ ] **3c. Plugin template** — doc 03 (`docs/plugin-sdk/plugin-template/`), validated by `discover_plugins` + verification runner + the AST no-imports check.
 - [ ] **Gate:** all engines render through the SDK; manifest/SDK/schema/envelope versions rejected when wrong (tests).
 
 ## Stage 4 — Voice metadata & standalone repos

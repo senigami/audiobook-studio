@@ -283,6 +283,10 @@ These are dev tools, not production features.
 
 ### 4.6 Split `App.tsx` (schedule — do not execute in this pass)
 
+> **Obsolete (verified 2026-12-24, #197):** `wc -l frontend/src/app/App.tsx` is 385 lines, under the
+> 500-line threshold, and the three hosts this step wanted already exist as
+> `frontend/src/app/QueueDrawerHost.tsx`, `NotificationsHost.tsx` and `StartupGate.tsx`. Nothing to file.
+
 **Verified:** `frontend/src/app/App.tsx` is 442 lines combining routes, drawer, toasts, modal, loading, and overlay logic.
 
 - [ ] This is a scheduling item only. Create a follow-up task:
@@ -294,6 +298,9 @@ These are dev tools, not production features.
 - **Acceptance:** Task is filed; no code changed in this step.
 
 ### 4.7 `runtimeDebug.ts` — split/schedule
+
+> **Obsolete (verified 2026-12-24, #197):** `wc -l frontend/src/utils/runtimeDebug.ts` is 402 lines,
+> under the 500-line threshold. Nothing to file.
 
 - [ ] This is a scheduling item. `frontend/src/utils/runtimeDebug.ts` (~400 lines). Plans call for retiring the legacy timeline portion.
 - [ ] File in `design-docs/plans/master_agnostic_tasks.md`: split into `timelineDebug.ts` (to be retired) and `runtimeMetrics.ts` (to be retained).
@@ -336,7 +343,8 @@ These are dev tools, not production features.
 | 4.5 | Gate dev routes | Low | — |
 | 4.8 | Normalize API | Medium | Manual audit |
 | 4.9 | Unify inputs | Medium | Owner decision resolved: `.form-input` + `GlassInput` |
-| 3.4, 4.6, 4.7 | Schedule only | None | — |
+| 3.4 | Schedule only | None | — |
+| 4.6, 4.7 | Obsolete (both files under 500 lines, 2026-12-24) | None | `wc -l` |
 
 ---
 

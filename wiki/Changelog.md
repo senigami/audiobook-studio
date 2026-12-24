@@ -14,6 +14,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-12-24
 
+- **Screen readers find every page and control:** the empty Library and the Reader page now have a page heading, the play button in the variant editor says which variant it plays, and a voice's variant list no longer puts buttons inside buttons, so screen readers read each control on its own. Keyboard use and the look are unchanged.
+
 - **A stopped rebuild no longer says "Stopped at 40 of 40":** when you stop a rebuild of a chapter that was already fully rendered, the Queue history now counts only the lines the rebuild rendered again. The queue remembers which jobs were rebuilds, so this holds for older history rows too (rows from before this update keep the old count).
 
 ## [Changed] - 2026-12-23

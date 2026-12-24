@@ -855,24 +855,28 @@ MIT
 
 ### Step 1 — Create template directory structure
 
-- [ ] Create `design-docs/specs/plugin_template/` in the `audiobook-factory` repo.
-- [ ] Copy the file contents from §2–§7 above into the following paths:
-  - `design-docs/specs/plugin_template/manifest.json`
-  - `design-docs/specs/plugin_template/settings_schema.json`
-  - `design-docs/specs/plugin_template/requirements.txt`
-  - `design-docs/specs/plugin_template/README.md`
-  - `design-docs/specs/plugin_template/plugin/__init__.py` (empty)
-  - `design-docs/specs/plugin_template/plugin/server/__init__.py` (empty)
-  - `design-docs/specs/plugin_template/plugin/server/engine.py`
-  - `design-docs/specs/plugin_template/plugin/studio/__init__.py` (empty)
-  - `design-docs/specs/plugin_template/plugin/studio/handler.py`
-  - `design-docs/specs/plugin_template/assets/.gitkeep`
+> **Path correction (2026-12-24, #197):** the template lives at `docs/plugin-sdk/plugin-template/`
+> (manifest, settings schema, requirements, README, `interface.py`, `plugin/{core,server,studio}/`,
+> `tests/`). The old `design-docs/specs/plugin_template/` path never held it.
 
-**Acceptance:** `ls design-docs/specs/plugin_template/` lists all of the above files.
+- [ ] Create `docs/plugin-sdk/plugin-template/` in the `audiobook-factory` repo.
+- [ ] Copy the file contents from §2–§7 above into the following paths:
+  - `docs/plugin-sdk/plugin-template/manifest.json`
+  - `docs/plugin-sdk/plugin-template/settings_schema.json`
+  - `docs/plugin-sdk/plugin-template/requirements.txt`
+  - `docs/plugin-sdk/plugin-template/README.md`
+  - `docs/plugin-sdk/plugin-template/plugin/__init__.py` (empty)
+  - `docs/plugin-sdk/plugin-template/plugin/server/__init__.py` (empty)
+  - `docs/plugin-sdk/plugin-template/plugin/server/engine.py`
+  - `docs/plugin-sdk/plugin-template/plugin/studio/__init__.py` (empty)
+  - `docs/plugin-sdk/plugin-template/plugin/studio/handler.py`
+  - `docs/plugin-sdk/plugin-template/assets/.gitkeep`
+
+**Acceptance:** `ls docs/plugin-sdk/plugin-template/` lists all of the above files.
 
 ### Step 2 — Install template as a test plugin
 
-- [ ] Symlink or copy `design-docs/specs/plugin_template/` to `plugins/tts_template/`
+- [ ] Symlink or copy `docs/plugin-sdk/plugin-template/` to `plugins/tts_template/`
   (only in a dev environment, never in production).
 - [ ] Update `manifest.json` `engine_id` to `"template"` so it satisfies the
   folder regex (`tts_template` → engine_id `template`).

@@ -10,8 +10,11 @@ block the release.
 ### Localization implementation
 **Source:** [`phase_12_multilingual_interface_plan.md`](../../proposals/localization_interface_plan.md)
 + [`examples/`](../../proposals/localization_interface_examples/). **Spec is done**
-(`design-docs/specs/interface-localization.md`); **implementation is not started** — no `frontend/src/i18n/`,
-no i18n library, no committed source catalogs (the `examples/` locales are review-only, `completion=0`).
+(`design-docs/specs/interface-localization.md`); **implementation is scaffolded only** (corrected
+2026-12-24, #197): `frontend/src/i18n/` exists since #126 (2026-07-11) with `index.ts`,
+`useTranslation.ts` and one source catalog, `locales/en-US/welcome.json`, and `i18next` plus
+`react-i18next` are in `frontend/package.json`. No app component calls `useTranslation` yet, so the UI
+is still English-only (the `examples/` locales are review-only, `completion=0`).
 **Status:** **RESOLVED 2026-06-20 — post-v2.0** (owner). Spec stays; implementation is not part of the
 v2.0 release.
 
