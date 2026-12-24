@@ -79,7 +79,7 @@ describe('AddChapterModal', () => {
     expect(await screen.findByTestId('chapter-drop-zone')).toBeInTheDocument();
 
     fireEvent.keyDown(blank, { key: 'ArrowLeft' });
-    expect(screen.getByRole('radio', { name: 'Paste' })).toHaveAttribute('aria-checked', 'true');
+    expect(await screen.findByRole('radio', { name: 'Paste' })).toHaveAttribute('aria-checked', 'true');
   });
 });
 
