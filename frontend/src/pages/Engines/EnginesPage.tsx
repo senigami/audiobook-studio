@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { EnginesPanel } from '@/pages/Engines/components/EnginesPanel';
 import { HardwareNotice } from '@/pages/Engines/components/HardwareNotice';
 import { VoiceModulesPanel } from '@/pages/Engines/components/VoiceModulesPanel';
@@ -18,6 +18,13 @@ interface EnginesPageProps {
 
 export const EnginesPage: React.FC<EnginesPageProps> = ({ startupReady = true, onRefresh, onShowNotification, settings }) => {
   const [view, setView] = useState<EnginesView>('engines');
+  // Set once the person has left the Engines view, so coming back moves focus
+  // to the Installed heading instead of dropping it on the page.
+  const [returning, setReturning] = useState(false);
+  const moduleHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  useEffect(() => {
+    if (view === 'module-settings') moduleHeadingRef.current?.focus();
+  }, [view]);
   const [engines, setEngines] = useState<TtsEngine[]>([]);
   const [enginesLoading, setEnginesLoading] = useState(false);
 
@@ -56,7 +63,11 @@ export const EnginesPage: React.FC<EnginesPageProps> = ({ startupReady = true, o
             onRefresh={handleRefreshAll}
             onShowNotification={onShowNotification}
             settings={settings}
-            onOpenModuleSettings={() => setView('module-settings')}
+            onOpenModuleSettings={() => {
+              setReturning(true);
+              setView('module-settings');
+            }}
+            focusInstalled={returning}
           />
         </>
       ) : (
@@ -66,7 +77,7 @@ export const EnginesPage: React.FC<EnginesPageProps> = ({ startupReady = true, o
               Done
             </button>
           </ToolbarActions>
-          <h2 className="inset-heading">Module settings</h2>
+          <h2 className="inset-heading" tabIndex={-1} ref={moduleHeadingRef}>Module settings</h2>
           <VoiceModulesPanel
             engines={engines}
             loading={enginesLoading}

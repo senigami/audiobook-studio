@@ -84,7 +84,8 @@ const voxtralEngine = {
 function renderOpen(ui: React.ReactElement) {
   const result = render(ui);
   const toggle = screen.queryAllByRole('button', { expanded: false })[0];
-  if (toggle) fireEvent.click(toggle);
+  if (!toggle) throw new Error('renderOpen: no collapsed engine row to open');
+  fireEvent.click(toggle);
   return result;
 }
 

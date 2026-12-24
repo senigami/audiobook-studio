@@ -36,13 +36,13 @@ describe('OfficialRegistryPanel', () => {
     expect(await screen.findByText('Test Plugin')).toBeInTheDocument();
     // One sentence-case "Official" mark per official row.
     expect(screen.getByText('Official')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Install Test Plugin' })).toHaveTextContent('Get');
+    expect(screen.getByRole('button', { name: 'Get Test Plugin' })).toHaveTextContent('Get');
     expect(screen.getByText('A plugin for testing')).toBeInTheDocument();
     expect(screen.getByText('local')).toBeInTheDocument();
     expect(screen.getByText('macOS')).toBeInTheDocument();
     expect(screen.getByText((_content, element) => element?.textContent === 'Requires: ffmpeg')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Install Test Plugin' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Get Test Plugin' }));
 
     expect(onInstallGithubUrl).toHaveBeenCalledWith('https://github.com/test/plugin.git');
   });
@@ -55,9 +55,9 @@ describe('OfficialRegistryPanel', () => {
 
     render(<OfficialRegistryPanel onInstallGithubUrl={onInstallGithubUrl} importing={false} installedIds={['tts_have']} />);
 
-    expect(await screen.findByRole('button', { name: 'Install Want It' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Get Want It' })).toBeInTheDocument();
     expect(screen.queryByText('Have It')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Install Have It' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Get Have It' })).toBeNull();
   });
 
   it('says so when every official engine is installed', async () => {
@@ -105,7 +105,7 @@ describe('OfficialRegistryPanel', () => {
 
     await screen.findByText('Test Plugin');
 
-    expect(screen.getByRole('button', { name: 'Install Test Plugin' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Get Test Plugin' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Install plugin from GitHub URL' })).toBeDisabled();
   });
 });

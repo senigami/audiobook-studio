@@ -62,7 +62,7 @@ describe('EnginesPage, Module settings view (WIRE-2)', () => {
 
         render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={vi.fn()} />);
 
-        fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'More actions for Engines' }));
         fireEvent.click(await screen.findByRole('button', { name: 'Module settings' }));
 
         await waitFor(() => {

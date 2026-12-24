@@ -42,7 +42,8 @@ describe('ServerDiagnostics', () => {
     });
 
     expect(screen.getByText(/port 7862/)).toBeInTheDocument();
-    expect(screen.getByTestId('last-health-check')).toHaveTextContent(/^Checked /);
+    // The "Checked" time is set one render after the status arrives.
+    await waitFor(() => expect(screen.getByTestId('last-health-check')).toHaveTextContent(/^Checked /));
   });
 
   it('shows "Unknown" status when no TTS server service is present', async () => {

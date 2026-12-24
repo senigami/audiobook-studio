@@ -66,9 +66,11 @@ export const SettingsGroup: React.FC<{
   title: string;
   footnote?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ id, title, footnote, children }) => (
+  /** Lets a script move focus to the heading (tabIndex -1), e.g. after a view change. */
+  focusableHeading?: boolean;
+}> = ({ id, title, footnote, children, focusableHeading }) => (
   <section aria-labelledby={`${id}-heading`} className="settings-group">
-    <h2 id={`${id}-heading`} className="inset-heading">{title}</h2>
+    <h2 id={`${id}-heading`} className="inset-heading" tabIndex={focusableHeading ? -1 : undefined}>{title}</h2>
     <div className="inset-group">{children}</div>
     {footnote ? <p className="inset-footnote">{footnote}</p> : null}
   </section>

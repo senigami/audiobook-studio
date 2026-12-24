@@ -23,9 +23,11 @@ interface EnginesPanelProps {
   settings?: Settings;
   /** Opens the Module settings view; listed in the More menu. */
   onOpenModuleSettings?: () => void;
+  /** Move focus to the Installed heading once it shows (coming back from Module settings). */
+  focusInstalled?: boolean;
 }
 
-export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, onRefresh, startupReady = true, settings, onOpenModuleSettings }) => {
+export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, onRefresh, startupReady = true, settings, onOpenModuleSettings, focusInstalled = false }) => {
   const { engineCaps, requestedCaps, limitedBy, safeMax, hardMax, memoryMeasurable, refresh: refreshLimits } = useEngineConcurrency();
   const [engines, setEngines] = useState<TtsEngine[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,6 +45,8 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
   const [fetchingLogs, setFetchingLogs] = useState(false);
   // Official registry entries, used for the Website row in an expanded plugin.
   const [registry, setRegistry] = useState<any[]>([]);
+  // Bumped by Refresh plugins so the registry is read again.
+  const [registryKey, setRegistryKey] = useState(0);
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -54,7 +58,7 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
       }
     })();
     return () => { mounted = false; };
-  }, []);
+  }, [registryKey]);
   const websiteFor = (engineId: string): string | null => {
     const entry = registry.find((p) => p?.id === `tts_${engineId}` && p?.trust_level === 'official');
     return entry ? safeHttpUrl(entry.homepage) ?? safeHttpUrl(entry.repo_url) : null;
@@ -101,6 +105,7 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
     setRefreshing(true);
     try {
       await api.refreshPlugins();
+      setRegistryKey((key) => key + 1);
       await refreshAppState();
       onShowNotification?.('Plugins refreshed successfully.');
     } catch (err) {
@@ -283,25 +288,41 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
   }, [combinedLogs, showLogs]);
 
   // The "No engine is on" fix. An engine that was never checked is verified
-  // first (the same verify the row runs), then switched on.
+  // first (the same verify the row runs), then switched on. Each step says
+  // which one failed, and the rows are refreshed either way.
   const turnOnEngine = async (engine: TtsEngine, verifyFirst: boolean) => {
     const name = engine.display_name || engine.engine_id;
-    try {
-      if (verifyFirst) {
-        const res = await api.verifyEngine(engine.engine_id);
-        if (!res?.ok) {
-          await refreshAppState();
-          onShowNotification?.(`Verification failed: ${res?.error || res?.message || 'Unknown error'}`);
-          return;
-        }
+    if (verifyFirst) {
+      let res;
+      try {
+        res = await api.verifyEngine(engine.engine_id);
+      } catch {
+        await refreshAppState();
+        onShowNotification?.(`Couldn't check ${name}.`);
+        return;
       }
+      if (!res?.ok) {
+        await refreshAppState();
+        onShowNotification?.(`Verification failed: ${res?.error || res?.message || 'Unknown error'}`);
+        return;
+      }
+    }
+    try {
       await api.updateEngineSettings(engine.engine_id, { enabled: true });
       await refreshAppState();
       onShowNotification?.(`${name} enabled.`);
     } catch {
+      await refreshAppState();
       onShowNotification?.(`Failed to enable ${name}.`);
     }
   };
+
+  const showInstalled = !loading || engines.length > 0;
+  useEffect(() => {
+    if (focusInstalled && showInstalled) {
+      document.getElementById('engines-installed-heading')?.focus();
+    }
+  }, [focusInstalled, showInstalled]);
 
   // Rarely used actions live in the toolbar's More menu (M5).
   const moreMenu = (
@@ -315,6 +336,7 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
         className="settings-file-input"
       />
       <ActionMenu
+        entityLabel="Engines"
         trigger={
           <span className="settings-toolbar-btn" aria-hidden="true">
             <MoreHorizontal size={16} />
@@ -360,13 +382,16 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
           <span className="settings-callout__text">{error}</span>
         </div>
       )}
-      <NoEngineBanner engines={engines} onTurnOn={turnOnEngine} />
+      {/* After a failed load the list is empty for the wrong reason; say nothing about it. */}
+      {!error && <NoEngineBanner engines={engines} onTurnOn={turnOnEngine} />}
       {/* Same rule and wording as the app-wide banner, from this page's live list (#568). */}
       <EngineVerifyNotice engines={engines} onRefresh={refreshAppState} onEnginesPage />
 
-      <SettingsGroup id="engines-installed" title="Installed">
+      <SettingsGroup id="engines-installed" title="Installed" focusableHeading>
         {engines.length === 0 ? (
-          <SettingsRow title="No engines installed" description="Add one from the list below." />
+          error
+            ? <SettingsRow title="Couldn't load your engines" description="Refresh plugins from the More menu to try again." />
+            : <SettingsRow title="No engines installed" description="Add one from the list below." />
         ) : (
           engines.map((engine) => (
             <EngineCard
@@ -392,6 +417,7 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
         onInstallGithubUrl={handleGithubInstall}
         importing={importing}
         installedIds={engines.map((engine) => `tts_${engine.engine_id}`)}
+        reloadKey={registryKey}
       />
 
       <ServerDiagnostics
@@ -401,7 +427,8 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
 
       {showLogs && (
         <SettingsGroup id="engines-diagnostics" title="Engine server diagnostics">
-          <div className="engines-log" aria-label="Engine server log" role="log">
+          {/* A labelled region, not role="log": streamed lines are not read aloud one by one. */}
+          <div className="engines-log" aria-label="Engine server log" role="region" tabIndex={0}>
             {fetchingLogs && !combinedLogs ? (
               <span className="engines-log__loading">
                 <Loader2 size={14} className="spin" aria-hidden="true" /> Streaming logs...

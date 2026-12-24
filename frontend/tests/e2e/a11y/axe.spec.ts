@@ -291,7 +291,7 @@ const SCAN_TARGETS: ScanTarget[] = [
       await setupSettingsPanes(page);
       await page.goto('/engines');
       await expect(page.getByTestId('engine-status-voxtral')).toHaveText('Not checked');
-      await expect(page.getByRole('button', { name: 'Install ElevenLabs' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Get ElevenLabs' })).toBeVisible();
     },
   },
   {

@@ -24,9 +24,11 @@ interface OfficialRegistryPanelProps {
   importing: boolean;
   /** Registry ids (tts_<engine_id>) of engines already installed. */
   installedIds?: string[];
+  /** Changing it asks the registry again (Refresh plugins). */
+  reloadKey?: number;
 }
 
-export const OfficialRegistryPanel: React.FC<OfficialRegistryPanelProps> = ({ onInstallGithubUrl, importing, installedIds = [] }) => {
+export const OfficialRegistryPanel: React.FC<OfficialRegistryPanelProps> = ({ onInstallGithubUrl, importing, installedIds = [], reloadKey = 0 }) => {
   const [plugins, setPlugins] = useState<RegistryPlugin[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +56,7 @@ export const OfficialRegistryPanel: React.FC<OfficialRegistryPanelProps> = ({ on
     };
     void fetchRegistry();
     return () => { mounted = false; };
-  }, []);
+  }, [reloadKey]);
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,7 +114,7 @@ export const OfficialRegistryPanel: React.FC<OfficialRegistryPanelProps> = ({ on
                   type="button"
                   className="settings-row-btn"
                   disabled={importing}
-                  aria-label={`Install ${plugin.name}`}
+                  aria-label={`Get ${plugin.name}`}
                   onClick={() => onInstallGithubUrl(plugin.repo_url)}
                 >
                   Get

@@ -24,7 +24,7 @@ vi.mock('@/api', () => ({
 
 /** Opens the toolbar's More menu and picks an item. */
 async function chooseFromMoreMenu(item: string) {
-  fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'More actions for Engines' }));
   const matches = await screen.findAllByRole('button', { name: item });
   // The menu is portaled to the end of the body, after any in-page button of the same name.
   fireEvent.click(matches[matches.length - 1]);
@@ -136,13 +136,13 @@ describe('EnginesPage', () => {
     vi.mocked(api.fetchEngineLogs).mockResolvedValue({ logs: 'line one from the server' } as any);
 
     render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={vi.fn()} />);
-    expect(screen.queryByRole('log', { name: 'Engine server log' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Engine server log' })).toBeNull();
 
     await chooseFromMoreMenu('Show diagnostics');
-    expect(await screen.findByRole('log', { name: 'Engine server log' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Engine server log' })).toBeInTheDocument();
 
     await chooseFromMoreMenu('Hide diagnostics');
-    await waitFor(() => expect(screen.queryByRole('log', { name: 'Engine server log' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Engine server log' })).toBeNull());
   });
 
   it('opens the plugin file picker from the More menu', async () => {
@@ -203,5 +203,62 @@ describe('EnginesPage', () => {
 
     await waitFor(() => expect(notify).toHaveBeenCalledWith('Verification failed: model missing'));
     expect(api.updateEngineSettings).not.toHaveBeenCalled();
+  });
+
+  it('does not claim no engine is on when the engine list failed to load', async () => {
+    vi.mocked(api.fetchEngines).mockRejectedValue(new Error('down'));
+
+    render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={vi.fn()} />);
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByTestId('no-engine-banner')).toBeNull();
+    expect(screen.queryByText('No engines installed')).toBeNull();
+  });
+
+  it('asks the registry again when plugins are refreshed', async () => {
+    // With an engine listed the pane stays mounted through the refresh, so only
+    // an explicit reload asks the registry again.
+    vi.mocked(api.fetchEngines).mockResolvedValue([
+      { engine_id: 'xtts', display_name: 'XTTS', local: true, cloud: false, status: 'ready', verified: true, enabled: true,
+        can_enable: true, version: '1.0.0', settings_schema: { properties: {} }, current_settings: {} },
+    ] as any);
+    vi.mocked(api.refreshPlugins).mockResolvedValue({ ok: true } as any);
+    vi.mocked(api.fetchOfficialPluginRegistry).mockClear();
+
+    render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={vi.fn()} />);
+    // On load the registry is read twice: the Available to add list and the Website rows.
+    await waitFor(() => expect(api.fetchOfficialPluginRegistry).toHaveBeenCalledTimes(2));
+
+    await chooseFromMoreMenu('Refresh plugins');
+    await waitFor(() => expect(api.fetchOfficialPluginRegistry).toHaveBeenCalledTimes(4));
+  });
+
+  it('says the check failed, not the switch, when the banner fix fails to verify, and refreshes the rows', async () => {
+    const engine = {
+      engine_id: 'xtts', display_name: 'XTTS', local: true, cloud: false, status: 'unverified', verified: false, enabled: false,
+      can_enable: false, version: '1.0.0', settings_schema: { properties: {} }, current_settings: {},
+    };
+    vi.mocked(api.fetchEngines).mockResolvedValue([engine] as any);
+    vi.mocked(api.verifyEngine).mockRejectedValue(new Error('timeout'));
+    const notify = vi.fn();
+
+    render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={notify} />);
+    await screen.findByRole('button', { name: 'Turn on XTTS' });
+    const fetchesBefore = vi.mocked(api.fetchEngines).mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on XTTS' }));
+
+    await waitFor(() => expect(notify).toHaveBeenCalledWith("Couldn't check XTTS."));
+    await waitFor(() => expect(vi.mocked(api.fetchEngines).mock.calls.length).toBeGreaterThan(fetchesBefore));
+  });
+
+  it('moves focus to the Module settings heading and back to the Installed heading on Done', async () => {
+    vi.mocked(api.fetchEngines).mockResolvedValue([] as any);
+
+    render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={vi.fn()} />);
+    await chooseFromMoreMenu('Module settings');
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Module settings' })).toHaveFocus());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Installed' })).toHaveFocus());
   });
 });

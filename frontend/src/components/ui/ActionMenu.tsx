@@ -93,7 +93,11 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, onDelete, trigger
         };
 
         const handleEscape = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') setIsOpen(false);
+            if (e.key === 'Escape') {
+                setIsOpen(false);
+                // The menu lives at the end of the body; return a keyboard user to where they were.
+                triggerRef.current?.focus();
+            }
         };
 
         if (isOpen) {
@@ -106,6 +110,27 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, onDelete, trigger
         };
     }, [isOpen]);
 
+    // Opening moves focus into the menu, so a keyboard user does not have to
+    // tab through the page to reach it; arrows move between items.
+    useEffect(() => {
+        if (!isOpen) return;
+        const frame = requestAnimationFrame(() => {
+            const menu = document.getElementById(menuId);
+            menu?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [isOpen, menuId]);
+
+    const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        e.preventDefault();
+        const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+        if (buttons.length === 0) return;
+        const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        const next = e.key === 'ArrowDown' ? (index + 1) % buttons.length : (index - 1 + buttons.length) % buttons.length;
+        buttons[next].focus();
+    };
+
     return (
         <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <motion.button
@@ -116,6 +141,8 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, onDelete, trigger
                     if (!disabled) setIsOpen(!isOpen);
                 }}
                 aria-label={entityLabel ? `More actions for ${entityLabel}` : 'More actions'}
+                aria-expanded={isOpen}
+                aria-controls={isOpen ? menuId : undefined}
                 whileHover={disabled ? {} : (trigger ? { scale: 1.05 } : { backgroundColor: 'var(--glass-hover)', color: 'var(--action-primary)' })}
                 whileTap={disabled ? {} : { scale: 0.92 }}
                 style={trigger ? {
@@ -152,6 +179,7 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, onDelete, trigger
                 <AnimatePresence mode="wait">
                     <motion.div
                         id={menuId}
+                        onKeyDown={handleMenuKeyDown}
                         initial={{ opacity: 0, scale: 0.95, y: isAbove ? 5 : -5 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.95, y: isAbove ? 5 : -5 }}

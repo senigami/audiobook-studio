@@ -295,6 +295,7 @@ describe('SettingsRoute', () => {
 
     const diagnostics = screen.getByRole('region', { name: 'Diagnostics' });
     // Backend runtime and Orchestrator are internals, gated behind Developer Mode (off here).
+    expect(within(diagnostics).queryByText('Backend API')).toBeNull();
     expect(within(diagnostics).queryByText('Backend runtime')).toBeNull();
     expect(within(diagnostics).queryByText('Orchestrator')).toBeNull();
     expect(within(diagnostics).getByText('TTS Server')).toBeTruthy();

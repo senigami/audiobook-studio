@@ -252,6 +252,13 @@
     padding-left: var(--space-4);
   }
 
+  /* The name is the disclosure button; give it a full touch target. */
+  .engine-row__toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
   .engine-row__trail {
     margin-left: auto;
   }
