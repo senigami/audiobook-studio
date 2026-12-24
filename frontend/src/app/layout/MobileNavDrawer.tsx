@@ -4,7 +4,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { buildNavModel, getActiveBookId, getActiveNavId, type NavGroup } from '@/app/layout/navData';
 import { getRecentBooks, subscribeRecentBooks } from '@/app/layout/recentBooks';
 import { useDevMode } from '@/utils/devMode';
-import { useThemeToggle } from '@/utils/theme';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface MobileNavDrawerProps {
@@ -21,7 +20,6 @@ export function MobileNavDrawer({ open, onClose, queueCount }: MobileNavDrawerPr
   const activeNavId = getActiveNavId(location.pathname);
   const activeBookId = getActiveBookId(location.pathname);
   const recentBooks = useSyncExternalStore(subscribeRecentBooks, getRecentBooks, getRecentBooks);
-  const { ThemeIcon, themeLabel, themeAriaLabel, handleThemeToggle } = useThemeToggle();
   const drawerRef = useRef<HTMLElement>(null);
   useFocusTrap(drawerRef, open);
 
@@ -107,17 +105,6 @@ export function MobileNavDrawer({ open, onClose, queueCount }: MobileNavDrawerPr
           </div>
         </div>
 
-        <div className="mobile-nav-drawer__bottom">
-          <button
-            type="button"
-            className="mobile-nav-drawer__theme"
-            onClick={handleThemeToggle}
-            aria-label={themeAriaLabel}
-          >
-            <ThemeIcon aria-hidden="true" size={18} />
-            <span>{themeLabel}</span>
-          </button>
-        </div>
       </aside>
     </>
   );

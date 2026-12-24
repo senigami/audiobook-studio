@@ -14,8 +14,7 @@ A new install starts on **Light**.
 
 ### Where to set it
 
-- **Settings:** go to **MANAGE > Settings > General** and pick a choice from the **Theme** menu. This is the only place to choose System.
-- **Quick toggle:** the left rail has a button that flips between light and dark. On a narrow screen it sits at the bottom of the navigation menu. It only switches between Light and Dark, so to go back to System, use Settings.
+- Go to **Settings > General** in the sidebar and pick a choice from the **Theme** menu. This is the only place to change it.
 
 Your choice is remembered the next time you open Studio on the same browser.
 

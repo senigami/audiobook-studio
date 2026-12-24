@@ -41,7 +41,7 @@ Studio only answers to `localhost`, names ending in `.localhost`, IP addresses a
 
 ## Do old links still work?
 
-Yes. `/project/<id>` and `/chapter/<id>` open the matching book tab or chapter, `/project/<id>/details` opens the book's **Book** tab, and `/settings/engines` and `/settings/api` go to **Engines** and **Integrations**.
+Yes. `/project/<id>` and `/chapter/<id>` open the matching book tab or chapter, `/project/<id>/details` opens the book's **Book** tab, and `/settings/engines` and `/settings/api` go to **Engines** and **Outside apps**.
 
 ## How to
 

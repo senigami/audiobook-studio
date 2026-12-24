@@ -539,7 +539,7 @@ describe('App', () => {
     ).toBe(true)
   })
 
-  it('redirects deep-linked api settings tabs to integrations', async () => {
+  it('redirects deep-linked api settings tabs to Outside apps', async () => {
     render(
       <MemoryRouter initialEntries={['/settings/api/']}>
         <App />
@@ -547,10 +547,13 @@ describe('App', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Integrations' })).toBeTruthy()
+      expect(screen.getByRole('heading', { name: 'Outside apps' })).toBeTruthy()
     })
 
-    expect(screen.getByRole('heading', { name: 'Security Note' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Developer guide/ })).toHaveAttribute(
+      'href',
+      'https://senigami.github.io/audiobook-studio/handbook/#api/overview'
+    )
   })
 
   it('opens a chapter route by resolving the parent project from chapter details', async () => {

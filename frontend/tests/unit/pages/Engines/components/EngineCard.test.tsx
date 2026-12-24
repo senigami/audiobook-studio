@@ -80,6 +80,14 @@ const voxtralEngine = {
   },
 } as any;
 
+/** Renders a card and opens its row, as a person does to reach its settings. */
+function renderOpen(ui: React.ReactElement) {
+  const result = render(ui);
+  const toggle = screen.queryAllByRole('button', { expanded: false })[0];
+  if (toggle) fireEvent.click(toggle);
+  return result;
+}
+
 describe('formatEngineTestGeneratedAt', () => {
   it('formats unix seconds as a locale string', () => {
     // 1710000000 unix seconds = 2024-03-09T16:00:00.000Z. If the seconds->ms
@@ -105,7 +113,7 @@ describe('EngineCard developer scenarios', () => {
     vi.mocked(api.testEngine).mockRejectedValueOnce(new Error('Network down'));
     const onShowNotification = vi.fn();
 
-    render(<EngineCard engine={voxtralEngine} onUpdate={vi.fn()} onShowNotification={onShowNotification} />);
+    renderOpen(<EngineCard engine={voxtralEngine} onUpdate={vi.fn()} onShowNotification={onShowNotification} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Run Test' }));
 
@@ -136,7 +144,7 @@ describe('EngineCard developer scenarios', () => {
       ],
     } as any);
 
-    render(<EngineCard engine={voxtralEngine} onUpdate={vi.fn()} />);
+    renderOpen(<EngineCard engine={voxtralEngine} onUpdate={vi.fn()} />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'API Error (401)' }));
 
@@ -165,7 +173,7 @@ describe('EngineCard developer scenarios', () => {
       ],
     } as any);
 
-    render(<EngineCard engine={{ ...voxtralEngine, status: 'needs_setup', verified: false, enabled: false }} onUpdate={vi.fn()} />);
+    renderOpen(<EngineCard engine={{ ...voxtralEngine, status: 'needs_setup', verified: false, enabled: false }} onUpdate={vi.fn()} />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Ready' }));
 
@@ -181,7 +189,7 @@ describe('EngineCard developer scenarios', () => {
       dev: { enabled: false }
     };
 
-    render(<EngineCard engine={disabledDevEngine} onUpdate={vi.fn()} />);
+    renderOpen(<EngineCard engine={disabledDevEngine} onUpdate={vi.fn()} />);
 
     expect(screen.queryByText('DEV')).not.toBeInTheDocument();
     expect(screen.queryByText('Engine Developer Panel')).not.toBeInTheDocument();
@@ -221,12 +229,12 @@ describe('EngineCard hide_settings_when_not_ready gate', () => {
   } as any;
 
   it('keeps settings form visible when status is unverified even with hide_settings_when_not_ready flag', () => {
-    render(<EngineCard engine={xttsLikeEngine} onUpdate={vi.fn()} />);
+    renderOpen(<EngineCard engine={xttsLikeEngine} onUpdate={vi.fn()} />);
     expect(screen.getByText('Model Path')).toBeInTheDocument();
   });
 
   it('hides settings form when status is needs_setup and hide_settings_when_not_ready flag is set', () => {
-    render(<EngineCard engine={{ ...xttsLikeEngine, status: 'needs_setup' }} onUpdate={vi.fn()} />);
+    renderOpen(<EngineCard engine={{ ...xttsLikeEngine, status: 'needs_setup' }} onUpdate={vi.fn()} />);
     expect(screen.queryByText('Model Path')).not.toBeInTheDocument();
   });
 });
@@ -238,7 +246,7 @@ describe('EngineCard dependency installation', () => {
     const onShowNotification = vi.fn();
     vi.mocked(api.installEngineDependencies).mockResolvedValue({ ok: true, message: 'Done!' });
 
-    render(<EngineCard engine={engineWithDeps} onUpdate={onUpdate} onShowNotification={onShowNotification} />);
+    renderOpen(<EngineCard engine={engineWithDeps} onUpdate={onUpdate} onShowNotification={onShowNotification} />);
 
     // Click opens the trust modal after fetching requirements
     fireEvent.click(screen.getByRole('button', { name: 'Install Deps' }));
@@ -259,7 +267,7 @@ describe('EngineCard dependency installation', () => {
     const onShowNotification = vi.fn();
     vi.mocked(api.installEngineDependencies).mockRejectedValue(new Error('Pip failed'));
 
-    render(<EngineCard engine={engineWithDeps} onUpdate={onUpdate} onShowNotification={onShowNotification} />);
+    renderOpen(<EngineCard engine={engineWithDeps} onUpdate={onUpdate} onShowNotification={onShowNotification} />);
 
     // Click opens the trust modal
     fireEvent.click(screen.getByRole('button', { name: 'Install Deps' }));
@@ -281,7 +289,7 @@ describe('EngineCard dependency installation', () => {
     let finishUninstall!: (value: { ok: boolean }) => void;
     vi.mocked(api.removeEnginePlugin).mockReturnValue(new Promise((resolve) => { finishUninstall = resolve; }) as any);
 
-    render(<EngineCard engine={voxtralEngine} onUpdate={onUpdate} onShowNotification={onShowNotification} />);
+    renderOpen(<EngineCard engine={voxtralEngine} onUpdate={onUpdate} onShowNotification={onShowNotification} />);
 
     // Click Uninstall to open modal
     fireEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
@@ -315,7 +323,7 @@ describe('EngineCard dependency installation', () => {
       calibration_since: Date.UTC(2026, 4, 30, 16, 0, 0) / 1000,
     };
 
-    render(<EngineCard engine={calibratedEngine} onUpdate={onUpdate} onShowNotification={onShowNotification} />);
+    renderOpen(<EngineCard engine={calibratedEngine} onUpdate={onUpdate} onShowNotification={onShowNotification} />);
 
     const resetBtn = screen.getByRole('button', { name: 'Reset Baseline' });
     fireEvent.click(resetBtn);
@@ -339,7 +347,7 @@ describe('EngineCard dependency installation', () => {
       }
     };
 
-    const { rerender } = render(<EngineCard engine={engineWithSpeed} onUpdate={vi.fn()} />);
+    const { rerender } = renderOpen(<EngineCard engine={engineWithSpeed} onUpdate={vi.fn()} />);
 
     expect(screen.getByText('33.4 characters/sec')).toBeInTheDocument();
     expect(screen.getByText(/from 24 samples since/i)).toBeInTheDocument();
@@ -374,7 +382,7 @@ describe('EngineCard collapsed-header calibration chip (R5-T10)', () => {
       calibration_since: Date.UTC(2026, 4, 30, 16, 0, 0) / 1000,
     };
 
-    render(<EngineCard engine={calibratedEngine} onUpdate={vi.fn()} />);
+    renderOpen(<EngineCard engine={calibratedEngine} onUpdate={vi.fn()} />);
 
     const chip = screen.getByTestId('calibration-chip');
     expect(chip).toBeInTheDocument();
@@ -391,7 +399,7 @@ describe('EngineCard collapsed-header calibration chip (R5-T10)', () => {
       calibration_since: null,
     };
 
-    render(<EngineCard engine={uncalibratedEngine} onUpdate={vi.fn()} />);
+    renderOpen(<EngineCard engine={uncalibratedEngine} onUpdate={vi.fn()} />);
 
     expect(screen.queryByTestId('calibration-chip')).not.toBeInTheDocument();
   });
@@ -409,7 +417,7 @@ describe('EngineCard collapsed-header calibration chip (R5-T10)', () => {
       calibration_since: Date.UTC(2026, 4, 30, 16, 0, 0) / 1000,
     };
 
-    render(<EngineCard engine={calibratedEngine} onUpdate={onUpdate} onShowNotification={onShowNotification} />);
+    renderOpen(<EngineCard engine={calibratedEngine} onUpdate={onUpdate} onShowNotification={onShowNotification} />);
 
     // There will be two "Reset calibration" / "Reset Baseline" buttons:
     // the header link and the expanded panel button. Use aria-label.
@@ -425,7 +433,7 @@ describe('EngineCard collapsed-header calibration chip (R5-T10)', () => {
 
 describe('EngineCard Website row', () => {
   it('shows a Website link in the expanded detail that opens safely in a new tab', () => {
-    render(<EngineCard engine={voxtralEngine as any} onUpdate={vi.fn()} websiteUrl="https://github.com/senigami/studio-tts-voxtral" />);
+    renderOpen(<EngineCard engine={voxtralEngine as any} onUpdate={vi.fn()} websiteUrl="https://github.com/senigami/studio-tts-voxtral" />);
     const link = screen.getByRole('link', { name: /Website, github.com\/senigami\/studio-tts-voxtral/ });
     expect(link).toHaveAttribute('href', 'https://github.com/senigami/studio-tts-voxtral');
     expect(link).toHaveAttribute('target', '_blank');
@@ -433,7 +441,7 @@ describe('EngineCard Website row', () => {
   });
 
   it('shows no Website row without a website', () => {
-    render(<EngineCard engine={voxtralEngine as any} onUpdate={vi.fn()} />);
+    renderOpen(<EngineCard engine={voxtralEngine as any} onUpdate={vi.fn()} />);
     expect(screen.queryByText('Website')).not.toBeInTheDocument();
   });
 });
@@ -465,7 +473,7 @@ describe('EngineCard settings save and verification (#568)', () => {
     const onUpdate = vi.fn();
     const onShowNotification = vi.fn();
 
-    render(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={onUpdate} onShowNotification={onShowNotification} />);
+    renderOpen(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={onUpdate} onShowNotification={onShowNotification} />);
     fireEvent.change(screen.getByLabelText('Output Format'), { target: { value: 'mp3' } });
     fireEvent.click(await screen.findByRole('button', { name: /save/i }));
 
@@ -486,7 +494,7 @@ describe('EngineCard settings save and verification (#568)', () => {
     vi.mocked(api.updateEngineSettings).mockResolvedValue({ ok: true, settings: {}, verification_cleared: true });
     vi.mocked(api.verifyEngine).mockResolvedValue({ ok: false, error: 'Invalid API key' });
 
-    render(<EngineCard engine={unverifiedAfterSave} onUpdate={vi.fn()} />);
+    renderOpen(<EngineCard engine={unverifiedAfterSave} onUpdate={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Output Format'), { target: { value: 'mp3' } });
     fireEvent.click(await screen.findByRole('button', { name: /save/i }));
 
@@ -498,7 +506,7 @@ describe('EngineCard settings save and verification (#568)', () => {
     const verify = deferred<any>();
     vi.mocked(api.verifyEngine).mockReturnValue(verify.promise);
 
-    render(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={vi.fn()} />);
+    renderOpen(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Output Format'), { target: { value: 'mp3' } });
     fireEvent.click(await screen.findByRole('button', { name: /save/i }));
 
@@ -513,7 +521,7 @@ describe('EngineCard settings save and verification (#568)', () => {
     vi.mocked(api.updateEngineSettings).mockResolvedValue({ ok: true, settings: {}, verification_cleared: true });
     vi.mocked(api.verifyEngine).mockResolvedValue({ ok: false, error: 'Invalid API key' });
 
-    const { rerender } = render(<EngineCard engine={unverifiedAfterSave} onUpdate={vi.fn()} />);
+    const { rerender } = renderOpen(<EngineCard engine={unverifiedAfterSave} onUpdate={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Output Format'), { target: { value: 'mp3' } });
     fireEvent.click(await screen.findByRole('button', { name: /save/i }));
     await waitFor(() => expect(screen.getByTestId('engine-verify-state')).toHaveTextContent('Verification failed: Invalid API key'));
@@ -528,7 +536,7 @@ describe('EngineCard settings save and verification (#568)', () => {
     vi.mocked(api.updateEngineSettings).mockResolvedValue({ ok: true, settings: {}, verification_cleared: false });
     const onShowNotification = vi.fn();
 
-    render(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={vi.fn()} onShowNotification={onShowNotification} />);
+    renderOpen(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={vi.fn()} onShowNotification={onShowNotification} />);
     fireEvent.change(screen.getByLabelText('Output Format'), { target: { value: 'mp3' } });
     fireEvent.click(await screen.findByRole('button', { name: /save/i }));
 
@@ -544,14 +552,14 @@ describe('EngineCard settings save and verification (#568)', () => {
         'x-ui': { ...unverifiedAfterSave.settings_schema['x-ui'], hide_settings_when_unverified: true },
       },
     };
-    render(<EngineCard engine={engine} onUpdate={vi.fn()} />);
+    renderOpen(<EngineCard engine={engine} onUpdate={vi.fn()} />);
 
     expect(screen.getByText('Mistral API Key')).toBeInTheDocument();
     expect(screen.getByLabelText('Output Format')).toBeInTheDocument();
   });
 
   it('says on the card that the engine needs verification, and why', () => {
-    render(<EngineCard engine={unverifiedAfterSave} onUpdate={vi.fn()} />);
+    renderOpen(<EngineCard engine={unverifiedAfterSave} onUpdate={vi.fn()} />);
 
     const state = screen.getByTestId('engine-verify-state');
     expect(state).toHaveTextContent('Needs verification');
@@ -559,7 +567,44 @@ describe('EngineCard settings save and verification (#568)', () => {
   });
 
   it('shows no verification notice for a verified engine', () => {
-    render(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={vi.fn()} />);
+    renderOpen(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={vi.fn()} />);
     expect(screen.queryByTestId('engine-verify-state')).toBeNull();
+  });
+});
+
+describe('EngineCard row', () => {
+  const rowEngine = {
+    engine_id: 'xtts', display_name: 'XTTS', status: 'ready', verified: true, enabled: true, version: '1.0.1',
+    local: true, cloud: false, network: false, languages: ['en'], capabilities: [], resource: {}, author: '',
+    homepage: '', can_enable: true, settings_schema: { properties: {} }, current_settings: {},
+  } as any;
+
+  it('keeps the switch outside the disclosure button and opens the row from its name', async () => {
+    render(<EngineCard engine={rowEngine} onUpdate={vi.fn()} />);
+
+    const toggle = screen.getByRole('button', { name: 'XTTS', expanded: false });
+    const sw = screen.getByRole('switch', { name: 'XTTS on' });
+    expect(toggle.contains(sw)).toBe(false);
+    expect(screen.queryByRole('button', { name: /Run Test/ })).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(await screen.findByRole('button', { name: /Run Test/ })).toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('reads where the engine runs and its version in the subtitle, with a sentence-case capsule', () => {
+    render(<EngineCard engine={rowEngine} onUpdate={vi.fn()} />);
+
+    expect(screen.getByText('Runs on this computer · 1.0.1')).toBeInTheDocument();
+    expect(screen.getByTestId('engine-status-xtts')).toHaveTextContent('Ready');
+  });
+
+  it('does not open the row when the switch is used', async () => {
+    vi.mocked(api.updateEngineSettings).mockResolvedValue({ ok: true } as any);
+    render(<EngineCard engine={rowEngine} onUpdate={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('switch', { name: 'XTTS on' }));
+    await waitFor(() => expect(api.updateEngineSettings).toHaveBeenCalledWith('xtts', { enabled: false }));
+    expect(await screen.findByRole('button', { name: 'XTTS' })).toHaveAttribute('aria-expanded', 'false');
   });
 });

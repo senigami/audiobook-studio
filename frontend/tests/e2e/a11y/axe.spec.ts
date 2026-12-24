@@ -16,7 +16,8 @@
  * open voice's editor and the engine-off banner), and the Chapter Workspace (mocked via
  * `page.route`/`page.routeWebSocket`, reusing the same network-mock recipe already
  * established in `tests/e2e/chapter-render.spec.ts`, populated with real segments so the
- * scan covers actual interactive script-view content, not just an empty shell).
+ * scan covers actual interactive script-view content, not just an empty shell). The four
+ * settings panes (General, Engines, Outside apps, About) are scanned with mocked data.
  * Book Contents / Director's-console-specific chrome is exercised via the same
  * Chapter Workspace route (BookLayout) that page also lands on.
  *
@@ -203,6 +204,46 @@ const setupChapterWorkspacePage = async (page: Page) => {
   return { chapterId };
 };
 
+// Settings panes (General, Engines, Outside apps, About): one engine row in each
+// state the Engines pane shows (on and ready, off and never checked, delegation
+// only), the "No engine is on" banner off because one engine is on, a registry
+// row to add, and the engine server group.
+const setupSettingsPanes = async (page: Page) => {
+  await mockEmptyJobsWebSocket(page);
+  const engine = (id: string, name: string, over: Record<string, unknown>) => ({
+    engine_id: id, display_name: name, status: 'ready', verified: true, enabled: false, can_enable: true,
+    version: '1.0.1', local: true, cloud: false, network: false, languages: ['en-US'],
+    capabilities: [], resource: {}, author: 'Axe', homepage: '', settings_schema: { properties: {} },
+    current_settings: {}, ...over,
+  });
+  const engines = [
+    engine('xtts', 'XTTS (Local)', { enabled: true }),
+    engine('voxtral', 'Voxtral', { status: 'unverified', verified: false, can_enable: false, cloud: true, local: false }),
+    engine('mixed', 'Mixed Synthesis', { behavior: { features: ['delegation_only'] } }),
+  ];
+  const ttsServer = {
+    id: 'tts_server', label: 'TTS Server', kind: 'tts_server', url: 'http://127.0.0.1:7862', port: 7862,
+    healthy: true, status: 'healthy', message: 'Loaded plugins responded successfully.', can_restart: true,
+  };
+  await page.route('**/api/home', route => fulfillJson(route, {
+    jobs: {}, settings: { safe_mode: true, default_engine: 'xtts' }, engines, paused: false, chapters: [],
+    narrator_ok: true, speaker_profiles: [], speakers: [], projects: [], version: '2.0.0',
+    render_stats: { audio_duration_seconds: 3600, word_count: 1234, char_count: 5678, since_timestamp: 0 },
+    runtime_services: [ttsServer], system_info: { startup_ready: true, local_url: 'http://127.0.0.1:8123' },
+  }));
+  await page.route('**/api/engines', route => fulfillJson(route, engines));
+  await page.route('**/api/engines/concurrency', route => fulfillJson(route, {
+    global_cap: 2, global_safe_max: 4, memory_measurable: true, engines: [],
+  }));
+  await page.route('**/api/engines/registry', route => fulfillJson(route, [
+    { id: 'tts_elevenlabs', name: 'ElevenLabs', summary: 'Cloud voices.', trust_level: 'official',
+      repo_url: 'https://github.com/example/elevenlabs.git', tags: ['cloud'] },
+  ]));
+  await page.route('**/api/settings/tts-api', route => fulfillJson(route, { enabled: false, has_key: false }));
+  await page.route('**/api/speakers', route => fulfillJson(route, []));
+  await page.route('**/api/processing_queue', route => fulfillJson(route, []));
+};
+
 type ScanTarget = {
   name: string;
   goto: (page: Page) => Promise<void>;
@@ -235,6 +276,39 @@ const SCAN_TARGETS: ScanTarget[] = [
     // The variant switcher's options hold buttons (nested-interactive). It predates
     // the M4 page and was never scanned; filed as its own issue.
     exclude: ['.variant-switcher'],
+  },
+  {
+    name: 'settings: General pane',
+    goto: async (page) => {
+      await setupSettingsPanes(page);
+      await page.goto('/settings');
+      await expect(page.getByRole('heading', { name: 'Appearance', level: 2 })).toBeVisible();
+    },
+  },
+  {
+    name: 'settings: Engines pane (rows, registry, engine server)',
+    goto: async (page) => {
+      await setupSettingsPanes(page);
+      await page.goto('/engines');
+      await expect(page.getByTestId('engine-status-voxtral')).toHaveText('Not checked');
+      await expect(page.getByRole('button', { name: 'Install ElevenLabs' })).toBeVisible();
+    },
+  },
+  {
+    name: 'settings: Outside apps pane',
+    goto: async (page) => {
+      await setupSettingsPanes(page);
+      await page.goto('/integrations');
+      await expect(page.getByRole('heading', { name: 'Documentation', level: 2 })).toBeVisible();
+    },
+  },
+  {
+    name: 'settings: About pane',
+    goto: async (page) => {
+      await setupSettingsPanes(page);
+      await page.goto('/settings/about');
+      await expect(page.getByRole('heading', { name: 'Production tally', level: 2 })).toBeVisible();
+    },
   },
   {
     name: 'chapter workspace (Book Contents / Director\'s console chrome)',

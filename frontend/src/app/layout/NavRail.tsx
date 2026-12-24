@@ -22,7 +22,6 @@ import {
   useRailWidth,
 } from '@/utils/railState';
 import { useDevMode } from '@/utils/devMode';
-import { useThemeToggle } from '@/utils/theme';
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 
 interface NavRailProps {
@@ -62,7 +61,6 @@ export function NavRail({ queueCount, queue = NO_QUEUE, jobs, paused = false, on
   const [isResizing, setIsResizing] = useState(false);
   const dragStateRef = useRef<{ startX: number; startWidth: number } | null>(null);
   const bodyStylesRef = useRef<{ userSelect: string; cursor: string } | null>(null);
-  const { ThemeIcon, themeLabel, themeAriaLabel, handleThemeToggle } = useThemeToggle();
 
   const model = useMemo(() => buildNavModel(devMode), [devMode]);
   const activeNavId = getActiveNavId(location.pathname);
@@ -294,51 +292,19 @@ export function NavRail({ queueCount, queue = NO_QUEUE, jobs, paused = false, on
           {model.bottom.map((group) => renderGroup(group, variant, compact))}
         </div>
 
+        {/* Theme lives in Settings > General (M5); the bottom row keeps only the collapse control. */}
         <div className="nav-rail__bottom">
-          {compact ? (
-            <>
-              <button
-                type="button"
-                className="nav-rail__bottom-button nav-rail__bottom-button--icon"
-                onClick={handleThemeToggle}
-                aria-label={themeAriaLabel}
-                title={themeAriaLabel}
-              >
-                <ThemeIcon aria-hidden="true" size={18} />
-              </button>
-
-              <button
-                type="button"
-                className="nav-rail__bottom-button nav-rail__bottom-button--icon"
-                onClick={() => setRailCollapsed(!collapsed)}
-                aria-label={chevronLabel}
-                title={chevronLabel}
-              >
-                <ChevronIcon aria-hidden="true" size={18} />
-              </button>
-            </>
-          ) : (
-            <div className="nav-rail__bottom-row">
-              <button
-                type="button"
-                className="nav-rail__bottom-button nav-rail__bottom-button--theme"
-                onClick={handleThemeToggle}
-              >
-                <ThemeIcon aria-hidden="true" size={18} />
-                <span className="nav-rail__bottom-label">{themeLabel}</span>
-              </button>
-
-              <button
-                type="button"
-                className="nav-rail__bottom-button nav-rail__bottom-button--chevron"
-                onClick={() => setRailCollapsed(!collapsed)}
-                aria-label={chevronLabel}
-                title={chevronLabel}
-              >
-                <ChevronIcon aria-hidden="true" size={18} />
-              </button>
-            </div>
-          )}
+          <div className="nav-rail__bottom-row">
+            <button
+              type="button"
+              className={compact ? 'nav-rail__bottom-button nav-rail__bottom-button--icon' : 'nav-rail__bottom-button nav-rail__bottom-button--chevron'}
+              onClick={() => setRailCollapsed(!collapsed)}
+              aria-label={chevronLabel}
+              title={chevronLabel}
+            >
+              <ChevronIcon aria-hidden="true" size={18} />
+            </button>
+          </div>
         </div>
       </>
     );

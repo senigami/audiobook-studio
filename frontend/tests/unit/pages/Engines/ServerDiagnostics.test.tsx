@@ -38,20 +38,20 @@ describe('ServerDiagnostics', () => {
     render(<ServerDiagnostics />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('server-status-label')).toHaveTextContent('running');
+      expect(screen.getByTestId('server-status-label')).toHaveTextContent('Running');
     });
 
     expect(screen.getByText(/port 7862/)).toBeInTheDocument();
-    expect(screen.getByText('Last health check')).toBeInTheDocument();
+    expect(screen.getByTestId('last-health-check')).toHaveTextContent(/^Checked /);
   });
 
-  it('shows "unknown" status when no TTS server service is present', async () => {
+  it('shows "Unknown" status when no TTS server service is present', async () => {
     vi.mocked(api.fetchHome).mockResolvedValue({ version: '2.0.0', runtime_services: [] });
 
     render(<ServerDiagnostics />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('server-status-label')).toHaveTextContent('unknown');
+      expect(screen.getByTestId('server-status-label')).toHaveTextContent('Unknown');
     });
   });
 

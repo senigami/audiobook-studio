@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { EnginesPage } from '@/pages/Engines/EnginesPage';
@@ -16,8 +16,19 @@ vi.mock('@/api', () => ({
     fetchEngineLogs: vi.fn(),
     fetchHome: vi.fn().mockResolvedValue({ version: '2.0.0', runtime_services: [] }),
     restartTtsServer: vi.fn(),
+    updateEngineSettings: vi.fn(),
+    verifyEngine: vi.fn(),
+    fetchOfficialPluginRegistry: vi.fn().mockResolvedValue([]),
   },
 }));
+
+/** Opens the toolbar's More menu and picks an item. */
+async function chooseFromMoreMenu(item: string) {
+  fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+  const matches = await screen.findAllByRole('button', { name: item });
+  // The menu is portaled to the end of the body, after any in-page button of the same name.
+  fireEvent.click(matches[matches.length - 1]);
+}
 
 describe('EnginesPage', () => {
   it('says which enabled engines need verification, under the same rule as the app banner (#568)', async () => {
@@ -48,7 +59,7 @@ describe('EnginesPage', () => {
     const notify = vi.fn();
 
     render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={notify} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Refresh Plugins' }));
+    await chooseFromMoreMenu('Refresh plugins');
 
     await waitFor(() => expect(notify).toHaveBeenCalledWith(busy));
     expect(notify).not.toHaveBeenCalledWith('Plugin refresh failed.');
@@ -60,7 +71,7 @@ describe('EnginesPage', () => {
     const notify = vi.fn();
 
     render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={notify} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Refresh Plugins' }));
+    await chooseFromMoreMenu('Refresh plugins');
 
     await waitFor(() => expect(notify).toHaveBeenCalledWith('Plugin refresh failed.'));
   });
@@ -102,5 +113,95 @@ describe('EnginesPage', () => {
     expect(
       await screen.findByText('Left empty, this engine uses the Parallel Segment Rendering setting, which is 2 right now.')
     ).toBeInTheDocument();
+  });
+
+  it('puts engines first and the engine server last', async () => {
+    vi.mocked(api.fetchEngines).mockResolvedValue([] as any);
+
+    render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={vi.fn()} />);
+
+    const headings = (await screen.findAllByRole('heading', { level: 2 })).map((h) => h.textContent);
+    await waitFor(() =>
+      expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+        'Installed',
+        'Available to add',
+        'Engine server',
+      ]),
+    );
+    expect(headings[0]).toBe('Installed');
+  });
+
+  it('shows and hides the engine server log from the More menu', async () => {
+    vi.mocked(api.fetchEngines).mockResolvedValue([] as any);
+    vi.mocked(api.fetchEngineLogs).mockResolvedValue({ logs: 'line one from the server' } as any);
+
+    render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={vi.fn()} />);
+    expect(screen.queryByRole('log', { name: 'Engine server log' })).toBeNull();
+
+    await chooseFromMoreMenu('Show diagnostics');
+    expect(await screen.findByRole('log', { name: 'Engine server log' })).toBeInTheDocument();
+
+    await chooseFromMoreMenu('Hide diagnostics');
+    await waitFor(() => expect(screen.queryByRole('log', { name: 'Engine server log' })).toBeNull());
+  });
+
+  it('opens the plugin file picker from the More menu', async () => {
+    vi.mocked(api.fetchEngines).mockResolvedValue([] as any);
+    const pick = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+
+    render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={vi.fn()} />);
+    await chooseFromMoreMenu('Import plugin file…');
+
+    expect(pick).toHaveBeenCalledTimes(1);
+    expect(pick.mock.contexts[0]).toBe(screen.getByLabelText('Plugin file'));
+    pick.mockRestore();
+  });
+
+  it('turns XTTS on from the "No engine is on" banner after checking it, and never offers Mixed', async () => {
+    const base = {
+      version: '1.0.0', network: false, languages: ['en'], capabilities: ['tts'], resource: {}, author: '', homepage: '',
+      settings_schema: { properties: {} }, current_settings: {}, enabled: false,
+    };
+    const engines = [
+      { ...base, engine_id: 'mixed', display_name: 'Mixed', local: true, cloud: false, status: 'unverified', verified: false,
+        can_enable: false, behavior: { features: ['delegation_only'] } },
+      { ...base, engine_id: 'xtts', display_name: 'XTTS', local: true, cloud: false, status: 'unverified', verified: false,
+        can_enable: false },
+    ];
+    vi.mocked(api.fetchEngines).mockResolvedValue(engines as any);
+    vi.mocked(api.verifyEngine).mockResolvedValue({ ok: true } as any);
+    vi.mocked(api.updateEngineSettings).mockResolvedValue({ ok: true } as any);
+    const notify = vi.fn();
+
+    render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={notify} />);
+
+    const banner = await screen.findByTestId('no-engine-banner');
+    expect(banner).toHaveTextContent('No engine is on');
+    expect(banner).toHaveTextContent('XTTS runs on this computer and needs no account.');
+    fireEvent.click(within(banner).getByRole('button', { name: 'Turn on XTTS' }));
+
+    await waitFor(() => expect(api.updateEngineSettings).toHaveBeenCalledWith('xtts', { enabled: true }));
+    expect(api.verifyEngine).toHaveBeenCalledWith('xtts');
+    expect(vi.mocked(api.verifyEngine).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(api.updateEngineSettings).mock.invocationCallOrder[0],
+    );
+    expect(notify).toHaveBeenCalledWith('XTTS enabled.');
+  });
+
+  it('does not turn the engine on when its check fails', async () => {
+    const engine = {
+      engine_id: 'xtts', display_name: 'XTTS', local: true, cloud: false, status: 'unverified', verified: false, enabled: false,
+      can_enable: false, version: '1.0.0', settings_schema: { properties: {} }, current_settings: {},
+    };
+    vi.mocked(api.fetchEngines).mockResolvedValue([engine] as any);
+    vi.mocked(api.verifyEngine).mockResolvedValue({ ok: false, error: 'model missing' } as any);
+    vi.mocked(api.updateEngineSettings).mockClear();
+    const notify = vi.fn();
+
+    render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={notify} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn on XTTS' }));
+
+    await waitFor(() => expect(notify).toHaveBeenCalledWith('Verification failed: model missing'));
+    expect(api.updateEngineSettings).not.toHaveBeenCalled();
   });
 });

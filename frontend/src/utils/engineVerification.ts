@@ -17,3 +17,11 @@ export function needsVerification(engine: Pick<TtsEngine, 'enabled' | 'status'>)
 export function verificationReason(engine: Pick<TtsEngine, 'health_message' | 'verification_error'>): string | null {
   return engine.health_message || engine.verification_error || null;
 }
+
+/**
+ * Whether an installed engine that is off may be turned on now: the same rule
+ * as its switch on the Engines pane. Voices and the Engines pane both use it.
+ */
+export function canTurnOn(engine: Pick<TtsEngine, 'enabled' | 'can_enable' | 'status'>): boolean {
+  return !engine.enabled && (engine.can_enable ?? engine.status === 'ready');
+}

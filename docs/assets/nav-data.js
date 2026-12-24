@@ -45,7 +45,7 @@ window.HB_NAV = {
           { slug: "voice-lab", title: "Voice Lab" },
           { slug: "voice-tags-icons", title: "Voice Icons & Tags" },
           { slug: "processing-queue", title: "Queue & Activity" },
-          { slug: "settings", title: "Settings, Engines & Integrations" },
+          { slug: "settings", title: "Settings: General, Engines, Outside apps, About" },
           { slug: "audio-formats", title: "Audio Guidance & Formats" },
           { slug: "troubleshooting", title: "Troubleshooting & FAQ" }
         ]},

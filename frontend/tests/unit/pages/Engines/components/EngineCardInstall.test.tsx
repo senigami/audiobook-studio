@@ -94,9 +94,8 @@ describe('EngineCard Install Deps', () => {
 
     expect(screen.queryByText('Setup required')).not.toBeInTheDocument();
     expect(screen.queryByText(/Voxtral requires/i)).not.toBeInTheDocument();
-    // NOT READY and UNVERIFIED are now a single merged status badge
-    // (EngineCard.tsx's `statusLabel`) rather than two separate pills.
-    expect(await screen.findByText('UNVERIFIED')).toBeInTheDocument();
+    // One sentence-case status capsule in the row.
+    expect(await screen.findByTestId('engine-status-voxtral')).toHaveTextContent('Not checked');
     expect(screen.queryByText('NOT READY')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Verify/i })).toBeInTheDocument();
   });

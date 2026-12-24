@@ -3,14 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { buildNavModel, getActiveBookId, getActiveNavId } from '@/app/layout/navData';
 
 describe('navData', () => {
-  it('puts Library, Voices and Queue under Studio and pins setup at the bottom', () => {
+  it('puts Library, Voices and Queue under Studio and the settings panes under Settings', () => {
     const model = buildNavModel(false);
     expect(model.top.map((group) => group.label)).toEqual(['Studio']);
     expect(model.top[0].items.map((item) => item.label)).toEqual(['Library', 'Voices', 'Queue']);
-    expect(model.bottom.flatMap((group) => group.items.map((item) => item.label))).toEqual([
-      'Engines',
-      'Integrations',
-      'Settings',
+    expect(model.bottom.map((group) => group.label)).toEqual(['Settings']);
+    expect(model.bottom[0].items.map((item) => [item.label, item.path])).toEqual([
+      ['General', '/settings'],
+      ['Engines', '/engines'],
+      ['Outside apps', '/integrations'],
+      ['About', '/settings/about'],
     ]);
     // No "Activity" destination: the Queue page took its place.
     const labels = [...model.top, ...model.bottom].flatMap((group) => group.items.map((item) => item.label));
@@ -22,9 +24,12 @@ describe('navData', () => {
     expect(queue).toMatchObject({ path: '/queue', badge: 'queue', opensQueuePopover: true });
   });
 
-  it('includes the developer group only when dev mode is enabled', () => {
-    expect(buildNavModel(false).bottom.map((group) => group.id)).toEqual(['setup']);
-    expect(buildNavModel(true).bottom.map((group) => group.id)).toEqual(['developer', 'setup']);
+  it('includes the developer group and Developer pane only when dev mode is enabled', () => {
+    expect(buildNavModel(false).bottom.map((group) => group.id)).toEqual(['settings']);
+    expect(buildNavModel(true).bottom.map((group) => group.id)).toEqual(['developer', 'settings']);
+    const devSettings = buildNavModel(true).bottom[1].items.map((item) => item.label);
+    expect(devSettings).toEqual(['General', 'Engines', 'Outside apps', 'About', 'Developer']);
+    expect(buildNavModel(false).bottom[0].items.map((item) => item.label)).not.toContain('Developer');
   });
 
   it.each([
@@ -41,8 +46,10 @@ describe('navData', () => {
     ['/activity', 'queue'],
     ['/engines', 'engines'],
     ['/integrations', 'integrations'],
-    ['/settings', 'settings'],
-    ['/settings/general', 'settings'],
+    ['/settings', 'general'],
+    ['/settings/general', 'general'],
+    ['/settings/about', 'about'],
+    ['/settings/developer', 'developer-settings'],
     ['/progress-test', 'progress-test'],
     ['/event-stream', 'event-stream'],
     ['/unknown', 'library'],

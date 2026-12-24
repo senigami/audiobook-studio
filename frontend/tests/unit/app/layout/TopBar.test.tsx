@@ -65,7 +65,10 @@ describe('TopBar', () => {
     ['/library', 'Library'],
     ['/voices', 'Voices'],
     ['/queue', 'Queue'],
-    ['/settings/general', 'Settings'],
+    ['/settings/general', 'General'],
+    ['/engines', 'Engines'],
+    ['/integrations', 'Outside apps'],
+    ['/settings/about', 'About'],
   ])('titles %s as %s, with no breadcrumb', (path, title) => {
     render(
       <MemoryRouter initialEntries={[path]}>

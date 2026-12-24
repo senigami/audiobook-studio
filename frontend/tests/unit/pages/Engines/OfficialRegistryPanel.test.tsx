@@ -32,8 +32,11 @@ describe('OfficialRegistryPanel', () => {
 
     render(<OfficialRegistryPanel onInstallGithubUrl={onInstallGithubUrl} importing={false} />);
 
-    expect(screen.getByRole('heading', { name: 'Plugin Registry' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Available to add' })).toBeInTheDocument();
     expect(await screen.findByText('Test Plugin')).toBeInTheDocument();
+    // One sentence-case "Official" mark per official row.
+    expect(screen.getByText('Official')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Install Test Plugin' })).toHaveTextContent('Get');
     expect(screen.getByText('A plugin for testing')).toBeInTheDocument();
     expect(screen.getByText('local')).toBeInTheDocument();
     expect(screen.getByText('macOS')).toBeInTheDocument();
@@ -44,7 +47,7 @@ describe('OfficialRegistryPanel', () => {
     expect(onInstallGithubUrl).toHaveBeenCalledWith('https://github.com/test/plugin.git');
   });
 
-  it('shows Installed instead of the Install button for an installed engine', async () => {
+  it('lists only engines that are not installed yet', async () => {
     vi.mocked(api.fetchOfficialPluginRegistry).mockResolvedValue([
       { id: 'tts_have', name: 'Have It', summary: 's', trust_level: 'official', repo_url: 'https://github.com/test/have.git' },
       { id: 'tts_want', name: 'Want It', summary: 's', trust_level: 'official', repo_url: 'https://github.com/test/want.git' },
@@ -52,10 +55,19 @@ describe('OfficialRegistryPanel', () => {
 
     render(<OfficialRegistryPanel onInstallGithubUrl={onInstallGithubUrl} importing={false} installedIds={['tts_have']} />);
 
-    expect(await screen.findByTestId('registry-installed-tts_have')).toHaveTextContent('Installed');
+    expect(await screen.findByRole('button', { name: 'Install Want It' })).toBeInTheDocument();
+    expect(screen.queryByText('Have It')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Install Have It' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Install Want It' })).toBeInTheDocument();
-    expect(screen.queryByTestId('registry-installed-tts_want')).toBeNull();
+  });
+
+  it('says so when every official engine is installed', async () => {
+    vi.mocked(api.fetchOfficialPluginRegistry).mockResolvedValue([
+      { id: 'tts_have', name: 'Have It', summary: 's', trust_level: 'official', repo_url: 'https://github.com/test/have.git' },
+    ]);
+
+    render(<OfficialRegistryPanel onInstallGithubUrl={onInstallGithubUrl} importing={false} installedIds={['tts_have']} />);
+
+    expect(await screen.findByText('Every official engine is installed.')).toBeInTheDocument();
   });
 
   it('submits a pasted GitHub repository URL through the install callback', async () => {

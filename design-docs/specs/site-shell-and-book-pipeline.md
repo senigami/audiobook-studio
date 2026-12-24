@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.18.0
+spec_version: 1.19.0
 status: active
 created: 2026-06-13
 updated: 2026-12-23
@@ -15,6 +15,9 @@ sources:
   - frontend/src/app/layout/BookToolbar.tsx
   - frontend/src/app/layout/QueuePopover.tsx
   - frontend/src/app/layout/navData.ts
+  - frontend/src/pages/Settings/SettingsRoute.tsx
+  - frontend/src/pages/Engines/EnginesPage.tsx
+  - frontend/src/pages/Integrations/IntegrationsPage.tsx
   - frontend/src/app/layout/recentBooks.ts
   - frontend/src/components/layout/Layout.tsx
   - frontend/src/pages/Book/
@@ -30,6 +33,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.19.0 | 2026-12-23 | **Settings and Engines M5 (#549, #550, #551, owner-approved mockup).** The sidebar's bottom group is **Settings**, as in macOS System Settings: General (`/settings`), Engines (`/engines`), Outside apps (`/integrations`) and About (`/settings/about`), plus Developer (`/settings/developer`) in developer mode. The window toolbar titles the pane (General, Engines, Outside apps, About, Developer). The theme toggle leaves the rail and the drawer (theme is in General); the rail's bottom row keeps only the collapse chevron. §2.6 rewritten: each pane is one centred column (680 px) of inset groups, with no hero card, no in-page settings nav and no Platform banner. Engines: a "No engine is on" callout with a one-click fix, then Installed, Available to add and Engine server; import, refresh, diagnostics and Module settings are in the toolbar More menu. Outside apps: Access (switch, key with Show, Copy key and Reset key, Status) and Documentation links; the guide moved to the docs site. About: Audiobook Studio, Production tally, Diagnostics, Credits. Routes and redirects unchanged. Tests: `navData.test.ts`, `NavRail.test.tsx`, `MobileNavDrawer.test.tsx`, `TopBar.test.tsx`, `SettingsRoute.test.tsx`, `EnginesPage.test.tsx`, `engineStatus.test.ts`, `EngineCard.test.tsx`, `ExternalApiCard.test.tsx`, `App.test.tsx`, `axe.spec.ts`. |
 | 1.18.0 | 2026-12-23 | **Chapter editor redesign (M3, #544).** §2.3: in the chapter editor the window toolbar is the editor's toolbar (no book toolbar, no page title, the content column runs edge to edge). §3.2 Studio: one toolbar (back, title menu, mode switch, Play, More, inspector toggle); previous, next, jump to next unrendered, bookmarks and Rename move into the title menu; the View options move into More; "Lexicon" is renamed Pronunciation; placeholder tools show only in developer mode; a blocked render keeps "Render chapter", is disabled and shows a banner with the reason and Open Engines; the inspector is a full-height column; brush size is a menu; Revise quotes the selected line; only lines with a voice colour are underlined; Write uses the reading face with no card; Cast no longer repeats the Stage voices list; at phone width every mode is in a bottom bar, the inspector is a sheet (Cast shows voice chips collapsed) and Render chapter is in More. Tests: `DirectorsConsole.test.tsx`, `DirectorsConsole.mobile.test.tsx`, `ChapterWorkspaceHeader*.test.tsx`, `renderAction.test.ts`, `CastPalette.test.tsx`, `ReviseTool.test.tsx`, `TopBar.test.tsx`. |
 | 1.0.0   | 2026-06-13 | Initial canonical spec for the shared app shell and routed book pipeline |
 | 1.1.0   | 2026-06-13 | Deepened §3.2 Studio (book view primary / script view secondary, cast palette painting, analysis strip, commit-resync, rail chapter switching — R3 target); replaced the §3.2 Review placeholder with the follow-along player + section-anchored annotations + re-render-in-place contract (R4 target, player bus owned by audio-player.md); added §2.6 Platform & Manage destinations (Engines/Integrations re-homed out of Settings, thin Settings, redirects — current); added §5 Frontend state ownership (API-hydrated canonical entities vs. store overlays/drafts, queue-row authority) |
@@ -93,7 +97,7 @@ Global navigation MUST NOT be duplicated per page. Page components may render pa
 
 The window toolbar (`TopBar`) MUST provide:
 
-- Outside a book: the page title (Library, Voices, Queue, Engines, Integrations, Settings; none on the Welcome splash). There is no breadcrumb.
+- Outside a book: the page title (Library, Voices, Queue; for a settings pane its name: General, Engines, Outside apps, About, Developer; none on the Welcome splash). There is no breadcrumb.
 - Inside `/book/:bookId/*`: the book toolbar (`BookToolbar`), described below, except in the chapter editor (`/book/:bookId/chapter/:chapterId`), where the whole toolbar is a slot (`data-testid="chapter-toolbar-slot"`) that the editor's own toolbar portals into (§3.2 Studio). There the content column has no padding or width cap, so the editor runs edge to edge.
 - A connection status derived from shell hydration state, with `role="status"`. When the connection is ready it is announced to screen readers only; otherwise it shows a dot with a word (Connecting, Reconnecting, Recovering, Refreshing, Not connected). A bare unlabelled dot is not allowed.
 - At phone width only (≤768px): the navigation button that opens the mobile drawer, and the brand (home) link, which the hidden rail holds on desktop.
@@ -112,16 +116,16 @@ The rail holds destinations only, in this order:
 - The brand (home link to the Welcome splash) at the top.
 - **Studio**: Library, Voices, Queue. Queue shows the live queue count as a badge (its accessible name says "Queue, N active") and opens the Queue popover (§2.4.1) instead of navigating; it is `aria-haspopup="dialog"` with `aria-expanded`.
 - **Recent books**: up to five recently opened books, newest first, each with a small cover; the open book's row is the selection (Library is not also selected inside a book). The list is kept in `localStorage` (`studio.recentBooks.v1`), recorded when a book's project loads and cleared of a book when it is deleted from the Library. It is a convenience list, never canonical data; the group is hidden when empty.
-- Pinned at the bottom, unlabelled: Engines, Integrations, Settings; with **Developer** (Progress test, Event stream) above them only in developer mode.
-- The theme toggle and collapse control in the bottom row.
+- Pinned at the bottom, **Settings**: General, Engines, Outside apps, About, and Developer (the developer settings pane) only in developer mode; with the **Developer** group (Progress test, Event stream) above it only in developer mode.
+- The collapse control alone in the bottom row. There is no theme toggle in the rail; theme is a setting in General (§2.6).
 
 Group headings are sentence case. The selected row is a rounded tint (accent text on `--accent-glow`), not a side bar. The rail MUST NOT list a book's stages or chapters.
 
-The rail MUST remain collapsible, MUST preserve its state across reloads, and MUST reuse the same theme toggle and navigation model everywhere it appears. When collapsed, it MAY show hover/focus expansion as an overlay, but that overlay MUST not mutate the persisted collapsed state.
+The rail MUST remain collapsible, MUST preserve its state across reloads, and MUST reuse the same navigation model everywhere it appears. When collapsed, it MAY show hover/focus expansion as an overlay, but that overlay MUST not mutate the persisted collapsed state.
 
 The collapse control MUST be a real focusable `button` (never a non-interactive `div`/`role="separator"`), MUST expose `aria-expanded` reflecting the collapsed state and `aria-controls` pointing at the rail, and MUST meet the ≥24px minimum target size (WCAG 2.5.8). There MUST be exactly **one** collapse control — duplicate collapse affordances (e.g. an edge handle *and* a bottom chevron) are not allowed. The collapse toggle and the drag-resize handle below are distinct, complementary affordances on the trailing edge, not the same control.
 
-The collapse control's **visual form** is a thin vertical **pill**: 14px wide × 44px tall, `border-radius` equal to half its width (7px), producing fully-rounded short sides (stadium/capsule shape). The pill is centered at the rail's vertical midpoint — **not** a full-height strip or a circle. The `<button>` element spans the full rail height and ≥24px wide for the WCAG 2.5.8 hit target; only the inner pill span is visible. On hover, the pill's background and border-color transition on (default: transparent background, `var(--border)` border; hover: `var(--surface-alt)` background, `var(--text-secondary)` border). There is **no** collapse chevron in the bottom row — the trailing-edge pill is the sole visual affordance. The pill is intentionally designed to double as a drag-resize handle in a future phase; keep the two controls visually consistent.
+The collapse control is a chevron button at the trailing end of the bottom row (`Collapse rail` / `Expand rail`). It is the only collapse affordance; the drag-resize handle on the trailing edge is a separate control.
 
 The rail MUST expose a draggable resize handle on its trailing edge when expanded. Dragging the handle MUST change the shared rail width, MUST persist the expanded width across reloads, and MUST shift the main content column rather than overlaying it. The resize affordance MUST be independent from the collapsed state.
 
@@ -133,24 +137,31 @@ The Queue item opens a non-modal popover (`QueuePopover`, `role="dialog"` named 
 
 ### 2.5 Mobile drawer behavior
 
-At mobile widths, the rail MAY be hidden and the same navigation data MUST be rendered in the mobile drawer, including Recent books. The drawer MUST share the same route map and theme toggle behavior as the rail.
+At mobile widths, the rail MAY be hidden and the same navigation data MUST be rendered in the mobile drawer, including Recent books and the Settings group. The drawer MUST share the same route map as the rail; like the rail it has no theme toggle.
 
 ### 2.5.1 Queue page
 
 `/queue` is the Queue page: the live queue and history (`GlobalQueue`) with the stats column. The former Activity page folded into it; `/activity` redirects to `/queue` (replace). One name everywhere: "Queue".
 
-### 2.6 Platform & Manage destinations (Engines / Integrations / thin Settings)
+### 2.6 Settings panes (General, Engines, Outside apps, About)
 
-Engines and the API/Integrations surfaces were RE-HOMED out of Settings into top-level rail destinations under the **PLATFORM** group (Engines, Integrations). Settings is intentionally **THIN**: nothing you do weekly should live in Settings. This is current behavior — the pages exist as real routes (`/engines`, `/integrations`) and the redirects below are live.
+The sidebar's Settings group holds the panes, as macOS System Settings does. Routes: General `/settings` (also `/settings/general`), Engines `/engines`, Outside apps `/integrations`, About `/settings/about`, Developer `/settings/developer` (developer mode only; otherwise it redirects to `/settings`). The window toolbar shows the pane's name and each pane keeps a visually hidden `h1` of the same name.
 
-- **Engines** → `/engines`. The former Settings "TTS Engines" tab content (engine cards: enable-gated-on-verify, calibration reset, run test, verify, install deps via the trust modal, uninstall, metadata, schema settings, dev panel; footer: import plugin `.zip`, refresh, diagnostics log viewer; server-restart surfacing). **Engine verification banner:** `EngineVerifyBanner` (`frontend/src/app/EngineVerifyBanner.tsx`) renders in the shell above the routed page whenever an engine is `enabled` and `status === 'unverified'`; copy names the engine and the `health_message` reason, with **Verify now**, an "Open the Engines page" link and a dismiss button (dismissal lasts until the page is reloaded). The shell copy is hidden on `/engines`; the Engines page renders the same notice (`EngineVerifyNotice`, same rule `needsVerification`, reason `health_message` else `verification_error`) from its own engine list, without the link, and each unverified engine card says "Needs verification" with the reason. Engine *backend* mechanics — discovery, manifests, the engine registry/voice bridge — are NOT specified here; see [engines-and-plugins.md](engines-and-plugins.md).
-- **Integrations** → `/integrations`. The former Settings "API" tab content — the external `/api/v1/tts` gateway surface (guide cards, security note, endpoint sections, Swagger link, request-count chip). Ships docs-first with honest "coming" labels for unbuilt config (north-star Q5).
-- **Settings stays thin** with three areas:
-  - **General**: theme/appearance, stability mode, default engine/voice, dev-mode toggle.
-  - **About**: version, runtime diagnostics + restarts, production tally (with reset), plugins list, credits and licenses (static card).
-  - **Developer** (only when developer mode is on): dev links (progress test, event stream).
+Every pane is one centred column (`settings-pane`, at most 680 px) of inset groups (design-system.md, inset rows): a sentence-case heading, a rounded group of rows (title, optional subtitle, trailing control) and an optional footnote. There is no hero card, no in-page settings nav and no "Platform" banner.
 
-Legacy Settings deep links MUST keep working by redirecting (current behavior, R5-T13): `/settings/engines` → `/engines` and `/settings/api` → `/integrations`. Redirect, never 404.
+- **General**: Appearance (Theme: Light, Dark or System); Rendering (Default engine, Default voice, Stability mode, Parallel rendering, with the footnote "Changes save as you make them."); Network (LAN access); Publishing (Hugging Face token: Save or Clear, "Configured" capsule when one is saved); Developer (Developer mode).
+- **Engines**, in this order:
+  - **"No engine is on"** callout when no engine that speaks is on (a delegation-only engine such as Mixed does not count, read from `behavior.features`, never an engine id). Its one button turns on the fix: the first engine that can be turned on now, else the first one that only needs checking (`status === 'unverified'`), preferring one that runs on this computer. An unchecked engine is verified first (the same verify as the row) and turned on only if that passes; a failure toasts the reason. With no fix it says to add or finish setting up an engine.
+  - The engine verification notice (below).
+  - **Installed**: one row per engine. The row shows the logo (or first letter) tile, the name (the disclosure button, `aria-expanded`), a subtitle of where it runs ("Runs on this computer", "Cloud voices", or for a delegation-only engine "Uses a different engine per character") and the version, the calibration chip, a sentence-case status capsule (Ready, Not checked, Needs verification, Needs setup, Settings invalid, Not loaded), the on switch and a chevron. The switch is outside the disclosure button. Opening the row shows what the engine card held: calibration, author and docs, Website, the cloud privacy note, the setup notice, the verify state, the settings form, the test sample, Concurrent renders, and Run Test, Verify, Install Deps and Uninstall.
+  - **Available to add**: official registry plugins that are not installed, each with a tile, summary, an "Official" capsule, tags, requirements and links, and a Get button; then an Install from GitHub row. Footnote on plugin trust.
+  - **Engine server**: Status (when it was last checked, port and message, with a Running or Unknown capsule) and Restart engine server.
+  - The toolbar **More** menu: Import plugin file (zip, then the trust consent), Refresh plugins, Show or Hide diagnostics (the engine server log, shown as a group after Engine server) and Module settings (every engine's schema settings in one list, closed with Done).
+- **Engine verification notice:** `EngineVerifyBanner` (`frontend/src/app/EngineVerifyBanner.tsx`) renders in the shell above the routed page whenever an engine is `enabled` and `status === 'unverified'`; copy names the engine and the `health_message` reason, with **Verify now**, an "Open the Engines page" link and a dismiss button (dismissal lasts until the page is reloaded). The shell copy is hidden on `/engines`; the Engines pane renders the same notice (`EngineVerifyNotice`, same rule `needsVerification`, reason `health_message` else `verification_error`) from its own engine list, without the link, and each unverified engine row says "Needs verification" with the reason. Engine *backend* mechanics (discovery, manifests, the engine registry and voice bridge) are specified in [engines-and-plugins.md](engines-and-plugins.md).
+- **Outside apps** (the external `/api/v1/tts` gateway): an Access group (Allow outside apps switch; when on, Access key with Show, Copy key and Reset key, which asks first; Status, the keyless answer described in design-system.md) and a Documentation group linking the Developer guide on the docs site and the API reference served by this Studio, both opening in a new tab.
+- **About**: Audiobook Studio (Version; Engines, how many are loaded and their names); Production tally (Audio, Words, Characters, Reset tally, and a footnote with the start date); Diagnostics (Local and Network access, the TTS Server with its status and Restart, and in developer mode Frontend client, Backend runtime and Orchestrator); then Credits.
+
+Legacy deep links MUST keep working by redirecting: `/settings/engines` → `/engines` and `/settings/api` → `/integrations`. Redirect, never 404.
 
 ### 2.7 Library page
 

@@ -78,7 +78,7 @@ The sidebar on the left is the main navigation:
 |-------|-------|
 | **Studio** | Library, Voices, Queue |
 | **Recent books** | The books you opened last |
-| At the bottom | Engines, Integrations, Settings |
+| **Settings** | General, Engines, Outside apps, About |
 
 **Queue** shows how many jobs are active. Click it for a quick look at what is rendering now, with Pause and **Show all** for the full Queue page.
 

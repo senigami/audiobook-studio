@@ -23,9 +23,12 @@ const PAGE_TITLES: Record<string, string> = {
   library: 'Library',
   voices: 'Voices',
   queue: 'Queue',
+  // Settings panes (M5): the toolbar names the pane, as System Settings does.
+  general: 'General',
   engines: 'Engines',
-  integrations: 'Integrations',
-  settings: 'Settings',
+  integrations: 'Outside apps',
+  about: 'About',
+  'developer-settings': 'Developer',
 };
 
 // Undefined (rather than a guessed fallback) when the route has no known

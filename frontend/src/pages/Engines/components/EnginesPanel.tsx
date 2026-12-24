@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { RefreshCw, FileText, Loader2, Upload } from 'lucide-react';
+import { RefreshCw, FileText, Loader2, MoreHorizontal, SlidersHorizontal, Upload } from 'lucide-react';
 import type { TtsEngine, Settings } from '@/types';
 import { api } from '@/api';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
@@ -10,15 +10,22 @@ import { safeHttpUrl } from '@/utils/safeUrl';
 import { OfficialRegistryPanel } from '@/pages/Engines/components/OfficialRegistryPanel';
 import { useLiveTtsLogLines } from '@/hooks/useLiveTtsLogLines';
 import { useEngineConcurrency } from '@/hooks/useEngineConcurrency';
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import { ToolbarActions } from '@/app/layout/ToolbarActions';
+import { SettingsGroup, SettingsRow } from '@/pages/Settings/components/SettingsComponents';
+import { NoEngineBanner } from '@/pages/Engines/components/NoEngineBanner';
+import { ServerDiagnostics } from '@/pages/Engines/components/ServerDiagnostics';
 
 interface EnginesPanelProps {
   onShowNotification?: (message: string) => void;
   onRefresh?: () => void | Promise<void>;
   startupReady?: boolean;
   settings?: Settings;
+  /** Opens the Module settings view; listed in the More menu. */
+  onOpenModuleSettings?: () => void;
 }
 
-export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, onRefresh, startupReady = true, settings }) => {
+export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, onRefresh, startupReady = true, settings, onOpenModuleSettings }) => {
   const { engineCaps, requestedCaps, limitedBy, safeMax, hardMax, memoryMeasurable, refresh: refreshLimits } = useEngineConcurrency();
   const [engines, setEngines] = useState<TtsEngine[]>([]);
   const [loading, setLoading] = useState(true);
@@ -275,121 +282,138 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
     logsEndRef.current?.scrollIntoView({ block: 'end' });
   }, [combinedLogs, showLogs]);
 
+  // The "No engine is on" fix. An engine that was never checked is verified
+  // first (the same verify the row runs), then switched on.
+  const turnOnEngine = async (engine: TtsEngine, verifyFirst: boolean) => {
+    const name = engine.display_name || engine.engine_id;
+    try {
+      if (verifyFirst) {
+        const res = await api.verifyEngine(engine.engine_id);
+        if (!res?.ok) {
+          await refreshAppState();
+          onShowNotification?.(`Verification failed: ${res?.error || res?.message || 'Unknown error'}`);
+          return;
+        }
+      }
+      await api.updateEngineSettings(engine.engine_id, { enabled: true });
+      await refreshAppState();
+      onShowNotification?.(`${name} enabled.`);
+    } catch {
+      onShowNotification?.(`Failed to enable ${name}.`);
+    }
+  };
+
+  // Rarely used actions live in the toolbar's More menu (M5).
+  const moreMenu = (
+    <ToolbarActions label="Engines controls">
+      <input
+        type="file"
+        ref={fileInputRef}
+        onChange={handleFileChange}
+        accept=".zip"
+        aria-label="Plugin file"
+        className="settings-file-input"
+      />
+      <ActionMenu
+        trigger={
+          <span className="settings-toolbar-btn" aria-hidden="true">
+            <MoreHorizontal size={16} />
+          </span>
+        }
+        items={[
+          { label: importing ? 'Importing…' : 'Import plugin file…', icon: Upload, disabled: importing, onClick: handleInstallPlugin },
+          { label: refreshing ? 'Refreshing…' : 'Refresh plugins', icon: RefreshCw, disabled: refreshing, onClick: handleRefresh },
+          {
+            label: showLogs ? 'Hide diagnostics' : 'Show diagnostics',
+            icon: FileText,
+            disabled: fetchingLogs && !showLogs,
+            onClick: showLogs ? () => setShowLogs(false) : handleFetchLogs,
+          },
+          ...(onOpenModuleSettings ? [{ label: 'Module settings', icon: SlidersHorizontal, onClick: onOpenModuleSettings }] : []),
+        ]}
+      />
+    </ToolbarActions>
+  );
+
   if (loading && engines.length === 0) {
     return (
-      <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-        <RefreshCw size={24} className="spin" style={{ marginBottom: '1rem', opacity: 0.5 }} />
-        <p>Discovering engines...</p>
-      </div>
+      <>
+        {moreMenu}
+        <div className="settings-loading" role="status">
+          <RefreshCw size={20} className="spin" aria-hidden="true" />
+          <p>Discovering engines...</p>
+        </div>
+      </>
     );
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+    <>
+      {moreMenu}
+      {(importing || refreshing) && (
+        <p className="inset-footnote" role="status">
+          {importing ? 'Importing the plugin…' : 'Refreshing plugins…'}
+        </p>
+      )}
       {error && (
-        <div style={{ padding: '1rem', borderRadius: '12px', background: 'var(--error-tint-bg)', color: 'var(--error-text-strong)', fontSize: '0.85rem', border: '1px solid var(--error-tint-border)' }}>
-          {error}
+        <div className="settings-callout settings-callout--error" role="alert">
+          <span className="settings-callout__text">{error}</span>
         </div>
       )}
+      <NoEngineBanner engines={engines} onTurnOn={turnOnEngine} />
       {/* Same rule and wording as the app-wide banner, from this page's live list (#568). */}
       <EngineVerifyNotice engines={engines} onRefresh={refreshAppState} onEnginesPage />
-      {engines.map((engine) => (
-        <EngineCard
-          key={engine.engine_id}
-          engine={engine}
-          onUpdate={refreshAppState}
-          onShowNotification={onShowNotification}
-          settings={settings}
-          safeMax={safeMax[engine.engine_id]}
-          hardMax={hardMax[engine.engine_id]}
-          effectiveCap={engineCaps[engine.engine_id]}
-          requestedCap={requestedCaps[engine.engine_id]}
-          limitedBy={limitedBy[engine.engine_id]}
-          memoryMeasurable={memoryMeasurable}
-          onLimitsRefresh={refreshLimits}
-          websiteUrl={websiteFor(engine.engine_id)}
-        />
-      ))}
-      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', paddingTop: '0.25rem' }}>
-        <input
-          type="file"
-          ref={fileInputRef}
-          onChange={handleFileChange}
-          accept=".zip"
-          style={{ display: 'none' }}
-        />
-        <button
-          type="button"
-          className="btn-glass"
-          disabled={importing}
-          onClick={handleInstallPlugin}
-          style={{ padding: '0.65rem 0.9rem', borderRadius: '10px', border: '1px solid var(--border)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-        >
-          {importing ? <Loader2 size={14} className="spin" /> : <Upload size={14} />}
-          {importing ? 'Importing...' : 'Import Plugin (.zip)'}
-        </button>
-        <button
-          type="button"
-          className="btn-glass"
-          disabled={refreshing}
-          onClick={handleRefresh}
-          style={{ padding: '0.65rem 0.9rem', borderRadius: '10px', border: '1px solid var(--border)', fontWeight: 800 }}
-        >
-          {refreshing ? 'Refreshing...' : 'Refresh Plugins'}
-        </button>
-        <button
-          type="button"
-          className="btn-glass"
-          disabled={fetchingLogs && !showLogs}
-          onClick={showLogs ? () => setShowLogs(false) : handleFetchLogs}
-          style={{ padding: '0.65rem 0.9rem', borderRadius: '10px', border: '1px solid var(--border)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-        >
-          {fetchingLogs && !showLogs ? <Loader2 size={14} className="spin" /> : <FileText size={14} />}
-          {showLogs ? 'Close Diagnostics' : 'View Diagnostics'}
-        </button>
-      </div>
 
-      {showLogs && (
-        <div style={{ marginTop: '0.5rem', animation: 'fade-in 0.2s ease-out' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <FileText size={14} color="var(--text-muted)" />
-              <span style={{ fontSize: '0.72rem', fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                TTS Server Diagnostics
-              </span>
-            </div>
-          </div>
-          <div
-            style={{
-              background: 'var(--surface-code)',
-              color: 'var(--text-code-muted)',
-              padding: '1.25rem',
-              borderRadius: '16px',
-              fontSize: '0.75rem',
-              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-              maxHeight: '400px',
-              overflowY: 'auto',
-              whiteSpace: 'pre-wrap',
-              lineHeight: 1.5,
-              border: '1px solid var(--surface-code-border)',
-              boxShadow: 'inset 0 2px 4px var(--progress-track)'
-            }}
-          >
-            {fetchingLogs && !combinedLogs ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)' }}>
-                <Loader2 size={14} className="spin" /> Streaming logs...
-              </div>
-            ) : combinedLogs || 'No diagnostics captured yet.'}
-            <div ref={logsEndRef} aria-hidden="true" />
-          </div>
-        </div>
-      )}
+      <SettingsGroup id="engines-installed" title="Installed">
+        {engines.length === 0 ? (
+          <SettingsRow title="No engines installed" description="Add one from the list below." />
+        ) : (
+          engines.map((engine) => (
+            <EngineCard
+              key={engine.engine_id}
+              engine={engine}
+              onUpdate={refreshAppState}
+              onShowNotification={onShowNotification}
+              settings={settings}
+              safeMax={safeMax[engine.engine_id]}
+              hardMax={hardMax[engine.engine_id]}
+              effectiveCap={engineCaps[engine.engine_id]}
+              requestedCap={requestedCaps[engine.engine_id]}
+              limitedBy={limitedBy[engine.engine_id]}
+              memoryMeasurable={memoryMeasurable}
+              onLimitsRefresh={refreshLimits}
+              websiteUrl={websiteFor(engine.engine_id)}
+            />
+          ))
+        )}
+      </SettingsGroup>
 
       <OfficialRegistryPanel
         onInstallGithubUrl={handleGithubInstall}
         importing={importing}
         installedIds={engines.map((engine) => `tts_${engine.engine_id}`)}
       />
+
+      <ServerDiagnostics
+        onRefresh={refreshAppState}
+        footnote="Import a plugin file, refresh plugins, diagnostics and module settings are in the More menu."
+      />
+
+      {showLogs && (
+        <SettingsGroup id="engines-diagnostics" title="Engine server diagnostics">
+          <div className="engines-log" aria-label="Engine server log" role="log">
+            {fetchingLogs && !combinedLogs ? (
+              <span className="engines-log__loading">
+                <Loader2 size={14} className="spin" aria-hidden="true" /> Streaming logs...
+              </span>
+            ) : combinedLogs || 'No diagnostics captured yet.'}
+            <div ref={logsEndRef} aria-hidden="true" />
+          </div>
+          <button type="button" className="inset-action-row" onClick={() => setShowLogs(false)}>
+            Hide diagnostics
+          </button>
+        </SettingsGroup>
+      )}
 
       <ConfirmModal
         isOpen={installModal.open}
@@ -409,6 +433,6 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
         onConfirm={handleTrustConfirm}
         onCancel={handleTrustCancel}
       />
-    </div>
+    </>
   );
 };
