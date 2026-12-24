@@ -1,7 +1,7 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.37.0
+spec_version: 1.38.0
 status: active
 updated: 2026-12-24
 created: 2026-06-10
@@ -13,7 +13,9 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
          app/orchestration/progress/eta.py, app/db/chapters_cleanup.py, app/core/boot.py, app/api/web.py,
          app/db/performance.py, app/db/state_settings.py, app/api/routers/engines.py,
          app/tts_server/performance_settings.py, app/tts_server/verification.py,
+         app/orchestration/scheduler/orchestrator_eta.py,
          tests/orchestration/test_chapter_render_progress_eta.py, tests/core/test_verification_isolation.py,
+         tests/orchestration/test_mixed_chapter_dispatch_eta.py,
          frontend/src/components/queue/QueueItem.tsx, frontend/src/store/queueRemovals.ts,
          frontend/src/hooks/useGlobalQueue.ts, frontend/src/app/layout/AppShell.tsx,
          frontend/src/utils/stopRenderConfirm.ts, frontend/src/pages/Book/studio/useStudioChapter.ts,
@@ -35,6 +37,7 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
 
 ## Changelog
 
+| 1.38.0  | 2026-12-24 | **A mixed chapter counts down from each line's own engine speed (#597, §8.4).** Since 1.36.1 a mixed chapter showed progress with no countdown, because Mixed has no speed of its own. `_publish_chapter_dispatch_eta` now hands a chapter whose engine declares `delegation_only` to `_publish_delegated_chapter_dispatch_eta`, which costs each line by the engine it resolved to (`group["engine"]`, else the chapter's engine, the same pick `_fan_out_chapter` makes for each child) with that engine's own calibration and model (`_resolve_engine_calibration`): `delegated_chapter_dispatch_eta` sums, per engine with lines left, `calculate_chapter_startup_eta` over that engine's characters and lines still to render plus its cold-load term. If any engine with lines left has no usable history there is no frame and no countdown, as before. The live decay of `_dispatch_eta_seconds` is weighted by expected seconds (each line's characters at its engine's seconds per character, stashed as `_dispatch_eta_seconds_per_char`) instead of characters, so a slow engine's lines count down for as long as they take. Mixed itself still records and reads no sample. Single-engine chapters never take the new branch; their dispatch ETA, decay and frames are unchanged (a frozen copy of the pre-#597 function gives the same frames on the same inputs). Tests: `tests/orchestration/test_mixed_chapter_dispatch_eta.py`, `tests/orchestration/test_chapter_render_progress_eta.py` (a mixed XTTS plus ElevenLabs chapter over several batches counts down from the per-engine sum and covers every segment; one engine with no history shows no ETA; the decay follows each line's engine time), each revert-checked. |
 | 1.37.0  | 2026-12-24 | **§10: the queue slide-out is back; the Queue popover is gone (#589).** The sidebar's Queue item (and the phone menu's) opens the queue slide-out again: the drawer that #534 removed (`QueueDrawerHost`, restored from before 5aa9b78d), a modal side sheet named "Queue" over whatever page is showing, including a book and the chapter editor. It holds the Queue page's own `GlobalQueue` in compact form, so it shows every job with its whole-chapter bar and segment expansion, Pause, and the cancel controls with the §10.4 rules (a running render asks "Stop Rendering?" and stops at once; a waiting row keeps the 10 second Undo). "Show all" (carried over from the popover) opens the Queue page. Escape closes it and focus returns to the Queue button; Escape on the stop confirmation closes only the confirmation. Pages' "Queue remaining" opens it at every width (before, a phone went to the Queue page). Open state lives in `frontend/src/app/queueDrawerStore.ts`. The host owns the slide-out's undo state, so closing it keeps a waiting row's full 10 second Undo, and `queueRemovals.ts` keys hidden rows by view and publishes their union, so opening the slide-out on the Queue page no longer wipes the page's pending removals. No progress, ETA or queue data code changed. Tests: `frontend/tests/unit/app/QueueDrawerHost.test.tsx` and `frontend/tests/unit/store/queueRemovals.test.ts` (each fix revert-checked), the axe scan's slide-out target. |
 | 1.36.1  | 2026-12-24 | **A mixed chapter has no rate of its own, so it gets no chapter ETA from a `mixed` row (#588).** 1.12.2 stopped renders from recording samples under `engine="mixed"`, but verifying Mixed still wrote one: `verify_plugin` timed Mixed's self-check, which renders no audio, at the 0.1 s floor and stored 30 characters as 300 characters a second. `_publish_chapter_dispatch_eta` read that row for every mixed chapter, so the chapter ETA covered a few seconds of a render that takes minutes; the queue bar's predictive fill reached 100% around the end of the first batch and held there while later segments rendered (progress itself stayed correct). Now `verify_plugin` records no sample for an engine whose manifest declares `delegation_only`, and `filter_history_for_engine_model` returns no history for such an engine, so a `mixed` row already stored is ignored by the chapter ETA, the task estimate and the Engines page calibration alike. A mixed chapter therefore shows its real progress with no countdown, as it did before Mixed was verified. Single-engine renders are unchanged. Tests: `tests/orchestration/test_chapter_render_progress_eta.py` (a multi-batch render through the real orchestrator: progress covers every segment, stays under 1.0 until the last one, and the ETA only counts down; the mixed case revert-checked against the history guard), `tests/core/test_verification_isolation.py` (revert-checked). |
 | 1.36.0  | 2026-12-24 | **Stopping a running render asks first and takes effect at once; a forced render's stop count is read from its queue row (#584, #515).** (1) #584 (§10.4): stopping a render that has started (`preparing`, `running`, `finalizing`; `isRunningJobStatus`) shows the app's `ConfirmModal` ("Stop Rendering?", buttons "Stop Rendering" and "Keep Rendering", copy from `stopRenderConfirmCopy`), and on confirm the cancel goes out at once with no Undo toast: on the Queue page (the running row's Cancel Job button; `DELETE /processing_queue/{id}` after `POST /chapters/{id}/cancel`, both through `orchestrator.cancel`) and in the chapter editor (Stop All and More > Stop rendering; `POST /chapters/{id}/cancel`). A refused stop shows a red toast. A row still waiting to start keeps the 10 second undo window on the Queue page and in every queue view; the chapter editor stops a render still waiting to start without asking, as before. (2) #515 (§1.2): the cancelled row's forced check reads `processing_queue.force_rerender` (data-model migration version 4) instead of the job state, which keeps only the newest 50 finished jobs. The column also reaches the recovery payload (`list_jobs_by_status` returns every column), so a task rebuilt by `SynthesisTask.from_task_context` after a restart stays forced; before, the flag was lost there. Not changed: `_reconstruct_chapter_task_from_context` (the XTTS and mixed whole-chapter recovery) still resumes a forced render as a normal one. A render that ends while the Stop dialog is open is left alone on confirm, so its history row stays. Tests: `tests/orchestration/test_recovery_db_integration.py`, `frontend/tests/unit/hooks/useGlobalQueue.test.tsx`, `frontend/tests/unit/components/queue/GlobalQueue.test.tsx`, `frontend/tests/unit/pages/Book/studio/useStudioChapter.test.tsx`, `tests/db/test_queue_cancel_stop_point.py` (R1 revert-checked). |
@@ -1139,6 +1142,34 @@ total_units, observed_cps, baseline_cps)` for use by task implementations.  It
 is separate from the observed-progress projection in `update_job` and intended
 for cases where the caller has explicit throughput data.  When `observed_cps`
 is less than 25% of `baseline_cps`, the baseline is used as the rate instead.
+
+### 8.4 Chapter dispatch ETA for a delegation-only chapter (#597)
+
+A chapter whose engine declares `delegation_only` (Mixed) renders nothing
+itself and has no speed of its own (1.36.1). Its dispatch ETA
+(`_publish_delegated_chapter_dispatch_eta`, `orchestrator_helpers.py`; the
+arithmetic is `delegated_chapter_dispatch_eta`, `orchestrator_eta.py`) is:
+
+- each line's engine is `group["engine"]`, else the chapter's engine, the same
+  pick `_fan_out_chapter` makes for the line's child; queue code never names an
+  engine;
+- per engine with lines left: `calculate_chapter_startup_eta(chars_left,
+  cps, lines_left, overhead)` from that engine's own calibration and model
+  (`_resolve_engine_calibration`), plus its cold-load term
+  (`_expected_cold_load_seconds`); done lines are subtracted per engine as the
+  single-engine path subtracts them;
+- `eta_seconds = max(1, round(sum over engines))`, published as the same
+  durable `preparing` / `pre_load_eta` frame and stashed as
+  `_dispatch_eta_seconds`;
+- if any engine with lines left has no usable history, nothing is published
+  and the chapter shows no countdown (never a guessed rate);
+- `_dispatch_eta_seconds_per_char` (engine to seconds per character) weights
+  the live decay in `ChapterSynthesisTask.run`: the fraction done is the
+  finished lines' expected seconds over all lines' expected seconds, so a slow
+  engine's lines take their real share off the countdown. If any child's engine
+  has no stashed speed, the whole chapter decays by characters.
+
+Single-engine chapters never take this path; their ETA is unchanged.
 
 ---
 

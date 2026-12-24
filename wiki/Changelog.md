@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 
 - **Stopping a running render asks first, then stops at once:** cancelling a render that has started (on the Queue page, or with **Stop All** or **...** > **Stop rendering** in a chapter) now asks "Stop Rendering?" and stops it as soon as you confirm. Before, it kept rendering through the 10 second Undo window. Rows still waiting to start keep their Undo.
 
+- **Mixed chapters show a countdown again:** a chapter that mixes engines (for example XTTS and ElevenLabs) now shows how long is left, worked out from each line's own engine speed (XTTS lines from past XTTS renders, ElevenLabs lines from past ElevenLabs renders). If one of those engines hasn't rendered anything yet, there is no countdown until it has, rather than a guess.
+
 - **One page fade:** opening the Library or a book's Cast stage plays the same short fade as every other page. Before, those pages added a second, slower fade on top.
 
 ## [Fixed] - 2026-12-24

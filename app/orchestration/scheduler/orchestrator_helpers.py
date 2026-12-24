@@ -306,6 +306,12 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
             engine_id = str(payload.get("engine_id") or getattr(task, "engine_id", "") or "")
             if not engine_id:
                 return
+            from app.engines.behavior import has_behavior  # noqa: PLC0415
+            if has_behavior(engine_id, "delegation_only"):
+                # #597: Mixed has no speed of its own; cost each line by its
+                # own engine. Single-engine chapters never take this branch.
+                self._publish_delegated_chapter_dispatch_eta(task=task, context=context, engine_id=engine_id)
+                return
             calibrated_cps, calibrated_overhead, tts_model = self._resolve_engine_calibration(engine_id)
             if not calibrated_cps or calibrated_cps <= 0:
                 return
@@ -398,6 +404,61 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                 "Task %s: chapter dispatch ETA computation failed (fail-open).",
                 context.task_id, exc_info=True,
             )
+
+    def _publish_delegated_chapter_dispatch_eta(
+        self, *, task: StudioTask, context: TaskContext, engine_id: str
+    ) -> None:
+        """Chapter dispatch ETA for a delegation-only (Mixed) fan-out parent (#597).
+
+        Each line is costed by its own resolved engine's calibration
+        (``delegated_chapter_dispatch_eta``); any engine with lines left and no
+        history means no frame, as for a single engine with no history. The
+        frame, the ``_dispatch_eta_seconds`` stash and the live decay are the
+        single-engine ones; the decay is weighted by each engine's seconds per
+        character (``_dispatch_eta_seconds_per_char``) instead of raw characters.
+        """
+        from app.orchestration.scheduler.orchestrator_eta import delegated_chapter_dispatch_eta  # noqa: PLC0415
+
+        build_groups = getattr(task, "_build_groups", None)
+        groups = build_groups() if callable(build_groups) else None
+        if not groups:
+            return
+        done_ids: set[str] = set()
+        done_chars_by_id: dict[str, int] = {}
+        job_segment_ids = {
+            seg.get("id") for group in groups for seg in ((group or {}).get("segments") or []) if seg.get("id")
+        }
+        if context.chapter_id and job_segment_ids:
+            from app.db import get_connection  # noqa: PLC0415
+            from app.domain.chapters.summary import get_chapter_summary  # noqa: PLC0415
+            with get_connection() as conn:
+                summary = get_chapter_summary(conn, context.chapter_id)
+            for seg in summary.segments:
+                if seg.id in job_segment_ids and seg.audio_status == "done":
+                    done_ids.add(seg.id)
+                    done_chars_by_id[seg.id] = seg.char_count
+        estimate = delegated_chapter_dispatch_eta(
+            groups=groups,
+            default_engine_id=engine_id,
+            done_ids=done_ids,
+            done_chars_by_id=done_chars_by_id,
+            calibration=self._resolve_engine_calibration,
+            cold_load_seconds=self._expected_cold_load_seconds,
+        )
+        if estimate is None:
+            return
+        dispatch_eta_seconds, seconds_per_char = estimate
+        if hasattr(task, "_dispatch_eta_seconds"):
+            task._dispatch_eta_seconds = dispatch_eta_seconds
+        if hasattr(task, "_dispatch_eta_seconds_per_char"):
+            task._dispatch_eta_seconds_per_char = seconds_per_char
+        self._publish(
+            context=context,
+            status="preparing",
+            eta_seconds=dispatch_eta_seconds,
+            reason_code="pre_load_eta",
+            message="Preparing synthesis resources…",
+        )
 
     def _record_failed_segment_retry(self, context: TaskContext, result: TaskResult) -> None:
         """U6: a failed segment-scoped render (the retry path) leaves
