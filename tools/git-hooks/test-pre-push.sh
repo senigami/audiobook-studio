@@ -69,6 +69,46 @@ refs/heads/b $LOCAL refs/heads/b $ZERO
 check "hand invocation with no stdin labels itself a fallback" \
       0 "invoked by hand" ""
 
+# #470: an update that merged studio-2.0 in must gate only the branch's own files, not every
+# file studio-2.0 changed since the last push (that ran the full vitest suite on merges). The
+# probe is a commit on top of origin/studio-2.0 adding one file, built with a throwaway index
+# so the tree, HEAD and every branch are untouched. Pushed over origin/studio-2.0~3, the range
+# holds studio-2.0's own recent files plus the probe file; only the probe file may be gated.
+echo "  ---- merged-in studio-2.0 files (#470)"
+if git rev-parse --verify --quiet origin/studio-2.0~3 >/dev/null; then
+    BASE_TIP="$(git rev-parse origin/studio-2.0)"
+    BASE_OLD="$(git rev-parse origin/studio-2.0~3)"
+    MERGE_INDEX="$(mktemp "${TMPDIR:-/tmp}/merge-probe-index.XXXXXX")"
+    MERGE_BLOB="$(printf 'merge probe\n' | git hash-object -w --stdin)"
+    MERGE_COMMIT=""
+    if GIT_INDEX_FILE="$MERGE_INDEX" git read-tree "$BASE_TIP" \
+        && GIT_INDEX_FILE="$MERGE_INDEX" git update-index --add --cacheinfo "100644,$MERGE_BLOB,__merge-probe.txt" \
+        && MERGE_TREE="$(GIT_INDEX_FILE="$MERGE_INDEX" git write-tree)"; then
+        MERGE_COMMIT="$(GIT_AUTHOR_NAME=probe GIT_AUTHOR_EMAIL=probe@invalid \
+            GIT_COMMITTER_NAME=probe GIT_COMMITTER_EMAIL=probe@invalid \
+            git commit-tree "$MERGE_TREE" -p "$BASE_TIP" -m "merge filter probe")"
+    fi
+    rm -f "$MERGE_INDEX"
+    if [ -z "$MERGE_COMMIT" ]; then
+        echo "  FAIL  could not build the merge-filter probe commit"; FAIL=$((FAIL+1))
+    else
+        check "files a merge brought in from studio-2.0 are not gated; the branch's own file is" \
+              0 "Pre-push gates (1 changed files" "refs/heads/x $MERGE_COMMIT refs/heads/x $BASE_OLD
+"
+        FROM_BASE="$(git diff --name-only "$BASE_OLD...$BASE_TIP" | sort -u | wc -l | tr -d ' ')"
+        check "the note counts exactly the merged-in files it left out" \
+              0 "note: ${FROM_BASE} pushed file(s) match" "refs/heads/x $MERGE_COMMIT refs/heads/x $BASE_OLD
+"
+        check "a push carrying only studio-2.0's files says so instead of gating them" \
+              0 "note: ${FROM_BASE} pushed file(s) match" "refs/heads/x $BASE_TIP refs/heads/x $BASE_OLD
+"
+    fi
+else
+    # Say it: a case that silently did not run reads exactly like one that passed.
+    echo "  FAIL  no origin/studio-2.0~3 to build the merge-filter probe on (fetch studio-2.0)"
+    FAIL=$((FAIL+1))
+fi
+
 # The inverted default: reaching the end having run nothing must FAIL, not pass.
 check "a normal gated run reports how many gates actually ran" \
       0 "gate(s) passed" "refs/heads/x $LOCAL refs/heads/x $PREV

@@ -65,6 +65,49 @@ def audit(event: str, args: tuple) -> None:
         pass
 
 
+# CPython 3.11 guards sys.settrace/sys.setprofile with one process-wide "being
+# installed" flag, set BEFORE the sys.settrace audit event and cleared after it.
+# A Python audit hook (``audit`` above) runs bytecode inside that window and can
+# hand the GIL to another thread, and any sys.settrace that thread makes then
+# raises "RuntimeError: Cannot install a trace function while another trace
+# function is being installed". Under coverage that is every new thread twice:
+# threading's bootstrap installs coverage's tracer (a failure kills the thread
+# before its target runs) and that tracer's first call does sys.settrace(None)
+# (a failure is raised into the thread's first frame). Either way the target
+# never runs, with only a traceback on stderr (#587: a recovery thread that never
+# submitted its job). The failing call clears the flag, so one more attempt goes
+# through. 3.12 replaced that code; nothing to do there. Coverage's C tracer
+# start goes through the C API (PyEval_SetTrace), which this cannot wrap; there
+# CPython only reports the error as unraisable and the thread runs on, with no
+# coverage for that thread.
+_TRACE_RACE = "while another"
+_TRACE_INSTALL_ATTEMPTS = 3
+
+
+def _retrying(install):
+    def retried(func) -> None:
+        for attempt in range(_TRACE_INSTALL_ATTEMPTS):
+            try:
+                install(func)
+                return
+            except RuntimeError as exc:
+                if _TRACE_RACE not in str(exc) or attempt == _TRACE_INSTALL_ATTEMPTS - 1:
+                    raise
+
+    retried.__wrapped__ = install
+    return retried
+
+
+def retry_trace_installs() -> None:
+    """Make sys.settrace/sys.setprofile survive the 3.11 race above."""
+    if sys.version_info >= (3, 12) or hasattr(sys.settrace, "__wrapped__"):
+        return
+    sys.settrace = _retrying(sys.settrace)
+    sys.setprofile = _retrying(sys.setprofile)
+
+
 def install() -> None:
     if GUARD_ACTIVE:
+        # The hook opens the race, so the retry goes in with it.
+        retry_trace_installs()
         sys.addaudithook(audit)

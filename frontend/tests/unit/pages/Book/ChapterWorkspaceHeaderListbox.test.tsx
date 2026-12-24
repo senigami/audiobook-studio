@@ -14,7 +14,7 @@
  */
 import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChapterWorkspaceHeader } from '@/pages/Book/components/ChapterWorkspaceHeader';
 import { _resetCache } from '@/store/bookmarks';
@@ -197,6 +197,32 @@ describe('Arrow-key navigation', () => {
 
     fireEvent.keyDown(listbox, { key: 'Enter' });
 
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Switch chapter' })).not.toBeInTheDocument();
+    });
+  });
+});
+
+describe('Pointer selection', () => {
+  it('clicking inside an option row navigates to that chapter and closes the listbox', async () => {
+    function LocationProbe() {
+      return <div data-testid="location">{useLocation().pathname}</div>;
+    }
+    render(
+      <MemoryRouter>
+        <ChapterWorkspaceHeader bookId="book-1" chapters={CHAPTERS_MIXED} activeChapterId="ch-done" />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+
+    const { listbox } = await openDropdown();
+    const target = within(listbox).getByRole('option', { name: /Unrendered Chapter/ });
+    // Click the title text, not the row itself: the click reaches the row's handler by bubbling.
+    fireEvent.click(within(target).getByText('Unrendered Chapter'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('location')).toHaveTextContent('/book/book-1/chapter/ch-unrendered');
+    });
     await waitFor(() => {
       expect(screen.queryByRole('listbox', { name: 'Switch chapter' })).not.toBeInTheDocument();
     });

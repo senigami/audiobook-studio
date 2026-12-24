@@ -14,7 +14,11 @@ That one line replaces `.git/hooks/` wholesale, so both hooks here take over tog
 - **`pre-push`** reads the refs git feeds it on stdin and gates **what is actually being pushed**,
   not the working tree: tracked-link resolution, plan-doc status evidence (only when
   `design-docs/plans/` changed, see `design-docs/plans/README.md`), Ruff, pytest, ESLint, Vitest. A new remote branch is
-  compared against `origin/studio-2.0`; an existing one against the sha the remote already has; a
+  compared against `origin/studio-2.0`; an existing one against the sha the remote already has,
+  keeping only files where the branch also differs from its merge base with `origin/studio-2.0`, so
+  files a merge of studio-2.0 brought in are not gated again (they passed studio-2.0's own gates;
+  gating them ran the full Vitest suite on merges, #470) and the hook says how many it left out. A
+  test file studio-2.0 added is then not run on that push; CI still runs every test; a
   deletion gates nothing and says so. Run by hand with no stdin it falls back to diffing the current
   branch's upstream, and labels the output as a fallback so the two are never confused.
 

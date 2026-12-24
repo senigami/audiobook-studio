@@ -39,6 +39,9 @@ hex/rgb source values every token points to) for two classes of regression:
      both are out of this task's scope — tracked as a follow-up, not silently
      claimed as covered.
 
+In stylesheets, ``/* ... */`` comments are blanked before matching: a comment is
+not a style, and an issue number in one (``#547``) looks like a hex colour (#580).
+
 Both checks respect a small, explicit ``ALLOWLIST`` of (file, exact stripped
 line text) pairs for genuine one-offs that have no token equivalent (e.g. the
 ``.switch__knob`` white, which must render as literal white in both light and
@@ -273,17 +276,43 @@ def check_tsx_file(path: Path, src_dir: Path, allowlist: dict[str, set[str]], *,
 # theme/components/*.css check (colors only — see module docstring)
 # ---------------------------------------------------------------------------
 
+# A quoted string is matched first so a ``/*`` inside one (``content: "/*"``) is
+# not taken for the start of a comment that would then hide real code after it.
+CSS_STRING_OR_COMMENT_RE = re.compile(
+    r"\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|(/\*.*?\*/)", re.DOTALL
+)
+
+
+def _blank_css_comments(text: str) -> str:
+    """Replace every ``/* ... */`` comment with spaces, keeping its newlines.
+
+    A comment is not a style, and an issue number in one (``/* Voices M4 (#547) */``)
+    reads exactly like a 3-digit hex colour (#580). Newlines stay so line numbers in
+    the report still point at the real line. Strings are left as they are.
+    """
+    def blank(m: re.Match) -> str:
+        if m.group(1) is None:
+            return m.group()
+        return re.sub(r"[^\n]", " ", m.group())
+
+    return CSS_STRING_OR_COMMENT_RE.sub(blank, text)
+
+
 def check_css_file(path: Path, src_dir: Path, allowlist: dict[str, set[str]]) -> list[str]:
     rel_path = str(path.relative_to(src_dir))
     allowed = allowlist.get(rel_path, set())
     violations: list[str] = []
-    for lineno, line in enumerate(path.read_text(encoding="utf-8").split("\n"), start=1):
+    text = path.read_text(encoding="utf-8")
+    code_lines = _blank_css_comments(text).split("\n")
+    for lineno, line in enumerate(text.split("\n"), start=1):
+        # The allow tag lives in a comment, so look for it on the original line.
         if ALLOW_TAG in line:
             continue
         stripped = line.strip()
         if stripped in allowed:
             continue
-        if HEX_COLOR_RE.search(line) or LITERAL_RGB_RE.search(line):
+        code = code_lines[lineno - 1]
+        if HEX_COLOR_RE.search(code) or LITERAL_RGB_RE.search(code):
             violations.append(f"{rel_path}:{lineno}: hardcoded color literal — {stripped}")
     return violations
 
