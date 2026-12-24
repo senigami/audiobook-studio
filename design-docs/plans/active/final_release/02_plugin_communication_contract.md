@@ -873,13 +873,20 @@ shims around plugin handlers or the loader.
 
 ### Step 1 — Create `studio_plugin_sdk` namespace package
 
-- [ ] Create `app/studio_plugin_sdk/__init__.py` re-exporting the public surface:
+> **Path correction (2026-12-24, #197):** the SDK shipped as the repo-root package
+> `studio_plugin_sdk/` (`__init__.py`, `context.py`, `_import_utils.py` and the rest), not under `app/`.
+> `app/studio_plugin_sdk/__init__.py` is only a re-export shim for older importers. Steps 1 to 3 are
+> built: `studio_plugin_sdk.__version__` (`studio_plugin_sdk/__init__.py:55-56`, now 1.4), the four version fields
+> checked in `app/tts_server/plugin_manifest.py`, and `_ensure_plugin_package_hierarchy` imported from
+> `studio_plugin_sdk/_import_utils.py` at `app/tts_server/plugin_loader.py:23` and `app/jobs/registry.py:7`.
+
+- [x] Create `studio_plugin_sdk/__init__.py` (repo root) re-exporting the public surface:
   `StudioTTSEngine`, `StudioPluginContext`, `JobSpec`, `JobResult`,
   `TTSRequest`, `TTSResult`, `TimingEvent`, `VerificationResult`,
   `VoiceProcessingHooks`, `SynthesisPlan`.
 - [ ] Add `studio_plugin_sdk` as a `sys.modules` alias in
   `app/tts_server/plugin_loader.py` so the TTS Server subprocess can resolve it.
-- [ ] Define `studio_plugin_sdk.__version__ = "1.0"` (the `sdk_version` referent).
+- [x] Define `studio_plugin_sdk.__version__ = "1.0"` (the `sdk_version` referent). Now `SDK_VERSION = "1.4"`, `studio_plugin_sdk/__init__.py:55-56`.
 - [ ] Extend `_validate_manifest` in `app/tts_server/plugin_loader.py` to require
   and check `contract_version`, `sdk_version`, `settings_schema_version`, and
   `event_envelope_version` against per-field supported-value sets (each `{"1.0"}`
@@ -894,7 +901,7 @@ manifest that omits any of the four version fields with a contract error.
 
 ### Step 2 — Implement `StudioPluginContext` shim
 
-- [ ] Create `app/studio_plugin_sdk/context.py` with `StudioPluginContext`,
+- [x] Create `studio_plugin_sdk/context.py` (repo root) with `StudioPluginContext`,
   `JobSpec`, `JobResult` dataclasses.
 - [ ] Implement each service method as a thin wrapper over the existing `app.*`
   internals (e.g. `update_job_progress` wraps `app.db.state.update_job`,
@@ -911,8 +918,8 @@ test and each method call reaches the underlying `app.*` function without error.
 - [ ] The function exists identically in both `app/tts_server/plugin_loader.py`
   (def at line ~710, call at ~659) and `app/jobs/registry.py` (def at line ~197,
   call at ~174).
-- [ ] Extract it to `app/studio_plugin_sdk/_import_utils.py`.
-- [ ] Replace both call sites with an import from the new location.
+- [x] Extract it to `studio_plugin_sdk/_import_utils.py` (repo root).
+- [x] Replace both call sites with an import from the new location.
 - [ ] Run existing plugin loading tests to confirm no regression.
 
 **Acceptance:** `grep -rn "_ensure_plugin_package_hierarchy" app/` returns

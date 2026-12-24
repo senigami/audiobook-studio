@@ -98,7 +98,7 @@ Closed in this pass:
 Static demo output (`docs/demo/`) was rebuilt from this source. Live-verified in both
 themes and embed mode with no functional console errors.
 
-Still open (unchanged by this pass — larger, feature-shaped work): unified/global player
-surface (U16), full IA/navigation-map simplification (U15), first-run/empty-library
-onboarding depth, taxonomy-v2 metadata **editing** flow, and the public showcase screenshot
-refresh (`docs/v1.html`).
+Still open (unchanged by this pass — larger, feature-shaped work): full IA/navigation-map
+simplification (U15), first-run/empty-library onboarding depth, taxonomy-v2 metadata **editing**
+flow, and the public showcase screenshot refresh (`docs/v1.html`). The unified player surface
+(U16) has since shipped as `frontend/src/app/layout/PlayerBar.tsx` (verified 2026-12-24, #197).
