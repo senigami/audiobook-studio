@@ -370,7 +370,7 @@ jobs:
       - name: Install Playwright Chromium
         run: cd frontend && npx playwright install chromium --with-deps
 
-      - name: Run axe spec (headless)
+      - name: Run axe and layout overflow specs (headless)
         # vite preview serves the build at :4173, matching playwright.config.ts baseURL.
         # PLAYWRIGHT_NO_WEB_SERVER=1 because we start vite preview manually so we can
         # pass --port explicitly and keep it separate from the dev-server command.
@@ -384,7 +384,7 @@ jobs:
             sleep 1
           done
           PLAYWRIGHT_NO_WEB_SERVER=1 npx playwright test tests/e2e/a11y/axe.spec.ts tests/e2e/a11y/mobile_mode_gate.spec.ts \
-            --project=chromium --reporter=list
+            tests/e2e/a11y/layout_overflow.spec.ts --project=chromium --reporter=list
           kill $PREVIEW_PID || true
 
   # 6. Real end-to-end: the real backend on a throwaway seeded data dir behind the

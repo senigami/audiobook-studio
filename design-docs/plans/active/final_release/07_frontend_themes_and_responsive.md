@@ -34,16 +34,17 @@ this file (see `git log -p` on this path) rather than reproduced here.
 > Run via `npx playwright test` (NOT `npm test`, which runs Vitest). `@axe-core/playwright` is
 > **not yet installed**.
 
-- [ ] Add/extend a Playwright visual test at `frontend/tests/e2e/visual/theme_responsive.spec.ts`
-      covering 1440/1024/768/390px × light/dark (8 snapshots); run with `--update-snapshots` to
-      establish baselines.
+- [x] ~~Playwright screenshot snapshots at 1440/1024/768/390px × light/dark~~ replaced (owner
+      decision 2026-12-24, #321) by the layout overflow check
+      `frontend/tests/e2e/a11y/layout_overflow.spec.ts`: no sideways scroll and no clipped
+      toolbar on the main pages at 390x844 and 1440x900, light and dark, in the `a11y-axe` CI job.
 - [ ] Install `@axe-core/playwright` (not `axe-playwright`) and add a `color-contrast`-only scan
       for light and dark themes.
 
 ### Step 6 — Final acceptance gate
 
 - [ ] `npm run build` — zero errors, zero TypeScript errors.
-- [ ] All 8 Playwright viewport snapshots pass.
+- [x] The layout overflow check passes (replaces the 8 viewport snapshots).
 - [ ] Zero axe `color-contrast` violations in light mode.
 - [ ] Zero axe `color-contrast` violations in dark mode.
 - [ ] `grep -rn "rgba(248, 249, 252\|rgba(255,255,255,.8\|#059669\|#047857\|#b45309\|#15803d" frontend/src --include="*.tsx" --include="*.css"` returns zero results (excluding `tokens.css` and `ColorSwatchPicker.tsx`). The 64-colour character palette lives in `frontend/src/components/forms/colorPalette.ts` (outside the grep's `--include`); the style guide's swatch specimen imports it rather than copying it.
