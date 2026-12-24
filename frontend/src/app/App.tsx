@@ -251,6 +251,8 @@ function App() {
           minWidth: 0,
           position: 'relative'
         }}>
+          {/* Inline on purpose: the flush-route rule in workspace.css (`div:has(> .route-transition)`)
+              sets flex: 1 0 auto on this div; this inline value wins over it, a utility class would not. */}
           <div style={{ flex: 1 }}>
             <EngineVerifyBanner engines={initialData?.engines || []} onRefresh={handleRefresh} />
             <Suspense fallback={<RouteFallback />}>

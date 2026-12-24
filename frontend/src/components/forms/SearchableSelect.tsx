@@ -112,7 +112,7 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
                             border: '1px solid var(--border)',
                             borderRadius: 'var(--radius-card)',
                             boxShadow: 'var(--shadow-lg)',
-                            zIndex: 1000,
+                            zIndex: 'var(--z-overlay)',
                             overflow: 'hidden',
                             marginTop: '4px'
                         }}

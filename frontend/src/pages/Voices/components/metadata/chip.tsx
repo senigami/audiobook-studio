@@ -34,7 +34,7 @@ export function chip(
         >
             {label}
             {required && !active && (
-                <span style={{ color: 'var(--error)', fontSize: '0.6875rem', fontWeight: 900 }}>*</span>
+                <span style={{ color: 'var(--error)', fontSize: 'var(--type-micro)', fontWeight: 900 }}>*</span>
             )}
         </button>
     );

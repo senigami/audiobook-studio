@@ -48,7 +48,7 @@ export function TempCharacterModal({ isOpen, onClose, availableVoices, onCreate 
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 1000,
+        zIndex: 'var(--z-overlay)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -95,7 +95,7 @@ export function TempCharacterModal({ isOpen, onClose, availableVoices, onCreate 
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '24px' }}>
-          <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+          <label style={{ fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)' }}>
             Voice
             <VoiceProfileSelect
               value={voice}

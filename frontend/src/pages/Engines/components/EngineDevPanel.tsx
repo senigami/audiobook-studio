@@ -55,7 +55,7 @@ export const EngineDevPanel: React.FC<EngineDevPanelProps> = ({ engine, onScenar
               borderRadius: '6px',
               border: !activeScenario ? '1px solid var(--action-primary)' : '1px solid var(--border)',
               background: !activeScenario ? 'var(--accent-glow)' : 'var(--surface-white)',
-              fontSize: '0.75rem',
+              fontSize: 'var(--type-caption)',
               fontWeight: !activeScenario ? 700 : 500,
               cursor: 'pointer',
               color: !activeScenario ? 'var(--action-primary)' : 'inherit',
@@ -65,7 +65,7 @@ export const EngineDevPanel: React.FC<EngineDevPanelProps> = ({ engine, onScenar
             Live Data
           </button>
           {loading ? (
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Loading...</div>
+            <div style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)' }}>Loading...</div>
           ) : error ? (
             <div style={{ fontSize: '0.7rem', color: 'var(--error)', background: 'var(--error-glow)', padding: '0.4rem', borderRadius: '6px', border: '1px solid var(--error-tint-border)' }}>
               {error}
@@ -80,7 +80,7 @@ export const EngineDevPanel: React.FC<EngineDevPanelProps> = ({ engine, onScenar
                 borderRadius: '6px',
                 border: activeScenario?.id === s.id ? '1px solid var(--action-primary)' : '1px solid var(--border)',
                 background: activeScenario?.id === s.id ? 'var(--accent-glow)' : 'var(--surface-white)',
-                fontSize: '0.75rem',
+                fontSize: 'var(--type-caption)',
                 fontWeight: activeScenario?.id === s.id ? 900 : 500,
                 cursor: 'pointer',
                 color: activeScenario?.id === s.id ? 'var(--action-primary)' : 'inherit'
@@ -126,7 +126,7 @@ export const EngineDevPanel: React.FC<EngineDevPanelProps> = ({ engine, onScenar
               </pre>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                {logs.length === 0 && <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem', fontStyle: 'italic' }}>No dev logs yet...</div>}
+                {logs.length === 0 && <div style={{ color: 'var(--text-muted)', fontSize: 'var(--type-caption)', fontStyle: 'italic' }}>No dev logs yet...</div>}
                 {logs.map((log, i) => (
                   <div key={i} style={{ color: 'var(--text-code-muted)', fontSize: '0.7rem', fontFamily: 'monospace', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{log}</div>
                 ))}

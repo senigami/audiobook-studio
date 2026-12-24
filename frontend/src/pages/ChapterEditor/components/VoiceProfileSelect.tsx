@@ -309,7 +309,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
         <div
           style={{
             position: 'absolute',
-            zIndex: 50,
+            zIndex: 'var(--z-popover-inline)',
             top: 'calc(100% + 4px)',
             ...(rowTrigger
               ? { right: 0, width: 'min(360px, 100%)' }
@@ -431,7 +431,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
                   >
                     <span style={{ overflowWrap: 'anywhere' }}>{row.label}</span>
                     {row.subtitle && (
-                      <span style={{ fontSize: '0.75rem', fontWeight: 400, color: 'var(--text-muted)' }}>{row.subtitle}</span>
+                      <span style={{ fontSize: 'var(--type-caption)', fontWeight: 400, color: 'var(--text-muted)' }}>{row.subtitle}</span>
                     )}
                   </div>
                   {row.option && <VoicePreviewButton url={row.option.preview_url} name={row.label} />}

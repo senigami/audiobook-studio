@@ -99,8 +99,8 @@ export const ChapterTopBar: React.FC<{
                   </button>
                   {exportOpen && (
                       <>
-                        <div style={{ position: 'fixed', inset: 0, zIndex: 90 }} onClick={() => setExportOpen(false)} />
-                        <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: '0.5rem', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '8px', boxShadow: 'var(--shadow-lg)', zIndex: 100, minWidth: '160px', padding: '0.5rem' }}>
+                        <div style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-menu-scrim)' }} onClick={() => setExportOpen(false)} />
+                        <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: '0.5rem', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '8px', boxShadow: 'var(--shadow-lg)', zIndex: 'var(--z-menu-inline)', minWidth: '160px', padding: '0.5rem' }}>
                             {onSaveWav && (
                                 <button onClick={() => { setExportOpen(false); onSaveWav(); }} disabled={exportingFormat !== null} className="btn-ghost" style={{ width: '100%', justifyContent: 'flex-start', padding: '0.5rem', fontSize: '0.85rem' }}>
                                     Export WAV

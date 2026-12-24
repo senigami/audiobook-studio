@@ -79,7 +79,7 @@ export function EngineVerifyNotice({ engines, onRefresh, onEnginesPage = false }
         borderRadius: 'var(--radius-panel)',
         background: 'var(--warning-tint-bg)',
         color: 'var(--text-primary)',
-        fontSize: '0.875rem',
+        fontSize: 'var(--type-callout)',
       }}
     >
       <AlertTriangle size={18} aria-hidden="true" style={{ color: 'var(--warning-text-strong)', flexShrink: 0, marginTop: 2 }} />

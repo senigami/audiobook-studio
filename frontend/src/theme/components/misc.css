@@ -79,7 +79,11 @@
 }
 
 /* ==========================================================================
-   Form input token class (P2) — extracted from GlassInput inline styles
+   Text input: the one definition of .form-input (GlassInput, SearchableSelect,
+   MultiSelect and the cast and archetype fields use it). New text inputs use
+   this class. Two older variants keep their own look until a visual change is
+   approved: `.input-group input` (shared.css) and `.project-library-form-input`
+   (ProjectLibraryPage.css). See design-system.md, Text inputs.
    ========================================================================== */
 
 .form-input {

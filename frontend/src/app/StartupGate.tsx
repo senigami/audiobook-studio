@@ -28,7 +28,7 @@ export function StartupGate({ loading, error, hasInitialData, startupMessage, st
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 2000,
+        zIndex: 'var(--z-modal)',
         overflow: 'auto',
         background: 'var(--bg)',
         padding: '2rem 1.5rem',
@@ -36,7 +36,7 @@ export function StartupGate({ loading, error, hasInitialData, startupMessage, st
     >
       <div style={{ maxWidth: 1080, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)' }}>Library</span>
+          <span style={{ fontSize: 'var(--type-title)', fontWeight: 700, color: 'var(--text-primary)' }}>Library</span>
           {!error && showStartupCopy && (
             <span
               role="status"

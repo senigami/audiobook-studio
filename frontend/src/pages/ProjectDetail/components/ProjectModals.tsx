@@ -6,7 +6,7 @@ export const CoverImageModal: React.FC<{ isOpen: boolean; onClose: () => void; i
   useFocusTrap(dialogRef, isOpen, onClose);
   if (!isOpen) return null;
   return (
-    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Cover image" tabIndex={-1} style={{ outline: 'none', position: 'fixed', inset: 0, zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--overlay-backdrop)', backdropFilter: 'blur(4px)' }} onClick={onClose}>
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Cover image" tabIndex={-1} style={{ outline: 'none', position: 'fixed', inset: 0, zIndex: 'var(--z-player-bar)', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--overlay-backdrop)', backdropFilter: 'blur(4px)' }} onClick={onClose}>
         <img src={imagePath} alt="Cover" style={{ maxWidth: '90vw', maxHeight: '90vh', objectFit: 'contain', borderRadius: '8px', boxShadow: 'var(--shadow-xl)' }} onClick={e => e.stopPropagation()} />
     </div>
   );

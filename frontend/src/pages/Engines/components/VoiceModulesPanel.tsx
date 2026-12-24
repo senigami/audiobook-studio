@@ -98,7 +98,7 @@ export const VoiceModulesPanel: React.FC<VoiceModulesPanelProps> = ({
                             <span style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
                                 {engine.display_name}
                             </span>
-                            <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                            <span style={{ marginLeft: '0.5rem', fontSize: 'var(--type-caption)', color: 'var(--text-muted)' }}>
                                 {engine.engine_id}
                             </span>
                         </div>

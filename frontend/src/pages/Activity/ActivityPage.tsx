@@ -47,7 +47,7 @@ const ActivityPage: React.FC<ActivityPageProps> = ({
   // "Global Queue" title, disconnected from the section it controls.
   const historyFilterControls = (
     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: 'var(--space-4)' }}>
-      <span style={{ fontSize: '0.75rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+      <span style={{ fontSize: 'var(--type-caption)', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
         Filter
       </span>
       {HISTORY_FILTERS.map((filter) => {

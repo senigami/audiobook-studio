@@ -8,11 +8,11 @@
 
 **Owner ruling 2026-12-19:** LF-1, LF-2 and LF-3 are waived from the 600-line norm for the 2.0
 release and split when next touched (post-2.0, checklist `jobs-move-and-large-file-splits`). LF-6
-`enrich()` stays release work in #194.
+`enrich()` stays release work in #194 (done 2026-12-24, see LF-6 below).
 
 **Done:** LF-5 (`App.tsx`, `fc02e769`), LF-7 (`tts_server/server.py` → `plugin_staging.py`,
-`b00ed04e`), and the emit-gate half of LF-6 (`8d2ee030`). Still open: LF-1, LF-2, LF-3, LF-4, and
-the `enrich()` half of LF-6 (see below).
+`b00ed04e`), and both halves of LF-6 (emit gate `8d2ee030`, `enrich()` 2026-12-24 in #194). Still
+open: LF-1, LF-2, LF-3, LF-4.
 
 ---
 
@@ -60,13 +60,18 @@ retained; full frontend suite + all `App.test.tsx` cases green, unmodified.
 
 ## Backend
 
-### LF-6 — `progress/service.py` (1503) → emit-gate + kernel — emit-gate DONE, `enrich()` OPEN
+### LF-6 — `progress/service.py` (1503) → emit-gate + kernel — DONE
 Emit-gate half done (2026-07-04, `8d2ee030`; 1503→1283 lines): `_claim_emit_slot` /
 `_should_emit_unlocked` / `_apply_progress_regression_guard` moved to `progress/emit_gate.py` as
 `EmitGateMixin`, same lock instance and attribute names; progress suite green. Do BE-1's
 `_should_emit` shim removal first (done).
 
-**Still open — extract `enrich()`:** the ~450-line §4A math kernel (also called from `ws.py` and the
+**`enrich()` extracted (2026-12-24, #194; 1445→895 lines):** `enrich`, `_segment_baseline_confidence`
+and `_resolve_pool_cap` moved verbatim to `progress/enrich.py` as `EnrichMixin` (AST-identical to the
+old functions; a fixed frame sequence through the old and new service gives byte-identical output;
+progress suites green, 435 tests). The history below is why it was deferred.
+
+**Was open — extract `enrich()`:** the ~450-line §4A math kernel (also called from `ws.py` and the
 snapshot handler) was **deliberately deferred**. It is dense with numbered historical bug fixes
 (FIX 2/3/6, job-47213119, Task 006-A/006-B, §4A.x cross-references) that a prior dedicated effort
 (`design-docs/plans/_archive/progress_routing_unification/`) had to carefully unwind. A solo

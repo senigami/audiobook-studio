@@ -101,7 +101,7 @@ export const PublishToHuggingFaceModal: React.FC<PublishToHuggingFaceModalProps>
         <AnimatePresence>
             {isOpen && (
                 <div
-                    style={{ position: 'fixed', inset: 0, zIndex: 2100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}
+                    style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-modal-raised)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}
                     onKeyDown={handleEscape}
                 >
                     <motion.div
@@ -155,7 +155,7 @@ export const PublishToHuggingFaceModal: React.FC<PublishToHuggingFaceModalProps>
                                     <ExternalLink size={14} />
                                 </a>
                                 {result.commitId && (
-                                    <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+                                    <p style={{ margin: 0, fontSize: 'var(--type-caption)', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
                                         commit {result.commitId}
                                     </p>
                                 )}

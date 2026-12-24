@@ -268,7 +268,7 @@ export const LiveOutputTable: React.FC<LiveOutputTableProps> = ({
 
       <div className="live-output-table-wrapper" style={{ flex: 1, minHeight: 0, overflow: 'auto', border: '1px solid var(--border)', borderRadius: 8, background: 'var(--surface)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' }}>
-          <thead style={{ position: 'sticky', top: 0, background: 'var(--surface)', zIndex: 1 }}>
+          <thead style={{ position: 'sticky', top: 0, background: 'var(--surface)', zIndex: 'var(--z-raised)' }}>
             <tr>
               {COLUMNS.map(label => (
                 <th key={label} style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>

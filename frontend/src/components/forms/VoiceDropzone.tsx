@@ -157,7 +157,7 @@ export const VoiceDropzone: React.FC<VoiceDropzoneProps> = ({ files = [], onFile
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                zIndex: 10,
+                                zIndex: 'var(--z-sticky)',
                                 pointerEvents: 'none'
                             }}
                         >
@@ -224,7 +224,7 @@ export const VoiceDropzone: React.FC<VoiceDropzoneProps> = ({ files = [], onFile
                                     {sf.file.name}
                                 </span>
                                 {sf.duration && (
-                                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                                    <span style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
                                         {sf.duration}
                                     </span>
                                 )}

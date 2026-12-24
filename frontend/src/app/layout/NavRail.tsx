@@ -3,7 +3,6 @@ import { BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '@/components/layout/BrandLogo';
 import { buildNavModel, getActiveBookId, getActiveNavId, type NavGroup, type NavItem } from '@/app/layout/navData';
-import { LAYERS } from '@/app/layout/layering';
 import { getRecentBooks, subscribeRecentBooks } from '@/app/layout/recentBooks';
 import { getQueueDrawerOpen, subscribeQueueDrawer, toggleQueueDrawer } from '@/app/queueDrawerStore';
 import {
@@ -326,7 +325,7 @@ export function NavRail({ queueCount }: NavRailProps) {
       ) : null}
 
       {showOverlay ? (
-        <div className="nav-rail__overlay" style={{ zIndex: LAYERS.RAIL_OVERLAY }}>
+        <div className="nav-rail__overlay">
           <div className="nav-rail__panel nav-rail__panel--overlay">{renderRailContent('overlay', false)}</div>
         </div>
       ) : null}

@@ -672,7 +672,7 @@
   box-shadow: var(--shadow-md);
   opacity: 0;
   transition: opacity 0.2s ease;
-  z-index: 20;
+  z-index: var(--z-float);
 }
 
 .script-span:hover > .span-controls,

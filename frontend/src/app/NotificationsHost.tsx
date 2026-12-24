@@ -63,7 +63,7 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onD
       <div
         aria-live="polite"
         aria-atomic="true"
-        style={{ position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 9999, pointerEvents: 'none' }}
+        style={{ position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 'var(--z-toast)', pointerEvents: 'none' }}
       >
         <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>
           {toasts[0]?.visible ? [toasts[0].message, toasts[0].detail].filter(Boolean).join('. ') : ''}
@@ -76,7 +76,7 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onD
           bottom: '24px',
           left: '50%',
           transform: 'translateX(-50%)',
-          zIndex: 9999,
+          zIndex: 'var(--z-toast)',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -128,7 +128,7 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onD
                     color: toast.tone === 'error' ? 'var(--toast-error-fg)' : 'var(--text-on-accent)',
                     padding: '4px 10px',
                     borderRadius: '6px',
-                    fontSize: '0.75rem',
+                    fontSize: 'var(--type-caption)',
                     border: 'none',
                     cursor: 'pointer'
                   }}

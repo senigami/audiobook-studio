@@ -15,7 +15,7 @@ interface ProjectListViewProps {
 
 const columnHeaderStyle: React.CSSProperties = {
     padding: '1rem 1.5rem',
-    fontSize: '0.75rem',
+    fontSize: 'var(--type-caption)',
     fontWeight: 600,
     color: 'var(--text-muted)',
     textTransform: 'uppercase',

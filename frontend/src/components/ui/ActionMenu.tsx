@@ -194,7 +194,7 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, onDelete, trigger
                             boxShadow: 'var(--shadow-xl)',
                             border: '1px solid var(--border)',
                             overflow: 'hidden',
-                            zIndex: 99999,
+                            zIndex: 'var(--z-menu)',
                             padding: '6px',
                             backdropFilter: 'var(--blur-glass-strong)',
                             pointerEvents: 'auto'

@@ -34,7 +34,7 @@ const LicenseBadge: React.FC<{ license?: string | null; restrictive: boolean }> 
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 4,
-                fontSize: '0.6875rem',
+                fontSize: 'var(--type-micro)',
                 fontWeight: 700,
                 padding: '2px 8px',
                 borderRadius: 'var(--radius-round)',
@@ -107,7 +107,7 @@ const ImportWizardModal: React.FC<ImportWizardModalProps> = ({ hubId, onClose, o
 
     return (
         <div
-            style={{ position: 'fixed', inset: 0, zIndex: 2000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '2rem 1rem', overflowY: 'auto' }}
+            style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-modal)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '2rem 1rem', overflowY: 'auto' }}
             onKeyDown={handleEscape}
         >
             <motion.div
@@ -165,12 +165,12 @@ const ImportWizardModal: React.FC<ImportWizardModalProps> = ({ hubId, onClose, o
                         <>
                             <div>
                                 <div style={{ fontSize: '0.95rem', fontWeight: 700 }}>{card.hub_id}</div>
-                                {card.author && <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>by {card.author}</div>}
+                                {card.author && <div style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)' }}>by {card.author}</div>}
                             </div>
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                                 <LicenseBadge license={card.license} restrictive={card.is_restrictive_license} />
                                 {card.languages.map(l => (
-                                    <span key={l} style={{ fontSize: '0.6875rem', padding: '2px 8px', borderRadius: 'var(--radius-round)', background: 'var(--surface-alt)', border: '1px solid var(--border)' }}>
+                                    <span key={l} style={{ fontSize: 'var(--type-micro)', padding: '2px 8px', borderRadius: 'var(--radius-round)', background: 'var(--surface-alt)', border: '1px solid var(--border)' }}>
                                         {l}
                                     </span>
                                 ))}
@@ -248,7 +248,7 @@ const ImportWizardModal: React.FC<ImportWizardModalProps> = ({ hubId, onClose, o
                                 <Check size={18} color="var(--success)" />
                             </div>
                             <span style={{ fontSize: '1rem', fontWeight: 700 }}>Voice imported</span>
-                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'center' }}>
+                            <span style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)', textAlign: 'center' }}>
                                 "{result.voice_name}" is now in My Voices. Assign an engine and build it to start using it.
                             </span>
                             <button className="btn-primary" style={{ width: '100%' }} onClick={() => onImported(result)}>
@@ -340,7 +340,7 @@ export const HuggingFaceDiscover: React.FC<{ onImported?: () => void }> = ({ onI
             )}
 
             {results && !error && (
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                <div style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)' }}>
                     {results.length} voice{results.length === 1 ? '' : 's'} found · public search, no sign-in required
                 </div>
             )}
@@ -363,14 +363,14 @@ export const HuggingFaceDiscover: React.FC<{ onImported?: () => void }> = ({ onI
                                 </div>
                                 <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
                                     {r.tags.filter(t => t !== 'audiobook-studio-voice').map(t => (
-                                        <span key={t} style={{ fontSize: '0.6875rem', padding: '2px 8px', borderRadius: 'var(--radius-round)', background: 'var(--surface-alt)', border: '1px solid var(--border)' }}>
+                                        <span key={t} style={{ fontSize: 'var(--type-micro)', padding: '2px 8px', borderRadius: 'var(--radius-round)', background: 'var(--surface-alt)', border: '1px solid var(--border)' }}>
                                             {t}
                                         </span>
                                     ))}
                                 </div>
                             </div>
                             {installed ? (
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.75rem', color: 'var(--success)' }}>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 'var(--type-caption)', color: 'var(--success)' }}>
                                     <Check size={13} /> Installed
                                 </span>
                             ) : (
@@ -394,7 +394,7 @@ export const HuggingFaceDiscover: React.FC<{ onImported?: () => void }> = ({ onI
                 href="https://huggingface.co/models?other=audiobook-studio-voice"
                 target="_blank"
                 rel="noreferrer"
-                style={{ fontSize: '0.75rem', color: 'var(--action-primary)', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                style={{ fontSize: 'var(--type-caption)', color: 'var(--action-primary)', display: 'inline-flex', alignItems: 'center', gap: 4 }}
             >
                 Browse the full audiobook-studio-voice tag on huggingface.co <ExternalLink size={11} />
             </a>

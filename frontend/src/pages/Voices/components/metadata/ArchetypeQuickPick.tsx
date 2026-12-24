@@ -191,7 +191,7 @@ function LibraryRow({ entry, onSelect }: { entry: RankedArchetype; onSelect: (a:
                             <span
                                 style={{
                                     flexShrink: 0,
-                                    fontSize: '0.6875rem',
+                                    fontSize: 'var(--type-micro)',
                                     fontWeight: 600,
                                     padding: '2px 8px',
                                     borderRadius: '999px',
@@ -207,7 +207,7 @@ function LibraryRow({ entry, onSelect }: { entry: RankedArchetype; onSelect: (a:
                     <span
                         style={{
                             color: 'var(--text-muted)',
-                            fontSize: '0.75rem',
+                            fontSize: 'var(--type-caption)',
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
@@ -350,7 +350,7 @@ export function ArchetypeQuickPick({ onPick, attrs, disabled, label = 'Character
                             border: '1px solid var(--border)',
                             borderRadius: 'var(--radius-card)',
                             boxShadow: 'var(--shadow-lg)',
-                            zIndex: 1000,
+                            zIndex: 'var(--z-overlay)',
                             overflow: 'hidden',
                             marginTop: '4px',
                         }}

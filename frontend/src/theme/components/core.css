@@ -205,7 +205,7 @@
 }
 
 .label-uppercase-md {
-  font-size: 0.75rem;
+  font-size: var(--type-caption);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;

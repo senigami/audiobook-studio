@@ -33,7 +33,7 @@ const EMBEDDED_STYLE: CSSProperties = {
 const OVERLAY_STYLE: CSSProperties = {
   position: 'fixed',
   inset: 0,
-  zIndex: 2000,
+  zIndex: 'var(--z-modal)',
   background: 'var(--surface)',
   display: 'flex',
   flexDirection: 'column',

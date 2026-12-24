@@ -147,7 +147,7 @@ export const VoicesModals: React.FC<VoicesModalsProps> = (props) => {
                 <div style={{
                     position: 'fixed',
                     inset: 0,
-                    zIndex: 1900,
+                    zIndex: 'var(--z-modal-below)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',

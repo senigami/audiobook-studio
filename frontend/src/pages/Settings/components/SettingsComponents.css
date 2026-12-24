@@ -235,7 +235,7 @@ a.inset-nav-row {
   background: var(--surface-code);
   color: var(--text-code-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.75rem;
+  font-size: var(--type-caption);
   line-height: 1.5;
   white-space: pre-wrap;
 }
