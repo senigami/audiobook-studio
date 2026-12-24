@@ -128,7 +128,7 @@ for i in "${!PUSH_RANGES[@]}"; do
         fi
         kept="$(comm -12 <(printf '%s\n' "$out" | sort -u) <(printf '%s\n' "$own" | sort -u) | sed '/^$/d')"
         before="$(printf '%s\n' "$out" | sed '/^$/d' | sort -u | wc -l | tr -d ' ')"
-        after="$(printf '%s' "$kept" | sed '/^$/d' | wc -l | tr -d ' ')"
+        after="$(printf '%s\n' "$kept" | sed '/^$/d' | wc -l | tr -d ' ')"
         FROM_BASE_COUNT=$((FROM_BASE_COUNT + before - after))
         out="$kept"
     fi

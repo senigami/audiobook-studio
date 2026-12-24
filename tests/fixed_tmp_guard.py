@@ -76,7 +76,10 @@ def audit(event: str, args: tuple) -> None:
 # (a failure is raised into the thread's first frame). Either way the target
 # never runs, with only a traceback on stderr (#587: a recovery thread that never
 # submitted its job). The failing call clears the flag, so one more attempt goes
-# through. 3.12 replaced that code; nothing to do there.
+# through. 3.12 replaced that code; nothing to do there. Coverage's C tracer
+# start goes through the C API (PyEval_SetTrace), which this cannot wrap; there
+# CPython only reports the error as unraisable and the thread runs on, with no
+# coverage for that thread.
 _TRACE_RACE = "while another"
 _TRACE_INSTALL_ATTEMPTS = 3
 

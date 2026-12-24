@@ -95,8 +95,12 @@ if git rev-parse --verify --quiet origin/studio-2.0~3 >/dev/null; then
         check "files a merge brought in from studio-2.0 are not gated; the branch's own file is" \
               0 "Pre-push gates (1 changed files" "refs/heads/x $MERGE_COMMIT refs/heads/x $BASE_OLD
 "
+        FROM_BASE="$(git diff --name-only "$BASE_OLD...$BASE_TIP" | sort -u | wc -l | tr -d ' ')"
+        check "the note counts exactly the merged-in files it left out" \
+              0 "note: ${FROM_BASE} pushed file(s) match" "refs/heads/x $MERGE_COMMIT refs/heads/x $BASE_OLD
+"
         check "a push carrying only studio-2.0's files says so instead of gating them" \
-              0 "match origin/studio-2.0" "refs/heads/x $BASE_TIP refs/heads/x $BASE_OLD
+              0 "note: ${FROM_BASE} pushed file(s) match" "refs/heads/x $BASE_TIP refs/heads/x $BASE_OLD
 "
     fi
 else

@@ -276,7 +276,11 @@ def check_tsx_file(path: Path, src_dir: Path, allowlist: dict[str, set[str]], *,
 # theme/components/*.css check (colors only — see module docstring)
 # ---------------------------------------------------------------------------
 
-CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
+# A quoted string is matched first so a ``/*`` inside one (``content: "/*"``) is
+# not taken for the start of a comment that would then hide real code after it.
+CSS_STRING_OR_COMMENT_RE = re.compile(
+    r"\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|(/\*.*?\*/)", re.DOTALL
+)
 
 
 def _blank_css_comments(text: str) -> str:
@@ -284,9 +288,14 @@ def _blank_css_comments(text: str) -> str:
 
     A comment is not a style, and an issue number in one (``/* Voices M4 (#547) */``)
     reads exactly like a 3-digit hex colour (#580). Newlines stay so line numbers in
-    the report still point at the real line.
+    the report still point at the real line. Strings are left as they are.
     """
-    return CSS_COMMENT_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group()), text)
+    def blank(m: re.Match) -> str:
+        if m.group(1) is None:
+            return m.group()
+        return re.sub(r"[^\n]", " ", m.group())
+
+    return CSS_STRING_OR_COMMENT_RE.sub(blank, text)
 
 
 def check_css_file(path: Path, src_dir: Path, allowlist: dict[str, set[str]]) -> list[str]:

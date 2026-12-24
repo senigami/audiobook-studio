@@ -55,3 +55,9 @@ def test_colour_after_a_closed_comment_on_the_same_line_is_caught(tmp_path):
 def test_allow_tag_in_a_comment_still_exempts_the_line(tmp_path):
     src = _tree(tmp_path, ".knob { background: #fff; /* style-guard-allow: literal white */ }\n")
     assert mod.run(src) == 0
+
+
+def test_comment_opener_inside_a_string_does_not_hide_a_colour(tmp_path):
+    # A "/*" in a string is not a comment; blanking from it to the next "*/" would hide #ff0000.
+    src = _tree(tmp_path, '.a::before { content: "/*"; color: #ff0000; }\n/* note */\n')
+    assert mod.run(src) == 1
