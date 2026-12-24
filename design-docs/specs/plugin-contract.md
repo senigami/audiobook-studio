@@ -1,8 +1,8 @@
 # Plugin Contract
 
 ```
-spec_version: 1.21.0
-updated: 2026-12-23
+spec_version: 1.22.0
+updated: 2026-12-24
 status: active
 sources:
   - app/engines/voice/sdk.py
@@ -31,6 +31,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.22.0  | 2026-12-24 | **Optional `model_warm()` hook, now documented and shown (#586).** Additive, no version field moves. An engine MAY define `model_warm() -> bool`: true when its model is already loaded in memory. It is not on the ABC. The TTS Server already read it for `/health` (the load-aware ETA); `/engines` and `/engines/{id}` now carry it as `model_warm` (`null` when the engine has no hook or the hook raises), and the Engines page uses it to say a verification will start with a model load. XTTS answers from its warm worker pool. Tests: `tests/engines/test_tts_server_health.py`. |
 | 1.21.0  | 2026-12-23 | **Optional `x-ui.links` in a settings schema (senigami/studio-tts-voxtral#1).** Additive, no version field moves: a schema's top-level `x-ui` MAY carry `links`, a list of `{label, url}`, shown on the Engines page as buttons beside the `help_url` button, each opening in a new tab. An item without a non-empty string `label` or with a URL that is not `http(s)` is dropped. `help_url` now gets the same `http(s)` check. Lets Voxtral add "Open Mistral console" next to its key instructions. See §Settings schema — panel links. Test: `EngineMetadataPanel.test.tsx`. |
 | 1.20.0  | 2026-12-23 | **A finishing attempt no longer clears a user cancel that a running retry still needs (#462).** When an attempt of a task finished, `POST /synthesize` cleared the whole-task cancel marker as well as its own, so a timed-out attempt that finished after a user cancel let the running retry keep rendering. The server now counts the live attempts of each task id: a finishing attempt clears its own marker, and the whole-task marker only when it was the last live attempt of that task. `tests/tts_server/test_attempt_scoped_cancel.py::test_user_cancel_survives_a_late_finishing_attempt` (R1 revert-checked). |
 | 1.19.0  | 2026-12-21 | **`ctx.get_plugin_data_dir(engine_id)` validates the id.** A plugin could pass `../x` and create a directory outside `plugin_data/`; the id now goes through `validate_engine_id` (`ENGINE_ID_RE`) and raises `ValueError` first, so a plugin writes only under `plugin_data/<engine_id>/`. `tests/engines/test_plugin_data_containment.py` pins it with the settings-store containment. The template (`docs/plugin-sdk/plugin-template/`) is covered by `tests/engines/test_plugin_template_lifecycle.py`: it installs, synthesizes, and is absent from production discovery. |
@@ -185,6 +186,7 @@ All five methods MUST be implemented or plugin load fails:
 | `check_output` | `(req: TTSRequest, result: TTSResult) -> tuple[bool, str]` | Returns `(True, 'OK')` — accept all; called after synthesize() succeeds; return `(False, reason)` to reject artifact |
 | `shutdown` | `() -> None` | No cleanup on unload |
 | `list_voices` | `(settings: dict) -> list[dict]` | Only read when the manifest declares `stock_voices`; each item `{id, name, labels, preview_url, category}`. Not on the ABC (1.14.0) |
+| `model_warm` | `() -> bool` | Reported as `model_warm: null`: nothing to load, so the Engines page says nothing. True when the model is already in memory; false means the next synthesis, verification included, starts by loading it. Not on the ABC (1.22.0) |
 
 ---
 

@@ -51,6 +51,8 @@ export const EngineCard: React.FC<{
   // The outcome of the last verification run from this card, shown on the card
   // itself so a save that triggers one is never silent (#568).
   const [verifyOutcome, setVerifyOutcome] = useState<{ ok: boolean; message: string } | null>(null);
+  // True while a verification waits on a model load (#586).
+  const [modelLoading, setModelLoading] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [testResult, setTestResult] = useState(engine.last_test);
   const [removing, setRemoving] = useState(false);
@@ -168,6 +170,15 @@ export const EngineCard: React.FC<{
   const runVerification = async () => {
     setVerifying(true);
     setVerifyOutcome(null);
+    // The page does not poll, so the model may have loaded or unloaded since
+    // this engine was fetched: start from it, then ask the server.
+    setModelLoading(displayEngine.model_warm === false);
+    api.fetchEngines()
+      .then((list) => {
+        const fresh = list?.find((e) => e?.engine_id === engine.engine_id);
+        if (fresh) setModelLoading(fresh.model_warm === false);
+      })
+      .catch(() => {});
     let outcome: { ok: boolean; message: string };
     try {
       const res = await api.verifyEngine(engine.engine_id);
@@ -355,6 +366,9 @@ export const EngineCard: React.FC<{
                 </strong>
               ) : (
                 <strong className="engine-setup-notice__title">Needs verification</strong>
+              )}
+              {verifying && modelLoading && (
+                <span>Loading the voice model, this can take about a minute.</span>
               )}
               {!verifying && displayEngine.status === 'unverified' && (
                 <span>

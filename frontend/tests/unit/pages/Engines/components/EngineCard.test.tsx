@@ -11,6 +11,7 @@ vi.mock('@/api', () => ({
     clearEngineSetting: vi.fn(),
     testEngine: vi.fn(),
     verifyEngine: vi.fn(),
+    fetchEngines: vi.fn().mockResolvedValue([]),
     installEngineDependencies: vi.fn(),
     fetchEngineRequirements: vi.fn().mockResolvedValue({ ok: true, requirements: ['some-pkg'] }),
     removeEnginePlugin: vi.fn(),
@@ -570,6 +571,70 @@ describe('EngineCard settings save and verification (#568)', () => {
   it('shows no verification notice for a verified engine', () => {
     renderOpen(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={vi.fn()} />);
     expect(screen.queryByTestId('engine-verify-state')).toBeNull();
+  });
+});
+
+describe('EngineCard verification of a cold model (#586)', () => {
+  const unverified = {
+    ...voxtralEngine,
+    status: 'unverified',
+    verified: false,
+    dev: { enabled: false },
+  } as any;
+  const coldLoadLine = 'Loading the voice model, this can take about a minute.';
+
+  beforeEach(() => {
+    vi.mocked(api.verifyEngine).mockReset();
+    vi.mocked(api.fetchEngines).mockReset();
+    vi.mocked(api.fetchEngines).mockResolvedValue([]);
+  });
+
+  /** Clicks Verify and holds the request open, so the in-flight state can be read. */
+  const startVerify = async (engine: any) => {
+    let resolve!: (value: any) => void;
+    vi.mocked(api.verifyEngine).mockReturnValue(new Promise((r) => { resolve = r; }));
+    renderOpen(<EngineCard engine={engine} onUpdate={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: /^verify$/i }));
+    await waitFor(() => expect(screen.getByTestId('engine-verify-state')).toHaveTextContent('Verifying'));
+    return resolve;
+  };
+
+  it('says the model is loading while it verifies an engine whose model is not loaded', async () => {
+    const resolve = await startVerify({ ...unverified, model_warm: false });
+
+    expect(screen.getByTestId('engine-verify-state')).toHaveTextContent(coldLoadLine);
+
+    resolve({ ok: true });
+    await waitFor(() => expect(screen.getByTestId('engine-verify-state')).not.toHaveTextContent(coldLoadLine));
+  });
+
+  it('asks the server whether the model is loaded when verification starts', async () => {
+    // The page loaded while the model was warm; it has since gone idle and unloaded.
+    vi.mocked(api.fetchEngines).mockResolvedValue([{ ...unverified, model_warm: false }]);
+    await startVerify({ ...unverified, model_warm: true });
+
+    await waitFor(() => expect(screen.getByTestId('engine-verify-state')).toHaveTextContent(coldLoadLine));
+    expect(api.fetchEngines).toHaveBeenCalled();
+  });
+
+  it('drops the line when the server says the model is already loaded', async () => {
+    vi.mocked(api.fetchEngines).mockResolvedValue([{ ...unverified, model_warm: true }]);
+    await startVerify({ ...unverified, model_warm: false });
+
+    await waitFor(() => expect(screen.getByTestId('engine-verify-state')).not.toHaveTextContent(coldLoadLine));
+    expect(screen.getByTestId('engine-verify-state')).toHaveTextContent('Verifying');
+  });
+
+  it.each([
+    ['already loaded', true],
+    ['with nothing to load', null],
+    ['that does not say', undefined],
+  ])('says nothing about loading for an engine %s', async (_label, modelWarm) => {
+    const resolve = await startVerify({ ...unverified, model_warm: modelWarm });
+
+    expect(screen.getByTestId('engine-verify-state')).not.toHaveTextContent(coldLoadLine);
+    resolve({ ok: true });
+    await waitFor(() => expect(screen.getByTestId('engine-verify-state')).not.toHaveTextContent('Verifying'));
   });
 });
 

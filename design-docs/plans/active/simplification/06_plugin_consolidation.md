@@ -1,9 +1,24 @@
 # Phase 5 — Plugin consolidation (lift duplication into the SDK)
 
-> **Status (2026-12-19):** not started, and needs re-scoping after OD-0047: Voxtral now lives in its
-> own repo and XTTS and mixed stay bundled, so items the extracted repos own are struck before any
-> build. The SDK is the repo-root `studio_plugin_sdk/`. Tracked as its own issue in the release-ship
-> simplification remainder.
+> **Status (2026-12-24, #440): re-scoped to the bundled engines; nothing left to build here.**
+> OD-0047 moved Voxtral and ElevenLabs into their own `senigami/studio-tts-*` repos; only XTTS and
+> mixed stay bundled. A re-read of the code found PL-1 to PL-4 and PL-6 (a) already landed
+> (#126, #137), so this phase is closed except PL-5, which waits on a contract decision.
+>
+> | Item | State | Evidence |
+> |------|-------|----------|
+> | PL-1 | Done (#126, b87e1890) | `studio_plugin_sdk/plugin_utils.py` `get_plugin_ctx(engine_id)`; no module-level singleton or dual import is left. Each XTTS studio module keeps a two-line `_get_ctx()` that calls the factory, kept on purpose as the per-module patch seam the plugin tests use. Mixed keeps its `_ctx_instance` because `set_ctx` is the injection point `app/orchestration/tasks/synthesis.py` uses. |
+> | PL-2 | Done (#126, b87e1890) | `make_segment_output_handler` in `plugin_utils.py`; `StudioPluginContext.group_needs_render` replaces the local copies (mixed delegates to it). |
+> | PL-3 | Done (#126, b87e1890) | The four request helpers are SDK functions in `studio_plugin_sdk/engine_adapter.py`, bound on `BaseVoiceEngine`; `load_settings_schema` is in `plugin_utils.py`; `StudioTTSEngine.run_test(asset_search_order=..., default_text=...)` is the shared flow XTTS calls. |
+> | PL-4 | Done (#126, b87e1890) | `xtts_inference.py` has one `_normalize_speaker_wav_paths` and one `_run_synthesis_loop` shared by serve and one-shot mode. |
+> | PL-5 | Open, needs a decision | `validate_environment` and `build_voice_asset` are two of the nine methods the `VoiceEngineAdapter` Protocol requires, so removing them is an SDK contract change that the extracted engine repos would see. XTTS keeps them raising with a docstring that says why. Owner call: keep them on the contract, or drop them in a contract version bump. |
+> | PL-6 | Done, option (a) (#137, eeb17d8e) | The registry branch in `orchestrator_helpers.py` documents that `xtts_dispatch_adapter` is the live XTTS path. Option (b) (unify) stays an owner call. |
+> | BE-5 | Done (#126, b87e1890) | `05_backend_cleanup.md`: each generation endpoint resolves segment profiles once and passes the list down. |
+>
+> **Struck (owned by the extracted repos):** every Voxtral half of PL-1 (`studio/bake.py`,
+> `segments.py`, `handler.py`), PL-2 (both Voxtral `on_output` closures, Voxtral
+> `_group_needs_render`), PL-3 (`VoxtralVoiceEngine` helpers and `run_test`) and PL-5 (the
+> `VoxtralVoiceEngine` stubs). The item text below is kept as the record of what was planned.
 
 > Map: [00_overview.md](00_overview.md). The three TTS plugins (`tts_xtts`, `tts_voxtral`,
 > `tts_mixed`) copy-paste a lot of structural boilerplate that belongs in the shared SDK

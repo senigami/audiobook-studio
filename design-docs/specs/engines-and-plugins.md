@@ -1,8 +1,8 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.14.0
-updated: 2026-12-23
+spec_version: 1.15.0
+updated: 2026-12-24
 status: active
 sources:
   - app/tts_server/server.py
@@ -25,6 +25,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.15.0  | 2026-12-24 | **Verifying a cold model says so (#586).** The engine detail (`/engines`, `/engines/{id}`) carries `model_warm` from the engine's optional hook (plugin-contract.md 1.22.0), and while the Engines page verifies an engine whose `model_warm` is false, the row's verify state adds "Loading the voice model, this can take about a minute." The row reads `model_warm` again from `/api/engines` when the verification starts, since the page does not poll. Nothing changed in how verification runs: XTTS verification passes no saved settings, so it already speaks through the warm worker pool with the default Keep Model Loaded settings, a warm model answers at once, and only a cold pool pays the load (now pinned by a test). Tests: `tests/engines/test_tts_server_health.py`, `tts_engines/tts_xtts/tests/test_verify_uses_warm_worker.py`, `frontend/tests/unit/pages/Engines/components/EngineCard.test.tsx` (R1 revert-checked). |
 | 1.14.0  | 2026-12-23 | **Engines pane as settings rows (M5, #549).** UI only; no backend change. Each engine card is now a row of the Installed group (name as the disclosure button, a sentence-case status capsule, the on switch outside the disclosure) and opens to the same contents; the official registry lists only plugins not yet installed, under "Available to add"; import, refresh and diagnostics moved to the toolbar More menu, and the engine server group is last. A "No engine is on" callout offers one engine to turn on, picked from `can_enable`, `status`, `cloud` and the `delegation_only` behaviour feature (never an engine id): when the pick has never been checked it calls the same verify as the row first and turns the engine on only when that passes. Layout and copy: site-shell-and-book-pipeline.md 1.19.0 §2.6. Tests: `frontend/tests/unit/pages/Engines/EnginesPage.test.tsx`, `components/engineStatus.test.ts`, `components/EngineCard.test.tsx` (R1 revert-checked). |
 | 1.13.1  | 2026-12-23 | **An engine change reaches enqueue at once (#508).** `VoiceBridge.update_engine_settings`, `clear_engine_setting`, `verify_engine` and `run_test` (the Engines page Test button, which verifies on the TTS Server) clear the registry cache when they return (or raise), and a registry fetch that started before a clear no longer stores its result (a generation counter in `registry.py`). Before, enabling or verifying an engine and queueing straight away was refused as disabled until the 5 s cache expired. Tests: `tests/engines/test_registry_cache.py` (revert-checked). |
 | 1.13.0  | 2026-12-23 | **Saving engine settings verifies again, and turning an engine on keeps its verification (#568).** The settings hash in an engine's saved verification no longer includes the `enabled` switch, and settings that hold nothing but the switch (or computed values) hash as `"none"`, the same as no settings file; so an engine verified and then turned on (or off) stays verified at the next TTS Server start, including an engine verified before any setting was saved. Before, every engine enabled after verifying showed as unverified after a restart. A `state.json` saved with the old hash (`enabled` included, with any value or none) is accepted when only that difference remains, and its metadata is rewritten in the new form (`legacy_settings_hashes`; a failed rewrite is logged and the engine stays verified). `PUT /engines/{id}/settings` now returns `verification_cleared` (true when a setting other than `enabled` changed). The Engines page runs verification itself after a save that cleared it and shows the progress and result on the engine card (Save stays busy while it runs; a result is shown only while the engine data agrees with it); the card says "Needs verification" with the reason whenever the engine is `unverified`; the settings form and its fields stay visible while unverified (the plugin `x-ui` flags `hide_settings_when_unverified` and a field's `hide_when_unverified` are ignored wherever `JsonSchemaForm` renders engine settings, the Voices settings panel included); and the Engines page shows the same needs-verification notice as the app-wide banner, from one shared rule (`needsVerification`: enabled and `unverified`). The notice gives the reason from `verification_error` when `health_message` is empty. Tests: `tests/tts_server/test_settings_reverify.py`, `frontend/tests/unit/pages/Engines/components/EngineCard.test.tsx`, `frontend/tests/unit/app/EngineVerifyBanner.test.tsx`, `frontend/tests/unit/pages/Engines/EnginesPage.test.tsx` (R1 revert-checked). |
@@ -77,8 +78,8 @@ Ownership split — these boundaries MUST NOT bleed into each other:
 |--------|------|---------|
 | GET | `/health` | Per-engine health; returns 207 when any engine is `needs_setup` or `invalid_config` (an `unverified` engine alone still returns 200) |
 | GET | `/ready` | Cheap readiness probe (no engine detail) |
-| GET | `/engines` | All loaded plugins with metadata |
-| GET | `/engines/{id}` | Single engine detail |
+| GET | `/engines` | All loaded plugins with metadata (each entry as `/engines/{id}`) |
+| GET | `/engines/{id}` | Single engine detail; includes `model_warm` (true, false, or null when the engine has nothing to load) |
 | GET | `/engines/{id}/settings` | Persisted settings dict for engine |
 | PUT | `/engines/{id}/settings` | Update settings; validated against `settings_schema()`. Returns `{ok, settings, verification_cleared}`; `verification_cleared` is true when the save changed a setting other than `enabled` and so dropped the engine's verification |
 | DELETE | `/engines/{id}/settings/{key}` | Clear a read-only setting |
@@ -146,6 +147,13 @@ trusts it for production work.
    and MUST prompt re-verification before synthesis is allowed. The Engines page answers
    that by running verification at once and showing its progress and result on the
    engine card; the settings form stays visible while the engine is unverified.
+   `run_test()` is a real synthesis, so an engine that loads a model pays that load first
+   when the model is cold. XTTS verification passes no saved settings, so it always takes
+   the warm worker pool with the default Keep Model Loaded settings; with those settings
+   renders share the same pool, and a warm model answers at once. While an engine row
+   verifies an engine whose `model_warm` is false (read again from the server when the
+   verification starts), the row says the model is loading. The Verify all banner and the
+   "No engine is on" callout do not show this line.
 5. `verify` vs `run_test`: `verify(req)` is a lightweight, request-scoped readiness
    check (MUST NOT render audio); `run_test()` is the full self-contained test and is
    the gate for `ready` status.

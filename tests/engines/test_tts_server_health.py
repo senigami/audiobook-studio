@@ -204,6 +204,35 @@ class TestBuildHealthResponse:
         assert engine["status"] == STATUS_READY
         assert engine["verified"] is True
 
+    @pytest.mark.parametrize("hook, expected", [
+        (lambda: True, True),
+        (lambda: False, False),
+        (None, None),
+    ])
+    def test_engine_detail_reports_model_warm(self, hook, expected):
+        """The Engines page reads model_warm from the engine detail to say a
+        verification will start with a model load (#586). An engine without the
+        hook reports None, so the page says nothing for it."""
+        plugin = _MockPlugin("mock", env_ok=True, verified=True)
+        if hook is not None:
+            plugin.engine.model_warm = hook
+
+        detail = build_engine_detail(plugin, {})
+        health = build_health_response([plugin])["engines"][0]
+
+        assert detail["model_warm"] is expected
+        assert health["model_warm"] is expected
+
+    def test_engine_detail_model_warm_is_none_when_the_hook_raises(self):
+        plugin = _MockPlugin("mock", env_ok=True, verified=True)
+
+        def _boom():
+            raise RuntimeError("worker gone")
+
+        plugin.engine.model_warm = _boom
+
+        assert build_engine_detail(plugin, {})["model_warm"] is None
+
     def test_engine_detail_does_not_inject_privacy_notices(self):
         # Even if an engine is cloud/network, build_engine_detail should not
         # mutate the schema anymore.

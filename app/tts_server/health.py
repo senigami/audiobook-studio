@@ -117,6 +117,26 @@ def _accepts_settings(callable_obj: Any) -> bool:
     )
 
 
+def engine_model_warm(plugin: "LoadedPlugin") -> bool | None:
+    """Whether the engine already holds its model in memory.
+
+    Reads the engine's optional ``model_warm()`` hook. ``None`` means the
+    engine has no such hook (or it failed), so there is nothing to say: a
+    cloud engine, or one that loads nothing up front. ``False`` means the next
+    synthesis, verification included, starts by loading the model.
+    """
+    engine = getattr(plugin, "engine", None)
+    if engine is None:
+        return None
+    model_warm_fn = getattr(engine, "model_warm", None)
+    if not callable(model_warm_fn):
+        return None
+    try:
+        return bool(model_warm_fn())
+    except Exception:
+        return None
+
+
 def build_health_response(plugins: "list[LoadedPlugin]") -> dict[str, Any]:
     """Build the ``/health`` endpoint response payload.
 
@@ -135,15 +155,7 @@ def build_health_response(plugins: "list[LoadedPlugin]") -> dict[str, Any]:
         except Exception:
             current_settings = {}
         status = engine_status(plugin, current_settings=current_settings)
-        engine = getattr(plugin, "engine", None)
-        model_warm: bool | None = None
-        if engine is not None:
-            model_warm_fn = getattr(engine, "model_warm", None)
-            if callable(model_warm_fn):
-                try:
-                    model_warm = bool(model_warm_fn())
-                except Exception:
-                    model_warm = None
+        model_warm = engine_model_warm(plugin)
         engine_summaries.append(
             {
                 "engine_id": plugin.engine_id,
@@ -261,6 +273,7 @@ def build_engine_detail(
         "dev": manifest.get("dev"),
         "logo_url": _resolve_logo_url(plugin),
         "built_in": is_built_in(plugin.engine_id),
+        "model_warm": engine_model_warm(plugin),
     }
 
 
