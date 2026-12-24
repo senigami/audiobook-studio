@@ -8,7 +8,7 @@
 > `studio_plugin_sdk/` package and the template is `docs/plugin-sdk/plugin-template/`. The manifest
 > key is `built_in`, not `builtin`. The `BUILTIN_PLUGINS` allowlist (1.1, §4.4 M1) is struck by
 > owner ruling: the per-manifest `built_in` key with uninstall refusal is what ships. #390 closed
-> 2026-12-19 (PR #420). Still open: Group 6 docs (6.2, 6.3), tracked as its own issue.
+> 2026-12-19 (PR #420). Group 6 docs (6.2, 6.3) shipped 2026-12-24 in PR #623 (#442); 6.1 still open.
 >
 > **Original status: READY FOR IMPLEMENTATION.**
 > Decision record + extraction steps for moving TTS engine plugins from the main repo into
@@ -459,9 +459,9 @@ X1-X6/V1-V3, trust-warning e2e §5.3, update-flow §5.2.)*
 ### Group 6 — Docs and state
 
 - [ ] **6.1** Update `design-docs/plans/REMAINING_TASKS.md` (the state file; `Memory/state.json` no longer exists): mark standalone plugin repos complete. The `tts_engines/` and `synthesis_mixed` → `tts_mixed` renames both shipped, so they are no longer post-release candidates.
-- [ ] **6.2** Update Settings → TTS Engines section of the user handbook: ZIP install,
+- [x] **6.2** (PR #623, 2026-12-24) Update Settings → TTS Engines section of the user handbook: ZIP install,
   install from GitHub URL, official registry install, dependency setup, and trust prompts.
-- [ ] **6.3** Write contributor guide page: "Publishing a TTS plugin for Audiobook Studio" —
+- [x] **6.3** (PR #623, 2026-12-24) Write contributor guide page: "Publishing a TTS plugin for Audiobook Studio" —
   covers GitHub repo shape, optional post-v2 topic tag, `manifest.json` distribution block,
   official-registry submission expectations, and trust model.
 
