@@ -16,6 +16,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-12-24
 
+- **Render chapter does something in Write mode:** on a chapter whose audio is already done, the button at the bottom of the chapter editor now reads **Re-render chapter** in every mode, as it already did in Cast. Pressing it asks before rebuilding, then queues the render. Before, Write showed **Render chapter** and pressing it did nothing.
+
+- **Write, Revise and Listen always open the chapter you picked:** they no longer start on the first chapter for a moment and then switch.
+
+- **Engine calibration text stays in its card:** on the Queue page, "not calibrated" and "confidence unavailable" now wrap inside the card on a phone and on a narrow laptop window, instead of running off the edge and making the page scroll sideways.
+
+- **Keyboard fixes:** on a book's Contents page, Tab no longer stops on an invisible file field before **Import manuscript**. In the New chapter sheet, the arrow keys pick Start blank, Upload or Paste straight away (no need to press Space). Closing the queue slide-out with Escape after **Queue Remaining** puts you back on that button, and **Assemble Project** moves you into the chapter list (Cancel brings you back). Screen readers now name each assembly's Download and Delete buttons with the assembly's title.
+
 - **Busy renders stay responsive:** while several lines render at once, saving a long chapter, opening a book's chapter list and checking the queue no longer wait behind each other. Nothing changes in how progress or the countdown look.
 
 - **A line you edit while it renders keeps your edit:** when you changed a line in a mixed-voice selection while it was rendering, the finished audio could be saved over your change. That line now reports "The line changed while it was rendering" so you can render it again.
