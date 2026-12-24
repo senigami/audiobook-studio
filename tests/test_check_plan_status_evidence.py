@@ -230,12 +230,13 @@ def test_unchanged_old_lines_are_ignored_and_new_ones_flagged(repo):
 
 
 def test_diff_is_taken_from_the_merge_base_not_the_base_tip(repo):
-    base = _commit(repo, "design-docs/plans/a.md", "# Plan\n", "base")
+    _commit(repo, "design-docs/plans/a.md", "# Plan\n- [x] old, nothing behind it\n", "base")
     _git(repo, "checkout", "-q", "-b", "work")
-    head = _commit(repo, "design-docs/plans/a.md", "# Plan\n- [x] mine (#1)\n", "work")
+    head = _commit(repo, "design-docs/plans/b.md", "- [x] mine (#1)\n", "work")
     _git(repo, "checkout", "-q", "studio-2.0")
-    # The base branch moves on with an evidence-free tick of its own; it is not this branch's change.
-    _commit(repo, "design-docs/plans/b.md", "- [x] theirs, nothing\n", "base moves")
+    # The base branch drops the old line. Diffed from the base TIP, the branch would appear to
+    # add it back; from the merge base it is not this branch's change.
+    _commit(repo, "design-docs/plans/a.md", "# Plan\n", "base moves")
     assert mod.run("studio-2.0", head) == []
 
 
