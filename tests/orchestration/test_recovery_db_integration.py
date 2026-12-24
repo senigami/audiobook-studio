@@ -327,3 +327,19 @@ class TestRecoverySubmissionCrashIsSurfaced:
             "A submit() exception inside the recovery thread must be caught "
             "and published as a failed status, not vanish silently."
         )
+
+
+def test_recovered_forced_render_stays_forced():
+    """The queue row records a forced re-render (migration 4), and recovery
+    copies the row into the payload, so the rebuilt task is forced too. Before
+    the column the flag was lost on restart."""
+    from app.orchestration.tasks.synthesis import SynthesisTask
+
+    pid = create_project("P-recovery-forced")
+    cid = create_chapter(pid, "C-recovery-forced")
+    job_id = "job-recover-forced-1"
+    upsert_queue_row(job_id, project_id=pid, chapter_id=cid, status="running", engine="xtts", force_rerender=True)
+
+    ctx = next(c for c in load_recoverable_task_contexts() if c.task_id == job_id)
+
+    assert SynthesisTask.from_task_context(ctx).force_rerender is True

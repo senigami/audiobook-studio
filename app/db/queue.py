@@ -450,7 +450,7 @@ def list_jobs_by_status(status: str) -> list[dict]:
     Keys returned match the processing_queue schema: ``id``, ``project_id``,
     ``chapter_id``, ``segment_ids``, ``split_part``, ``status``,
     ``created_at``, ``started_at``, ``completed_at``, ``custom_title``,
-    ``engine``, ``error``.
+    ``engine``, ``error``, ``force_rerender``.
 
     Used by the scheduler recovery module to load interrupted tasks after
     a restart.  An empty list is returned when no rows match.

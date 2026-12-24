@@ -350,6 +350,21 @@ describe('useGlobalQueue', () => {
       expect(result.current.queue.map(q => q.id)).toEqual(['run1', 'job2']);
     });
 
+    it('leaves the history row alone when the render ends while the dialog is open', async () => {
+      const { result, rerender } = renderHook(({ q }) => useGlobalQueue(q, false), {
+        initialProps: { q: running },
+      });
+      act(() => { result.current.handleRemove('run1'); });
+      const finished = [{ ...running[0], status: 'done' } as any, running[1]];
+      rerender({ q: finished });
+
+      await act(async () => { await result.current.confirmConfig?.onConfirm(); });
+
+      expect(api.cancelChapterGeneration).not.toHaveBeenCalled();
+      expect(api.removeProcessingQueue).not.toHaveBeenCalled();
+      expect(result.current.queue.map(q => q.id)).toEqual(['run1', 'job2']);
+    });
+
     it('says so in a red toast when the stop is refused', async () => {
       (api.removeProcessingQueue as any).mockRejectedValueOnce(new Error('nope'));
       const toastHandler = vi.fn();

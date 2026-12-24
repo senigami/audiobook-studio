@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 import { api } from '@/api';
 import { emitToast } from '@/utils/toast';
-import { isPendingJobStatus, isRunningJobStatus } from '@/utils/jobStatus';
+import { ACTIVE_STATUSES, isPendingJobStatus, isRunningJobStatus } from '@/utils/jobStatus';
 import { stopRenderConfirmCopy } from '@/utils/stopRenderConfirm';
 import type { ProcessingQueueItem } from '@/types';
 import { releasePendingQueueRemoval, setPendingQueueRemovals } from '@/store/queueRemovals';
@@ -142,6 +142,10 @@ export const useGlobalQueue = (initialQueue: ProcessingQueueItem[], paused: bool
     }, [onRefresh]);
 
     const stopRunningNow = useCallback(async (id: string, job: ProcessingQueueItem | undefined, title: string) => {
+        // The render may have ended while the dialog was open: there is
+        // nothing left to stop, and its history row stays.
+        const current = queueRef.current.find(q => q.id === id);
+        if (!current || !ACTIVE_STATUSES.has(current.status)) return;
         try {
             await removeNow(id, job);
         } catch (e) {
