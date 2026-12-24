@@ -1,6 +1,6 @@
 import { api } from '@/api';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { setBookIdentity } from '@/app/layout/bookIdentityStore';
 import { recordRecentBook } from '@/app/layout/recentBooks';
 import { BOOK_STAGE_PANEL_ID } from '@/app/layout/bookToolbarModel';
@@ -15,6 +15,7 @@ import { BackupsStage } from '@/pages/Book/stages/BackupsStage';
 import { ChapterWorkspaceHeader } from '@/pages/Book/components/ChapterWorkspaceHeader';
 import { LexiconPanel } from '@/pages/Book/components/LexiconPanel';
 import { DirectorsConsole } from '@/pages/ChapterEditor/components/DirectorsConsole';
+import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { pickRelevantJob } from '@/utils/jobSelection';
 import { latestFailedRender } from '@/pages/ChapterEditor/components/DirectorsConsole/failureRecovery';
 import {
@@ -29,7 +30,7 @@ import {
 } from '@/pages/Book/lib/stages';
 import { getLastChapterTab, setLastChapterTab } from '@/pages/Book/lib/chapterTab';
 import { directorsConsoleTools } from '@/pages/ChapterEditor/components/DirectorsConsole/registry';
-import { hostRenderBlockedReason } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
+import { hostRenderBlockedReason, hostRenderState, REBUILD_CONFIRM } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
 
 const CHAPTER_TAB_IDS = directorsConsoleTools.map((tool) => tool.id);
 
@@ -170,6 +171,16 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
     [engines, speakerProfiles, projectVoiceStatus, chapter?.speaker_profile_name],
   );
 
+  // Render chapter for modes that report no render of their own (Write,
+  // Revise, Listen): the same label as Cast, and a chapter that already has
+  // its final render rebuilds after a confirm instead of queueing a no-op (#608).
+  const hostRender = hostRenderState(chapter);
+  const [confirmRebuild, setConfirmRebuild] = useState(false);
+  const handleRenderChapter = () => {
+    if (hostRender.rebuild) setConfirmRebuild(true);
+    else void actions.handleQueueChapter(chapterId);
+  };
+
   const chapterAudioUrl = chapter?.audio_file_path
     ? `/api/projects/${bookId}/chapters/${chapterId}/assets/audio?filename=${encodeURIComponent(chapter.audio_file_path)}`
     : null;
@@ -202,9 +213,22 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
         failedJob={failedJob}
         onOpenEngineSettings={() => navigate('/engines')}
         chapterAudioUrl={chapterAudioUrl}
-        onRenderChapter={() => void actions.handleQueueChapter(chapterId)}
+        onRenderChapter={handleRenderChapter}
+        renderLabel={hostRender.label}
         renderBlockedReason={renderBlockedReason}
         onOpenFullReader={() => navigate(`/book/${bookId}/chapter/${chapterId}/reader`)}
+      />
+      <ConfirmModal
+        isOpen={confirmRebuild}
+        title={REBUILD_CONFIRM.title}
+        message={REBUILD_CONFIRM.message}
+        confirmText={REBUILD_CONFIRM.confirmText}
+        isDestructive
+        onCancel={() => setConfirmRebuild(false)}
+        onConfirm={() => {
+          setConfirmRebuild(false);
+          void actions.handleQueueChapter(chapterId, undefined, true);
+        }}
       />
     </section>
   );

@@ -1,4 +1,4 @@
-import type { SpeakerProfile, TtsEngine } from '@/types';
+import type { Chapter, SpeakerProfile, TtsEngine } from '@/types';
 import { resolveVoiceEngineStatus } from '@/utils/chapterEditorHelpers';
 
 /**
@@ -59,4 +59,31 @@ export function hostRenderBlockedReason({ engines, speakerProfiles, projectVoice
     return status.enabled ? undefined : status.message || 'The chapter voice is unavailable.';
   }
   return projectVoiceStatus.enabled ? undefined : projectVoiceStatus.message || undefined;
+}
+
+/** What the confirm asks before a rebuild; Cast's useStudioChapter asks the same. */
+export const REBUILD_CONFIRM = {
+  title: 'Requeue Completed Chapter',
+  message: 'All audio for this chapter is already complete. Rebuilding will delete the existing final render and regenerate from the current segments. Continue?',
+  confirmText: 'Yes, Rebuild It',
+} as const;
+
+export interface HostRenderState {
+  label: string;
+  /** The chapter already has its final render, so rendering means a rebuild that asks first. */
+  rebuild: boolean;
+}
+
+type ChapterRenderFields = Partial<Pick<Chapter, 'audio_file_path' | 'done_segments_count' | 'has_wav' | 'has_mp3' | 'has_m4a'>>;
+
+/**
+ * The Render button for the modes that do not report their own (#608). Uses
+ * the same states and words as Cast: a chapter with its final render reads
+ * "Re-render chapter" and rebuilds after a confirm, one with some rendered
+ * lines reads "Complete render", any other "Render chapter".
+ */
+export function hostRenderState(chapter: ChapterRenderFields | null | undefined): HostRenderState {
+  const hasRenderedOutput = Boolean(chapter?.audio_file_path || chapter?.has_wav || chapter?.has_mp3 || chapter?.has_m4a);
+  const queueLabel = hasRenderedOutput ? 'Rebuild' : (chapter?.done_segments_count ?? 0) > 0 ? 'Complete' : 'Queue';
+  return { label: castRenderAction(queueLabel, '').label, rebuild: hasRenderedOutput };
 }

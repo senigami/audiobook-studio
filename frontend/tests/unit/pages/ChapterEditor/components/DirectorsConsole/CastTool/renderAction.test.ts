@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_READY_ENGINE_REASON, castRenderAction, hostRenderBlockedReason } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
+import { NO_READY_ENGINE_REASON, castRenderAction, hostRenderBlockedReason, hostRenderState } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
 import type { SpeakerProfile, TtsEngine } from '@/types';
 
 describe('castRenderAction', () => {
@@ -42,5 +42,19 @@ describe('hostRenderBlockedReason', () => {
     expect(reason).toBeTruthy();
     expect(hostRenderBlockedReason({ engines: [ready, off], speakerProfiles: profiles, projectVoiceStatus: { enabled: false, message: 'Bram is off.' }, chapterVoice: 'Cora' }))
       .toBeUndefined();
+  });
+});
+
+// #608: modes without their own render use the same words as Cast.
+describe('hostRenderState', () => {
+  it('matches Cast: final render means Re-render chapter with a confirm', () => {
+    expect(hostRenderState({ audio_file_path: 'c1.wav' })).toEqual({ label: 'Re-render chapter', rebuild: true });
+    expect(hostRenderState({ audio_file_path: null, has_mp3: true })).toEqual({ label: 'Re-render chapter', rebuild: true });
+  });
+
+  it('reads Complete render with some lines rendered, Render chapter with none', () => {
+    expect(hostRenderState({ audio_file_path: null, done_segments_count: 3 })).toEqual({ label: 'Complete render', rebuild: false });
+    expect(hostRenderState({ audio_file_path: null, done_segments_count: 0 })).toEqual({ label: 'Render chapter', rebuild: false });
+    expect(hostRenderState(null)).toEqual({ label: 'Render chapter', rebuild: false });
   });
 });

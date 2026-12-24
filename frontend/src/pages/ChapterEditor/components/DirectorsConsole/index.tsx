@@ -49,6 +49,8 @@ interface DirectorsConsoleProps {
   chapterAudioUrl?: string | null;
   /** Fallback for Render chapter when the active tool offers none. */
   onRenderChapter?: () => void;
+  /** The fallback's label, from the chapter's render state (#608); the active tool's own label wins. */
+  renderLabel?: string;
   /**
    * Why the chapter cannot render, when the host already knows (engines off,
    * book voice unavailable). The active tool's own reason wins.
@@ -103,6 +105,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   onOpenEngineSettings,
   chapterAudioUrl,
   onRenderChapter,
+  renderLabel: hostRenderLabel,
   renderBlockedReason: hostBlockedReason,
   onOpenFullReader,
 }) => {
@@ -251,7 +254,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   const renderAction = actions?.onRender ?? onRenderChapter;
   // The active tool's reason wins; the host's applies to tools that report none.
   const blockedReason = actions ? (actions.renderBlockedReason ?? (actions.onRender ? undefined : hostBlockedReason)) : hostBlockedReason;
-  const renderLabel = actions?.renderLabel ?? 'Render chapter';
+  const renderLabel = actions?.renderLabel ?? (actions?.onRender ? undefined : hostRenderLabel) ?? 'Render chapter';
   const renderDisabled = Boolean(actions?.renderDisabled) || Boolean(blockedReason);
 
   const overflowEntries: ToolbarMenuEntry[] = [];

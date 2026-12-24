@@ -13,6 +13,8 @@ vi.mock('@/api', () => ({
     fetchProjectAudiobooks: vi.fn(),
     fetchProjectBackups: vi.fn(),
     listVoicesWithMetadata: vi.fn(),
+    resetChapter: vi.fn(),
+    addProcessingQueue: vi.fn(),
   },
 }));
 
@@ -248,6 +250,56 @@ describe('BookLayout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to Contents' }));
     await waitFor(() => {
       expect(screen.getByTestId('pathname')).toHaveTextContent('/book/book-1/contents');
+    });
+  });
+
+  // #608: Write has no render of its own, so the host's button must read like
+  // Cast's and, on a chapter with its final render, ask before a real rebuild.
+  describe('Render chapter in Write mode', () => {
+    const renderedChapter = (overrides: Record<string, unknown> = {}) => ({
+      id: 'c1', project_id: 'book-1', title: 'Chapter One', text_content: 'Hello.', speaker_profile_name: null,
+      sort_order: 0, audio_status: 'done', audio_file_path: 'c1.wav', has_wav: true, text_last_modified: null,
+      audio_generated_at: 1, char_count: 6, word_count: 1, sent_count: 1, predicted_audio_length: 1,
+      audio_length_seconds: 1, total_segments_count: 1, done_segments_count: 1, ...overrides,
+    } as any);
+
+    const renderWorkspace = () => render(
+      <MemoryRouter initialEntries={['/book/book-1/chapter/c1']}>
+        <Routes>
+          <Route path="/book/:bookId/chapter/:chapterId" element={<BookLayout />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    beforeEach(() => {
+      vi.mocked(api.resetChapter).mockReset().mockResolvedValue({} as any);
+      vi.mocked(api.addProcessingQueue).mockReset().mockResolvedValue({} as any);
+    });
+
+    it('reads Re-render chapter on a rendered chapter and rebuilds only after the confirm', async () => {
+      vi.mocked(api.fetchChapters).mockResolvedValue([renderedChapter()]);
+      renderWorkspace();
+
+      const button = await screen.findByRole('button', { name: 'Re-render chapter' });
+      fireEvent.click(button);
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('Requeue Completed Chapter');
+      expect(api.addProcessingQueue).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Yes, Rebuild It' }));
+      await waitFor(() => expect(api.addProcessingQueue).toHaveBeenCalledWith('book-1', 'c1', 0, undefined, true));
+      expect(api.resetChapter).toHaveBeenCalledWith('c1');
+    });
+
+    it('reads Render chapter and queues straight away on a chapter with no audio', async () => {
+      vi.mocked(api.fetchChapters).mockResolvedValue([renderedChapter({
+        audio_status: 'unprocessed', audio_file_path: null, has_wav: false, done_segments_count: 0,
+      })]);
+      renderWorkspace();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Render chapter' }));
+      await waitFor(() => expect(api.addProcessingQueue).toHaveBeenCalledWith('book-1', 'c1', 0, undefined, false));
+      expect(api.resetChapter).not.toHaveBeenCalled();
     });
   });
 });

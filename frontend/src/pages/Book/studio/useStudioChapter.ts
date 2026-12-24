@@ -18,6 +18,7 @@ import { stopRenderConfirmCopy } from '@/utils/stopRenderConfirm';
 import { emitToast } from '@/utils/toast';
 import type { Job, SegmentProgress, SpeakerProfile, TtsEngine } from '@/types';
 import type { ResyncPreviewData } from '@/pages/ChapterEditor/components/ResyncPreviewModal';
+import { REBUILD_CONFIRM } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
 
 export type ChapterEditorTab = 'script' | 'edit';
 
@@ -727,8 +728,8 @@ export function useStudioChapter({
 
     if (shouldWarnBeforeRequeue) {
       setConfirmConfig({
-        title: 'Requeue Completed Chapter',
-        message: 'All audio for this chapter is already complete. Rebuilding will delete the existing final render and regenerate from the current segments. Continue?',
+        title: REBUILD_CONFIRM.title,
+        message: REBUILD_CONFIRM.message,
         onConfirm: async () => {
           setConfirmConfig(null);
           try {
@@ -740,7 +741,7 @@ export function useStudioChapter({
           }
           await executeQueue(effectiveSelectedVoice, onBlocked, onSuccess, true);
         },
-        confirmText: 'Yes, Rebuild It',
+        confirmText: REBUILD_CONFIRM.confirmText,
         isDestructive: true,
       });
     } else if (chapter?.char_count && chapter.char_count > 50000) {
