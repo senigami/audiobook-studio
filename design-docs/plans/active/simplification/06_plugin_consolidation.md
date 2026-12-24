@@ -7,13 +7,13 @@
 >
 > | Item | State | Evidence |
 > |------|-------|----------|
-> | PL-1 | Done | `studio_plugin_sdk/plugin_utils.py` `get_plugin_ctx(engine_id)`; no module-level singleton or dual import is left. Each XTTS studio module keeps a two-line `_get_ctx()` that calls the factory, kept on purpose as the per-module patch seam the plugin tests use. Mixed keeps its `_ctx_instance` because `set_ctx` is the injection point `app/orchestration/tasks/synthesis.py` uses. |
-> | PL-2 | Done | `make_segment_output_handler` in `plugin_utils.py`; `StudioPluginContext.group_needs_render` replaces the local copies (mixed delegates to it). |
-> | PL-3 | Done | The four request helpers are SDK functions in `studio_plugin_sdk/engine_adapter.py`, bound on `BaseVoiceEngine`; `load_settings_schema` is in `plugin_utils.py`; `StudioTTSEngine.run_test(asset_search_order=..., default_text=...)` is the shared flow XTTS calls. |
-> | PL-4 | Done | `xtts_inference.py` has one `_normalize_speaker_wav_paths` and one `_run_synthesis_loop` shared by serve and one-shot mode. |
+> | PL-1 | Done (#126, b87e1890) | `studio_plugin_sdk/plugin_utils.py` `get_plugin_ctx(engine_id)`; no module-level singleton or dual import is left. Each XTTS studio module keeps a two-line `_get_ctx()` that calls the factory, kept on purpose as the per-module patch seam the plugin tests use. Mixed keeps its `_ctx_instance` because `set_ctx` is the injection point `app/orchestration/tasks/synthesis.py` uses. |
+> | PL-2 | Done (#126, b87e1890) | `make_segment_output_handler` in `plugin_utils.py`; `StudioPluginContext.group_needs_render` replaces the local copies (mixed delegates to it). |
+> | PL-3 | Done (#126, b87e1890) | The four request helpers are SDK functions in `studio_plugin_sdk/engine_adapter.py`, bound on `BaseVoiceEngine`; `load_settings_schema` is in `plugin_utils.py`; `StudioTTSEngine.run_test(asset_search_order=..., default_text=...)` is the shared flow XTTS calls. |
+> | PL-4 | Done (#126, b87e1890) | `xtts_inference.py` has one `_normalize_speaker_wav_paths` and one `_run_synthesis_loop` shared by serve and one-shot mode. |
 > | PL-5 | Open, needs a decision | `validate_environment` and `build_voice_asset` are two of the nine methods the `VoiceEngineAdapter` Protocol requires, so removing them is an SDK contract change that the extracted engine repos would see. XTTS keeps them raising with a docstring that says why. Owner call: keep them on the contract, or drop them in a contract version bump. |
-> | PL-6 | Done, option (a) | The registry branch in `orchestrator_helpers.py` documents that `xtts_dispatch_adapter` is the live XTTS path. Option (b) (unify) stays an owner call. |
-> | BE-5 | Done | `05_backend_cleanup.md`: each generation endpoint resolves segment profiles once and passes the list down. |
+> | PL-6 | Done, option (a) (#137, eeb17d8e) | The registry branch in `orchestrator_helpers.py` documents that `xtts_dispatch_adapter` is the live XTTS path. Option (b) (unify) stays an owner call. |
+> | BE-5 | Done (#126, b87e1890) | `05_backend_cleanup.md`: each generation endpoint resolves segment profiles once and passes the list down. |
 >
 > **Struck (owned by the extracted repos):** every Voxtral half of PL-1 (`studio/bake.py`,
 > `segments.py`, `handler.py`), PL-2 (both Voxtral `on_output` closures, Voxtral
