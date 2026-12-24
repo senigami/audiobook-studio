@@ -111,7 +111,8 @@ function ChapterRedirectRoute({
   }
 
   const params = new URLSearchParams(search);
-  params.set('chapter', chapterId);
+  // The chapter route names the chapter (#583); drop a legacy ?chapter=.
+  params.delete('chapter');
   const nextSearch = params.toString();
 
   return (

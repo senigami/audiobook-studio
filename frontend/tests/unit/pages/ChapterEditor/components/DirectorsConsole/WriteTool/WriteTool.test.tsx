@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { WriteTool } from '@/pages/ChapterEditor/components/DirectorsConsole/WriteTool';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import type { Chapter } from '@/types';
@@ -54,7 +54,7 @@ function renderInRouter(initialEntry: string) {
   const WriteToolBody = WriteTool.component;
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
-      <WriteToolBody />
+      <Routes><Route path="/book/:bookId/chapter/:chapterId" element={<WriteToolBody />} /></Routes>
     </MemoryRouter>,
   );
 }
@@ -70,20 +70,21 @@ describe('WriteTool', () => {
     } as any);
   });
 
-  it('resolves the chapter from the "chapter" search param', () => {
-    renderInRouter('/book/book-1/editor?chapter=ch-2');
+  // #583: the chapter route is the one source for the chapter.
+  it('resolves the chapter from the route, ignoring a ?chapter= that names another one', () => {
+    renderInRouter('/book/book-1/chapter/ch-2?chapter=ch-1');
 
     expect(screen.getByTestId('resolved-chapter-id')).toHaveTextContent('ch-2');
   });
 
-  it('falls back to the first chapter when no search param is present', () => {
-    renderInRouter('/book/book-1/editor');
+  it('never falls back to the first chapter when the route chapter is unknown', () => {
+    renderInRouter('/book/book-1/chapter/ch-9');
 
-    expect(screen.getByTestId('resolved-chapter-id')).toHaveTextContent('ch-1');
+    expect(screen.getByTestId('resolved-chapter-id')).toHaveTextContent('none');
   });
 
   it('passes the context reload callback through as onSaved', async () => {
-    renderInRouter('/book/book-1/editor?chapter=ch-1');
+    renderInRouter('/book/book-1/chapter/ch-1');
 
     screen.getByRole('button', { name: 'Save' }).click();
 
@@ -91,7 +92,7 @@ describe('WriteTool', () => {
   });
 
   it('forwards ChapterTextPanel\'s dirty signal to the console via useDirtyGuard', () => {
-    renderInRouter('/book/book-1/editor?chapter=ch-1');
+    renderInRouter('/book/book-1/chapter/ch-1');
 
     screen.getByRole('button', { name: 'Simulate dirty' }).click();
     expect(mockSetDirty).toHaveBeenLastCalledWith(true, 'Uncommitted chapter text edit');
@@ -101,12 +102,12 @@ describe('WriteTool', () => {
   });
 
   it('uses the gated variant so Cast and Rendered chapters open read-only', () => {
-    renderInRouter('/book/book-1/editor?chapter=ch-1');
+    renderInRouter('/book/book-1/chapter/ch-1');
     expect(screen.getByTestId('variant')).toHaveTextContent('gated');
   });
 
   it('offers a Focus toggle that flips to Exit Focus', () => {
-    renderInRouter('/book/book-1/editor?chapter=ch-1');
+    renderInRouter('/book/book-1/chapter/ch-1');
     const toggle = screen.getByTestId('focus-toggle');
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
     toggle.click();

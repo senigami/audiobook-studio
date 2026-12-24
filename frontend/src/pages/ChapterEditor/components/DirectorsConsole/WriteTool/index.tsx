@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FileText, Focus } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import type { DirectorsTool } from '../types';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import { ChapterTextPanel } from '@/pages/Book/components/ChapterTextPanel';
@@ -20,13 +20,15 @@ import { CanvasHudContent, InspectorContent, useWorkspaceBridge } from '../Works
  */
 const WriteToolBody: React.FC = () => {
   const { chapters, reload } = useBookDataContext();
-  const [searchParams] = useSearchParams();
   const { setDirty } = useDirtyGuard();
   const bridge = useWorkspaceBridge();
   const [localFocus, setLocalFocus] = useState(false);
   const focusMode = bridge ? bridge.focusMode : localFocus;
   const setFocusMode = bridge ? bridge.setFocusMode : setLocalFocus;
-  const resolvedChapterId = searchParams.get('chapter') || chapters[0]?.id || null;
+  // The chapter route is the one source (#583): the workspace mounts each
+  // tool per chapter, so there is no ?chapter= read and no first-chapter fallback.
+  const { chapterId: routeChapterId } = useParams<{ chapterId?: string }>();
+  const resolvedChapterId = routeChapterId || null;
   const selectedChapter = chapters.find((chapter) => chapter.id === resolvedChapterId) || null;
 
   const handleDirtyChange = useCallback((dirty: boolean) => {

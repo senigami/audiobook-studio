@@ -73,12 +73,12 @@ describe('BookToolbar', () => {
     expect(selected).toHaveAttribute('aria-controls', 'book-stage-panel');
   });
 
-  it('switches stage on click and keeps ?chapter=', async () => {
+  it('switches stage on click and drops a legacy ?chapter= (#583)', async () => {
     renderAt('/book/b1/contents?chapter=c2');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Cast' }));
 
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/book/b1/cast?chapter=c2'));
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/book\/b1\/cast$/));
   });
 
   it('moves between stages with the arrow, Home and End keys', async () => {

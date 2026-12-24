@@ -85,11 +85,12 @@ export const EngineCalibrationCard: React.FC<EngineCalibrationCardProps> = ({ en
                 </div>
               </div>
 
-              <div className="engine-calibration-row__speed" style={{ fontSize: 'var(--type-callout)', fontWeight: 700, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+              {/* Wrapping is set in activity.css: one line when the row is wide, wrapped inside the row when it is narrow (#606). */}
+              <div className="engine-calibration-row__speed" style={{ fontSize: 'var(--type-callout)', fontWeight: 700, color: 'var(--text-secondary)' }}>
                 {speed}
               </div>
 
-              <div className="engine-calibration-row__confidence" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', justifyContent: 'flex-end', whiteSpace: 'nowrap' }}>
+              <div className="engine-calibration-row__confidence" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', justifyContent: 'flex-end' }}>
                 <span
                   data-testid={`engine-calibration-confidence-${engine.engine_id}`}
                   data-confidence-state={confidenceState}
@@ -103,7 +104,7 @@ export const EngineCalibrationCard: React.FC<EngineCalibrationCardProps> = ({ en
                     flexShrink: 0,
                   }}
                 />
-                <span style={{ fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)' }}>
+                <span className="engine-calibration-row__confidence-label" style={{ fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)' }}>
                   {engine.calibrated_cps == null ? 'confidence unavailable' : confidenceLabel}
                 </span>
               </div>

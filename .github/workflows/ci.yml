@@ -409,7 +409,7 @@ jobs:
             sleep 1
           done
           PLAYWRIGHT_NO_WEB_SERVER=1 npx playwright test tests/e2e/a11y/axe.spec.ts tests/e2e/a11y/mobile_mode_gate.spec.ts \
-            tests/e2e/a11y/layout_overflow.spec.ts --project=chromium --reporter=list
+            tests/e2e/a11y/layout_overflow.spec.ts tests/e2e/a11y/keyboard_walk.spec.ts --project=chromium --reporter=list
           kill $PREVIEW_PID || true
 
   # 6. Real end-to-end: the real backend on a throwaway seeded data dir behind the

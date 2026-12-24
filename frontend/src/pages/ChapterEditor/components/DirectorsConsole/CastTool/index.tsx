@@ -229,8 +229,9 @@ const CastToolBody: React.FC = () => {
       return;
     }
     const nextSearch = new URLSearchParams(searchParams);
-    nextSearch.set('chapter', nextId);
-    navigate({ pathname: `/book/${bookId}/chapter/${nextId}`, search: `?${nextSearch.toString()}` });
+    nextSearch.delete('chapter');
+    const query = nextSearch.toString();
+    navigate({ pathname: `/book/${bookId}/chapter/${nextId}`, search: query ? `?${query}` : '' });
   };
 
   // Leaving Cast queues a render of exactly the lines whose voice changed

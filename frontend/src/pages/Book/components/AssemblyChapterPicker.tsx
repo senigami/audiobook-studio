@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { CheckSquare, Square } from 'lucide-react';
 import type { Chapter } from '@/types';
 import { deriveChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
@@ -26,8 +27,15 @@ export function AssemblyChapterPicker({
   const allRenderedSelected = renderedChapters.length > 0
     && renderedChapters.every((chapter) => selectedChapterIds.has(chapter.id));
 
+  // The picker replaces the Assemble Project button in place, so focus moves
+  // to its first control instead of falling to <body> (#610).
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    sectionRef.current?.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled])')?.focus();
+  }, []);
+
   return (
-    <section className="assembly-picker" aria-label="Assembly chapter selection">
+    <section ref={sectionRef} className="assembly-picker" aria-label="Assembly chapter selection">
       <div className="assembly-picker__header">
         <div>
           <h2>Select chapters for assembly</h2>

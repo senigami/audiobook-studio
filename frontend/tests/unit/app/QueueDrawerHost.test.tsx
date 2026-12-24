@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProcessingQueueItem } from '@/types';
 import { api } from '@/api';
 import { AppShell } from '@/app/layout/AppShell';
-import { closeQueueDrawer, openQueueDrawer } from '@/app/queueDrawerStore';
+import { closeQueueDrawer, openQueueDrawer, setQueueDrawerReturnFocus } from '@/app/queueDrawerStore';
 import { resetRecentBooksCacheForTests } from '@/app/layout/recentBooks';
 import { getPendingQueueRemovals, setPendingQueueRemovals } from '@/store/queueRemovals';
 import { APP_TOAST_EVENT } from '@/utils/toast';
@@ -123,6 +123,24 @@ describe('Queue slide-out', () => {
     await waitFor(() => expect(screen.queryByText('Stop Rendering?')).toBeNull());
     expect(screen.getByRole('dialog', { name: 'Queue' })).toBeTruthy();
     expect(api.removeProcessingQueue).not.toHaveBeenCalled();
+  });
+
+  // #610: Queue Remaining is disabled while it queues, so focus is on <body>
+  // when the slide-out opens; closing it must still give focus back.
+  it('gives focus back to a page opener that lost focus before the slide-out opened', async () => {
+    renderShell('/book/b1', <button type="button">Queue Remaining</button>);
+    const opener = screen.getByRole('button', { name: 'Queue Remaining' });
+    act(() => {
+      setQueueDrawerReturnFocus(opener);
+      (document.activeElement as HTMLElement | null)?.blur();
+      openQueueDrawer();
+    });
+    const drawer = await screen.findByRole('dialog', { name: 'Queue' });
+
+    fireEvent.keyDown(drawer, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Queue' })).toBeNull());
+    expect(document.activeElement).toBe(opener);
   });
 
   it('opens when a page asks for it (Queue remaining)', async () => {

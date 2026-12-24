@@ -1,6 +1,6 @@
 import { api } from '@/api';
-import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useEffect, useMemo } from 'react';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
 import { setBookIdentity } from '@/app/layout/bookIdentityStore';
 import { recordRecentBook } from '@/app/layout/recentBooks';
 import { BOOK_STAGE_PANEL_ID } from '@/app/layout/bookToolbarModel';
@@ -15,6 +15,7 @@ import { BackupsStage } from '@/pages/Book/stages/BackupsStage';
 import { ChapterWorkspaceHeader } from '@/pages/Book/components/ChapterWorkspaceHeader';
 import { LexiconPanel } from '@/pages/Book/components/LexiconPanel';
 import { DirectorsConsole } from '@/pages/ChapterEditor/components/DirectorsConsole';
+import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { pickRelevantJob } from '@/utils/jobSelection';
 import { latestFailedRender } from '@/pages/ChapterEditor/components/DirectorsConsole/failureRecovery';
 import {
@@ -29,7 +30,7 @@ import {
 } from '@/pages/Book/lib/stages';
 import { getLastChapterTab, setLastChapterTab } from '@/pages/Book/lib/chapterTab';
 import { directorsConsoleTools } from '@/pages/ChapterEditor/components/DirectorsConsole/registry';
-import { hostRenderBlockedReason } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
+import { hostRenderBlockedReason, hostRenderState, REBUILD_CONFIRM } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
 
 const CHAPTER_TAB_IDS = directorsConsoleTools.map((tool) => tool.id);
 
@@ -131,7 +132,6 @@ function BookIdentityPublisher() {
 /** Chapter Workspace — renders when a chapter is opened from Contents. */
 function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: string }) {
   const { actions, chapters, jobs, reload, project, engines, projectVoiceStatus, speakerProfiles } = useBookDataContext();
-  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const chapter = chapters.find((c) => c.id === chapterId);
@@ -141,19 +141,6 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
   useEffect(() => {
     setLastChapter(bookId, chapterId);
   }, [bookId, chapterId]);
-
-  // Sync the route-level chapterId into ?chapter= so the workspace tools
-  // (which read searchParams.get('chapter')) pick up the correct chapter.
-  // Replace rather than push so the extra param doesn't pollute history.
-  // Depends only on chapterId: the guard is idempotent, and including
-  // setSearchParams would create a re-entrancy loop.
-  useEffect(() => {
-    if (searchParams.get('chapter') !== chapterId) {
-      const next = new URLSearchParams(searchParams);
-      next.set('chapter', chapterId);
-      setSearchParams(next, { replace: true });
-    }
-  }, [chapterId]); // intentional: see comment above
 
   const chapterJob = useMemo(
     () => pickRelevantJob(
@@ -183,6 +170,18 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
     () => hostRenderBlockedReason({ engines, speakerProfiles, projectVoiceStatus, chapterVoice: chapter?.speaker_profile_name }),
     [engines, speakerProfiles, projectVoiceStatus, chapter?.speaker_profile_name],
   );
+
+  // Render chapter for modes that report no render of their own (Write,
+  // Revise, Listen): the same label as Cast, and a chapter that already has
+  // its final render rebuilds after a confirm instead of queueing a no-op (#608).
+  const hostRender = hostRenderState(chapter);
+  // Held per chapter: a confirm left open across a chapter change never
+  // rebuilds the chapter the user moved to.
+  const [confirmRebuildFor, setConfirmRebuildFor] = useState<string | null>(null);
+  const handleRenderChapter = () => {
+    if (hostRender.rebuild) setConfirmRebuildFor(chapterId);
+    else void actions.handleQueueChapter(chapterId);
+  };
 
   const chapterAudioUrl = chapter?.audio_file_path
     ? `/api/projects/${bookId}/chapters/${chapterId}/assets/audio?filename=${encodeURIComponent(chapter.audio_file_path)}`
@@ -216,9 +215,23 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
         failedJob={failedJob}
         onOpenEngineSettings={() => navigate('/engines')}
         chapterAudioUrl={chapterAudioUrl}
-        onRenderChapter={() => void actions.handleQueueChapter(chapterId)}
+        onRenderChapter={handleRenderChapter}
+        renderLabel={hostRender.label}
         renderBlockedReason={renderBlockedReason}
         onOpenFullReader={() => navigate(`/book/${bookId}/chapter/${chapterId}/reader`)}
+      />
+      <ConfirmModal
+        isOpen={confirmRebuildFor === chapterId}
+        title={REBUILD_CONFIRM.title}
+        message={REBUILD_CONFIRM.message}
+        confirmText={REBUILD_CONFIRM.confirmText}
+        isDestructive
+        onCancel={() => setConfirmRebuildFor(null)}
+        onConfirm={() => {
+          const target = confirmRebuildFor;
+          setConfirmRebuildFor(null);
+          if (target === chapterId) void actions.handleQueueChapter(target, undefined, true);
+        }}
       />
     </section>
   );

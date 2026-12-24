@@ -403,7 +403,7 @@ describe('CastTool', () => {
     act(() => shell.actions?.onSaveAndPrev?.());
     expect(latestStudioChapterState.handleSave).toHaveBeenCalledWith('c2', 'text');
     await waitFor(() => {
-      expect(screen.getByTestId('location').textContent).toBe('/book/book-1/chapter/c1?chapter=c1');
+      expect(screen.getByTestId('location').textContent).toBe('/book/book-1/chapter/c1');
     });
   });
 
@@ -426,7 +426,7 @@ describe('CastTool', () => {
     act(() => shell.actions?.onSaveAndNext?.());
 
     await waitFor(() => {
-      expect(screen.getByTestId('location').textContent).toBe('/book/book-1/chapter/c2?chapter=c2');
+      expect(screen.getByTestId('location').textContent).toBe('/book/book-1/chapter/c2');
     });
   });
 

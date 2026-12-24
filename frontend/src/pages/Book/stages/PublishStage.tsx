@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AssemblyChapterPicker } from '@/pages/Book/components/AssemblyChapterPicker';
 import { BookIdentityStrip } from '@/pages/Book/components/BookIdentityStrip';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
@@ -18,6 +18,13 @@ export function PublishStage() {
   } = useBookDataContext();
   const [isAssemblyMode, setIsAssemblyMode] = useState(false);
   const [selectedChapterIds, setSelectedChapterIds] = useState<Set<string>>(new Set());
+  // When the picker closes, focus goes back to Assemble Project (#610).
+  const assembleButtonRef = useRef<HTMLButtonElement>(null);
+  const wasAssemblyMode = useRef(false);
+  useEffect(() => {
+    if (wasAssemblyMode.current && !isAssemblyMode) assembleButtonRef.current?.focus();
+    wasAssemblyMode.current = isAssemblyMode;
+  }, [isAssemblyMode]);
 
   const assemblyJobs = useMemo(
     () => Object.values(jobs).filter((job) => job.engine === 'audiobook' && job.project_id === project?.id),
@@ -99,6 +106,7 @@ export function PublishStage() {
           <AssemblyPanel
             availableAudiobooks={availableAudiobooks}
             onStartAssembly={startAssemblySelection}
+            assembleButtonRef={assembleButtonRef}
             onDeleteAudiobook={actions.handleDeleteAudiobook}
             onUpdateMetadata={actions.handleUpdateAudiobookMetadata}
             formatLength={formatLength}

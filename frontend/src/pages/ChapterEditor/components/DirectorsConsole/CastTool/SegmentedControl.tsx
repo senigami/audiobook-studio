@@ -20,8 +20,9 @@ interface SegmentedControlProps<T extends string> {
 }
 
 /**
- * A small segmented control (radio group): one tab stop, arrow keys move
- * between segments, Enter or Space picks. Same look as the toolbar's mode
+ * A small segmented control (radio group): one tab stop, and as in the APG
+ * radio pattern the arrow keys move and select, wrapping at the ends (#610).
+ * Enter or Space also picks. Same look as the toolbar's mode
  * switch so the inspector speaks the same visual language.
  */
 export function SegmentedControl<T extends string>({
@@ -38,6 +39,9 @@ export function SegmentedControl<T extends string>({
     itemCount: options.length,
     orientation: 'horizontal',
     initialIndex: selectedIndex,
+    loop: true,
+    selectionFollowsFocus: true,
+    isItemDisabled: (index) => Boolean(options[index]?.disabled),
     onActivate: (index) => {
       const option = options[index];
       if (option && !option.disabled) onChange(option.value);

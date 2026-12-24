@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { Headphones, Pin, PinOff } from 'lucide-react';
 import type { DirectorsTool } from '../types';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
@@ -39,13 +39,13 @@ const FOLLOW_PAUSE_MS = 4000;
  * over them. The inspector holds session pins and notes. F pins the current
  * line and N focuses its note.
  *
- * Zero-prop: the chapter comes from the route's ?chapter= param, like every
- * workspace tool.
+ * Zero-prop: the chapter comes from the /book/:bookId/chapter/:chapterId
+ * route, like every workspace tool (#583).
  */
 const BoothToolBody: React.FC = () => {
   const { bookId, chapters, characters: bookCharacters = [] } = useBookDataContext();
-  const [searchParams] = useSearchParams();
-  const resolvedChapterId = searchParams.get('chapter') || chapters[0]?.id || null;
+  const { chapterId: routeChapterId } = useParams<{ chapterId?: string }>();
+  const resolvedChapterId = routeChapterId || null;
   const selectedChapter = useMemo(
     () => chapters.find((chapter) => chapter.id === resolvedChapterId) || null,
     [chapters, resolvedChapterId],

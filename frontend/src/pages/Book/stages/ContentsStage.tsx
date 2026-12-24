@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, Bookmark, ChevronDown, ChevronUp } from 'lucide-react';
 import { api } from '@/api';
@@ -9,6 +9,7 @@ import { BookmarkList } from '@/components/BookmarkList';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import { setLastChapter } from '@/pages/Book/lib/stages';
 import { setLastChapterTab } from '@/pages/Book/lib/chapterTab';
+import { setQueueDrawerReturnFocus } from '@/app/queueDrawerStore';
 import { emitToast } from '@/utils/toast';
 import { downloadBlob } from '@/utils/chapterEditorHelpers';
 import { getChapterImportError, getChapterImportFileTitle, isSupportedChapterImportFile } from '@/pages/Book/lib/chapterImport';
@@ -84,6 +85,7 @@ export function ContentsStage() {
   const { total, rendered, allReady } = usePublishReadiness(chapters);
   const [selectedChapterId, setSelectedChapterId] = useState<string | null>(chapters[0]?.id ?? null);
   const [showAddChapterModal, setShowAddChapterModal] = useState(false);
+  const queueRemainingRef = useRef<HTMLButtonElement>(null);
 
   const effectiveSelectedChapterId = useMemo(() => {
     if (selectedChapterId && chapters.some((chapter) => chapter.id === selectedChapterId)) {
@@ -170,9 +172,15 @@ export function ContentsStage() {
       <div className="manuscript-stage__actions">
         <ChapterImportBar onImportFiles={handleImportFiles} submitting={actions.submitting} compact />
         <button
+          ref={queueRemainingRef}
           type="button"
           className="btn-ghost"
-          onClick={() => void actions.handleQueueAllUnprocessed(chapters, jobs, effectiveProjectVoice)}
+          onClick={async () => {
+            // The button is disabled while it queues, so the slide-out is told where focus returns (#610).
+            setQueueDrawerReturnFocus(queueRemainingRef.current);
+            const result = await actions.handleQueueAllUnprocessed(chapters, jobs, effectiveProjectVoice);
+            if (!result?.success) setQueueDrawerReturnFocus(null);
+          }}
           disabled={actions.submitting || !projectVoiceStatus.enabled}
           title={!projectVoiceStatus.enabled ? 'All TTS engines are turned off on the Engines page' : 'Queue all unprocessed chapters'}
         >
