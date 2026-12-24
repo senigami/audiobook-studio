@@ -153,8 +153,9 @@ def group_has_speakable_text(group: dict) -> bool:
 
 
 def _sibling_wav_format(segments_dir: Path, own: Path) -> tuple[int, int, int]:
-    """Channels, sample width and rate of an already rendered segment, so the
-    silence concatenates with it (the stitcher copies streams, never resamples)."""
+    """Channels, sample width and rate of an already rendered segment: a first
+    guess at the chapter's format. The stitch rewrites the silence to the
+    chapter's stitch format anyway (``conform_silent_segments``)."""
     import wave  # noqa: PLC0415
 
     for candidate in sorted(segments_dir.glob("*.wav")):
@@ -172,9 +173,9 @@ def _sibling_wav_format(segments_dir: Path, own: Path) -> tuple[int, int, int]:
 def write_silent_wav(path: Path, duration_ms: int = SILENT_PAUSE_MS) -> Path:
     """Write a silent pause in the best-known segment format.
 
-    The stitch conforms it again to the first spoken segment
-    (``conform_silent_segments``), so a guess made before any engine output
-    existed cannot corrupt the chapter.
+    The stitch conforms it again to the chapter's stitch format, taken from the
+    spoken segments (``conform_silent_segments``), so a guess made before any
+    engine output existed cannot corrupt the chapter.
     """
     from ..engines.audio_ops import write_zero_wav  # noqa: PLC0415
 
