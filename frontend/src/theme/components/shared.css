@@ -125,7 +125,7 @@
   box-shadow: var(--shadow-xl);
   backdrop-filter: var(--blur-glass-strong);
   padding: 1.25rem;
-  z-index: 1001;
+  z-index: var(--z-overlay-above);
   animation: scale-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -186,22 +186,6 @@
 }
 .as-rule-left {
   background: color-mix(in srgb, var(--as-blue) 80%, transparent);
-}
-
-.form-input {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-button);
-  color: var(--text-primary);
-  padding: 0.75rem 1rem;
-  font-size: 0.9rem;
-  transition: all 0.2s ease;
-  width: 100%;
-}
-
-.form-input:focus {
-  border-color: var(--action-primary);
-  box-shadow: 0 0 0 4px var(--accent-glow);
 }
 
 /* ---------------------------------------------------------------------------

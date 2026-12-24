@@ -4,7 +4,6 @@ import { usePlayerBus, seek, play, pause, stop, skip, reportTime, notifyEnded, n
 import { WaveformStrip } from './WaveformStrip';
 import { WaveformTape } from './WaveformTape';
 import type { TapeZoomPreset } from './waveformTapeZoomPresets';
-import { LAYERS } from './layering';
 import { fitsLegibly } from './playerRepresentation';
 import { PLAYBACK_RATES, formatPlaybackRate } from '@/utils/playbackRatePreference';
 import { fetchPeaksSidecar } from '@/api/fetchPeaksSidecar';
@@ -306,7 +305,7 @@ export const PlayerBar: React.FC = () => {
   };
 
   return (
-    <div className="player-bar" style={{ zIndex: LAYERS.PLAYER_BAR }}>
+    <div className="player-bar">
       <audio
         ref={audioCallbackRef}
         onTimeUpdate={handleTimeUpdate}

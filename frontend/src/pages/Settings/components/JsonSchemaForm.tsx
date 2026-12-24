@@ -125,7 +125,7 @@ export const JsonSchemaForm: React.FC<{
                             </span>
                           </div>
                           {subProp.description && (
-                            <p style={{ margin: '0 0 0 2.5rem', fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                            <p style={{ margin: '0 0 0 2.5rem', fontSize: 'var(--type-caption)', color: 'var(--text-muted)', lineHeight: 1.4 }}>
                               {subProp.description}
                             </p>
                           )}
@@ -144,7 +144,7 @@ export const JsonSchemaForm: React.FC<{
                 {prop.title || key}
               </label>
               {!isReadOnly && (prop.type === 'number' || prop.type === 'integer') && (
-                <span style={{ fontSize: '0.75rem', fontWeight: 900, color: 'var(--action-primary)' }}>
+                <span style={{ fontSize: 'var(--type-caption)', fontWeight: 900, color: 'var(--action-primary)' }}>
                   {localValues[key] ?? prop.default}
                 </span>
               )}
@@ -174,7 +174,7 @@ export const JsonSchemaForm: React.FC<{
                     disabled={busy || resettingKey === key}
                     onClick={() => handleReset(key)}
                     title="Reset this computed value and clear its matching render history so it will be recalculated from the next render."
-                    style={{ padding: '0.35rem 0.65rem', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 900 }}
+                    style={{ padding: '0.35rem 0.65rem', borderRadius: '8px', fontSize: 'var(--type-caption)', fontWeight: 900 }}
                   >
                     {resettingKey === key ? 'Resetting...' : 'Reset Baseline'}
                   </button>

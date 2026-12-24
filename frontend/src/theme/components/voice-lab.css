@@ -39,7 +39,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.6875rem;
+  font-size: var(--type-micro);
   font-weight: 700;
   color: var(--text-muted);
   transition: all 0.2s;
@@ -58,7 +58,7 @@
 }
 
 .voice-lab-phase-stepper__label {
-  font-size: 0.6875rem;
+  font-size: var(--type-micro);
   font-weight: 400;
   color: var(--text-muted);
   white-space: nowrap;
@@ -252,19 +252,10 @@
   letter-spacing: 0.04em;
 }
 
-.metadata-field-input {
-  padding: 10px var(--space-3);
-  border-radius: var(--radius-card);
-  border: 1px solid var(--border);
-  background: var(--surface-dim);
-  color: var(--text-primary);
-  font-size: 0.85rem;
-}
-
 .metadata-editor-modal__overlay {
   position: fixed;
   inset: 0;
-  z-index: 2000;
+  z-index: var(--z-modal);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -398,7 +389,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  z-index: 10;
+  z-index: var(--z-sticky);
   pointer-events: none;
   border: 2px dashed var(--action-primary);
   border-radius: 12px;
@@ -490,7 +481,7 @@
 
 .sample-manager__new-badge {
   color: var(--action-primary);
-  font-size: 0.6875rem;
+  font-size: var(--type-micro);
   font-weight: 700;
   background: var(--accent-glow);
   padding: 2px var(--space-1);
@@ -520,7 +511,7 @@
 .voice-modal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: var(--z-overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -996,7 +987,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-lg);
-  z-index: 1000;
+  z-index: var(--z-overlay);
   overflow: hidden;
 }
 

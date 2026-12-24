@@ -1,7 +1,7 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.16.0
+spec_version: 1.16.1
 updated: 2026-12-24
 status: active
 sources:
@@ -27,6 +27,7 @@ sources:
   - frontend/src/hooks/useSegmentInventory.ts
   - frontend/src/components/progress/SegmentRenderMonitor/SegmentRenderMonitor.tsx
   - app/orchestration/progress/service.py
+  - app/orchestration/progress/enrich.py
   - app/orchestration/progress/eta.py
   - app/orchestration/progress/events.py
   - app/orchestration/scheduler/orchestrator_helpers.py
@@ -43,6 +44,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.16.1  | 2026-12-24 | **Source move only (#194, LF-6).** The §4A kernel, `ProgressService.enrich()` with its per-segment baseline-confidence helper and the pool-cap lookup, moved verbatim from `progress/service.py` to `progress/enrich.py` and is mixed into `ProgressService` as `EnrichMixin`. Callers still call `enrich()` on the service; no math, lock or output changed. |
 | 1.16.0  | 2026-12-24 | **A mixed chapter shows a countdown again, from each line's own engine speed (#597).** The fan-out dispatch ETA (§2.6 note) for a chapter whose engine declares `delegation_only` sums each engine's own estimate over its lines still to render (`queue-jobs.md` §8.4); one engine with lines left and no history means no countdown. The frame, the queue bar's determinate fill and the countdown display are the ones single-engine chapters use; only the number's source differs, and its live decay follows each line's engine time. Single-engine chapters are unchanged. |
 | 1.15.1  | 2026-12-24 | **Surface rename only (#589).** The Queue popover is gone; the queue slide-out took its place and draws the Queue page's own `QueueItem` bar (`PredictiveProgressBar`), so the chapter-level bar has one implementation on both surfaces. No progress, floor or ETA code changed. |
 | 1.15.0  | 2026-12-23 | **A queue bar resumes where it was when its surface reopens; a finished job never pulses a line as preparing (#563, #562).** (1) #563: `progressMemory` moved to its own module (`progressMemory.ts`) and now outlives the bar. A bar unmounted while its run is still active keeps its floor (COR-F-5's unmount eviction is reversed), so the Queue page or the Queue popover reopened mid-render starts at the last shown value instead of 0 until the next backend update. Growth stays bounded by the 100-entry cap, which now evicts the least recently written run first, so a live bar's floor is never the one dropped. A terminal status still evicts the run's floor, and a new run (new `started_at`) gets its own key. (2) #563: the Queue popover reads the further of the queue row's and the jobs store's `progress` (as the Queue page row does) and floors it at the shared `progressMemory` value for the same run, then records its own reading there, so both surfaces show one value (queue-jobs §10.3). (3) #562: the editor's preparing set (`selectPreparingSegmentIds`) is empty unless the chapter's render is live or its completion handoff is still playing. A finished job can still carry a `preparing` map entry from before the backend cleanup (queue-jobs 1.33.0), and the editor selects finished jobs too, so a line that rendered fine kept pulsing, even after a reload. |

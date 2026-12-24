@@ -48,8 +48,7 @@ export function TagsInput({ tags, onChange, inline = false }: { tags: string[]; 
                 onBlur={commit}
                 placeholder={tags.length === 0 ? (inline ? 'Add a tag, then press Return' : 'cowboy, wizard, grandmother...') : ''}
                 aria-label="Add free tag"
-                className="metadata-tags-input__draft"
-                style={{ flex: 1 }}
+                className="metadata-tags-input__draft flex-1"
             />
         </div>
     );

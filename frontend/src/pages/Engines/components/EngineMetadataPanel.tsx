@@ -63,7 +63,7 @@ export const EngineMetadataPanel: React.FC<{
           </div>
         </div>
         {!engine.verified && (
-          <span style={{ borderRadius: '999px', padding: '0.3rem 0.7rem', fontSize: '0.6875rem', fontWeight: 900, letterSpacing: '0.02em', ...getBadgeStyles('yellow') }}>
+          <span style={{ borderRadius: '999px', padding: '0.3rem 0.7rem', fontSize: 'var(--type-micro)', fontWeight: 900, letterSpacing: '0.02em', ...getBadgeStyles('yellow') }}>
             Verification required
           </span>
         )}

@@ -245,7 +245,7 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
               style={{ width: '100%' }}
             />
           </div>
-          <div style={{ flex: 1 }}>
+          <div className="flex-1">
             <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               SPEAKER
             </label>

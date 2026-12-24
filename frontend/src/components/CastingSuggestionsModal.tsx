@@ -99,7 +99,7 @@ export const CastingSuggestionsModal: React.FC<CastingSuggestionsModalProps> = (
     <AnimatePresence>
       {isOpen && (
         <div
-          style={{ position: 'fixed', inset: 0, zIndex: 2000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '2rem 1rem', overflowY: 'auto' }}
+          style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-modal)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '2rem 1rem', overflowY: 'auto' }}
           onKeyDown={handleEscape}
         >
           {/* Backdrop */}

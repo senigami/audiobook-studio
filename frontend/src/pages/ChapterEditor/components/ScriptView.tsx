@@ -1133,7 +1133,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
             top: popoverPos.top,
             left: popoverPos.left,
             transform: 'translateX(-50%)',
-            zIndex: 1000,
+            zIndex: 'var(--z-overlay)',
           }}
         >
           {activeCharacterId && (

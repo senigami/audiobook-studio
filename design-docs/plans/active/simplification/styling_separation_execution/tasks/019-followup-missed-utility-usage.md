@@ -1,6 +1,10 @@
 # Task 019 — (Optional, non-gating) Missed-utility-usage cleanup
 
-Status: pending
+Status: done 2026-12-24 (#194). Outside `demo/`, the remaining single-property forms were 4, not
+8. `TagsInput.tsx` and `CharactersTab.tsx` now use `.flex-1`. Two stay inline on purpose:
+`app/App.tsx` (its route wrapper must beat the flush-route rule `div:has(> .route-transition)` in
+`workspace.css`, which sets `flex: 1 0 auto`; a utility class loses to it and changes the computed
+flex) and `pages/DevProgressBar/` (progress code, out of scope). The demo tree is out of scope.
 
 ## Goal
 

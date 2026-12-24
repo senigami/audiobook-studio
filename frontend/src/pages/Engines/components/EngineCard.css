@@ -85,7 +85,7 @@
 }
 
 .engine-card__dev-badge {
-  font-size: 0.6875rem;
+  font-size: var(--type-micro);
   font-weight: 700;
   background: var(--accent-glow);
   color: var(--action-primary);
@@ -207,7 +207,7 @@
 }
 
 .engine-calibration-chip__value {
-  font-size: 0.6875rem;
+  font-size: var(--type-micro);
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 999px;
@@ -221,7 +221,7 @@
   border: none;
   padding: 0;
   color: var(--text-muted);
-  font-size: 0.6875rem;
+  font-size: var(--type-micro);
   text-decoration: underline;
   font-weight: 600;
 }

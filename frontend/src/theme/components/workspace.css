@@ -205,7 +205,7 @@
 .workspace-menu__list {
   position: absolute;
   top: calc(100% + var(--space-1));
-  z-index: 300;
+  z-index: var(--z-dropdown);
   min-width: 220px;
   padding: var(--space-1);
   background: var(--surface);
@@ -307,7 +307,7 @@
 .workspace-canvas__hud {
   position: sticky;
   top: var(--space-6);
-  z-index: 10;
+  z-index: var(--z-sticky);
   display: flex;
   justify-content: center;
   height: 0;
@@ -386,7 +386,7 @@
 .workspace-status {
   position: sticky;
   bottom: 0;
-  z-index: 20;
+  z-index: var(--z-float);
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -624,7 +624,7 @@
   .workspace-inspector--sheet {
     position: sticky;
     bottom: calc(56px + env(safe-area-inset-bottom, 0px));
-    z-index: 25;
+    z-index: var(--z-sheet);
     width: 100%;
     border-left: 0;
     border-radius: 14px 14px 0 0;
@@ -664,7 +664,7 @@
   }
 
   .workspace--phone .mobile-mode-switcher {
-    z-index: 26;
+    z-index: var(--z-sheet-above);
   }
 
   .workspace-phone-status:empty {

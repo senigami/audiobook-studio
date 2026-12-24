@@ -92,11 +92,11 @@ export const EditTab: React.FC<EditTabProps> = ({
       {/* Analysis Stats Strip */}
       <div style={{ flexShrink: 0, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '10px', padding: '0.6rem 1rem', display: 'flex', gap: '1.25rem', alignItems: 'center', flexWrap: 'wrap' }}>
           {/* Spinner or icon */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-muted)', fontSize: '0.75rem', fontWeight: 600, flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-muted)', fontSize: 'var(--type-caption)', fontWeight: 600, flexShrink: 0 }}>
               {analyzing
                   ? <RefreshCw size={12} className="animate-spin" color="var(--action-primary)" />
                   : <Info size={12} />}
-              <span style={{ textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.6875rem' }}>Analysis</span>
+              <span style={{ textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: 'var(--type-micro)' }}>Analysis</span>
           </div>
           {/* Stat pills */}
           {([
@@ -107,7 +107,7 @@ export const EditTab: React.FC<EditTabProps> = ({
           ] as { label: string; value: string | number }[]).map(({ label, value }) => (
               <div key={label} style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
                   <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>{value}</span>
-                  <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
+                  <span style={{ fontSize: 'var(--type-micro)', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
               </div>
           ))}
           {/* Est. Gen. Time */}
@@ -122,7 +122,7 @@ export const EditTab: React.FC<EditTabProps> = ({
                                   ? `${Math.floor(analysis.predicted_seconds / 60)}m ${analysis.predicted_seconds % 60}s`
                                   : `${analysis.predicted_seconds}s`}
                       </span>
-                      <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Est. Gen.</span>
+                      <span style={{ fontSize: 'var(--type-micro)', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Est. Gen.</span>
                   </div>
               </>
           )}
@@ -180,7 +180,7 @@ export const EditTab: React.FC<EditTabProps> = ({
                       padding: '0.5rem 0.75rem',
                       borderLeft: '3px solid var(--error)'
                   }}>
-                      <div style={{ fontSize: '0.6875rem', color: 'var(--error)', fontWeight: 600, marginBottom: '0.25rem' }}>
+                      <div style={{ fontSize: 'var(--type-micro)', color: 'var(--error)', fontWeight: 600, marginBottom: '0.25rem' }}>
                           {s.length} characters — manually shorten or split this sentence:
                       </div>
                       <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.5, fontFamily: 'serif' }}>

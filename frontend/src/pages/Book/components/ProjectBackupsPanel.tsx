@@ -144,7 +144,7 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
             </div>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
                 <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>Include master chapter audio (WAV)</span>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Preserves generated high-fidelity chapter audio. Does not include segment files.</span>
+                <span style={{ fontSize: 'var(--type-caption)', color: 'var(--text-secondary)' }}>Preserves generated high-fidelity chapter audio. Does not include segment files.</span>
             </div>
           </div>
 
@@ -169,10 +169,10 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead>
               <tr style={{ background: 'var(--surface-light)', borderBottom: '1px solid var(--border)' }}>
-                <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Date</th>
-                <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Description / Comment</th>
-                <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Size</th>
-                <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', textAlign: 'right' }}>Actions</th>
+                <th style={{ padding: '1rem', fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Date</th>
+                <th style={{ padding: '1rem', fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Description / Comment</th>
+                <th style={{ padding: '1rem', fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Size</th>
+                <th style={{ padding: '1rem', fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -183,7 +183,7 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
                       <Clock size={16} style={{ color: 'var(--text-muted)' }} />
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
                         <span style={{ fontSize: '0.9rem', fontWeight: 500, color: 'var(--text-primary)' }}>{new Date(b.created_at).toLocaleString()}</span>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>{b.filename}</span>
+                        <span style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)', fontFamily: 'monospace' }}>{b.filename}</span>
                       </div>
                     </div>
                   </td>

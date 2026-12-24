@@ -11,7 +11,7 @@ export const QueueNotice: React.FC<QueueNoticeProps> = ({ message }) => {
       position: 'fixed',
       right: '1.5rem',
       bottom: '1.5rem',
-      zIndex: 1500,
+      zIndex: 'var(--z-notice)',
       background: 'var(--surface)',
       color: 'var(--text-primary)',
       border: '1px solid var(--action-primary)',

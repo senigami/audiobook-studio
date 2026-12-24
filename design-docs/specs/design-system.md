@@ -1,7 +1,7 @@
 # Design System
 
 ```
-spec_version: 1.36.0
+spec_version: 1.37.0
 status: active
 created: 2026-06-13
 updated: 2026-12-24
@@ -42,6 +42,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.37.0 | 2026-12-24 | **One z-index scale, one text input definition, more type tokens (#194). No visual change.** Added §2.5: every real-page z-index in CSS and inline styles reads a `--z-*` token from `tokens.css` (exceptions listed in §2.5); the values are the ones the app already used, so stacking is unchanged. `app/layout/layering.ts` is gone (the player bar and rail overlay now set their tier in `player.css` and `nav.css`). Added the text input rule under §6: `.form-input` has one definition (`misc.css`; the overridden copy in `shared.css` is deleted, as is the unused `.metadata-field-input`). Real-page literal font sizes that equal a `--type-*` value now read the token (§4.3). |
 | 1.36.0 | 2026-12-24 | **Accessibility gaps closed (#321, #578).** The empty library and the standalone reader page (`/book/:bookId/chapter/:chapterId/reader`) now have a visually hidden `h1` ("Library", "Reader"), so every route has one. The variant editor's play button has an `aria-label` naming the variant ("Play Soft sample", "Pause ...", "Generate ..."); its `title` stays as the tooltip. `JsonSchemaForm` sub-toggles inside an object group get an id (`setting-<key>-<subKey>`) and an accessible name from the field title. The voice variant switcher is no longer a listbox: each row is a plain container with sibling buttons (play, a select button carrying `aria-current` on the chosen variant, the tag chips' "+N" when shown, the default star), none nested in another; arrow keys, Home and End still move and select, roving tabindex still leaves one row's buttons in the Tab order, Tab order now follows the visual order (play, variant, star), and a click on the row's padding still selects it. The keyboard focus ring still outlines the whole row (`base.css`). The axe scan of the populated Voices page no longer excludes `.variant-switcher`. No visual change: before and after screenshots match pixel for pixel at 390 and 1440 wide, light and dark. See §8.2. |
 | 1.35.0 | 2026-12-24 | **One page entry motion (U14, #322).** Added §8.6: the shared route transition in `app/App.tsx` (`.route-transition`, Framer Motion fade and 8px rise, 0.16s, collapsed under reduced motion) is the only entry animation a page gets. `.animate-in` is for in-page reveals only (an expanded card, a switched profile, a create form opening), never a page or route root. Removed the page-root `.animate-in` from `ProjectLibraryPage` (both branches) and `CharactersTab` (the Cast stage root). `GlobalQueue`'s root keeps it for now: the same component draws the queue slide-out. |
 | 1.34.0 | 2026-12-24 | **The queue slide-out replaces the Queue popover (#589).** The popover's styles (`.queue-popover*` in `theme/components/nav.css`) are gone; the slide-out is the shared `Drawer` (`pages/Voices/components/VoiceUtils.tsx`), already on tokens (`--surface`, `--surface-light` header, `--overlay-backdrop`, `--shadow-lg`, `--border`), restored unchanged apart from its title. Its one new rule is `.queue-drawer__show-all`, the popover's accent text button carried over (`--action-primary`, `--type-callout`, `--radius-compact`). The `Drawer` now closes on Escape through `useFocusTrap(ref, isOpen, onClose)` instead of its own `onKeyDown`, so a confirmation opened inside it closes alone (§8.1). |
@@ -216,6 +217,21 @@ When a new visual state needs a color, add the token (with both `:root` and `[da
 - **`--pill-*-text` on `--surface`/`--surface-alt` (F3.1):** attribute section headers (`OneSelect`/`ManySelect`/`OverviewTab`) tint their label text directly with a facet's `--pill-*-text` token so the header hue matches its pills — a different pairing than the pill's own `-text`-on`-bg` rows above, since the header sits on the page surface, not the pill's tinted background. Every facet clears AA on both surfaces in both themes (light low: `--pill-extended-text` on `--surface-alt` = 4.92; dark low: `--pill-class-text` on `--surface` = 8.43).
 - Every other pair meets AA (most AAA). **New colors MUST be added as tokens whose *composited* contrast meets AA in both themes** — verify before adding, not after.
 
+### 2.5 Z-index scale (binding)
+
+Stacking order has one source: the `--z-*` tokens in `tokens.css`. Every `z-index` in a stylesheet and every inline `zIndex` reads one of them (`z-index: var(--z-modal)`, `zIndex: 'var(--z-modal)'`); a raw number is a review finding. From low to high:
+
+| Tier | Tokens (value) | Use |
+|------|----------------|-----|
+| Local | `--z-base` (0), `--z-raised` (1), `--z-raised-2` (2), `--z-raised-3` (3) | Ordering siblings inside one component |
+| In-pane | `--z-sticky` (10), `--z-float-low` (15), `--z-float` (20), `--z-sheet` (25), `--z-sheet-above` (26), `--z-popover-inline` (50), `--z-menu-scrim` (90), `--z-menu-inline` (100) | Sticky heads, HUDs, in-pane menus, the phone inspector sheet |
+| Dropdowns and drawers | `--z-dropdown` (300), `--z-drawer-scrim` (399), `--z-drawer` (400) | Contextual menus, side drawers and their backdrop |
+| Shell and overlays | `--z-overlay` (1000), `--z-overlay-above` (1001), `--z-player-bar` (1100), `--z-rail-overlay` (1150), `--z-notice` (1500) | Floating panels, page-level modals, player bar, hover rail |
+| Modals | `--z-modal-below` (1900), `--z-modal` (2000), `--z-modal-2` (2001), `--z-modal-3` (2002), `--z-modal-raised` (2100) | Dialogs, the startup overlay, a modal opened from a modal |
+| Top | `--z-toast` (9999), `--z-menu` (99999) | Toasts, then action menus over everything |
+
+A new layer picks the existing tier it belongs to; add a token only for a genuinely new tier, never a raw number. Known exceptions: the queue row's drag and hover lift (`ReorderableQueueItem.tsx`), the segment render monitor tooltip (`components/progress/`) and the demo tree still use numbers.
+
 ---
 
 ## 3. Theming
@@ -292,7 +308,7 @@ Six of the nine sizes have a paired weight token (`--type-weight-display/title/h
 
 ### 4.3 Adoption status (current)
 
-Token adoption in the **real app is minimal**: of ~615 `var(--type-*)` references in the frontend, ~604 are in the demo (`frontend/src/demo/`) and **only ~11 are in real pages — all in `WelcomePage.tsx`**. Real pages otherwise render through the `base.css` globals plus ~96 literal `font-size` declarations, several off-scale (e.g. `0.72rem`, `0.82rem`, `0.65rem`) or duplicating a token value as a literal. This is a **not-yet-started migration**, not one "in progress"; migrating real pages onto the `--type-*` tokens is a tracked follow-up (`design-docs/plans/reference/site_redesign_rollout/`) — apply tokens whenever a page is next touched.
+Adoption is **in progress** (recounted 2026-12-24): real pages (outside `frontend/src/demo/`) have 331 `var(--type-*)` references and the demo 638. Every real-page literal `font-size` / `fontSize` in rem whose value equals a token now reads the token, except in the progress components (`components/progress/`, `pages/DevProgressBar/`), which were left alone. About 378 literal rem sizes remain in real pages outside the progress components (counted as whole-value `font-size: Nrem;` in CSS and `fontSize: 'Nrem'` in TS/TSX, tests excluded; another 32 sit in the progress components); none equals a token value (the common ones are `0.85rem`, `0.8rem`, `0.9rem`, `0.7rem`, `0.82rem`), so moving them onto the scale changes their size and is a design pass, not a token swap. No real-page literal is below `--type-micro` (0.6875rem). Apply tokens whenever a page is next touched.
 
 ---
 
@@ -337,6 +353,8 @@ These are the canonical building blocks. New UI MUST reuse them rather than re-i
 | `VoiceDropzone` | `components/forms/VoiceDropzone.tsx` | Drag-drop WAV sample upload with per-file validation/warnings and a duration readout; other file types are skipped with an inline alert (#520). **P5:** file-item card and info-strip `borderRadius: '8px'` → `var(--radius-button)`; drag-zone static layout (flex, padding, cursor, transition, radius) extracted to `.voice-dropzone` class; dynamic `isDragging` border-color and background stay inline as token expressions. | The standard audio-file drop target (voice-sample ingest). Domain-leaning but reusable. |
 | `BrandLogo` | `components/layout/BrandLogo.tsx` | Scalable brand wordmark + optional pictorial mark; single-line vs stacked. Uses bespoke `--as-title-fs`/`--as-sub-fs` clamp sizes (outside the `--type-*` scale). | The canonical brand mark — never hand-roll the wordmark. See §10. |
 | `PlayerBar` | `app/layout/PlayerBar.tsx` | Global audio-transport chrome — a **singleton** bound to the player store that renders `null` when no audio is loaded; lucide transport icons, scrub/waveform via `WaveformStrip`. | The single audio-transport surface (cross-ref [audio-player.md](audio-player.md)). There is **no** standalone `PlayButton` primitive — transport lives only here. |
+
+**Text inputs (binding).** `.form-input` (`theme/components/misc.css`) is the one text input definition; `GlassInput`, `SearchableSelect`, `MultiSelect` and the cast and archetype fields use it, and new text inputs MUST use it rather than a new input class. Two older variants keep their own look until a visual change is approved: `.input-group input` / `.input-group textarea` (`shared.css`; lighter fill, 0.75rem 1rem padding, 2px focus glow) and `.project-library-form-input` (`ProjectLibraryPage.css`; lighter fill, tighter padding, 6px radius). Folding them into `.form-input` changes how they look, so it is a design decision, not a cleanup.
 
 `PredictiveProgressBar` is also a shared primitive but is fully specified in `progress-presentation.md` — see that spec; do not re-document its contract here. Visual layer: the fill div receives `.is-running` when `isLiveAnimatedStatus(presentationState)` is true, wiring `@keyframes calm-pulse` via `--pulse-duration` (INV-5). The fill background uses `var(--progress-preparing-fill)` (solid slate) for preparing and `var(--live-indicator)` (full-opacity action blue) for running — both from tokens, no hardcoded colors. The P3 leading-edge terminus icon and the uppercase status pill were **removed** (owner feedback, v1.12.0) as redundant — state is conveyed by the label, the right-side status/ETA text (`Working…` / ETA+% / `Complete`), and the fill, satisfying WCAG 1.4.1 without color alone. Props, ETA math, lane logic, and invariants are unchanged.
 

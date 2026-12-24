@@ -122,7 +122,7 @@ export const IconCropModal: React.FC<IconCropModalProps> = ({ file, onCancel, on
         <AnimatePresence>
             <div
                 style={{
-                    position: 'fixed', inset: 0, zIndex: 2100,
+                    position: 'fixed', inset: 0, zIndex: 'var(--z-modal-raised)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem',
                 }}
                 onKeyDown={handleEscape}

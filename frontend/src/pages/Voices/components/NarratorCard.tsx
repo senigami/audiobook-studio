@@ -148,7 +148,7 @@ export const NarratorCard: React.FC<NarratorCardProps> = ({
                                 justifyContent: 'center',
                                 color: isExpanded ? 'var(--action-primary)' : 'var(--text-muted)',
                                 boxShadow: 'var(--shadow-sm)',
-                                zIndex: 2,
+                                zIndex: 'var(--z-raised-2)',
                                 transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
                                 transform: isExpanded ? 'rotate(0deg)' : 'rotate(180deg)'
                             }}
@@ -166,7 +166,7 @@ export const NarratorCard: React.FC<NarratorCardProps> = ({
                                 )}
                             </h3>
                             <span style={{
-                                fontSize: '0.6875rem',
+                                fontSize: 'var(--type-micro)',
                                 padding: '2px 8px',
                                 background: status.bg,
                                 color: status.color,
@@ -175,7 +175,7 @@ export const NarratorCard: React.FC<NarratorCardProps> = ({
                                 letterSpacing: '0.02em'
                             }}>{status.label}</span>
                             <span style={{
-                                fontSize: '0.6875rem',
+                                fontSize: 'var(--type-micro)',
                                 padding: '2px 8px',
                                 background: activeEngineBadge.bg,
                                 color: activeEngineBadge.color,
@@ -193,7 +193,7 @@ export const NarratorCard: React.FC<NarratorCardProps> = ({
                                         display: 'inline-flex',
                                         alignItems: 'center',
                                         gap: '4px',
-                                        fontSize: '0.6875rem',
+                                        fontSize: 'var(--type-micro)',
                                         padding: '2px 8px',
                                         background: 'var(--warning-tint-bg)',
                                         color: 'var(--warning-text)',
@@ -307,7 +307,7 @@ export const NarratorCard: React.FC<NarratorCardProps> = ({
                                             <span style={{
                                                 padding: '1px 6px',
                                                 borderRadius: '999px',
-                                                fontSize: '0.6875rem',
+                                                fontSize: 'var(--type-micro)',
                                                 fontWeight: 800,
                                                 background: isActive
                                                     ? 'var(--glass-subtle)'

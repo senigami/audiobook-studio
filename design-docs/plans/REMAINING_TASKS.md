@@ -122,9 +122,10 @@ Face (#115) is a fast-follow; the `JobHandlerRegistry` question moves with BE-6 
 ## Code still to write
 
 - **Milestone 3 simplification (005)**
-  - LF-6 `progress/service.py` `enrich()` extraction — deliberately deferred to a follow-up
-    session with closer supervision (dense, numbered historical bug fixes; mechanical cut-paste risk)
-  - Four-way input-class consolidation (redesign-scale, still open); U10 z-index
+  - Input-class consolidation: `.form-input` now has one definition and U10 z-index and LF-6
+    `enrich()` are done (#194). Left: folding `.input-group input` and `.project-library-form-input`
+    into `.form-input` changes how they look, so it needs an owner-approved visual change
+    (design-system.md §6, Text inputs)
   - LF-1, LF-2, LF-3 (`useStudioChapter.ts`, `EngineCard.tsx`, `PredictiveProgressBar.tsx`): the
     600-line norm is waived for the release; split when next touched (post-2.0)
 - **Milestone 3 backend namespace (006)**

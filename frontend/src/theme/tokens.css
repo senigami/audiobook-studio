@@ -45,10 +45,37 @@
   --rail-width: 190px;
   --rail-width-collapsed: 56px;
 
-  /* Z-index scale — see src/app/layout/layering.ts for the app-shell tiers
-     (header/rail-overlay/player-bar). --z-drawer sits between contextual
-     dropdowns/menus (~300) and modal/toast overlays (~1000-1200). */
-  --z-drawer: 400;
+  /* Z-index scale: the one source for stacking order (design-system.md §2.5).
+     Every z-index in CSS and inline styles reads one of these, apart from the
+     known exceptions listed in §2.5.
+     Lowest to highest. The local steps order siblings inside one component. */
+  --z-base: 0;
+  --z-raised: 1;
+  --z-raised-2: 2;
+  --z-raised-3: 3;
+  --z-sticky: 10;            /* sticky table heads, HUDs, drag overlays, focus lift */
+  --z-float-low: 15;         /* a layer just under in-pane floats */
+  --z-float: 20;             /* in-pane floating controls and menus */
+  --z-sheet: 25;             /* phone inspector sheet */
+  --z-sheet-above: 26;       /* phone mode switcher, over the sheet */
+  --z-popover-inline: 50;    /* a popover inside a toolbar */
+  --z-menu-scrim: 90;        /* click-away layer under an inline menu */
+  --z-menu-inline: 100;      /* inline menu over its scrim */
+  --z-dropdown: 300;         /* contextual dropdowns and menus */
+  --z-drawer-scrim: 399;     /* mobile nav backdrop, under the drawer */
+  --z-drawer: 400;           /* side drawers and sheets */
+  --z-overlay: 1000;         /* floating panels and the page-level modals */
+  --z-overlay-above: 1001;   /* popover panel over an overlay */
+  --z-player-bar: 1100;      /* bottom player bar; cover image viewer */
+  --z-rail-overlay: 1150;    /* hover-expanded nav rail */
+  --z-notice: 1500;          /* chapter editor queue notice */
+  --z-modal-below: 1900;     /* a voices modal that sits under the main modals */
+  --z-modal: 2000;           /* modal dialogs and the startup overlay */
+  --z-modal-2: 2001;         /* stacked over a modal */
+  --z-modal-3: 2002;         /* stacked over that */
+  --z-modal-raised: 2100;    /* modals opened from a modal */
+  --z-toast: 9999;           /* toasts */
+  --z-menu: 99999;           /* action menus, always on top */
 
   /* Unified Design Tokens */
   --radius-button: 8px;    /* was 10px */

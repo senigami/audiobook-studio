@@ -195,7 +195,7 @@
   color: transparent;
   cursor: col-resize;
   touch-action: none;
-  z-index: 2;
+  z-index: var(--z-raised-2);
 }
 
 .nav-rail__resize-handle::after {
@@ -306,6 +306,7 @@
 
 .nav-rail__overlay {
   position: absolute;
+  z-index: var(--z-rail-overlay);
   inset: 0 auto 0 0;
   width: var(--nav-rail-expanded-width, var(--rail-width));
   background: var(--surface);
@@ -341,7 +342,7 @@
 .mobile-nav-drawer {
   position: fixed;
   inset: var(--header-height, 56px) auto 0 0;
-  z-index: var(--z-drawer, 400);
+  z-index: var(--z-drawer);
   display: flex;
   flex-direction: column;
   width: min(20rem, 86vw);

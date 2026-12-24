@@ -106,7 +106,7 @@ export const Drawer: React.FC<DrawerProps> = ({ isOpen, onClose, title, children
                             inset: 0,
                             background: 'var(--overlay-backdrop)',
                             backdropFilter: 'blur(4px)',
-                            zIndex: 2000
+                            zIndex: 'var(--z-modal)'
                         }}
                     />
                     <motion.div
@@ -128,7 +128,7 @@ export const Drawer: React.FC<DrawerProps> = ({ isOpen, onClose, title, children
                             maxWidth: isResizeDisabled ? '100%' : '95vw',
                             background: 'var(--surface)',
                             boxShadow: 'var(--shadow-lg)',
-                            zIndex: 2001,
+                            zIndex: 'var(--z-modal-2)',
                             display: 'flex',
                             flexDirection: 'column',
                             borderLeft: '1px solid var(--border)',
@@ -157,7 +157,7 @@ export const Drawer: React.FC<DrawerProps> = ({ isOpen, onClose, title, children
                                 bottom: 0,
                                 width: '12px',
                                 cursor: 'ew-resize',
-                                zIndex: 2002,
+                                zIndex: 'var(--z-modal-3)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center'
@@ -299,13 +299,13 @@ export const SpeedPopover: React.FC<SpeedPopoverProps> = ({ value, onChange, tri
                     boxShadow: 'var(--shadow-xl)',
                     border: '1px solid var(--border)',
                     padding: '1.25rem',
-                    zIndex: 99999,
+                    zIndex: 'var(--z-menu)',
                     backdropFilter: 'var(--blur-glass-strong)',
                 }}
             >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Speed Adjustment</span>
+                        <span style={{ fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Speed Adjustment</span>
                         <span style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--action-primary)', fontFamily: 'monospace' }}>{value.toFixed(2)}x</span>
                     </div>
 

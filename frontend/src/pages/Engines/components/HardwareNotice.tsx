@@ -78,7 +78,7 @@ export const HardwareNotice: React.FC = () => {
         {c.glyph}
       </span>
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontWeight: 600, fontSize: '0.9375rem', color: 'var(--text-primary)' }}>{c.title}</div>
+        <div style={{ fontWeight: 600, fontSize: 'var(--type-body)', color: 'var(--text-primary)' }}>{c.title}</div>
         <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>{c.body}</div>
       </div>
     </div>

@@ -203,7 +203,7 @@ export const ChapterScriptToolbar: React.FC<{
                     borderRadius: '999px',
                     background: status.isQueued ? 'var(--action-primary)' : 'var(--accent-tint)',
                     color: status.isQueued ? 'white' : 'var(--action-primary)',
-                    fontSize: '0.75rem',
+                    fontSize: 'var(--type-caption)',
                     fontWeight: 700,
                     textTransform: 'uppercase',
                     letterSpacing: '0.04em',

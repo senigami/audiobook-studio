@@ -79,7 +79,7 @@ export function ChapterImportBar({
           <span
             style={{
               marginLeft: 'auto',
-              fontSize: '0.6875rem',
+              fontSize: 'var(--type-micro)',
               fontWeight: 700,
               textTransform: 'uppercase',
               letterSpacing: '0.05em',

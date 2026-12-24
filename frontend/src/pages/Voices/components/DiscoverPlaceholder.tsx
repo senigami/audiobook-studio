@@ -33,7 +33,7 @@ export const DiscoverPlaceholder: React.FC = () => (
             <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>Community Voices</h3>
             <span
                 style={{
-                    fontSize: '0.6875rem',
+                    fontSize: 'var(--type-micro)',
                     fontWeight: 700,
                     padding: '2px 8px',
                     borderRadius: 'var(--radius-round)',
@@ -49,12 +49,12 @@ export const DiscoverPlaceholder: React.FC = () => (
             </span>
         </div>
 
-        <p style={{ color: 'var(--text-secondary)', margin: 0, maxWidth: '420px', fontSize: '0.875rem', lineHeight: 1.6 }}>
+        <p style={{ color: 'var(--text-secondary)', margin: 0, maxWidth: '420px', fontSize: 'var(--type-callout)', lineHeight: 1.6 }}>
             Community voices from Hugging Face — planned.
             Until then, use <strong>Import plugin (.zip)</strong> to bring in voice bundles.
         </p>
 
-        <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '0.75rem' }}>
+        <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: 'var(--type-caption)' }}>
             No network calls are made from this tab.
         </p>
     </div>

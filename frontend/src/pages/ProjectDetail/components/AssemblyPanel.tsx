@@ -62,10 +62,10 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead>
               <tr style={{ background: 'var(--surface-light)', borderBottom: '1px solid var(--border)' }}>
-                <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Assembly</th>
-                <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Created</th>
-                <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Stats</th>
-                <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', textAlign: 'right' }}>Actions</th>
+                <th style={{ padding: '1rem', fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Assembly</th>
+                <th style={{ padding: '1rem', fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Created</th>
+                <th style={{ padding: '1rem', fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Stats</th>
+                <th style={{ padding: '1rem', fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -101,13 +101,13 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
                                 onSave={(val) => handleUpdateDescription(a.filename, val)}
                                 placeholder="Add description..."
                                 style={{
-                                    fontSize: '0.75rem',
+                                    fontSize: 'var(--type-caption)',
                                     color: a.description ? 'var(--text-primary)' : 'var(--text-muted)',
                                     marginTop: '2px',
                                     minHeight: '1.1rem'
                                 }}
                             />
-                            <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '1px' }}>
+                            <span style={{ fontSize: 'var(--type-micro)', color: 'var(--text-muted)', fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '1px' }}>
                                 {a.filename}
                             </span>
                         </div>
@@ -119,7 +119,7 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
                   <td style={{ padding: '1rem', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                         {a.duration_seconds && <span>{formatLength(a.duration_seconds)}</span>}
-                        {a.size_bytes && <span style={{ fontSize: '0.75rem', opacity: 0.8 }}>{formatFileSize(a.size_bytes)}</span>}
+                        {a.size_bytes && <span style={{ fontSize: 'var(--type-caption)', opacity: 0.8 }}>{formatFileSize(a.size_bytes)}</span>}
                     </div>
                   </td>
                   <td style={{ padding: '1rem', textAlign: 'right' }}>

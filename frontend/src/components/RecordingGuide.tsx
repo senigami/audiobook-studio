@@ -130,12 +130,12 @@ export const RecordingGuide: React.FC = () => {
                                     {expandedCategory === cat.name ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
                                         <span style={{ fontSize: '0.85rem' }}>{cat.name}</span>
-                                        <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', fontWeight: 400 }}>{cat.prompts.length} scripts</span>
+                                        <span style={{ fontSize: 'var(--type-micro)', color: 'var(--text-muted)', fontWeight: 400 }}>{cat.prompts.length} scripts</span>
                                     </div>
                                 </div>
                                 {cat.prompts.some(p => p.isRecommended) && (
                                     <span style={{ 
-                                        fontSize: '0.6875rem', 
+                                        fontSize: 'var(--type-micro)', 
                                         padding: '2px 6px', 
                                         background: 'var(--accent-glow)', 
                                         color: 'var(--action-primary)',
@@ -182,7 +182,7 @@ export const RecordingGuide: React.FC = () => {
                         </div>
                     ))}
                 </div>
-                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '8px' }}>
+                <p style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)', marginTop: '8px' }}>
                     Use 3–5 different prompts to capture range and avoid repetition.
                 </p>
             </div>

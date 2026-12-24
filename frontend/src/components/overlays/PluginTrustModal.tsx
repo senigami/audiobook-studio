@@ -52,7 +52,7 @@ export const PluginTrustModal: React.FC<PluginTrustModalProps> = ({
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 2000,
+            zIndex: 'var(--z-modal)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -176,17 +176,17 @@ export const PluginTrustModal: React.FC<PluginTrustModalProps> = ({
               }}
             >
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Engine</span>
+                <span style={{ fontSize: 'var(--type-caption)', fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Engine</span>
                 <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)' }}>{preview.display_name}</span>
               </div>
               {preview.source_url && (
                 <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline' }} data-testid="plugin-trust-repo">
-                  <span style={{ fontSize: '0.75rem', fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Source</span>
+                  <span style={{ fontSize: 'var(--type-caption)', fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Source</span>
                   <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: '0.82rem', color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{preview.source_url}</span>
                 </div>
               )}
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>ID</span>
+                <span style={{ fontSize: 'var(--type-caption)', fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>ID</span>
                 <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{preview.engine_id}</span>
                 {preview.version && (
                   <>
@@ -199,7 +199,7 @@ export const PluginTrustModal: React.FC<PluginTrustModalProps> = ({
 
             {/* Dependency list */}
             <div>
-              <div style={{ fontSize: '0.75rem', fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.5rem' }}>
+              <div style={{ fontSize: 'var(--type-caption)', fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.5rem' }}>
                 Dependencies ({preview.requirements.length})
               </div>
               {preview.requirements.length === 0 ? (
@@ -236,7 +236,7 @@ export const PluginTrustModal: React.FC<PluginTrustModalProps> = ({
                           <span
                             title="Remote code source (git+/URL)"
                             style={{
-                              fontSize: '0.6875rem',
+                              fontSize: 'var(--type-micro)',
                               fontWeight: 900,
                               background: 'var(--warning-tint-border)',
                               color: 'var(--warning)',

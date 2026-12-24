@@ -123,7 +123,7 @@
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
-  z-index: 300;
+  z-index: var(--z-dropdown);
   display: flex;
   flex-direction: column;
   width: 300px;
@@ -258,7 +258,7 @@
   position: absolute;
   top: calc(100% + 4px);
   left: 36px;
-  z-index: 300;
+  z-index: var(--z-dropdown);
   outline: none;
 }
 
@@ -572,7 +572,7 @@
   display: block;
   margin-bottom: 0.2rem;
   color: var(--text-muted);
-  font-size: 0.6875rem;
+  font-size: var(--type-micro);
   font-weight: 800;
   text-transform: uppercase;
 }
@@ -707,7 +707,7 @@
 }
 
 .chapter-text-panel__analysis-label-text {
-  font-size: 0.6875rem;
+  font-size: var(--type-micro);
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -843,7 +843,7 @@
 
 .studio-analysis-strip__detail-meta {
   color: var(--error);
-  font-size: 0.6875rem;
+  font-size: var(--type-micro);
   font-weight: 600;
 }
 
@@ -879,7 +879,7 @@
 .resync-modal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 2000;
+  z-index: var(--z-modal);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1325,7 +1325,7 @@
   position: absolute;
   top: var(--space-1);
   right: var(--space-1);
-  z-index: 2;
+  z-index: var(--z-raised-2);
   transition: opacity 0.15s ease;
 }
 
