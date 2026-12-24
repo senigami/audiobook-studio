@@ -10,29 +10,28 @@
  * chips, play/pause, default-star) so the two layouts can never drift apart
  * on default-star/tag-chip behavior.
  *
- * This is a single-select list of variants, not a set of tab panels — it is
- * modeled as `role="listbox"` + `role="option"` (matching the existing
- * listbox/option/roving-tabindex convention in
- * `ChapterWorkspaceHeader.tsx`'s chapter-switcher dropdown) rather than
- * `role="tablist"`/`"tab"`. The earlier tab modeling fabricated
- * `aria-controls="variant-switcher-panel-*"` pointing at an element that
- * never existed (no matching `VariantEditor` panel had that id/role) — a
- * real bug, not just a lint nit. The sr-only aria-live announcement below
- * already tells screen-reader users which variant is now shown, so no
- * `aria-owns`/panel id was reintroduced to replace it.
+ * This is a single-select list of variants. Each row is a plain container
+ * holding sibling buttons: play/pause, a select button (the name and
+ * engine line, with `aria-current` on the selected one), the tag chips'
+ * own "+N" overflow button when there are more than two, and the
+ * default-star. No interactive element nests another (#578): the earlier
+ * `role="listbox"` + `role="option"` model put the play and star buttons
+ * inside the option, which axe reports as `nested-interactive`. The sr-only
+ * aria-live announcement below tells screen-reader users which variant is
+ * now shown, so no `aria-controls`/panel id is needed.
  *
- * Keyboard handling (ArrowLeft/ArrowRight + Home/End in strip mode,
- * ArrowUp/ArrowDown + `aria-orientation="vertical"` in rail mode, automatic
- * activation, sr-only aria-live announcement) is unchanged from the
- * original tab-pattern version — only the roles/ids changed, not the nav
- * model. Roving tabindex now also governs the row's nested play/default-star
- * controls (`tabIndex={isActive ? 0 : -1}` on all three), so an inactive
- * row contributes zero Tab stops — previously its play button and
- * default-star were always focusable regardless of row state, producing
- * 2+ Tab stops per row including inactive ones and defeating the roving
- * pattern entirely. Arrow to a row to activate it (and its controls);
- * Tab from there reaches that row's play button, then its default-star,
- * then exits the widget.
+ * Keyboard: ArrowLeft/ArrowRight + Home/End in strip mode, ArrowUp/ArrowDown
+ * + Home/End in rail mode, automatic activation, moving focus to the new
+ * row's select button. Roving tabindex governs all three buttons in a row
+ * (`tabIndex={isActive ? 0 : -1}`), so an inactive row contributes zero Tab
+ * stops. Tab into the widget reaches the active row's play button, then its
+ * select button, then its default-star (DOM order matches visual order),
+ * then exits (a row's "+N" tag-chip button, when shown, stays a Tab stop in
+ * every row, as before). The keyboard focus ring is drawn around the whole
+ * row (`theme/base.css`), where it was when the row itself took focus.
+ * Clicking anywhere on a row that is not its play or star button still
+ * selects it and moves focus to its select button (the row itself used to
+ * take focus), so arrow keys work straight after a click.
  *
  * The default-star (INV-DEFAULT-1/INV-DEFAULT-2) is deliberately NOT the
  * same visual treatment as selection state, and NOT the same color/label as
@@ -81,7 +80,7 @@ interface VariantSwitcherItemProps {
     onActivate: () => void;
     onSetDefault: () => void;
     onTogglePlay: (e: React.MouseEvent) => void;
-    registerRef: (el: HTMLDivElement | null) => void;
+    registerRef: (el: HTMLButtonElement | null) => void;
 }
 
 const VariantSwitcherItem: React.FC<VariantSwitcherItemProps> = ({
@@ -101,30 +100,17 @@ const VariantSwitcherItem: React.FC<VariantSwitcherItemProps> = ({
     const pills = tagsPillsFor(profile);
 
     return (
-        // role="option" on a div rather than <button>, so the default-star's
-        // real <button> below is never a nested-button (invalid HTML).
+        // A plain row container: its play, select and default-star buttons
+        // are siblings, never nested (#578). A click on the row's own padding
+        // still selects it; each button stops propagation so it never
+        // double-fires.
         <div
-            ref={registerRef}
-            role="option"
-            id={`variant-switcher-option-${profile.name}`}
-            aria-selected={isActive}
-            tabIndex={isActive ? 0 : -1}
             className={
                 'variant-switcher__item' +
                 (orientation === 'vertical' ? ' variant-switcher__item--rail' : ' variant-switcher__item--strip') +
                 (isActive ? ' variant-switcher__item--active' : '')
             }
             onClick={onActivate}
-            onKeyDown={(e) => {
-                // `role="option"` lives on a div here (not a native <button>) so
-                // the default-star's real <button> below is never a
-                // nested-button — restore native button Enter/Space activation
-                // semantics.
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onActivate();
-                }
-            }}
             style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -144,56 +130,87 @@ const VariantSwitcherItem: React.FC<VariantSwitcherItemProps> = ({
                     : undefined,
             }}
         >
-            <span
+            <button
+                type="button"
                 className="variant-switcher__play"
-                role="button"
-                // Roving-tabindex extends to this row's nested controls: only
-                // the active row's play button is a Tab stop (an inactive
-                // row contributes zero Tab stops, not 2+ — see file header).
+                // Roving tabindex: only the active row's buttons are Tab stops.
                 tabIndex={isActive ? 0 : -1}
                 aria-label={isPlaying ? `Pause ${label} preview` : `Play ${label} preview`}
                 onClick={onTogglePlay}
-                onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        onTogglePlay(e as unknown as React.MouseEvent);
-                    }
-                }}
                 style={{
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    // WCAG 2.5.5 touch-target minimum (was 24px — matches the
+                    // WCAG 2.5.5 touch-target minimum (was 24px, matches the
                     // catalog-card play-overlay fix's 44px floor).
                     width: 44,
                     height: 44,
                     flexShrink: 0,
+                    margin: 0,
+                    padding: 0,
+                    border: 'none',
+                    background: 'none',
                     borderRadius: 'var(--radius-round)',
                     color: 'var(--text-muted)',
                     cursor: 'pointer',
                 }}
             >
                 {isPlaying ? <Pause size={14} /> : <Play size={14} />}
-            </span>
+            </button>
 
             <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 }}>
-                <span className="variant-switcher__name" style={{ fontSize: 'var(--type-body)', fontWeight: 600 }}>
-                    {label}
-                </span>
-                <span
-                    className="variant-switcher__engine-speed"
-                    style={{ fontSize: 'var(--type-micro)', color: 'var(--text-muted)' }}
+                <button
+                    type="button"
+                    ref={registerRef}
+                    className="variant-switcher__select"
+                    tabIndex={isActive ? 0 : -1}
+                    aria-current={isActive ? 'true' : undefined}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onActivate();
+                    }}
+                    style={{
+                        // Reset the global button look so the name and engine
+                        // lines render exactly as the plain spans they were.
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'stretch',
+                        justifyContent: 'flex-start',
+                        gap: 2,
+                        minWidth: 0,
+                        margin: 0,
+                        padding: 0,
+                        border: 'none',
+                        borderRadius: 0,
+                        background: 'none',
+                        color: 'inherit',
+                        font: 'inherit',
+                        letterSpacing: 'inherit',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                    }}
                 >
-                    {engineSpeed}
-                </span>
+                    <span className="variant-switcher__name" style={{ fontSize: 'var(--type-body)', fontWeight: 600 }}>
+                        {label}
+                    </span>
+                    {/* Whitespace between flex items is not rendered; it only
+                        keeps the accessible name "Calm xtts · 1.0x", not "Calmxtts". */}
+                    {' '}
+                    <span
+                        className="variant-switcher__engine-speed"
+                        style={{ fontSize: 'var(--type-micro)', color: 'var(--text-muted)' }}
+                    >
+                        {engineSpeed}
+                    </span>
+                </button>
+                {/* The tag chips sit outside the select button: their "+N"
+                    overflow control is itself a button. */}
                 {pills.length > 0 && <VoicePillRow pills={pills} max={2} />}
             </span>
 
             <button
                 type="button"
-                // Roving-tabindex extends to this row's nested controls: only
-                // the active row's default-star is a Tab stop (see file header).
+                // Roving tabindex: only the active row's buttons are Tab stops.
                 tabIndex={isActive ? 0 : -1}
                 aria-pressed={isDefault}
                 aria-label={`Default variant for ${voiceName}`}
@@ -206,7 +223,7 @@ const VariantSwitcherItem: React.FC<VariantSwitcherItemProps> = ({
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    // WCAG 2.5.5 touch-target minimum (was 24px — matches the
+                    // WCAG 2.5.5 touch-target minimum (was 24px, matches the
                     // catalog-card play-overlay fix's 44px floor).
                     width: 44,
                     height: 44,
@@ -239,7 +256,7 @@ export const VariantSwitcher: React.FC<VariantSwitcherProps> = ({
     const orientation: 'horizontal' | 'vertical' = isStrip ? 'horizontal' : 'vertical';
 
     const [announcement, setAnnouncement] = useState('');
-    const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
+    const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
     const playerBus = usePlayerBus();
 
     const activeIndex = useMemo(
@@ -311,9 +328,8 @@ export const VariantSwitcher: React.FC<VariantSwitcherProps> = ({
             data-testid={isStrip ? 'variant-switcher-strip' : 'variant-switcher-rail'}
         >
             <div
-                role="listbox"
+                role="group"
                 aria-label={`${voiceName} variants`}
-                aria-orientation={orientation}
                 className="variant-switcher__list"
                 onKeyDown={handleKeyDown}
                 style={{
@@ -338,7 +354,9 @@ export const VariantSwitcher: React.FC<VariantSwitcherProps> = ({
                             isPlaying={isPlaying}
                             orientation={orientation}
                             voiceName={voiceName}
-                            onActivate={() => activate(profile.name, false)}
+                            // Focus follows the click (the row used to take focus
+                            // itself), so arrow keys work straight after it.
+                            onActivate={() => activate(profile.name, true)}
                             onSetDefault={() => onSetDefault(profile.name)}
                             onTogglePlay={handleTogglePlay(profile)}
                             registerRef={el => { itemRefs.current[profile.name] = el; }}
@@ -348,9 +366,9 @@ export const VariantSwitcher: React.FC<VariantSwitcherProps> = ({
             </div>
 
             {/* sr-only announcement on selection change, mirroring VoiceDetailTabs'
-                convention rather than moving focus off the listbox. This is also
+                convention. This is also
                 the accessible association between the selection and the panel
-                rendered below — no aria-controls/aria-owns needed. */}
+                rendered below, so no aria-controls/aria-owns is needed. */}
             <div className="sr-only" role="status" aria-live="polite">
                 {announcement}
             </div>

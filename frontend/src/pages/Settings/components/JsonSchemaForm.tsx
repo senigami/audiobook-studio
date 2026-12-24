@@ -113,6 +113,8 @@ export const JsonSchemaForm: React.FC<{
                         <div key={subKey} style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                             <ToggleButton
+                              id={`setting-${key}-${subKey}`}
+                              ariaLabel={subProp.title || subKey}
                               enabled={!!subValue}
                               busy={false}
                               disabled={false}

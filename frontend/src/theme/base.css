@@ -165,6 +165,24 @@ a:focus-visible,
   box-shadow: 0 0 0 5px rgba(0,0,0,.5);
 }
 
+/* Variant switcher (#578): the row's select button is the focus target, but
+   the ring is drawn around the whole row, where it was when the row itself
+   took focus. */
+.variant-switcher__item .variant-switcher__select:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.variant-switcher__item:has(.variant-switcher__select:focus-visible) {
+  outline: 3px solid var(--action-primary);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(255,255,255,.55);
+}
+
+[data-theme="dark"] .variant-switcher__item:has(.variant-switcher__select:focus-visible) {
+  box-shadow: 0 0 0 5px rgba(0,0,0,.5);
+}
+
 .divider {
   height: 1px;
   background: var(--border);

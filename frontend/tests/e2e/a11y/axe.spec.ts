@@ -273,9 +273,6 @@ const SCAN_TARGETS: ScanTarget[] = [
       await page.getByTestId('voices-blocked-banner').waitFor({ state: 'visible', timeout: 15000 });
       await expect(page.getByRole('heading', { name: 'Aria', level: 2 })).toBeVisible();
     },
-    // The variant switcher's options hold buttons (nested-interactive). It predates
-    // the M4 page and was never scanned; filed as its own issue.
-    exclude: ['.variant-switcher'],
   },
   {
     name: 'settings: General pane',

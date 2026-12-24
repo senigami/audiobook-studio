@@ -158,11 +158,8 @@ describe('JsonSchemaForm', () => {
         />,
       );
 
-      // Click the "Normalize Quotes" toggle (first ToggleButton rendered) — it's
-      // an ARIA switch (role="switch"), not a plain button, now that it renders
-      // as a track/knob control instead of an "ON"/"OFF" pill.
-      const toggleSwitches = screen.getAllByRole('switch');
-      fireEvent.click(toggleSwitches[0]);
+      // Each sub-toggle is an ARIA switch named by its field title (#321).
+      fireEvent.click(screen.getByRole('switch', { name: 'Normalize Quotes' }));
 
       // The Save Settings button should now appear (values changed)
       const saveBtn = await screen.findByRole('button', { name: /save settings/i });
@@ -173,6 +170,20 @@ describe('JsonSchemaForm', () => {
           sanitize_overrides: expect.objectContaining({ quotes: false }),
         }),
       );
+    });
+
+    it('names every sub-toggle after its field title (#321)', () => {
+      render(
+        <JsonSchemaForm
+          schema={sanitizeSchema}
+          values={{ sanitize_overrides: { quotes: true, dashes: false } }}
+          onSave={vi.fn()}
+          busy={false}
+          engineVerified={true}
+        />,
+      );
+      expect(screen.getByRole('switch', { name: 'Normalize Quotes' })).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByRole('switch', { name: 'Normalize Dashes & Ellipses' })).toHaveAttribute('aria-checked', 'false');
     });
   });
 });

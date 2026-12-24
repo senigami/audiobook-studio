@@ -80,6 +80,15 @@ describe('ProjectLibrary empty-state branch (Q12)', () => {
   })
 })
 
+describe('empty library page heading (#321)', () => {
+  it('has one level-1 heading even with no books', () => {
+    mockHook.mockReturnValue(baseHookReturn({ projects: [] }))
+    wrap(<ProjectLibrary />)
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toBeInTheDocument()
+  })
+})
+
 describe('empty library entry motion (U14)', () => {
   it('the empty page root has no entry animation of its own; the shared route transition is the only one', () => {
     mockHook.mockReturnValue(baseHookReturn({ projects: [] }))

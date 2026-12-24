@@ -62,6 +62,7 @@ export function ReaderPage() {
 
   return (
     <section className="reader-page" aria-label="Reader" style={{ height: '100%', minHeight: '60vh' }}>
+      <h1 className="sr-only">Reader</h1>
       <button
         type="button"
         className="btn-ghost reader-page__back"

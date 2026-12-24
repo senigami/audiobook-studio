@@ -19,12 +19,12 @@
  * `VariantSwitcher` (below) is also new in task 008.
  *
  * `VariantSwitcher`'s internals were later re-modeled (design-critique
- * follow-up, 2026-07-15) from a fabricated tablist/tab pattern to a real
- * listbox/option pattern, fixing broken ARIA — its external prop contract
- * used here (`profiles`/`selectedVariantName`/`onSelect`/`onSetDefault`/
- * `voiceName`) is unchanged, so this file needed no changes beyond this
- * comment (the earlier INV-SWITCHER-UNCHANGED invariant referenced here is
- * superseded — see `VariantSwitcher.tsx`'s file header).
+ * follow-up, 2026-07-15, then #578) and are now rows of sibling buttons
+ * with no nested controls. Its external prop contract used here
+ * (`profiles`/`selectedVariantName`/`onSelect`/`onSetDefault`/`voiceName`)
+ * is unchanged, so this file needed no changes beyond this comment (the
+ * earlier INV-SWITCHER-UNCHANGED invariant referenced here is superseded;
+ * see `VariantSwitcher.tsx`'s file header).
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { SpeakerProfile, TtsEngine, VoiceAttributes } from '@/types';

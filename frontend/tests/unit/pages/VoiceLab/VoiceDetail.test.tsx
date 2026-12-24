@@ -142,12 +142,12 @@ describe('VoiceDetail', () => {
         const user = userEvent.setup();
         render(<VoiceDetail {...props({ voice: { id: VOICE_ID, name: 'Aria Nova', profiles: [variantA, variantB], canSpeak: true } })} />);
 
-        await waitFor(() => expect(screen.getByRole('option', { name: /Default/ })).toHaveAttribute('aria-selected', 'true'));
+        await waitFor(() => expect(screen.getByRole('button', { name: /^Default(?! variant for)/ })).toHaveAttribute('aria-current', 'true'));
 
-        await user.click(screen.getByRole('option', { name: /Angry/ }));
+        await user.click(screen.getByRole('button', { name: /^Angry/ }));
         await user.click(await screen.findByTitle('More actions'));
         await user.click(screen.getByRole('button', { name: /^Script$/i }));
-        expect(screen.getByRole('option', { name: /Angry/ })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.getByRole('button', { name: /^Angry/ })).toHaveAttribute('aria-current', 'true');
     });
 
     it('Add variant in the variant editor calls the page\'s add-variant handler', async () => {
