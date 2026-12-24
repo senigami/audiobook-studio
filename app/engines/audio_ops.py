@@ -110,40 +110,134 @@ def stitch_segments(
     on_output: Callable[[str], None],
     cancel_check: Callable[[], bool],
 ) -> int:
-    """Concatenates multiple segments into one final file."""
+    """Concatenates multiple segments into one final file.
+
+    Segments that already share one format are stream-copied (``-c copy``).
+    A chapter whose segments differ (a Mixed chapter: XTTS writes 24000 Hz,
+    ElevenLabs 22050 Hz) has each odd segment resampled to one target first:
+    the concat demuxer stamps every packet with the first file's rate, so
+    copying, or even re-encoding the concat output, plays the others at the
+    wrong speed.
+    """
+    import tempfile  # noqa: PLC0415
+
     from app.engines.audiobook_utils import _create_temp_manifest
 
     if not segment_wavs:
         on_output("No segments to stitch.\n")
         return 1
 
-    conform_silent_segments(segment_wavs)
+    formats = {path: _segment_format(path) for path in segment_wavs}
+    target = conform_silent_segments(segment_wavs, formats)
+    if target is not None and target[1] == 0 and any(fmt not in (None, target) for fmt in formats.values()):
+        # Unknown width (no readable header) and something to resample: settle on 16-bit for every file.
+        target = (target[0], 2, target[2])
+    stitch_paths = list(segment_wavs)
 
-    list_file = _create_temp_manifest(f"{output_path.stem}_", ".list.txt")
+    with tempfile.TemporaryDirectory(prefix=f"{output_path.stem}_conform_", ignore_cleanup_errors=True) as conform_dir:
+        if target is not None:
+            for index, path in enumerate(segment_wavs):
+                fmt = formats[path]
+                if fmt is None or fmt == target:
+                    continue  # unprobeable files go to the concat as before
+                if cancel_check():
+                    return 1
+                conformed = Path(conform_dir) / f"{index:05d}.wav"
+                rc = _conform_segment(path, conformed, target, on_output, cancel_check)
+                if rc != 0:
+                    return rc
+                stitch_paths[index] = conformed
+
+        list_file = _create_temp_manifest(f"{output_path.stem}_", ".list.txt")
+        try:
+            with open(list_file, "w") as lf:
+                for sw in stitch_paths:
+                    lf.write(_ffmpeg_concat_entry(sw))
+
+            # Every entry now shares one format, so the concat copies streams.
+            cmd = [
+                "ffmpeg",
+                "-y",
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                str(list_file),
+                "-c",
+                "copy",
+                str(output_path),
+            ]
+            from .proc_utils import run_cmd_stream
+            return run_cmd_stream(cmd, on_output, cancel_check)
+        finally:
+            if list_file.exists():
+                list_file.unlink()
+
+
+_PCM_CODEC_BY_WIDTH = {1: "pcm_u8", 2: "pcm_s16le", 3: "pcm_s24le", 4: "pcm_s32le"}
+
+
+def _segment_format(path: Path) -> tuple[int, int, int] | None:
+    """Channels, sample width (bytes) and rate of a segment; None when unknown.
+
+    Reads the WAV header. A file the ``wave`` module cannot read (float PCM,
+    an extensible header) falls back to ffprobe's rate and channels with width
+    0 (unknown), so it is resampled whenever the chapter needs resampling.
+    """
+    fmt = _wav_format(path)
+    if fmt is not None:
+        return fmt[0], fmt[1], fmt[2]
     try:
-        with open(list_file, "w") as lf:
-            for sw in segment_wavs:
-                lf.write(_ffmpeg_concat_entry(sw))
+        rate, channels = probe_audio_stream_info(path)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    return (channels, 0, rate) if rate > 0 else None
 
-        # Simple concat for segments (they should all be same sample rate/channels from the synthesis engine)
-        cmd = [
-            "ffmpeg",
-            "-y",
-            "-f",
-            "concat",
-            "-safe",
-            "0",
-            "-i",
-            str(list_file),
-            "-c",
-            "copy",
-            str(output_path),
-        ]
-        from .proc_utils import run_cmd_stream
-        return run_cmd_stream(cmd, on_output, cancel_check)
-    finally:
-        if list_file.exists():
-            list_file.unlink()
+
+def _stitch_target(formats: list[tuple[int, int, int]]) -> tuple[int, int, int] | None:
+    """The one format a chapter stitches at: channels, sample width, rate.
+
+    Rate: the most common one (ties go to the higher rate). Channels: the shared
+    count, else the most (so mono only when every segment is mono). Width: the
+    shared width, 0 when no width is known, else 16-bit.
+    """
+    rates = [rate for _, _, rate in formats if rate > 0]
+    if not rates:
+        return None
+    rate = max(set(rates), key=lambda r: (rates.count(r), r))
+    channels_seen = {channels for channels, _, _ in formats if channels > 0}
+    channels = max(channels_seen) if channels_seen else 1
+    widths = {width for _, width, _ in formats}
+    width = widths.pop() if len(widths) == 1 else 2
+    return channels, width, rate
+
+
+def _conform_segment(
+    src: Path,
+    dst: Path,
+    target: tuple[int, int, int],
+    on_output: Callable[[str], None],
+    cancel_check: Callable[[], bool],
+) -> int:
+    """Resample one segment to the stitch target into ``dst`` (the source is never touched)."""
+    from .proc_utils import run_cmd_stream  # noqa: PLC0415
+
+    channels, width, rate = target
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-i",
+        str(src),
+        "-ar",
+        str(rate),
+        "-ac",
+        str(channels),
+        "-c:a",
+        _PCM_CODEC_BY_WIDTH.get(width, "pcm_s16le"),
+        str(dst),
+    ]
+    return run_cmd_stream(cmd, on_output, cancel_check)
 
 
 # A silent pause is never longer than this; longer all-zero files are left alone.
@@ -192,27 +286,40 @@ def _is_silent_pause(path: Path, fmt: tuple[int, int, int, int]) -> bool:
     return bool(data) and data.count(zero) == len(data)
 
 
-def conform_silent_segments(segment_wavs: list[Path]) -> None:
-    """Rewrite silent pauses to the format of the first spoken segment.
+def conform_silent_segments(
+    segment_wavs: list[Path],
+    formats: dict[Path, tuple[int, int, int] | None] | None = None,
+) -> tuple[int, int, int] | None:
+    """Rewrite silent pauses to the chapter's stitch format; return that format.
 
-    The stitch copies streams (``-c copy``) and the output takes the first
-    file's format, so a silent pause written before any engine output existed
-    (a parallel render, a chapter that opens with "…", an engine that is not
-    24 kHz mono) would otherwise shorten the pause or, when it comes first,
-    play every following line at the wrong speed. Spoken segments are never
-    touched; a silence keeps its duration.
+    The format (channels, sample width, rate) comes from the spoken segments
+    (``_stitch_target``: the most common rate, ties to the higher). A silent
+    pause written before any engine output existed (a parallel render, a
+    chapter that opens with "…", an engine that is not 24 kHz mono) is
+    rewritten to it, keeping its duration, so it never decides the chapter's
+    rate or plays at the wrong speed. Spoken segments are never touched here.
+    ``formats`` (from ``_segment_format``) is read and updated for each
+    rewritten pause. Returns None when no spoken segment's rate is known.
     """
-    formats = [(path, _wav_format(path)) for path in segment_wavs]
-    silent = {path for path, fmt in formats if fmt is not None and _is_silent_pause(path, fmt)}
-    reference = next((fmt for path, fmt in formats if fmt is not None and path not in silent), None)
-    if reference is None:
-        return
-    ref_channels, ref_width, ref_rate, _ = reference
-    for path, fmt in formats:
-        if path not in silent or fmt is None or fmt[:3] == (ref_channels, ref_width, ref_rate):
+    if formats is None:
+        formats = {path: _segment_format(path) for path in segment_wavs}
+    headers = [(path, _wav_format(path)) for path in segment_wavs]
+    silent = {path for path, fmt in headers if fmt is not None and _is_silent_pause(path, fmt)}
+    spoken = [formats[path] for path in segment_wavs if path not in silent and formats[path]]
+    target = _stitch_target(spoken)
+    if target is None:
+        return None
+    if silent and target[1] == 0:
+        target = (target[0], 2, target[2])  # silence needs a real width
+    ref_channels, ref_width, ref_rate = target
+    for path, fmt in headers:
+        if path not in silent or fmt is None:
             continue
-        duration_ms = int(round(fmt[3] * 1000 / fmt[2]))
-        write_zero_wav(path, channels=ref_channels, sample_width=ref_width, rate=ref_rate, duration_ms=duration_ms)
+        if fmt[:3] != (ref_channels, ref_width, ref_rate):
+            duration_ms = int(round(fmt[3] * 1000 / fmt[2]))
+            write_zero_wav(path, channels=ref_channels, sample_width=ref_width, rate=ref_rate, duration_ms=duration_ms)
+        formats[path] = target
+    return target
 
 
 def _ffmpeg_concat_entry(path: Path) -> str:

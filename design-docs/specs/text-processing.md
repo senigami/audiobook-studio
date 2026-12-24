@@ -1,6 +1,6 @@
 # SP6 — Text Processing Spec
 
-**spec_version:** 1.4.0  
+**spec_version:** 1.5.0  
 **status:** active  
 **owner:** Studio 2.0
 
@@ -10,6 +10,7 @@
 
 | Version | Date       | Author      | Notes                         |
 |---------|------------|-------------|-------------------------------|
+| 1.5.0   | 2026-12-24 | Studio team | Chapter stitch keeps every segment at its own speed when a chapter mixes sample rates (#607). `audio_ops.stitch_segments` reads each segment's channels, sample width and rate (WAV header; ffprobe for a header `wave` cannot read). One shared format: the concat stream-copies as before (`-c copy`, same command). Otherwise the chapter stitches at one target (the most common rate among spoken segments, ties to the higher; the shared channel count, else mono only when every segment is mono; the shared width, else 16-bit), each segment that differs is resampled to it into a temporary file (the source is never touched), and the concat then copies. Silent pauses are rewritten to that target, not to the first spoken segment (`conform_silent_segments` now returns the target). Re-encoding the concat output is not enough: the concat demuxer stamps every packet with the first file's rate. Before, a Mixed chapter's 22050 Hz ElevenLabs lines were copied into a 24000 Hz file and played about 9% fast. New subsection "Chapter stitch" under Stage 6 and invariant I-12. Tests: `tests/engines/test_silent_pause_stitch.py` (revert-checked) |
 | 1.4.0   | 2026-12-23 | Studio team | Stage 0 added: manuscript import (#503). A chapter file upload is read by `app/utils/text/manuscript_import.py`: `.txt` decoded as UTF-8 (unchanged), `.md` reduced to plain text (heading, emphasis, link, image, quote, bullet, rule, inline-HTML and fence marks dropped; words and paragraph breaks kept), `.docx` read with the standard library (`zipfile` plus `xml.etree`; one paragraph per block, blank line between). Any other type is refused with a plain message. Tests: `tests/api/test_api_chapter_manuscript_import.py` (R1 revert-checked). |
 | 1.3.0   | 2026-12-23 | Studio team | `;` pause markers survive to the engine and pause again (#486). (1) The `terminal` step set aside a trailing run of `;` as soft punctuation and turned its last one into `.`, so `Chapter 1: The King of Nothing.;;` reached XTTS as `...Nothing;.`. It now sets the run aside, gives the text before it its full stop, and puts the markers back (`Title;;` becomes `Title.;;`). A trailing `,` or `:` is still promoted to `.`. (2) XTTS turns every `;` into a 400 ms pause (`_pause_plan`): a leading or trailing run pauses before or after the speech, a sentence of bare markers (the splitter breaks `Title.;;` into `Title.` and `;;`) is silence instead of being dropped, and markers inside a sentence split it only when every spoken part has at least three words, as before. Tests: `tests/utils/test_sanitize_categories.py::test_sanitize_keeps_trailing_pause_markers`, `tts_engines/tts_xtts/tests/test_pause_markers.py` (R1 revert-checked). |
 | 1.2.0   | 2026-12-22 | Studio team | Render dispatch: one shared "has speakable text" rule (`has_speakable_text`: at least one Unicode letter or digit) decides, per render group, between "send to the engine" and "write silence". A group of only punctuation ("…", a bullet) is never sent to an engine; `render_silent_group` writes a 650 ms silent WAV (`SILENT_PAUSE_MS`, the XTTS paragraph pause) as the group's normal `segments/<leader id>.wav`, in the sample format of an already rendered segment (24 kHz mono 16-bit when none exists yet), and marks its rows done, so artifact validation (`group_needs_render`) reuses it on resume and a text edit invalidates it like any engine output. The stitch (`audio_ops.stitch_segments`, stream copy) first rewrites each silent pause to the format of the first spoken segment, keeping its length (`conform_silent_segments`), so a pause written before any engine output existed cannot change the chapter's speed or length. The XTTS engine also writes the 650 ms pause for a script entry with nothing to say, which covers its whole-script job handlers (bake, standard, segments). Engine-agnostic: no engine-id branch (#485) |
@@ -351,6 +352,29 @@ When `j.safe_mode` is `True`, after `join_group_text`:
 The safe-mode path may alter the text; the unsanitized path passes the joined text
 directly to the engine.
 
+### Chapter stitch
+
+**Module:** `app/engines/audio_ops.py` — `stitch_segments`, `conform_silent_segments`
+
+Every chapter render path (the engine handlers, the Mixed handler, the
+orchestrator's stitch and recovered-chapter stitch, the route fallback in
+`generation_shared.py` and `ctx.stitch_segments`) goes through `stitch_segments`.
+
+**Contract:**
+- Segments are read for channels, sample width and rate (WAV header; a header the
+  `wave` module cannot read, such as float PCM, falls back to ffprobe's rate and
+  channels with the width unknown).
+- The stitch format comes from the spoken segments: the most common rate (a tie goes
+  to the higher rate); the shared channel count, else the most channels (so mono only
+  when every segment is mono); the shared sample width, else 16-bit. A segment of
+  unknown width is resampled whenever anything in the chapter is.
+- Silent pauses are rewritten to the stitch format, keeping their length.
+- When every segment already has the stitch format, the concat stream-copies
+  (`ffmpeg -f concat ... -c copy`), unchanged from before.
+- Otherwise each segment that differs is resampled to the stitch format into a
+  temporary file first, and the concat copies those. A spoken segment file is never
+  rewritten.
+
 ---
 
 ## MUST / MUST NOT Invariants
@@ -368,6 +392,7 @@ directly to the engine.
 | I-8  | `sanitize_text` MUST append `"."` if the output would otherwise lack terminal punctuation; a trailing run of `;` pause markers stays after that `"."` and is never rewritten. |
 | I-9  | `split_sentences` MUST NOT use regex for its core split logic (it is a character scan); it is linear time. |
 | I-10 | Audio file cleanup MUST be triggered for any segment removed or whose path is invalidated by `sync_chapter_segments`: inline when sync owns the transaction, after the caller's commit otherwise. |
+| I-12 | The chapter stitch MUST play every segment at its own speed: a chapter whose segments differ in sample rate, channels or width is resampled per segment to one stitch format before the concat; a chapter in one format MUST still stream-copy. |
 
 ---
 
