@@ -1,9 +1,9 @@
 # Data Model
 
 ```
-spec_version: 1.32.0
+spec_version: 1.33.0
 status: active
-updated: 2026-12-23
+updated: 2026-12-24
 sources:
   - app/domain/chapters/operations.py
   - app/db/segment_alignment.py
@@ -20,6 +20,7 @@ sources:
   - app/db/chapters_cleanup.py
   - app/db/segments.py
   - app/db/queue.py
+  - app/db/migrations/steps/queue_force_rerender.py
   - app/storage/transient_sweep.py
   - app/db/performance.py
   - app/domain/chapters/timing.py
@@ -33,6 +34,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.33.0  | 2026-12-24 | **`processing_queue.force_rerender`: migration registry entry version 4, `processing_queue_force_rerender` (#515).** The queue row records whether its job was a forced re-render (`INTEGER NOT NULL DEFAULT 0`). `add_to_queue(..., force_rerender=)` writes it at enqueue (`POST /processing_queue` passes the form flag); `upsert_queue_row(..., force_rerender=None)` keeps what the row already records unless a value is given. `get_queue()` returns it as a bool and the cancelled row's stop count reads it from the row, so a forced render cancelled long ago still counts only the lines it rewrote; the job-state lookup (`_forced_rerender_job_ids`, newest 50 finished jobs only) is gone. Migration 4 is additive: `ALTER TABLE ... ADD COLUMN` when the column is missing, so every row from before it reads `0` (not forced), which is the count those rows showed before; a no-op on a fresh database, whose `init_db` table already has the column. Runs after migration 3, so a legacy NOT NULL table rebuilt by 3 gains the column too. Tests: `tests/db/test_migration_004_queue_force_rerender.py`, `tests/db/test_queue_cancel_stop_point.py`, `tests/api/test_queue_get_during_enqueue.py` (R1 revert-checked). |
 | 1.32.0  | 2026-12-23 | **Stale chapter audio is kept and shown stale; the write-back guard compares the voice a line renders with; reads keep finished lines when the folder cannot be seen (#523, #526, #527, #528).** (1) #523: `write_back_segment_audio_guarded` and the fingerprint compare the effective voice, `COALESCE(segment.speaker_profile_name, character.speaker_profile_name)` (`guard_profile_name`), so a line voiced through its character is no longer rejected as stale, and a character voice change mid-render is. (2) #526: `get_chapter_segments` heals `done` rows with missing files only when the chapter folder exists and the segments folder could be listed; a missing chapter folder or an unreadable segments folder leaves the rows alone. (3) #527, #528: chapter audio goes stale instead of being deleted. A voice change (`save_script_assignments`) or a line edit (`update_segment`) moves `chapters.text_last_modified` and sets a `done` chapter to `unprocessed`, keeping `audio_file_path`, `audio_generated_at` and the chapter file. `chapters.audio_generated_at` is the time the current chapter file was stitched: segment writes no longer touch it and `add_to_queue` no longer clears it. A chapter is stale when `text_last_modified > audio_generated_at`. The chapter list's reconcile does not flip a stale chapter back to `done`. `POST /api/projects/{id}/assemble` answers 409 `{error, stale_chapters}` for stale chapters unless the form sends `allow_stale=true`. Tests: `tests/db/test_writeback_fingerprint_guard.py`, `tests/db/test_segments_read_keeps_state_without_folder.py`, `tests/api/test_stale_chapter_audio.py`, `tests/db/test_chapters_ops.py` (revert-checked). |
 | 1.31.0  | 2026-12-23 | **`Job.kind` is the job kind; `engine` is the engine (#337).** The `kind` vocabulary is now `synthesis` \| `mixed` \| `assembly` \| `voice_build` \| `voice_test` \| `voice_ab_test` \| `api_synthesis` (`generic` dropped: nothing wrote it). The voice test, voice build, A/B test and assembly routes write `kind` explicitly; a gateway stub row writes the real engine id and `kind: "api_synthesis"`. A `state.json` job without a stored `kind` reads one back through `resolve_job_kind` (`app/db/job_kind.py`) on `get_jobs()`; nothing is rewritten on disk. `processing_queue` gains no column: `get_queue()` derives `kind` from the legacy kind value its rows keep in `engine` (`audiobook` is `assembly`). The `kind` column migration is designed in the #337 PR and held for the owner (ask-first). |
 | 1.30.0  | 2026-12-23 | **Cap settings notes for #286 and #387 (F1, F5).** `tts_parallel_cap` and `tts_engine_caps`: a stored value is clamped to the hard limit at admission (never rewritten); a value above `MAX_GLOBAL_CONCURRENT_SYNTHESIS` (global) or the engine's manifest ceiling (per engine) is refused with 422 `cap_out_of_range`; a stored `tts_engine_caps` map wins even when empty, so `TTS_ENGINE_CAPS` applies only when the store cannot be read (queue-jobs.md 1.30.0). |
@@ -253,6 +255,7 @@ Records every job that has ever been submitted. This is the durable history; liv
 | `error` | TEXT | Error message if failed |
 | `custom_title` | TEXT | Display title override |
 | `engine` | TEXT | Engine ID used, or a legacy kind value (`voice_test`, `voice_build`, `voice_ab_test`, `audiobook`, `api_synthesis`). There is no `kind` column yet; `get_queue()` adds a derived `kind` to each row (#337) |
+| `force_rerender` | INTEGER NOT NULL DEFAULT 0 | 1 when the job re-renders every line (rebuild). Written at enqueue; a cancelled forced row counts only lines rewritten since its `started_at`. Added by migration version 4; rows from before it read 0. `get_queue()` returns it as a bool |
 
 ### characters
 
@@ -497,6 +500,11 @@ Two independent migration mechanisms run at boot, in order:
      retried by calling `boot_studio()` again.
    - There is no rollback tooling; recovery from a failed or unwanted migration is the
      pre-migration backup file (see above).
+   - Registered versions: 1 `segment_render_block_foundations`, 2 `segment_render_block_collapse`,
+     3 `processing_queue_nullable_ids`, 4 `processing_queue_force_rerender`. A column added by a
+     migration also goes into `init_db`'s `CREATE TABLE` when the code writes it unconditionally,
+     so a fresh database has it and the migration is a no-op there (version 4; version 3 is
+     likewise a no-op on a fresh database, whose table is already nullable).
 
 2. **Legacy one-shot data migrations** (`app/db/migration.py`, pre-#233, unversioned) —
    `migrate_state_json_to_db()`, `migrate_legacy_project_covers()`, `migrate_voice_profiles()`.

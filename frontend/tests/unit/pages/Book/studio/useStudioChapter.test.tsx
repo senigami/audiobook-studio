@@ -98,6 +98,7 @@ vi.mock('@/hooks/useChapterEditor', () => ({
 }));
 
 import { useStudioChapter } from '@/pages/Book/studio/useStudioChapter';
+import { api } from '@/api';
 import type { Job } from '@/types';
 
 /** Minimal valid Job shape for testing — cast to any to allow overlay-only fields. */
@@ -171,6 +172,80 @@ describe('useStudioChapter', () => {
       });
 
       expect(chapterEditorMocks.executeQueue).not.toHaveBeenCalled();
+    });
+  });
+
+  // A running render stops at once after a confirmation, the same as on
+  // the Queue page; a render still waiting to start stops without asking.
+  describe('handleStopAll', () => {
+    const cancelMock = () => api.cancelChapterGeneration as ReturnType<typeof vi.fn>;
+
+    it('asks before stopping a running render and stops it on confirm', async () => {
+      const cancel = cancelMock();
+      cancel.mockResolvedValue({});
+      const { result } = renderHook(() =>
+        useStudioChapter({
+          chapterId: 'chapter-1',
+          projectId: 'project-1',
+          speakerProfiles: [],
+          speakers: [],
+          job: makeJob({ status: 'running', chapter_id: 'chapter-1' }),
+        }),
+      );
+
+      await act(async () => { await result.current.handleStopAll(); });
+
+      expect(cancel).not.toHaveBeenCalled();
+      expect(result.current.confirmConfig).toMatchObject({
+        title: 'Stop Rendering?',
+        confirmText: 'Stop Rendering',
+        cancelText: 'Keep Rendering',
+        isDestructive: true,
+      });
+      expect(result.current.confirmConfig?.message).toContain('Chapter 1');
+
+      await act(async () => { await result.current.confirmConfig?.onConfirm(); });
+
+      expect(cancel).toHaveBeenCalledWith('chapter-1');
+      expect(result.current.confirmConfig).toBeNull();
+    });
+
+    it('asks too when only a line render of the chapter is running', async () => {
+      const cancel = cancelMock();
+      const { result } = renderHook(() =>
+        useStudioChapter({
+          chapterId: 'chapter-1',
+          projectId: 'project-1',
+          speakerProfiles: [],
+          speakers: [],
+          job: makeJob({ status: 'queued' }),
+          chapterJobs: [makeJob({ id: 'seg-job', status: 'preparing' })],
+        }),
+      );
+
+      await act(async () => { await result.current.handleStopAll(); });
+
+      expect(cancel).not.toHaveBeenCalled();
+      expect(result.current.confirmConfig?.title).toBe('Stop Rendering?');
+    });
+
+    it('stops a render still waiting to start without asking', async () => {
+      const cancel = cancelMock();
+      cancel.mockResolvedValue({});
+      const { result } = renderHook(() =>
+        useStudioChapter({
+          chapterId: 'chapter-1',
+          projectId: 'project-1',
+          speakerProfiles: [],
+          speakers: [],
+          job: makeJob({ status: 'queued' }),
+        }),
+      );
+
+      await act(async () => { await result.current.handleStopAll(); });
+
+      expect(cancel).toHaveBeenCalledWith('chapter-1');
+      expect(result.current.confirmConfig).toBeNull();
     });
   });
 

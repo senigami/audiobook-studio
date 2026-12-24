@@ -15,6 +15,9 @@ from app.db.migrations.steps.render_block_collapse import (
 from app.db.migrations.steps.queue_nullable_ids import (
     migrate_003_queue_nullable_ids,
 )
+from app.db.migrations.steps.queue_force_rerender import (
+    migrate_004_queue_force_rerender,
+)
 
 MIGRATIONS: list[Migration] = [
     Migration(
@@ -31,5 +34,10 @@ MIGRATIONS: list[Migration] = [
         version=3,
         name="processing_queue_nullable_ids",
         up=migrate_003_queue_nullable_ids,
+    ),
+    Migration(
+        version=4,
+        name="processing_queue_force_rerender",
+        up=migrate_004_queue_force_rerender,
     ),
 ]

@@ -48,7 +48,7 @@ def test_queue_get_inside_the_enqueue_window_leaves_the_chapter_queued():
     assert get_chapter(cid)["audio_status"] == "processing"
 
 
-def test_forced_rerender_is_recorded_on_the_job():
+def test_forced_rerender_is_recorded_on_the_job_and_its_queue_row():
     """#515: the stop count needs to know a cancelled job was forced; the
     enqueue built the job without the flag."""
     from app.db.state import get_jobs
@@ -66,7 +66,11 @@ def test_forced_rerender_is_recorded_on_the_job():
             "/api/processing_queue", data={"project_id": pid, "chapter_id": cid, "force_rerender": "true"},
         )
 
-    assert get_jobs()[response.json()["queue_id"]].force_rerender is True
+    queue_id = response.json()["queue_id"]
+    assert get_jobs()[queue_id].force_rerender is True
+    # The queue row records it too, so the stop count still knows once the
+    # job state has pruned the job.
+    assert next(row for row in get_queue() if row["id"] == queue_id)["force_rerender"] is True
 
 
 def test_failed_enqueue_leaves_no_placeholder_job():

@@ -325,23 +325,41 @@ describe('GlobalQueue', () => {
         expect(api.clearCompletedJobs).toHaveBeenCalled()
     })
 
-    it('calls removeProcessingQueue when a queued job is cancelled', async () => {
+    it('removes a queued job behind the undo window', async () => {
         render(<GlobalQueue queue={mockJobs as any[]} />)
 
-        const removeBtns = await screen.findAllByRole('button', { name: /Cancel Job/i })
-        // Click the first one (assume the first row's remove button)
+        const removeBtn = await screen.findByRole('button', { name: /Remove from queue/i })
         vi.useFakeTimers();
-        fireEvent.click(removeBtns[0])
+        fireEvent.click(removeBtn)
+        expect(api.removeProcessingQueue).not.toHaveBeenCalled()
 
-        // Removal is now deferred behind the undo-toast window (task 011) —
-        // the actual request only fires once that window elapses.
+        // The request only fires once the undo window elapses.
         await act(async () => {
             vi.advanceTimersByTime(10000);
             await Promise.resolve();
         });
         vi.useRealTimers();
 
-        expect(api.removeProcessingQueue).toHaveBeenCalled()
+        expect(api.removeProcessingQueue).toHaveBeenCalledWith('job-2')
+    })
+
+    it('stops a running job at once after the confirmation', async () => {
+        render(<GlobalQueue queue={mockJobs as any[]} />)
+
+        const cancelBtn = await screen.findByRole('button', { name: /Cancel Job/i })
+        fireEvent.click(cancelBtn)
+
+        expect(await screen.findByText('Stop Rendering?')).toBeTruthy()
+        expect(screen.getByRole('button', { name: 'Keep Rendering' })).toBeTruthy()
+        expect(api.removeProcessingQueue).not.toHaveBeenCalled()
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Stop Rendering' }))
+        })
+
+        await waitFor(() => {
+            expect(api.removeProcessingQueue).toHaveBeenCalledWith('job-1')
+        })
     })
 
     it('calls clearProcessingQueue after confirmation', async () => {

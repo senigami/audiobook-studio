@@ -382,7 +382,7 @@ class TestRegistryWiring:
             conn.commit()
 
             applied = run_migrations(conn, MIGRATIONS, db_path=db_path)
-            assert [m.version for m in applied] == [1, 2, 3]
+            assert [m.version for m in applied] == [1, 2, 3, 4]
 
             row = conn.execute(
                 "SELECT text_hash, start_offset, end_offset FROM chapter_segments WHERE chapter_id = ?",
