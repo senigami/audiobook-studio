@@ -44,6 +44,8 @@ export function ChapterImportBar({
           accept={CHAPTER_IMPORT_ACCEPT}
           className="sr-only"
           aria-label="Import manuscript file"
+          // The visible button opens it; the hidden input takes no Tab stop (#610).
+          tabIndex={-1}
           onChange={(event) => void handleImportFiles(event.target.files)}
         />
         <button
@@ -138,6 +140,8 @@ export function ChapterImportBar({
           accept={CHAPTER_IMPORT_ACCEPT}
           className="sr-only"
           aria-label="Import manuscript file"
+          // The visible button opens it; the hidden input takes no Tab stop (#610).
+          tabIndex={-1}
           onChange={(event) => void handleImportFiles(event.target.files)}
         />
         <button

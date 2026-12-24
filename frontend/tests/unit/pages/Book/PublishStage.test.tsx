@@ -122,4 +122,23 @@ describe('PublishStage', () => {
 
     expect(handleAssembleProject).toHaveBeenCalledWith(['rendered']);
   });
+
+  // #610: focus moves into the picker when it opens and back to the opener when it closes.
+  it('moves focus into the chapter picker and back to Assemble Project on Cancel', async () => {
+    render(<PublishStage />);
+    fireEvent.click(screen.getByRole('button', { name: /Assemble Project/i }));
+
+    const picker = await screen.findByRole('region', { name: 'Assembly chapter selection' });
+    expect(within(picker).getByRole('button', { name: /Select all rendered/i })).toHaveFocus();
+
+    fireEvent.click(within(picker).getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('button', { name: /Assemble Project/i })).toHaveFocus();
+  });
+
+  it('names the Download and Delete icon buttons with aria-label', () => {
+    render(<PublishStage />);
+    const name = audiobook.title || audiobook.filename;
+    expect(screen.getByRole('button', { name: `Download ${name}` })).toHaveAttribute('aria-label', `Download ${name}`);
+    expect(screen.getByRole('button', { name: `Delete ${name}` })).toHaveAttribute('aria-label', `Delete ${name}`);
+  });
 });

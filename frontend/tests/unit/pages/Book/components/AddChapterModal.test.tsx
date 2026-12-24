@@ -67,14 +67,19 @@ describe('AddChapterModal', () => {
     expect(onSubmit).toHaveBeenCalledWith('Prologue', '', null);
   });
 
-  it('arrow keys move between Start blank, Upload and Paste', async () => {
+  // #610: the APG radio pattern, arrow keys move and select, wrapping at the ends.
+  it('arrow keys move between Start blank, Upload and Paste and select as they go', async () => {
     render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} onImportFiles={vi.fn()} submitting={false} />);
     const blank = screen.getByRole('radio', { name: 'Start blank' });
     blank.focus();
     fireEvent.keyDown(blank, { key: 'ArrowRight' });
-    expect(await screen.findByRole('radio', { name: 'Upload' })).toHaveFocus();
-    fireEvent.keyDown(screen.getByRole('radio', { name: 'Upload' }), { key: 'Enter' });
+    const upload = await screen.findByRole('radio', { name: 'Upload' });
+    expect(upload).toHaveFocus();
+    expect(upload).toHaveAttribute('aria-checked', 'true');
     expect(await screen.findByTestId('chapter-drop-zone')).toBeInTheDocument();
+
+    fireEvent.keyDown(blank, { key: 'ArrowLeft' });
+    expect(screen.getByRole('radio', { name: 'Paste' })).toHaveAttribute('aria-checked', 'true');
   });
 });
 

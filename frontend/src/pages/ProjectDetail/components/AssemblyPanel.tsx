@@ -12,6 +12,8 @@ interface AssemblyPanelProps {
   formatLength: (seconds: number) => string;
   formatFileSize: (bytes?: number) => string;
   formatRelativeTime: (timestamp?: number) => string;
+  /** Lets the page return focus here when the chapter picker closes (#610). */
+  assembleButtonRef?: React.Ref<HTMLButtonElement>;
 }
 
 export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
@@ -21,7 +23,8 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
   onUpdateMetadata,
   formatLength,
   formatFileSize,
-  formatRelativeTime
+  formatRelativeTime,
+  assembleButtonRef,
 }) => {
   // Assemblies waiting out their undo window are hidden from the list.
   const { hiddenIds: hiddenAudiobooks, schedule: scheduleDelete } = usePendingDeletes();
@@ -52,8 +55,8 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>
         <h3 style={{ fontSize: 'var(--type-headline)', fontWeight: 600 }}>Project Assemblies</h3>
-        <button onClick={onStartAssembly} className="btn-ghost" style={{ fontSize: 'var(--type-callout)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Book size={16} /> Assemble Project
+        <button ref={assembleButtonRef} type="button" onClick={onStartAssembly} className="btn-ghost" style={{ fontSize: 'var(--type-callout)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <Book size={16} aria-hidden="true" /> Assemble Project
         </button>
       </div>
 
@@ -137,16 +140,18 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
                             className="btn-ghost"
                             style={{ padding: '0.5rem', color: 'var(--action-primary)' }}
                             title="Download"
+                            aria-label={`Download ${a.title || a.filename}`}
                         >
-                            <Download size={18} />
+                            <Download size={18} aria-hidden="true" />
                         </button>
                         <button
                             onClick={() => handleDelete(a.filename)}
                             className="btn-ghost"
                             style={{ padding: '0.5rem', color: 'var(--text-error)' }}
                             title="Delete"
+                            aria-label={`Delete ${a.title || a.filename}`}
                         >
-                            <Trash2 size={18} />
+                            <Trash2 size={18} aria-hidden="true" />
                         </button>
                     </div>
                   </td>

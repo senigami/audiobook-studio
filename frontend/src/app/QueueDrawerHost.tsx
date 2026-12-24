@@ -1,8 +1,8 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Drawer } from '@/pages/Voices/components/VoiceUtils';
 import { GlobalQueue } from '@/components/queue/GlobalQueue';
-import { closeQueueDrawer, getQueueDrawerOpen, subscribeQueueDrawer } from '@/app/queueDrawerStore';
+import { closeQueueDrawer, getQueueDrawerOpen, subscribeQueueDrawer, takeQueueDrawerReturnFocus } from '@/app/queueDrawerStore';
 import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 import { setPendingQueueRemovals } from '@/store/queueRemovals';
 import type { Job, ProcessingQueueItem } from '@/types';
@@ -34,6 +34,18 @@ export function QueueDrawerHost({ paused, jobs, queue, loading, onRefresh }: Que
   useEffect(() => {
     closeQueueDrawer();
   }, [location.pathname]);
+
+  // On close, focus goes back to an opener that had lost it (Queue Remaining
+  // is disabled while it queues), so it never lands on <body> (#610). Openers
+  // that kept focus get it back from the drawer's own focus trap.
+  const wasOpen = useRef(isOpen);
+  useEffect(() => {
+    if (wasOpen.current && !isOpen) {
+      const el = takeQueueDrawerReturnFocus();
+      if (el?.isConnected) el.focus();
+    }
+    wasOpen.current = isOpen;
+  }, [isOpen]);
 
   // The host stays mounted while the slide-out comes and goes, so it owns the
   // undo window of a row removed here: closing the slide-out does not send

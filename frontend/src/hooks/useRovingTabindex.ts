@@ -23,6 +23,11 @@ export interface UseRovingTabindexOptions {
   onActivate?: (index: number) => void;
   initialIndex?: number;
   loop?: boolean;
+  /**
+   * Arrow keys, Home and End also activate the item they move to, as the APG
+   * radio group pattern does (#610). Enter and Space still activate.
+   */
+  selectionFollowsFocus?: boolean;
 }
 
 export interface RovingItemProps {
@@ -49,6 +54,7 @@ export function useRovingTabindex({
   onActivate,
   initialIndex = 0,
   loop = false,
+  selectionFollowsFocus = false,
 }: UseRovingTabindexOptions): UseRovingTabindexResult {
   const [activeIndex, setActiveIndexState] = useState(() => clampIndex(initialIndex, itemCount));
   const itemRefs = useRef<Array<HTMLElement | null>>([]);
@@ -125,8 +131,9 @@ export function useRovingTabindex({
       if (next === null) return;
       event.preventDefault();
       setActiveIndex(next);
+      if (selectionFollowsFocus) onActivate?.(next);
     },
-    [itemCount, move, onActivate, orientation, setActiveIndex],
+    [itemCount, move, onActivate, orientation, selectionFollowsFocus, setActiveIndex],
   );
 
   const getItemProps = useCallback(
