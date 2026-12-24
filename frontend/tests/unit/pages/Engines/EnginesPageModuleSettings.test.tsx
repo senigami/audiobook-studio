@@ -1,4 +1,4 @@
-// WIRE-2 tests: EnginesPage exposes the Module Settings tab which renders
+// WIRE-2 tests: EnginesPage's More menu opens Module settings, which renders
 // per-engine JsonSchemaForm settings via VoiceModulesPanel.
 // Mock boundary: api at the module level (R2 — only mock what's outside the units
 // under test: the network/api layer).
@@ -19,6 +19,7 @@ vi.mock('@/api', () => ({
         fetchEngineLogs: vi.fn(),
         fetchHome: vi.fn().mockResolvedValue({ version: '2.0.0', runtime_services: [] }),
         restartTtsServer: vi.fn(),
+        fetchOfficialPluginRegistry: vi.fn().mockResolvedValue([]),
         updateEngineSettings: vi.fn().mockResolvedValue({ ok: true }),
         clearEngineSetting: vi.fn().mockResolvedValue({ ok: true }),
     },
@@ -55,13 +56,14 @@ const MOCK_ENGINE_WITH_SETTINGS = {
     current_settings: { temperature: 0.7 },
 } as any;
 
-describe('EnginesPage — Module Settings tab (WIRE-2)', () => {
-    it('switches to the Module Settings tab and renders the plugin schema settings', async () => {
+describe('EnginesPage, Module settings view (WIRE-2)', () => {
+    it('opens Module settings from the More menu and renders the plugin schema settings', async () => {
         vi.mocked(api.fetchEngines).mockResolvedValue([MOCK_ENGINE_WITH_SETTINGS]);
 
         render(<EnginesPage startupReady={true} onRefresh={vi.fn()} onShowNotification={vi.fn()} />);
 
-        fireEvent.click(screen.getByRole('tab', { name: 'Module Settings' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'More actions for Engines' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Module settings' }));
 
         await waitFor(() => {
             // The engine name appears as a section header in VoiceModulesPanel
@@ -69,5 +71,9 @@ describe('EnginesPage — Module Settings tab (WIRE-2)', () => {
             // The schema-driven setting title is rendered by JsonSchemaForm
             expect(screen.getByText('Temperature')).toBeInTheDocument();
         });
+
+        // Done returns to the Engines pane.
+        fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+        expect(await screen.findByRole('heading', { level: 2, name: 'Installed' })).toBeInTheDocument();
     });
 });

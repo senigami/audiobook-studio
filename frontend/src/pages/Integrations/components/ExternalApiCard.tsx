@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Plug, KeyRound, Copy, Eye, EyeOff, RefreshCw, Activity } from 'lucide-react';
+import { Copy, Eye, EyeOff } from 'lucide-react';
 import { api } from '@/api';
-import { SettingCard, ToggleButton } from '@/pages/Settings/components/SettingsComponents';
+import { SettingsGroup, SettingsRow, ToggleButton } from '@/pages/Settings/components/SettingsComponents';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { StatusCapsule } from '@/components/ui/StatusCapsule';
 import { describeProbe, type ProbeResult } from '@/pages/Integrations/components/externalApiProbe';
@@ -9,21 +9,6 @@ import { describeProbe, type ProbeResult } from '@/pages/Integrations/components
 interface ExternalApiCardProps {
   onShowNotification?: (message: string) => void;
 }
-
-const buttonStyle: React.CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '0.35rem',
-  padding: '0.4rem 0.75rem',
-  borderRadius: '10px',
-  border: '1px solid var(--border)',
-  background: 'var(--surface)',
-  color: 'var(--text-primary)',
-  fontSize: '0.85rem',
-  cursor: 'pointer',
-};
-
-const groupHeadingStyle: React.CSSProperties = { margin: 0, fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' };
 
 /** Switch for the external /api/v1/tts API, with its access key (masked until revealed). */
 export const ExternalApiCard: React.FC<ExternalApiCardProps> = ({ onShowNotification }) => {
@@ -115,81 +100,71 @@ export const ExternalApiCard: React.FC<ExternalApiCardProps> = ({ onShowNotifica
   const probeView = describeProbe(probe);
   const masked = '\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022';
 
+  // An Outside apps pane group (M5): the switch, the key with Show, Copy and
+  // Reset, and the status row; the developer guide lives on the docs site.
   return (
-    <section aria-labelledby="external-api-title" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-      <h2 id="external-api-title" style={groupHeadingStyle}>
-        External API
-      </h2>
-      <SettingCard
-        icon={Plug}
-        title="Allow outside apps"
-        description={enabled
-          ? 'Other apps can send text to Studio at /api/v1/tts. Changes apply at once. No restart.'
-          : 'Other apps can send text to Studio at /api/v1/tts. Turning this on makes a key for you. Off by default; a key is always required.'}
-        action={<ToggleButton enabled={enabled} busy={saving || !loaded} onClick={toggle} />}
-      />
-      {enabled && (
-        <SettingCard
-          icon={KeyRound}
-          title="Access key"
-          description="Send it as a Bearer token: Authorization: Bearer <key>"
-          hint={
-            <p data-testid="api-key-value" style={{ margin: '0.35rem 0 0 0', fontFamily: 'var(--font-mono, monospace)', fontSize: '0.85rem', color: 'var(--text-primary)', wordBreak: 'break-all' }}>
-              {revealed && key ? key : masked}
-            </p>
-          }
-          action={
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                style={buttonStyle}
-                aria-pressed={revealed}
-                onClick={() => setRevealed((v) => !v)}
-              >
-                {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
-                {revealed ? 'Hide' : 'Show'}
-              </button>
-              <button type="button" style={buttonStyle} onClick={copy}>
-                <Copy size={14} /> Copy key
-              </button>
-              <button type="button" style={{ ...buttonStyle, color: 'var(--error)' }} onClick={() => setConfirmingRegenerate(true)}>
-                <RefreshCw size={14} /> Regenerate key
-              </button>
-            </div>
-          }
+    <>
+      <SettingsGroup
+        id="external-api"
+        title="Access"
+        footnote={enabled ? (
+          <>
+            Reset makes a new key and stops the old one. To try it from a terminal:
+            <code data-testid="api-try-it-curl" className="outside-apps__curl">
+              {`curl -H "Authorization: Bearer <key>" \\\n  ${window.location.origin}/api/v1/tts/engines`}
+            </code>
+          </>
+        ) : undefined}
+      >
+        <SettingsRow
+          title="Allow outside apps"
+          description={enabled
+            ? 'Other apps can send text to Studio for speech at /api/v1/tts. Changes apply at once.'
+            : 'Other apps can send text to Studio for speech at /api/v1/tts. Turning this on makes a key; every request needs it.'}
+          control={<ToggleButton ariaLabel="Allow outside apps" enabled={enabled} busy={saving || !loaded} onClick={toggle} />}
         />
-      )}
-      {enabled && (
-        <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-          Regenerating makes a new key and revokes the old one. Apps using the old key stop working.
-        </p>
-      )}
-      <h3 id="external-api-try-it" style={groupHeadingStyle}>Try it</h3>
-      <div role="group" aria-labelledby="external-api-try-it" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-        <SettingCard
-          icon={Activity}
-          title="Server answers"
-          description="GET /api/v1/tts/engines"
-          action={
+        {enabled && (
+          <SettingsRow
+            title="Access key"
+            description={
+              <span data-testid="api-key-value" className="outside-apps__key">
+                {revealed && key ? key : masked}
+              </span>
+            }
+            control={
+              <>
+                <button type="button" className="settings-row-btn" aria-pressed={revealed} onClick={() => setRevealed((v) => !v)}>
+                  {revealed ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+                  {revealed ? 'Hide' : 'Show'}
+                </button>
+                <button type="button" className="settings-row-btn" onClick={copy}>
+                  <Copy size={14} aria-hidden="true" /> Copy key
+                </button>
+                <button type="button" className="settings-row-btn" onClick={() => setConfirmingRegenerate(true)}>
+                  Reset key
+                </button>
+              </>
+            }
+          />
+        )}
+        <SettingsRow
+          title="Status"
+          description="What a caller with no key gets from GET /api/v1/tts/engines"
+          control={
             <div aria-live="polite">
               <StatusCapsule tone={probeView.tone} testId="api-try-it-status">{probeView.label}</StatusCapsule>
             </div>
           }
         />
-        {enabled && (
-          <pre data-testid="api-try-it-curl" style={{ margin: 0, padding: '0.75rem 1rem', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--surface-alt)', color: 'var(--text-primary)', fontFamily: 'var(--font-mono, monospace)', fontSize: '0.8rem', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-            {`curl -H "Authorization: Bearer <key>" \\\n  ${window.location.origin}/api/v1/tts/engines`}
-          </pre>
-        )}
-      </div>
+      </SettingsGroup>
       <ConfirmModal
         isOpen={confirmingRegenerate}
-        title="Regenerate key"
+        title="Reset key"
         message="Make a new key? Apps using the old key stop working."
-        confirmText="Regenerate key"
+        confirmText="Reset key"
         onConfirm={() => { void regenerate(); }}
         onCancel={() => setConfirmingRegenerate(false)}
       />
-    </section>
+    </>
   );
 };

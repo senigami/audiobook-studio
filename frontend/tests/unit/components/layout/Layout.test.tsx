@@ -83,22 +83,22 @@ describe('Layout', () => {
     expect(screen.queryByRole('dialog', { name: 'Mobile navigation' })).toBeNull();
   });
 
-  it('uses shell state to mark settings as the active global tab', () => {
+  it('uses shell state to mark the General settings pane as the active item', () => {
     const shellState = createStudioShellState({
-      pathname: '/settings/engines',
+      pathname: '/settings/general',
       loading: false,
       connected: true,
       isReconnecting: false,
     });
 
     render(
-      <MemoryRouter initialEntries={['/settings/engines']}>
+      <MemoryRouter initialEntries={['/settings/general']}>
         <Layout {...defaultProps} shellState={shellState} />
       </MemoryRouter>,
     );
 
     const rail = screen.getByRole('navigation', { name: 'Primary' });
-    expect(within(rail).getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
+    expect(within(rail).getByRole('button', { name: 'General' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('navigates home when the brand button is clicked', async () => {

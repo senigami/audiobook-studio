@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { EnginesPanel } from '@/pages/Engines/components/EnginesPanel';
@@ -34,6 +34,7 @@ describe('Engines page Website row (registry wiring)', () => {
       entry('tts_voxtral', 'https://github.com/senigami/studio-tts-voxtral', 'https://github.com/senigami/studio-tts-voxtral.git'),
     ]);
     render(<EnginesPanel startupReady={true} onRefresh={vi.fn()} onShowNotification={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Voxtral', expanded: false }));
     const link = await screen.findByRole('link', { name: /^Website, github\.com\/senigami\/studio-tts-voxtral/ });
     expect(link).toHaveAttribute('href', 'https://github.com/senigami/studio-tts-voxtral');
   });
@@ -45,6 +46,8 @@ describe('Engines page Website row (registry wiring)', () => {
       entry('tts_acme', 'javascript:alert(1)', 'data:text/html,hi'),
     ]);
     render(<EnginesPanel startupReady={true} onRefresh={vi.fn()} onShowNotification={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Voxtral', expanded: false }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Acme', expanded: false }));
     const link = await screen.findByRole('link', { name: /^Website, / });
     expect(link).toHaveAttribute('href', 'https://github.com/senigami/studio-tts-voxtral.git');
     // Only one Website link: the acme entry has no http(s) address, so it gets none.

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
@@ -273,30 +273,36 @@ describe('SettingsRoute', () => {
     });
   });
 
-  it('renders the about tab as a read-only diagnostics surface', async () => {
+  it('renders the About pane as grouped rows: version, tally, diagnostics', async () => {
     render(
       <MemoryRouter initialEntries={['/settings/about']}>
         <SettingsRoute {...defaultProps} />
       </MemoryRouter>
     );
 
-    expect(await screen.findByRole('heading', { name: 'About' })).toBeTruthy();
-    expect(screen.getByText('Studio Version')).toBeTruthy();
-    expect(screen.getByText('2.0.0')).toBeTruthy();
-    expect(screen.getByText('Engine Plugins')).toBeTruthy();
-    expect(screen.getByText(/2 loaded/i)).toBeTruthy();
-    expect(screen.getByText(/XTTS Local .* Voxtral Cloud Voices/i)).toBeTruthy();
-    expect(screen.getByText('Production Tally')).toBeTruthy();
-    expect(screen.getByText(/1,234 words/i)).toBeTruthy();
-    expect(screen.getByText(/5,678 characters/i)).toBeTruthy();
-    expect(screen.getByText(/Tally since/i)).toBeTruthy();
-    // "Backend API" and "Orchestrator" are internals rows gated behind
-    // Developer Mode (off by default here) — see design-critique P2 #3.
-    expect(screen.queryByText('Backend API')).toBeNull();
-    expect(screen.queryByText('Orchestrator')).toBeNull();
-    expect(screen.getByText('Reset')).toBeTruthy();
-    expect(screen.getByText('TTS Server')).toBeTruthy();
-    expect(screen.getByText(/healthy/i)).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'About' })).toBeTruthy();
+    const studio = screen.getByRole('region', { name: 'Audiobook Studio' });
+    expect(within(studio).getByText('Version')).toBeTruthy();
+    expect(within(studio).getByText('2.0.0')).toBeTruthy();
+    expect(within(studio).getByText('2 loaded')).toBeTruthy();
+    expect(within(studio).getByText(/XTTS Local .* Voxtral Cloud Voices/i)).toBeTruthy();
+
+    const tally = screen.getByRole('region', { name: 'Production tally' });
+    expect(within(tally).getByText('1,234')).toBeTruthy();
+    expect(within(tally).getByText('5,678')).toBeTruthy();
+    expect(within(tally).getByText(/Counting since/i)).toBeTruthy();
+    expect(within(tally).getByRole('button', { name: 'Reset tally' })).toBeTruthy();
+
+    const diagnostics = screen.getByRole('region', { name: 'Diagnostics' });
+    // Backend runtime and Orchestrator are internals, gated behind Developer Mode (off here).
+    expect(within(diagnostics).queryByText('Backend API')).toBeNull();
+    expect(within(diagnostics).queryByText('Backend runtime')).toBeNull();
+    expect(within(diagnostics).queryByText('Orchestrator')).toBeNull();
+    expect(within(diagnostics).getByText('TTS Server')).toBeTruthy();
+    expect(within(diagnostics).getByText('Healthy')).toBeTruthy();
+
+    // No hero card and no in-page settings nav: the sidebar is the navigation.
+    expect(screen.queryByRole('navigation')).toBeNull();
   });
 
   it('redirects the api tab to the standalone integrations page', async () => {

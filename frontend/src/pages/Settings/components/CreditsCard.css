@@ -1,20 +1,21 @@
+/* An inset group (Settings > About): heading above, one rounded surface. */
 .credits-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-5);
-  background: var(--surface-light);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
 }
 
 .credits-card__heading {
-  margin: 0;
-  font-size: var(--type-callout);
-  font-weight: 600;
-  color: var(--text-muted);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  margin-top: 0;
+}
+
+.credits-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .credits-card__row,

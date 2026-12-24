@@ -33,9 +33,21 @@ describe('NavRail', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('Developer')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Developer' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Progress test' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Event stream' })).toBeTruthy();
+  });
+
+  it('lists the settings panes in a Settings group', () => {
+    render(
+      <MemoryRouter initialEntries={['/engines']}>
+        <NavRail />
+      </MemoryRouter>,
+    );
+
+    const settings = screen.getByRole('group', { name: 'Settings' });
+    const names = Array.from(settings.querySelectorAll('button')).map((button) => button.getAttribute('aria-label') ?? button.textContent);
+    expect(names).toEqual(['General', 'Engines', 'Outside apps', 'About']);
   });
 
   it('navigates to Voices when clicked', async () => {
@@ -207,22 +219,15 @@ describe('NavRail', () => {
     expect(screen.queryByRole('group', { name: 'Recent books' })).toBeNull();
   });
 
-  it('flips the document theme in both directions', () => {
-    document.documentElement.dataset.theme = 'light';
-
+  it('has no theme toggle: theme lives in Settings > General', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <NavRail />
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dark mode' }));
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
-    expect(screen.getByRole('button', { name: 'Light mode' })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Light mode' }));
-    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
-    expect(screen.getByRole('button', { name: 'Dark mode' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /dark mode|light mode/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Collapse rail' })).toBeTruthy();
   });
 
   it('renders the hover overlay after a dwell delay, without changing the persisted collapse flag', () => {

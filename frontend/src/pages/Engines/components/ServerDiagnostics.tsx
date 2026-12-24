@@ -1,14 +1,15 @@
 /**
- * ServerDiagnostics.tsx — R5-T9
- *
- * TTS Server diagnostics box: server status/port/uptime, last health check,
- * and Restart server button. Data sourced from api.fetchHome() runtime_services
- * (the same source AboutSettingsPanel uses for RuntimeServiceRow).
+ * ServerDiagnostics.tsx: the Engines pane's "Engine server" group (M5), last
+ * on the pane. A Status row (state capsule, when it was checked, port and the
+ * server's own message) and a Restart engine server row. Data comes from
+ * api.fetchHome() runtime_services, the same source Settings > About reads.
  */
 import React, { useState, useEffect, useCallback } from 'react';
 import { RefreshCw } from 'lucide-react';
 import type { RuntimeService } from '@/types';
 import { api } from '@/api';
+import { StatusCapsule } from '@/components/ui/StatusCapsule';
+import { SettingsGroup, SettingsRow } from '@/pages/Settings/components/SettingsComponents';
 
 /** Format a last-checked timestamp (seconds) as "Xs ago" / "Xm ago". */
 const formatLastChecked = (seconds: number): string => {
@@ -19,9 +20,11 @@ const formatLastChecked = (seconds: number): string => {
 
 interface ServerDiagnosticsProps {
   onRefresh?: () => void | Promise<void>;
+  /** A note under the group. */
+  footnote?: string;
 }
 
-export const ServerDiagnostics: React.FC<ServerDiagnosticsProps> = ({ onRefresh }) => {
+export const ServerDiagnostics: React.FC<ServerDiagnosticsProps> = ({ onRefresh, footnote }) => {
   const [ttsService, setTtsService] = useState<RuntimeService | null>(null);
   const [loading, setLoading] = useState(true);
   const [restarting, setRestarting] = useState(false);
@@ -72,161 +75,48 @@ export const ServerDiagnostics: React.FC<ServerDiagnosticsProps> = ({ onRefresh 
   };
 
   const isRunning = ttsService?.healthy === true;
-  const statusColor = isRunning ? 'var(--success-text)' : 'var(--warning-text-strong)';
-  const statusLabel = ttsService?.status ?? (isRunning ? 'running' : 'unknown');
+  const statusWord = (ttsService?.status ?? (isRunning ? 'running' : 'unknown')).replace(/_/g, ' ');
+  const statusLabel = statusWord.charAt(0).toUpperCase() + statusWord.slice(1);
   const port = ttsService?.port ?? null;
   const message = ttsService?.message ?? null;
-
-  // Build uptime string from message if it contains uptime info, or from elapsed fetch time
-  // The RuntimeService type doesn't carry a dedicated uptime field; show port + message
-  const serverDetail = [
-    port ? `port ${port}` : null,
-    message ?? null,
-  ].filter(Boolean).join(' · ');
+  const serverDetail = [port ? `port ${port}` : null, message].filter(Boolean).join(' · ');
 
   return (
-    <section
-      aria-labelledby="server-diagnostics-label"
-      style={{
-        background: 'var(--surface-light)',
-        border: '1px solid var(--border)',
-        borderRadius: '16px',
-        overflow: 'hidden',
-      }}
-    >
-      <div
-        style={{
-          padding: '0.65rem 1rem',
-          borderBottom: '1px solid var(--border)',
-          background: 'var(--surface)',
-        }}
-      >
-        <span
-          id="server-diagnostics-label"
-          style={{
-            fontSize: '0.6875rem',
-            fontWeight: 900,
-            color: 'var(--text-muted)',
-            textTransform: 'uppercase',
-            letterSpacing: '0.08em',
-          }}
-        >
-          TTS Server diagnostics
-        </span>
-      </div>
-
+    <SettingsGroup id="engine-server" title="Engine server" footnote={footnote}>
       {loading ? (
-        <div style={{ padding: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-          <RefreshCw size={13} className="spin" />
-          Checking server status…
-        </div>
+        <SettingsRow
+          title="Status"
+          description="Checking the engine server…"
+          control={<RefreshCw size={14} className="spin" aria-hidden="true" />}
+        />
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          {/* Server row */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.75rem',
-              padding: '0.55rem 1rem',
-              borderBottom: '1px solid var(--border)',
-            }}
-          >
-            <span
-              style={{
-                fontSize: '0.72rem',
-                color: 'var(--text-primary)',
-                width: '130px',
-                flexShrink: 0,
-              }}
-            >
-              Server
-            </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <span
-                aria-hidden="true"
-                style={{ fontSize: '0.6875rem', color: statusColor, lineHeight: 1 }}
-              >
-                ●
+        <SettingsRow
+          title="Status"
+          description={
+            <>
+              <span data-testid="last-health-check">
+                {lastCheckedAgo !== null ? `Checked ${formatLastChecked(lastCheckedAgo)}` : 'Not checked yet'}
               </span>
-              <span
-                style={{ fontSize: '0.72rem', fontWeight: 700, color: statusColor }}
-                data-testid="server-status-label"
-              >
-                {statusLabel}
-              </span>
-              {serverDetail && (
-                <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>
-                  · {serverDetail}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Last health check row */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.75rem',
-              padding: '0.55rem 1rem',
-              borderBottom: '1px solid var(--border)',
-            }}
-          >
-            <span
-              style={{
-                fontSize: '0.72rem',
-                color: 'var(--text-primary)',
-                width: '130px',
-                flexShrink: 0,
-              }}
-            >
-              Last health check
+              {serverDetail ? ` · ${serverDetail}` : ''}
+            </>
+          }
+          control={
+            <span data-testid="server-status-label">
+              <StatusCapsule tone={isRunning ? 'success' : 'warning'}>{statusLabel}</StatusCapsule>
             </span>
-            <span
-              style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}
-              data-testid="last-health-check"
-            >
-              {lastCheckedAgo !== null ? formatLastChecked(lastCheckedAgo) : '—'}
-            </span>
-          </div>
-
-          {/* Restart row */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'flex-end',
-              padding: '0.55rem 1rem',
-            }}
-          >
-            <button
-              type="button"
-              className="btn-glass"
-              disabled={restarting}
-              onClick={handleRestart}
-              data-testid="restart-server-btn"
-              style={{
-                padding: '0.4rem 0.75rem',
-                borderRadius: '10px',
-                border: '1px solid var(--border)',
-                fontWeight: 800,
-                fontSize: '0.78rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-              }}
-            >
-              {restarting ? (
-                <RefreshCw size={13} className="spin" />
-              ) : (
-                <RefreshCw size={13} />
-              )}
-              {restarting ? 'Restarting…' : 'Restart server'}
-            </button>
-          </div>
-        </div>
+          }
+        />
       )}
-    </section>
+      <button
+        type="button"
+        className="inset-action-row"
+        disabled={restarting || loading}
+        onClick={handleRestart}
+        data-testid="restart-server-btn"
+      >
+        {restarting && <RefreshCw size={14} className="spin" aria-hidden="true" />}
+        {restarting ? 'Restarting engine server…' : 'Restart engine server'}
+      </button>
+    </SettingsGroup>
   );
 };

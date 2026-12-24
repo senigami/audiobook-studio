@@ -1,20 +1,16 @@
-import React from 'react';
-import { SlidersHorizontal, BadgeInfo, FlaskConical } from 'lucide-react';
-
 export type SettingsTabId = 'general' | 'about' | 'developer';
 
 export interface SettingsTab {
   id: SettingsTabId;
   label: string;
   path: string;
-  description: string;
-  icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
   devOnly?: boolean;
 }
 
 /**
- * Active tabs: General / About / Developer (dev-gated).
- * TTS Engines and API have been re-homed to /engines and /integrations respectively.
+ * Settings panes served by this route: General / About / Developer (dev-gated).
+ * The sidebar lists them as rows with the Engines (/engines) and Outside apps
+ * (/integrations) panes, which keep their own routes (M5).
  * Old bookmark paths (/settings/engines, /settings/api) redirect — see SETTINGS_REDIRECTS.
  */
 export const SETTINGS_TABS: SettingsTab[] = [
@@ -22,22 +18,16 @@ export const SETTINGS_TABS: SettingsTab[] = [
     id: 'general',
     label: 'General',
     path: '/settings',
-    description: 'Appearance, synthesis defaults, and developer options.',
-    icon: SlidersHorizontal,
   },
   {
     id: 'about',
     label: 'About',
     path: '/settings/about',
-    description: 'Studio version, runtime health, credits, and licenses.',
-    icon: BadgeInfo,
   },
   {
     id: 'developer',
     label: 'Developer',
     path: '/settings/developer',
-    description: 'Testing pages, debug tools, and API documentation.',
-    icon: FlaskConical,
     devOnly: true,
   },
 ];

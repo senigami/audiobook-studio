@@ -8,55 +8,85 @@
    EngineTestSample.tsx (all 4 files split from one component on 2026-07-04).
    ========================================================================== */
 
-.engine-card {
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface-light);
-  overflow: hidden;
+/* An installed engine is one row of the "Installed" inset group (M5): a
+   disclosure whose summary is a System Settings row (icon tile, name and
+   subtitle, status capsule, switch, chevron) and whose body holds the
+   engine's settings and actions. */
+.engine-row + .engine-row {
+  border-top: 1px solid var(--hairline);
 }
 
-.engine-card__header {
+.engine-row__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3.25rem;
+  padding: var(--space-2) var(--space-4);
   list-style: none;
   cursor: pointer;
+}
+
+.engine-row__summary:hover {
+  background: var(--glass-hover);
+}
+
+/* The engine name is the disclosure button; it reads as the row title. */
+.engine-row__toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.engine-row__toggle:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.engine-row:first-child > .engine-row__summary {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.engine-row:last-child:not(.engine-row--open) > .engine-row__summary {
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+
+.engine-row:only-child:not(.engine-row--open) > .engine-row__summary {
+  border-radius: var(--radius-card);
+}
+
+.engine-row__summary .inset-nav-row__text {
+  flex: 1 1 12rem;
+}
+
+/* The tile shows the manifest logo over the engine's first letter. */
+.engine-row__icon {
+  position: relative;
+}
+
+.engine-row__icon img {
+  position: absolute;
+  inset: 0;
+}
+
+.engine-row__title-line {
   display: flex;
-  justify-content: space-between;
-  gap: 1rem;
   align-items: center;
-  padding: 1rem;
+  gap: var(--space-2);
 }
 
-.engine-card__logo {
-  width: var(--space-6);
-  height: var(--space-6);
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  flex-shrink: 0;
-}
-
-.engine-card__logo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.engine-card__logo--fallback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  background: var(--surface-dim);
-}
-
-.engine-card__title {
+.engine-row__title {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 800;
 }
 
 .engine-card__dev-badge {
   font-size: 0.6875rem;
-  font-weight: 900;
+  font-weight: 700;
   background: var(--accent-glow);
   color: var(--action-primary);
   padding: 1px 4px;
@@ -65,40 +95,49 @@
   letter-spacing: 0.05em;
 }
 
-.engine-card__subtitle {
-  margin: 0.2rem 0 0 0;
-  color: var(--text-muted);
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
 .engine-card__body {
-  padding: 0 1rem 1.25rem 2.95rem;
+  padding: var(--space-2) var(--space-4) var(--space-4) calc(var(--space-4) + 30px + var(--space-3));
   color: var(--text-secondary);
   font-size: 0.88rem;
   line-height: 1.55;
 }
 
-/* Apple disclosure-triangle convention (Finder outline view, macOS
-   sidebars/inspectors): points right at rest, rotates 90° clockwise to
-   point down when expanded — not down-to-up. */
+/* Apple disclosure convention: the chevron points right at rest and turns
+   to point down when the row is open. */
 .details-chevron {
   transition: transform var(--dur-fast, 0.15s) var(--ease-standard, ease);
 }
 
-.engine-card[open] > .engine-card__header .details-chevron {
+.engine-row--open > .engine-row__summary .details-chevron {
   transform: rotate(90deg);
 }
 
-/* Status + verification chips in the header — static shell; the tone-driven
-   color/background/border still come from getBadgeStyles() inline (dynamic,
-   see settingsRouteHelpers.ts). */
-.engine-status-badge {
-  border-radius: 999px;
-  padding: 0.28rem 0.6rem;
-  font-size: 0.7rem;
-  font-weight: 900;
-  letter-spacing: 0.02em;
+/* Per-engine "Concurrent renders" (EngineCapControl). */
+.engine-cap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-light);
+}
+
+.engine-cap__label {
+  display: block;
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.engine-cap__description {
+  margin: 0.2rem 0 0 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
 }
 
 .engine-card__footer {
@@ -206,4 +245,21 @@
   background: var(--surface);
   color: var(--text-primary);
   font-size: 0.85rem;
+}
+
+@media (max-width: 768px) {
+  .engine-card__body {
+    padding-left: var(--space-4);
+  }
+
+  /* The name is the disclosure button; give it a full touch target. */
+  .engine-row__toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .engine-row__trail {
+    margin-left: auto;
+  }
 }

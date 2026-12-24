@@ -1,13 +1,15 @@
 import type { LucideIcon } from 'lucide-react';
 import {
+  Code2,
   FlaskConical,
+  Info,
   Layers,
   Library,
   Mic,
   Plug,
   Puzzle,
   Radio,
-  Settings,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -32,7 +34,7 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** The sidebar's two places: destinations at the top, setup pinned at the bottom. */
+/** The sidebar's two places: destinations at the top, the Settings panes pinned at the bottom. */
 export interface NavModel {
   top: NavGroup[];
   bottom: NavGroup[];
@@ -48,14 +50,20 @@ const STUDIO_GROUP: NavGroup = {
   ],
 };
 
-const SETUP_GROUP: NavGroup = {
-  id: 'setup',
-  label: null,
-  items: [
-    { id: 'engines', label: 'Engines', path: '/engines', icon: Puzzle },
-    { id: 'integrations', label: 'Integrations', path: '/integrations', icon: Plug },
-    { id: 'settings', label: 'Settings', path: '/settings', icon: Settings },
-  ],
+// Settings as System Settings panes (M5): each pane is a sidebar row. The
+// Engines and Outside apps panes keep their own routes.
+const SETTINGS_ITEMS: NavItem[] = [
+  { id: 'general', label: 'General', path: '/settings', icon: SlidersHorizontal },
+  { id: 'engines', label: 'Engines', path: '/engines', icon: Puzzle },
+  { id: 'integrations', label: 'Outside apps', path: '/integrations', icon: Plug },
+  { id: 'about', label: 'About', path: '/settings/about', icon: Info },
+];
+
+const DEVELOPER_SETTINGS_ITEM: NavItem = {
+  id: 'developer-settings',
+  label: 'Developer',
+  path: '/settings/developer',
+  icon: Code2,
 };
 
 const DEVELOPER_GROUP: NavGroup = {
@@ -68,9 +76,14 @@ const DEVELOPER_GROUP: NavGroup = {
 };
 
 export function buildNavModel(devMode: boolean): NavModel {
+  const settings: NavGroup = {
+    id: 'settings',
+    label: 'Settings',
+    items: devMode ? [...SETTINGS_ITEMS, DEVELOPER_SETTINGS_ITEM] : SETTINGS_ITEMS,
+  };
   return {
     top: [STUDIO_GROUP],
-    bottom: devMode ? [DEVELOPER_GROUP, SETUP_GROUP] : [SETUP_GROUP],
+    bottom: devMode ? [DEVELOPER_GROUP, settings] : [settings],
   };
 }
 
@@ -107,8 +120,16 @@ export function getActiveNavId(pathname: string): string {
     return 'integrations';
   }
 
+  if (path === '/settings/about' || path.startsWith('/settings/about/')) {
+    return 'about';
+  }
+
+  if (path === '/settings/developer' || path.startsWith('/settings/developer/')) {
+    return 'developer-settings';
+  }
+
   if (path.startsWith('/settings')) {
-    return 'settings';
+    return 'general';
   }
 
   if (path === '/progress-test') {

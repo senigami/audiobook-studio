@@ -1,20 +1,18 @@
 # Settings
 
-Studio keeps its knobs in three places: **Settings** for the app, **Engines** for voice engines, and **Integrations** for the outside API. Settings is the small one on purpose.
+Studio's settings live in the **Settings** group at the bottom of the sidebar, laid out like System Settings on a Mac: **General** for the app, **Engines** for voice engines, **Outside apps** for the outside API, and **About**. Each one is a single column of grouped rows.
 
-## Settings (MANAGE > Settings)
+## General
 
-Settings has a **General** tab, an **About** tab, and a **Developer** tab when Developer Mode is on.
+- **Theme** (Appearance): System, Light or Dark. System follows your computer and switches when it does. See [[Theming and Responsive]]. This is the only place to change it; the sidebar has no theme button.
+- **Default engine** and **Default voice** (Rendering): the last stop when Studio picks a voice. A line uses its character's voice, then the chapter's, then the book's, then these.
+- **Stability mode:** a more careful text cleanup before rendering. Engines that use it tidy quotes, dashes, unusual characters and other things that trip up speech engines.
+- **Parallel rendering:** how many segments Studio renders at once (see below).
+- **LAN access** (Network): lets other devices on your network (a phone, another computer) make changes: edit books, start renders, change voices. Without it they can still open and browse Studio. It's off by default and can only be turned on from the computer running Studio.
+- **Hugging Face token** (Publishing): needed to publish voices to Hugging Face from the voice page. Make a token with write access on Hugging Face. A saved token shows **Configured**.
+- **Developer mode:** adds a **Developer** pane to the Settings group, the Developer links in the sidebar, and the debug copy buttons in the chapter toolbar and queue rows. Off by default; meant for plugin authors and bug hunts.
 
-### General
-
-- **Theme:** System, Light or Dark. System follows your computer and switches when it does. See [[Theming and Responsive]].
-- **LAN Access:** lets other devices on your network (a phone, another computer) make changes: edit books, start renders, change voices. Without it they can still open and browse Studio. It's off by default and can only be turned on from the computer running Studio.
-- **Developer Mode:** shows the Developer tab and the debug copy buttons in the chapter toolbar and queue rows. Off by default; meant for plugin authors and bug hunts.
-- **Stability Mode:** a more careful text cleanup before rendering. Engines that use it tidy quotes, dashes, unusual characters and other things that trip up speech engines.
-- **Default Engine** and **Default Voice:** the last stop when Studio picks a voice. A line uses its character's voice, then the chapter's, then the book's, then these.
-- **Parallel Segment Rendering:** how many segments Studio renders at once (see below).
-- **Hugging Face Access Token:** needed to publish voices to Hugging Face from the Voice Lab. Make a token with write access on Hugging Face.
+Changes save as you make them.
 
 ### Parallel Segment Rendering
 
@@ -34,28 +32,36 @@ How it behaves:
 - Studio never changes a number you saved. If free memory drops below what that number needs, new renders start at the most your computer can take right now, and the setting says so. Renders already going are not stopped.
 - The controls stop at the highest number that can ever apply: 8 overall, or an engine's own limit.
 
-### About
+## About
 
-Shows the Studio version, whether the TTS server is running, the health of each engine, and a **Credits** card: the licence, a reminder that each voice engine has its own terms (check them before selling audio made with it), the Studio Narrator credit with a **Copy Credit** button, and the maker credit.
+- **Audiobook Studio:** the version and which engines are loaded.
+- **Production tally:** how much audio, how many words and characters Studio has rendered, counted since the date shown. **Reset tally** starts a new count from now; past renders stay.
+- **Diagnostics:** the addresses Studio answers on (this computer, and your network) and whether the TTS server is running, with **Restart**.
+- **Credits:** the licence, a reminder that each voice engine has its own terms (check them before selling audio made with it), the Studio Narrator credit with a **Copy Credit** button, and the maker credit.
 
-### Developer (when Developer Mode is on)
+## Developer (when Developer mode is on)
 
 Links to the progress-bar test, the live event stream, the interactive demo, and the TTS API docs.
 
-## Engines (PLATFORM > Engines)
+## Engines
 
-Everything about voice engines:
+The pane lists, top to bottom:
 
-- **Plugin Registry:** install the official engines (Voxtral, ElevenLabs) at the exact version the project has checked. An engine you have shows **Installed**.
-- **Install from GitHub:** paste a repository link to install a community plugin. Community plugins aren't reviewed and install the latest code.
-- **Import Plugin (.zip):** install a plugin from a zip file.
-- **Engine cards:** settings (each engine supplies its own form), **Verify**, **Run Test**, diagnostics and logs, enable or disable, and **Uninstall**. An official engine shows a **Website** link.
-- **Concurrent Renders:** how many segments one engine may render at once. The same comfortable and most numbers apply.
-- **Reset calibration** for an engine's speed estimates.
-- **Refresh Plugins:** picks up newly added plugins and drops deleted ones. Engines that stay installed keep running, so a render isn't interrupted.
-- **Restart server:** restarts the voice server.
+- **No engine is on:** if no engine that can speak is on, a note says so and offers one button to fix it, such as **Turn on XTTS**. If that engine was never checked, Studio checks it first and turns it on only when the check passes.
+- **Installed:** one row per engine with its status (Ready, Not checked, Needs verification, Needs setup), a switch to turn it on or off, and an arrow. Click the engine's name to open its settings (each engine supplies its own form), **Verify**, **Run Test**, **Concurrent renders**, calibration reset, **Install Deps** when it needs them, and **Uninstall**. An official engine shows a **Website** link.
+- **Available to add:** the official engines you don't have yet (Voxtral, ElevenLabs), each with **Get**, installed at the exact version the project has checked. **Install from GitHub** takes a repository link for a community plugin; community plugins aren't reviewed and install the latest code.
+- **Engine server:** whether the voice server is running and when it was last checked, and **Restart engine server**.
 
-On an Intel Mac or a PC without an NVIDIA card, the page explains that XTTS is a poor fit there and that cloud engines still work.
+The **...** menu in the window's toolbar holds the rest:
+
+- **Import plugin file:** install a plugin from a zip file.
+- **Refresh plugins:** picks up newly added plugins and drops deleted ones. Engines that stay installed keep running, so a render isn't interrupted. During a render it says why it can't refresh yet.
+- **Show diagnostics:** the voice server's log, live.
+- **Module settings:** every engine's settings in one list. **Done** goes back.
+
+**Concurrent renders** is how many segments one engine may render at once. The same comfortable and most numbers apply as for Parallel rendering.
+
+On an Intel Mac or a PC without an NVIDIA card, the pane explains that XTTS is a poor fit there and that cloud engines still work.
 
 If an engine you turned on needs verifying again (it was updated, or its settings changed), a notice at the top of the app names it and offers **Verify now**.
 
@@ -67,14 +73,14 @@ Before anything installs, Studio shows the engine's name, version, where it come
 
 Only install plugins from sources you trust.
 
-## Integrations (PLATFORM > Integrations)
+## Outside apps
 
 The outside TTS API (`/api/v1/tts`) lets your own scripts and apps use Studio's engines.
 
 - **Allow outside apps:** the API is off until you turn this on. Turning it on makes an access key.
-- **Access key:** hidden until you press **Show**, with **Copy**. **Regenerate** makes a new key and stops the old one working. There's no keyless mode, and only the computer running Studio can show or change the key.
-- **Try it:** asks the server without your key and shows the answer: "Off · 403" while the switch is off, "On · key needed" when it's on.
-- The page also covers rate limiting and the endpoints. Queue priority is the `api_priority_mode` setting (see [[Queue and Jobs]]).
+- **Access key:** hidden until you press **Show**, with **Copy key**. **Reset key** makes a new key and stops the old one working (it asks first). There's no keyless mode, and only the computer running Studio can show or change the key.
+- **Status:** asks the server without your key and shows the answer: "Off · 403" while the switch is off, "On · key needed" when it's on. With the switch on, a note shows a `curl` line to try it from a terminal.
+- **Documentation:** the **Developer guide** (endpoints, security and examples, on the docs site) and the **API reference** served by your Studio. Queue priority is the `api_priority_mode` setting (see [[Queue and Jobs]]).
 
 ## What gets rendered
 

@@ -61,25 +61,25 @@ describe('ExternalApiCard', () => {
     expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('regenerate asks first, then replaces the key', async () => {
+  it('Reset key asks first, then replaces the key', async () => {
     m.fetchTtsApiStatus.mockResolvedValue({ enabled: true, has_key: true });
     m.regenerateTtsApiKey.mockResolvedValue('new-key-456');
     const confirm = vi.spyOn(window, 'confirm');
     render(<ExternalApiCard />);
-    await userEvent.click(await screen.findByRole('button', { name: /regenerate key/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /reset key/i }));
     expect(m.regenerateTtsApiKey).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).toContain('Apps using the old key stop working.');
-    await userEvent.click(within(dialog).getByRole('button', { name: /regenerate key/i }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /reset key/i }));
     expect(confirm).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: /show/i }));
     await waitFor(() => expect(screen.getByTestId('api-key-value').textContent).toBe('new-key-456'));
   });
 
-  it('declining the regenerate confirm changes nothing', async () => {
+  it('declining the Reset key confirm changes nothing', async () => {
     m.fetchTtsApiStatus.mockResolvedValue({ enabled: true, has_key: true });
     render(<ExternalApiCard />);
-    await userEvent.click(await screen.findByRole('button', { name: /regenerate key/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /reset key/i }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: /cancel/i }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -105,8 +105,8 @@ describe('ExternalApiCard', () => {
       const capsule = await screen.findByTestId('api-try-it-status');
       await waitFor(() => expect(capsule.textContent).toBe('Off \u00b7 403'));
       expect(capsule.dataset.tone).toBe('neutral');
-      expect(screen.getByText('Server answers')).toBeInTheDocument();
-      expect(screen.getByText('GET /api/v1/tts/engines')).toBeInTheDocument();
+      expect(screen.getByText('Status')).toBeInTheDocument();
+      expect(screen.getByText('What a caller with no key gets from GET /api/v1/tts/engines')).toBeInTheDocument();
       expect(screen.queryByTestId('api-try-it-curl')).toBeNull();
       expect(m.probeTtsApi).toHaveBeenCalledWith();
     });

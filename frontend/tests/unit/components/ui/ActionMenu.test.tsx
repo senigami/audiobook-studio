@@ -87,3 +87,35 @@ describe('ActionMenu', () => {
         expect(onDelete).toHaveBeenCalled()
     })
 })
+
+describe('ActionMenu keyboard', () => {
+    it('says whether it is open and which element it controls', async () => {
+        render(<ActionMenu items={[{ label: 'Item A', onClick: vi.fn() }]} entityLabel="Engines" />)
+        const trigger = screen.getByRole('button', { name: 'More actions for Engines' })
+        expect(trigger).toHaveAttribute('aria-expanded', 'false')
+        fireEvent.click(trigger)
+        const item = await screen.findByRole('button', { name: 'Item A' })
+        expect(trigger).toHaveAttribute('aria-expanded', 'true')
+        expect(item.closest(`#${CSS.escape(trigger.getAttribute('aria-controls') ?? '')}`)).not.toBeNull()
+    })
+
+    it('moves focus to the first enabled item on open and back to the trigger on Escape', async () => {
+        render(<ActionMenu items={[
+            { label: 'Off', onClick: vi.fn(), disabled: true },
+            { label: 'First', onClick: vi.fn() },
+            { label: 'Second', onClick: vi.fn() },
+        ]} entityLabel="Engines" />)
+        const trigger = screen.getByRole('button', { name: 'More actions for Engines' })
+        fireEvent.click(trigger)
+        await waitFor(() => expect(screen.getByRole('button', { name: 'First' })).toHaveFocus())
+
+        fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowDown' })
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Second' })).toHaveFocus())
+        fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowDown' })
+        await waitFor(() => expect(screen.getByRole('button', { name: 'First' })).toHaveFocus())
+
+        fireEvent.keyDown(document, { key: 'Escape' })
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'First' })).toBeNull())
+        expect(trigger).toHaveFocus()
+    })
+})

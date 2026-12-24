@@ -48,7 +48,7 @@ describe('AboutSettingsPanel credits', () => {
       system_info: {},
     } as never);
     renderPanel();
-    expect(await screen.findByText('Studio Version')).toBeInTheDocument();
+    expect(await screen.findByText('Version')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Credits' })).toBeInTheDocument();
   });
 
@@ -56,7 +56,7 @@ describe('AboutSettingsPanel credits', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.mocked(api.fetchHome).mockRejectedValue(new Error('backend down'));
     renderPanel();
-    expect(await screen.findByText('Studio Version')).toBeInTheDocument();
+    expect(await screen.findByText('Version')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Credits' })).toBeInTheDocument();
   });
 });

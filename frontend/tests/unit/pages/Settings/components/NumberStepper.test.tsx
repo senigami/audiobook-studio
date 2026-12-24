@@ -6,7 +6,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { NumberStepper, SettingCard } from '@/pages/Settings/components/SettingsComponents';
+import { NumberStepper } from '@/pages/Settings/components/SettingsComponents';
 import { Layers } from 'lucide-react';
 
 const Stepper: React.FC<{ value: number; max: number; disabled?: boolean; describedBy?: string }> = (props) => (

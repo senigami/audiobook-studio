@@ -1,20 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import { displayUrl } from '@/utils/safeUrl';
-import { ChevronRight, Cloud, Play, ShieldCheck, Download, Trash2, ShieldAlert, Loader2, Blend } from 'lucide-react';
+import { ChevronRight, Play, ShieldCheck, Download, Trash2, Loader2 } from 'lucide-react';
 import type { TtsEngine, Settings } from '@/types';
 import { api } from '@/api';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { PluginTrustModal, type PluginPreviewInfo } from '@/components/overlays/PluginTrustModal';
-import { ToggleButton, NumberStepper, CapHintText, CapRefusalMessage, CapWarningMessage } from '@/pages/Settings/components/SettingsComponents';
-import { isParallelCapRefused } from '@/api/capRefusal';
-import { capHint, capWarning, PARALLEL_CAP_COPY } from '@/utils/parallelCapCopy';
+import { ToggleButton } from '@/pages/Settings/components/SettingsComponents';
 import type { CapLimitReason } from '@/hooks/useEngineConcurrency';
-import { getEngineStatusLabel, getBadgeStyles } from '@/pages/Settings/settingsRouteHelpers';
+import { StatusCapsule } from '@/components/ui/StatusCapsule';
+import { engineStatusCapsule, isDelegationOnly } from '@/pages/Engines/components/engineStatus';
+import { EngineCapControl } from '@/pages/Engines/components/EngineCapControl';
 import { EngineDevPanel } from '@/pages/Engines/components/EngineDevPanel';
 import { mergeScenarioEngine } from '@/pages/Engines/components/engineScenarioMerge';
 import { EngineCalibrationChip, EngineCalibrationSection } from '@/pages/Engines/components/EngineCalibrationSection';
 import { EngineSettingsForm } from '@/pages/Engines/components/EngineSettingsForm';
 import { EngineTestSample } from '@/pages/Engines/components/EngineTestSample';
+import { EngineSetupNotices } from '@/pages/Engines/components/EngineSetupNotices';
 import { verificationReason } from '@/utils/engineVerification';
 import '@/pages/Engines/components/EngineCard.css';
 
@@ -22,11 +23,6 @@ const getErrorMessage = (err: any): string => {
   if (typeof err === 'string') return err;
   return err.message || err.error || 'Unknown error';
 };
-
-// Fallback ceiling when a plugin's manifest doesn't declare
-// behavior.max_concurrent_workers — matches the MAX_GLOBAL_CONCURRENT_SYNTHESIS
-// backstop (app/orchestration/scheduler/resources.py:44-46).
-const DEFAULT_ENGINE_CAP_CEILING = 8;
 
 export const EngineCard: React.FC<{
   engine: TtsEngine;
@@ -65,40 +61,6 @@ export const EngineCard: React.FC<{
   });
   const [activeScenario, setActiveScenario] = useState<any | null>(null);
   const [devLogs, setDevLogs] = useState<string[]>([]);
-  const [savingCap, setSavingCap] = useState(false);
-  const [capRefusal, setCapRefusal] = useState<string | null>(null);
-  const engineCapCeiling: number =
-    typeof engine.behavior?.max_concurrent_workers === 'number'
-      ? engine.behavior.max_concurrent_workers
-      : DEFAULT_ENGINE_CAP_CEILING;
-  const effectiveCapLimit = hardMax != null ? Math.min(engineCapCeiling, hardMax) : engineCapCeiling;
-  const capHintText = capHint({ safeMax, hardMax, ceiling: engineCapCeiling, memoryMeasurable });
-  const currentEngineCap = settings?.tts_engine_caps?.[engine.engine_id];
-  const [engineCapInput, setEngineCapInput] = useState<string>(
-    currentEngineCap != null ? String(currentEngineCap) : ''
-  );
-  const warnedCap = engineCapInput === '' ? effectiveCap ?? 0 : Number(engineCapInput) || 0;
-  const capWarningText = capWarning({ value: warnedCap, safeMax, memoryMeasurable });
-  // The setting this engine inherits; the limit line below explains a lower running number.
-  const inheritedCap = limitedBy ? requestedCap ?? effectiveCap : effectiveCap;
-  const inheritText = engineCapInput === '' && inheritedCap != null ? PARALLEL_CAP_COPY.inheritsGlobal(inheritedCap) : null;
-  const limitText =
-    limitedBy && effectiveCap != null && requestedCap != null && effectiveCap < requestedCap
-      ? limitedBy === 'memory'
-        ? PARALLEL_CAP_COPY.runningBelowSaved(requestedCap, effectiveCap)
-        : PARALLEL_CAP_COPY.engineCeiling(effectiveCap)
-      : null;
-  const capDescribedBy =
-    [
-      inheritText ? `engine-cap-inherit-${engine.engine_id}` : null,
-      limitText ? `engine-cap-limit-${engine.engine_id}` : null,
-      capHintText ? `engine-cap-hint-${engine.engine_id}` : null,
-      capWarningText ? `engine-cap-warning-${engine.engine_id}` : null,
-      capRefusal ? `engine-cap-error-${engine.engine_id}` : null,
-    ]
-      .filter(Boolean)
-      .join(' ') || undefined;
-
   const addDevLog = (msg: string) => {
     setDevLogs(prev => [`[${new Date().toLocaleTimeString()}] ${msg}`, ...prev].slice(0, 50));
   };
@@ -122,10 +84,6 @@ export const EngineCard: React.FC<{
     return () => clearInterval(id);
   }, [verifying]);
 
-  useEffect(() => {
-    setEngineCapInput(currentEngineCap != null ? String(currentEngineCap) : '');
-  }, [currentEngineCap, engine.engine_id]);
-
   const displayEngine = activeScenario
     ? mergeScenarioEngine(engine, activeScenario.engine_detail)
     : engine;
@@ -134,26 +92,20 @@ export const EngineCard: React.FC<{
   // it: a later verification from elsewhere (the page notice) or a lost
   // verification after a reload replaces it.
   const shownOutcome = verifyOutcome && verifyOutcome.ok === Boolean(displayEngine.verified) ? verifyOutcome : null;
-  const uiMetadata = displayEngine.settings_schema?.['x-ui'];
-  // Single merged status/verification badge — status and verification used to
-  // render as two separate pills that doubled up on the same signal for the
-  // common case (e.g. status "unverified" already means "not ready because
-  // unverified", so a second "UNVERIFIED" pill next to "NOT READY" repeated
-  // it). One badge is now the single source of truth for this card's
-  // readiness, keeping the header to at most 2 indicators (badge + optional
-  // cloud glyph) at any viewport width.
-  const tone = displayEngine.status === 'ready'
-    ? (displayEngine.verified ? 'blue' : 'yellow')
-    : displayEngine.status === 'needs_setup' || displayEngine.status === 'unverified'
-      ? 'yellow'
-      : displayEngine.status === 'invalid_config'
-        ? 'red'
-        : 'gray';
-  const statusLabel = displayEngine.status === 'ready' && !displayEngine.verified
-    ? 'READY · UNVERIFIED'
-    : displayEngine.status === 'unverified'
-      ? 'UNVERIFIED'
-      : getEngineStatusLabel(displayEngine.status);
+  // One sentence-case capsule says how ready the engine is (M5).
+  const statusCapsule = engineStatusCapsule(displayEngine);
+  const [open, setOpen] = useState(false);
+  const rowId = useId();
+  const bodyId = `${rowId}-body`;
+  const subId = `${rowId}-sub`;
+  // "Runs on this computer · 1.0.1": where it runs, then its version. A
+  // delegation-only engine (Mixed) says what it does instead.
+  const subtitle = [
+    isDelegationOnly(displayEngine)
+      ? 'Uses a different engine per character'
+      : displayEngine.cloud ? 'Cloud voices' : 'Runs on this computer',
+    displayEngine.version ? displayEngine.version : null,
+  ].filter(Boolean).join(' · ');
   const canEnable = displayEngine.can_enable ?? (displayEngine.status === 'ready' || displayEngine.enabled);
   const missingDependencies = Array.isArray(displayEngine.missing_dependencies)
     ? displayEngine.missing_dependencies.filter((dep): dep is string => Boolean(dep && String(dep).trim()))
@@ -263,130 +215,90 @@ export const EngineCard: React.FC<{
     }
   };
 
-  // Saves through the single-key PUT, which merges one engine's override
-  // server-side (a whole-map POST from a stale copy could clobber another
-  // engine's override). Typed values above the hard limit still go to the
-  // server so the refusal can explain itself.
-  const handleSaveEngineCap = async (rawValue: string) => {
-    if (activeScenario) {
-      addDevLog(`Simulated: Concurrency cap saved for ${displayEngine.display_name}.`);
-      return;
-    }
-    const blank = rawValue.trim() === '';
-    const parsed = parseInt(rawValue, 10);
-    if (blank ? currentEngineCap == null : Number.isNaN(parsed) || parsed < 1) return;
-    // Blank with a saved override clears it back to the Settings value.
-    const next = blank ? null : Math.min(parsed, engineCapCeiling);
-    setEngineCapInput(next == null ? '' : String(next));
-    setSavingCap(true);
-    setCapRefusal(null);
-    try {
-      await api.saveEngineCap(engine.engine_id, next);
-      await onUpdate();
-      onLimitsRefresh?.();
-      onShowNotification?.(`${engine.display_name} concurrency cap saved.`);
-    } catch (err) {
-      if (isParallelCapRefused(err)) {
-        // Nothing was saved: snap the field back and keep the reason on screen.
-        console.info('Cap save refused', err.refusal.correlation_id);
-        setCapRefusal(err.refusal.message);
-        setEngineCapInput(currentEngineCap != null ? String(currentEngineCap) : '');
-        onLimitsRefresh?.();
-      } else {
-        console.error('Failed to save engine concurrency cap', err);
-        setEngineCapInput(currentEngineCap != null ? String(currentEngineCap) : '');
-        onShowNotification?.(PARALLEL_CAP_COPY.genericSaveError);
-      }
-    } finally {
-      setSavingCap(false);
-    }
-  };
-
   return (
-    <details className="engine-card">
-      <summary className="engine-card__header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
-          <ChevronRight size={17} color="var(--text-muted)" className="details-chevron" />
+    <div className={`engine-row${open ? ' engine-row--open' : ''}`} data-testid={`engine-row-${engine.engine_id}`}>
+      {/* A System Settings row (M5): icon, name and subtitle, status capsule,
+          switch, disclosure chevron. The name is the disclosure button (the
+          accordion pattern), so the switch is never nested inside it; a click
+          anywhere else on the row that is not a control also toggles it. */}
+      <div
+        className="engine-row__summary"
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest('button, a, input, select, textarea, label')) return;
+          setOpen((value) => !value);
+        }}
+      >
+        <span className="inset-nav-row__icon engine-row__icon" aria-hidden="true">
           {engine.logo_url ? (
-            <div className="engine-card__logo">
-              <img
-                src={engine.logo_url}
-                alt={`${engine.display_name} logo`}
-                onError={(e) => {
-                   // Fallback for broken images
-                   (e.target as HTMLImageElement).style.display = 'none';
-                }}
-              />
-            </div>
-          ) : (
-            // No manifest-declared logo (e.g. a composite/orchestrator engine like
-            // Mixed Synthesis that isn't tied to any real vendor's branding) —
-            // render a generic icon so the row still has a scanning anchor.
-            <div className="engine-card__logo engine-card__logo--fallback" data-testid="engine-card-fallback-icon">
-              <Blend size={20} aria-hidden="true" />
-            </div>
-          )}
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <h3 className="engine-card__title">{displayEngine.display_name}</h3>
-              {displayEngine.dev?.enabled && (
-                <span className="engine-card__dev-badge">
-                  DEV
-                </span>
-              )}
-            </div>
-            <p className="engine-card__subtitle">
-              {displayEngine.engine_id} {displayEngine.version ? `• v${displayEngine.version}` : ''}
-            </p>
-            {/* Calibration chip row — visible in collapsed header */}
-            <EngineCalibrationChip
-              engine={displayEngine}
-              saving={saving}
-              onResetCalibration={handleResetCalibration}
-            />
-          </div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', justifyContent: 'flex-end', rowGap: '0.5rem' }}>
-          {displayEngine.cloud && <Cloud size={15} color="var(--warning-text)" />}
-          <div style={{ marginRight: '0.5rem' }}>
-            <ToggleButton
-              enabled={displayEngine.enabled}
-              busy={saving}
-              disabled={saving || (!displayEngine.enabled && !canEnable)}
-              title={displayEngine.enabled ? 'Disable plugin' : enablementMessage || (displayEngine.verified ? 'Enable plugin' : 'Verify this engine before enabling it.')}
-              onClick={async (e: React.MouseEvent) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (!displayEngine.enabled && !canEnable) return;
-                if (activeScenario) {
-                  addDevLog(`Simulated: ${displayEngine.display_name} ${!displayEngine.enabled ? 'enabled' : 'disabled'}.`);
-                  return;
-                }
-                setSaving(true);
-                try {
-                  await api.updateEngineSettings(displayEngine.engine_id, { enabled: !displayEngine.enabled });
-                  await onUpdate();
-                  onShowNotification?.(`${displayEngine.display_name} ${!displayEngine.enabled ? 'enabled' : 'disabled'}.`);
-                } catch (err) {
-                  const msg = getErrorMessage(err);
-                  if (engine.dev?.enabled) addDevLog(`Error: ${msg}`);
-                  onShowNotification?.(`Failed to ${!displayEngine.enabled ? 'enable' : 'disable'} ${displayEngine.display_name}.`);
-                } finally {
-                  setSaving(false);
-                }
+            <img
+              src={engine.logo_url}
+              alt=""
+              onError={(e) => {
+                // Fallback for broken images: the tile keeps its letter.
+                (e.target as HTMLImageElement).style.display = 'none';
               }}
             />
-          </div>
-          <span
-            className="engine-status-badge"
-            style={getBadgeStyles(tone)}
-          >
-            {statusLabel}
+          ) : null}
+          <span className="engine-row__letter">{(displayEngine.display_name || displayEngine.engine_id).charAt(0).toUpperCase()}</span>
+        </span>
+        <span className="inset-nav-row__text">
+          <span className="engine-row__title-line">
+            <h3 className="inset-nav-row__title engine-row__title">
+              <button
+                type="button"
+                className="engine-row__toggle"
+                aria-expanded={open}
+                aria-controls={bodyId}
+                aria-describedby={subId}
+                onClick={() => setOpen((value) => !value)}
+              >
+                {displayEngine.display_name}
+              </button>
+            </h3>
+            {displayEngine.dev?.enabled && <span className="engine-card__dev-badge">Dev</span>}
           </span>
-        </div>
-
-      </summary>
-      <div className="engine-card__body">
+          <span className="inset-nav-row__sub" id={subId}>{subtitle}</span>
+          {/* Calibration chip row, visible in the collapsed row */}
+          <EngineCalibrationChip
+            engine={displayEngine}
+            saving={saving}
+            onResetCalibration={handleResetCalibration}
+          />
+        </span>
+        <span className="inset-nav-row__trail engine-row__trail">
+          <StatusCapsule tone={statusCapsule.tone} testId={`engine-status-${engine.engine_id}`}>{statusCapsule.label}</StatusCapsule>
+          <ToggleButton
+            ariaLabel={`${displayEngine.display_name} on`}
+            enabled={displayEngine.enabled}
+            busy={saving}
+            disabled={saving || (!displayEngine.enabled && !canEnable)}
+            title={displayEngine.enabled ? 'Turn off' : enablementMessage || (displayEngine.verified ? 'Turn on' : 'Verify this engine before turning it on.')}
+            onClick={async (e: React.MouseEvent) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!displayEngine.enabled && !canEnable) return;
+              if (activeScenario) {
+                addDevLog(`Simulated: ${displayEngine.display_name} ${!displayEngine.enabled ? 'enabled' : 'disabled'}.`);
+                return;
+              }
+              setSaving(true);
+              try {
+                await api.updateEngineSettings(displayEngine.engine_id, { enabled: !displayEngine.enabled });
+                await onUpdate();
+                onShowNotification?.(`${displayEngine.display_name} ${!displayEngine.enabled ? 'enabled' : 'disabled'}.`);
+              } catch (err) {
+                const msg = getErrorMessage(err);
+                if (engine.dev?.enabled) addDevLog(`Error: ${msg}`);
+                onShowNotification?.(`Failed to ${!displayEngine.enabled ? 'enable' : 'disable'} ${displayEngine.display_name}.`);
+              } finally {
+                setSaving(false);
+              }
+            }}
+          />
+          <ChevronRight size={16} aria-hidden="true" className="inset-nav-row__chevron details-chevron" />
+        </span>
+      </div>
+      <div className="engine-card__body" id={bodyId} hidden={!open}>
         <EngineCalibrationSection
           engine={displayEngine}
           saving={saving}
@@ -417,52 +329,12 @@ export const EngineCard: React.FC<{
           </div>
         )}
 
-        {displayEngine.cloud && (
-          <div
-            style={{
-              marginBottom: '1.25rem',
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '0.6rem',
-              padding: '0.85rem',
-              borderRadius: '12px',
-              border: `1px solid ${uiMetadata?.privacy_tone === 'warning' ? 'var(--warning-tint-border)' : 'var(--border)'}`,
-              background: uiMetadata?.privacy_tone === 'warning' ? 'var(--warning-tint-bg)' : 'var(--surface-dim)',
-              color: uiMetadata?.privacy_tone === 'warning' ? 'var(--warning-text)' : 'var(--text-secondary)',
-              fontSize: '0.82rem',
-            }}
-          >
-            <Cloud size={16} style={{ marginTop: '0.1rem', flexShrink: 0 }} />
-            <span>Privacy: cloud engines may send text and optional reference audio to external servers.</span>
-          </div>
-        )}
-
-        {(setupMessage || dependencyMessage || displayEngine.status === 'needs_setup') && (
-          <div className="engine-setup-notice">
-            <ShieldAlert size={16} style={{ marginTop: '0.1rem', flexShrink: 0 }} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-              <strong className="engine-setup-notice__title">Setup required</strong>
-              <span>
-                {setupMessage || 'This engine is waiting on a setup step before it can be used.'}
-              </span>
-              {dependencyMessage && (
-                <div style={{ marginTop: '0.2rem', padding: '0.4rem 0.6rem', background: 'var(--surface-dim)', borderRadius: '6px', fontSize: '0.78rem', fontStyle: 'italic' }}>
-                  Missing: {dependencyMessage}
-                </div>
-              )}
-              {needsDependencyInstall && (
-                <span style={{ marginTop: '0.4rem' }}>
-                  Install Deps installs the Python packages listed for this engine in the same environment Studio is running in.
-                </span>
-              )}
-              {displayEngine.verified === false && !displayEngine.settings_schema?.['x-ui']?.hide_verification_guidance && (
-                <span>
-                  {displayEngine.display_name} verification uses your Default Voice from General settings as the reference sample.
-                </span>
-              )}
-            </div>
-          </div>
-        )}
+        <EngineSetupNotices
+          engine={displayEngine}
+          setupMessage={setupMessage}
+          dependencyMessage={dependencyMessage}
+          needsDependencyInstall={needsDependencyInstall}
+        />
 
         {(verifying || shownOutcome || displayEngine.status === 'unverified') && (
           <div
@@ -511,56 +383,22 @@ export const EngineCard: React.FC<{
             flag means "this engine's chapters use Studio's chunk-group fan-out
             with resumable recovery" (see app/engines/behavior.py), which XTTS
             also declares despite being a real synthesizer with genuine
-            per-engine concurrency worth capping. The two were previously
-            conflated, which hid this control for XTTS entirely. */}
-        {!(Array.isArray(displayEngine.behavior?.features) && displayEngine.behavior.features.includes('delegation_only')) && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '1rem',
-            padding: '0.85rem 1rem',
-            borderRadius: '12px',
-            border: '1px solid var(--border)',
-            background: 'var(--surface-light)',
-            marginBottom: '1.25rem',
-            flexWrap: 'wrap',
-          }}
-        >
-          <div>
-            <label htmlFor={`engine-cap-${engine.engine_id}`} style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--text-primary)', display: 'block' }}>
-              Concurrent Renders
-            </label>
-            <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-muted)', fontSize: '0.8rem', lineHeight: 1.4 }}>
-              {PARALLEL_CAP_COPY.engineCardDescription(effectiveCapLimit)}
-            </p>
-            {inheritText && <CapHintText id={`engine-cap-inherit-${engine.engine_id}`}>{inheritText}</CapHintText>}
-            {limitText && <CapHintText id={`engine-cap-limit-${engine.engine_id}`}>{limitText}</CapHintText>}
-            {capHintText && <CapHintText id={`engine-cap-hint-${engine.engine_id}`}>{capHintText}</CapHintText>}
-            {capWarningText && <CapWarningMessage id={`engine-cap-warning-${engine.engine_id}`}>{capWarningText}</CapWarningMessage>}
-            {capRefusal && <CapRefusalMessage id={`engine-cap-error-${engine.engine_id}`}>{capRefusal}</CapRefusalMessage>}
-          </div>
-          <NumberStepper
-            id={`engine-cap-${engine.engine_id}`}
-            ariaLabel={`${engine.display_name} concurrent render cap`}
-            value={engineCapInput === '' ? effectiveCap ?? 1 : Number(engineCapInput) || 1}
-            displayValue={engineCapInput}
-            min={1}
-            max={effectiveCapLimit}
-            describedBy={capDescribedBy}
-            disabled={savingCap}
-            onStep={(next) => {
-              setEngineCapInput(String(next));
-              handleSaveEngineCap(String(next));
-            }}
-            onInputChange={(raw) => {
-              setCapRefusal(null);
-              setEngineCapInput(raw);
-            }}
-            onInputBlur={(raw) => handleSaveEngineCap(raw)}
+            per-engine concurrency worth capping. */}
+        {!isDelegationOnly(displayEngine) && (
+          <EngineCapControl
+            engine={engine}
+            settings={settings}
+            safeMax={safeMax}
+            hardMax={hardMax}
+            effectiveCap={effectiveCap}
+            requestedCap={requestedCap}
+            limitedBy={limitedBy}
+            memoryMeasurable={memoryMeasurable}
+            onUpdate={onUpdate}
+            onLimitsRefresh={onLimitsRefresh}
+            onShowNotification={onShowNotification}
+            onSimulated={activeScenario ? addDevLog : undefined}
           />
-        </div>
         )}
 
         <div className="engine-card__footer">
@@ -748,6 +586,6 @@ export const EngineCard: React.FC<{
           }}
         />
       </div>
-    </details>
+    </div>
   );
 };

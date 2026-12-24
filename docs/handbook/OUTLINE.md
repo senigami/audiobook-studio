@@ -44,7 +44,7 @@ The table of contents for the handbook in this folder, one line per page with it
 - [Voice Lab](index.html#user-guide/voice-lab): Create, build, test, version and share a voice.
 - [Voice Icons & Tags](index.html#user-guide/voice-tags-icons): Pictures, tags, search and Hugging Face sharing for voices.
 - [Queue & Activity](index.html#user-guide/processing-queue): Watch and control background rendering and assembly.
-- [Settings, Engines & Integrations](index.html#user-guide/settings): App settings, engine management and the outside API.
+- [Settings: General, Engines, Outside apps, About](index.html#user-guide/settings): App settings, engine management and the outside API.
 - [Audio Guidance & Formats](index.html#user-guide/audio-formats): What goes in, what comes out, and how to keep quality high.
 - [Troubleshooting & FAQ](index.html#user-guide/troubleshooting): Common problems and how to clear them.
 

@@ -101,7 +101,7 @@ describe('MobileNavDrawer', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.queryByText('Developer')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Developer' })).toBeNull();
 
     act(() => {
       setDevModeEnabled(true);
@@ -112,24 +112,20 @@ describe('MobileNavDrawer', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('Developer')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Developer' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Progress test' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Event stream' })).toBeTruthy();
   });
 
-  it('uses the shared theme toggle behavior', async () => {
-    document.documentElement.dataset.theme = 'light';
-
+  it('has no theme toggle: theme lives in Settings > General', () => {
     render(
       <MemoryRouter>
         <MobileNavDrawer open={true} onClose={vi.fn()} />
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }));
-
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
-    expect(await screen.findByRole('button', { name: 'Switch to light mode' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /switch to (dark|light) mode/i })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Settings' })).toBeTruthy();
   });
 
   it('traps focus inside the drawer, wrapping Tab from the last item back to the first', () => {

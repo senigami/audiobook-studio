@@ -16,10 +16,7 @@ const baseProps = {
   onShowNotification: vi.fn(),
 };
 
-const lanSwitch = (): HTMLButtonElement => {
-  const card = screen.getByText('LAN Access').parentElement!.parentElement!.parentElement!;
-  return card.querySelector('button[role="switch"]') as HTMLButtonElement;
-};
+const lanSwitch = (): HTMLButtonElement => screen.getByRole('switch', { name: 'LAN access' }) as HTMLButtonElement;
 
 describe('GeneralSettingsPanel LAN Access', () => {
   beforeEach(() => {

@@ -3,6 +3,7 @@ import { CircleAlert, Loader2 } from 'lucide-react';
 import type { TtsEngine } from '@/types';
 import type { VoiceGroup } from '@/hooks/useVoicesData';
 import { getVoiceDefaultProfile, getVoiceProfileEngine } from '@/utils/voiceProfiles';
+import { canTurnOn } from '@/utils/engineVerification';
 
 export type BlockedVoicesFix =
     | { kind: 'turn-on'; engineId: string; label: string }
@@ -18,11 +19,6 @@ export interface BlockedVoicesSummary {
 function voiceEngineId(voice: VoiceGroup): string | null {
     const profile = getVoiceDefaultProfile(voice.profiles);
     return getVoiceProfileEngine(profile) ?? null;
-}
-
-/** Whether an installed engine that is off may be turned on from here (same rule as the Engines page toggle). */
-function canTurnOn(engine: TtsEngine): boolean {
-    return !engine.enabled && (engine.can_enable ?? engine.status === 'ready');
 }
 
 /**

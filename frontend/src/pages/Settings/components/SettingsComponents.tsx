@@ -1,63 +1,6 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
 import { AlertCircle, Minus, Plus, TriangleAlert } from 'lucide-react';
-import type { SettingsTab } from '@/pages/Settings/settingsRouteConfig';
-import type { RuntimeService } from '@/types';
-import { api } from '@/api';
 import './SettingsComponents.css';
-
-export const SettingsTabLink: React.FC<{ tab: SettingsTab; active: boolean }> = ({ tab, active }) => {
-  const Icon = tab.icon;
-  return (
-    <NavLink
-      to={tab.path}
-      end={tab.path === '/settings'}
-      aria-current={active ? 'page' : undefined}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.75rem',
-        padding: '0.85rem',
-        borderRadius: '12px',
-        textDecoration: 'none',
-        color: active ? 'white' : 'var(--text-secondary)',
-        background: active ? 'var(--action-primary)' : 'transparent',
-        boxShadow: active ? 'var(--shadow-sm)' : 'none',
-        fontWeight: 800,
-      }}
-    >
-      <Icon size={17} strokeWidth={active ? 2.6 : 2} />
-      <span>{tab.label}</span>
-    </NavLink>
-  );
-};
-
-export const TabHeading: React.FC<{ tab: SettingsTab }> = ({ tab }) => {
-  const Icon = tab.icon;
-  return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem', marginBottom: '1.25rem' }}>
-      <div
-        style={{
-          width: 38,
-          height: 38,
-          borderRadius: '12px',
-          display: 'grid',
-          placeItems: 'center',
-          color: 'var(--action-primary)',
-          background: 'var(--accent-glow)',
-        }}
-      >
-        <Icon size={20} />
-      </div>
-      <div>
-        <h2 style={{ margin: 0, fontSize: '1.25rem', color: 'var(--text-primary)' }}>{tab.label}</h2>
-        <p style={{ margin: '0.25rem 0 0 0', color: 'var(--text-muted)', fontSize: '0.9rem', lineHeight: 1.5 }}>
-          {tab.description}
-        </p>
-      </div>
-    </div>
-  );
-};
 
 /** Muted explanatory line under a control. Not a live region: polls would make it noisy. */
 export const CapHintText: React.FC<{ id: string; children: React.ReactNode }> = ({ id, children }) => (
@@ -114,40 +57,48 @@ export const CapRefusalMessage: React.FC<{ id: string; children: React.ReactNode
   </div>
 );
 
-export const SettingCard: React.FC<{
-  icon: React.ComponentType<{ size?: number }>;
+/**
+ * An inset group (design-system.md, inset grouped rows): a sentence-case
+ * heading above one rounded group of rows, and an optional footnote under it.
+ */
+export const SettingsGroup: React.FC<{
+  id: string;
   title: string;
-  description: string;
-  /** Extra lines under the description (a hint, an inline error), in the same text column. */
+  footnote?: React.ReactNode;
+  children: React.ReactNode;
+  /** Lets a script move focus to the heading (tabIndex -1), e.g. after a view change. */
+  focusableHeading?: boolean;
+}> = ({ id, title, footnote, children, focusableHeading }) => (
+  <section aria-labelledby={`${id}-heading`} className="settings-group">
+    <h2 id={`${id}-heading`} className="inset-heading" tabIndex={focusableHeading ? -1 : undefined}>{title}</h2>
+    <div className="inset-group">{children}</div>
+    {footnote ? <p className="inset-footnote">{footnote}</p> : null}
+  </section>
+);
+
+/**
+ * One settings row, as in macOS System Settings: a title and a plain
+ * subtitle on the left, the control on the right. Hints and inline errors go
+ * under the subtitle, in the same text column.
+ */
+export const SettingsRow: React.FC<{
+  title: string;
+  /** Id for the title, so a control can be named by it (aria-labelledby). */
+  titleId?: string;
+  description?: React.ReactNode;
   hint?: React.ReactNode;
-  action: React.ReactNode;
-}> = ({ icon: Icon, title, description, hint, action }) => (
-  <div
-    style={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      flexWrap: 'wrap',
-      gap: '0.85rem 1rem',
-      padding: '1rem',
-      borderRadius: '14px',
-      border: '1px solid var(--border)',
-      background: 'var(--surface-light)',
-    }}
-  >
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem', minWidth: 0, flex: '1 1 220px' }}>
-      <div style={{ color: 'var(--action-primary)', marginTop: '0.1rem', flexShrink: 0 }}>
-        <Icon size={20} />
-      </div>
-      <div style={{ minWidth: 0 }}>
-        <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-primary)' }}>{title}</h3>
-        <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: 1.5 }}>
-          {description}
-        </p>
-        {hint}
-      </div>
+  leading?: React.ReactNode;
+  control?: React.ReactNode;
+  testId?: string;
+}> = ({ title, titleId, description, hint, leading, control, testId }) => (
+  <div className="inset-nav-row inset-nav-row--static" data-testid={testId}>
+    {leading}
+    <div className="inset-nav-row__text">
+      <span className="inset-nav-row__title" id={titleId}>{title}</span>
+      {description ? <span className="inset-nav-row__sub">{description}</span> : null}
+      {hint}
     </div>
-    {action}
+    {control ? <div className="inset-nav-row__trail">{control}</div> : null}
   </div>
 );
 
@@ -160,12 +111,13 @@ export const SettingCard: React.FC<{
  * visible text label, so callers should keep a `title`/adjacent label for
  * sighted users and rely on aria-checked for tests/assistive tech.
  */
-export const ToggleButton: React.FC<{ id?: string; enabled: boolean; busy: boolean; disabled?: boolean; title?: string; onClick: (e: React.MouseEvent) => void }> = ({ id, enabled, busy, disabled, title, onClick }) => (
+export const ToggleButton: React.FC<{ id?: string; enabled: boolean; busy: boolean; disabled?: boolean; title?: string; ariaLabel?: string; onClick: (e: React.MouseEvent) => void }> = ({ id, enabled, busy, disabled, title, ariaLabel, onClick }) => (
   <button
     id={id}
     type="button"
     role="switch"
     aria-checked={enabled}
+    aria-label={ariaLabel}
     disabled={busy || disabled}
     onClick={onClick}
     title={title}
@@ -342,86 +294,6 @@ export const NumberStepper: React.FC<{
       >
         <Plus size={14} strokeWidth={2.5} />
       </button>
-    </div>
-  );
-};
-
-export const StatusCard: React.FC<{
-  icon: React.ComponentType<{ size?: number }>;
-  label: string;
-  value: string;
-  subvalue: string;
-  tone?: 'blue' | 'yellow' | 'gray' | 'red';
-  getBadgeStyles: (tone: 'blue' | 'yellow' | 'gray' | 'red') => React.CSSProperties;
-}> = ({ icon: Icon, label, value, subvalue }) => {
-  // Note: `tone`/`getBadgeStyles` are accepted for backward-compat with
-  // callers but no longer drive a rendered element — the bottom accent bar
-  // they used to color was purely decorative (no semantic meaning to a
-  // user) and has been removed per design-critique P3.
-  return (
-    <div style={{ padding: '1.25rem', borderRadius: '16px', border: '1px solid var(--border)', background: 'var(--surface-light)', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: 'var(--text-muted)' }}>
-        <Icon size={16} />
-        <span style={{ fontSize: '0.82rem', fontWeight: 800 }}>{label}</span>
-      </div>
-      <div>
-        <div style={{ fontSize: '1.4rem', fontWeight: 700, color: 'var(--text-primary)' }}>{value}</div>
-        <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>{subvalue}</div>
-      </div>
-    </div>
-  );
-};
-
-export const DiagnosticRow: React.FC<{ icon: React.ComponentType<{ size?: number }>; label: string; value: string; subvalue?: string }> = ({ icon: Icon, label, value, subvalue }) => (
-  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem 1rem', padding: '0.8rem 0.9rem', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--background)' }}>
-    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: '1 1 160px' }}>
-      <div style={{ color: 'var(--action-primary)', flexShrink: 0 }}><Icon size={18} /></div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', minWidth: 0 }}>
-        <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-secondary)' }}>{label}</span>
-        {subvalue && <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{subvalue}</span>}
-      </div>
-    </div>
-    <span style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--text-primary)', background: 'var(--background)', padding: '0.35rem 0.65rem', borderRadius: '8px', border: '1px solid var(--border)', maxWidth: '100%', overflowWrap: 'anywhere', flexShrink: 1 }}>
-      {value}
-    </span>
-  </div>
-);
-
-export const RuntimeServiceRow: React.FC<{ service: RuntimeService; onRestart?: () => void | Promise<void> }> = ({ service, onRestart }) => {
-  const statusLabel = service.status || (service.healthy ? 'healthy' : 'unhealthy');
-  const canRestart = !!service.can_restart;
-
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem 1rem', padding: '0.8rem 0.9rem', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--background)' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', minWidth: 0, flex: '1 1 160px' }}>
-        <div style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--text-primary)' }}>{service.label}</div>
-        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', overflowWrap: 'anywhere' }}>
-          {service.url ? `${service.url}${service.port ? ` · port ${service.port}` : ''}` : 'not launched'}
-          {service.message ? ` · ${service.message}` : ''}
-        </div>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
-        <span style={{ fontSize: '0.8rem', fontWeight: 800, color: service.healthy ? 'var(--success-text)' : 'var(--warning-text-strong)' }}>
-          {statusLabel}
-        </span>
-        {canRestart && (
-          <button
-            type="button"
-            className="btn-glass"
-            onClick={async () => {
-              try {
-                await api.restartTtsServer();
-                await Promise.resolve(onRestart?.());
-              } catch (err) {
-                console.error('Failed to restart TTS Server', err);
-              }
-            }}
-            style={{ padding: '0.6rem 0.85rem', minHeight: 44, borderRadius: '8px', border: '1px solid var(--border)', fontWeight: 800, fontSize: '0.8rem' }}
-          >
-            Restart
-          </button>
-        )}
-      </div>
     </div>
   );
 };

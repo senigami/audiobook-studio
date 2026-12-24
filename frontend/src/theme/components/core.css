@@ -215,38 +215,26 @@
 }
 
 /* ==========================================================================
-   OfficialRegistryPanel (ST-3 task 009 — repeated inline patterns, see
-   design-docs/plans/active/simplification/styling_separation_execution/
-   01-map.md Part 3; no dedicated Engines-domain CSS file exists yet)
+   OfficialRegistryPanel: the meta line under an "Available to add" row
+   (Official mark, tags, platforms, requirements, links).
    ========================================================================== */
 
-.registry-card {
-  padding: 1.25rem;
-  border-radius: 16px;
-  border: 1px solid var(--border);
+.registry-row__meta {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.registry-chip {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.2rem;
-  font-size: 0.7rem;
+  gap: 2px var(--space-3);
+  margin-top: var(--space-1);
   color: var(--text-muted);
-  background: var(--surface);
-  padding: 2px var(--space-2);
-  border-radius: 12px;
-  border: 1px solid var(--border);
+  font-size: var(--type-caption);
 }
 
-.registry-link {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  color: var(--accent-text);
+.registry-row__meta a {
+  color: var(--action-primary);
   text-decoration: none;
-  font-weight: 600;
+}
+
+.registry-row__meta a:hover {
+  text-decoration: underline;
 }
 

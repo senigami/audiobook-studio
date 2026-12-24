@@ -6,11 +6,11 @@ Your scripts, Home Assistant or a local assistant can ask Studio for speech over
 
 The gateway is off until you turn it on:
 
-1. Open **Integrations** in the left rail.
+1. Open **Settings > Outside apps** in the sidebar.
 2. Turn on **Allow outside apps**. Studio makes an access key.
-3. Press **Show** or **Copy** to get the key. **Regenerate** makes a new one and stops the old one.
+3. Press **Show** or **Copy key** to get the key. **Reset key** makes a new one and stops the old one.
 
-Only the computer running Studio can turn the gateway on, or show or change its key. The **Try it** row on the same page shows what the server answers a caller with no key.
+Only the computer running Studio can turn the gateway on, or show or change its key. The **Status** row on the same page shows what the server answers a caller with no key.
 
 Interactive docs (they need the key too):
 

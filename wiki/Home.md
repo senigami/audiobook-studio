@@ -31,7 +31,7 @@ New to GitHub or the terminal? Start with Pinokio.
 - [[Library and Projects]]: the book tabs and the chapter workspace
 - [[Voices and Voice Profiles]]: Voices, Voice Lab, variants and bundles
 - [[Queue and Jobs]]: what the queue shows and how rendering works
-- [[Settings]]: the Settings, Engines and Integrations pages
+- [[Settings]]: General, Engines, Outside apps and About
 - [[Theming and Responsive]]: light, dark and small screens
 - [[Recording Guide]]: getting clean voice samples
 - [[File Formats and Audio Guidance]]: what goes in and what comes out
