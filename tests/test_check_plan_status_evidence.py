@@ -50,6 +50,10 @@ DONE_FORMS = [
     "| 008 | Thing | Shipped 2026-12-01 |",
     "| 009 | Thing | ✅ |",
     "| P0 | ~~**P0**~~ ✅ |",
+    "**Workstream:** W-PAR · **Risk:** low · **Status:** DONE (2026-06-26)",
+    "> **Status (2026-12-19): shipped.**",
+    "## BE-4 Remove duplicate timing math: DONE (2026-07-04)",
+    "### Milestone 1, safe base, **DONE (2026-06-20)**",
 ]
 
 EVIDENCE_SUFFIXES = [
@@ -96,6 +100,7 @@ def test_evidence_on_a_nested_sub_item_passes():
         ["  - [x] nested", "- parent sibling (#602)"],
         ["| 1 | DONE |", "| 2 | DONE (#602) |"],  # next table row
         ["- [x] Wire it", "## Section (#602)"],  # heading
+        ["## Part: DONE", "## Next part (#602)"],
         ["- [x] Wire it", ""],
     ],
 )
@@ -119,6 +124,9 @@ def test_evidence_two_lines_down_does_not_count():
         "| `isDoneStatus` | helper |",
         "The work is done and shipped.",
         "See the `- [x]` convention above.",
+        "### B1 SHIPPED feature: repoint the citing spec",
+        "## Done criteria",
+        "| Status: Ready | label |",
     ],
 )
 def test_lines_that_do_not_mark_done_pass(line):
@@ -133,6 +141,7 @@ def test_lines_that_do_not_mark_done_pass(line):
         "issue #abc anchor",
         "time 12:30",
         "v2.0 release",
+        "see [the plan](#3-the-plan)",  # a heading link, not issue 3
     ],
 )
 def test_things_that_look_like_evidence_but_are_not(text):
@@ -169,6 +178,19 @@ def test_lines_inside_a_code_fence_are_ignored():
     assert _flagged(lines) == [5]
 
 
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ["```x```", "- [x] after inline code"],  # one-line backticks are not a fence
+        ["```", "~~~", "```", "- [x] after the block"],  # ~~~ inside a ``` block does not close it
+        ["````", "```", "````", "- [x] after the block"],  # a shorter run does not close a longer one
+        ["```", "``` not a close", "```", "- [x] after the block"],
+    ],
+)
+def test_fence_edges_follow_commonmark(lines):
+    assert _flagged(lines) == [len(lines)]
+
+
 def test_next_line_inside_a_fence_is_not_evidence():
     assert _flagged(["- [x] Wire it", "```", "#602", "```"], added=[1]) == [1]
 
@@ -186,6 +208,12 @@ def test_tick_flip_is_not_carried_over():
 def test_one_removed_marker_carries_over_only_one_added_line():
     removed = ["- [x] Wire the collector"]
     assert _flagged(["- [x] Wire the collector", "- [x] Wire the collector"], removed=removed) == [2]
+
+
+def test_carry_over_pairs_with_the_closest_removed_marker():
+    removed = ["- [x] Wire the collector queue A (2026-12-19)", "- [x] Wire the collector queue B (2026-12-19)"]
+    added = ["- [x] Wire the collector queue B (2026-12-19) reworded", "- [x] Wire the collector queue A (2026-12-19)"]
+    assert _flagged(added, removed=removed) == []
 
 
 def test_unrelated_removed_marker_does_not_carry_over():
@@ -275,3 +303,35 @@ def test_main_fails_closed_when_git_cannot_resolve_a_ref(repo, capsys):
     _commit(repo, "design-docs/plans/a.md", "# Plan\n", "base")
     assert mod.main(["--base", "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef", "--head", "HEAD"]) == 2
     assert "not a pass" in capsys.readouterr().err
+
+
+def test_a_noprefix_git_config_does_not_hide_findings(repo):
+    _git(repo, "config", "diff.noprefix", "true")
+    _git(repo, "config", "diff.mnemonicPrefix", "true")
+    base = _commit(repo, "design-docs/plans/a.md", "# Plan\n", "base")
+    head = _commit(repo, "design-docs/plans/a.md", "# Plan\n- [x] nothing\n", "work")
+    assert [f.line for f in mod.run(base, head)] == [2]
+
+
+@pytest.mark.parametrize("name", ['we"ird.md', "back\\slash.md", "tab\there.md", "café.md"])
+def test_quoted_and_non_ascii_paths_are_read(repo, name):
+    base = _commit(repo, "design-docs/plans/keep.md", "x\n", "base")
+    head = _commit(repo, f"design-docs/plans/{name}", "- [x] nothing\n", "work")
+    assert [(f.path, f.line) for f in mod.run(base, head)] == [(f"design-docs/plans/{name}", 1)]
+
+
+def test_unicode_line_separators_do_not_shift_line_numbers(repo):
+    base = _commit(repo, "design-docs/plans/a.md", "# Plan\n", "base")
+    head = _commit(repo, "design-docs/plans/a.md", "# Plan\nx\u2028y\fz\n- [x] after\n", "work")
+    assert [f.line for f in mod.run(base, head)] == [3]
+
+
+def test_crlf_files_are_read(repo):
+    base = _commit(repo, "design-docs/plans/a.md", "# Plan\r\n", "base")
+    head = _commit(repo, "design-docs/plans/a.md", "# Plan\r\n- [x] nothing\r\n- [x] ok\r\n  (#5)\r\n", "work")
+    assert [f.line for f in mod.run(base, head)] == [2]
+
+
+def test_an_unreadable_diff_header_fails_closed():
+    with pytest.raises(mod.GitError):
+        mod.parse_diff("diff --git x y\n--- x\n+++ weird/path.md\n@@ -0,0 +1 @@\n+- [x] t\n")

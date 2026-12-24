@@ -90,10 +90,12 @@ DIFF_OUT=""
 DIFF_FAILED=0
 for R in "${PUSH_RANGES[@]}"; do
     # stdout only: merging stderr in would turn a warning on a SUCCESSFUL diff into a filename
-    out="$(git diff --name-only "$R" 2>/dev/null)"
+    # core.quotePath=false: by default git quotes a non-ASCII name ("caf\303\251.md"), and a
+    # quoted name never matches the path tests below, so its gates would silently not run.
+    out="$(git -c core.quotePath=false diff --name-only "$R" 2>/dev/null)"
     if [ $? -ne 0 ]; then
         echo "── could not compute the diff for ${R}:"
-        git diff --name-only "$R" 2>&1 >/dev/null | sed 's/^/     /'
+        git -c core.quotePath=false diff --name-only "$R" 2>&1 >/dev/null | sed 's/^/     /'
         DIFF_FAILED=1
     else
         DIFF_OUT="${DIFF_OUT}${out}"$'\n'

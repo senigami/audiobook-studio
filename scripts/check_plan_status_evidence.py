@@ -40,11 +40,13 @@ DONE_MARKERS: list[tuple[str, re.Pattern[str], str]] = [
     ),
     (
         "status-line",
-        # "Status: done", "**Status:** shipped", "- STATUS: complete", "status: built" (front matter).
-        # The done word must open the value, so "Status: not done" and "Status: partly built" pass.
+        # "Status: done", "**Status:** shipped", "- STATUS: complete", "status: built" (front matter),
+        # "> **Status (2026-12-19): shipped.**", and mid-line after a separator, as in task headers
+        # "**Workstream:** W-PAR · **Status:** DONE". The done word must open the value, so
+        # "Status: not done" and "Status: partly built" pass.
         re.compile(
-            r"^\s*(?:>\s*)*(?:[-*+]\s+)?[*_]*status[*_]*\s*:\s*[*_]*\s*(?:[^\w\s*_]+\s*)?"
-            r"(?:done|built|shipped|complete|completed)\b",
+            r"(?:^\s*(?:>\s*)*(?:[-*+]\s+)?|[·|]\s*)[*_]*status(?:\s*\([^)]*\))?[*_]*\s*:\s*[*_]*\s*"
+            r"(?:[^\w\s*_|]+\s*)?(?:done|built|shipped|complete|completed)\b",
             re.IGNORECASE,
         ),
         "status line says done/built/shipped/complete",
@@ -62,6 +64,13 @@ DONE_MARKERS: list[tuple[str, re.Pattern[str], str]] = [
         "table cell marks done/shipped/built/complete",
     ),
     (
+        "done-heading",
+        # "## BE-4 Remove duplicate timing math: DONE (2026-07-04)". Upper case only: a heading
+        # that names a category ("B1 SHIPPED feature") is not a marker, and "done" in a title is prose.
+        re.compile(r"^\s{0,3}#{1,6}\s.*\bDONE\b"),
+        "heading marks DONE",
+    ),
+    (
         "tick-cell",
         re.compile(r"\|\s*(?:~~[^|]*?~~\s*)?(?:✅\s*)+\|"),
         "table cell is a tick emoji",
@@ -71,7 +80,8 @@ DONE_MARKERS: list[tuple[str, re.Pattern[str], str]] = [
 # What counts as a pointer to the real artifact. (name, pattern)
 EVIDENCE: list[tuple[str, re.Pattern[str]]] = [
     # PR or issue number: #123. Not "#abc" (heading anchor) and not part of a word or entity.
-    ("issue-or-pr", re.compile(r"(?<![\w&/])#\d{1,6}\b")),
+    # "(#3-the-plan)" is a heading link, not issue 3.
+    ("issue-or-pr", re.compile(r"(?<![\w&/])(?<!\]\()#\d{1,6}(?![\w-])")),
     # A GitHub pull, issue or commit URL.
     ("github-url", re.compile(r"github\.com/[\w.-]+/[\w.-]+/(?:pull|pulls|issues|commit)/\w+")),
     # A commit sha, 7 to 40 hex chars, with at least one letter and one digit so plain
@@ -84,7 +94,10 @@ EVIDENCE: list[tuple[str, re.Pattern[str]]] = [
 # Honest exception, written on the marker line itself: "evidence: none (owner decision, no code)".
 ESCAPE = re.compile(r"evidence:\s*none\s*\(\s*[^)\s][^)]*\)", re.IGNORECASE)
 
-FENCE = re.compile(r"^\s*(```|~~~)")
+# CommonMark fences: up to three spaces, then three or more backticks or tildes. A backtick
+# opener's info string may not hold a backtick (so "```x```" is inline code, not a fence), and
+# only a run of the same character, at least as long, with nothing after it, closes the block.
+FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 
 # A reworded done marker counts as carried over when it is this similar to a removed done marker.
 CARRY_OVER_RATIO = 0.75
@@ -118,15 +131,17 @@ def has_escape(line: str) -> bool:
 
 LIST_ITEM = re.compile(r"^(\s*)(?:>\s*)*(?:[-*+]|\d+[.)])\s")
 NEW_BLOCK = re.compile(r"^\s*(?:\||#)")
+TABLE_ROW = re.compile(r"^\s*\|")
 
 
 def continues(marker: str, following: str) -> bool:
     """Whether `following` continues the marker's own item rather than starting the next one.
 
     Evidence on the next line only counts for the marker above it: a table row, a heading or a
-    sibling list item is a different item, and its pointer says nothing about this one.
+    sibling list item is a different item, and its pointer says nothing about this one. A
+    heading's next line is its section's first line and counts; a table row's never does.
     """
-    if not following.strip() or NEW_BLOCK.match(following) or NEW_BLOCK.match(marker):
+    if not following.strip() or NEW_BLOCK.match(following) or TABLE_ROW.match(marker):
         return False
     item = LIST_ITEM.match(following)
     if item is None:
@@ -137,14 +152,23 @@ def continues(marker: str, following: str) -> bool:
 
 def fenced_lines(lines: list[str]) -> set[int]:
     """1-based numbers of lines inside (or opening/closing) fenced code blocks."""
-    inside = False
+    opener: str | None = None
     fenced: set[int] = set()
     for number, line in enumerate(lines, start=1):
-        if FENCE.match(line):
-            fenced.add(number)
-            inside = not inside
-        elif inside:
-            fenced.add(number)
+        if opener is None:
+            match = FENCE_OPEN.match(line)
+            if match and not (match.group(1)[0] == "`" and "`" in match.group(2)):
+                opener = match.group(1)
+                fenced.add(number)
+            continue
+        fenced.add(number)
+        stripped = line.strip()
+        if (
+            len(line) - len(line.lstrip(" ")) <= 3
+            and len(stripped) >= len(opener)
+            and set(stripped) == {opener[0]}
+        ):
+            opener = None
     return fenced
 
 
@@ -179,11 +203,38 @@ def check_file(path: str, new_lines: list[str], added: list[int], removed: list[
 
 
 def _carried_over(text: str, old_done: list[str]) -> str | None:
+    """The most similar removed done marker, if it is similar enough to call this a reword."""
     stripped = text.strip()
+    best, best_ratio = None, CARRY_OVER_RATIO
     for old in old_done:
-        if difflib.SequenceMatcher(None, stripped, old.strip()).ratio() >= CARRY_OVER_RATIO:
-            return old
-    return None
+        ratio = difflib.SequenceMatcher(None, stripped, old.strip()).ratio()
+        if ratio >= best_ratio:
+            best, best_ratio = old, ratio
+    return best
+
+
+def _unquote(target: str) -> str:
+    """Undo git's C-style quoting of a header path ("b/we\\"ird.md", octal UTF-8 bytes)."""
+    if not (target.startswith('"') and target.endswith('"') and len(target) >= 2):
+        return target
+    simple = {"n": b"\n", "t": b"\t", '"': b'"', "\\": b"\\", "a": b"\a", "b": b"\b", "f": b"\f", "r": b"\r", "v": b"\v"}
+    body, out, i = target[1:-1], bytearray(), 0
+    while i < len(body):
+        ch = body[i]
+        if ch != "\\":
+            out += ch.encode("utf-8")
+            i += 1
+            continue
+        nxt = body[i + 1 : i + 2]
+        if nxt in simple:
+            out += simple[nxt]
+            i += 2
+        elif re.fullmatch(r"[0-7]{3}", body[i + 1 : i + 4]):
+            out.append(int(body[i + 1 : i + 4], 8))
+            i += 4
+        else:
+            raise GitError(f"cannot read the quoted diff path {target}")
+    return out.decode("utf-8", errors="strict")
 
 
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
@@ -195,7 +246,9 @@ def parse_diff(diff: str) -> dict[str, tuple[list[int], list[str]]]:
     path: str | None = None
     in_header = False
     next_new = 0
-    for raw in diff.splitlines():
+    # split("\n"), not splitlines(): git counts only newlines, and splitlines() also breaks on
+    # U+2028, form feeds and the like, which would shift every line number after them.
+    for raw in diff.split("\n"):
         if raw.startswith("diff --git "):
             path, in_header = None, True
             continue
@@ -208,10 +261,15 @@ def parse_diff(diff: str) -> dict[str, tuple[list[int], list[str]]]:
             # Only header lines may be read as headers: a removed content line "-- x" shows as
             # "--- x" and an added "++ x" as "+++ x", and those are content.
             if raw.startswith("+++ "):
-                target = raw[4:].rstrip("\t")
-                path = target[2:] if target.startswith("b/") else None
-                if path is not None:
+                target = _unquote(raw[4:].rstrip("\t"))
+                if target == "/dev/null":
+                    path = None
+                elif target.startswith("b/"):
+                    path = target[2:]
                     files.setdefault(path, ([], []))
+                else:
+                    # Never skip a file whose name could not be read: that is a silent pass.
+                    raise GitError(f"cannot read the diff header {raw!r}")
             continue
         if path is None:
             continue
@@ -219,7 +277,7 @@ def parse_diff(diff: str) -> dict[str, tuple[list[int], list[str]]]:
             files[path][0].append(next_new)
             next_new += 1
         elif raw.startswith("-"):
-            files[path][1].append(raw[1:])
+            files[path][1].append(raw[1:].rstrip("\r"))
     return {p: v for p, v in files.items() if p.startswith(PLANS_DIR) and p.endswith(".md")}
 
 
@@ -228,16 +286,13 @@ class GitError(RuntimeError):
 
 
 def git(*args: str) -> str:
-    proc = subprocess.run(
-        ["git", "-c", "core.quotePath=false", *args],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
+    # Bytes, decoded without newline translation: text mode would also turn a lone "\r" into a
+    # line break that git does not count.
+    proc = subprocess.run(["git", "-c", "core.quotePath=false", *args], capture_output=True)
     if proc.returncode != 0:
-        raise GitError(f"git {' '.join(args)} failed (exit {proc.returncode}): {proc.stderr.strip()}")
-    return proc.stdout
+        err = proc.stderr.decode("utf-8", errors="replace").strip()
+        raise GitError(f"git {' '.join(args)} failed (exit {proc.returncode}): {err}")
+    return proc.stdout.decode("utf-8", errors="replace")
 
 
 def default_base() -> str:
@@ -252,12 +307,20 @@ def default_base() -> str:
 
 def run(base: str, head: str) -> list[Finding]:
     merge_base = git("merge-base", base, head).strip()
-    diff = git("diff", "-U0", "--no-color", "--no-ext-diff", "-M", "--diff-filter=AMR", merge_base, head, "--", PLANS_DIR)
+    # Explicit prefixes: a user's diff.noprefix or diff.mnemonicPrefix would otherwise change
+    # the "+++ b/" header the parser reads.
+    diff = git(
+        "diff", "-U0", "--no-color", "--no-ext-diff", "-M", "--diff-filter=AMR",
+        "--src-prefix=a/", "--dst-prefix=b/", merge_base, head, "--", PLANS_DIR,
+    )
     findings: list[Finding] = []
     for path, (added, removed) in sorted(parse_diff(diff).items()):
         if not added:
             continue
-        new_lines = git("show", f"{head}:{path}").splitlines()
+        text = git("show", f"{head}:{path}")
+        new_lines = [line.rstrip("\r") for line in text.split("\n")]
+        if new_lines and new_lines[-1] == "" and text.endswith("\n"):
+            new_lines.pop()
         findings.extend(check_file(path, new_lines, added, removed))
     return findings
 
