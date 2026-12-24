@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bookmark, BookMarked, ChevronDown, ChevronLeft, ChevronRight, Library, PencilLine, SkipForward } from 'lucide-react';
 import type { Chapter, Job } from '@/types';
@@ -68,6 +68,56 @@ function findNextUnrenderedChapterId(
 }
 
 // ---------------------------------------------------------------------------
+// ChapterOption — one row of the chapter switcher. Memoized so a focus move
+// (arrow key) re-renders only the two rows whose `isFocused` changed, not every
+// row and its StatusOrb: on a 150-chapter book a full traversal otherwise
+// re-renders the whole list on every key press. It takes no callbacks for
+// that reason; the listbox handles clicks by delegation.
+
+const ChapterOption = memo(function ChapterOption({
+  chapter,
+  index,
+  isActive,
+  isFocused,
+  activeJob,
+  optionRefs,
+}: {
+  chapter: Chapter;
+  index: number;
+  isActive: boolean;
+  isFocused: boolean;
+  activeJob: Job | undefined;
+  optionRefs: React.MutableRefObject<(HTMLDivElement | null)[]>;
+}) {
+  const queuePending = !activeJob && chapter.audio_status === 'processing';
+  return (
+    <div
+      ref={(el) => {
+        optionRefs.current[index] = el;
+      }}
+      role="option"
+      aria-selected={isActive}
+      tabIndex={isFocused ? 0 : -1}
+      data-chapter-id={chapter.id}
+      className={`workspace-chapter-dropdown__item${isActive ? ' workspace-chapter-dropdown__item--active' : ''}`}
+    >
+      <span className="workspace-chapter-dropdown__num" aria-hidden="true">
+        {index + 1}
+      </span>
+      <StatusOrb
+        chap={chapter}
+        activeJob={activeJob}
+        queuePending={queuePending}
+        doneSegments={chapter.done_segments_count}
+        totalSegments={chapter.total_segments_count}
+        size={16}
+      />
+      <span className="workspace-chapter-dropdown__title">{chapter.title}</span>
+    </div>
+  );
+});
+
+// ---------------------------------------------------------------------------
 // ChapterDropdown — existing chapter switcher
 
 function ChapterDropdown({
@@ -91,6 +141,14 @@ function ChapterDropdown({
   onSelect: (chapterId: string) => void;
   onClose: () => void;
 }) {
+  const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const option = (e.target as HTMLElement).closest<HTMLElement>('[role="option"]');
+    const chapterId = option?.dataset.chapterId;
+    if (!chapterId) return;
+    e.stopPropagation();
+    onSelect(chapterId);
+    onClose();
+  };
   return (
     <div
       ref={listboxRef}
@@ -98,43 +156,19 @@ function ChapterDropdown({
       role="listbox"
       aria-label="Switch chapter"
       onKeyDown={onKeyDown}
+      onClick={handleClick}
     >
-      {chapters.map((ch, idx) => {
-        const isActive = ch.id === activeChapterId;
-        const isFocused = idx === focusedIndex;
-        const activeJob = pickChapterJob(ch, jobs);
-        const queuePending = !activeJob && ch.audio_status === 'processing';
-        return (
-          <div
-            key={ch.id}
-            ref={(el) => {
-              optionRefs.current[idx] = el;
-            }}
-            role="option"
-            aria-selected={isActive}
-            tabIndex={isFocused ? 0 : -1}
-            className={`workspace-chapter-dropdown__item${isActive ? ' workspace-chapter-dropdown__item--active' : ''}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelect(ch.id);
-              onClose();
-            }}
-          >
-            <span className="workspace-chapter-dropdown__num" aria-hidden="true">
-              {idx + 1}
-            </span>
-            <StatusOrb
-              chap={ch}
-              activeJob={activeJob}
-              queuePending={queuePending}
-              doneSegments={ch.done_segments_count}
-              totalSegments={ch.total_segments_count}
-              size={16}
-            />
-            <span className="workspace-chapter-dropdown__title">{ch.title}</span>
-          </div>
-        );
-      })}
+      {chapters.map((ch, idx) => (
+        <ChapterOption
+          key={ch.id}
+          chapter={ch}
+          index={idx}
+          isActive={ch.id === activeChapterId}
+          isFocused={idx === focusedIndex}
+          activeJob={pickChapterJob(ch, jobs)}
+          optionRefs={optionRefs}
+        />
+      ))}
     </div>
   );
 }
