@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MobileNavDrawer } from '@/app/layout/MobileNavDrawer';
 import { recordRecentBook, resetRecentBooksCacheForTests } from '@/app/layout/recentBooks';
 import { setDevModeEnabled } from '@/utils/devMode';
+import { closeQueueDrawer, getQueueDrawerOpen } from '@/app/queueDrawerStore';
 
 function LocationProbe() {
   const location = useLocation();
@@ -49,7 +50,8 @@ describe('MobileNavDrawer', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('sends Queue straight to the Queue page on a phone', async () => {
+  it('opens the queue slide-out from Queue on a phone and stays on the page', async () => {
+    closeQueueDrawer();
     const onClose = vi.fn();
 
     render(
@@ -61,8 +63,10 @@ describe('MobileNavDrawer', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Queue, 2 active' }));
 
-    expect(await screen.findByTestId('pathname')).toHaveTextContent('/queue');
+    expect(getQueueDrawerOpen()).toBe(true);
+    expect(await screen.findByTestId('pathname')).toHaveTextContent('/library');
     expect(onClose).toHaveBeenCalledTimes(1);
+    act(() => closeQueueDrawer());
   });
 
   it('lists recent books like the sidebar', async () => {

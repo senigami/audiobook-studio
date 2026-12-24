@@ -17,7 +17,8 @@
  * `page.route`/`page.routeWebSocket`, reusing the same network-mock recipe already
  * established in `tests/e2e/chapter-render.spec.ts`, populated with real segments so the
  * scan covers actual interactive script-view content, not just an empty shell). The four
- * settings panes (General, Engines, Outside apps, About) are scanned with mocked data.
+ * settings panes (General, Engines, Outside apps, About) are scanned with mocked data, and
+ * the queue slide-out is scanned open over the Chapter Workspace.
  * Book Contents / Director's-console-specific chrome is exercised via the same
  * Chapter Workspace route (BookLayout) that page also lands on.
  *
@@ -327,6 +328,26 @@ const SCAN_TARGETS: ScanTarget[] = [
       await page.goto(`/chapter/${chapterId}`);
       await page.getByRole('tab', { name: /Cast/ }).click();
       await page.locator('[data-testid="script-span-s1"]').waitFor({ state: 'visible', timeout: 15000 });
+    },
+  },
+  {
+    // The queue slide-out over the chapter editor, with a running and a
+    // waiting row so the bars and cancel controls are in the scan.
+    name: 'queue slide-out over the chapter workspace',
+    goto: async (page) => {
+      const { chapterId } = await setupChapterWorkspacePage(page);
+      const now = Date.now() / 1000;
+      await page.route('**/api/processing_queue', route => fulfillJson(route, [
+        { id: 'axe-queue-1', project_id: 'axe-project', chapter_id: chapterId, chapter_title: 'Axe Running Chapter',
+          split_part: 0, status: 'running', progress: 0.4, engine: 'xtts', created_at: now, started_at: now },
+        { id: 'axe-queue-2', project_id: 'axe-project', chapter_id: 'axe-chapter-2', chapter_title: 'Axe Waiting Chapter',
+          split_part: 0, status: 'queued', engine: 'xtts', created_at: now },
+      ]));
+      await page.goto(`/chapter/${chapterId}`);
+      await page.locator('[data-testid="directors-console"]').waitFor({ state: 'visible', timeout: 15000 });
+      await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: /^Queue/ }).click();
+      const drawer = page.getByRole('dialog', { name: 'Queue' });
+      await expect(drawer.getByText('Axe Running Chapter')).toBeVisible({ timeout: 15000 });
     },
   },
 ];

@@ -8,6 +8,7 @@ import { NavRail } from '@/app/layout/NavRail';
 import { TopBar } from '@/app/layout/TopBar';
 import { PlayerBar } from '@/app/layout/PlayerBar';
 import { ToolbarSlotProvider } from '@/app/layout/ToolbarActions';
+import { QueueDrawerHost } from '@/app/QueueDrawerHost';
 import {
   getPendingQueueRemovals,
   subscribePendingQueueRemovals,
@@ -18,12 +19,16 @@ interface AppShellProps {
   children: React.ReactNode;
   queueCount?: number;
   shellState?: Pick<StudioShellState, 'navigation' | 'hydration'>;
-  /** Live queue rows, job overlays and pause state for the sidebar Queue popover. */
+  /** Live queue rows, job overlays and pause state for the queue slide-out. */
   queue?: ProcessingQueueItem[];
   jobs?: Record<string, Job>;
   paused?: boolean;
-  onRefreshQueue?: () => void | Promise<void>;
+  queueLoading?: boolean;
+  onRefreshQueue?: () => void;
 }
+
+const NO_QUEUE: ProcessingQueueItem[] = [];
+const NO_REFRESH = () => {};
 
 export const AppShell: React.FC<AppShellProps> = ({
   children,
@@ -31,15 +36,16 @@ export const AppShell: React.FC<AppShellProps> = ({
   shellState,
   queue,
   jobs,
-  paused,
-  onRefreshQueue,
+  paused = false,
+  queueLoading = false,
+  onRefreshQueue = NO_REFRESH,
 }) => {
   const [navOpen, setNavOpen] = useState(false);
   // Rows the user is removing on the Queue page leave the sidebar count
-  // and the popover at the same moment.
+  // and the queue slide-out at the same moment.
   const removing = useSyncExternalStore(subscribePendingQueueRemovals, getPendingQueueRemovals, getPendingQueueRemovals);
   const shellQueue = useMemo(
-    () => withoutPendingRemovals(queue ?? [], queueCount, removing),
+    () => withoutPendingRemovals(queue ?? NO_QUEUE, queueCount, removing),
     [queue, queueCount, removing],
   );
   // The window toolbar's trailing slot, where a page puts its own controls.
@@ -75,13 +81,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           shell-grid + PlayerBar are flex children of the root column, so the
           docked PlayerBar never covers content (see core.css). */}
       <div className="shell-grid">
-        <NavRail
-          queueCount={shellQueue.queueCount}
-          queue={shellQueue.queue}
-          jobs={jobs}
-          paused={paused}
-          onRefreshQueue={onRefreshQueue}
-        />
+        <NavRail queueCount={shellQueue.queueCount} />
 
         <div className="shell-column">
           <TopBar mobileNavButton={mobileNavButton} shellState={shellState} actionsRef={setToolbarSlot} />
@@ -115,6 +115,15 @@ export const AppShell: React.FC<AppShellProps> = ({
       <PlayerBar />
 
       <MobileNavDrawer open={navOpen} onClose={() => setNavOpen(false)} queueCount={shellQueue.queueCount} />
+
+      {/* The queue slide-out, opened by the Queue items above and by pages. */}
+      <QueueDrawerHost
+        paused={paused}
+        jobs={jobs}
+        queue={shellQueue.queue}
+        loading={queueLoading}
+        onRefresh={onRefreshQueue}
+      />
     </div>
   );
 };

@@ -1,10 +1,10 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.20.0
+spec_version: 1.21.0
 status: active
 created: 2026-06-13
-updated: 2026-12-23
+updated: 2026-12-24
 sources:
   - frontend/src/app/App.tsx
   - frontend/src/app/layout/AppShell.tsx
@@ -13,7 +13,8 @@ sources:
   - frontend/src/app/layout/ToolbarActions.tsx
   - frontend/src/pages/ProjectLibrary/
   - frontend/src/app/layout/BookToolbar.tsx
-  - frontend/src/app/layout/QueuePopover.tsx
+  - frontend/src/app/QueueDrawerHost.tsx
+  - frontend/src/app/queueDrawerStore.ts
   - frontend/src/app/layout/navData.ts
   - frontend/src/pages/Settings/SettingsRoute.tsx
   - frontend/src/pages/Engines/EnginesPage.tsx
@@ -33,6 +34,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.21.0 | 2026-12-24 | **The queue slide-out is back (#589).** §2.2, §2.4, §2.4.1, §2.5: the rail's Queue item, and the phone menu's, open the queue slide-out (the drawer that #534 replaced, restored) instead of the Queue popover, which is deleted. It is a modal side sheet over the current page, the chapter editor included, with the Queue page's own rows, bars and cancel controls, so a render can be stopped without leaving a book. "Queue remaining" opens it at every width. Detail in queue-jobs §10.1. |
 | 1.20.0 | 2026-12-23 | **One chapter-switch guard (#366).** Section 3.4: Cast takes its chapter from the route param only (never `?chapter=`, never the first chapter), so it never switches chapter in place; the workspace remounts it per chapter. The editor's visit is the one guard: it ends on unmount as well as on a chapterId change, and the reset also clears the segments and script view so an assignment cannot send the previous chapter's span ids. A title-only save sends only the title. |
 | 1.19.0 | 2026-12-23 | **Settings and Engines M5 (#549, #550, #551, owner-approved mockup).** The sidebar's bottom group is **Settings**, as in macOS System Settings: General (`/settings`), Engines (`/engines`), Outside apps (`/integrations`) and About (`/settings/about`), plus Developer (`/settings/developer`) in developer mode. The window toolbar titles the pane (General, Engines, Outside apps, About, Developer). The theme toggle leaves the rail and the drawer (theme is in General); the rail's bottom row keeps only the collapse chevron. §2.6 rewritten: each pane is one centred column (680 px) of inset groups, with no hero card, no in-page settings nav and no Platform banner. Engines: a "No engine is on" callout with a one-click fix, then Installed, Available to add and Engine server; import, refresh, diagnostics and Module settings are in the toolbar More menu. Outside apps: Access (switch, key with Show, Copy key and Reset key, Status) and Documentation links; the guide moved to the docs site. About: Audiobook Studio, Production tally, Diagnostics, Credits. Routes and redirects unchanged. Tests: `navData.test.ts`, `NavRail.test.tsx`, `MobileNavDrawer.test.tsx`, `TopBar.test.tsx`, `SettingsRoute.test.tsx`, `EnginesPage.test.tsx`, `engineStatus.test.ts`, `EngineCard.test.tsx`, `ExternalApiCard.test.tsx`, `App.test.tsx`, `axe.spec.ts`. |
 | 1.18.0 | 2026-12-23 | **Chapter editor redesign (M3, #544).** §2.3: in the chapter editor the window toolbar is the editor's toolbar (no book toolbar, no page title, the content column runs edge to edge). §3.2 Studio: one toolbar (back, title menu, mode switch, Play, More, inspector toggle); previous, next, jump to next unrendered, bookmarks and Rename move into the title menu; the View options move into More; "Lexicon" is renamed Pronunciation; placeholder tools show only in developer mode; a blocked render keeps "Render chapter", is disabled and shows a banner with the reason and Open Engines; the inspector is a full-height column; brush size is a menu; Revise quotes the selected line; only lines with a voice colour are underlined; Write uses the reading face with no card; Cast no longer repeats the Stage voices list; at phone width every mode is in a bottom bar, the inspector is a sheet (Cast shows voice chips collapsed) and Render chapter is in More. Tests: `DirectorsConsole.test.tsx`, `DirectorsConsole.mobile.test.tsx`, `ChapterWorkspaceHeader*.test.tsx`, `renderAction.test.ts`, `CastPalette.test.tsx`, `ReviseTool.test.tsx`, `TopBar.test.tsx`. |
@@ -90,7 +92,7 @@ Every routed page MUST render inside the shared shell with these layers:
 1. A left rail (sidebar) for global navigation, running the full window height.
 2. A content column beside it: the window toolbar (`TopBar`) at its top, then the routed page content.
 3. A mobile drawer that reuses the same navigation model on small screens.
-4. The Queue popover, anchored to the rail's Queue item.
+4. The queue slide-out (`QueueDrawerHost`), opened by the Queue items and by pages, over whatever page is showing.
 
 Global navigation MUST NOT be duplicated per page. Page components may render page-local headings, tabs, or toolbars, but they MUST NOT create their own separate top-level navigation chrome.
 
@@ -115,7 +117,7 @@ The book toolbar is the canonical place for book identity in the shell. It MUST 
 The rail holds destinations only, in this order:
 
 - The brand (home link to the Welcome splash) at the top.
-- **Studio**: Library, Voices, Queue. Queue shows the live queue count as a badge (its accessible name says "Queue, N active") and opens the Queue popover (§2.4.1) instead of navigating; it is `aria-haspopup="dialog"` with `aria-expanded`.
+- **Studio**: Library, Voices, Queue. Queue shows the live queue count as a badge (its accessible name says "Queue, N active") and opens the queue slide-out (§2.4.1) instead of navigating; it is `aria-haspopup="dialog"` with `aria-expanded`.
 - **Recent books**: up to five recently opened books, newest first, each with a small cover; the open book's row is the selection (Library is not also selected inside a book). The list is kept in `localStorage` (`studio.recentBooks.v1`), recorded when a book's project loads and cleared of a book when it is deleted from the Library. It is a convenience list, never canonical data; the group is hidden when empty.
 - Pinned at the bottom, **Settings**: General, Engines, Outside apps, About, and Developer (the developer settings pane) only in developer mode; with the **Developer** group (Progress test, Event stream) above it only in developer mode.
 - The collapse control alone in the bottom row. There is no theme toggle in the rail; theme is a setting in General (§2.6).
@@ -132,13 +134,13 @@ The rail MUST expose a draggable resize handle on its trailing edge when expande
 
 The rail MUST show queue status on the Queue item. `StatusOrb` MUST be preserved anywhere chapter status is shown; plain dots are not acceptable stand-ins.
 
-#### 2.4.1 Queue popover
+#### 2.4.1 Queue slide-out
 
-The Queue item opens a non-modal popover (`QueuePopover`, `role="dialog"` named "Queue") beside it, like Safari's downloads popover. It shows: the job running now (else the first waiting one) with its chapter title, book name, a status word ("Rendering, 33%", "Preparing", "Finishing", "Waiting", "Paused") and a native `<progress>` bar from the job's own reported `progress` only while it has started (nothing is estimated); "N more waiting"; Pause or Resume (hidden when nothing is queued and the queue is not paused; a failed toggle reverts and says so); "Finished today: N" (jobs `done` with `completed_at` since local midnight); and **Show all**, which opens the Queue page (`/queue`). Focus moves into the popover on open; Escape closes it and returns focus to the Queue item; a click outside or a page change closes it. Pages can open it too ("Queue remaining" on Contents does after enqueueing); at phone width, where there is no rail, they open the Queue page instead, and the drawer's Queue item goes straight to `/queue`.
+The Queue item opens the queue slide-out (`QueueDrawerHost` in the shared `Drawer`): a modal side sheet (`role="dialog"`, `aria-modal`, named "Queue") that slides in from the trailing edge over the current page, with a backdrop, a close button and a resize handle (full width with no handle at phone width or on a touch pointer). It holds `GlobalQueue` in compact form, the same component as the Queue page: every in-flight and waiting job with its whole-chapter bar, segment expansion, Pause or Resume, reordering and Cancel Job, with the stop rules of queue-jobs §10.4. **Show all** at its top opens the Queue page (`/queue`). Focus moves into it on open and is trapped there; Escape (or the close button, or the backdrop) closes it and returns focus to the button that opened it; Escape on a confirmation opened inside it closes only that confirmation. A page change closes it. Pages can open it too ("Queue remaining" on Contents does after enqueueing), at every width. Open state lives in `queueDrawerStore.ts`.
 
 ### 2.5 Mobile drawer behavior
 
-At mobile widths, the rail MAY be hidden and the same navigation data MUST be rendered in the mobile drawer, including Recent books and the Settings group. The drawer MUST share the same route map as the rail; like the rail it has no theme toggle.
+At mobile widths, the rail MAY be hidden and the same navigation data MUST be rendered in the mobile drawer, including Recent books and the Settings group. Its Queue item closes the drawer and opens the queue slide-out (§2.4.1). The drawer MUST share the same route map as the rail; like the rail it has no theme toggle.
 
 ### 2.5.1 Queue page
 

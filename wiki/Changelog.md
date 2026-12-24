@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Changed] - 2026-12-24
 
+- **The queue slide-out is back:** clicking **Queue** in the sidebar (or in the phone menu) slides the full queue in over the page you are on again, inside a book and in the chapter editor too. It shows every job with its progress bar and segments, Pause, and the cancel buttons, so you can stop a render without leaving the book. **Show all** at its top opens the Queue page. The small Queue popover is gone.
+
 - **Stopping a running render asks first, then stops at once:** cancelling a render that has started (on the Queue page, or with **Stop All** or **...** > **Stop rendering** in a chapter) now asks "Stop Rendering?" and stops it as soon as you confirm. Before, it kept rendering through the 10 second Undo window. Rows still waiting to start keep their Undo.
 
 ## [Fixed] - 2026-12-24

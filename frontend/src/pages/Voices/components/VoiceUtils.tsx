@@ -32,7 +32,9 @@ export const Drawer: React.FC<DrawerProps> = ({ isOpen, onClose, title, children
     const [width, setWidth] = useState(800);
     const [isResizing, setIsResizing] = useState(false);
     const drawerRef = useRef<HTMLDivElement>(null);
-    useFocusTrap(drawerRef, isOpen);
+    // Escape goes through the shared trap, so only the top dialog acts on it:
+    // a confirmation opened inside the drawer closes alone.
+    useFocusTrap(drawerRef, isOpen, onClose);
 
     // Resize handle is desktop mouse+keyboard only: below the mobile breakpoint,
     // or on any coarse (touch) pointer, the drawer becomes a full-width sheet
@@ -116,7 +118,6 @@ export const Drawer: React.FC<DrawerProps> = ({ isOpen, onClose, title, children
                         animate={{ x: 0 }}
                         exit={{ x: '100%' }}
                         transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-                        onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
                         className="drawer-panel"
                         style={{
                             position: 'fixed',

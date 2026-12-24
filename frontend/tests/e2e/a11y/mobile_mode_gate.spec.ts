@@ -10,9 +10,8 @@
  *     at a 390px viewport so `useMediaQuery('(max-width: 640px)')` in
  *     `DirectorsConsole/index.tsx` actually engages mobile routing.
  *   - Queue page (tasks 009/011/013: undo toasts, queue-ux-cluster) at
- *     `/queue`. The queue drawer is gone (#534): the sidebar Queue item opens
- *     a popover and "Show all" opens this page, which the Activity page
- *     folded into.
+ *     `/queue`, which the Activity page folded into. The Queue items open the
+ *     queue slide-out (scanned in axe.spec.ts); its "Show all" opens this page.
  *
  * An axe scan (serious/critical + color-contrast, per doc 07 §4.2 / the a11y-axe
  * CI job) runs per page/theme. The voices page empty state is scanned in
