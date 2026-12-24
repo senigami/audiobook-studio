@@ -3,7 +3,11 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Drawer } from '@/pages/Voices/components/VoiceUtils';
 import { GlobalQueue } from '@/components/queue/GlobalQueue';
 import { closeQueueDrawer, getQueueDrawerOpen, subscribeQueueDrawer } from '@/app/queueDrawerStore';
+import { usePendingDeletes } from '@/hooks/usePendingDeletes';
+import { setPendingQueueRemovals } from '@/store/queueRemovals';
 import type { Job, ProcessingQueueItem } from '@/types';
+
+const QUEUE_SLIDE_OUT_REMOVALS = 'queue-slide-out';
 
 interface QueueDrawerHostProps {
   paused: boolean;
@@ -31,6 +35,15 @@ export function QueueDrawerHost({ paused, jobs, queue, loading, onRefresh }: Que
     closeQueueDrawer();
   }, [location.pathname]);
 
+  // The host stays mounted while the slide-out comes and goes, so it owns the
+  // undo window of a row removed here: closing the slide-out does not send
+  // the removal early, and Undo still works. Its hidden rows are its own set
+  // in the shared store, beside the Queue page's.
+  const pendingDeletes = usePendingDeletes();
+  useEffect(() => {
+    setPendingQueueRemovals(pendingDeletes.hiddenIds, QUEUE_SLIDE_OUT_REMOVALS);
+  }, [pendingDeletes.hiddenIds]);
+
   return (
     <Drawer isOpen={isOpen} onClose={closeQueueDrawer} title="Queue">
       <div className="queue-drawer__show-all-row">
@@ -52,6 +65,7 @@ export function QueueDrawerHost({ paused, jobs, queue, loading, onRefresh }: Que
         loading={loading}
         onRefresh={onRefresh}
         compact={true}
+        pendingDeletes={pendingDeletes}
       />
     </Drawer>
   );

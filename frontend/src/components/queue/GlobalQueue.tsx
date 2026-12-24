@@ -5,6 +5,7 @@ import { ActionMenu } from '@/components/ui/ActionMenu';
 import { StatusCapsule } from '@/components/ui/StatusCapsule';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { useGlobalQueue } from '@/hooks/useGlobalQueue';
+import type { PendingDeletes } from '@/hooks/usePendingDeletes';
 import { QueueItem } from '@/components/queue/QueueItem';
 import { ReorderableQueueItem } from '@/components/queue/ReorderableQueueItem';
 import { QueueStats } from '@/components/queue/QueueStats';
@@ -53,6 +54,8 @@ interface GlobalQueueProps {
     historyFilterControls?: React.ReactNode;
     /** engine_id -> live effective concurrency cap (W-PAR task 014). Passed through to QueueItem's render monitor caption. */
     engineCaps?: Record<string, number>;
+    /** Undo state owned by a host that outlives this view (see useGlobalQueue). */
+    pendingDeletes?: PendingDeletes;
 }
 
 export const GlobalQueue: React.FC<GlobalQueueProps> = ({
@@ -67,6 +70,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
     historyFilter = 'All',
     historyFilterControls,
     engineCaps,
+    pendingDeletes,
 }) => {
     const {
         queue,
@@ -84,7 +88,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
         handleClearAll,
         handleDragStart,
         handleDragEnd
-    } = useGlobalQueue(initialQueue, paused, onRefresh);
+    } = useGlobalQueue(initialQueue, paused, onRefresh, pendingDeletes);
 
     const formatTime = React.useCallback((ts: number | null | undefined) => {
         if (!ts) return "";

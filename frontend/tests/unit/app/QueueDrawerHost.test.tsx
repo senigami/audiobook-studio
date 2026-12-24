@@ -1,12 +1,15 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import type React from 'react';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProcessingQueueItem } from '@/types';
 import { api } from '@/api';
 import { AppShell } from '@/app/layout/AppShell';
 import { closeQueueDrawer, openQueueDrawer } from '@/app/queueDrawerStore';
 import { resetRecentBooksCacheForTests } from '@/app/layout/recentBooks';
-import { setPendingQueueRemovals } from '@/store/queueRemovals';
+import { getPendingQueueRemovals, setPendingQueueRemovals } from '@/store/queueRemovals';
+import { APP_TOAST_EVENT } from '@/utils/toast';
+import { STORAGE_KEY as RAIL_STORAGE_KEY } from '@/utils/railState';
 
 function LocationProbe() {
   const location = useLocation();
@@ -18,11 +21,16 @@ const queue = [
   { id: 'job2', status: 'queued', chapter_id: 'c2', chapter_title: 'Chapter 2', project_name: 'Book A' },
 ] as ProcessingQueueItem[];
 
-function renderShell(path: string) {
+function GoToVoices() {
+  const navigate = useNavigate();
+  return <button type="button" onClick={() => navigate('/voices')}>Go to Voices</button>;
+}
+
+function renderShell(path: string, page: React.ReactNode = <div>page</div>) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <LocationProbe />
-      <AppShell queue={queue} queueCount={2}><div>page</div></AppShell>
+      <AppShell queue={queue} queueCount={2}>{page}</AppShell>
     </MemoryRouter>,
   );
 }
@@ -132,5 +140,105 @@ describe('Queue slide-out', () => {
 
     expect(await screen.findByTestId('pathname')).toHaveTextContent('/queue');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Queue' })).toBeNull());
+  });
+
+  it('closes when the page changes under it', async () => {
+    renderShell('/library', <GoToVoices />);
+    act(() => openQueueDrawer());
+    expect(await screen.findByRole('dialog', { name: 'Queue' })).toBeTruthy();
+
+    // Back, or a link: anything but Show all, which closes it itself.
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Voices', hidden: true }));
+
+    expect(await screen.findByTestId('pathname')).toHaveTextContent('/voices');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Queue' })).toBeNull());
+  });
+
+  it('opens from the phone menu and gives focus back to the menu button on Escape', async () => {
+    renderShell('/book/b1');
+    const burger = screen.getByRole('button', { name: 'Open navigation' });
+    burger.focus();
+    fireEvent.click(burger);
+    const menu = await screen.findByRole('dialog', { name: 'Mobile navigation' });
+    fireEvent.click(within(menu).getByRole('button', { name: 'Queue, 2 active' }));
+
+    const drawer = await screen.findByRole('dialog', { name: 'Queue' });
+    expect(screen.queryByRole('dialog', { name: 'Mobile navigation' })).toBeNull();
+    fireEvent.keyDown(drawer, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Queue' })).toBeNull());
+    expect(document.activeElement).toBe(burger);
+  });
+
+  it('gives focus back to the sidebar Queue item when opened from the collapsed rail\'s hover overlay', async () => {
+    localStorage.setItem(RAIL_STORAGE_KEY, 'true');
+    vi.useFakeTimers();
+    try {
+      renderShell('/library');
+      const nav = screen.getByRole('navigation', { name: 'Primary' });
+      fireEvent.mouseEnter(nav);
+      act(() => { vi.advanceTimersByTime(220); });
+      const overlay = document.querySelector('.nav-rail__overlay') as HTMLElement;
+      const overlayQueue = within(overlay).getByRole('button', { name: 'Queue, 2 active' });
+      overlayQueue.focus();
+      fireEvent.click(overlayQueue);
+      // The pointer moves onto the backdrop: the overlay collapses.
+      fireEvent.mouseLeave(nav);
+      act(() => { vi.advanceTimersByTime(250); });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(document.querySelector('.nav-rail__overlay')).toBeNull();
+    const drawer = await screen.findByRole('dialog', { name: 'Queue' });
+
+    fireEvent.keyDown(drawer, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Queue' })).toBeNull());
+    const panelQueue = document.querySelector('.nav-rail__panel:not(.nav-rail__panel--overlay) [aria-haspopup="dialog"]');
+    expect(panelQueue).not.toBeNull();
+    expect(document.activeElement).toBe(panelQueue);
+  });
+
+  it('keeps the 10 second Undo for a waiting row after the slide-out closes', async () => {
+    const toasts: CustomEvent[] = [];
+    const onToast = (event: Event) => toasts.push(event as CustomEvent);
+    window.addEventListener(APP_TOAST_EVENT, onToast);
+    try {
+      renderShell('/book/b1');
+      fireEvent.click(screen.getByRole('button', { name: 'Queue, 2 active' }));
+      const drawer = await screen.findByRole('dialog', { name: 'Queue' });
+      fireEvent.click(within(drawer).getByRole('button', { name: 'Remove from queue' }));
+      expect(await screen.findByRole('button', { name: 'Queue, 1 active' })).toBeTruthy();
+
+      // Closing the slide-out is not leaving: the remove still waits for the undo window.
+      fireEvent.keyDown(drawer, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Queue' })).toBeNull());
+      expect(api.removeProcessingQueue).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Queue, 1 active' })).toBeTruthy();
+
+      const undo = toasts.find((t) => t.detail.action?.label === 'Undo');
+      act(() => undo?.detail.action.onClick());
+
+      expect(getPendingQueueRemovals().has('job2')).toBe(false);
+      expect(await screen.findByRole('button', { name: 'Queue, 2 active' })).toBeTruthy();
+      expect(toasts.some((t) => t.detail.message === 'Too late to undo')).toBe(false);
+      expect(api.removeProcessingQueue).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener(APP_TOAST_EVENT, onToast);
+    }
+  });
+
+  it('opening it on the Queue page keeps the rows the page is removing hidden', async () => {
+    renderShell('/queue');
+    // The Queue page removed job2 and is inside its undo window.
+    act(() => setPendingQueueRemovals(new Set(['job2'])));
+    expect(screen.getByRole('button', { name: 'Queue, 1 active' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Queue, 1 active' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Queue' });
+
+    expect(getPendingQueueRemovals().has('job2')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Queue, 1 active', hidden: true })).toBeTruthy();
+    expect(within(drawer).queryByText('Chapter 2')).toBeNull();
   });
 });

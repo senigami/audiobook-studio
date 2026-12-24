@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { usePendingDeletes } from '@/hooks/usePendingDeletes';
+import { usePendingDeletes, type PendingDeletes } from '@/hooks/usePendingDeletes';
 import { api } from '@/api';
 import { emitToast } from '@/utils/toast';
 import { ACTIVE_STATUSES, isPendingJobStatus, isRunningJobStatus } from '@/utils/jobStatus';
@@ -7,7 +7,18 @@ import { stopRenderConfirmCopy } from '@/utils/stopRenderConfirm';
 import type { ProcessingQueueItem } from '@/types';
 import { releasePendingQueueRemoval, setPendingQueueRemovals } from '@/store/queueRemovals';
 
-export const useGlobalQueue = (initialQueue: ProcessingQueueItem[], paused: boolean, onRefresh?: () => void) => {
+/**
+ * `pendingDeletes`: a host that outlives this view (the queue slide-out)
+ * passes its own `usePendingDeletes()`, so closing the view keeps the undo
+ * window running instead of sending the removal at once. That host then
+ * publishes its hidden rows itself.
+ */
+export const useGlobalQueue = (
+    initialQueue: ProcessingQueueItem[],
+    paused: boolean,
+    onRefresh?: () => void,
+    pendingDeletes?: PendingDeletes,
+) => {
     const [queue, setQueue] = useState<ProcessingQueueItem[]>(initialQueue);
     const [localPaused, setLocalPaused] = useState(paused);
     const [hoveredJobId, setHoveredJobId] = useState<string | null>(null);
@@ -23,16 +34,18 @@ export const useGlobalQueue = (initialQueue: ProcessingQueueItem[], paused: bool
 
     const isDraggingRef = useRef(false);
     const dragTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const { hiddenIds, schedule: scheduleDelete } = usePendingDeletes();
+    const ownPendingDeletes = usePendingDeletes();
+    const { hiddenIds, schedule: scheduleDelete } = pendingDeletes ?? ownPendingDeletes;
     const queueRef = useRef(queue);
     queueRef.current = queue;
 
-    // The sidebar Queue item and its popover hide a row being removed
-    // here too, so every queue view agrees the moment the user removes it.
-    // Left in place on unmount: leaving the page sends the pending removals.
+    // The sidebar Queue count and the other queue view hide a row being
+    // removed here too, so every queue view agrees the moment the user
+    // removes it. Left in place on unmount: leaving the page sends the
+    // pending removals.
     useEffect(() => {
-        setPendingQueueRemovals(hiddenIds);
-    }, [hiddenIds]);
+        if (!pendingDeletes) setPendingQueueRemovals(hiddenIds);
+    }, [hiddenIds, pendingDeletes]);
 
     // Sync local queue state with the incoming merged queue from the sync hook,
     // but ONLY when not dragging.

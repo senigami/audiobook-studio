@@ -245,7 +245,7 @@ describe('useGlobalQueue', () => {
   });
 
   // #564: the Queue page hid a removed row at once, but the sidebar Queue
-  // item and its popover read the shared live queue and kept showing it
+  // count and the other queue views read the shared live queue and kept showing it
   // until the remove went out after the undo window. Rows still waiting to
   // start keep that undo window.
   describe('queued rows being removed leave every queue view at once', () => {

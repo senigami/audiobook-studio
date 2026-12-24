@@ -53,6 +53,7 @@ export function NavRail({ queueCount }: NavRailProps) {
   const activeBookId = getActiveBookId(location.pathname);
   const recentBooks = useSyncExternalStore(subscribeRecentBooks, getRecentBooks, getRecentBooks);
   const queueDrawerOpen = useSyncExternalStore(subscribeQueueDrawer, getQueueDrawerOpen, getQueueDrawerOpen);
+  const panelQueueRef = useRef<HTMLButtonElement | null>(null);
   const showOverlay = collapsed && hoverExpanded;
 
   const finishResize = useCallback(() => {
@@ -140,7 +141,7 @@ export function NavRail({ queueCount }: NavRailProps) {
     }
   };
 
-  const renderItem = (item: NavItem, compact: boolean) => {
+  const renderItem = (item: NavItem, variant: 'panel' | 'overlay', compact: boolean) => {
     const showLabels = !compact;
     const isActive = activeNavId === item.id;
     const showBadge = item.badge === 'queue' && typeof queueCount === 'number' && queueCount > 0;
@@ -150,13 +151,25 @@ export function NavRail({ queueCount }: NavRailProps) {
       return (
         <button
           key={item.id}
+          ref={variant === 'panel' ? panelQueueRef : undefined}
           type="button"
           className={isActive ? 'nav-rail__item nav-rail__item--active' : 'nav-rail__item'}
           aria-label={badgeLabel}
           aria-haspopup="dialog"
           aria-expanded={queueDrawerOpen}
           title={compact ? item.label : undefined}
-          onClick={toggleQueueDrawer}
+          onClick={() => {
+            if (variant === 'overlay') {
+              // The hover overlay goes away once the pointer reaches the
+              // slide-out, taking this button with it. Hand focus to the
+              // panel's Queue item first, so closing the slide-out returns
+              // focus to a button that is still there.
+              clearHoverTimeout();
+              setHoverExpanded(false);
+              panelQueueRef.current?.focus();
+            }
+            toggleQueueDrawer();
+          }}
         >
           <item.icon aria-hidden="true" size={18} strokeWidth={isActive ? 2.4 : 2} />
           {showLabels ? <span className="nav-rail__label">{item.label}</span> : null}
@@ -188,11 +201,11 @@ export function NavRail({ queueCount }: NavRailProps) {
     );
   };
 
-  const renderGroup = (group: NavGroup, compact: boolean) => (
+  const renderGroup = (group: NavGroup, variant: 'panel' | 'overlay', compact: boolean) => (
     <div key={group.id} className="nav-rail__group" role="group" aria-label={group.label ?? undefined}>
       {group.label && !compact ? <div className="nav-rail__group-label" aria-hidden="true">{group.label}</div> : null}
       <div className="nav-rail__group-items">
-        {group.items.map((item) => renderItem(item, compact))}
+        {group.items.map((item) => renderItem(item, variant, compact))}
       </div>
     </div>
   );
@@ -227,7 +240,7 @@ export function NavRail({ queueCount }: NavRailProps) {
     );
   };
 
-  const renderRailContent = (compact: boolean) => {
+  const renderRailContent = (variant: 'panel' | 'overlay', compact: boolean) => {
     const ChevronIcon = compact ? ChevronRight : ChevronLeft;
     const chevronLabel = compact ? 'Expand rail' : 'Collapse rail';
 
@@ -246,12 +259,12 @@ export function NavRail({ queueCount }: NavRailProps) {
         </div>
 
         <div className="nav-rail__content-body">
-          {model.top.map((group) => renderGroup(group, compact))}
+          {model.top.map((group) => renderGroup(group, variant, compact))}
           {renderRecentBooks(compact)}
         </div>
 
         <div className="nav-rail__pinned">
-          {model.bottom.map((group) => renderGroup(group, compact))}
+          {model.bottom.map((group) => renderGroup(group, variant, compact))}
         </div>
 
         {/* Theme lives in Settings > General (M5); the bottom row keeps only the collapse control. */}
@@ -294,7 +307,7 @@ export function NavRail({ queueCount }: NavRailProps) {
       }}
     >
       <div className="nav-rail__panel" aria-hidden={showOverlay ? true : undefined}>
-        {renderRailContent(collapsed)}
+        {renderRailContent('panel', collapsed)}
       </div>
 
       {!collapsed ? (
@@ -314,7 +327,7 @@ export function NavRail({ queueCount }: NavRailProps) {
 
       {showOverlay ? (
         <div className="nav-rail__overlay" style={{ zIndex: LAYERS.RAIL_OVERLAY }}>
-          <div className="nav-rail__panel nav-rail__panel--overlay">{renderRailContent(false)}</div>
+          <div className="nav-rail__panel nav-rail__panel--overlay">{renderRailContent('overlay', false)}</div>
         </div>
       ) : null}
     </nav>
