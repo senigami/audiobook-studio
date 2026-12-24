@@ -388,6 +388,25 @@ def group_wav_path(chapter_dir: Path, group: dict) -> Path:
     return chapter_dir / "segments" / f"{group['segments'][0]['id']}.wav"
 
 
+def group_write_back_fingerprints(group: dict) -> dict[str, dict[str, Any]]:
+    """Per line of ``group``, what the write-back guard re-checks before marking it done.
+
+    Captured when the render starts; ``write_back_segment_audio_guarded``
+    discards a line whose live row no longer matches (#232 Task 003, INV-2).
+    """
+    return {
+        s["id"]: {
+            "text_hash": segment_text_hash(s.get("text_content") or ""),
+            "character_id": s.get("character_id"),
+            "speaker_profile_name": guard_profile_name(s),
+            # Decoded, so a row read raw or decoded fingerprints the same and
+            # a cue or stage-direction change mid-render is caught at write-back.
+            "performance_data": decode_performance_data(s.get("performance_data")),
+        }
+        for s in group["segments"]
+    }
+
+
 def build_script_entry_for_group(
     group: dict,
     chapter_dir: Path,
@@ -462,17 +481,7 @@ def build_script_entry_for_group(
     # reads the same value off the live row. Rows from get_chapter_segments
     # already carry the character's voice in speaker_profile_name; raw rows
     # carry it in character_speaker_profile_name. Both fingerprint the same (#523).
-    fingerprints = {
-        s["id"]: {
-            "text_hash": segment_text_hash(s.get("text_content") or ""),
-            "character_id": s.get("character_id"),
-            "speaker_profile_name": guard_profile_name(s),
-            # Decoded, so a row read raw or decoded fingerprints the same and
-            # a cue or stage-direction change mid-render is caught at write-back.
-            "performance_data": decode_performance_data(s.get("performance_data")),
-        }
-        for s in group["segments"]
-    }
+    fingerprints = group_write_back_fingerprints(group)
 
     script_entry: dict[str, Any] = {
         "text": processed,

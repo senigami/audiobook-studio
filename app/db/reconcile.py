@@ -14,10 +14,25 @@ def chapter_audio_is_stale(text_last_modified, audio_generated_at) -> bool:
     return bool(text_last_modified and audio_generated_at and text_last_modified > audio_generated_at)
 
 
+# The write guard for a reconcile planned with the database lock released: every
+# value the plan was made from must still hold. Text time and render time are
+# included, so a text edit during the scan (status stays 'unprocessed') or a
+# render that finished in between (status back to 'done') is left alone (#528).
+_UNCHANGED_SINCE_READ = (
+    " AND audio_status = ? AND audio_file_path IS ?"
+    " AND text_last_modified IS ? AND audio_generated_at IS ?"
+)
+
+
 def reconcile_project_audio(project_id: str):
     """
     Scans the project's audio directories and updates the database if audio files exist
     but the chapter status is not 'done'.
+
+    The file lookups and any ffprobe run with the database lock released
+    (#530): a chapter list for a long book must not hold every other database
+    call behind disk work. Each write re-checks the values it was planned
+    from, so a chapter that changed in between is left for the next pass.
     """
     from ..storage.manager import get_storage_manager
     storage = get_storage_manager()
@@ -35,48 +50,59 @@ def reconcile_project_audio(project_id: str):
             )
             chapters = cursor.fetchall()
 
-            for cid, status, length, current_path, text_modified, audio_generated in chapters:
-                if status not in ("done", "unprocessed"):
-                    continue  # Never reconcile while a job is active or failed
-                if status == "unprocessed" and chapter_audio_is_stale(text_modified, audio_generated):
-                    # The chapter changed after its audio was rendered. The old
-                    # file is kept, but it is not current: finding it on disk
-                    # must not flip the chapter back to done (#528).
-                    continue
+    planned = []
+    for cid, status, length, current_path, text_modified, audio_generated in chapters:
+        if status not in ("done", "unprocessed"):
+            continue  # Never reconcile while a job is active or failed
+        if status == "unprocessed" and chapter_audio_is_stale(text_modified, audio_generated):
+            # The chapter changed after its audio was rendered. The old
+            # file is kept, but it is not current: finding it on disk
+            # must not flip the chapter back to done (#528).
+            continue
 
-                # 1. Resolve the current asset
-                resolved = storage.resolve_chapter_asset_path(
-                    project_id, cid, "audio", filename=current_path
-                )
-                if not resolved and not current_path:
-                    # Try default names
-                    resolved = storage.resolve_chapter_asset_path(project_id, cid, "audio")
+        # 1. Resolve the current asset
+        resolved = storage.resolve_chapter_asset_path(
+            project_id, cid, "audio", filename=current_path
+        )
+        if not resolved and not current_path:
+            # Try default names
+            resolved = storage.resolve_chapter_asset_path(project_id, cid, "audio")
 
-                if not resolved:
-                    if status == "done":
-                        cursor.execute(
-                            "UPDATE chapters SET audio_status = 'unprocessed', audio_file_path = NULL, audio_length_seconds = NULL WHERE id = ?",
-                            (cid,),
-                        )
-                    continue
+        if not resolved:
+            if status == "done":
+                planned.append((
+                    "UPDATE chapters SET audio_status = 'unprocessed', audio_file_path = NULL, audio_length_seconds = NULL"
+                    " WHERE id = ?" + _UNCHANGED_SINCE_READ,
+                    (cid, status, current_path, text_modified, audio_generated),
+                ))
+            continue
 
-                best_file = resolved.name
-                if status != "done" or current_path != best_file:
-                    duration = length or 0.0
-                    if duration == 0.0 or current_path != best_file:
-                        try:
-                            duration = probe_audio_duration(resolved)
-                        except Exception:
-                            logger.debug(
-                                "Failed to probe audio duration for %s",
-                                resolved,
-                                exc_info=True,
-                            )
-
-                    cursor.execute(
-                        "UPDATE chapters SET audio_status = 'done', audio_file_path = ?, audio_length_seconds = ? WHERE id = ?",
-                        (best_file, duration, cid),
+        best_file = resolved.name
+        if status != "done" or current_path != best_file:
+            duration = length or 0.0
+            if duration == 0.0 or current_path != best_file:
+                try:
+                    duration = probe_audio_duration(resolved)
+                except Exception:
+                    logger.debug(
+                        "Failed to probe audio duration for %s",
+                        resolved,
+                        exc_info=True,
                     )
+
+            planned.append((
+                "UPDATE chapters SET audio_status = 'done', audio_file_path = ?, audio_length_seconds = ?"
+                " WHERE id = ?" + _UNCHANGED_SINCE_READ,
+                (best_file, duration, cid, status, current_path, text_modified, audio_generated),
+            ))
+
+    if not planned:
+        return
+    with _db_lock:
+        with get_connection() as conn:
+            cursor = conn.cursor()
+            for statement, params in planned:
+                cursor.execute(statement, params)
             conn.commit()
 
 

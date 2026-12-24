@@ -14,15 +14,16 @@ from .state_job_guards import (
     normalize_segment_fields,
     apply_terminal_eta_cleanup,
     apply_terminal_segment_map_cleanup,
+    is_progress_only_change,
     is_terminal_reset as _is_terminal_reset,
 )
+from .state_job_audio import done_audio_target, probe_length, probe_done_audio_before_lock
+from .state_job_maintenance import delete_jobs, clear_all_jobs, purge_jobs_for_chapter  # noqa: F401 (re-exported)
 from .state_helpers import (
     _STATE_LOCK, _JOB_LISTENERS, _LISTENER_SNAPSHOT_SUPPORT, _load_state_no_lock,
     _load_state_for_update_no_lock, _commit_state_no_lock, _atomic_write_text, get_state_file,
     _cache_listener_snapshot_support, STATE_FILE, SAFE_OUTPUT_FILE_RE
 )
-from ..utils.subprocess_utils import probe_audio_duration
-
 logger = logging.getLogger(__name__)
 
 ETA_PROJECTION_SKIP_REASONS = {
@@ -84,7 +85,7 @@ def put_job(job: Job, *, announce: bool = True) -> None:
     ``put_job`` of the same id is then announced as a brand-new job.
     """
     with _STATE_LOCK:
-        state = _load_state_for_update_no_lock()
+        state = _load_state_for_update_no_lock(job_id=job.id)
         state.setdefault("jobs", {})
         if job.status == "finalizing":
             job.status = "running"
@@ -220,8 +221,11 @@ def update_job(job_id: str, force_broadcast: bool = False, source: Optional[str]
         source = _resolve_caller()
     if "status" in updates and updates["status"] == "finalizing":
         updates["status"] = "running"
+    # A job finishing records its audio length on the queue row. ffprobe runs
+    # here, before the state lock, so it never stalls other job updates (#529).
+    probed_done_audio = probe_done_audio_before_lock(job_id, updates, force_broadcast)
     with _STATE_LOCK:
-        state = _load_state_for_update_no_lock()
+        state = _load_state_for_update_no_lock(job_id=job_id)
         jobs = state.setdefault("jobs", {})
         j = jobs.get(job_id)
         if not j:
@@ -389,7 +393,11 @@ def update_job(job_id: str, force_broadcast: bool = False, source: Optional[str]
 
         if changed_fields:
             jobs[job_id] = j
-            _commit_state_no_lock(state)
+            # Progress ticks reach disk on a short debounce (#529).
+            if is_progress_only_change(changed_fields):
+                _commit_state_no_lock(state, defer_write=True)
+            else:
+                _commit_state_no_lock(state)
             from ..engines.behavior import has_behavior
             if has_behavior(j.get("engine"), "verbose_logging"):
                 logger.info(
@@ -418,29 +426,22 @@ def update_job(job_id: str, force_broadcast: bool = False, source: Optional[str]
                 project_id = updates.get("project_id", j.get("project_id"))
 
                 if new_status == "done":
-                    # Try to extract the true duration using ffprobe for the synchronized database record
-                    output_file = updates.get("output_mp3", j.get("output_mp3"))
-                    if not output_file:
-                        output_file = updates.get("output_wav", j.get("output_wav"))
-
-                    if output_file and project_id and j.get("chapter_id"):
-                        from ..core.config import resolve_chapter_asset_path
-                        asset_type = "segment" if j.get("segment_ids") else "audio"
-                        full_audio_path = resolve_chapter_asset_path(project_id, j.get("chapter_id"), asset_type, filename=output_file)
-
-                        if full_audio_path and full_audio_path.exists():
-                            try:
-                                audio_length = probe_audio_duration(full_audio_path)
-                            except Exception:
-                                logger.warning("Could not get duration for %s", output_file, exc_info=True)
+                    # The true duration for the queue row. It was measured
+                    # before the lock; a different file (the job changed in
+                    # between) is measured here instead.
+                    output_file, full_audio_path = done_audio_target(j, updates)
+                    if probed_done_audio is not None and probed_done_audio[0] == full_audio_path:
+                        audio_length = probed_done_audio[1]
+                    else:
+                        audio_length = probe_length(full_audio_path, output_file)
                 elif new_status in ("failed", "cancelled"):
                     queue_error = updates.get("error") or j.get("error")
 
                 update_queue_item(
                     job_id, 
                     new_status, 
-                    audio_length_seconds=audio_length, 
-                    force_chapter_id=j.get("chapter_id"), 
+                    audio_length_seconds=audio_length,
+                    force_chapter_id=j.get("chapter_id"),
                     output_file=output_file,
                     error=queue_error,
                     chapter_scoped=not bool(j.get("segment_ids")),
@@ -524,6 +525,14 @@ def prune_completed_jobs() -> None:
     We keep a small buffer of recent completions (e.g. 50) to allow UI transitions.
     """
     with _STATE_LOCK:
+        # Count on the shared read first: most terminal updates have nothing
+        # to prune and need no copy of the state (#529).
+        current_jobs = _load_state_no_lock().get("jobs", {})
+        terminal_count = sum(
+            1 for jdata in current_jobs.values() if jdata.get("status") in ("done", "failed", "cancelled")
+        )
+        if terminal_count <= 50:
+            return
         state = _load_state_for_update_no_lock()
         jobs = state.get("jobs", {})
 
@@ -544,39 +553,6 @@ def prune_completed_jobs() -> None:
             logger.debug("Pruned %s terminal jobs from state.json", len(to_prune))
 
 
-def delete_jobs(job_ids: list[str]) -> None:
-    with _STATE_LOCK:
-        state = _load_state_for_update_no_lock()
-        jobs = state.get("jobs", {})
-        for jid in job_ids:
-            if jid in jobs:
-                del jobs[jid]
-        _commit_state_no_lock(state)
-    # #336: the terminal latch is NOT cleared here. It outlives the row so a
-    # late terminal publish cannot recreate a deleted job; a re-entry
-    # (queued/preparing) is what lifts it.
-
-
-def clear_all_jobs() -> None:
-    with _STATE_LOCK:
-        state = _load_state_for_update_no_lock()
-        state["jobs"] = {}
-        _commit_state_no_lock(state)
-    from ..api.ws import clear_terminal_latch
-    clear_terminal_latch()
-
-
-def purge_jobs_for_chapter(chapter_id: str) -> None:
-    """Removes all existing jobs for a specific chapter from the state."""
-    with _STATE_LOCK:
-        state = _load_state_for_update_no_lock()
-        jobs = state.get("jobs", {})
-        to_delete = [jid for jid, jdata in jobs.items() if jdata.get("chapter_id") == chapter_id]
-        if to_delete:
-            for jid in to_delete:
-                del jobs[jid]
-            _commit_state_no_lock(state)
-            logger.debug("Purged %s stale jobs for chapter %s", len(to_delete), chapter_id)
 def requeue(job_id: str) -> None:
     """Wipes job metadata and resets status to queued (Clean Slate Protocol).
 

@@ -141,3 +141,93 @@ def test_reconcile_queue_status_does_not_reset_chapter_with_done_row(db_conn):
         f"Expected 'processed' but got '{chapter['audio_status']}' — B3 regression"
     )
     assert stale_row["status"] == "cancelled"
+
+
+def test_reconcile_probes_audio_with_the_database_lock_released(db_conn, monkeypatch):
+    """R1 (#530): the chapter list's reconcile ran ffprobe while holding the
+    global database lock, so every other database call waited on the probe."""
+    import threading
+    import app.db.reconcile as reconcile_mod
+
+    pid = create_project("P-lock")
+    cid = create_chapter(pid, "C1")
+    from app.core.config import get_chapter_dir
+    c_dir = get_chapter_dir(pid, cid)
+    c_dir.mkdir(parents=True, exist_ok=True)
+    (c_dir / "chapter.wav").write_bytes(b"RIFF")
+
+    lock_free_during_probe = []
+
+    def fake_ffprobe(cmd, *args, **kwargs):
+        def try_lock():
+            got = reconcile_mod._db_lock.acquire(timeout=2)
+            if got:
+                reconcile_mod._db_lock.release()
+            lock_free_during_probe.append(got)
+        other = threading.Thread(target=try_lock)
+        other.start()
+        other.join(timeout=5)
+        return subprocess.CompletedProcess(cmd, 0, stdout="7.0\n")
+
+    monkeypatch.setattr("app.utils.subprocess_utils.subprocess.run", fake_ffprobe)
+    reconcile_project_audio(pid)
+
+    assert lock_free_during_probe == [True]
+    row = get_chapter(cid)
+    assert row["audio_status"] == "done" and row["audio_length_seconds"] == 7.0
+
+
+def test_reconcile_leaves_a_chapter_that_changed_during_the_scan(db_conn, monkeypatch):
+    """A chapter queued while its file was probed keeps its new status."""
+    pid = create_project("P-race")
+    cid = create_chapter(pid, "C1")
+    from app.core.config import get_chapter_dir
+    c_dir = get_chapter_dir(pid, cid)
+    c_dir.mkdir(parents=True, exist_ok=True)
+    (c_dir / "chapter.wav").write_bytes(b"RIFF")
+
+    def fake_ffprobe(cmd, *args, **kwargs):
+        update_chapter(cid, audio_status="processing")
+        return subprocess.CompletedProcess(cmd, 0, stdout="7.0\n")
+
+    monkeypatch.setattr("app.utils.subprocess_utils.subprocess.run", fake_ffprobe)
+    reconcile_project_audio(pid)
+
+    assert get_chapter(cid)["audio_status"] == "processing"
+
+
+def test_reconcile_leaves_a_chapter_whose_text_changed_during_the_scan(db_conn, monkeypatch):
+    """R1 (#530 review): the guarded write checked status and file only. A text
+    edit while the file was probed keeps status 'unprocessed' and the file
+    name, so the guard passed and stale audio was marked done (#528)."""
+    import time as _time
+
+    pid = create_project("P-text-race")
+    cid = create_chapter(pid, "C1")
+    from app.core.config import get_chapter_dir
+    c_dir = get_chapter_dir(pid, cid)
+    c_dir.mkdir(parents=True, exist_ok=True)
+    (c_dir / "chapter.wav").write_bytes(b"RIFF")
+    rendered_at = _time.time()
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE chapters SET audio_status = 'unprocessed', audio_file_path = 'chapter.wav',"
+            " text_last_modified = ?, audio_generated_at = ? WHERE id = ?",
+            (rendered_at - 10, rendered_at, cid),
+        )
+        conn.commit()
+
+    def fake_ffprobe(cmd, *args, **kwargs):
+        # The user saves new text while the file is probed.
+        with get_connection() as conn:
+            conn.execute(
+                "UPDATE chapters SET text_last_modified = ?, audio_status = 'unprocessed' WHERE id = ?",
+                (rendered_at + 10, cid),
+            )
+            conn.commit()
+        return subprocess.CompletedProcess(cmd, 0, stdout="7.0\n")
+
+    monkeypatch.setattr("app.utils.subprocess_utils.subprocess.run", fake_ffprobe)
+    reconcile_project_audio(pid)
+
+    assert get_chapter(cid)["audio_status"] == "unprocessed"

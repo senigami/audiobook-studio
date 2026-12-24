@@ -1,11 +1,17 @@
 from __future__ import annotations
-from typing import Optional, List, Literal
+from typing import Optional, List, Literal, get_args
 from pydantic import BaseModel
+
+
+# The audio_status values a segment row can hold (#531). Every route that
+# writes one checks against this list.
+SegmentAudioStatus = Literal["unprocessed", "processing", "done", "failed", "cancelled", "error"]
+SEGMENT_AUDIO_STATUSES = frozenset(get_args(SegmentAudioStatus))
 
 
 class BulkStatusUpdate(BaseModel):
     segment_ids: List[str]
-    status: Literal["unprocessed", "processing", "done", "failed", "cancelled", "error"]
+    status: SegmentAudioStatus
 
 
 class BulkSegmentsUpdate(BaseModel):

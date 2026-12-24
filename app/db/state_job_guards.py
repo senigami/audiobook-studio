@@ -175,3 +175,39 @@ def apply_terminal_segment_map_cleanup(updates: Dict[str, Any], j: Dict[str, Any
 def is_terminal_reset(current_status: Optional[str], updates: Dict[str, Any]) -> bool:
     """Return True when the update transitions a terminal job back to active."""
     return current_status in TERMINAL_STATUSES and updates.get("status") in ACTIVE_STATUSES
+
+
+# ---------------------------------------------------------------------------
+# 7. Deferred-write classification (#529)
+# ---------------------------------------------------------------------------
+
+# Fields a running job rewrites on every progress tick. A job update that
+# changes only these is kept in memory and written to state.json on a short
+# debounce; startup recovery resets them for an interrupted job anyway.
+PROGRESS_ONLY_JOB_FIELDS = frozenset({
+    "progress",
+    "grouped_progress",
+    "eta_seconds",
+    "eta_basis",
+    "estimated_end_at",
+    "eta_confidence",
+    "eta_updated_at",
+    "updated_at",
+    "active_segment_id",
+    "active_segment_progress",
+    "active_segment_eta_seconds",
+    "active_segment_eta_basis",
+    "active_segment_updated_at",
+    "active_segments_map",
+    "active_render_batch_id",
+    "active_render_batch_progress",
+    "active_render_group_index",
+    "active_render_group_weight",
+    "completed_render_groups",
+    "completed_render_weight",
+})
+
+
+def is_progress_only_change(changed_fields) -> bool:
+    """True when every changed field is a progress field (deferred write is safe)."""
+    return bool(changed_fields) and all(field in PROGRESS_ONLY_JOB_FIELDS for field in changed_fields)

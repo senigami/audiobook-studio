@@ -1048,7 +1048,7 @@ def test_queue_chapter_mixed_render_runs_end_to_end(clean_db, client, monkeypatc
          patch("app.engines.voice_engines.resolve_profile_engine", side_effect=lambda name, fallback_engine=None, fallback=None: "voxtral" if name == "Voice2" else "xtts"), \
          patch("app.api.routers.generation_shared.resolve_profile_engine", side_effect=lambda name, fallback_engine=None, fallback=None: "voxtral" if name == "Voice2" else "xtts"), \
          patch("app.domain.chunk_groups.resolve_profile_engine", side_effect=lambda name, fallback=None: "voxtral" if name == "Voice2" else "xtts"), \
-         patch("tts_engines.tts_mixed.handler.stitch_segments", side_effect=fake_stitch), \
+         patch("app.engines.audio_ops.stitch_segments", side_effect=fake_stitch), \
          patch("app.api.routers.generation_chapters.broadcast_queue_update"), \
          patch("app.api.routers.generation_chapters.broadcast_chapter_updated"), \
          patch("app.api.ws.broadcast_segments_updated"), \

@@ -189,6 +189,10 @@ def test_grouped_progress_is_size_weighted_and_order_independent(tmp_path):
          patch("app.engines.behavior.extract_engine_settings", return_value={}), \
          patch("app.db.update_segment", lambda *a, **kw: None), \
          patch("app.db.update_segments_bulk", lambda *a, **kw: None), \
+         patch(
+             "app.db.segments.write_back_segment_audio_guarded",
+             lambda fingerprints, *a, **kw: {"applied": list(fingerprints), "stale": []},
+         ), \
          patch("app.api.ws.broadcast_segments_updated", lambda *a, **kw: None), \
          patch("app.api.ws.broadcast_tts_log_line", lambda *a, **kw: None), \
          patch("app.jobs.registry.JobHandlerRegistry.get_handler", return_value=None), \

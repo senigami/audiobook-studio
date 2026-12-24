@@ -145,3 +145,43 @@ def test_get_chapter_segments_skips_tombstoned_missing_file_instead_of_nulling(d
         ).fetchone()
         assert refreshed["audio_status"] == "done"
         assert refreshed["audio_file_path"] == "seg_tombstoned.wav"
+
+
+def test_cleanup_keeps_a_file_a_row_still_uses_and_a_tombstoned_file(db_conn, tmp_path):
+    """R1 (#531): the cleanup deleted any file not named after a segment id,
+    even one a line still plays from, and ignored tombstones (the collector's)."""
+    from app.db.migrations.registry import MIGRATIONS
+    from app.db.migrations.runner import run_migrations
+
+    with get_connection() as conn:
+        run_migrations(conn, MIGRATIONS)
+
+    pid = create_project("Shared group file")
+    cid = create_chapter(pid, "C")
+    with get_connection() as conn:
+        # The group file is named after a first line that no longer exists.
+        conn.execute(
+            "INSERT INTO chapter_segments (id, chapter_id, segment_order, text_content, audio_status, audio_file_path)"
+            " VALUES (?, ?, 1, 'second line', 'done', 'gone_leader.wav')",
+            ("second", cid),
+        )
+        conn.execute(
+            "INSERT INTO segment_audio_tombstones (filename, chapter_id, created_at) VALUES (?, ?, ?)",
+            ("tombstoned.wav", cid, time.time()),
+        )
+        conn.commit()
+
+    seg_dir = tmp_path / "segments"
+    seg_dir.mkdir()
+    in_use = seg_dir / "gone_leader.wav"
+    tombstoned = seg_dir / "tombstoned.wav"
+    orphan = seg_dir / "orphan.wav"
+    for f in (in_use, tombstoned, orphan):
+        f.write_text("dummy")
+
+    with patch("app.core.config.get_chapter_dir", return_value=tmp_path):
+        cleanup_orphaned_segments(cid)
+
+    assert in_use.exists(), "a file a line still plays from is not an orphan"
+    assert tombstoned.exists(), "a tombstoned file is the collector's to delete"
+    assert not orphan.exists()

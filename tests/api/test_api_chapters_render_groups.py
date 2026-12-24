@@ -50,11 +50,8 @@ def test_render_groups_partitions_all_segments(clean_db, client):
     )
 
     # Sync to ensure we have ≥3 segments.
-    sync_resp = client.post(
-        f"/api/chapters/{cid}/sync-segments",
-        json={"text": "Alpha sentence here. Beta sentence here. Gamma sentence here."}
-    )
-    assert sync_resp.status_code == 200
+    from app.db.segments import sync_chapter_segments
+    sync_chapter_segments(cid, "Alpha sentence here. Beta sentence here. Gamma sentence here.")
 
     segs_resp = client.get(f"/api/chapters/{cid}/segments")
     assert segs_resp.status_code == 200
@@ -101,10 +98,8 @@ def test_render_groups_never_packs_rows_regardless_of_chunk_limit(clean_db, clie
         client,
         text="Hi. Bye."
     )
-    client.post(
-        f"/api/chapters/{cid}/sync-segments",
-        json={"text": "Hi. Bye."}
-    )
+    from app.db.segments import sync_chapter_segments
+    sync_chapter_segments(cid, "Hi. Bye.")
     segs_resp = client.get(f"/api/chapters/{cid}/segments")
     all_seg_ids = [s["id"] for s in segs_resp.json()["segments"] if s.get("text_content", "").strip()]
 

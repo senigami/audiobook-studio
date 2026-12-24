@@ -1,10 +1,10 @@
 # SP10 — Code Organization Spec
 
 ```
-spec_version: 1.5.4
+spec_version: 1.5.5
 status: active
 created: 2026-06-10
-updated: 2026-12-22
+updated: 2026-12-24
 sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
          app/core/boot.py, app/core/config.py, app/core/security.py,
          app/db/state.py, app/engines/bridge.py, app/engines/registry.py,
@@ -20,6 +20,7 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 
 | Version | Date       | Summary                                                     |
 |---------|------------|-------------------------------------------------------------|
+| 1.5.5   | 2026-12-24 | **Three small modules split out (#529, #531).** `app/db/state_job_audio.py` (finished-audio lookup and the ffprobe run before the state lock) and `app/db/state_job_maintenance.py` (bulk job delete, clear, per-chapter purge) come out of `state_jobs.py`, which stays under the size limit; `app/domain/chapters/render_output.py` holds the engine-agnostic chapter render helpers the orchestrator and generation route used to import from the Mixed handler. |
 | 1.5.4   | 2026-12-22 | **`app/jobs/` described as it is.** Section 3.8 no longer calls it a legacy worker loop: it is the job-handler registry plus `worker_voice.handle_voice_job`, which stays only as the target the SDK wraps for the `tts_xtts` `voice_adapter`. The registry no longer registers `handle_voice_job` as a host handler for the `voice_build`, `voice_test`, `sample_build` and `sample_test` kinds: no task produces the `voice_*` kinds, and for an engine without its own `worker_logic` (ElevenLabs) the `sample_*` registrations intercepted `SampleBuildTask`/`SampleTestTask` before their own `run()`, then skipped synthesis whenever a sample file already existed. Corrects the 1.5.2 note. |
 | 1.5.3   | 2026-12-17 | **Installed engines land in `tts_engines/` but are not tracked.** Voxtral and ElevenLabs left the checkout (they install from their own repos, see engines-and-plugins.md 1.8.0); `.gitignore` ignores `tts_engines/*` except `__init__.py`, `tts_xtts` and `tts_mixed`, and §4 lists only those two as shipped. |
 | 1.5.2   | 2026-12-09 | **Legacy and v1 surface cleanup.** Retired `app/infra/`, the four duplicate `app/studio_plugin_sdk/{_import_utils,context,errors,plugin_utils}.py` shims (only `app/studio_plugin_sdk/__init__.py` remains as a host-compatibility shim), the unused `app/jobs/worker_metrics.py` module, `app/domain/voices/{preview,samples}.py`, the shadowed chapter-cancel route, and the frontend marker/stub factories (`editor-session.ts`, `notifications.ts`, throwing `api/client.ts` and `api/queries/index.ts` factories, null route/provider/shell factories) plus the eleven unprefixed v1 Vite proxies. `app.jobs.worker_voice` remains only as the live host dispatch target for `tts_xtts`'s `voice_adapter`. |
@@ -101,6 +102,8 @@ domain MUST include registering the router in `web.py` via `app.include_router`.
 |---|---|
 | `state.py` | Facade re-exporting from decomposed modules below |
 | `state_jobs.py` | In-memory job store (`state.json`); job listeners; authoritative for live status |
+| `state_job_audio.py` | Finished-job audio lookup; ffprobe before `update_job` takes the state lock |
+| `state_job_maintenance.py` | Bulk job removal: delete, clear, per-chapter purge |
 | `state_settings.py` | Settings read/write within `state.json` |
 | `state_performance.py` | Performance sample read/write |
 | `state_helpers.py` | Shared atomicity primitives (`_atomic_write_text`, locks) |

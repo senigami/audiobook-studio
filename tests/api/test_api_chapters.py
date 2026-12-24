@@ -114,8 +114,8 @@ def test_chapter_segments_sync_and_update(clean_db, client):
     cid = create_chapter(pid, "C1", "Hello world.")
 
     # Sync segments
-    response = client.post(f"/api/chapters/{cid}/sync-segments", json={"text": "Hello. How are you?"})
-    assert response.status_code == 200
+    from app.db.segments import sync_chapter_segments
+    sync_chapter_segments(cid, "Hello. How are you?")
 
     # List segments
     response = client.get(f"/api/chapters/{cid}/segments")
@@ -251,26 +251,53 @@ def test_chapter_update_surfaces_lost_assignments_count(clean_db, client):
     assert response2.json()["lost_assignments_count"] == 0
 
 
-def test_sync_segments_route_surfaces_lost_assignments_count(clean_db, client):
-    """Same guarantee for the explicit /sync-segments route."""
+def test_sync_segments_route_is_gone(clean_db, client):
+    """#531: POST /chapters/{id}/sync-segments had no caller and resynced lines
+    against any text without saving it or taking the chapter lock."""
     from app.db.projects import create_project
     from app.db.chapters import create_chapter
     from app.db.segments import sync_chapter_segments, get_chapter_segments
-    from app.db.characters import create_character
-    from app.db import update_segment
 
     pid = create_project("PLA2")
     cid = create_chapter(pid, "CLA2", "One. Two.")
     sync_chapter_segments(cid, "One. Two.")
-    segs = get_chapter_segments(cid)
-    second_id = segs[1]["id"]
-
-    hero = create_character(pid, "Hero")
-    update_segment(second_id, character_id=hero)
+    before = [s["text_content"] for s in get_chapter_segments(cid)]
 
     response = client.post(f"/api/chapters/{cid}/sync-segments", json={"text": "One. Different."})
+
+    assert response.status_code in (404, 405)
+    assert [s["text_content"] for s in get_chapter_segments(cid)] == before
+
+
+def test_chapter_save_runs_off_the_event_loop(clean_db, client, monkeypatch):
+    """R1 (#530): the save route was async but ran the save and its metrics on
+    the event loop, so a long chapter blocked every other request."""
+    import asyncio
+    import app.api.routers.chapters as chapters_router
+    from app.db.projects import create_project
+    from app.db.chapters import create_chapter, get_chapter
+
+    pid = create_project("Save-thread")
+    cid = create_chapter(pid, "C", "Old text.")
+    base = get_chapter(cid)["text_revision"]
+
+    on_event_loop = []
+    real_metrics = chapters_router.compute_chapter_metrics
+
+    def recording_metrics(text):
+        try:
+            asyncio.get_running_loop()
+            on_event_loop.append(True)
+        except RuntimeError:
+            on_event_loop.append(False)
+        return real_metrics(text)
+
+    monkeypatch.setattr(chapters_router, "compute_chapter_metrics", recording_metrics)
+    response = client.put(f"/api/chapters/{cid}", data={"text_content": "New text.", "base_revision": base})
+
     assert response.status_code == 200
-    assert response.json()["lost_assignments_count"] == 1
+    assert on_event_loop == [False]
+    assert get_chapter(cid)["text_content"] == "New text."
 
 
 def test_character_rollup_counts_lines_and_words_per_book(clean_db, client):
@@ -504,3 +531,23 @@ def test_save_response_reports_the_revision_it_wrote_not_a_later_one(clean_db, c
     )
     assert next_save.status_code == 409
     assert client.get(f"/api/chapters/{chapter['id']}").json()["text_content"] == "Other writer's text."
+
+
+def test_segment_routes_refuse_an_unknown_audio_status(clean_db, client):
+    """R1 (#531): PUT /segments/{id} and the bulk update wrote any audio_status string."""
+    from app.db.projects import create_project
+    from app.db.chapters import create_chapter
+    from app.db.segments import sync_chapter_segments, get_chapter_segments
+
+    pid = create_project("Status-check")
+    cid = create_chapter(pid, "C", "One. Two.")
+    sync_chapter_segments(cid, "One. Two.")
+    sid = get_chapter_segments(cid)[0]["id"]
+
+    single = client.put(f"/api/segments/{sid}", json={"audio_status": "banana"})
+    bulk = client.post("/api/segments/bulk-update", json={"segment_ids": [sid], "updates": {"audio_status": "banana"}})
+
+    assert single.status_code == 400
+    assert bulk.status_code == 400
+    assert get_chapter_segments(cid)[0]["audio_status"] == "unprocessed"
+    assert client.put(f"/api/segments/{sid}", json={"audio_status": "unprocessed"}).status_code == 200

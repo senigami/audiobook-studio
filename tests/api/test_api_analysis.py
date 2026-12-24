@@ -31,9 +31,8 @@ def test_analyze_chapter_fails_when_no_engine(clean_db, client):
     cid = create_chapter(pid, "C1", "This is a test sentence. Another one here.")
 
     # Sync segments so analyze has real data
-    response = client.post(f"/api/chapters/{cid}/sync-segments",
-                           json={"text": "This is a test sentence. Another one here."})
-    assert response.status_code == 200
+    from app.db.segments import sync_chapter_segments
+    sync_chapter_segments(cid, "This is a test sentence. Another one here.")
 
     # Mock both settings (no default_engine) and the registry (no installed engines).
     # list_tts_engines is the registry boundary — legitimate to mock here.
@@ -81,9 +80,8 @@ def test_analyze_chapter_falls_back_to_installed_engine_when_default_engine_empt
     pid = create_project("P1")
     cid = create_chapter(pid, "C1", "This is a test sentence. Another one here.")
 
-    response = client.post(f"/api/chapters/{cid}/sync-segments",
-                           json={"text": "This is a test sentence. Another one here."})
-    assert response.status_code == 200
+    from app.db.segments import sync_chapter_segments
+    sync_chapter_segments(cid, "This is a test sentence. Another one here.")
 
     response = client.get(f"/api/chapters/{cid}/analyze")
     assert response.status_code == 200, response.json()

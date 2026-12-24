@@ -265,11 +265,9 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
         Fails open to an empty list so admission falls back to submission order.
         """
         try:
-            from app.db import list_jobs_by_status  # noqa: PLC0415
+            from app.db.queue import list_waiting_job_order  # noqa: PLC0415
 
-            rows = list_jobs_by_status("queued") + list_jobs_by_status("waiting_for_resources")
-            rows.sort(key=lambda row: row.get("created_at") or 0.0)
-            return [str(row["id"]) for row in rows]
+            return list_waiting_job_order()
         except Exception:
             logger.debug("Stored queue order unavailable; admitting in submission order.", exc_info=True)
             return []
@@ -1051,7 +1049,7 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
         # a "done" segment named in this dispatch's own script is reused
         # as-is and never actually re-rendered, but a script entry whose DB
         # row is still 'done' at fan-out time (see generation_shared.py's
-        # _fan_out_chapter / _group_needs_render) can still emit a real
+        # _fan_out_chapter / group_needs_render) can still emit a real
         # [SEGMENT_SAVED] marker for it. Without this guard that marker's
         # normal completed_weight[0] += w below double-credits the same
         # group's weight the seed already counted. Consumed once per leader:

@@ -627,6 +627,12 @@ def cleanup_orphaned_segments(chapter_id: str):
     """
     Finds and deletes any files in the chapter's segments directory
     that do not correspond to an existing segment in the database.
+
+    A file is kept when its name is a segment id or when any row still names
+    it as its audio (a group file is named after its first line, which a
+    merge or resync can remove while the other lines keep using it). A file
+    with a tombstone is left to the collector in ``segment_gc``, which
+    deletes it after its grace period and re-checks it first (#531).
     """
     with _db_lock:
         with get_connection() as conn:
@@ -635,6 +641,11 @@ def cleanup_orphaned_segments(chapter_id: str):
             # segments that might be shared or temporarily in the wrong place.
             cursor.execute("SELECT id FROM chapter_segments")
             valid_ids = set(row['id'] for row in cursor.fetchall())
+            cursor.execute(
+                "SELECT audio_file_path FROM chapter_segments"
+                " WHERE audio_file_path IS NOT NULL AND audio_file_path != ''"
+            )
+            referenced = {os.path.basename(row['audio_file_path']) for row in cursor.fetchall()}
 
             cursor.execute("SELECT project_id FROM chapters WHERE id = ?", (chapter_id,))
             crow = cursor.fetchone()
@@ -655,12 +666,15 @@ def cleanup_orphaned_segments(chapter_id: str):
         if p.suffix.lower() in ('.wav', '.mp3', '.m4a'):
             # V2 canonical name is sid.wav
             seg_id = p.stem
-            if seg_id not in valid_ids:
-                logger.info("Deleting orphaned segment audio file: %s", p.name)
-                try:
-                    p.unlink()
-                except Exception as e:
-                    logger.warning("Failed to delete orphaned segment %s: %s", p.name, e)
+            if seg_id in valid_ids or p.name in referenced:
+                continue
+            if has_tombstone(chapter_id, p.name):
+                continue
+            logger.info("Deleting orphaned segment audio file: %s", p.name)
+            try:
+                p.unlink()
+            except Exception as e:
+                logger.warning("Failed to delete orphaned segment %s: %s", p.name, e)
 
 def sync_chapter_segments(chapter_id: str, text_content: str, conn=None):
     """

@@ -679,81 +679,12 @@ class TestRetryOncePolicy:
 
 
 # ---------------------------------------------------------------------------
-# Heartbeat / stalled-segment detection (including the 004 dead-worker residual)
+# Dead-worker acquire (004 residual). The stalled-segment flag was removed
+# (#531): nothing read it.
 # ---------------------------------------------------------------------------
 
 
-class TestStuckSegmentHeartbeat:
-    def test_stalled_segment_flagged_after_stall_threshold(self, monkeypatch):
-        """A child that has not ticked its heartbeat past
-        `SEGMENT_STALL_TIMEOUT_SECONDS` is flagged `stalled` and surfaces in
-        `ChapterSynthesisTask.stalled_segments`; clears once it resumes.
-
-        R1: pre-fix there was no `last_heartbeat`/`stalled` attribute nor
-        monitor thread at all — `AttributeError`/empty `stalled_segments`
-        on pre-fix code.
-        """
-        import app.orchestration.tasks.segment_synthesis as seg_mod
-
-        monkeypatch.setattr(seg_mod, "SEGMENT_STALL_TIMEOUT_SECONDS", 0.05)
-
-        # The monitor waits 1 s between ticks. Keep the real Event (and the real
-        # stall comparison) but shorten the tick, and count ticks so the test
-        # waits on a signal instead of polling.
-        ticks = [0]
-        two_ticks_done = threading.Event()
-
-        class _FastTickEvent(threading.Event):
-            def wait(self, timeout=None):
-                if timeout == 1.0:
-                    ticks[0] += 1
-                    if ticks[0] >= 3:
-                        two_ticks_done.set()
-                    timeout = 0.06
-                return super().wait(timeout)
-
-        class _ThreadingShim:
-            def __getattr__(self, name):
-                return getattr(threading, name)
-
-            Event = _FastTickEvent
-
-        monkeypatch.setattr(seg_mod, "threading", _ThreadingShim())
-
-        hang = threading.Event()
-        resume = threading.Event()
-
-        def _bridge_call(child):
-            if child.segment_order == 0:
-                hang.wait(timeout=5)
-                return TaskResult(status="completed", output_path="/out/seg_0.wav")
-            resume.wait(timeout=5)
-            return TaskResult(status="completed", output_path="/out/seg_1.wav")
-
-        task = _make_chapter_task(
-            "chap-heartbeat-1", "chapter-heartbeat-1", groups_count=2, bridge_call=_bridge_call
-        )
-
-        result_holder: dict = {}
-
-        def _run():
-            result_holder["result"] = task.run()
-
-        t = threading.Thread(target=_run, daemon=True)
-        t.start()
-
-        # Wait until the stall monitor has run two full ticks past the threshold.
-        assert two_ticks_done.wait(timeout=5)
-
-        assert task.stalled_segments, "hung segment must be flagged stalled after the threshold"
-
-        hang.set()
-        resume.set()
-        t.join(timeout=10)
-
-        assert not t.is_alive()
-        assert result_holder["result"].status == "completed"
-
+class TestDeadWorkerAcquire:
     def test_acquire_worker_does_not_hang_forever_on_dead_worker(self, tmp_path, monkeypatch):
         """004 residual: `WarmWorkerManager._acquire_worker` must not block
         forever on `free_q.get()` when every pooled worker has died without
@@ -962,7 +893,7 @@ class TestStitchFailurePropagation:
         )
         assert task._stitch_fn is not None
 
-        with patch("tts_engines.tts_mixed.handler.stitch_segments", return_value=1):
+        with patch("app.engines.audio_ops.stitch_segments", return_value=1):
             with pytest.raises(RuntimeError, match="Stitching failed"):
                 task._stitch_fn(["/tmp/does-not-matter.wav"])
 
@@ -984,7 +915,7 @@ class TestStitchFailurePropagation:
             chapter_id=None,
             payload={"engine": "xtts"},
         )
-        with patch("tts_engines.tts_mixed.handler.stitch_segments", return_value=1):
+        with patch("app.engines.audio_ops.stitch_segments", return_value=1):
             with pytest.raises(RuntimeError, match="Stitching failed"):
                 orchestrator._stitch_recovered_chapter(
                     context=context,

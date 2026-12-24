@@ -40,12 +40,6 @@ from app.orchestration.scheduler.orchestrator_helpers import _EMIT_ACTIVE_SEGMEN
 
 logger = logging.getLogger(__name__)
 
-# W-PAR 005: stuck-segment heartbeat stall threshold. A child that has not
-# ticked its heartbeat within this many seconds is flagged `stalled` in the
-# chapter-level progress payload (`stalled_segments`) — flag only, never
-# auto-killed; the cancel path remains the sole kill surface (INV-7).
-SEGMENT_STALL_TIMEOUT_SECONDS = 60.0
-
 # W-PAR 005 (owner directive 2026-07-03): a failed segment (bridge error or
 # failed artifact validation) is requeued exactly once. A second failure is
 # permanent — it must not block sibling segments or retry a third time.
@@ -118,13 +112,6 @@ class SegmentSynthesisTask:
         # Retry-once policy (owner directive 2026-07-03): 1 = first attempt,
         # 2 = the single permitted retry. A third attempt never happens.
         self.attempt = attempt
-        # Stuck-segment heartbeat (W-PAR 005): monotonic timestamp updated on
-        # admission and on completion; a parent-side monitor compares this
-        # against SEGMENT_STALL_TIMEOUT_SECONDS to flag (never kill) a hung
-        # child stuck anywhere in `run()` — including inside a dead-worker
-        # `_acquire_worker` wait (004 residual).
-        self.last_heartbeat: float = time.monotonic()
-        self.stalled: bool = False
         # W-PAR 008: True once this child's run() has returned (any terminal
         # status). Lets the parent's active_segments_map aggregation exclude
         # resolved children without reaching into ThreadPoolExecutor futures.
@@ -166,7 +153,6 @@ class SegmentSynthesisTask:
         from app.orchestration.scheduler.orchestrator_helpers import _claim_to_dict  # noqa: PLC0415
 
         self.started = True
-        self.last_heartbeat = time.monotonic()
 
         if self.stop_event.is_set():
             return TaskResult(status="cancelled", message="Cancelled before dispatch.")
@@ -193,9 +179,6 @@ class SegmentSynthesisTask:
             reservation = reserve_task_resources(task_type="synthesis", resource_claims=claim_dict)
             if reservation.get("admitted", True):
                 break
-            # Refresh the heartbeat while queued so the stall monitor doesn't
-            # flag a child that's healthily waiting its turn as stalled.
-            self.last_heartbeat = time.monotonic()
             if self.stop_event.wait(timeout=0.5):
                 return TaskResult(status="cancelled", message="Cancelled while waiting for a resource slot.")
 
@@ -210,8 +193,6 @@ class SegmentSynthesisTask:
                 # engines is wired in a follow-on task (003 XTTS unification /
                 # mixed-handler routing); this task establishes fan-out structure.
                 result = TaskResult(status="completed")
-            self.last_heartbeat = time.monotonic()
-            self.stalled = False
             return result
         finally:
             release_task_resources(task_id=self.task_id, resource_claims=claim_dict)
@@ -633,7 +614,7 @@ class ChapterSynthesisTask(StudioTask):
                 )
         # INV-8 (W-PAR 005): optional predicate — when supplied, a group is
         # excluded from the fan-out if this returns False (artifact already
-        # validated, e.g. via `_group_needs_render`). Recovery wires this so
+        # validated, e.g. via `group_needs_render`). Recovery wires this so
         # only the N-K unfinished segments are resubmitted; live/UI-originated
         # submissions leave this unset (render everything requested).
         self._needs_render_fn = needs_render_fn
@@ -655,15 +636,14 @@ class ChapterSynthesisTask(StudioTask):
         # into a failed TaskResult; a swallowed failure would let the chapter
         # complete as "done" with no stitched WAV.
         self._stitch_fn = stitch_fn
-        # Stuck-segment heartbeat (W-PAR 005): populated by `run()` once
-        # children are constructed so a monitor (or tests) can inspect
-        # `last_heartbeat`/`stalled` per child without reaching into the
-        # executor's internals.
+        # Populated by `run()` once children are constructed, so the
+        # progress path (and tests) can see each child without reaching into
+        # the executor's internals.
         self._children: list[SegmentSynthesisTask] = []
         # Guards ALL reads/mutations of self._children — the retry-once swap
-        # (_run_child_with_retry, one call per ThreadPoolExecutor worker),
-        # the heartbeat monitor thread's iteration, and the progress-publish
-        # path's active_segments_map aggregation (W-PAR 008) all touch this
+        # (_run_child_with_retry, one call per ThreadPoolExecutor worker)
+        # and the progress-publish path's active_segments_map aggregation
+        # (W-PAR 008) both touch this
         # same list concurrently. Without the lock, a retry's
         # index()-then-assign (or its except-ValueError append) can race a
         # concurrent iterator and raise "list changed size during iteration",
@@ -1183,50 +1163,12 @@ class ChapterSynthesisTask(StudioTask):
             children.append(child)
         return children, skip_stitch_entries
 
-    def _start_heartbeat_monitor(self) -> threading.Event:
-        """Start a daemon monitor thread that flags children stuck past
-        ``SEGMENT_STALL_TIMEOUT_SECONDS`` (W-PAR 005, stuck-segment heartbeat).
-
-        Flag-only: never cancels or kills a child (INV-7 remains the sole
-        kill surface). Returns the stop event the caller must set to end the
-        monitor thread when the fan-out completes.
-        """
-        monitor_stop = threading.Event()
-
-        def _tick() -> None:
-            while not monitor_stop.wait(timeout=1.0):
-                now = time.monotonic()
-                with self._children_lock:
-                    snapshot = list(self._children)
-                for child in snapshot:
-                    child.stalled = (now - child.last_heartbeat) > SEGMENT_STALL_TIMEOUT_SECONDS
-
-        thread = threading.Thread(
-            target=_tick, name=f"chapter-{self.task_id}-heartbeat", daemon=True
-        )
-        thread.start()
-        self._heartbeat_stop = monitor_stop
-        self._heartbeat_thread = thread
-        return monitor_stop
-
-    @property
-    def stalled_segments(self) -> list[str]:
-        """Segment (child) task ids currently past the stall threshold.
-
-        Surfaced on the chapter-level progress payload as ``stalled_segments``
-        once wired by the caller/enable-gate (008). Cleared automatically the
-        next time the child's heartbeat ticks.
-        """
-        with self._children_lock:
-            snapshot = list(self._children)
-        return [child.task_id for child in snapshot if child.stalled]
-
     def _run_child_with_retry(self, child: SegmentSynthesisTask) -> tuple[SegmentSynthesisTask, TaskResult]:
         """Run ``child``; on a non-retriable-but-failed/invalid outcome that
         is not the child's second attempt, run a fresh replacement child once
         (owner directive 2026-07-03: retry-once policy). Returns the child
         that ultimately produced the returned result (the replacement, if a
-        retry happened) so stitch/heartbeat bookkeeping stays on the right
+        retry happened) so stitch and progress bookkeeping stays on the right
         object.
         """
         try:
@@ -1269,7 +1211,7 @@ class ChapterSynthesisTask(StudioTask):
             attempt=child.attempt + 1,
             parent_context=child._parent_context,
         )
-        # Swap the bookkeeping entry so the heartbeat monitor and stitch
+        # Swap the bookkeeping entry so the progress path and stitch
         # barrier observe the retry's state, not the failed original's.
         with self._children_lock:
             try:
@@ -1376,7 +1318,6 @@ class ChapterSynthesisTask(StudioTask):
                 return None
             return min(1.0, done_eta_weight / total_eta_weight)
 
-        monitor_stop = self._start_heartbeat_monitor()
         try:
             with ThreadPoolExecutor(
                 max_workers=self.max_concurrent_workers,
@@ -1479,7 +1420,6 @@ class ChapterSynthesisTask(StudioTask):
                         eta_fraction=_eta_fraction(),
                     )
         finally:
-            monitor_stop.set()
             # Terminal map hygiene (review fix, W-PAR 008): the last mid-render
             # publish can leave a non-empty active_segments_map in job state;
             # nothing else ever clears it for the parent, so terminal frames

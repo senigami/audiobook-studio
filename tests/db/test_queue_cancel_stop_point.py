@@ -161,3 +161,49 @@ def test_cancelled_plain_render_still_counts_lines_kept_from_before(db):
     update_queue_item("job-p", "running")
     update_queue_item("job-p", "cancelled")
     assert _row("job-p")["cancelled_segments_done"] == 30
+
+
+def test_stop_points_for_many_chapters_take_one_segment_query(db, monkeypatch):
+    """R1 (#530): one SELECT on chapter_segments ran per cancelled chapter."""
+    import app.db.queue as queue_mod
+    from app.db.queue import update_queue_item, upsert_queue_row
+
+    for n in range(3):
+        pid, cid = _chapter_with_segments(["done", "unprocessed"])
+        upsert_queue_row(f"job-{n}", pid, cid, status="running")
+        update_queue_item(f"job-{n}", "cancelled")
+
+    statements = []
+    real_get_connection = queue_mod.get_connection
+
+    def traced_connection():
+        conn = real_get_connection()
+        conn.set_trace_callback(statements.append)
+        return conn
+
+    monkeypatch.setattr(queue_mod, "get_connection", traced_connection)
+    rows = {r["id"]: r for r in queue_mod.get_queue()}
+
+    assert [rows[f"job-{n}"]["cancelled_segments_done"] for n in range(3)] == [1, 1, 1]
+    segment_reads = [s for s in statements if "FROM chapter_segments" in s and "processing_queue" not in s]
+    assert len(segment_reads) == 1
+
+
+def test_waiting_job_order_is_oldest_first_queued_before_waiting_on_a_tie(db):
+    from app.db.queue import list_waiting_job_order
+
+    with get_connection() as conn:
+        rows = [
+            ("w-late", "waiting_for_resources", 30.0),
+            ("q-tie", "queued", 20.0),
+            ("w-tie", "waiting_for_resources", 20.0),
+            ("q-none", "queued", None),
+            ("running", "running", 1.0),
+            ("q-early", "queued", 10.0),
+        ]
+        conn.executemany(
+            "INSERT INTO processing_queue (id, status, created_at) VALUES (?, ?, ?)", rows,
+        )
+        conn.commit()
+
+    assert list_waiting_job_order() == ["q-none", "q-early", "q-tie", "w-tie", "w-late"]
