@@ -9,7 +9,7 @@ To use this template for your own plugin:
 3. Adjust `settings_schema.json` to reflect your engine's configuration (must be a JSON object at the root).
 4. Replace the mock synthesis logic in `plugin/server/engine.py` with your actual API calls.
 5. List your dependencies in `requirements.txt`.
-6. **To install**: Compress the folder into a `.zip` file and use the **Import Plugin (.zip)** button on Studio's Engines page. Alternatively, copy it manually to `tts_engines/tts_<your_engine>/` and click **Refresh Plugins**.
+6. **To install**: Compress the folder into a `.zip` file and choose **Import plugin file** from the **...** menu on Studio's Engines page. Alternatively, copy it manually to `tts_engines/tts_<your_engine>/` and choose **Refresh plugins** from the same menu. To share it, put it in its own GitHub repository: see [Publishing a TTS plugin](../publishing-a-plugin.md).
 7. Keep the template as a concrete example of the declared-hook model, not as a collection of no-op stubs.
 
 ## Features Demonstrated

@@ -65,6 +65,30 @@ On an Intel Mac or a PC without an NVIDIA card, the pane explains that XTTS is a
 
 If an engine you turned on needs verifying again (it was updated, or its settings changed), a notice at the top of the app names it and offers **Verify now**.
 
+### Adding an engine
+
+**From the official list:**
+
+1. Under **Available to add**, find the engine and press **Get**.
+2. Studio fetches the exact version the project has checked. A **Trust this plugin?** dialog shows the engine's name, where it comes from, its version and its dependencies, marked **Official**.
+3. Press **Install Plugin**. The engine appears under your installed engines.
+
+**From a GitHub link** (a community engine, or one you're building):
+
+1. Paste the repository's address into **Install from GitHub**, such as `https://github.com/owner/repo`, and press **Install**. Only plain `https://github.com/<owner>/<repo>` links work; a trailing `.git` is fine.
+2. The same dialog appears, marked **Community**: nobody has reviewed it, and it installs the latest code in the repository. If you paste the link of an official engine, Studio still installs its checked version and marks it **Official**.
+3. Press **Install Plugin**, or **Cancel** to throw the download away.
+
+Studio refuses a repository that has no `manifest.json` at its top level, contains symlinks, fails the manifest checks, or uses an engine id you already have installed.
+
+**Then get it ready:**
+
+1. Click the new engine's name to open its settings and fill in what it asks for (the cloud engines need an API key). If its row offers **Install Deps**, press it and confirm to install the Python packages it lists.
+2. Press **Verify**. A new engine can't be turned on until it passes.
+3. Turn on its switch. **Run Test** renders a short sample so you can hear it.
+
+To install a plugin from a zip file instead, use **Import plugin file** in the **...** menu. Writing your own engine? See [Publishing a TTS plugin](https://github.com/senigami/audiobook-studio/blob/studio-2.0/docs/plugin-sdk/publishing-a-plugin.md).
+
 ### Plugin trust
 
 **Plugins aren't sandboxed.** They run with the same access as Studio, including your files and the network. Installing one means running someone else's Python code.

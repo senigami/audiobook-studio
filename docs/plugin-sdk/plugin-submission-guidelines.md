@@ -11,7 +11,7 @@ This page covers how to submit one, what review looks for, and the security bar,
     *   **Folder plugin**: a `tts_<engine_id>` folder with a `manifest.json`, installed by zip or GitHub import. Pip entry-point plugins are not supported.
 3.  **Fork and PR**:
     *   Fork the repository.
-    *   Plugins live in their own repositories. Open a PR that proposes adding yours to the official registry (`app/engines/official_registry.json`), pinned to a commit.
+    *   Plugins live in their own repositories. The official registry (`app/engines/official_registry.json`) only lists repositories owned by the project's GitHub account, each pinned to a commit, so open an issue to propose your engine first. See [Publishing a TTS plugin](publishing-a-plugin.md#the-official-list).
     *   Submit a Pull Request (PR) with a clear description of the engine's capabilities and dependencies.
 
 ---
