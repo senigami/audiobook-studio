@@ -4,6 +4,7 @@ Mocks nothing: the matcher is driven with literal lines, and the diff path runs 
 throwaway repo under tmp_path.
 """
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -226,8 +227,17 @@ def test_unrelated_removed_marker_does_not_carry_over():
 # ---- the diff path, against real git ----
 
 
+def _clean_env():
+    # Inside a git hook (the pre-push gate runs this file) git exports GIT_DIR, GIT_INDEX_FILE
+    # and friends. Inherited, they point every git call below at the REAL repository: an
+    # `init` there flips core.bare and a `config` writes into its .git/config. Drop them all.
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
 def _git(repo, *args):
-    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True, env=_clean_env()
+    ).stdout
 
 
 def _commit(repo, rel, text, message):
@@ -241,7 +251,12 @@ def _commit(repo, rel, text, message):
 
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
+    # The script under test calls git from this process, so it must not inherit them either.
+    for key in [k for k in os.environ if k.startswith("GIT_")]:
+        monkeypatch.delenv(key)
     _git(tmp_path, "init", "-q", "-b", "studio-2.0")
+    git_dir = Path(_git(tmp_path, "rev-parse", "--absolute-git-dir").strip()).resolve()
+    assert git_dir == (tmp_path / ".git").resolve(), f"refusing to configure {git_dir}: not the throwaway repo"
     _git(tmp_path, "config", "user.email", "t@example.com")
     _git(tmp_path, "config", "user.name", "t")
     _git(tmp_path, "config", "commit.gpgsign", "false")
