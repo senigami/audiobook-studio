@@ -48,6 +48,7 @@ def load_chunk_segments(chapter_id: str) -> list[dict]:
                    c.speaker_profile_name AS character_speaker_profile_name,
                    s.audio_status,
                    s.audio_file_path,
+                   s.audio_generated_at,
                    s.performance_data,
                    s.ai_suggested,
                    s.locked

@@ -197,9 +197,8 @@ def _run_fanout_through_dispatch(tmp_path: Path, task_id: str, chapter_id: str):
          patch("app.engines.watchdog.get_watchdog", side_effect=lambda: watchdogs.setdefault(threading.current_thread().name, TtsServerWatchdog())), \
          patch("app.engines.watchdog.get_server_health", return_value=_cold_health("mixed")), \
          patch("app.db.performance.expected_model_load_seconds", return_value=25.0), \
-         patch("app.db.state.get_performance_metrics", return_value={"render_history": history}), \
          patch("app.tts_server.performance_settings.resolve_engine_settings_model", return_value=None), \
-         patch("app.tts_server.performance_settings.filter_history_for_engine_model", side_effect=lambda h, e, m: h), \
+         patch("app.tts_server.performance_settings.engine_model_render_history", return_value=history), \
          patch("app.core.config.get_chapter_dir", return_value=tmp_path), \
          patch("app.domain.chunk_groups.build_script_entry_for_group", side_effect=_fake_script_entry), \
          patch("app.db.speakers.get_speaker_settings", return_value={}), \
@@ -317,9 +316,8 @@ def test_no_calibration_history_no_fabricated_dispatch_eta(tmp_path):
 
     with patch("app.engines.watchdog.get_server_health", return_value=_cold_health("mixed")), \
          patch("app.db.performance.expected_model_load_seconds", return_value=25.0), \
-         patch("app.db.state.get_performance_metrics", return_value={"render_history": []}), \
          patch("app.tts_server.performance_settings.resolve_engine_settings_model", return_value=None), \
-         patch("app.tts_server.performance_settings.filter_history_for_engine_model", side_effect=lambda h, e, m: h), \
+         patch("app.tts_server.performance_settings.engine_model_render_history", return_value=[]), \
          patch("app.orchestration.tasks.segment_synthesis._manifest_resource_claim", side_effect=_raised_cap_claim):
         result = orc._dispatch(task=task, context=context)
 

@@ -322,3 +322,21 @@ def test_mixed_chapter_countdown_follows_each_lines_own_engine_time():
     by_characters = int(round(start * (1 - 1 / SEGMENTS)))
     assert by_time != by_characters
     assert after_first_line == [by_time], (after_first_line, by_time, by_characters)
+
+
+def _sample_rows_by_engine() -> dict[str, int]:
+    from app.db.core import get_studio_connection
+
+    with get_studio_connection() as conn:
+        rows = conn.execute(
+            "SELECT engine, COUNT(*) AS n FROM render_performance_samples GROUP BY engine"
+        ).fetchall()
+    return {row["engine"]: row["n"] for row in rows}
+
+
+def test_mixed_chapter_records_one_speed_sample_per_line_under_its_own_engine():
+    """#609: every line a Mixed chapter renders records a sample under its own engine."""
+    frames = _render("mixed", {"Ava": "xtts", "Ben": "elevenlabs"})
+
+    _assert_progress_covers_the_whole_chapter(frames)
+    assert _sample_rows_by_engine() == {"xtts": SEGMENTS // 2, "elevenlabs": SEGMENTS // 2}

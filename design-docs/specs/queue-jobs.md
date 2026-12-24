@@ -1,7 +1,7 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.38.0
+spec_version: 1.39.0
 status: active
 updated: 2026-12-24
 created: 2026-06-10
@@ -32,11 +32,15 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
          tests/orchestration/test_cancel_no_late_running_frame.py,
          tests/orchestration/test_cancel_revival_race.py, tests/orchestration/test_recovery_output_path.py,
          tests/orchestration/test_queue_cancel_and_cleanup.py, tests/orchestration/test_mixed_cancel_and_live_limit.py,
-         app/orchestration/tasks/assembly.py, app/engines/audiobook_utils.py, tests/orchestration/test_assembly_task_run.py
+         app/orchestration/tasks/assembly.py, app/engines/audiobook_utils.py, tests/orchestration/test_assembly_task_run.py,
+         app/api/routers/chapters.py, app/db/segments.py, app/engines/bridge.py, app/orchestration/tasks/base.py,
+         tests/tts_server/test_engine_render_history.py, tests/orchestration/test_forced_render_recovery.py,
+         tests/api/test_chapter_cancel_every_active_state.py, tests/db/test_segments_read_lock_order.py
 ```
 
 ## Changelog
 
+| 1.39.0  | 2026-12-24 | **Every line records its speed under its own engine; calibration reads each engine's own history; a forced render stays forced after a restart; the chapter cancel stops every active row; a chapter read never holds the database lock while it reads jobs (#609, #591, #592, #573).** (1) #609 (§8.5): a chapter line sent through the bridge to an engine that returns no timing and emits no segment markers (a cloud engine such as ElevenLabs) recorded no sample, so a Mixed chapter's ElevenLabs lines never fed a countdown. `_SyntheticSegmentTask` sets `times_bridge_call_as_render`, and `_dispatch_segment` then records that line's sample from the bridge call's wall time, under the line's engine and the model calibration looks up for it. Engines that report timing (XTTS) record exactly as before. (2) #609 (§8.5): calibration (`_resolve_engine_calibration`, `StudioTask.get_expected_duration`, the engine registry's calibration fields) reads `engine_model_render_history`, the newest 100 rows of that engine and model filtered in SQL, instead of filtering the newest 100 rows of every engine. (3) #591 (§3.7): a recovered forced whole-chapter render reads `force_rerender` from its queue row; a line it already rendered (done since the row's `started_at`) is kept and every other line renders again. (4) #592 (§10.4): `POST /chapters/{id}/cancel` cancels queue rows in `preparing` and `finalizing` as well as `queued`, `waiting_for_resources` and `running`. (5) #573 (§11 I21): `get_chapter_segments` reads the job state with the database lock released, then resets only the lines still `processing`. |
 | 1.38.0  | 2026-12-24 | **A mixed chapter counts down from each line's own engine speed (#597, §8.4).** Since 1.36.1 a mixed chapter showed progress with no countdown, because Mixed has no speed of its own. `_publish_chapter_dispatch_eta` now hands a chapter whose engine declares `delegation_only` to `_publish_delegated_chapter_dispatch_eta`, which costs each line by the engine it resolved to (`group["engine"]`, else the chapter's engine, the same pick `_fan_out_chapter` makes for each child) with that engine's own calibration and model (`_resolve_engine_calibration`): `delegated_chapter_dispatch_eta` sums, per engine with lines left, `calculate_chapter_startup_eta` over that engine's characters and lines still to render plus its cold-load term. If any engine with lines left has no usable history there is no frame and no countdown, as before. The live decay of `_dispatch_eta_seconds` is weighted by expected seconds (each line's characters at its engine's seconds per character, stashed as `_dispatch_eta_seconds_per_char`) instead of characters, so a slow engine's lines count down for as long as they take. Mixed itself still records and reads no sample. Single-engine chapters never take the new branch; their dispatch ETA, decay and frames are unchanged (a frozen copy of the pre-#597 function gives the same frames on the same inputs). Tests: `tests/orchestration/test_mixed_chapter_dispatch_eta.py`, `tests/orchestration/test_chapter_render_progress_eta.py` (a mixed XTTS plus ElevenLabs chapter over several batches counts down from the per-engine sum and covers every segment; one engine with no history shows no ETA; the decay follows each line's engine time), each revert-checked. |
 | 1.37.0  | 2026-12-24 | **§10: the queue slide-out is back; the Queue popover is gone (#589).** The sidebar's Queue item (and the phone menu's) opens the queue slide-out again: the drawer that #534 removed (`QueueDrawerHost`, restored from before 5aa9b78d), a modal side sheet named "Queue" over whatever page is showing, including a book and the chapter editor. It holds the Queue page's own `GlobalQueue` in compact form, so it shows every job with its whole-chapter bar and segment expansion, Pause, and the cancel controls with the §10.4 rules (a running render asks "Stop Rendering?" and stops at once; a waiting row keeps the 10 second Undo). "Show all" (carried over from the popover) opens the Queue page. Escape closes it and focus returns to the Queue button; Escape on the stop confirmation closes only the confirmation. Pages' "Queue remaining" opens it at every width (before, a phone went to the Queue page). Open state lives in `frontend/src/app/queueDrawerStore.ts`. The host owns the slide-out's undo state, so closing it keeps a waiting row's full 10 second Undo, and `queueRemovals.ts` keys hidden rows by view and publishes their union, so opening the slide-out on the Queue page no longer wipes the page's pending removals. No progress, ETA or queue data code changed. Tests: `frontend/tests/unit/app/QueueDrawerHost.test.tsx` and `frontend/tests/unit/store/queueRemovals.test.ts` (each fix revert-checked), the axe scan's slide-out target. |
 | 1.36.1  | 2026-12-24 | **A mixed chapter has no rate of its own, so it gets no chapter ETA from a `mixed` row (#588).** 1.12.2 stopped renders from recording samples under `engine="mixed"`, but verifying Mixed still wrote one: `verify_plugin` timed Mixed's self-check, which renders no audio, at the 0.1 s floor and stored 30 characters as 300 characters a second. `_publish_chapter_dispatch_eta` read that row for every mixed chapter, so the chapter ETA covered a few seconds of a render that takes minutes; the queue bar's predictive fill reached 100% around the end of the first batch and held there while later segments rendered (progress itself stayed correct). Now `verify_plugin` records no sample for an engine whose manifest declares `delegation_only`, and `filter_history_for_engine_model` returns no history for such an engine, so a `mixed` row already stored is ignored by the chapter ETA, the task estimate and the Engines page calibration alike. A mixed chapter therefore shows its real progress with no countdown, as it did before Mixed was verified. Single-engine renders are unchanged. Tests: `tests/orchestration/test_chapter_render_progress_eta.py` (a multi-batch render through the real orchestrator: progress covers every segment, stays under 1.0 until the last one, and the ETA only counts down; the mixed case revert-checked against the history guard), `tests/core/test_verification_isolation.py` (revert-checked). |
@@ -426,6 +430,13 @@ The flag guards reuse in **all three render paths** — xtts standard
 (`tts_engines/tts_xtts/plugin/studio/bake.py`), and voxtral bake
 (`tts_engines/tts_voxtral/plugin/studio/bake.py`) — so rebuild behaves identically
 regardless of engine. See invariant I18.
+
+**After a restart (#591).** A recovered whole-chapter fan-out
+(`_reconstruct_chapter_task_from_context`) reads `force_rerender` from its queue
+row. When set, a line it already rendered (every segment `done` with
+`audio_generated_at` at or after the row's `started_at`) is kept, and every
+other line renders again even if its audio is valid. Without the flag only
+lines whose audio fails validation render.
 
 **Resync (#424).** Committing an edited chapter text is neither of the two
 above. It saves, then queues with `force_rerender=False`. The sync gave every
@@ -1171,6 +1182,31 @@ arithmetic is `delegated_chapter_dispatch_eta`, `orchestrator_eta.py`) is:
 
 Single-engine chapters never take this path; their ETA is unchanged.
 
+### 8.5 Where calibration comes from (#609)
+
+Every ETA that uses an engine's speed reads it from
+`engine_model_render_history(engine_id, tts_model)`
+(`app/tts_server/performance_settings.py`): the newest 100
+`render_performance_samples` rows of that engine whose model matches, chosen
+in SQL (`get_render_history(engine=..., tts_models=..., include_null_model=...)`).
+A row with no model counts as the engine's default model. A long render on one
+engine can never push another engine's rows out of the window. A
+`delegation_only` engine has no history.
+
+Each rendered line records one row under the engine that rendered it:
+
+- an engine that returns timing (XTTS) records from that timing, as before;
+- a fan-out line sent through the bridge to an engine that returns no timing
+  and emits no segment markers records the bridge call's wall time
+  (`times_bridge_call_as_render` on `_SyntheticSegmentTask`), with the model
+  `resolve_engine_settings_model` gives for that engine, so the row matches
+  what calibration looks up;
+- a line reused from existing audio records nothing.
+
+So a Mixed chapter's countdown (§8.4) appears once each of its engines has a
+recorded sample (a rendered line, or a verification on the Engines page). A chapter already rendering does not gain one mid-render: the
+dispatch ETA is computed when the chapter starts.
+
 ---
 
 ## 9. Broadcast-Flag Routing Summary
@@ -1279,7 +1315,9 @@ on the Queue page and in the queue slide-out (the same `GlobalQueue`), and the
 chapter editor (Stop All, and More > Stop rendering). The On Air light shows
 state only and cannot stop a render. The stop goes through the orchestrator (`POST /chapters/{id}/cancel`
 and `DELETE /processing_queue/{id}` both call `orchestrator.cancel`). A refused
-stop shows a red toast.
+stop shows a red toast. `POST /chapters/{id}/cancel` also marks the chapter's
+queue rows cancelled in every active state: `queued`, `waiting_for_resources`,
+`preparing`, `running` and `finalizing` (#592).
 
 A row still waiting to start (`queued`, `waiting_for_resources`) is removed
 behind the 10 second Undo toast on the Queue page and in the slide-out (§10.3).
@@ -1318,6 +1356,7 @@ stops such a render without asking.
 - I16. ETA fields MUST NOT be written by any path other than `update_job` / `state_jobs.py`.
 - I17. A cancelled render MUST NOT write segment `audio_status="done"`. `cancel()` sets the task's cancel flag (`on_cancel()`) and detaches its engine-log listener synchronously; both `[SEGMENT_SAVED]` done-write sites (orchestrator `log_listener`, xtts `chapter_on_output`) MUST drop the write while the task is cancelled, so a straggler save cannot resurrect state a chapter reset cleared.
 - I18. When `force_rerender=True`, engine handlers MUST NOT reuse an existing segment WAV regardless of its `audio_status`; every render group is re-synthesized. The flag MUST be honored identically in all three render paths (xtts standard, xtts bake, voxtral bake) — §3.7.
+- I21. No code path may read the job state (`get_jobs`, `_STATE_LOCK`) while holding the database lock (`_db_lock`): `update_job` takes the state lock and then the database lock, so the reverse order deadlocks. `get_queue` (#572) and `get_chapter_segments` (#573) read jobs with the database lock released.
 - I20. `submit()` MUST NOT publish `failed` for a `cancelled` task result, and MUST NOT publish any terminal event for a task `cancel()` already took (§3.4a).
 
 ---

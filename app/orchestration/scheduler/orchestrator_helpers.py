@@ -217,17 +217,14 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
         calibrated_overhead = 0.0
         tts_model: str | None = None
         try:
-            from app.db.state import get_performance_metrics  # noqa: PLC0415
             from app.orchestration.scheduler.eta import get_calibrated_model_params  # noqa: PLC0415
             from app.tts_server.performance_settings import (  # noqa: PLC0415
-                filter_history_for_engine_model,
+                engine_model_render_history,
                 resolve_engine_settings_model,
             )
 
-            perf = get_performance_metrics()
-            all_history = perf.get("render_history") or []
             tts_model = resolve_engine_settings_model(engine_id)
-            history = filter_history_for_engine_model(all_history, engine_id, tts_model)
+            history = engine_model_render_history(engine_id, tts_model)
             params = get_calibrated_model_params(history)
             if params:
                 calibrated_cps = params[0]
@@ -594,12 +591,16 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
 
         task.set_progress_reporter(task_progress_reporter)
 
-        def record_render_stats_if_completed(result: TaskResult, raw_result: dict | None = None) -> None:
+        def record_render_stats_if_completed(
+            result: TaskResult,
+            raw_result: dict | None = None,
+            bridge_call_window: tuple[float, float] | None = None,
+        ) -> None:
             # Stats recording is best-effort bookkeeping: it must never be able
             # to convert a completed dispatch into a failed TaskResult, so the
             # entire body is failure-isolated.
             try:
-                _record_render_stats_inner(result, raw_result)
+                _record_render_stats_inner(result, raw_result, bridge_call_window)
             except Exception:
                 logger.warning(
                     "Failed to record render performance sample for task %s.",
@@ -607,7 +608,11 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                     exc_info=True,
                 )
 
-        def _record_render_stats_inner(result: TaskResult, raw_result: dict | None = None) -> None:
+        def _record_render_stats_inner(
+            result: TaskResult,
+            raw_result: dict | None = None,
+            bridge_call_window: tuple[float, float] | None = None,
+        ) -> None:
             if result.status != "completed":
                 return
 
@@ -875,6 +880,36 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                         model_load_seconds=model_load_seconds,
                         sum_segment_render_seconds=sum_segment_render_seconds,
                     )
+                elif bridge_call_window is not None and getattr(task, "times_bridge_call_as_render", False):
+                    # #609: one chapter line sent through the bridge to an
+                    # engine that reports no timing and emits no segment
+                    # markers (a cloud engine). The bridge call is that line's
+                    # whole render, so its wall time is the line's real
+                    # speed. Recorded under the line's own engine and the
+                    # model calibration looks up for it, so a Mixed chapter's
+                    # lines feed each engine's countdown.
+                    from app.tts_server.performance_settings import resolve_engine_settings_model  # noqa: PLC0415
+
+                    call_started, call_finished = bridge_call_window
+                    call_seconds = call_finished - call_started
+                    if call_seconds > 0:
+                        record_render_sample(
+                            engine=job_engine_id,
+                            tts_model=tts_model or resolve_engine_settings_model(job_engine_id),
+                            chars=chars,
+                            word_count=word_count,
+                            segment_count=1,
+                            duration_seconds=round(call_seconds, 2),
+                            job_id=context.task_id,
+                            project_id=context.project_id,
+                            chapter_id=context.chapter_id,
+                            speaker_profile=payload.get("voice_profile_id"),
+                            render_group_count=1,
+                            started_at=call_started,
+                            audio_duration_seconds=audio_duration_seconds,
+                            completed_at=call_finished,
+                            synthesis_duration_seconds=call_seconds,
+                        )
                 else:
                     logger.debug(
                         "Skipping render performance sample for task %s: no synthesis "
@@ -2225,7 +2260,9 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                 if request is not None:
                     try:
                         # self.voice_bridge must be available on the target class
+                        bridge_call_started = time.time()
                         result = self.voice_bridge.synthesize(request)
+                        bridge_call_window = (bridge_call_started, time.time())
                         ok = result.get("status", "ok") == "ok"
                         task_result = TaskResult(
                             status="completed" if ok else "failed",
@@ -2239,7 +2276,9 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                             if debug_info not in msg:
                                 msg = f"{msg}{debug_info}"
                             task_result = TaskResult(status="failed", message=msg, retriable=task_result.retriable)
-                        record_render_stats_if_completed(task_result, raw_result=result)
+                        record_render_stats_if_completed(
+                            task_result, raw_result=result, bridge_call_window=bridge_call_window,
+                        )
                         return _finish(task_result)
                     except Exception as exc:
                         safe_message = failure_message(exc, where=f"Task {context.task_id}: bridge dispatch raised")

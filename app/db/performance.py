@@ -288,19 +288,45 @@ def apply_performance_retention_policy():
     except Exception:
         logger.warning("Failed to apply performance retention policy", exc_info=True)
 
-def get_render_history(limit: int = 100) -> List[Dict[str, Any]]:
+def get_render_history(
+    limit: int = 100,
+    *,
+    engine: Optional[str] = None,
+    tts_models: Optional[List[str]] = None,
+    include_null_model: bool = False,
+) -> List[Dict[str, Any]]:
     """
     Retrieves render history ordered chronologically (oldest to newest).
+
+    With ``engine`` set, only that engine's rows count toward ``limit``, so a
+    long render on another engine can never push them out of the window
+    (#609). ``tts_models`` and ``include_null_model`` then narrow it to the
+    rows whose model matches (a row with no model when ``include_null_model``).
     """
+    where = ""
+    params: list[Any] = []
+    if engine is not None:
+        model_terms: list[str] = []
+        models = [m for m in (tts_models or []) if m]
+        if models:
+            model_terms.append(f"tts_model IN ({', '.join('?' for _ in models)})")
+            params.extend(models)
+        if include_null_model:
+            model_terms.append("tts_model IS NULL")
+        if not model_terms:
+            return []
+        where = f"WHERE engine = ? AND ({' OR '.join(model_terms)})"
+        params.insert(0, engine)
     try:
         with _db_lock:
             with get_studio_connection() as conn:
                 cursor = conn.cursor()
-                cursor.execute("""
+                cursor.execute(f"""
                     SELECT * FROM render_performance_samples
+                    {where}
                     ORDER BY completed_at DESC
                     LIMIT ?
-                """, (limit,))
+                """, (*params, limit))
                 rows = cursor.fetchall()
                 # Existing consumers expect chronological order (oldest -> newest)
                 return [dict(row) for row in reversed(rows)]
