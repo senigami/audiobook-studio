@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Callable
 
 from app.orchestration.progress.eta import estimate_eta_seconds
 
@@ -56,6 +56,67 @@ def observed_remaining_seconds(
         remaining = extrapolated
 
     return max(1, int(round(remaining)))
+
+
+def delegated_chapter_dispatch_eta(
+    *,
+    groups: list[dict[str, Any]],
+    default_engine_id: str,
+    done_ids: set[str],
+    done_chars_by_id: dict[str, int],
+    calibration: Callable[[str], tuple[float | None, float, str | None]],
+    cold_load_seconds: Callable[[str, str | None], float | None],
+) -> tuple[int, dict[str, float]] | None:
+    """Dispatch ETA for a chapter whose engine delegates each line to another (#597).
+
+    A delegation-only engine (Mixed) renders nothing itself and has no speed of
+    its own, so each line is costed by the engine it resolved to
+    (``group["engine"]``, else the chapter's engine, as ``_fan_out_chapter``
+    picks each child's engine) with that engine's own calibration:
+    ``calculate_chapter_startup_eta`` over the engine's characters and lines
+    still to render, plus its cold-load term, summed over the engines. Done
+    lines are subtracted per engine exactly as the single-engine path does.
+
+    Returns ``(eta_seconds, seconds_per_char_by_engine)``, or ``None`` when any
+    engine with lines left has no calibrated speed: no countdown is better than
+    a guessed one. The per-engine seconds per character weight the live decay,
+    so a slow engine's lines count down for as long as they take.
+    """
+    from app.orchestration.scheduler.eta import calculate_chapter_startup_eta  # noqa: PLC0415
+
+    by_engine: dict[str, list[dict[str, Any]]] = {}
+    for group in groups:
+        engine_id = str((group or {}).get("engine") or default_engine_id)
+        by_engine.setdefault(engine_id, []).append(group or {})
+
+    total_seconds = 0.0
+    seconds_per_char: dict[str, float] = {}
+    for engine_id, engine_groups in by_engine.items():
+        segment_ids = [
+            seg.get("id") for group in engine_groups for seg in (group.get("segments") or []) if seg.get("id")
+        ]
+        total_chars = sum(int(group.get("text_length") or 0) for group in engine_groups)
+        done_chars = sum(done_chars_by_id.get(sid, 0) for sid in segment_ids if sid in done_ids)
+        chars_remaining = max(0, total_chars - done_chars)
+        groups_remaining = sum(
+            1
+            for group in engine_groups
+            if not all(
+                seg.get("id") in done_ids for seg in (group.get("segments") or []) if seg.get("id")
+            )
+        )
+        if chars_remaining <= 0 or groups_remaining <= 0:
+            continue
+        cps, overhead, tts_model = calibration(engine_id)
+        if not cps or cps <= 0:
+            return None
+        total_seconds += calculate_chapter_startup_eta(chars_remaining, cps, groups_remaining, overhead)
+        total_seconds += cold_load_seconds(engine_id, tts_model) or 0.0
+        seconds_per_char[engine_id] = 1.0 / cps
+
+    if total_seconds <= 0 or not seconds_per_char:
+        return None
+    return max(1, int(round(total_seconds))), seconds_per_char
 
 
 def estimate_active_segment_eta_seconds(

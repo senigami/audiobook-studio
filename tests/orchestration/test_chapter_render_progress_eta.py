@@ -71,7 +71,7 @@ def _reset_semaphores(monkeypatch):
     _res._global_cap_gate.reset()
 
 
-def _render(chapter_engine: str, voice_engines: dict[str, str]) -> list[tuple[int, dict]]:
+def _render(chapter_engine: str, voice_engines: dict[str, str], render_cap: int = CAP) -> list[tuple[int, dict]]:
     """Render a SEGMENTS-line chapter; return (lines finished, frame) pairs for the parent job."""
     from app.api import ws
     from app.api.routers.generation_shared import _build_chapter_synthesis_task
@@ -141,7 +141,7 @@ def _render(chapter_engine: str, voice_engines: dict[str, str]) -> list[tuple[in
                 status="queued", created_at=time.time()))
 
     def cap(_engine_id):
-        return ResourceClaim(gpu=False, vram_mb=0, cpu_heavy=False, exclusive=False, engine_class="cloud", cap=CAP)
+        return ResourceClaim(gpu=False, vram_mb=0, cpu_heavy=False, exclusive=False, engine_class="cloud", cap=render_cap)
 
     try:
         with patch("app.orchestration.tasks.synthesis._manifest_resource_claim", side_effect=cap), \
@@ -160,7 +160,7 @@ def _render(chapter_engine: str, voice_engines: dict[str, str]) -> list[tuple[in
                 active_profile=voices[0], text_content="", voice_ref=None, display_title="Chapter",
                 is_bake=False, safe_mode=False, make_mp3=False, synthesis_settings={},
             )
-            assert task.max_concurrent_workers == CAP
+            assert task.max_concurrent_workers == render_cap
             orchestrator.submit_and_wait(task, timeout=10)
     finally:
         configure_progress_broadcaster(None)
@@ -235,3 +235,90 @@ def test_mixed_chapter_eta_ignores_a_rate_stored_under_mixed():
         if (frame.get("payload") or {}).get("etaSeconds") not in (None, 0)
     ]
     assert eta_frames == []
+
+
+def _record_history(engine: str, cps: float) -> None:
+    model = resolve_engine_settings_model(engine)
+    for _ in range(3):
+        record_render_sample(
+            engine=engine, tts_model=model, chars=400, segment_count=1,
+            duration_seconds=400 / cps, synthesis_duration_seconds=400 / cps, sample_type="segment",
+        )
+
+
+def _line_chars(voice_index: int, voices: int) -> int:
+    return sum(
+        len(f"Line number {i} says something here.") for i in range(SEGMENTS) if i % voices == voice_index
+    )
+
+
+def test_mixed_multi_batch_chapter_counts_down_from_each_engines_own_history():
+    """#597: a mixed chapter's countdown comes from each line's own engine."""
+    from app.orchestration.scheduler.eta import calculate_chapter_startup_eta
+
+    _record_history("xtts", 20.0)
+    _record_history("elevenlabs", 80.0)
+
+    frames = _render("mixed", {"Ava": "xtts", "Ben": "elevenlabs"})
+
+    _assert_progress_covers_the_whole_chapter(frames)
+    expected_start = (
+        calculate_chapter_startup_eta(_line_chars(0, 2), 20.0, SEGMENTS // 2, 0.0)
+        + calculate_chapter_startup_eta(_line_chars(1, 2), 80.0, SEGMENTS // 2, 0.0)
+    )
+    dispatch = [
+        payload["etaSeconds"] for _, frame in frames
+        for payload in [frame.get("payload") or {}]
+        if payload.get("status") == "preparing" and payload.get("etaSeconds")
+    ]
+    assert dispatch and set(dispatch) == {expected_start}, (dispatch, expected_start)
+    etas = [
+        payload["etaSeconds"] for _, payload in _running(frames, "queue.items")
+        if payload.get("etaSeconds") is not None
+    ]
+    assert len(etas) >= SEGMENTS - 1, etas
+    assert etas == sorted(etas, reverse=True), etas
+    assert etas[0] > etas[-1]
+
+
+def test_mixed_chapter_with_an_engine_lacking_history_shows_no_eta():
+    """#597: one engine with lines left and no history means no countdown, never a guess."""
+    _record_history("xtts", 20.0)
+
+    frames = _render("mixed", {"Ava": "xtts", "Ben": "elevenlabs"})
+
+    _assert_progress_covers_the_whole_chapter(frames)
+    eta_frames = [
+        frame["payload"] for _, frame in frames
+        if (frame.get("payload") or {}).get("etaSeconds") not in (None, 0)
+    ]
+    assert eta_frames == []
+
+
+def test_mixed_chapter_countdown_follows_each_lines_own_engine_time():
+    """#597: a slow engine's line takes its share of the time off the countdown, not its share of characters.
+
+    One line at a time (cap 1), so lines finish in script order: XTTS (2 chars/s)
+    then ElevenLabs (50 chars/s), alternating, every line the same length.
+    """
+    _record_history("xtts", 2.0)
+    _record_history("elevenlabs", 50.0)
+
+    frames = _render("mixed", {"Ava": "xtts", "Ben": "elevenlabs"}, render_cap=1)
+
+    _assert_progress_covers_the_whole_chapter(frames)
+    line = _line_chars(0, 2) / (SEGMENTS // 2)
+    xtts_seconds, eleven_seconds = line / 2.0, line / 50.0
+    whole = (SEGMENTS // 2) * (xtts_seconds + eleven_seconds)
+    start = [
+        payload["etaSeconds"] for _, payload in _running(frames, "queue.items")
+        if payload.get("progress") == 0.0 and payload.get("etaSeconds")
+    ][0]
+    after_first_line = [
+        payload["etaSeconds"] for _, payload in _running(frames, "queue.items")
+        if payload.get("progress") == round(1 / SEGMENTS, 2)
+    ]
+    by_time = int(round(start * (1 - xtts_seconds / whole)))
+    by_characters = int(round(start * (1 - 1 / SEGMENTS)))
+    assert by_time != by_characters
+    assert after_first_line == [by_time], (after_first_line, by_time, by_characters)

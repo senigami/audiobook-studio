@@ -609,6 +609,12 @@ class ChapterSynthesisTask(StudioTask):
         # derive a decaying remaining-time estimate as groups complete (2026-07-07
         # fix). None when no calibration existed at dispatch (no-fabrication).
         self._dispatch_eta_seconds: int | None = None
+        # #597: set beside _dispatch_eta_seconds only for a delegation-only
+        # (Mixed) chapter: each line's engine -> seconds per character from that
+        # engine's own calibration, so the decay follows time, not characters
+        # (a slow engine's lines are most of the wait). None: decay by
+        # characters, as every single-engine chapter does.
+        self._dispatch_eta_seconds_per_char: dict[str, float] | None = None
         # Loaded once per chapter render (zero-impact when empty) and handed
         # to each child's real bridge_call via `_parent_context` — mirrors
         # the sequential mixed handler's single lexicon load per chapter.
@@ -997,9 +1003,24 @@ class ChapterSynthesisTask(StudioTask):
         fraction = min(max(decay_fraction or 0.0, 0.0), 1.0)
         return max(0, int(round(dispatch_eta * (1.0 - fraction))))
 
+    def _child_eta_weight(self, child: SegmentSynthesisTask) -> float | None:
+        """Expected seconds for one child from its engine's own speed (#597).
+
+        ``None`` unless the dispatch stashed per-engine speeds (a delegation-only
+        chapter) and this child's engine is among them.
+        """
+        seconds_per_char = self._dispatch_eta_seconds_per_char
+        if not seconds_per_char:
+            return None
+        rate = seconds_per_char.get(child.engine_id)
+        if rate is None:
+            return None
+        return int((child.group or {}).get("text_length") or 0) * rate
+
     def _publish_progress(
         self, *, completed: int, total: int, status: str = "running",
         done_chars: int | None = None, total_chars: int | None = None,
+        eta_fraction: float | None = None,
     ) -> None:
         if total <= 0:
             return
@@ -1007,9 +1028,9 @@ class ChapterSynthesisTask(StudioTask):
         grouped_progress = None
         if done_chars is not None and total_chars is not None:
             grouped_progress = self._grouped_progress(done_chars=done_chars, total_chars=total_chars)
-        eta_seconds = self._live_chapter_eta_seconds(
-            status=status, decay_fraction=grouped_progress if grouped_progress is not None else progress,
-        )
+        if eta_fraction is None:
+            eta_fraction = grouped_progress if grouped_progress is not None else progress
+        eta_seconds = self._live_chapter_eta_seconds(status=status, decay_fraction=eta_fraction)
         service = self._resolve_progress_service()
         active_segments_map = self._current_active_segments_map()
         try:
@@ -1337,6 +1358,20 @@ class ChapterSynthesisTask(StudioTask):
 
         total_chars = sum(_child_char_len(c) for c in children)
         done_chars = 0
+        # #597: a delegation-only chapter decays its ETA by expected seconds
+        # (each line at its own engine's speed). Any child without a speed, or
+        # no speeds at all, keeps the character decay (eta_weights is None).
+        total_eta_weight = 0.0
+        if self._dispatch_eta_seconds_per_char:
+            child_weights = [self._child_eta_weight(c) for c in children]
+            if all(weight is not None for weight in child_weights):
+                total_eta_weight = sum(weight or 0.0 for weight in child_weights)
+        done_eta_weight = 0.0
+
+        def _eta_fraction() -> float | None:
+            if total_eta_weight <= 0:
+                return None
+            return min(1.0, done_eta_weight / total_eta_weight)
 
         monitor_stop = self._start_heartbeat_monitor()
         try:
@@ -1431,11 +1466,14 @@ class ChapterSynthesisTask(StudioTask):
 
                     completed += 1
                     done_chars += _child_char_len(final_child)
+                    if total_eta_weight > 0:
+                        done_eta_weight += self._child_eta_weight(final_child) or 0.0
                     if result.output_path:
                         stitch_entries.append((final_child.segment_order, result.output_path))
                     self._publish_progress(
                         completed=completed, total=total, status="running",
                         done_chars=done_chars, total_chars=total_chars,
+                        eta_fraction=_eta_fraction(),
                     )
         finally:
             monitor_stop.set()
