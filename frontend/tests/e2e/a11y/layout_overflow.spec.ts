@@ -5,7 +5,7 @@
  * spec planned in final_release doc 07 Step 4. Snapshots were slow and brittle; this asserts
  * the two layout faults a snapshot would have caught, with no baselines to maintain.
  *
- * Sizes: phone (390x844) and desktop (1440x900). Themes: light and dark, set through the
+ * Sizes: phone (390x844), laptop (1024x768) and desktop (1440x900). Themes: light and dark, set through the
  * localStorage key `studio-theme` before the app loads (same as axe.spec.ts).
  *
  * Pages: library, a book (Contents stage), the chapter editor, voices (list and editor),
@@ -21,6 +21,8 @@
  *   2. No clipped toolbar or header: every visible control in the window toolbar (the
  *      `banner` landmark) and in the Primary navigation sits fully inside the viewport
  *      horizontally and is not cut off by a clipping ancestor.
+ *   3. Named cards keep their text inside their own box (the queue page's Engine
+ *      calibration card, #606).
  *
  * Known failures: none.
  *
@@ -34,6 +36,8 @@ const THEMES = ['light', 'dark'] as const;
 
 const SIZES = [
   { name: 'phone', width: 390, height: 844 },
+  // The queue page's stats rail is narrowest here (#606).
+  { name: 'laptop', width: 1024, height: 768 },
   { name: 'desktop', width: 1440, height: 900 },
 ] as const;
 
@@ -177,7 +181,12 @@ const mockBook = async (page: Page) => {
   ]));
 };
 
-type Target = { name: string; goto: (page: Page) => Promise<void> };
+type Target = {
+  name: string;
+  goto: (page: Page) => Promise<void>;
+  /** Cards whose text must stay inside their own box: a page that clips at its root hides the spill. */
+  contained?: string[];
+};
 
 const TARGETS: Target[] = [
   {
@@ -218,6 +227,8 @@ const TARGETS: Target[] = [
       await page.goto('/queue');
       await expect(page.getByRole('main').getByText(CHAPTER_TITLE).first()).toBeVisible({ timeout: 15000 });
     },
+    // The engines carry no calibration, so every row shows "confidence unavailable" (#606).
+    contained: ['section[aria-label="Engine calibration"]', '.engine-calibration-row'],
   },
   {
     name: 'settings',
@@ -255,6 +266,40 @@ const horizontalOverflow = (page: Page) => page.evaluate(() => {
   }
   return offenders;
 });
+
+/**
+ * Text and elements inside each `selector` box that reach past its edges. Walks every
+ * visible descendant and its text, so a nowrap label that runs past the card shows up
+ * even when no ancestor scrolls.
+ */
+const escapedContent = (page: Page, selectors: string[]) => page.evaluate((sels) => {
+  const offenders: string[] = [];
+  let found = 0;
+  for (const sel of sels) {
+    for (const box of Array.from(document.querySelectorAll(sel))) {
+      found += 1;
+      const outer = box.getBoundingClientRect();
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        let rect: DOMRect;
+        if (node.nodeType === Node.TEXT_NODE) {
+          if (!node.textContent?.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          rect = range.getBoundingClientRect();
+        } else {
+          rect = (node as Element).getBoundingClientRect();
+        }
+        if (rect.width === 0 && rect.height === 0) continue;
+        if (rect.left < outer.left - 1 || rect.right > outer.right + 1) {
+          const label = (node.textContent ?? '').trim().slice(0, 40);
+          offenders.push(`${sel}: "${label}" spans ${Math.round(rect.left)}..${Math.round(rect.right)}, card is ${Math.round(outer.left)}..${Math.round(outer.right)}`);
+        }
+      }
+    }
+  }
+  return { offenders, found };
+}, selectors);
 
 /**
  * Visible controls in the window toolbar and the Primary navigation that are cut off:
@@ -328,6 +373,11 @@ for (const theme of THEMES) {
           // Guard against a vacuous pass: the toolbar must have been found and measured.
           expect(chrome.checked, 'toolbar controls measured').toBeGreaterThan(0);
           expect(chrome.offenders, 'toolbar or navigation controls cut off').toEqual([]);
+          if (target.contained) {
+            const escaped = await escapedContent(page, target.contained);
+            expect(escaped.found, 'contained cards found').toBeGreaterThanOrEqual(target.contained.length);
+            expect(escaped.offenders, 'text running past its card').toEqual([]);
+          }
         });
       }
     });

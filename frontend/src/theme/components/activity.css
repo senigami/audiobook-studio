@@ -142,9 +142,18 @@
    container query against .activity-page__stats-panel (below) for the
    real fix; keep the viewport query as a fallback for very narrow windows
    where no container context applies (e.g. the row rendered standalone). */
+/* Speed and confidence stay on one line in the wide row. When the row
+   stacks, its two halves may shrink and their text wraps inside the row
+   instead of running past it (#606). */
+.engine-calibration-row__speed,
+.engine-calibration-row__confidence {
+  min-width: 0;
+  white-space: nowrap;
+}
+
 @media (max-width: 480px) {
   .engine-calibration-row {
-    grid-template-columns: 1fr 1fr !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
     row-gap: 0.35rem !important;
   }
 
@@ -155,17 +164,25 @@
   .engine-calibration-row__speed {
     grid-column: 1;
     justify-self: start;
+    white-space: normal;
   }
 
   .engine-calibration-row__confidence {
     grid-column: 2;
     justify-self: end;
+    white-space: normal;
+    text-align: end;
+  }
+
+  /* A wrapped label keeps its own width, so the dot stays beside it. */
+  .engine-calibration-row__confidence-label {
+    width: min-content;
   }
 }
 
 @container activity-stats (max-width: 380px) {
   .engine-calibration-row {
-    grid-template-columns: 1fr 1fr !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
     row-gap: 0.35rem !important;
   }
 
@@ -176,11 +193,19 @@
   .engine-calibration-row__speed {
     grid-column: 1;
     justify-self: start;
+    white-space: normal;
   }
 
   .engine-calibration-row__confidence {
     grid-column: 2;
     justify-self: end;
+    white-space: normal;
+    text-align: end;
+  }
+
+  /* A wrapped label keeps its own width, so the dot stays beside it. */
+  .engine-calibration-row__confidence-label {
+    width: min-content;
   }
 }
 
