@@ -232,9 +232,9 @@ function renderCastTool(contextOverrides: object = {}, studioOverrides: Record<s
   mockUseStudioChapter.mockReturnValue(buildStudioChapterState('c1', studioOverrides) as never);
 
   render(
-    <MemoryRouter initialEntries={['/book/book-1/studio?chapter=c1']}>
+    <MemoryRouter initialEntries={['/book/book-1/chapter/c1?chapter=c1']}>
       <Routes>
-        <Route path="/book/:bookId/studio" element={<CastToolBody />} />
+        <Route path="/book/:bookId/chapter/:chapterId" element={<CastToolBody />} />
       </Routes>
     </MemoryRouter>,
   );

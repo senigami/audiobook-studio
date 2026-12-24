@@ -147,7 +147,8 @@ def test_chapter_metadata_sync(client):
 
     # 2. Update with text
     new_text = "This is a test with seven words now."
-    res = client.put(f"/api/chapters/{cid}", data={"text_content": new_text})
+    base = client.get(f"/api/chapters/{cid}").json()["text_revision"]
+    res = client.put(f"/api/chapters/{cid}", data={"text_content": new_text, "base_revision": base})
     assert res.status_code == 200
 
     updated = res.json()["chapter"]

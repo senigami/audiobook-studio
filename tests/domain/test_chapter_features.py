@@ -54,7 +54,7 @@ def test_chapter_update_text():
     original_mod = original['text_last_modified']
 
     with patch("app.db.chapters.time.time", return_value=original_mod + 100):
-        res = client.put(f"/api/chapters/{cid}", data={"text_content": "New text"})
+        res = client.put(f"/api/chapters/{cid}", data={"text_content": "New text", "base_revision": original["text_revision"]})
     assert res.status_code == 200
 
     updated = get_chapter(cid)

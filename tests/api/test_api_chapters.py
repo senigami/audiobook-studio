@@ -82,7 +82,8 @@ def test_chapter_crud(clean_db, client):
     assert response.json()["title"] == "C1"
 
     # Update chapter
-    response = client.put(f"/api/chapters/{cid}", data={"title": "C1 Updated", "text_content": "T1 Updated"})
+    base = client.get(f"/api/chapters/{cid}").json()["text_revision"]
+    response = client.put(f"/api/chapters/{cid}", data={"title": "C1 Updated", "text_content": "T1 Updated", "base_revision": base})
     assert response.status_code == 200
 
     response = client.put(f"/api/chapters/{cid}", data={"speaker_profile_name": "XTTS Voice"})
@@ -230,9 +231,10 @@ def test_chapter_update_surfaces_lost_assignments_count(clean_db, client):
     update_segment(second_id, character_id=villain)
 
     # A genuine edit to the assigned sentence: real loss.
+    base = client.get(f"/api/chapters/{cid}").json()["text_revision"]
     response = client.put(
         f"/api/chapters/{cid}",
-        data={"text_content": "First sentence. Completely different text."},
+        data={"text_content": "First sentence. Completely different text.", "base_revision": base},
     )
     assert response.status_code == 200
     assert response.json()["lost_assignments_count"] == 1
@@ -240,7 +242,10 @@ def test_chapter_update_surfaces_lost_assignments_count(clean_db, client):
     # A clean save (identical text) reports zero.
     response2 = client.put(
         f"/api/chapters/{cid}",
-        data={"text_content": "First sentence. Completely different text."},
+        data={
+            "text_content": "First sentence. Completely different text.",
+            "base_revision": response.json()["chapter"]["text_revision"],
+        },
     )
     assert response2.status_code == 200
     assert response2.json()["lost_assignments_count"] == 0
@@ -402,7 +407,10 @@ def test_text_save_with_matching_base_revision_succeeds(clean_db, client):
 def test_text_save_with_stale_base_revision_is_refused_with_409(clean_db, client):
     chapter = _make_chapter(client)
     # A second window saves first.
-    newer = client.put(f"/api/chapters/{chapter['id']}", data={"text_content": "Newer text."}).json()["chapter"]
+    newer = client.put(
+        f"/api/chapters/{chapter['id']}",
+        data={"text_content": "Newer text.", "base_revision": chapter["text_revision"]},
+    ).json()["chapter"]
     response = client.put(
         f"/api/chapters/{chapter['id']}",
         data={"text_content": "Stale overwrite.", "base_revision": chapter["text_revision"]},
@@ -414,16 +422,37 @@ def test_text_save_with_stale_base_revision_is_refused_with_409(clean_db, client
     assert client.get(f"/api/chapters/{chapter['id']}").json()["text_content"] == "Newer text."
 
 
-def test_save_without_base_revision_still_writes(clean_db, client):
+def test_text_save_without_base_revision_is_refused(clean_db, client):
+    """A text save must name the revision it was edited from (#360 P2-12): with
+    no base there is nothing to check, so the write could overwrite newer text."""
     chapter = _make_chapter(client)
     response = client.put(f"/api/chapters/{chapter['id']}", data={"text_content": "No base."})
+    assert response.status_code == 428
+    assert response.json()["status"] == "error"
+    assert client.get(f"/api/chapters/{chapter['id']}").json()["text_content"] == "Original text."
+
+
+def test_text_save_with_empty_base_revision_is_refused(clean_db, client):
+    chapter = _make_chapter(client)
+    response = client.put(f"/api/chapters/{chapter['id']}", data={"text_content": "Blank base.", "base_revision": ""})
+    assert response.status_code == 428
+    assert client.get(f"/api/chapters/{chapter['id']}").json()["text_content"] == "Original text."
+
+
+def test_title_or_voice_save_needs_no_base_revision(clean_db, client):
+    chapter = _make_chapter(client)
+    response = client.put(f"/api/chapters/{chapter['id']}", data={"title": "Renamed"})
     assert response.status_code == 200
-    assert response.json()["chapter"]["text_content"] == "No base."
+    assert response.json()["chapter"]["title"] == "Renamed"
+    assert response.json()["chapter"]["text_content"] == "Original text."
 
 
 def test_crlf_text_revision_matches_what_the_editor_reads(clean_db, client):
     chapter = _make_chapter(client)
-    saved = client.put(f"/api/chapters/{chapter['id']}", data={"text_content": "Line one.\r\nLine two."}).json()["chapter"]
+    saved = client.put(
+        f"/api/chapters/{chapter['id']}",
+        data={"text_content": "Line one.\r\nLine two.", "base_revision": chapter["text_revision"]},
+    ).json()["chapter"]
     fetched = client.get(f"/api/chapters/{chapter['id']}").json()
     assert fetched["text_content"] == "Line one.\nLine two."
     assert saved["text_revision"] == fetched["text_revision"]

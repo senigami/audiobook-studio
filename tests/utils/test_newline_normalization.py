@@ -28,7 +28,8 @@ def test_chapter_text_normalization():
     # 2. Test normalization on UPDATE
     updated_text_with_crlf = "Updated line one.\r\nUpdated line two."
     res = client.put(f"/api/chapters/{cid}", data={
-        "text_content": updated_text_with_crlf
+        "text_content": updated_text_with_crlf,
+        "base_revision": chapter["text_revision"],
     })
     assert res.status_code == 200
     updated_chapter = res.json()["chapter"]

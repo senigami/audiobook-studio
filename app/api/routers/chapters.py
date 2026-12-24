@@ -117,6 +117,13 @@ async def api_update_chapter_details(
     if "title" in form_data:
         updates["title"] = title or ""
     if "text_content" in form_data:
+        # A text save must name the revision it was edited from; with none there
+        # is nothing to check, and the write could overwrite newer text (#360).
+        if not base_revision:
+            return JSONResponse({
+                "status": "error",
+                "message": "A chapter text save must include the revision it was edited from.",
+            }, status_code=428)
         updates["text_content"] = text_content or ""
         metrics = compute_chapter_metrics(updates["text_content"])
         updates.update(metrics)

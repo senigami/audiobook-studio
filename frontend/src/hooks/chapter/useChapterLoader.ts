@@ -8,6 +8,9 @@ import type { Job } from '@/types';
 
 export type ChapterVisit = { visit: number; isCurrent: () => boolean };
 
+/** What a save tells the loader: the title it wrote, and the text with the revision the server gave it. */
+export type SavedValues = { title?: string; text?: { content: string; revision: string | null } };
+
 export const useChapterLoader = (
   state: ChapterEditorState,
   chapterId: string,
@@ -23,7 +26,7 @@ export const useChapterLoader = (
     pendingGenerationTimesRef, segmentRefreshTimerRef,
     completionPollTimerRef, completionPollAttemptsRef, queueSyncTimerRef,
     setLoading, setScriptViewLoading,
-    setChapterNotFound,
+    setChapterNotFound, setSaveConflictError,
     segments, title, text
   } = state;
 
@@ -43,55 +46,76 @@ export const useChapterLoader = (
   useEffect(() => { currentTextRef.current = text; }, [text]);
   const lastLoadedTitleRef = useRef<string | undefined>(undefined);
   const lastLoadedTextRef = useRef<string | undefined>(undefined);
+  // The server revision the text draft was edited from. A text save sends it,
+  // and the server refuses the save when its text has moved on, so a draft
+  // never overwrites text it did not see. Only a load that applies the
+  // server's text, or a text save, moves it; a reload that keeps a local edit
+  // does not.
+  const textBaseRevisionRef = useRef<string | null>(null);
 
-  // A visit is one stretch on one chapter; the count goes up on every chapter
-  // change, so leaving and returning to a chapter is a new visit. Every
-  // function made for a render is bound to that render's visit (chapterVisit)
-  // and, wherever it applies data or writes, checks isCurrent() first, so a
-  // function kept from an earlier visit changes nothing however it is called.
+  // The one guard for chapter switching (#356, #366). A visit is one stretch
+  // of this editor on one chapter. The Cast tool takes its chapter from the
+  // route and the workspace remounts per chapter, so in the app a visit ends
+  // when the editor unmounts; a chapterId change in place starts a new visit
+  // too. Every function made for a render is bound to that render's visit and,
+  // wherever it applies data or writes, checks isCurrent() first, so a
+  // function kept from an ended visit changes nothing however it is called.
   const [visitState, setVisitState] = useState({ chapterId, visit: 0 });
   if (visitState.chapterId !== chapterId) {
     setVisitState({ chapterId, visit: visitState.visit + 1 });
     // Same render step as the visit bump, so no committed render pairs the new
-    // visit with the previous chapter's data; a null chapter also keeps
-    // autosave from writing into the new chapter while it loads.
+    // visit with the previous chapter's data. A null chapter keeps autosave
+    // from writing into the new chapter while it loads; empty segments and no
+    // script view keep an assignment from sending the old chapter's span ids.
     setChapter(null);
     setTitle('');
     setText('');
+    setSegments([]);
+    setScriptViewData(null);
+    setScriptViewLoading(true);
+    setSaveConflictError(null);
     setLoading(true);
   }
   const visit = visitState.visit;
-  const currentVisitRef = useRef(visit);
-  useEffect(() => { currentVisitRef.current = visit; }, [visit]);
+  const currentVisitRef = useRef<number | null>(visit);
   const chapterVisit = useMemo(
     () => ({ visit, isCurrent: () => currentVisitRef.current === visit }),
     [visit],
   );
 
-  const previousChapterIdRef = useRef(chapterId);
+  // Declared before the load effect, so a new visit starts clean before its
+  // first load runs.
   useEffect(() => {
-    if (previousChapterIdRef.current === chapterId) return;
-    previousChapterIdRef.current = chapterId;
-    // Nothing from the previous chapter may be judged an unsaved edit of this one.
+    currentVisitRef.current = visit;
+    // Nothing from an earlier visit may be judged an unsaved edit of this one.
     lastLoadedTitleRef.current = undefined;
     lastLoadedTextRef.current = undefined;
-    if (segmentRefreshTimerRef.current) clearTimeout(segmentRefreshTimerRef.current);
-    if (queueSyncTimerRef.current) {
-      clearTimeout(queueSyncTimerRef.current);
-      queueSyncTimerRef.current = null;
-    }
-  }, [chapterId, segmentRefreshTimerRef, queueSyncTimerRef]);
+    textBaseRevisionRef.current = null;
+    return () => {
+      currentVisitRef.current = null;
+      if (segmentRefreshTimerRef.current) clearTimeout(segmentRefreshTimerRef.current);
+      if (queueSyncTimerRef.current) {
+        clearTimeout(queueSyncTimerRef.current);
+        queueSyncTimerRef.current = null;
+      }
+    };
+  }, [visit, segmentRefreshTimerRef, queueSyncTimerRef]);
 
   // Bumped on every save; a load that started before a save must not apply
   // its older server values over what was just saved.
   const saveSequenceRef = useRef(0);
 
-  const markLoadedValues = useCallback((savedVisit: number, savedTitle: string, savedText: string) => {
-    if (savedVisit !== currentVisitRef.current) return;
+  // Called by a save of the current visit right after the server accepted it.
+  const markSaved = useCallback((saved: SavedValues) => {
     saveSequenceRef.current += 1;
-    lastLoadedTitleRef.current = savedTitle;
-    lastLoadedTextRef.current = savedText;
+    if (saved.title !== undefined) lastLoadedTitleRef.current = saved.title;
+    if (saved.text) {
+      lastLoadedTextRef.current = saved.text.content;
+      textBaseRevisionRef.current = saved.text.revision;
+    }
   }, []);
+
+  const getTextBaseRevision = useCallback(() => textBaseRevisionRef.current, []);
 
   const liveSegmentJobIds = useMemo(() => {
     const ids = new Set<string>();
@@ -141,7 +165,10 @@ export const useChapterLoader = (
         const hasUnsavedTitleEdit = previousLoadedTitle !== undefined && currentTitleRef.current !== previousLoadedTitle;
         const hasUnsavedTextEdit = previousLoadedText !== undefined && currentTextRef.current !== previousLoadedText;
         if (!hasUnsavedTitleEdit) setTitle(target.title);
-        if (!hasUnsavedTextEdit) setText(target.text_content || '');
+        if (!hasUnsavedTextEdit) {
+          setText(target.text_content || '');
+          textBaseRevisionRef.current = target.text_revision ?? null;
+        }
         lastLoadedTitleRef.current = target.title;
         lastLoadedTextRef.current = target.text_content || '';
         setLocalVoice(target.speaker_profile_name || '');
@@ -237,6 +264,15 @@ export const useChapterLoader = (
   const loadChapter = useCallback(async (source: string = 'unknown') => {
     if (await loadOnce(source) === 'overtaken') await loadOnce(source);
   }, [loadOnce]);
+
+  // The user chose to drop a text draft the server refused: forget it, so the
+  // next load applies the server's text and its revision.
+  const loadServerCopy = useCallback(async () => {
+    if (!chapterVisit.isCurrent()) return;
+    lastLoadedTextRef.current = undefined;
+    setSaveConflictError(null);
+    await loadChapter('server-copy');
+  }, [chapterVisit, loadChapter, setSaveConflictError]);
 
   useEffect(() => { loadChapter('mount'); }, [loadChapter]);
 
@@ -349,5 +385,5 @@ export const useChapterLoader = (
     };
   }, [needsCompletionRefresh, chapterId, loadChapter]);
 
-  return { loadChapter, chapterVisit, markLoadedValues, liveSegmentJobIds, hasRenderedOutput };
+  return { loadChapter, loadServerCopy, chapterVisit, markSaved, getTextBaseRevision, liveSegmentJobIds, hasRenderedOutput };
 };
