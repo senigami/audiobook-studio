@@ -187,6 +187,17 @@ describe('VoiceDetailHeader', () => {
         });
     });
 
+    it('an Unassigned voice loads and uploads its icon under its folder id, not the list id', async () => {
+        FakeImage.behavior = 'square';
+        (api.uploadVoiceIcon as any).mockResolvedValue({ image: 'icon.png' });
+
+        const { container } = render(<VoiceDetailHeader {...baseProps({ voiceId: 'unassigned-Cara', manifestId: 'cara', metadata: { ...mockVoice, id: 'cara', image: 'icon.png' } })} />);
+        expect((container.querySelector('.voice-avatar img') as HTMLImageElement).getAttribute('src')).toBe('/api/voices/cara/icon');
+
+        fireEvent.drop(screen.getByTestId('voice-detail-avatar'), { dataTransfer: { files: [makeFile()] } });
+        await waitFor(() => expect(api.uploadVoiceIcon).toHaveBeenCalledWith('cara', expect.any(File)));
+    });
+
     it('uploads an image dropped on the avatar', async () => {
         FakeImage.behavior = 'square';
         (api.uploadVoiceIcon as any).mockResolvedValue({ image: 'icon.png' });

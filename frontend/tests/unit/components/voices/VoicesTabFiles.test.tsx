@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
 import type { Speaker, SpeakerProfile } from '@/types';
 import { VoicesTab } from '@/pages/Voices/VoicesPage';
@@ -380,7 +380,13 @@ describe('Voices Tab Components', () => {
 
         it('shows export confirmation modal with source WAV toggle', async () => {
             const mockRefresh = vi.fn();
-            render(<MemoryRouter><VoicesTab onRefresh={mockRefresh} speakerProfiles={[mockProfile]} testProgress={{}} engines={mockEngines} /></MemoryRouter>);
+            render(
+                <MemoryRouter initialEntries={['/voices']}>
+                    <Routes>
+                        <Route path="/voices/:id?" element={<VoicesTab onRefresh={mockRefresh} speakerProfiles={[mockProfile]} testProgress={{}} engines={mockEngines} />} />
+                    </Routes>
+                </MemoryRouter>
+            );
 
             // Export from the open voice's own More menu (M4 editor header).
             fireEvent.click(await screen.findByRole('button', { name: 'More actions for Speaker One' }));

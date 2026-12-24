@@ -315,7 +315,10 @@ visual rule (pill tints, category colours) it **cross-references**
 > (`frontend/src/pages/VoiceLab/VoiceDetail.tsx`), as in Contacts. The catalog card grid
 > and the separate Voice Lab page are retired. On a wide window `/voices` opens the first
 > voice; at phone width (768px and below) the list and the editor take turns and the
-> editor has a back button. An id that names no voice goes back to `/voices`.
+> editor has a back button. On a wide window `/voices` moves to the first voice's own URL
+> (`replace`), so searching or filtering never swaps the open editor. An id that names no
+> voice, speaker or voice folder goes back to `/voices`; the redirect waits for speakers and
+> voice details, and a known speaker id waits for its profiles.
 >
 > Canonical design sources: `proofs/505/mockups/m4-voices.html` (owner-approved),
 > `design-docs/plans/reference/site_experience_north_star.md` §5, and
@@ -351,6 +354,9 @@ no engine falls back to the first ready engine), never from an engine id.
 | Save            | Explicit Save: disabled until something changes, while class, gender or age is missing ("Class, gender and age are needed to save."), and again after a save. A 422 shows the server's text as sent |
 | Variant editor  | Unchanged from before: the variant switcher and one `VariantEditor` (samples, Record mode, build, engine settings, stock voice picker §11.3, test line, Add variant, Move variant) |
 
+- An Unassigned voice (variants with no speaker) finds its details by name; Save, the icon
+  and Publish use that voice folder's id, never the list's made-up `unassigned-` id.
+- Save sends description and tags as they stand, so an empty description or no tags clears them.
 - Field labels keep their category tint (design-system 1.16.0).
 - **Copy icon prompt** is the owner's avatar style prompt, verbatim, with only its
   `Character:` line built from the voice (archetype appearance, then composed attribute

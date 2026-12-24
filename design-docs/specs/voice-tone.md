@@ -1,17 +1,17 @@
 # Voice & Tone — UI Copy Conventions
 
 ```
-spec_version: 1.2.1
+spec_version: 1.2.2
 status: active
 created: 2026-06-19
 updated: 2026-12-23
 sources:
   - frontend/src/components/overlays/ConfirmModal.tsx
   - frontend/src/pages/ProjectLibrary/ProjectLibraryPage.tsx
-  - frontend/src/pages/Voices/components/VoiceCatalogCard.tsx
+  - frontend/src/pages/Voices/VoicesPage.tsx
   - frontend/src/pages/Voices/components/NarratorCard.tsx
   - frontend/src/pages/Voices/components/VariantEditor.tsx
-  - frontend/src/pages/VoiceLab/VoiceLabPage.tsx
+  - frontend/src/pages/VoiceLab/components/VoiceDetailHeader.tsx
   - frontend/src/pages/Engines/components/EnginesPanel.tsx
   - frontend/src/pages/Engines/components/EngineCard.tsx
   - frontend/src/pages/Book/studio/useStudioChapter.ts
@@ -31,6 +31,7 @@ sources:
 
 | Version | Date | Change |
 |---------|------|--------|
+| 1.2.2 | 2026-12-23 | Source paths only: the voice catalog card and Voice Lab page are gone (#547, #548); their copy now lives in `VoicesPage.tsx` and `VoiceDetailHeader.tsx`. The Voices page deletes a voice with Undo, so the "cannot be undone" example names `NarratorCard` alone. |
 | 1.2.1 | 2026-12-23 | Source paths only: `CharactersTab.tsx` and `ProjectBackupsPanel.tsx` moved to `frontend/src/pages/Book/components/` (#325). No copy changed. |
 | 1.0.0 | 2026-06-19 | Initial canonical spec — ratifies emergent casing, confirm dialog, irreversibility, UI-state, loading/empty/success, form-label, punctuation, and naming conventions observed across `frontend/src/pages` and `frontend/src/components` |
 | 1.2.0 | 2026-12-23 | Section 6.2: the voice metadata editor's copy-prompt failure line reads "Could not copy. Allow clipboard access and try again." (no em dash, says what to do next). Deviations D2, D3 and D5 closed: the project details screen they pointed at was deleted (#501). |
@@ -135,7 +136,7 @@ Any destructive action that permanently deletes data or audio MUST include an ex
 
 Observed compliant examples:
 
-- `"Delete voice '…' and all N variants? This cannot be undone."` — `VoiceCatalogCard`, `NarratorCard`
+- `"Delete voice '…' and all N variants? This cannot be undone."` — `NarratorCard` (the Voices page deletes a voice with Undo instead of a confirm)
 - `"Delete variant '…' from '…'? This cannot be undone."` — `VariantEditor`
 - `"Are you sure you want to permanently delete the backup '…'? This action cannot be undone."` — `ProjectBackupsPanel`
 - `ConfirmModal` built-in project path: `"This will permanently remove all chapters and audio files. This action cannot be undone."` — `ConfirmModal` (when `projectName` is set)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { render, screen, fireEvent, act, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { VoicesTab, resolveEditingVoiceMetadata, CLASS_OPTIONS, GENDER_OPTIONS, AGE_OPTIONS } from '@/pages/Voices/VoicesPage'
@@ -385,9 +385,59 @@ describe('VoicesTab', () => {
             expect(await within(detail()).findByText('Not used in a book yet')).toBeInTheDocument()
         })
 
-        it('sends an id that names no voice back to /voices', async () => {
+        it('sends an id that names no voice back to the list, which opens the first voice', async () => {
             await act(async () => { renderPage({ ...mockProps, speakerProfiles: profiles }, '/voices/gone') })
-            await waitFor(() => expect(probe.path).toBe('/voices'))
+            await waitFor(() => expect(probe.path).toBe('/voices/s-aria'))
+        })
+
+        it('a deep link waits for the voice list instead of bouncing to /voices when the profiles arrive after speakers and metadata', async () => {
+            let rerender!: (ui: React.ReactElement) => void
+            const ui = (speakerProfiles: any) => (
+                <MemoryRouter initialEntries={['/voices/s-bram']}>
+                    <Routes>
+                        <Route path="/voices/:id?" element={<><VoicesTab {...mockProps} speakerProfiles={speakerProfiles} /><PathProbe /></>} />
+                    </Routes>
+                </MemoryRouter>
+            )
+            await act(async () => { ({ rerender } = render(ui([]))) })
+            // Speakers and metadata are in; /api/home has not answered yet.
+            await act(async () => { await Promise.resolve() })
+            expect(probe.path).toBe('/voices/s-bram')
+
+            await act(async () => { rerender(ui(profiles)) })
+            expect(probe.path).toBe('/voices/s-bram')
+            expect(await within(detail()).findByRole('heading', { name: 'Bram' })).toBeInTheDocument()
+        })
+
+        it('/voices on a wide window opens the first voice by its URL, so searching does not swap the editor and lose edits', async () => {
+            await act(async () => { renderPage({ ...mockProps, speakerProfiles: profiles }) })
+            await waitFor(() => expect(probe.path).toBe('/voices/s-aria'))
+            fireEvent.change(within(detail()).getByLabelText('Description'), { target: { value: 'Half typed' } })
+
+            fireEvent.change(await screen.findByRole('searchbox', { name: 'Search voices' }), { target: { value: 'Bram' } })
+
+            await waitFor(() => expect(queryRow('Aria')).toBeNull())
+            expect(await within(detail()).findByRole('heading', { name: 'Aria' })).toBeInTheDocument()
+            expect(await within(detail()).findByLabelText('Description')).toHaveValue('Half typed')
+        })
+
+        it('an unassigned voice finds its details by name, and saves to that voice\'s own id', async () => {
+            const loose: any = [{ name: 'Cara', wav_count: 1, speed: 1, is_default: false, speaker_id: null, variant_name: null, engine: 'xtts', preview_url: null }]
+            const fetchMock = vi.fn((url: string, init?: any) => {
+                if (url === '/api/speakers') return Promise.resolve({ ok: true, json: () => Promise.resolve([]) })
+                if (url === '/api/voices/') return Promise.resolve({ ok: true, json: () => Promise.resolve([{ id: 'cara', name: 'Cara', is_untagged: false, description: 'Cara words', attributes: { class: 'human', gender: 'feminine', age: 'adult' } }]) })
+                if (init?.method === 'PATCH') return Promise.resolve({ ok: true, json: () => Promise.resolve({ id: 'cara', name: 'Cara', is_untagged: false, description: 'Cara words!' }) })
+                return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+            })
+            global.fetch = fetchMock as any
+            await act(async () => { renderPage({ ...mockProps, speakerProfiles: loose }, '/voices/unassigned-Cara') })
+
+            const description = await within(detail()).findByLabelText('Description')
+            expect(description).toHaveValue('Cara words')
+            fireEvent.change(description, { target: { value: 'Cara words!' } })
+            fireEvent.click(await within(detail()).findByRole('button', { name: 'Save' }))
+            await waitFor(() => expect(fetchMock.mock.calls.some(c => c[1]?.method === 'PATCH')).toBe(true))
+            expect(fetchMock.mock.calls.find(c => c[1]?.method === 'PATCH')![0]).toBe('/api/voices/cara/metadata')
         })
 
         it('wires Add variant in the editor to the add-variant sheet for this voice', async () => {

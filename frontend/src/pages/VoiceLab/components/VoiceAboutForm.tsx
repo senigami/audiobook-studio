@@ -107,10 +107,12 @@ export const VoiceAboutForm: React.FC<VoiceAboutFormProps> = ({ voice, engines, 
         setSaving(true);
         setError(null);
         try {
+            // Description and tags go as they are: the server skips a missing
+            // field, so sending nothing would leave a cleared one unchanged.
             const updated = await api.patchVoiceMetadata(voice.id, {
-                description: draft.description.trim() || undefined,
+                description: draft.description.trim(),
                 attributes: Object.keys(draft.attrs).length > 0 ? draft.attrs : undefined,
-                tags: draft.tags.length > 0 ? draft.tags : undefined,
+                tags: draft.tags,
                 languages: draft.languages,
             });
             onSaved(updated);

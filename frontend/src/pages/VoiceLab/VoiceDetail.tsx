@@ -76,11 +76,14 @@ export const VoiceDetail: React.FC<VoiceDetailProps> = ({
 
     // An untagged voice still gets a metadata shape to fill in.
     const aboutVoice: VoiceMetadata = metadata ?? { id: voice.id, name: voice.name, is_untagged: true };
+    // The voice folder's own id: an Unassigned voice's group id is made up.
+    const manifestId = metadata?.id ?? voice.id;
 
     return (
         <div className="voice-detail" data-testid="voice-detail">
             <VoiceDetailHeader
                 voiceId={voice.id}
+                manifestId={manifestId}
                 name={voice.name}
                 metadata={metadata}
                 profiles={voice.profiles}
@@ -130,7 +133,7 @@ export const VoiceDetail: React.FC<VoiceDetailProps> = ({
 
             <PublishToHuggingFaceModal
                 isOpen={publishOpen}
-                voiceId={voice.id}
+                voiceId={manifestId}
                 voiceName={metadata?.name ?? voice.name}
                 onClose={() => setPublishOpen(false)}
             />

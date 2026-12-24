@@ -22,6 +22,8 @@ import { isVoiceProfileSelectable } from '@/utils/voiceProfiles';
 
 export interface VoiceDetailHeaderProps {
     voiceId: string;
+    /** The voice folder's id for icon requests; defaults to voiceId. */
+    manifestId?: string;
     name: string;
     metadata: VoiceMetadata | null;
     profiles: SpeakerProfile[];
@@ -47,6 +49,7 @@ export function usageLabel(count: number | null): string | null {
 
 export const VoiceDetailHeader: React.FC<VoiceDetailHeaderProps> = ({
     voiceId,
+    manifestId = voiceId,
     name,
     metadata,
     profiles,
@@ -84,7 +87,7 @@ export const VoiceDetailHeader: React.FC<VoiceDetailHeaderProps> = ({
         handleDrop: handleIconDrop,
         handleCropped,
     } = useIconUpload({
-        voiceId,
+        voiceId: manifestId,
         metadata,
         onSuccess: () => {
             setIconUploadError(null);
@@ -95,7 +98,7 @@ export const VoiceDetailHeader: React.FC<VoiceDetailHeaderProps> = ({
 
     const hasIcon = Boolean(metadata?.image) || iconVersion > 0;
     const iconSrc = iconVersion > 0
-        ? `/api/voices/${encodeURIComponent(voiceId)}/icon?v=${iconVersion}`
+        ? `/api/voices/${encodeURIComponent(manifestId)}/icon?v=${iconVersion}`
         : null;
 
     // The variant that speaks for the voice: the app default if it can speak,
@@ -153,7 +156,7 @@ export const VoiceDetailHeader: React.FC<VoiceDetailHeaderProps> = ({
                     onDrop={handleIconDrop}
                     data-testid="voice-detail-avatar"
                 >
-                    <VoiceAvatar voiceId={voiceId} name={name} hasImage={hasIcon} size="header" src={iconSrc} />
+                    <VoiceAvatar voiceId={manifestId} name={name} hasImage={hasIcon} size="header" src={iconSrc} />
                 </div>
                 <div className="voice-detail-header__title">
                     <h2 className="voice-detail-header__name">{name}</h2>

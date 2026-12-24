@@ -58,13 +58,28 @@ describe('VoiceAboutForm', () => {
         expect(api.patchVoiceMetadata).toHaveBeenCalledWith('voice-abc', {
             description: 'A calm narrator!',
             attributes: { class: 'human', gender: 'feminine', age: 'adult' },
-            tags: undefined,
+            tags: [],
             languages: ['en-US'],
         });
         expect(toasts).toContain('Voice details saved');
         // Saved: nothing left to save.
         await waitFor(() => expect(save()).toBeDisabled());
         window.removeEventListener('studio-toast', onToast);
+    });
+
+    it('clearing the description and removing the last tag are sent, so they really clear', async () => {
+        const tagged = { ...voice, tags: ['keep-me'] };
+        vi.mocked(api.patchVoiceMetadata).mockResolvedValue({ ...tagged, description: '', tags: [] });
+        render(<VoiceAboutForm voice={tagged} engines={engines} onSaved={vi.fn()} />);
+
+        fireEvent.change(screen.getByLabelText('Description'), { target: { value: '' } });
+        fireEvent.click(await screen.findByRole('button', { name: 'Remove tag keep-me' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+
+        await waitFor(() => expect(api.patchVoiceMetadata).toHaveBeenCalled());
+        const body = vi.mocked(api.patchVoiceMetadata).mock.calls[0][1];
+        expect(body.description).toBe('');
+        expect(body.tags).toEqual([]);
     });
 
     it('shows the server 422 text as sent and does not report a save', async () => {

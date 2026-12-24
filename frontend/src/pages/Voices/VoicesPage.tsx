@@ -119,14 +119,16 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
         void fetchMetadata();
     }, [fetchMetadata]);
 
-    // Refetched when the profiles change (a rename moves a profile's name).
+    // Refetched when the set of profile names changes (a rename, a new or
+    // deleted variant), not on every refresh of the same profiles.
+    const profileNamesKey = useMemo(() => speakerProfiles.map(p => p.name).sort().join('\n'), [speakerProfiles]);
     useEffect(() => {
         let cancelled = false;
         api.getVoiceUsage()
             .then(res => { if (!cancelled) setUsageByProfile(res?.profiles ?? {}); })
             .catch(() => { if (!cancelled) setUsageByProfile(null); });
         return () => { cancelled = true; };
-    }, [speakerProfiles]);
+    }, [profileNamesKey]);
 
     const voiceMetadataMap = useMemo<Map<string, VoiceMetadata>>(
         () => new Map(voiceMetadataList.map(m => [m.id, m])),
@@ -175,17 +177,46 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
     // "Unassigned", so nothing is selected yet.
     const voicesLoaded = metadataLoaded && management.speakersLoaded;
 
-    // The selected voice: the route's, else (wide window) the first in the list.
+    // The selected voice is the route's. On a wide window /voices moves to the
+    // first voice's own URL, so searching or filtering never swaps the open
+    // editor (and its unsaved edits) for another voice.
     const routeVoice = voicesLoaded && routeVoiceId ? data.voices.find(v => v.id === routeVoiceId) : undefined;
-    const selectedVoice: VoiceGroup | undefined = !voicesLoaded ? undefined : routeVoice
-        ?? (!routeVoiceId && !isCompact ? data.filteredVoices[0] : undefined);
-
-    // An id that names no voice (deleted, or a stale link) goes back to the list.
+    const selectedVoice: VoiceGroup | undefined = routeVoice;
+    const firstVoiceId = data.filteredVoices[0]?.id;
     useEffect(() => {
-        if (routeVoiceId && voicesLoaded && !routeVoice) {
+        if (!routeVoiceId && voicesLoaded && !isCompact && voicesTab === 'local' && firstVoiceId) {
+            navigate(`/voices/${encodeURIComponent(firstVoiceId)}`, { replace: true });
+        }
+    }, [routeVoiceId, voicesLoaded, isCompact, voicesTab, firstVoiceId, navigate]);
+
+    // An id that names no voice (deleted, or a stale link) goes back to the
+    // list. A speaker or a voice's details still count as known: the profiles
+    // come from /api/home and can arrive after them.
+    const routeIdKnown = Boolean(routeVoiceId) && (
+        Boolean(routeVoice)
+        || management.speakers.some(s => s.id === routeVoiceId)
+        || voiceMetadataMap.has(routeVoiceId!)
+        || (routeVoiceId!.startsWith('unassigned-') && speakerProfiles.length === 0)
+    );
+    useEffect(() => {
+        if (routeVoiceId && voicesLoaded && !routeIdKnown) {
             navigate('/voices', { replace: true });
         }
-    }, [routeVoiceId, voicesLoaded, routeVoice, navigate]);
+    }, [routeVoiceId, voicesLoaded, routeIdKnown, navigate]);
+
+    // "Engine off" goes back to All once no voice is off.
+    useEffect(() => {
+        if (state.engineFilter === 'disabled' && voicesLoaded && data.blockedVoices.length === 0) {
+            state.setEngineFilter('all');
+        }
+    }, [state, voicesLoaded, data.blockedVoices.length]);
+
+    // A voice outside any speaker (Unassigned) finds its details by name.
+    const selectedMetadata: VoiceMetadata | null = selectedVoice
+        ? voiceMetadataMap.get(selectedVoice.id)
+            ?? (selectedVoice.isUnassigned ? voiceMetadataList.find(m => m.name === selectedVoice.name) : undefined)
+            ?? null
+        : null;
 
     const findSelectedVoice = useCallback(
         (id: string) => data.allVoices.find(v => v.id === id),
@@ -364,7 +395,7 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
                                 <VoiceDetail
                                     key={selectedVoice.id}
                                     voice={selectedVoice}
-                                    metadata={voiceMetadataMap.get(selectedVoice.id) ?? null}
+                                    metadata={selectedMetadata}
                                     engines={engines}
                                     testProgress={testProgress}
                                     buildingProfiles={management.buildingProfiles}
