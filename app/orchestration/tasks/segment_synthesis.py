@@ -1360,7 +1360,7 @@ class ChapterSynthesisTask(StudioTask):
         done_chars = 0
         # #597: a delegation-only chapter decays its ETA by expected seconds
         # (each line at its own engine's speed). Any child without a speed, or
-        # no speeds at all, keeps the character decay (eta_weights is None).
+        # no speeds at all, keeps the character decay (total_eta_weight stays 0).
         total_eta_weight = 0.0
         if self._dispatch_eta_seconds_per_char:
             child_weights = [self._child_eta_weight(c) for c in children]

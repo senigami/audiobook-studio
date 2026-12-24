@@ -1166,8 +1166,8 @@ arithmetic is `delegated_chapter_dispatch_eta`, `orchestrator_eta.py`) is:
 - `_dispatch_eta_seconds_per_char` (engine to seconds per character) weights
   the live decay in `ChapterSynthesisTask.run`: the fraction done is the
   finished lines' expected seconds over all lines' expected seconds, so a slow
-  engine's lines take their real share off the countdown. A child whose engine
-  has no stashed speed falls back to the character decay.
+  engine's lines take their real share off the countdown. If any child's engine
+  has no stashed speed, the whole chapter decays by characters.
 
 Single-engine chapters never take this path; their ETA is unchanged.
 
