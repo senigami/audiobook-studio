@@ -48,12 +48,21 @@ const fulfillJson = async (route: import('@playwright/test').Route, payload: unk
 
 // Reply to jobs_snapshot_request with an empty jobs list; mobile_mode_gate.spec.ts
 // carries a copy of this helper.
+// Resolves once the mock has answered the app's jobs snapshot request, so a scan never
+// runs against a page still waiting on its socket. WebSocketRoute has no `on` (it is
+// `onMessage`); with `ws.on` the handler threw, the mock never replied and the scans
+// passed anyway (#600). Awaiting the reply makes a dead mock fail the test.
+const jobsSnapshotReplies = new WeakMap<Page, Promise<void>>();
+
 const mockEmptyJobsWebSocket = async (page: Page) => {
+  let replied!: () => void;
+  jobsSnapshotReplies.set(page, new Promise<void>(resolve => { replied = resolve; }));
   await page.routeWebSocket('**/ws', ws => {
-    ws.on('message', message => {
+    ws.onMessage(message => {
       const data = JSON.parse(typeof message === 'string' ? message : message.toString());
       if (data.type === 'jobs_snapshot_request') {
         ws.send(JSON.stringify({ type: 'jobs_snapshot', jobs: [] }));
+        replied();
       }
     });
   });
@@ -363,6 +372,8 @@ for (const theme of THEMES) {
         `${target.name} has no serious/critical axe violations [${theme}]`,
         async ({ page }) => {
           await target.goto(page);
+          // Pages that mock the socket are scanned only after its snapshot reply landed.
+          await jobsSnapshotReplies.get(page);
           // Allow the app to settle (React hydration, theme attribute applied).
           await page.waitForLoadState('networkidle');
 

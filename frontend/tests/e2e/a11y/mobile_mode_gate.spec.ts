@@ -42,12 +42,21 @@ const fulfillJson = async (route: import('@playwright/test').Route, payload: unk
 
 // Same minimal empty-jobs-snapshot reply used by settings-navigation.spec.ts,
 // chapter-render.spec.ts, and axe.spec.ts.
+// Resolves once the mock has answered the app's jobs snapshot request, so a scan never
+// runs against a page still waiting on its socket. WebSocketRoute has no `on` (it is
+// `onMessage`); with `ws.on` the handler threw, the mock never replied and the scans
+// passed anyway (#600). Awaiting the reply makes a dead mock fail the test.
+const jobsSnapshotReplies = new WeakMap<Page, Promise<void>>();
+
 const mockEmptyJobsWebSocket = async (page: Page) => {
+  let replied!: () => void;
+  jobsSnapshotReplies.set(page, new Promise<void>(resolve => { replied = resolve; }));
   await page.routeWebSocket('**/ws', ws => {
-    ws.on('message', message => {
+    ws.onMessage(message => {
       const data = JSON.parse(typeof message === 'string' ? message : message.toString());
       if (data.type === 'jobs_snapshot_request') {
         ws.send(JSON.stringify({ type: 'jobs_snapshot', jobs: [] }));
+        replied();
       }
     });
   });
@@ -215,6 +224,8 @@ for (const theme of THEMES) {
         }
 
         await target.goto(page);
+        // Pages that mock the socket are scanned only after its snapshot reply landed.
+        await jobsSnapshotReplies.get(page);
         await page.waitForLoadState('networkidle');
 
         const results = await new AxeBuilder({ page })

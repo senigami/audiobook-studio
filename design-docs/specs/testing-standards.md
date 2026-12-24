@@ -1,7 +1,7 @@
 # Testing Standards
 
 ```
-spec_version: 1.0.10
+spec_version: 1.0.11
 status: active
 created: 2026-06-10
 updated: 2026-12-24
@@ -17,6 +17,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.0.11  | 2026-12-24 | Backend: on CPython 3.11 the fixed-/tmp guard also retries `sys.settrace`/`sys.setprofile`, because its Python audit hook let a thread that coverage made install its tracer during another thread's install die before its target ran (#587). E2E: `frontend/tests/e2e/tsconfig.json` type-checks the Playwright specs (`npx tsc -p tests/e2e`, in the `a11y-axe` CI job), and the a11y specs wait for their mocked socket's snapshot reply before scanning (#600) |
 | 1.0.10  | 2026-12-24 | Layout overflow check: `frontend/tests/e2e/a11y/layout_overflow.spec.ts` asserts no sideways scroll and no clipped toolbar on the main pages at 390x844 and 1440x900 in light and dark, in the blocking `a11y-axe` CI job. It replaces the viewport-by-theme screenshot snapshot spec (owner decision, #321); there are no screenshot baselines |
 | 1.0.9   | 2026-12-24 | Frontend selectors: tests select by role and accessible name first, then by a `data-testid` on the repeated container keyed by the real entity id; never by CSS class or array index. The convention itself is in `design-docs/engineering-rules/frontend-interactions.md` |
 | 1.0.8   | 2026-12-23 | R4: a synchronous `getBy*` straight after `fireEvent` is a timing defect; `local/no-sync-query-after-fire-event` is now an error and the existing sites are converted to `findBy*`. Named the two exceptions: transient in-flight state (hold the mock open) and fake timers (query first, or a disable comment with a reason). `findBy*` on an element that already exists does not wait for a state change; that assertion goes in `waitFor` |
@@ -210,7 +211,7 @@ Two cases need more than the swap:
 - **Transient in-flight state** (a "Saving..." label, a disabled button while a request runs): hold the mocked request open with a promise the test resolves after asserting, so `findBy*` cannot miss the state.
 - **Fake timers:** `findBy*` and `waitFor` stall under `vi.useFakeTimers()`: Testing Library's async wrapper ends on a `setTimeout(0)` it only advances itself when a `jest` global is present, so under vitest the fake clock holds it forever (`vi.useFakeTimers({ shouldAdvanceTime: true })` lets it fire). Query the element before the event when it already exists; otherwise keep the synchronous query with `// eslint-disable-next-line local/no-sync-query-after-fire-event -- <reason>`, naming why the state is synchronous.
 
-**Backend test files and databases:** a fixture builds every file path (databases included) from `tmp_path`, never a fixed path under `/tmp`, so parallel or repeated runs cannot share a file. The root `conftest.py` enforces this with an audit hook (`tests/fixed_tmp_guard.py`): a test fails, listing the paths, when it opens for writing, connects SQLite to, makes a directory in, removes, truncates, renames into, or links into a path under `/tmp` outside the system temp dir. A write during collection or in a wider-scoped fixture fails the next test. The hook only runs where the system temp dir is not `/tmp` itself (macOS, and CI, which sets `TMPDIR` to the runner temp dir). Child processes are not watched. A string like `"/tmp/out.wav"` handed to a mock is fine as long as nothing writes it.
+**Backend test files and databases:** a fixture builds every file path (databases included) from `tmp_path`, never a fixed path under `/tmp`, so parallel or repeated runs cannot share a file. The root `conftest.py` enforces this with an audit hook (`tests/fixed_tmp_guard.py`): a test fails, listing the paths, when it opens for writing, connects SQLite to, makes a directory in, removes, truncates, renames into, or links into a path under `/tmp` outside the system temp dir. A write during collection or in a wider-scoped fixture fails the next test. The hook only runs where the system temp dir is not `/tmp` itself (macOS, and CI, which sets `TMPDIR` to the runner temp dir). Child processes are not watched. On CPython 3.11 the hook opens a race: `sys.settrace` holds a process-wide "being installed" flag across its audit event, and a thread that coverage makes install its tracer at that moment dies before its target runs. `fixed_tmp_guard.install()` therefore also makes `sys.settrace` and `sys.setprofile` retry once the flag clears (#587); a Python audit hook added anywhere else needs the same retry. A string like `"/tmp/out.wav"` handed to a mock is fine as long as nothing writes it.
 
 **Engine scans:** a test that checks every engine in `tts_engines/` takes the list from `tests/engines/bundled_engines.py` (the `.gitignore` allow-list), not a glob of the folder. Engines installed from the Engines page land in the same folder and are gitignored, so a glob judges whatever the developer has installed. For the same reason the root `conftest.py` does not collect a local install's own `tests/`.
 

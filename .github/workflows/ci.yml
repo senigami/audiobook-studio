@@ -388,6 +388,10 @@ jobs:
       - name: Build frontend
         run: cd frontend && npm run build
 
+      # tsc -b in the build never sees tests/e2e; this is what would have caught ws.on (#600).
+      - name: Type-check the e2e specs
+        run: cd frontend && npx tsc -p tests/e2e
+
       - name: Install Playwright Chromium
         run: cd frontend && npx playwright install chromium --with-deps
 

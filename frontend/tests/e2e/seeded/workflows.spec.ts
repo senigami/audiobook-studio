@@ -223,7 +223,7 @@ test('the chapter page blocks rendering with a voice whose engine is unavailable
   await expect(render).toBeEnabled();
 });
 
-test('voice state stays consistent moving between the book and chapter pages', async ({ page, request }) => {
+test('voice state stays consistent moving between the book and chapter pages', async ({ page }) => {
   await chooseBookVoice(page, 'E2E Cora');
 
   await openChapterFromContents(page, 'Chapter Two');
