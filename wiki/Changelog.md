@@ -52,6 +52,7 @@ All notable changes to this project will be documented in this file.
 
 ### Rendering and voices
 
+- **The Queue bar follows a mixed chapter to the end:** a chapter that mixes engines (for example XTTS and ElevenLabs) no longer fills its bar to 100% after the first few segments and waits there. Verifying Mixed had saved a made-up speed for it, which gave every mixed chapter a countdown of a few seconds; that speed is now ignored and no longer saved, and the bar shows the chapter's real progress.
 - **Queueing from the book page says when it is refused:** if Studio refuses to queue a chapter from the Contents page (for example its voice's engine is off), you now see the reason, as on the chapter page, instead of nothing.
 - **Queue remaining keeps each chapter's own voice:** a chapter that has its own voice is queued with that voice, not the book's.
 - **API priority is the setting alone:** the old `TTS_API_PRIORITY` environment variable only applied when the settings could not be read, so it is gone; `api_priority_mode` decides who goes first.

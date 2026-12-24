@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from ..engines.behavior import DEFAULT_BASELINE_ENGINE_CPS
+from ..engines.behavior import DEFAULT_BASELINE_ENGINE_CPS, has_behavior
 from app.tts_server.settings_store import load_settings, save_settings, validate_engine_id, _contained_path
 
 logger = logging.getLogger(__name__)
@@ -150,8 +150,16 @@ def filter_history_for_engine_model(
     engine_id: str,
     tts_model: str | None,
 ) -> list[dict[str, Any]]:
-    """Select history for the same engine and, when known, the same TTS model."""
+    """Select history for the same engine and, when known, the same TTS model.
+
+    A delegation-only engine (Mixed) synthesizes nothing itself, so it has no
+    throughput: a row stored under its id (an old verification run times a
+    self-check that renders no audio) would give every mixed chapter an ETA
+    far shorter than the render, and the queue bar would sit at 100% early.
+    """
     validate_engine_id(engine_id)
+    if has_behavior(engine_id, "delegation_only"):
+        return []
     engine_history = [sample for sample in history if sample.get("engine") == engine_id]
 
     # Resolve default model from settings schema to handle missing/historical model fields
