@@ -20,7 +20,7 @@ Last updated: 2026-08-26
 | [live-events.md](live-events.md) | WebSocket live event topics, envelope schema, reconnect/bootstrap contract | 1.9.12 |
 | [queue-jobs.md](queue-jobs.md) | Job statuses, allowed transitions, two-store model, terminal-reset semantics, rebuild-vs-queue reuse (§3.7), broadcast routing, presentation surfaces | 1.37.0 |
 | [text-processing.md](text-processing.md) | Six-stage text pipeline (clean→split→pack→group→assign→render), invariants on packing and grouping | 1.1.2 |
-| [testing-standards.md](testing-standards.md) | Binding rules R1–R4, mock-boundary discipline, test classification rubric | 1.0.2 |
+| [testing-standards.md](testing-standards.md) | Binding rules R1–R4, mock-boundary discipline, test classification rubric | 1.0.9 |
 | [system-architecture.md](system-architecture.md) | Two-process model (Studio + TTS Server), boot sequence, component ownership boundaries; boot must not host destructive reconciliation (I13) |1.11.0 |
 | [data-model.md](data-model.md) | SQLite schema, state.json structure, voice directory layout V2; segment-audio artifacts (group→filename fan-out) + orphan GC; source-of-truth = validated metadata, not file existence; versioned transactional schema-migration runner (§ Migration) |1.22.1 |
 | [api-conventions.md](api-conventions.md) | REST URL patterns, standard error shape, API key auth, WebSocket protocol, external TTS API; live reads must bypass browser cache (`no-store`); per-book GC on project open | 1.3.1 |

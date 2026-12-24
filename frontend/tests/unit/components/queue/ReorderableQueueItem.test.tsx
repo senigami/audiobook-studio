@@ -53,7 +53,7 @@ describe('ReorderableQueueItem', () => {
         />
       </Reorder.Group>,
     );
-    const row = screen.getByRole('button', { name: 'Drag to reorder' }).closest('li') as HTMLElement;
+    const row = screen.getByRole('button', { name: 'Drag to reorder Chapter One' }).closest('li') as HTMLElement;
     fireEvent.keyDown(row, { key: 'ArrowUp', altKey: true });
     fireEvent.keyDown(row, { key: 'ArrowDown', altKey: true });
     fireEvent.keyDown(row, { key: 'ArrowDown' });

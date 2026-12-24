@@ -64,10 +64,12 @@ describe('TakeManager', () => {
         await recordAndKeepOneTake(user);
         expect(screen.getByText(/2 takes kept/i)).toBeInTheDocument();
 
-        const discardButtons = screen.getAllByText('Discard');
-        await user.click(discardButtons[0]);
+        await user.click(screen.getByRole('button', { name: 'Discard take 1' }));
 
         expect(screen.getByText(/1 take kept/i)).toBeInTheDocument();
+        // The survivor is renumbered and keeps its own discard control.
+        expect(screen.getByRole('button', { name: 'Discard take 1' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Discard take 2' })).toBeNull();
     });
 
     it('gates Keep on the quality verdict (disabled while checking, enabled once ok)', async () => {

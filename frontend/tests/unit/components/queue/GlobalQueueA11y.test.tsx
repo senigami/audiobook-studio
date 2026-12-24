@@ -2,7 +2,7 @@
  * A6 — Live-region tests: queue completion announcements must reach screen readers.
  * A4 — Icon-button aria-labels in ReorderableQueueItem.
  */
-import { render, screen, act } from '@testing-library/react'
+import { render, screen, act, within } from '@testing-library/react'
 import { GlobalQueue } from '@/components/queue/GlobalQueue'
 import { ReorderableQueueItem } from '@/components/queue/ReorderableQueueItem'
 import { Reorder } from 'framer-motion'
@@ -86,14 +86,39 @@ describe('ReorderableQueueItem — A4 icon-button labels', () => {
 
     it('remove button has an accessible name', () => {
         renderInGroup(job)
-        const removeBtn = screen.getByRole('button', { name: /remove from queue/i })
+        const removeBtn = screen.getByRole('button', { name: /^remove .+ from queue$/i })
         expect(removeBtn).toBeTruthy()
     })
 
     it('drag handle has role=button and an accessible name', () => {
         renderInGroup(job)
-        // The drag handle has role="button" and aria-label="Drag to reorder"
-        const dragHandle = document.querySelector('[aria-label="Drag to reorder"]')
-        expect(dragHandle).toBeTruthy()
+        // The drag handle is role="button", named for its job
+        expect(screen.getByRole('button', { name: /^Drag to reorder / })).toBeTruthy()
+    })
+})
+
+describe('GlobalQueue — repeated rows are told apart', () => {
+    it('keys each row by job id and names the job in its cancel, drag and remove labels', () => {
+        const base = { project_name: 'Book', split_part: 0, progress: 0, started_at: null, updated_at: null }
+        const queue = [
+            { ...base, id: 'run-1', status: 'running' as const, chapter_title: 'Chapter Run', progress: 0.4, started_at: 1000, updated_at: 1000 },
+            { ...base, id: 'q-a', status: 'queued' as const, chapter_title: 'Chapter A' },
+            { ...base, id: 'q-b', status: 'queued' as const, chapter_title: 'Chapter B' },
+        ]
+        render(<GlobalQueue queue={queue as any[]} />)
+
+        const running = screen.getByTestId('queue-item-run-1')
+        expect(within(running).getByRole('button', { name: /^Cancel job .*Chapter Run/ })).toBeTruthy()
+
+        const rowA = screen.getByTestId('queue-item-q-a')
+        const rowB = screen.getByTestId('queue-item-q-b')
+        expect(within(rowA).getByRole('button', { name: /^Remove .*Chapter A.* from queue$/ })).toBeTruthy()
+        expect(within(rowA).getByRole('button', { name: /^Drag to reorder .*Chapter A/ })).toBeTruthy()
+        expect(within(rowB).getByRole('button', { name: /^Remove .*Chapter B.* from queue$/ })).toBeTruthy()
+        // Two waiting rows no longer share one accessible name.
+        expect(screen.getAllByRole('button', { name: /^Remove .* from queue$/ }).map(b => b.getAttribute('aria-label'))).toEqual([
+            expect.stringContaining('Chapter A'),
+            expect.stringContaining('Chapter B'),
+        ])
     })
 })

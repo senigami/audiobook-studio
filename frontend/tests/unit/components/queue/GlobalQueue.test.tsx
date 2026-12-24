@@ -328,7 +328,7 @@ describe('GlobalQueue', () => {
     it('removes a queued job behind the undo window', async () => {
         render(<GlobalQueue queue={mockJobs as any[]} />)
 
-        const removeBtn = await screen.findByRole('button', { name: /Remove from queue/i })
+        const removeBtn = await screen.findByRole('button', { name: /^Remove .+ from queue$/i })
         vi.useFakeTimers();
         fireEvent.click(removeBtn)
         expect(api.removeProcessingQueue).not.toHaveBeenCalled()

@@ -505,7 +505,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                                                     ? `Stopped at ${stopDone.toLocaleString()} of ${stopTotal.toLocaleString()} ${stopTotal === 1 ? 'segment' : 'segments'}`
                                                     : null;
                                                 return (
-                                                <div key={job.id} onMouseEnter={() => setHoveredJobId(job.id)} onMouseLeave={() => setHoveredJobId(null)} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: 'var(--space-3) 1.25rem', display: 'flex', alignItems: 'flex-start', gap: '1.25rem', opacity: 0.8, transition: 'all 0.2s ease' }}>
+                                                <div key={job.id} data-testid={`queue-past-job-${job.id}`} onMouseEnter={() => setHoveredJobId(job.id)} onMouseLeave={() => setHoveredJobId(null)} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: 'var(--space-3) 1.25rem', display: 'flex', alignItems: 'flex-start', gap: '1.25rem', opacity: 0.8, transition: 'all 0.2s ease' }}>
                                                     <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: statusTint, display: 'flex', alignItems: 'center', justifyContent: 'center', color: statusColor, flexShrink: 0 }}>
                                                         <StatusIcon size={18} strokeWidth={2} />
                                                     </div>

@@ -130,12 +130,13 @@ export function TakeManager({ onFinalize }: { onFinalize: (takes: File[]) => Pro
                     </h4>
                     <ul>
                         {takes.map((take, index) => (
-                            <li key={take.id} className="take-manager__item">
+                            <li key={take.id} className="take-manager__item" data-testid={`take-${take.id}`}>
                                 <span>Take {index + 1}</span>
                                 <audio controls src={take.url} />
                                 <button
                                     type="button"
                                     className="btn-ghost"
+                                    aria-label={`Discard take ${index + 1}`}
                                     onClick={() => handleDiscard(take.id)}
                                 >
                                     Discard

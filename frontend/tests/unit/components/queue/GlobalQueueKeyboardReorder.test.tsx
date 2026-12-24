@@ -17,7 +17,7 @@ vi.mock('@/api', () => ({
 const queued = (id: string, title: string) => ({ id, status: 'queued', chapter_title: title, project_name: 'P', split_part: 0 })
 const jobs = [queued('job-a', 'Chapter A'), queued('job-b', 'Chapter B'), queued('job-c', 'Chapter C')]
 
-const handles = () => screen.getAllByRole('button', { name: 'Drag to reorder' }).map(h => h.closest('li') as HTMLElement)
+const handles = () => screen.getAllByRole('button', { name: /^Drag to reorder / }).map(h => h.closest('li') as HTMLElement)
 const liveRegion = () => document.querySelector('[role="status"][aria-live="polite"]') as HTMLElement
 
 describe('GlobalQueue keyboard reorder', () => {

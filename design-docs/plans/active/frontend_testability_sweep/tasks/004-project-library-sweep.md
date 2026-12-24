@@ -1,6 +1,6 @@
 # Task 004 — ProjectLibrary + ProjectDetail card sweep
 
-Status: pending
+Status: done (2026-12-24, #192; re-targeted to the current components, see README)
 
 ## Goal
 

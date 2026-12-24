@@ -207,7 +207,7 @@ describe('Queue slide-out', () => {
       renderShell('/book/b1');
       fireEvent.click(screen.getByRole('button', { name: 'Queue, 2 active' }));
       const drawer = await screen.findByRole('dialog', { name: 'Queue' });
-      fireEvent.click(within(drawer).getByRole('button', { name: 'Remove from queue' }));
+      fireEvent.click(within(drawer).getByRole('button', { name: /^Remove .+ from queue$/ }));
       expect(await screen.findByRole('button', { name: 'Queue, 1 active' })).toBeTruthy();
 
       // Closing the slide-out is not leaving: the remove still waits for the undo window.

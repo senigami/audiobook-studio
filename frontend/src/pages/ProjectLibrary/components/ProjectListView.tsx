@@ -55,6 +55,7 @@ export const ProjectListView: React.FC<ProjectListViewProps> = ({
                     {projects.map((project, index) => (
                         <tr
                             key={project.id}
+                            data-testid={`project-row-${project.id}`}
                             style={{
                                 borderBottom: index === projects.length - 1 ? 'none' : '1px solid var(--border)',
                                 transition: 'background 0.2s ease',
