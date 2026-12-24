@@ -127,14 +127,19 @@ def stitch_segments(
         on_output("No segments to stitch.\n")
         return 1
 
-    target = conform_silent_segments(segment_wavs)
+    formats = {path: _segment_format(path) for path in segment_wavs}
+    target = conform_silent_segments(segment_wavs, formats)
+    if target is not None and target[1] == 0 and any(fmt not in (None, target) for fmt in formats.values()):
+        # Unknown width (no readable header) and something to resample: settle on 16-bit for every file.
+        target = (target[0], 2, target[2])
     stitch_paths = list(segment_wavs)
 
-    with tempfile.TemporaryDirectory(prefix=f"{output_path.stem}_conform_") as conform_dir:
+    with tempfile.TemporaryDirectory(prefix=f"{output_path.stem}_conform_", ignore_cleanup_errors=True) as conform_dir:
         if target is not None:
             for index, path in enumerate(segment_wavs):
-                if not _needs_conform(path, target):
-                    continue
+                fmt = formats[path]
+                if fmt is None or fmt == target:
+                    continue  # unprobeable files go to the concat as before
                 if cancel_check():
                     return 1
                 conformed = Path(conform_dir) / f"{index:05d}.wav"
@@ -174,50 +179,38 @@ _PCM_CODEC_BY_WIDTH = {1: "pcm_u8", 2: "pcm_s16le", 3: "pcm_s24le", 4: "pcm_s32l
 
 
 def _segment_format(path: Path) -> tuple[int, int, int] | None:
-    """Channels, sample width and rate of a segment; None when unknown.
+    """Channels, sample width (bytes) and rate of a segment; None when unknown.
 
-    Reads the WAV header; a WAV the ``wave`` module cannot read falls back to
-    the ffprobe rate (``_probe_sample_rate``) with unknown channels and width
-    (0), so a rate mismatch is still caught.
+    Reads the WAV header. A file the ``wave`` module cannot read (float PCM,
+    an extensible header) falls back to ffprobe's rate and channels with width
+    0 (unknown), so it is resampled whenever the chapter needs resampling.
     """
     fmt = _wav_format(path)
     if fmt is not None:
         return fmt[0], fmt[1], fmt[2]
-    from app.engines.audiobook_utils import _probe_sample_rate  # noqa: PLC0415
-
-    rate = _probe_sample_rate(path)
-    return (0, 0, rate) if rate else None
+    try:
+        rate, channels = probe_audio_stream_info(path)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    return (channels, 0, rate) if rate > 0 else None
 
 
 def _stitch_target(formats: list[tuple[int, int, int]]) -> tuple[int, int, int] | None:
     """The one format a chapter stitches at: channels, sample width, rate.
 
-    Rate: the most common one (ties go to the higher rate). Channels and width:
-    the shared value when every segment agrees, else mono only when every
-    segment is mono (otherwise the most channels) and 16-bit.
+    Rate: the most common one (ties go to the higher rate). Channels: the shared
+    count, else the most (so mono only when every segment is mono). Width: the
+    shared width, 0 when no width is known, else 16-bit.
     """
     rates = [rate for _, _, rate in formats if rate > 0]
-    channels_seen = {channels for channels, _, _ in formats if channels > 0}
-    if not rates or not channels_seen:
-        return None  # no readable WAV header: stitch exactly as before
+    if not rates:
+        return None
     rate = max(set(rates), key=lambda r: (rates.count(r), r))
-    widths_seen = {width for _, width, _ in formats if width in _PCM_CODEC_BY_WIDTH}
-    if len(channels_seen) == 1:
-        channels = channels_seen.pop()
-    else:
-        channels = 1 if channels_seen <= {1} else max(channels_seen)
-    width = widths_seen.pop() if len(widths_seen) == 1 else 2
+    channels_seen = {channels for channels, _, _ in formats if channels > 0}
+    channels = max(channels_seen) if channels_seen else 1
+    widths = {width for _, width, _ in formats}
+    width = widths.pop() if len(widths) == 1 else 2
     return channels, width, rate
-
-
-def _needs_conform(path: Path, target: tuple[int, int, int]) -> bool:
-    fmt = _segment_format(path)
-    if fmt is None:
-        return False  # unreadable: left to the concat exactly as before
-    channels, width, rate = fmt
-    if rate != target[2]:
-        return True
-    return (channels > 0 and channels != target[0]) or (width > 0 and width != target[1])
 
 
 def _conform_segment(
@@ -293,7 +286,10 @@ def _is_silent_pause(path: Path, fmt: tuple[int, int, int, int]) -> bool:
     return bool(data) and data.count(zero) == len(data)
 
 
-def conform_silent_segments(segment_wavs: list[Path]) -> tuple[int, int, int] | None:
+def conform_silent_segments(
+    segment_wavs: list[Path],
+    formats: dict[Path, tuple[int, int, int] | None] | None = None,
+) -> tuple[int, int, int] | None:
     """Rewrite silent pauses to the chapter's stitch format; return that format.
 
     The format (channels, sample width, rate) comes from the spoken segments
@@ -302,20 +298,27 @@ def conform_silent_segments(segment_wavs: list[Path]) -> tuple[int, int, int] | 
     chapter that opens with "…", an engine that is not 24 kHz mono) is
     rewritten to it, keeping its duration, so it never decides the chapter's
     rate or plays at the wrong speed. Spoken segments are never touched here.
-    Returns None when no spoken segment has a readable WAV header.
+    ``formats`` (from ``_segment_format``) is read and updated for each
+    rewritten pause. Returns None when no spoken segment's rate is known.
     """
-    formats = [(path, _wav_format(path)) for path in segment_wavs]
-    silent = {path for path, fmt in formats if fmt is not None and _is_silent_pause(path, fmt)}
-    spoken = [fmt for fmt in (_segment_format(path) for path in segment_wavs if path not in silent) if fmt]
+    if formats is None:
+        formats = {path: _segment_format(path) for path in segment_wavs}
+    headers = [(path, _wav_format(path)) for path in segment_wavs]
+    silent = {path for path, fmt in headers if fmt is not None and _is_silent_pause(path, fmt)}
+    spoken = [formats[path] for path in segment_wavs if path not in silent and formats[path]]
     target = _stitch_target(spoken)
     if target is None:
         return None
+    if silent and target[1] == 0:
+        target = (target[0], 2, target[2])  # silence needs a real width
     ref_channels, ref_width, ref_rate = target
-    for path, fmt in formats:
-        if path not in silent or fmt is None or fmt[:3] == (ref_channels, ref_width, ref_rate):
+    for path, fmt in headers:
+        if path not in silent or fmt is None:
             continue
-        duration_ms = int(round(fmt[3] * 1000 / fmt[2]))
-        write_zero_wav(path, channels=ref_channels, sample_width=ref_width, rate=ref_rate, duration_ms=duration_ms)
+        if fmt[:3] != (ref_channels, ref_width, ref_rate):
+            duration_ms = int(round(fmt[3] * 1000 / fmt[2]))
+            write_zero_wav(path, channels=ref_channels, sample_width=ref_width, rate=ref_rate, duration_ms=duration_ms)
+        formats[path] = target
     return target
 
 

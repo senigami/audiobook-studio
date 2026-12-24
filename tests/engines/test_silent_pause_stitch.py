@@ -114,8 +114,12 @@ def test_mixed_rate_chapter_keeps_every_segment_at_its_real_length(tmp_path):
     eleven = _tone(seg / "b.wav", rate=22050, channels=1, seconds=1.5)
     xtts_c = _tone(seg / "c.wav", rate=24000, channels=1, seconds=0.5)
 
+    sources = {p: p.read_bytes() for p in (xtts_a, eleven, xtts_c)}
+
     out = _stitch(tmp_path, [xtts_a, eleven, xtts_c])
     rate, channels, _ = _probe(out)
+
+    assert all(p.read_bytes() == data for p, data in sources.items())  # resampled into temp copies only
 
     assert (rate, channels) == (24000, 1)
     expected_frames = 24000 * 1.0 + 24000 * 1.5 + 24000 * 0.5
@@ -177,3 +181,51 @@ def test_same_rate_chapter_still_stream_copies(tmp_path, monkeypatch):
     assert cmd[cmd.index("-c") + 1] == "copy"
     assert "-ar" not in cmd and "-ac" not in cmd
     assert _frames(out) == 48000
+
+
+def test_mixed_rate_tie_goes_to_the_higher_rate(tmp_path):
+    seg = tmp_path / "segments"
+    seg.mkdir()
+    a = _tone(seg / "a.wav", rate=22050, channels=1, seconds=1.0)
+    b = _tone(seg / "b.wav", rate=24000, channels=1, seconds=1.0)
+
+    out = _stitch(tmp_path, [a, b])
+
+    assert _probe(out)[:2] == (24000, 1)
+    assert abs(_frames(out) - 48000) <= 1
+
+
+def _ffmpeg_tone(path: Path, *, rate: int, seconds: float, codec: str) -> Path:
+    """A tone ffmpeg writes itself (float PCM: a header Python's wave module cannot read)."""
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=f=440:sample_rate={rate}:duration={seconds}",
+         "-ac", "1", "-c:a", codec, str(path)],
+        check=True,
+    )
+    return path
+
+
+def test_unreadable_header_segment_is_resampled_too(tmp_path):
+    seg = tmp_path / "segments"
+    seg.mkdir()
+    floaty = _ffmpeg_tone(seg / "a.wav", rate=24000, seconds=1.0, codec="pcm_f32le")
+    b = _tone(seg / "b.wav", rate=22050, channels=1, seconds=1.0)
+    c = _tone(seg / "c.wav", rate=24000, channels=1, seconds=1.0)
+
+    out = _stitch(tmp_path, [floaty, b, c])
+
+    assert _probe(out)[:2] == (24000, 1)
+    assert abs(_frames(out) - 72000) <= 1
+
+
+def test_all_unreadable_mixed_rates_still_resample(tmp_path):
+    seg = tmp_path / "segments"
+    seg.mkdir()
+    a = _ffmpeg_tone(seg / "a.wav", rate=24000, seconds=1.0, codec="pcm_f32le")
+    b = _ffmpeg_tone(seg / "b.wav", rate=22050, seconds=1.0, codec="pcm_f32le")
+
+    out = _stitch(tmp_path, [a, b])
+
+    rate, _, duration = _probe(out)
+    assert rate == 24000
+    assert duration == pytest.approx(2.0, abs=1 / 24000)
