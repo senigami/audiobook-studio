@@ -3,9 +3,9 @@
  *
  * Thin wrapper around `VariantsSection` (per-variant switcher + rebuild/move/
  * delete/script/settings controls). Kept on disk as its own file (rather than
- * having `VoiceLabPage` render `VariantsSection` directly) so future
+ * having `VoiceDetail` render `VariantsSection` directly) so future
  * voice-level (not variant-scoped) additions have a natural home below the
- * disclosure, without VoiceLabPage itself growing another composition layer.
+ * disclosure, without VoiceDetail itself growing another composition layer.
  *
  * Previously (tasks 004/005) this component also promoted a `VoiceSettingsPanel`
  * for the voice's *default* variant, since per-voice plugin settings had no

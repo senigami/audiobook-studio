@@ -136,6 +136,20 @@ class TestPatchVoiceMetadata:
         # Valid values should be listed
         assert "creature" in detail or "human" in detail
 
+    def test_empty_description_and_tags_clear_them(self, voices_root, client):
+        """The voice editor sends "" and [] to clear a description and the last tag."""
+        voices_root.mkdir(exist_ok=True)
+        manifest = _gravel_road_manifest()
+        manifest["description"] = "Old words"
+        manifest["tags"] = ["keep-me"]
+        _make_voice(voices_root, "Gravel Road", manifest)
+
+        resp = client.patch("/api/voices/gravel-road/metadata", json={"description": "", "tags": []})
+        assert resp.status_code == 200
+        raw = json.loads((voices_root / "Gravel Road" / "voice.json").read_text())
+        assert raw["description"] == ""
+        assert raw["tags"] == []
+
     def test_description_update_persists(self, voices_root, client):
         voices_root.mkdir(exist_ok=True)
         _make_voice(voices_root, "Gravel Road", _gravel_road_manifest())

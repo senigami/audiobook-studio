@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import React, { useEffect, useState } from 'react'
+import { render, screen, fireEvent, act, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { VoicesTab, resolveEditingVoiceMetadata, CLASS_OPTIONS, GENDER_OPTIONS, AGE_OPTIONS } from '@/pages/Voices/VoicesPage'
 import rawVoiceTaxonomy from '../../../../../design-docs/specs/voice-taxonomy.json'
 import { ScriptEditor } from '@/pages/Voices/components/ScriptEditor'
@@ -8,17 +8,41 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { SpeakerProfile, VoiceMetadata, TtsEngine } from '@/types'
 
 // ---------------------------------------------------------------------------
-// Mock framer-motion so catalog-card and NarratorCard animations work in JSDOM
+// Mock framer-motion so menu and editor animations work in JSDOM
 // ---------------------------------------------------------------------------
 vi.mock('framer-motion', () => ({
     motion: {
         div: ({ children, ...props }: any) => <div {...props}>{children}</div>,
-        button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
+        button: ({ children, whileHover: _h, whileTap: _t, ...props }: any) => <button {...props}>{children}</button>,
         span: ({ children, ...props }: any) => <span {...props}>{children}</span>,
     },
     AnimatePresence: ({ children }: any) => <>{children}</>,
     useReducedMotion: () => false,
 }))
+
+const probe = { path: '' }
+function PathProbe() {
+    const { pathname } = useLocation()
+    useEffect(() => { probe.path = pathname }, [pathname])
+    return null
+}
+
+/** The page under its real route, so choosing a voice changes the URL and the selection. */
+function renderPage(props: any, path = '/voices') {
+    return render(
+        <MemoryRouter initialEntries={[path]}>
+            <Routes>
+                <Route path="/voices/:id?" element={<><VoicesTab {...props} /><PathProbe /></>} />
+                <Route path="/engines" element={<PathProbe />} />
+            </Routes>
+        </MemoryRouter>
+    )
+}
+
+const list = () => screen.getByRole('complementary', { name: 'Voice list' })
+const row = (name: string) => within(list()).getByRole('button', { name: new RegExp(`^${name}\\b`) })
+const queryRow = (name: string) => within(list()).queryByRole('button', { name: new RegExp(`^${name}\\b`) })
+const detail = () => screen.getByTestId('voice-detail')
 
 describe('VoicesTab', () => {
     const mockProfiles: any = [
@@ -39,6 +63,7 @@ describe('VoicesTab', () => {
 
     beforeEach(() => {
         vi.clearAllMocks()
+        probe.path = ''
         global.fetch = vi.fn((url: string) => {
             if (url === '/api/speakers') {
                 return Promise.resolve({ ok: true, json: () => Promise.resolve([]) })
@@ -62,16 +87,15 @@ describe('VoicesTab', () => {
             return Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'success' }) })
         }) as any
 
-        await act(async () => {
-            render(<MemoryRouter><VoicesTab {...mockProps} onRefresh={onRefresh} /></MemoryRouter>)
-        })
+        await act(async () => { renderPage({ ...mockProps, onRefresh }) })
 
-        fireEvent.click((await screen.findAllByRole('button', { name: /more actions/i }))[0])
-        fireEvent.click(await screen.findByText('Rename Voice'))
+        // The first voice (Narrator1) is open beside the list; Rename is in its More menu.
+        fireEvent.click(await screen.findByRole('button', { name: 'More actions for Narrator1' }))
+        fireEvent.click(await screen.findByText('Rename voice…'))
 
         const input = await screen.findByPlaceholderText('e.g. Victor the Vampire')
         fireEvent.change(input, { target: { value: 'Narrator Renamed' } })
-        fireEvent.click(await screen.findByText('Rename Voice'))
+        fireEvent.click(await screen.findByRole('button', { name: 'Rename Voice' }))
 
         await waitFor(() => {
             expect(onRefresh).toHaveBeenCalled()
@@ -219,14 +243,12 @@ describe('VoicesTab', () => {
 
         const deleteCalls = () => (global.fetch as any).mock.calls.filter((c: any[]) => c[1]?.method === 'DELETE')
 
-        async function renderAndDelete() {
-            await act(async () => {
-                render(<MemoryRouter><VoicesTab {...mockProps} speakerProfiles={speakerProfiles} /></MemoryRouter>)
-            })
-            expect(await screen.findByText('Aria')).toBeInTheDocument()
+        async function renderAndDelete(path = '/voices', name = 'Aria') {
+            await act(async () => { renderPage({ ...mockProps, speakerProfiles }, path) })
+            await waitFor(() => expect(row(name)).toBeInTheDocument())
             vi.useFakeTimers()
-            await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: /^More actions/ })[0]) })
-            await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^delete$/i })) })
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: `More actions for ${name}` })) })
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Delete voice' })) })
         }
 
         it('hides the voice with all its variants at once (no Unassigned leftovers), then deletes after the undo window', async () => {
@@ -243,37 +265,15 @@ describe('VoicesTab', () => {
             expect(deleteCalls().map((c: any[]) => c[0])).toEqual(['/api/speakers/11111111-1111-1111-1111-111111111111'])
         })
 
-        it('a delete handed over from Voice Lab hides the voice and its variants and shows the Undo toast', async () => {
-            await act(async () => {
-                render(
-                    <MemoryRouter initialEntries={[{ pathname: '/voices', state: { deleteVoice: { id: '11111111-1111-1111-1111-111111111111', name: 'Aria', profileNames: ['Aria - Soft', 'Aria - Loud'] } } }]}>
-                        <VoicesTab {...mockProps} speakerProfiles={speakerProfiles} />
-                    </MemoryRouter>
-                )
-            })
-            await waitFor(() => expect(toasts.map(t => t.message)).toEqual(['Deleted voice "Aria"']))
-            expect(screen.queryByText('Aria')).not.toBeInTheDocument()
-            expect(screen.queryByText('Aria - Soft')).not.toBeInTheDocument()
-            expect(deleteCalls()).toHaveLength(0)
-        })
-
-        it('a handed-over delete still waits out the undo window under StrictMode (mount, unmount, remount)', async () => {
-            vi.useFakeTimers()
-            await act(async () => {
-                render(
-                    <React.StrictMode>
-                        <MemoryRouter initialEntries={[{ pathname: '/voices', state: { deleteVoice: { id: '11111111-1111-1111-1111-111111111111', name: 'Aria', profileNames: ['Aria - Soft', 'Aria - Loud'] } } }]}>
-                            <VoicesTab {...mockProps} speakerProfiles={speakerProfiles} />
-                        </MemoryRouter>
-                    </React.StrictMode>
-                )
-            })
-            await act(async () => { vi.advanceTimersByTime(0) })
-            expect(screen.queryByText('Aria - Soft')).not.toBeInTheDocument()
+        it('deleting from the open voice at /voices/:id goes back to /voices and keeps the Undo window (the page stays mounted)', async () => {
+            await renderAndDelete('/voices/11111111-1111-1111-1111-111111111111')
+            expect(probe.path).toBe('/voices')
+            expect(queryRow('Aria')).toBeNull()
             expect(toasts.map(t => t.message)).toEqual(['Deleted voice "Aria"'])
             expect(deleteCalls()).toHaveLength(0)
             await act(async () => { toasts[0].action.onClick() })
-            await act(async () => { vi.advanceTimersByTime(8000) })
+            expect(row('Aria')).toBeInTheDocument()
+            await act(async () => { vi.advanceTimersByTime(10000) })
             expect(deleteCalls()).toHaveLength(0)
         })
 
@@ -282,14 +282,12 @@ describe('VoicesTab', () => {
                 { name: 'Cora - Soft', wav_count: 2, speed: 1, is_default: false, speaker_id: null, variant_name: 'Soft', engine: 'xtts', is_ready: true },
                 { name: 'Cora - Loud', wav_count: 2, speed: 1, is_default: false, speaker_id: null, variant_name: 'Loud', engine: 'xtts', is_ready: true },
             ]
-            await act(async () => {
-                render(<MemoryRouter><VoicesTab {...mockProps} speakerProfiles={loose} /></MemoryRouter>)
-            })
-            expect(await screen.findByText('Cora')).toBeInTheDocument()
+            await act(async () => { renderPage({ ...mockProps, speakerProfiles: loose }) })
+            await waitFor(() => expect(row('Cora')).toBeInTheDocument())
             vi.useFakeTimers()
-            await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: /^More actions/ })[0]) })
-            await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^delete$/i })) })
-            expect(screen.queryByText('Cora')).not.toBeInTheDocument()
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'More actions for Cora' })) })
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Delete voice' })) })
+            expect(queryRow('Cora')).toBeNull()
             await act(async () => { vi.advanceTimersByTime(10000) })
             expect(deleteCalls().map((c: any[]) => c[0]).sort()).toEqual([
                 '/api/speaker-profiles/Cora%20-%20Loud',
@@ -309,17 +307,20 @@ describe('VoicesTab', () => {
                 if (init?.method === 'DELETE') return Promise.resolve({ ok: true, status: 200 })
                 return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
             })
-            await act(async () => {
-                render(<MemoryRouter><VoicesTab {...mockProps} speakerProfiles={two} /></MemoryRouter>)
-            })
-            expect(await screen.findByText('Bram')).toBeInTheDocument()
-            fireEvent.click(screen.getByRole('button', { name: 'Select voices' }))
-            fireEvent.click((await screen.findByLabelText('Select Aria checkbox')).querySelector('input')!)
-            fireEvent.click((await screen.findByLabelText('Select Bram checkbox')).querySelector('input')!)
+            await act(async () => { renderPage({ ...mockProps, speakerProfiles: two }) })
+            await waitFor(() => expect(row('Bram')).toBeInTheDocument())
+            // Select is in the toolbar's More menu.
+            fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+            fireEvent.click(await screen.findByRole('button', { name: 'Select voices' }))
+            fireEvent.click(row('Aria'))
+            fireEvent.click(row('Bram'))
+            expect(row('Aria')).toHaveAttribute('aria-pressed', 'true')
+            expect(screen.getByText('2 selected')).toBeInTheDocument()
             vi.useFakeTimers()
-            await act(async () => { fireEvent.click(screen.getByRole('button', { name: /delete 2/i })) })
-            expect(screen.queryByText('Aria')).not.toBeInTheDocument()
-            expect(screen.queryByText('Bram')).not.toBeInTheDocument()
+            const bulk = screen.getByRole('toolbar', { name: 'Bulk voice actions' })
+            await act(async () => { fireEvent.click(within(bulk).getByRole('button', { name: /delete/i })) })
+            expect(queryRow('Aria')).toBeNull()
+            expect(queryRow('Bram')).toBeNull()
             expect(toasts.map(t => t.message)).toEqual(['Deleted 2 voices'])
             expect(deleteCalls()).toHaveLength(0)
             await act(async () => { vi.advanceTimersByTime(10000) })
@@ -329,7 +330,7 @@ describe('VoicesTab', () => {
         it('Undo brings the voice back and sends no request', async () => {
             await renderAndDelete()
             await act(async () => { toasts[0].action.onClick() })
-            expect(screen.getByText('Aria')).toBeInTheDocument()
+            expect(row('Aria')).toBeInTheDocument()
             await act(async () => { vi.advanceTimersByTime(8000) })
             expect(deleteCalls()).toHaveLength(0)
         })
@@ -338,87 +339,191 @@ describe('VoicesTab', () => {
             deleteOk = false
             await renderAndDelete()
             await act(async () => { vi.advanceTimersByTime(10000) })
-            expect(screen.getByText('Aria')).toBeInTheDocument()
+            expect(row('Aria')).toBeInTheDocument()
             const failure = toasts.find(t => t.message === `Couldn't delete voice "Aria"`)
             expect(failure?.tone).toBe('error')
         })
     })
 
-    it('filters voices by engine', async () => {
-        await act(async () => {
-            render(<MemoryRouter><VoicesTab {...mockProps} /></MemoryRouter>)
+    describe('list and editor (M4)', () => {
+        const speakers = [
+            { id: 's-aria', name: 'Aria' },
+            { id: 's-bram', name: 'Bram' },
+        ]
+        const profiles: any = [
+            { name: 'Aria', wav_count: 2, speed: 1, is_default: false, speaker_id: 's-aria', variant_name: 'Default', engine: 'xtts', preview_url: null },
+            { name: 'Aria - Warm', wav_count: 1, speed: 1, is_default: false, speaker_id: 's-aria', variant_name: 'Warm', engine: 'xtts', preview_url: null },
+            { name: 'Bram', wav_count: 3, speed: 1, is_default: false, speaker_id: 's-bram', variant_name: 'Default', engine: 'xtts', preview_url: null },
+        ]
+        const usage = { version: 1, profiles: { 'Aria': ['book-1'], 'Aria - Warm': ['book-1', 'book-2'] } }
+
+        beforeEach(() => {
+            global.fetch = vi.fn((url: string) => {
+                if (url === '/api/speakers') return Promise.resolve({ ok: true, json: () => Promise.resolve(speakers) })
+                if (url === '/api/voices/usage') return Promise.resolve({ ok: true, json: () => Promise.resolve(usage) })
+                return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+            }) as any
         })
 
-        fireEvent.click(screen.getByText('Voxtral (1)'))
+        it('opens the first voice beside the list, and choosing a row moves the URL and the editor to that voice', async () => {
+            await act(async () => { renderPage({ ...mockProps, speakerProfiles: profiles }) })
+            await waitFor(() => expect(within(detail()).getByRole('heading', { name: 'Aria' })).toBeInTheDocument())
+            expect(row('Aria')).toHaveAttribute('aria-current', 'true')
 
-        expect(screen.queryByText('Narrator1')).not.toBeInTheDocument()
-        expect(await screen.findByText('Narrator2')).toBeInTheDocument()
-    })
+            fireEvent.click(row('Bram'))
 
-    it('hides disabled Voxtral voices while keeping enabled XTTS voices visible', async () => {
-        await act(async () => {
-            render(<MemoryRouter><VoicesTab {...mockProps} engines={[
-                { engine_id: 'xtts', enabled: true, verified: true, status: 'ready', display_name: 'XTTS' },
-                { engine_id: 'voxtral', enabled: false, verified: true, status: 'needs_setup', display_name: 'Voxtral' }
-            ] as any} /></MemoryRouter>)
+            expect(probe.path).toBe('/voices/s-bram')
+            expect(within(detail()).getByRole('heading', { name: 'Bram' })).toBeInTheDocument()
+            expect(row('Bram')).toHaveAttribute('aria-current', 'true')
+            expect(row('Aria')).not.toHaveAttribute('aria-current')
         })
 
-        // Active voices: only Narrator1 (xtts enabled); Narrator2 moved to disabled pool
-        expect(screen.getByText('Narrator1')).toBeInTheDocument()
-        expect(screen.queryByText('Narrator2')).not.toBeInTheDocument()
-        // Engine filter chips reflect the disabled pool
-        expect(screen.getByText('Disabled (1)')).toBeInTheDocument()
-        expect(screen.queryByText('Voxtral (1)')).not.toBeInTheDocument()
-        expect(screen.getByText('XTTS (1)')).toBeInTheDocument()
+        it('says how many books use the voice, counting a book that uses two of its variants once', async () => {
+            await act(async () => { renderPage({ ...mockProps, speakerProfiles: profiles }, '/voices/s-aria') })
+            expect(await within(detail()).findByText('Used in 2 books')).toBeInTheDocument()
+            fireEvent.click(row('Bram'))
+            expect(await within(detail()).findByText('Not used in a book yet')).toBeInTheDocument()
+        })
+
+        it('sends an id that names no voice back to the list, which opens the first voice', async () => {
+            await act(async () => { renderPage({ ...mockProps, speakerProfiles: profiles }, '/voices/gone') })
+            await waitFor(() => expect(probe.path).toBe('/voices/s-aria'))
+        })
+
+        it('a deep link waits for the voice list instead of bouncing to /voices when the profiles arrive after speakers and metadata', async () => {
+            let rerender!: (ui: React.ReactElement) => void
+            const ui = (speakerProfiles: any) => (
+                <MemoryRouter initialEntries={['/voices/s-bram']}>
+                    <Routes>
+                        <Route path="/voices/:id?" element={<><VoicesTab {...mockProps} speakerProfiles={speakerProfiles} /><PathProbe /></>} />
+                    </Routes>
+                </MemoryRouter>
+            )
+            await act(async () => { ({ rerender } = render(ui([]))) })
+            // Speakers and metadata are in; /api/home has not answered yet.
+            await act(async () => { await Promise.resolve() })
+            expect(probe.path).toBe('/voices/s-bram')
+
+            await act(async () => { rerender(ui(profiles)) })
+            expect(probe.path).toBe('/voices/s-bram')
+            expect(await within(detail()).findByRole('heading', { name: 'Bram' })).toBeInTheDocument()
+        })
+
+        it('/voices on a wide window opens the first voice by its URL, so searching does not swap the editor and lose edits', async () => {
+            await act(async () => { renderPage({ ...mockProps, speakerProfiles: profiles }) })
+            await waitFor(() => expect(probe.path).toBe('/voices/s-aria'))
+            fireEvent.change(within(detail()).getByLabelText('Description'), { target: { value: 'Half typed' } })
+
+            fireEvent.change(await screen.findByRole('searchbox', { name: 'Search voices' }), { target: { value: 'Bram' } })
+
+            await waitFor(() => expect(queryRow('Aria')).toBeNull())
+            expect(await within(detail()).findByRole('heading', { name: 'Aria' })).toBeInTheDocument()
+            expect(await within(detail()).findByLabelText('Description')).toHaveValue('Half typed')
+        })
+
+        it('an unassigned voice finds its details by name, and saves to that voice\'s own id', async () => {
+            const loose: any = [{ name: 'Cara', wav_count: 1, speed: 1, is_default: false, speaker_id: null, variant_name: null, engine: 'xtts', preview_url: null }]
+            const fetchMock = vi.fn((url: string, init?: any) => {
+                if (url === '/api/speakers') return Promise.resolve({ ok: true, json: () => Promise.resolve([]) })
+                if (url === '/api/voices/') return Promise.resolve({ ok: true, json: () => Promise.resolve([{ id: 'cara', name: 'Cara', is_untagged: false, description: 'Cara words', attributes: { class: 'human', gender: 'feminine', age: 'adult' } }]) })
+                if (init?.method === 'PATCH') return Promise.resolve({ ok: true, json: () => Promise.resolve({ id: 'cara', name: 'Cara', is_untagged: false, description: 'Cara words!' }) })
+                return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+            })
+            global.fetch = fetchMock as any
+            await act(async () => { renderPage({ ...mockProps, speakerProfiles: loose }, '/voices/unassigned-Cara') })
+
+            const description = await within(detail()).findByLabelText('Description')
+            expect(description).toHaveValue('Cara words')
+            fireEvent.change(description, { target: { value: 'Cara words!' } })
+            fireEvent.click(await within(detail()).findByRole('button', { name: 'Save' }))
+            await waitFor(() => expect(fetchMock.mock.calls.some(c => c[1]?.method === 'PATCH')).toBe(true))
+            expect(fetchMock.mock.calls.find(c => c[1]?.method === 'PATCH')![0]).toBe('/api/voices/cara/metadata')
+        })
+
+        it('wires Add variant in the editor to the add-variant sheet for this voice', async () => {
+            await act(async () => { renderPage({ ...mockProps, speakerProfiles: profiles }, '/voices/s-bram') })
+            fireEvent.click(await within(detail()).findByRole('button', { name: /add variant/i }))
+            expect(await screen.findByDisplayValue('Variant 2')).toBeInTheDocument()
+        })
     })
 
-    it('shows no voices when all engines are disabled', async () => {
-        await act(async () => {
-            render(<MemoryRouter><VoicesTab {...mockProps} engines={[
+    describe('voices that cannot speak (M4)', () => {
+        const voxtralOff = [
+            { engine_id: 'xtts', enabled: true, verified: true, status: 'ready', display_name: 'XTTS' },
+            { engine_id: 'voxtral', enabled: false, verified: true, status: 'ready', can_enable: true, display_name: 'Voxtral' },
+        ] as any
+
+        it('"All" lists every voice: one whose engine is off stays with an "Engine off" capsule, and a banner names the cause', async () => {
+            await act(async () => { renderPage({ ...mockProps, engines: voxtralOff }) })
+            await waitFor(() => expect(row('Narrator1')).toBeInTheDocument())
+            expect(within(row('Narrator2')).getByText('Engine off')).toBeInTheDocument()
+            expect(within(row('Narrator1')).queryByText('Engine off')).toBeNull()
+            const banner = screen.getByTestId('voices-blocked-banner')
+            expect(within(banner).getByText("1 voice can't speak yet")).toBeInTheDocument()
+            expect(within(banner).getByText('It uses Voxtral, which is turned off. Turn it on to preview and render with it.')).toBeInTheDocument()
+        })
+
+        it('"Turn on Voxtral" turns the engine on and refreshes, so the voices can speak', async () => {
+            const onRefresh = vi.fn().mockResolvedValue(undefined)
+            await act(async () => { renderPage({ ...mockProps, engines: voxtralOff, onRefresh }) })
+            await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Turn on Voxtral' })) })
+            const put = (global.fetch as any).mock.calls.find((c: any[]) => c[0] === '/api/engines/voxtral/settings')
+            expect(put[1].method).toBe('PUT')
+            expect(JSON.parse(put[1].body)).toEqual({ enabled: true })
+            expect(onRefresh).toHaveBeenCalled()
+        })
+
+        it('with every engine off, both voices stay listed and the banner sends you to Engines', async () => {
+            const allOff = [
                 { engine_id: 'xtts', enabled: false, verified: true, status: 'needs_setup', display_name: 'XTTS' },
-                { engine_id: 'voxtral', enabled: false, verified: true, status: 'needs_setup', display_name: 'Voxtral' }
-            ] as any} /></MemoryRouter>)
+                { engine_id: 'voxtral', enabled: false, verified: true, status: 'needs_setup', display_name: 'Voxtral' },
+            ] as any
+            await act(async () => { renderPage({ ...mockProps, engines: allOff }) })
+            await waitFor(() => expect(row('Narrator1')).toBeInTheDocument())
+            expect(within(row('Narrator1')).getByText('Engine off')).toBeInTheDocument()
+            expect(within(row('Narrator2')).getByText('Engine off')).toBeInTheDocument()
+            expect(screen.getByText("2 voices can't speak yet")).toBeInTheDocument()
+            fireEvent.click(screen.getByRole('button', { name: 'Open Engines' }))
+            expect(probe.path).toBe('/engines')
         })
 
-        expect(screen.queryByText('Narrator1')).not.toBeInTheDocument()
-        expect(screen.queryByText('Narrator2')).not.toBeInTheDocument()
-        expect(screen.getByText('All (0)')).toBeInTheDocument()
-        expect(screen.getByText('Disabled (2)')).toBeInTheDocument()
+        it('the Filter menu narrows the list by engine, including "Engine off"', async () => {
+            await act(async () => { renderPage({ ...mockProps, engines: voxtralOff }) })
+            await waitFor(() => expect(row('Narrator1')).toBeInTheDocument())
+            fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+            fireEvent.change(await screen.findByRole('combobox', { name: 'Engine' }), { target: { value: 'disabled' } })
+            expect(queryRow('Narrator1')).toBeNull()
+            expect(row('Narrator2')).toBeInTheDocument()
+            expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
+        })
     })
 
-    it('shows disabled voices on the disabled tab', async () => {
-        await act(async () => {
-            render(<MemoryRouter><VoicesTab {...mockProps} engines={[
-                { engine_id: 'xtts', enabled: true, verified: true, status: 'ready', display_name: 'XTTS' },
-                { engine_id: 'voxtral', enabled: false, verified: true, status: 'needs_setup', display_name: 'Voxtral' }
-            ] as any} /></MemoryRouter>)
-        })
+    it('filters voices by engine', async () => {
+        await act(async () => { renderPage(mockProps) })
+        await waitFor(() => expect(row('Narrator1')).toBeInTheDocument())
 
-        fireEvent.click(screen.getByText('Disabled (1)'))
+        fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+        fireEvent.change(await screen.findByRole('combobox', { name: 'Engine' }), { target: { value: 'voxtral' } })
 
-        // Narrator2 (voxtral, disabled engine) appears on the disabled tab
-        expect(screen.queryByText('Narrator1')).not.toBeInTheDocument()
-        expect(await screen.findByText('Narrator2')).toBeInTheDocument()
+        expect(queryRow('Narrator1')).toBeNull()
+        expect(row('Narrator2')).toBeInTheDocument()
     })
 
     it('uses the first ready engine as default when adding a variant if profile has no engine', async () => {
-        // The create-voice modal (New Voice button) uses the same firstReadyEngine default as
-        // add-variant. Test that with only 'custom-engine' available, the modal selects it —
+        // The create-voice sheet uses the same firstReadyEngine default as
+        // add-variant: with only 'custom-engine' available it is selected,
         // not the hardcoded 'xtts' fallback.
         const engines = [
             { engine_id: 'custom-engine', enabled: true, verified: true, status: 'ready', display_name: 'Custom' }
         ] as any
 
         await act(async () => {
-            render(<MemoryRouter><VoicesTab {...mockProps} engines={engines} speakerProfiles={[{ ...mockProfiles[0], engine: null }]} /></MemoryRouter>)
+            renderPage({ ...mockProps, engines, speakerProfiles: [{ ...mockProfiles[0], engine: null }] })
         })
 
-        // Open the "New Voice" modal — it uses newVoiceEngine from useVoicesTabState
-        const newVoiceBtn = await screen.findByRole('button', { name: 'New Voice' })
-        fireEvent.click(newVoiceBtn)
+        fireEvent.click(await screen.findByRole('button', { name: 'New voice' }))
 
-        // The engine select in the New Voice modal should default to 'custom-engine'
-        const engineSelect = await screen.findByLabelText(/ENGINE/i) as HTMLSelectElement
+        const engineSelect = await within(await screen.findByRole('dialog')).findByLabelText(/ENGINE/i) as HTMLSelectElement
         expect(engineSelect.value).toBe('custom-engine')
         expect(engineSelect.value).not.toBe('xtts')
     })

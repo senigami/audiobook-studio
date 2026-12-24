@@ -22,6 +22,9 @@ export function useVoiceManagement(
     jobs: Record<string, Job> = {}
 ) {
     const [allSpeakers, setSpeakers] = useState<Speaker[]>([]);
+    // True once the first /api/speakers answer (or failure) is in: until then
+    // every profile would group as "Unassigned".
+    const [speakersLoaded, setSpeakersLoaded] = useState(false);
     const { hiddenIds: hiddenKeys, schedule: scheduleDelete } = usePendingDeletes();
     const speakers = useMemo(() => allSpeakers.filter(s => !hiddenKeys.has(s.id)), [allSpeakers, hiddenKeys]);
     // Map of profileName -> jobId for in-flight build jobs
@@ -100,6 +103,8 @@ export function useVoiceManagement(
             }
         } catch (e) {
             console.error('Failed to fetch speakers', e);
+        } finally {
+            setSpeakersLoaded(true);
         }
     }, []);
 
@@ -347,6 +352,7 @@ export function useVoiceManagement(
 
     return {
         speakers,
+        speakersLoaded,
         buildingProfiles: buildingProfilesBool,
         fetchSpeakers,
         handleSetDefault,

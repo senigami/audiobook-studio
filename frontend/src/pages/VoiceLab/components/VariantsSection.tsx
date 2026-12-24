@@ -7,8 +7,8 @@
  * variants exist, never more than one mounted).
  *
  * Optionally controllable (voices-variants-round2 task 008, "retire tabs"):
- * `VoiceLabPage` now renders this section directly below the Overview
- * disclosure (no tab shell), so a parent-level action could drive this
+ * The voice editor (`VoiceDetail`) renders this section below About and
+ * Details (no tab shell), so a parent-level action could drive this
  * section's selection via `selectedVariantName`/`onSelectedVariantChange`
  * instead of a tab switch. (Task 009: the "Script" action that originally
  * motivated this -- switching to the retired Test tab -- is now an in-place
@@ -52,7 +52,7 @@ export interface VariantsSectionProps {
     onMoveVariant?: (profile: SpeakerProfile) => void;
     /**
      * Optional controlled selection (task 008, retire-tabs) — lets a parent
-     * (`VoiceLabPage`) drive which variant's panel is shown without a tab
+     * (`VoiceDetail`) drive which variant's panel is shown without a tab
      * switch. Omit either prop for the original fully-uncontrolled behavior
      * (internal state + the default-variant-then-first-profile fallback
      * below). (Task 009: this section no longer needs to drive selection for

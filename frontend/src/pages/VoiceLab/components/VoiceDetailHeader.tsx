@@ -1,87 +1,76 @@
 /**
- * VoiceDetailHeader.tsx — task 001 (voice-card-consolidation, P1);
- * action row consolidated + Play preview dropped by the voice-variants
- * design-critique follow-up (2026-07-15, H-2/H-3).
- *
- * Header for the voice detail page: avatar/name/tags/description, and a
- * single overflow ActionMenu for Set default/Export/Publish/Delete.
- *
- * Set as App Default/Export bundle/Publish to Hugging Face/Delete voice
- * are folded into a single `ActionMenu` overflow (H-2, owner-approved):
- * the previous 5 equal-weight buttons (Play preview, Set default, Export,
- * Publish, Delete) overstated their relative importance. Delete is grouped
- * behind a divider as the destructive item, matching
- * `VoiceCatalogCard.tsx`'s ActionMenu ordering convention. "Play preview"
- * was dropped entirely rather than moved into the menu (H-3 partial,
- * owner-approved): the variant switcher's per-row play control and the
- * selected `VariantEditor`'s play/generate button already cover
- * per-variant audition, making "play the default variant" redundant here.
- *
- * The persistent per-variant status strip that used to live here (build
- * state + rebuild-required, for every profile at once) moved into
- * `VariantEditor` (user-reported, 2026-07-16, alongside its own
- * PhaseStepper) -- each variant's own build status belongs on that
- * variant's own panel, not a shared voice-level list.
- *
- * The "Edit metadata" trigger (previously here, opening
- * `MetadataEditorModal`) was removed by task 002: metadata is now always
- * editable inline in the Overview tabpanel, so there is nothing left for
- * a header button to open.
+ * VoiceDetailHeader.tsx: the voice editor's header (M4, #548), as in
+ * Contacts' card: avatar, name, where the voice is used, and the primary
+ * action (Play sample). Everything else is in one More menu: Build, Rename,
+ * the icon (upload, copy prompt), Export, Publish, Set as app default and
+ * Delete. An image dropped on the avatar still uploads as the icon.
  */
 import React, { useEffect, useState } from 'react';
-import { User, Star, Download, UploadCloud, Trash2, ClipboardCopy, AlertCircle } from 'lucide-react';
-import type { SpeakerProfile, VoiceMetadata } from '@/types';
-import { VoicePillRow, type PillSpec } from '@/pages/Voices/components/VoicePills';
+import {
+    AlertCircle, ArrowLeft, ClipboardCopy, Download, FileEdit, Hammer, ImagePlus, Loader2,
+    Pause, Play, Star, Trash2, UploadCloud,
+} from 'lucide-react';
+import type { SpeakerProfile, TtsEngine, VoiceMetadata } from '@/types';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { useIconUpload } from '@/pages/Voices/components/metadata/IconUpload';
 import { IconCropModal } from '@/pages/Voices/components/metadata/IconCropModal';
-import { buildIconPrompt } from '@/pages/VoiceLab/iconPrompt';
+import { VoiceAvatar } from '@/pages/Voices/components/VoiceList';
+import { getPrimaryCta, getVoicePhase } from '@/pages/Voices/voicePhase';
+import { usePlayerBus, loadAndPlay, pause as pauseBus } from '@/store/playerBus';
+import { emitToast } from '@/utils/toast';
+import { isVoiceProfileSelectable } from '@/utils/voiceProfiles';
 
 export interface VoiceDetailHeaderProps {
     voiceId: string;
+    /** The voice folder's id for icon requests; defaults to voiceId. */
+    manifestId?: string;
+    name: string;
     metadata: VoiceMetadata | null;
-    iconUrl: string | null;
-    pills: PillSpec[];
-    isMobile: boolean;
     profiles: SpeakerProfile[];
-    onSetDefault: (profileName: string) => void;
+    engines: TtsEngine[];
+    buildingProfiles: Record<string, boolean>;
+    /** Books that use this voice; null while unknown. */
+    usageCount: number | null;
+    onBuildNow: (name: string, files: File[], speakerId?: string, variantName?: string) => Promise<boolean>;
+    onRename: () => void;
     onExport: () => void;
     onPublish: () => void;
+    onSetDefault: (profileName: string) => void;
     onDelete: () => void;
+    /** Phone width: back to the list. */
+    onBack?: () => void;
+}
+
+export function usageLabel(count: number | null): string | null {
+    if (count === null) return null;
+    if (count === 0) return 'Not used in a book yet';
+    return count === 1 ? 'Used in 1 book' : `Used in ${count} books`;
 }
 
 export const VoiceDetailHeader: React.FC<VoiceDetailHeaderProps> = ({
     voiceId,
+    manifestId = voiceId,
+    name,
     metadata,
-    iconUrl,
-    pills,
-    isMobile,
     profiles,
-    onSetDefault,
+    engines,
+    buildingProfiles,
+    usageCount,
+    onBuildNow,
+    onRename,
     onExport,
     onPublish,
+    onSetDefault,
     onDelete,
+    onBack,
 }) => {
-    // Icon upload -- folded onto the avatar directly (task 003, voice-variants
-    // round 2) instead of the standalone IconUpload section that used to live
-    // in OverviewTab. `iconOverride` mirrors the local-state pattern the old
-    // OverviewTab used (`setIconPath`) so the avatar reflects a just-uploaded
-    // image immediately, without needing a new callback prop back to
-    // VoiceLabPage -- same non-propagating behavior as before, just relocated.
-    const [iconOverride, setIconOverride] = useState<string | null>(null);
-    const [iconUploadError, setIconUploadError] = useState<string | null>(null);
-    // Bug fix (user-reported, 2026-07-16): a successful upload replaced the
-    // file server-side, but the <img> never re-fetched it -- the resolved
-    // URL (`/api/voices/{id}/icon`) is identical before and after, so the
-    // element's `src` attribute didn't change and the browser kept showing
-    // its cached image until a full page reload. Bumping a version counter
-    // on every successful upload and appending it as a cache-busting query
-    // param forces a real re-fetch without needing a reload.
+    // A just-uploaded icon has the same URL as the old one, so bump a version
+    // to make the browser fetch it again.
     const [iconVersion, setIconVersion] = useState(0);
+    const [iconUploadError, setIconUploadError] = useState<string | null>(null);
     useEffect(() => {
-        setIconOverride(null);
-        setIconUploadError(null);
         setIconVersion(0);
+        setIconUploadError(null);
     }, [voiceId]);
 
     const {
@@ -98,167 +87,152 @@ export const VoiceDetailHeader: React.FC<VoiceDetailHeaderProps> = ({
         handleDrop: handleIconDrop,
         handleCropped,
     } = useIconUpload({
-        voiceId,
+        voiceId: manifestId,
         metadata,
-        onSuccess: (image) => {
-            setIconOverride(image);
+        onSuccess: () => {
+            setIconUploadError(null);
             setIconVersion(v => v + 1);
         },
         onError: (msg) => setIconUploadError(msg),
     });
 
-    const effectiveIconUrl = iconOverride
-        ? `/api/voices/${encodeURIComponent(voiceId)}/icon?v=${iconVersion}`
-        : iconUrl;
+    const hasIcon = Boolean(metadata?.image) || iconVersion > 0;
+    const iconSrc = iconVersion > 0
+        ? `/api/voices/${encodeURIComponent(manifestId)}/icon?v=${iconVersion}`
+        : null;
 
-    const defaultProfile = profiles.find(p => p.is_default) ?? profiles[0] ?? null;
+    // The variant that speaks for the voice: the app default if it can speak,
+    // else the first that can, else the first.
+    const speakingProfile =
+        profiles.find(p => p.is_default && isVoiceProfileSelectable(p, engines)) ||
+        profiles.find(p => isVoiceProfileSelectable(p, engines)) ||
+        profiles[0];
+    const canSpeak = speakingProfile ? isVoiceProfileSelectable(speakingProfile, engines) : false;
+    const phase = getVoicePhase(profiles, engines, buildingProfiles);
+    const cta = getPrimaryCta(phase);
+    const isBuilding = phase === 'building';
+    const previewUrl = speakingProfile?.preview_url ?? null;
+    const playerBus = usePlayerBus();
+    const isPlaying = playerBus.scope === 'preview' && playerBus.audioUrl === previewUrl && playerBus.playing;
+    const needsBuild = !previewUrl && cta.intent === 'build' && canSpeak;
+    const appDefault = profiles.find(p => p.is_default);
 
-    const handleSetDefault = () => {
-        if (!defaultProfile || defaultProfile.is_default) return;
-        onSetDefault(defaultProfile.name);
+    const queueBuild = () => {
+        if (isBuilding || !speakingProfile) return;
+        onBuildNow(speakingProfile.name, [], voiceId.startsWith('unassigned-') ? undefined : voiceId, speakingProfile.variant_name || undefined)
+            .then(ok => {
+                if (ok) emitToast(`Queued build for ${name}`);
+            });
     };
+
+    // Play's job is to play; only with no audio yet does it build instead.
+    const handlePlay = () => {
+        if (isBuilding) return;
+        if (needsBuild) {
+            queueBuild();
+            return;
+        }
+        if (!previewUrl) return;
+        if (isPlaying) pauseBus();
+        else loadAndPlay({ scope: 'preview', title: name, subtitle: 'Voice sample', audioUrl: previewUrl });
+    };
+
+    const playLabel = isBuilding ? 'Building…' : needsBuild ? 'Build voice' : isPlaying ? 'Pause sample' : 'Play sample';
+    const PlayIcon = isBuilding ? Loader2 : needsBuild ? Hammer : isPlaying ? Pause : Play;
+    const usage = usageLabel(usageCount);
 
     return (
         <header className="voice-detail-header">
+            {onBack && (
+                <button type="button" className="btn-ghost voice-detail-header__back" onClick={onBack}>
+                    <ArrowLeft size={14} aria-hidden="true" /> Voices
+                </button>
+            )}
             <div className="voice-detail-header__identity">
-                <div className="voice-detail-header__avatar-block">
-                    <div
-                        className="voice-lab-page__avatar"
-                        onDragOver={handleIconDragOver}
-                        onDragLeave={handleIconDragLeave}
-                        onDrop={handleIconDrop}
-                        style={isDragging ? { border: '2px dashed var(--action-primary)', background: 'var(--accent-glow)' } : undefined}
-                    >
-                        {effectiveIconUrl ? (
-                            <img
-                                src={effectiveIconUrl}
-                                alt={`${metadata?.name || 'Voice'} icon`}
-                                style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
-                            />
-                        ) : (
-                            <User size={24} />
-                        )}
-                    </div>
-                    <div className="voice-detail-header__icon-actions">
-                        <button
-                            type="button"
-                            disabled={iconUploading}
-                            onClick={() => iconInputRef.current?.click()}
-                            className="btn-glass metadata-icon-upload__btn voice-detail-header__icon-btn"
-                        >
-                            {iconUploading ? 'Uploading…' : (effectiveIconUrl ? 'Replace icon' : 'Upload icon')}
-                        </button>
-                        <button
-                            type="button"
-                            onClick={handleCopyPrompt}
-                            className="btn-glass metadata-icon-upload__prompt-btn"
-                            aria-label="Copy icon generation prompt"
-                            title={buildIconPrompt(metadata ?? null)}
-                        >
-                            <ClipboardCopy size={14} />
-                        </button>
-                    </div>
-                    {isDragging && (
-                        <p className="metadata-field-hint">Drop to upload</p>
-                    )}
-                    {copyError && (
-                        <span role="alert" className="metadata-icon-upload__copy-error">
-                            {copyError}
-                        </span>
-                    )}
-                    {iconUploadError && (
-                        <div className="metadata-editor-modal__icon-error" role="alert">
-                            <AlertCircle size={14} />
-                            {iconUploadError}
-                        </div>
-                    )}
-                    <input
-                        ref={iconInputRef}
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        aria-label="Upload voice icon"
-                        style={{ display: 'none' }}
-                        onChange={handleIconInputChange}
-                    />
-                    {cropFile && (
-                        <IconCropModal
-                            file={cropFile}
-                            onCancel={() => setCropFile(null)}
-                            onCropped={handleCropped}
-                        />
-                    )}
+                <div
+                    className={`voice-detail-header__avatar${isDragging ? ' voice-detail-header__avatar--drop' : ''}`}
+                    onDragOver={handleIconDragOver}
+                    onDragLeave={handleIconDragLeave}
+                    onDrop={handleIconDrop}
+                    data-testid="voice-detail-avatar"
+                >
+                    <VoiceAvatar voiceId={manifestId} name={name} hasImage={hasIcon} size="header" src={iconSrc} />
                 </div>
-
-                <div className="voice-lab-page__header-body">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                        <h1 className="voice-lab-page__name">
-                            {metadata?.name ?? '…'}
-                        </h1>
-                    </div>
-
-                    {pills.length > 0 && (
-                        <div style={{ marginTop: '4px' }}>
-                            <VoicePillRow pills={pills} max={isMobile ? 6 : 0} />
-                        </div>
-                    )}
-
-                    {metadata?.description && (
-                        <p className="voice-lab-page__description">{metadata.description}</p>
-                    )}
+                <div className="voice-detail-header__title">
+                    <h2 className="voice-detail-header__name">{name}</h2>
+                    {usage && <span className="voice-detail-header__usage">{usage}</span>}
                 </div>
-
-                {/* Primary actions -- consolidated into a single overflow menu
-                    (H-2): Set default/Export/Publish/Delete no longer render as
-                    5 equal-weight buttons. Delete is grouped behind a divider as
-                    the destructive item, matching VoiceCatalogCard's ActionMenu
-                    ordering convention. "Play preview" was dropped entirely
-                    (H-3 partial) rather than folded in here -- the variant
-                    switcher's per-row play control and the selected
-                    VariantEditor's play/generate button already cover
-                    per-variant audition.
-
-                    User-reported (2026-07-16): this used to be a sibling of
-                    .voice-detail-header__identity, stacking BELOW the whole
-                    avatar/name/pills/description block in normal flow --
-                    "floating below the description," not pinned top-right.
-                    Moved inside .identity's flex row (align-items: flex-start)
-                    with margin-left: auto so it sits at the row's top-right,
-                    matching the catalog card's kebab convention, without
-                    needing absolute positioning against a taller header. */}
                 <div className="voice-detail-header__actions">
+                    <button
+                        type="button"
+                        className="btn-primary voice-detail-header__play"
+                        onClick={handlePlay}
+                        disabled={isBuilding || (!previewUrl && !needsBuild)}
+                        title={!canSpeak ? "This voice's engine is off" : undefined}
+                    >
+                        <PlayIcon size={14} aria-hidden="true" className={isBuilding ? 'animate-spin' : undefined} />
+                        {playLabel}
+                    </button>
                     <ActionMenu
-                        entityLabel={metadata?.name}
+                        entityLabel={name}
                         items={[
                             {
-                                label: defaultProfile?.is_default ? 'App default' : 'Set as App Default',
-                                icon: Star,
-                                disabled: !defaultProfile || defaultProfile.is_default,
-                                onClick: handleSetDefault,
+                                label: isBuilding ? 'Building…' : 'Build voice',
+                                icon: Hammer,
+                                disabled: isBuilding || !speakingProfile || !canSpeak,
+                                onClick: queueBuild,
                             },
-                            {
-                                label: 'Export bundle (.zip)',
-                                icon: Download,
-                                disabled: !metadata?.name,
-                                onClick: onExport,
-                            },
-                            {
-                                label: 'Publish to Hugging Face',
-                                icon: UploadCloud,
-                                disabled: !metadata?.name,
-                                onClick: onPublish,
-                            },
+                            { label: 'Rename voice…', icon: FileEdit, onClick: onRename },
                             { isDivider: true },
                             {
-                                label: 'Delete voice',
-                                icon: Trash2,
-                                isDestructive: true,
-                                onClick: onDelete,
+                                label: iconUploading ? 'Uploading icon…' : hasIcon ? 'Replace icon…' : 'Upload icon…',
+                                icon: ImagePlus,
+                                disabled: iconUploading,
+                                onClick: () => iconInputRef.current?.click(),
                             },
+                            {
+                                label: 'Copy icon prompt',
+                                icon: ClipboardCopy,
+                                onClick: () => {
+                                    void handleCopyPrompt().then(ok => {
+                                        if (ok) emitToast('Icon prompt copied');
+                                    });
+                                },
+                            },
+                            { isDivider: true },
+                            { label: 'Export voice…', icon: Download, onClick: onExport },
+                            { label: 'Publish to Hugging Face…', icon: UploadCloud, disabled: !metadata?.name, onClick: onPublish },
+                            {
+                                label: appDefault ? 'App default voice' : 'Set as app default',
+                                icon: Star,
+                                disabled: Boolean(appDefault) || !speakingProfile,
+                                onClick: () => speakingProfile && onSetDefault(speakingProfile.name),
+                            },
+                            { isDivider: true },
+                            { label: 'Delete voice', icon: Trash2, isDestructive: true, onClick: onDelete },
                         ]}
                     />
                 </div>
             </div>
-
+            {isDragging && <p className="metadata-field-hint">Drop to use as the icon</p>}
+            {copyError && <span role="alert" className="metadata-icon-upload__copy-error">{copyError}</span>}
+            {iconUploadError && (
+                <div className="metadata-editor-modal__icon-error" role="alert">
+                    <AlertCircle size={14} aria-hidden="true" />
+                    {iconUploadError}
+                </div>
+            )}
+            <input
+                ref={iconInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                aria-label="Upload voice icon"
+                style={{ display: 'none' }}
+                onChange={handleIconInputChange}
+            />
+            {cropFile && (
+                <IconCropModal file={cropFile} onCancel={() => setCropFile(null)} onCropped={handleCropped} />
+            )}
         </header>
     );
 };

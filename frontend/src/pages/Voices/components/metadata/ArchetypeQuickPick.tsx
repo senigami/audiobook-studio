@@ -5,7 +5,7 @@
  * statically bundled from design-docs/reference/voice-archetypes/voice_archetypes.json
  * — 103 as of 2026-07-17, grows over time). Picking an archetype fills
  * class/gender/age/tone/timbre/pace at once, instead of tagging each field by
- * hand — a fast starting point for a new voice's metadata (`OverviewTab.tsx`)
+ * hand — a fast starting point for a new voice's metadata (`VoiceAboutForm.tsx`)
  * or a Record-mode session (`ArchetypePicker.tsx`), used in both places per
  * the owner's explicit ask.
  *
@@ -102,6 +102,8 @@ export interface ArchetypeQuickPickProps {
     /** Caller's current selections — when set, the library ranks/sections by match. */
     attrs?: Partial<VoiceAttributes>;
     disabled?: boolean;
+    /** Field label above the picker; null leaves it to the caller's own row label. */
+    label?: string | null;
 }
 
 const TIER_LABEL: Record<Exclude<ArchetypeMatchTier, null>, string> = {
@@ -247,7 +249,7 @@ function LibraryRow({ entry, onSelect }: { entry: RankedArchetype; onSelect: (a:
     );
 }
 
-export function ArchetypeQuickPick({ onPick, attrs, disabled }: ArchetypeQuickPickProps) {
+export function ArchetypeQuickPick({ onPick, attrs, disabled, label = 'Character library (optional)' }: ArchetypeQuickPickProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [search, setSearch] = useState('');
     const containerRef = useRef<HTMLDivElement>(null);
@@ -298,7 +300,7 @@ export function ArchetypeQuickPick({ onPick, attrs, disabled }: ArchetypeQuickPi
 
     return (
         <div className="metadata-field">
-            <label className="metadata-field-label">Character library (optional)</label>
+            {label !== null && <label className="metadata-field-label">{label}</label>}
             <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
                 <button
                     type="button"
@@ -323,8 +325,8 @@ export function ArchetypeQuickPick({ onPick, attrs, disabled }: ArchetypeQuickPi
                 >
                     <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {narrowed
-                            ? 'Browse the character library — narrowed by your selections…'
-                            : 'Pick a voice archetype to fill class/gender/age/tone/timbre/pace…'}
+                            ? 'Browse the character library, closest matches first…'
+                            : 'Pick a voice archetype to fill in the details…'}
                     </span>
                     <ChevronDown
                         size={16}

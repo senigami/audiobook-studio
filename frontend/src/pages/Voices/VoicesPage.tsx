@@ -1,21 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import type { Job, Settings, TtsEngine, SpeakerProfile, VoiceMetadata } from '@/types';
 import { useVoiceManagement } from '@/hooks/useVoiceManagement';
 import { VoicesModals } from '@/pages/Voices/components/VoicesModals';
 import { useVoicesTabState } from '@/hooks/useVoicesTabState';
-import { useVoicesData } from '@/hooks/useVoicesData';
+import { useVoicesData, type VoiceGroup } from '@/hooks/useVoicesData';
 import { useVoicesTabActions } from '@/hooks/useVoicesTabActions';
-import { VoicesTabHeader } from '@/pages/Voices/components/VoicesTabHeader';
-import type { VoicesTab as VoicesTabId } from '@/pages/Voices/components/VoicesTabHeader';
-import { VoicesTabContent } from '@/pages/Voices/components/VoicesTabContent';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { VoicesToolbar, type VoicesTab as VoicesTabId } from '@/pages/Voices/components/VoicesToolbar';
+import { VoicesBlockedBanner } from '@/pages/Voices/components/VoicesBlockedBanner';
+import { VoiceList } from '@/pages/Voices/components/VoiceList';
 import { HuggingFaceDiscover } from '@/pages/Voices/components/HuggingFaceDiscover';
-import { MetadataEditorModal } from '@/pages/Voices/components/MetadataEditorModal';
+import { VoiceDetail } from '@/pages/VoiceLab/VoiceDetail';
 import { getDefaultEngineId, isVoiceProfileSelectable } from '@/utils/voiceProfiles';
 import { api } from '@/api';
 import { downloadBlob } from '@/utils/chapterEditorHelpers';
 import { emitToast } from '@/utils/toast';
 import { getSection } from '@/pages/Voices/components/metadata/taxonomy';
+
+/** Phone width: the list and the editor take turns, as in Contacts on iPhone. */
+export const VOICES_COMPACT_QUERY = '(max-width: 768px)';
 
 // ---------------------------------------------------------------------------
 // Taxonomy facet options for class/gender/age — sourced from
@@ -37,7 +41,7 @@ export const AGE_OPTIONS = getSection('age')?.values ?? [];
  *
  * Matches on `editingProfile.name` (the stable primitive key already used elsewhere for this
  * profile — e.g. handleUpdateSettings/rename/reset-test-text all key off it), not on reference
- * identity: `data.activeVoices`/`disabledVoices` are rebuilt from `speakerProfiles`, which gets
+ * identity: `data.voices` is rebuilt from `speakerProfiles`, which gets
  * entirely new object references on every refetchHome() (unrelated websocket events elsewhere in
  * the app trigger this), so a `.includes(editingProfile)` reference-equality search would
  * silently go stale mid-session.
@@ -63,22 +67,21 @@ interface VoicesTabProps {
     engines?: TtsEngine[];
 }
 
+/**
+ * The Voices page (M4, #547 and #548): the list of every voice on the left
+ * and the selected voice's editor on the right, as in Contacts. `/voices`
+ * shows the first voice; `/voices/:id` selects one. At phone width the list
+ * and the editor take turns.
+ */
 export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles, testProgress, jobs = {}, engines = [] }) => {
     const navigate = useNavigate();
-    const location = useLocation();
+    const { id: routeVoiceId } = useParams<{ id?: string }>();
+    const isCompact = useMediaQuery(VOICES_COMPACT_QUERY);
     const state = useVoicesTabState({ speakerProfiles, engines });
 
-    // ---------------------------------------------------------------------------
-    // Local / Discover tab state — R5-T4
-    // ---------------------------------------------------------------------------
     const [voicesTab, setVoicesTab] = useState<VoicesTabId>('local');
 
-    // ---------------------------------------------------------------------------
-    // Bulk select mode — persona fast-follow (Large Catalog Curator): every
-    // destructive/organizational action was previously one-card-at-a-time via
-    // each card's overflow menu. Selection is a Set of voice-group ids (the
-    // same id space as VoicesTabContent's `voice.id`).
-    // ---------------------------------------------------------------------------
+    // Select mode (bulk export and delete): a Set of voice-group ids.
     const [selectMode, setSelectMode] = useState(false);
     const [selectedVoiceIds, setSelectedVoiceIds] = useState<Set<string>>(new Set());
 
@@ -96,11 +99,10 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
         });
     }, []);
 
-    // ---------------------------------------------------------------------------
-    // Voice metadata — fetched from GET /api/voices/ (Phase C endpoint)
-    // ---------------------------------------------------------------------------
+    // Voice metadata (GET /api/voices/) and which books use each profile.
     const [voiceMetadataList, setVoiceMetadataList] = useState<VoiceMetadata[]>([]);
-    const [metadataEditorVoice, setMetadataEditorVoice] = useState<VoiceMetadata | null>(null);
+    const [metadataLoaded, setMetadataLoaded] = useState(false);
+    const [usageByProfile, setUsageByProfile] = useState<Record<string, string[]> | null>(null);
 
     const fetchMetadata = useCallback(async () => {
         try {
@@ -108,6 +110,8 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
             if (Array.isArray(list)) setVoiceMetadataList(list);
         } catch {
             // Non-fatal: metadata features degrade gracefully
+        } finally {
+            setMetadataLoaded(true);
         }
     }, []);
 
@@ -115,16 +119,23 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
         void fetchMetadata();
     }, [fetchMetadata]);
 
-    // Build a map keyed by voice id for O(1) lookup in filtering
+    // Refetched when the set of profile names changes (a rename, a new or
+    // deleted variant), not on every refresh of the same profiles.
+    const profileNamesKey = useMemo(() => speakerProfiles.map(p => p.name).sort().join('\n'), [speakerProfiles]);
+    useEffect(() => {
+        let cancelled = false;
+        api.getVoiceUsage()
+            .then(res => { if (!cancelled) setUsageByProfile(res?.profiles ?? {}); })
+            .catch(() => { if (!cancelled) setUsageByProfile(null); });
+        return () => { cancelled = true; };
+    }, [profileNamesKey]);
+
     const voiceMetadataMap = useMemo<Map<string, VoiceMetadata>>(
         () => new Map(voiceMetadataList.map(m => [m.id, m])),
         [voiceMetadataList]
     );
 
-    // Free-form tag filter options — derived from live voice metadata (not the
-    // fixed taxonomy vocabulary), same pattern as VariantFilterBar's
-    // performance_tags chip derivation: dedupe + sort whatever tags currently
-    // exist across the catalog.
+    // Free-form tag filter options: whatever tags exist across the catalog.
     const tagFilterOptions = useMemo(() => {
         const allTags = Array.from(new Set(voiceMetadataList.flatMap(m => m.tags ?? []))).sort();
         return allTags.map(tag => ({ id: tag, label: tag }));
@@ -132,7 +143,7 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
 
     const management = useVoiceManagement(
         onRefresh,
-        state.activeSpeakerProfiles,
+        speakerProfiles,
         (config) => state.setConfirmConfig(config),
         jobs
     );
@@ -146,25 +157,6 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
         () => state.disabledSpeakerProfiles.filter(p => !management.hiddenKeys.has(p.name)),
         [state.disabledSpeakerProfiles, management.hiddenKeys]
     );
-
-    // Voice Lab hands its delete over here (the page it leaves would drop the
-    // undo window), so the hide, Undo and failure toast all live on this page.
-    // Scheduled on a cleared-on-cleanup timer, not in the effect body: a
-    // StrictMode mount/unmount/remount would otherwise run usePendingDeletes'
-    // unmount cleanup, which sends the delete at once with no undo window.
-    const handedOverDelete = React.useRef(false);
-    useEffect(() => {
-        const handed = (location.state as { deleteVoice?: { id: string; name: string; profileNames: string[] } } | null)?.deleteVoice;
-        if (!handed) return;
-        const timer = setTimeout(() => {
-            if (handedOverDelete.current) return;
-            handedOverDelete.current = true;
-            management.handleDeleteVoice({ id: handed.id, name: handed.name, profiles: handed.profileNames.map(name => ({ name })) });
-            // Clear the state so a reload or Back never replays the delete.
-            navigate(location.pathname, { replace: true, state: null });
-        }, 0);
-        return () => clearTimeout(timer);
-    }, [location.state]);
 
     const data = useVoicesData({
         speakers: management.speakers,
@@ -181,8 +173,51 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
         tagFilter: state.tagFilter,
     });
 
-    // Bulk delete/export operate on the same (id, name, profiles.length) shape
-    // VoicesTabContent already derives per-voice; look it up from the active list.
+    // Until speakers and metadata are in, every profile would group as
+    // "Unassigned", so nothing is selected yet.
+    const voicesLoaded = metadataLoaded && management.speakersLoaded;
+
+    // The selected voice is the route's. On a wide window /voices moves to the
+    // first voice's own URL, so searching or filtering never swaps the open
+    // editor (and its unsaved edits) for another voice.
+    const routeVoice = voicesLoaded && routeVoiceId ? data.voices.find(v => v.id === routeVoiceId) : undefined;
+    const selectedVoice: VoiceGroup | undefined = routeVoice;
+    const firstVoiceId = data.filteredVoices[0]?.id;
+    useEffect(() => {
+        if (!routeVoiceId && voicesLoaded && !isCompact && voicesTab === 'local' && firstVoiceId) {
+            navigate(`/voices/${encodeURIComponent(firstVoiceId)}`, { replace: true });
+        }
+    }, [routeVoiceId, voicesLoaded, isCompact, voicesTab, firstVoiceId, navigate]);
+
+    // An id that names no voice (deleted, or a stale link) goes back to the
+    // list. A speaker or a voice's details still count as known: the profiles
+    // come from /api/home and can arrive after them.
+    const routeIdKnown = Boolean(routeVoiceId) && (
+        Boolean(routeVoice)
+        || management.speakers.some(s => s.id === routeVoiceId)
+        || voiceMetadataMap.has(routeVoiceId!)
+        || (routeVoiceId!.startsWith('unassigned-') && speakerProfiles.length === 0)
+    );
+    useEffect(() => {
+        if (routeVoiceId && voicesLoaded && !routeIdKnown) {
+            navigate('/voices', { replace: true });
+        }
+    }, [routeVoiceId, voicesLoaded, routeIdKnown, navigate]);
+
+    // "Engine off" goes back to All once no voice is off.
+    useEffect(() => {
+        if (state.engineFilter === 'disabled' && voicesLoaded && data.blockedVoices.length === 0) {
+            state.setEngineFilter('all');
+        }
+    }, [state, voicesLoaded, data.blockedVoices.length]);
+
+    // A voice outside any speaker (Unassigned) finds its details by name.
+    const selectedMetadata: VoiceMetadata | null = selectedVoice
+        ? voiceMetadataMap.get(selectedVoice.id)
+            ?? (selectedVoice.isUnassigned ? voiceMetadataList.find(m => m.name === selectedVoice.name) : undefined)
+            ?? null
+        : null;
+
     const findSelectedVoice = useCallback(
         (id: string) => data.allVoices.find(v => v.id === id),
         [data.allVoices]
@@ -192,8 +227,7 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
         const ids = Array.from(selectedVoiceIds);
         const names = ids.map(id => findSelectedVoice(id)?.name).filter((n): n is string => Boolean(n));
         // One download per voice, one after the other (no batch export endpoint
-        // exists): each bundle is fetched, saved, and only then the next starts.
-        // A voice that fails is named in one toast; the rest still download.
+        // exists). A voice that fails is named in one toast; the rest still download.
         const failed: string[] = [];
         for (const name of names) {
             try {
@@ -211,10 +245,9 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
     }, [selectedVoiceIds, findSelectedVoice]);
 
     const handleBulkDelete = useCallback(() => {
-        const ids = Array.from(selectedVoiceIds);
-        const targets = ids
+        const targets = Array.from(selectedVoiceIds)
             .map(id => findSelectedVoice(id))
-            .filter((v): v is { id: string; name: string; profiles: SpeakerProfile[] } => Boolean(v));
+            .filter((v): v is VoiceGroup => Boolean(v));
         if (targets.length === 0) return;
 
         // Rows hide at once; the requests wait out the undo window.
@@ -231,15 +264,6 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
         allVoices: data.allVoices
     });
 
-    // Open metadata editor for a voice group (identified by group id = speaker id)
-    const handleEditMetadata = useCallback((voiceGroupId: string, voiceName: string) => {
-        // Try to find by id first, then fall back to name match
-        const meta = voiceMetadataMap.get(voiceGroupId)
-            ?? voiceMetadataList.find(m => m.name === voiceName)
-            ?? { id: voiceGroupId, name: voiceName, is_untagged: true };
-        setMetadataEditorVoice(meta);
-    }, [voiceMetadataMap, voiceMetadataList]);
-
     const handleMetadataSaved = useCallback((updated: VoiceMetadata) => {
         setVoiceMetadataList(prev =>
             prev.some(m => m.id === updated.id)
@@ -248,106 +272,165 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
         );
     }, []);
 
+    const handleTurnOnEngine = useCallback(async (engineId: string) => {
+        const name = engines.find(e => e.engine_id === engineId)?.display_name || engineId;
+        try {
+            await api.updateEngineSettings(engineId, { enabled: true });
+            await onRefresh();
+            emitToast(`${name} is on`);
+        } catch (err: any) {
+            emitToast(`Couldn't turn on ${name}`, undefined, { tone: 'error', detail: err?.message });
+        }
+    }, [engines, onRefresh]);
+
+    const openRename = useCallback((voice: VoiceGroup) => {
+        state.setRenameSpeakerId(voice.isUnassigned ? '' : voice.id);
+        state.setOriginalSpeakerName(voice.name);
+        state.setNewSpeakerName(voice.name);
+        state.setIsRenameModalOpen(true);
+    }, [state]);
+
+    const openExport = useCallback((voiceName: string) => {
+        state.setExportVoiceName(voiceName);
+        state.setIncludeSourceWavs(false);
+    }, [state]);
+
+    const openAddVariant = useCallback((voice: VoiceGroup) => {
+        const speaker = { id: voice.isUnassigned ? '' : voice.id, name: voice.name, default_profile_name: voice.profiles[0]?.name || null, created_at: 0, updated_at: 0 };
+        state.setAddVariantSpeaker({ speaker, nextVariantNum: voice.profiles.length + 1 });
+        state.setNewVariantNameModal(`Variant ${voice.profiles.length + 1}`);
+        state.setNewVariantEngine(
+            voice.profiles.find(profile => isVoiceProfileSelectable(profile, engines))?.engine || getDefaultEngineId(engines),
+        );
+        state.setIsAddVariantModalOpen(true);
+    }, [state, engines]);
+
+    const openMoveVariant = useCallback((profile: SpeakerProfile) => {
+        state.setMoveVariantProfile(profile);
+        state.setSelectedMoveSpeakerId('');
+        state.setIsMoveVariantModalOpen(true);
+    }, [state]);
+
+    // Books that name any of the voice's variants, each counted once.
+    const usageCount = (voice: VoiceGroup): number | null => {
+        if (!usageByProfile) return null;
+        const books = new Set<string>();
+        voice.profiles.forEach(p => (usageByProfile[p.name] ?? []).forEach(id => books.add(id)));
+        return books.size;
+    };
+
+    const showList = !isCompact || !routeVoiceId;
+    const showDetail = Boolean(selectedVoice) && (!isCompact || Boolean(routeVoiceId));
+
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' }}>
-            <h1 style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>
-                Voices
-            </h1>
-            <VoicesTabHeader
-                searchQuery={state.searchQuery}
-                setSearchQuery={state.setSearchQuery}
-                engineFilter={state.engineFilter}
-                setEngineFilter={state.setEngineFilter}
-                engineFilterOptions={data.engineFilterOptions}
-                classFilter={state.classFilter}
-                setClassFilter={state.setClassFilter}
-                classOptions={CLASS_OPTIONS}
-                genderFilter={state.genderFilter}
-                setGenderFilter={state.setGenderFilter}
-                genderOptions={GENDER_OPTIONS}
-                ageFilter={state.ageFilter}
-                setAgeFilter={state.setAgeFilter}
-                ageOptions={AGE_OPTIONS}
-                tagFilter={state.tagFilter}
-                setTagFilter={state.setTagFilter}
-                tagOptions={tagFilterOptions}
-                isImportingVoice={state.isImportingVoice}
-                exportVoiceDisabled={data.exportVoiceOptions.length === 0}
-                importInputRef={state.importInputRef}
-                onImportClick={(event) => void actions.handleImportVoiceBundle(event.target.files?.[0] || null)}
-                onExportClick={() => {
-                    if (data.exportVoiceOptions.length === 0) return;
-                    state.setExportVoiceName(data.exportVoiceOptions[0].value);
-                    state.setIncludeSourceWavs(false);
-                }}
-                onCreateClick={() => state.setIsCreateModalOpen(true)}
-                onGuideClick={() => state.setShowGuide(true)}
+        <div className="voices-page">
+            <h1 className="sr-only">Voices</h1>
+            <VoicesToolbar
                 activeTab={voicesTab}
                 onTabChange={setVoicesTab}
+                isImportingVoice={state.isImportingVoice}
+                importInputRef={state.importInputRef}
+                onImportFile={(file) => void actions.handleImportVoiceBundle(file)}
+                exportVoiceDisabled={data.exportVoiceOptions.length === 0}
+                onExportClick={() => {
+                    if (data.exportVoiceOptions.length === 0) return;
+                    openExport(selectedVoice && !selectedVoice.isUnassigned ? selectedVoice.name : data.exportVoiceOptions[0].value);
+                }}
                 selectMode={selectMode}
                 onToggleSelectMode={handleToggleSelectMode}
+                onGuideClick={() => state.setShowGuide(true)}
+                onCreateClick={() => state.setIsCreateModalOpen(true)}
             />
 
             {voicesTab === 'local' ? (
-                <VoicesTabContent
-                    voices={state.engineFilter === 'disabled' ? data.disabledVoices : data.activeVoices}
-                    filteredVoices={data.filteredVoices}
-                    engineFilter={state.engineFilter}
-                    onRefresh={onRefresh}
-                    handleTest={management.handleTest}
-                    handleDelete={management.handleDelete}
-                    onDeleteVoice={management.handleDeleteVoice}
-                    handleBuildNow={management.handleBuildNow}
-                    testProgress={testProgress}
-                    handleRequestConfirm={state.handleRequestConfirm}
-                    buildingProfiles={management.buildingProfiles}
-                    onSetDefault={management.handleSetDefault}
-                    onRename={(s) => {
-                        state.setRenameSpeakerId(s.id);
-                        state.setOriginalSpeakerName(s.name);
-                        state.setNewSpeakerName(s.name);
-                        state.setIsRenameModalOpen(true);
-                    }}
-                    onAddVariant={(s, profiles) => {
-                        state.setAddVariantSpeaker({ speaker: s, nextVariantNum: profiles.length + 1 });
-                        state.setNewVariantNameModal(`Variant ${profiles.length + 1}`);
-                        state.setNewVariantEngine(
-                            profiles.find(profile => isVoiceProfileSelectable(profile, engines))?.engine || getDefaultEngineId(engines),
-                        );
-                        state.setIsAddVariantModalOpen(true);
-                    }}
-                    onMoveVariant={(p) => {
-                        state.setMoveVariantProfile(p);
-                        state.setSelectedMoveSpeakerId('');
-                        state.setIsMoveVariantModalOpen(true);
-                    }}
-                    onExportVoice={(voiceName) => {
-                        state.setExportVoiceName(voiceName);
-                        state.setIncludeSourceWavs(false);
-                    }}
-                    expandedVoiceId={state.expandedVoiceId}
-                    setExpandedVoiceId={state.setExpandedVoiceId}
-                    engines={engines}
-                    onCreateClick={() => state.setIsCreateModalOpen(true)}
-                    voiceMetadataMap={voiceMetadataMap}
-                    onEditMetadata={handleEditMetadata}
-                    onNavigateToLab={(id) => navigate(`/voices/${id}`)}
-                    selectMode={selectMode}
-                    selectedIds={selectedVoiceIds}
-                    onToggleSelect={handleToggleVoiceSelect}
-                    onBulkDelete={handleBulkDelete}
-                    onBulkExport={handleBulkExport}
-                />
-            ) : (
-                <div style={{ flex: 1, overflowY: 'auto', padding: '2rem' }}>
-                    <div style={{ maxWidth: '900px', margin: '0 auto' }}>
-                        <HuggingFaceDiscover
-                            onImported={() => {
-                                void onRefresh();
-                                void fetchMetadata();
-                            }}
+                <>
+                    {/* At phone width an open voice has the whole screen; its Engine row shows the state. */}
+                    {showList && (
+                        <VoicesBlockedBanner
+                            blockedVoices={data.blockedVoices}
+                            engines={engines}
+                            onTurnOnEngine={handleTurnOnEngine}
+                            onOpenEngines={() => navigate('/engines')}
                         />
+                    )}
+                    <div className={`voices-split${showDetail && isCompact ? ' voices-split--detail' : ''}`}>
+                        {showList && (
+                            <VoiceList
+                                voiceCount={data.voices.length}
+                                voices={data.filteredVoices}
+                                selectedId={selectedVoice?.id ?? null}
+                                onSelect={(id) => navigate(`/voices/${encodeURIComponent(id)}`)}
+                                engines={engines}
+                                voiceMetadataMap={voiceMetadataMap}
+                                buildingProfiles={management.buildingProfiles}
+                                searchQuery={state.searchQuery}
+                                setSearchQuery={state.setSearchQuery}
+                                filters={{
+                                    engineFilter: state.engineFilter,
+                                    setEngineFilter: state.setEngineFilter,
+                                    engineFilterOptions: data.engineFilterOptions,
+                                    classFilter: state.classFilter,
+                                    setClassFilter: state.setClassFilter,
+                                    classOptions: CLASS_OPTIONS,
+                                    genderFilter: state.genderFilter,
+                                    setGenderFilter: state.setGenderFilter,
+                                    genderOptions: GENDER_OPTIONS,
+                                    ageFilter: state.ageFilter,
+                                    setAgeFilter: state.setAgeFilter,
+                                    ageOptions: AGE_OPTIONS,
+                                    tagFilter: state.tagFilter,
+                                    setTagFilter: state.setTagFilter,
+                                    tagOptions: tagFilterOptions,
+                                }}
+                                onCreateClick={() => state.setIsCreateModalOpen(true)}
+                                selectMode={selectMode}
+                                selectedIds={selectedVoiceIds}
+                                onToggleSelect={handleToggleVoiceSelect}
+                                onBulkDelete={handleBulkDelete}
+                                onBulkExport={handleBulkExport}
+                            />
+                        )}
+                        {showDetail && selectedVoice && (
+                            <section className="voices-split__detail" aria-label={`${selectedVoice.name} voice`}>
+                                <VoiceDetail
+                                    key={selectedVoice.id}
+                                    voice={selectedVoice}
+                                    metadata={selectedMetadata}
+                                    engines={engines}
+                                    testProgress={testProgress}
+                                    buildingProfiles={management.buildingProfiles}
+                                    usageCount={usageCount(selectedVoice)}
+                                    onRefresh={() => void onRefresh()}
+                                    onBuildNow={management.handleBuildNow}
+                                    onDeleteVariant={management.handleDelete}
+                                    requestConfirm={state.handleRequestConfirm}
+                                    onAddVariant={() => openAddVariant(selectedVoice)}
+                                    onMoveVariant={openMoveVariant}
+                                    onMetadataSaved={handleMetadataSaved}
+                                    onRename={() => openRename(selectedVoice)}
+                                    onExport={() => openExport(selectedVoice.name)}
+                                    onSetDefault={management.handleSetDefault}
+                                    onDelete={() => {
+                                        // Undoable: the voice and its variants hide now and the
+                                        // delete waits out the Undo window on this page.
+                                        management.handleDeleteVoice(selectedVoice);
+                                        if (routeVoiceId) navigate('/voices', { replace: true });
+                                    }}
+                                    onOpenEngines={() => navigate('/engines')}
+                                    onBack={isCompact ? () => navigate('/voices') : undefined}
+                                />
+                            </section>
+                        )}
                     </div>
+                </>
+            ) : (
+                <div className="voices-page__discover">
+                    <HuggingFaceDiscover
+                        onImported={() => {
+                            void onRefresh();
+                            void fetchMetadata();
+                        }}
+                    />
                 </div>
             )}
 
@@ -401,13 +484,6 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
                 setIncludeSourceWavs={state.setIncludeSourceWavs}
                 handleConfirmExportVoice={actions.handleConfirmExportVoice}
                 exportVoiceOptions={data.exportVoiceOptions}
-            />
-
-            <MetadataEditorModal
-                isOpen={metadataEditorVoice !== null}
-                voice={metadataEditorVoice}
-                onClose={() => setMetadataEditorVoice(null)}
-                onSaved={handleMetadataSaved}
             />
         </div>
     );

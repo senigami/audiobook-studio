@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
 import type { Speaker, SpeakerProfile } from '@/types';
 import { VoicesTab } from '@/pages/Voices/VoicesPage';
@@ -13,6 +13,7 @@ vi.mock('@/hooks/useVoiceManagement', () => ({
     speakers: [
       { id: 'speaker-1', name: 'Speaker One', default_profile_name: 'Profile 1' }
     ],
+    speakersLoaded: true,
     testingProfile: null,
     buildingProfiles: new Set(),
     fetchSpeakers: vi.fn(),
@@ -84,7 +85,7 @@ describe('Voices Tab Components', () => {
         it('opens create voice modal', async () => {
             render(<MemoryRouter><VoicesTab onRefresh={vi.fn()} speakerProfiles={[mockProfile]} testProgress={{}} engines={mockEngines} /></MemoryRouter>);
             // Button label hidden in compact mode; use accessible name
-            fireEvent.click(screen.getByRole('button', { name: 'New Voice' }));
+            fireEvent.click(screen.getByRole('button', { name: 'New voice' }));
             expect(await screen.findByText('Create New Voice')).toBeInTheDocument();
         });
     });
@@ -305,9 +306,8 @@ describe('Voices Tab Components', () => {
                 return Promise.resolve({ ok: true, json: async () => ([]) });
             });
 
-            // Button label text hidden in compact mode (JSDOM innerWidth=0); use aria-label query
             render(<MemoryRouter><VoicesTab onRefresh={vi.fn()} speakerProfiles={[mockProfile]} testProgress={{}} engines={mockEngines} /></MemoryRouter>);
-            const importBtn = screen.getByRole('button', { name: 'Import Voice' });
+            const importBtn = screen.getByRole('button', { name: 'Import voice' });
             expect(importBtn).toBeInTheDocument();
 
             // The button clicks a hidden input
@@ -330,13 +330,10 @@ describe('Voices Tab Components', () => {
             expect(await screen.findByText(/Imported "Speaker One"/i)).toBeInTheDocument();
         });
 
-        it('renders Export Voice button and opens export modal', async () => {
+        it('Export voice in the toolbar More menu opens the export sheet', async () => {
             render(<MemoryRouter><VoicesTab onRefresh={vi.fn()} speakerProfiles={[mockProfile]} testProgress={{}} engines={mockEngines} /></MemoryRouter>);
-            // Button label text hidden in compact mode; use accessible name query then click
-            const exportBtn = screen.getByRole('button', { name: 'Export Voice' });
-            expect(exportBtn).toBeInTheDocument();
-
-            fireEvent.click(exportBtn);
+            fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+            fireEvent.click(await screen.findByRole('button', { name: 'Export voice…' }));
             expect(await screen.findByText('Export Voice Bundle')).toBeInTheDocument();
             expect(screen.getByLabelText('Voice to export')).toBeInTheDocument();
         });
@@ -383,11 +380,17 @@ describe('Voices Tab Components', () => {
 
         it('shows export confirmation modal with source WAV toggle', async () => {
             const mockRefresh = vi.fn();
-            render(<MemoryRouter><VoicesTab onRefresh={mockRefresh} speakerProfiles={[mockProfile]} testProgress={{}} engines={mockEngines} /></MemoryRouter>);
+            render(
+                <MemoryRouter initialEntries={['/voices']}>
+                    <Routes>
+                        <Route path="/voices/:id?" element={<VoicesTab onRefresh={mockRefresh} speakerProfiles={[mockProfile]} testProgress={{}} engines={mockEngines} />} />
+                    </Routes>
+                </MemoryRouter>
+            );
 
-            // Trigger export via VoiceCatalogCard ActionMenu (replaced NarratorCard in R5-T3)
-            fireEvent.click(screen.getByLabelText(/^More actions/));
-            fireEvent.click(await screen.findByText('Export Voice Bundle'));
+            // Export from the open voice's own More menu (M4 editor header).
+            fireEvent.click(await screen.findByRole('button', { name: 'More actions for Speaker One' }));
+            fireEvent.click(await screen.findByRole('button', { name: 'Export voice…' }));
 
             // Modal should appear
             expect(await screen.findByText('Export Voice Bundle')).toBeInTheDocument();

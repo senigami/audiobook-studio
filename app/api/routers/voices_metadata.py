@@ -3,6 +3,7 @@
 Routes (all prefixed /api/voices by the parent router):
   GET  /api/voices                          → list with full metadata
   GET  /api/voices/search                   → faceted search
+  GET  /api/voices/usage                    → books that use each voice profile
   POST /api/voices/cast                     → casting recommendation
   GET  /api/voices/{id}                     → single voice metadata
   PATCH /api/voices/{id}/metadata           → update attributes/tags/description
@@ -101,6 +102,26 @@ def search_voices_endpoint(
         use_case=use_case or None,
         tag=tag or None,
     )
+
+
+# ---------------------------------------------------------------------------
+# GET /api/voices/usage (declared before /{id}, like /search)
+# ---------------------------------------------------------------------------
+
+VOICE_USAGE_VERSION = 1
+
+
+@router.get("/usage")
+def voice_usage_endpoint():
+    """Books that use each voice profile, for the voice editor's "Used in N books".
+
+    Shape: ``{"version": 1, "profiles": {"<profile name>": ["<project id>", ...]}}``.
+    The frontend unions the lists of a voice's variants, so a book that uses
+    two variants of one voice counts once.
+    """
+    from ...db.projects import get_voice_profile_usage
+
+    return {"version": VOICE_USAGE_VERSION, "profiles": get_voice_profile_usage()}
 
 
 # ---------------------------------------------------------------------------

@@ -55,6 +55,14 @@ export function isDefaultVoiceProfile(profile?: Pick<SpeakerProfile, 'name' | 'v
     return profile.variant_name === 'Default' || !profileName.includes(' - ');
 }
 
+/**
+ * The variant that stands for a voice in lists and status rows: the one
+ * marked as the voice's default variant, else its base profile, else the first.
+ */
+export function getVoiceDefaultProfile(profiles: SpeakerProfile[]): SpeakerProfile | undefined {
+    return profiles.find(p => p.is_variant_default) ?? profiles.find(p => isDefaultVoiceProfile(p)) ?? profiles[0];
+}
+
 function isAppDefaultVoiceProfile(profile: Pick<SpeakerProfile, 'is_default'>): boolean {
     return Boolean(profile.is_default);
 }

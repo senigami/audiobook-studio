@@ -711,6 +711,11 @@ export const api = {
     const res = await fetch('/api/voices/');
     return parseApiResponse(res);
   },
+  /** Books that name each voice profile: `{ version: 1, profiles: { [profileName]: projectIds[] } }`. */
+  getVoiceUsage: async (): Promise<{ version: number; profiles: Record<string, string[]> }> => {
+    const res = await fetch('/api/voices/usage');
+    return parseApiResponse(res);
+  },
 
   // --- Voice variant version history ---
   listVoiceVersions: async (

@@ -1,329 +1,4 @@
-/* ---------------------------------------------------------------------------
- * Voice Catalog Card — R5-T3
- * --------------------------------------------------------------------------- */
-
-.voice-catalog-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 14px 12px 10px;
-  background: var(--surface-alt);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  text-align: center;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.voice-catalog-card:hover {
-  border-color: var(--border-muted);
-  box-shadow: var(--shadow-sm);
-}
-
-/* Pinned to the card's actual top-left corner (user-reported follow-up,
-   2026-07-16: an earlier revision moved this inline next to the avatar,
-   which read as "indented," not "far upper left"). Same absolute-position
-   convention as the kebab's opposite corner. */
-.voice-catalog-card__default-star {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--as-amber);
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* Overflow-menu (kebab) wrapper — top-right corner, exclusive of the default star. */
-.voice-catalog-card__menu {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  z-index: 1;
-}
-
-.voices-bulk-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin-bottom: 1rem;
-  padding: 0.6rem 0.9rem;
-  background: var(--surface-alt);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-}
-
-.voices-bulk-toolbar__count {
-  font-size: var(--type-caption);
-  font-weight: 700;
-  color: var(--text-secondary);
-  margin-right: 0.4rem;
-}
-
-.voice-catalog-card__select-checkbox {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-button);
-  cursor: pointer;
-}
-
-.voice-catalog-card__select-checkbox input {
-  width: 15px;
-  height: 15px;
-  margin: 0;
-  cursor: pointer;
-  accent-color: var(--action-primary);
-}
-
-.voice-catalog-card__avatar {
-  position: relative;
-  /* F5.7: was 40px. Once the avatar doubled as a play/drop target (task 002)
-     its 24px overlay button was under the WCAG 2.5.5 44px touch-target
-     floor even at full size; enlarging the avatar to 56px gives the
-     44px play button (below) real headroom to clear that floor without
-     the overlay's tap area exceeding the visible circle. */
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--accent-tint-bg);
-  border: 1px solid var(--accent-tint-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--action-primary);
-  overflow: hidden;
-  flex-shrink: 0;
-  margin-bottom: 2px;
-}
-
-/* Play/Pause preview overlay — hover/focus-reveal on the avatar (task 002). Visibility is
-   opacity-gated, never display:none/visibility:hidden (INV-FOCUS, design-system.md §8.1):
-   the button stays in the DOM and tabbable at all times, so Tab reaches it and touch taps
-   land on it even when no hover event has ever fired. */
-.voice-catalog-card__avatar-play-btn {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  /* F5.7: grow the tappable button area to the WCAG 2.5.5 44px floor (was
-     24px) — the icon itself (see JSX, Play/Pause size=14) stays small; only
-     the button's own hit area grows. Fits inside the 56px avatar above. */
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
-.voice-catalog-card__avatar:hover .voice-catalog-card__avatar-play-btn,
-.voice-catalog-card__avatar-play-btn:focus-visible {
-  opacity: 1;
-}
-
-.voice-catalog-card__avatar-play-btn:disabled {
-  cursor: not-allowed;
-}
-
-.voice-catalog-card__name {
-  font-size: var(--type-caption);
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.2;
-}
-
-/* User-reported: the name-only click target wasn't obvious as the way to open
-   a voice. The body wrapper (see VoiceCatalogCard.tsx) navigates on click
-   anywhere in its dead space; this cursor + hover-underline signals that the
-   whole area is actionable, not just the bolded name text. */
-.voice-catalog-card__body {
-  cursor: pointer;
-}
-
-.voice-catalog-card__body:hover .voice-catalog-card__name {
-  text-decoration: underline;
-}
-
-.voice-catalog-card__description {
-  font-size: 0.6875rem;
-  color: var(--text-muted);
-  margin: 0;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  max-width: 100%;
-}
-
-.voice-catalog-card__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.voice-catalog-card__cta-btn {
-  height: 26px;
-  padding: 0 10px;
-  font-size: 0.6875rem;
-  border-radius: var(--radius-round);
-}
-
-/* Voices catalog grid wrapper — R5-T3 */
-/* Owner-requested minimum width (2026-07-16): wide enough that the pill row
-   (3 pills + the "+N" overflow, 4 total) never wraps. 220px was too narrow
-   once pills moved to their own full-width row below the avatar. */
-.voices-catalog-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--space-3);
-}
-
-/* ---------------------------------------------------------------------------
- * Voice Lab Page — R5-T5
- * --------------------------------------------------------------------------- */
-
-.voice-lab-page {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  padding: 1rem 1.25rem;
-  max-width: 860px;
-  width: 100%;
-}
-
-.voice-lab-page__back {
-  display: inline-flex;
-  align-items: center;
-  /* HIG back-navigation convention: leading-edge aligned, not centered.
-     The global `button` reset (theme/base.css) sets justify-content:center
-     and this button is a flex child of the column-flex .voice-lab-page,
-     which stretches it to the container's full width by default
-     (align-items: stretch) -- centering the icon+label inside that
-     stretched width. Pin both axes to the leading edge. */
-  justify-content: flex-start;
-  align-self: flex-start;
-  gap: 5px;
-  font-size: 0.72rem;
-  color: var(--action-primary);
-  padding: 4px 0;
-  margin-bottom: 10px;
-  border-radius: var(--radius-sm);
-}
-
-.voice-lab-page__header {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  margin-bottom: var(--space-4);
-}
-
-.voice-lab-page__avatar {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--accent-tint-bg);
-  border: 2px solid var(--action-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--action-primary);
-  flex-shrink: 0;
-  overflow: hidden;
-}
-
-.voice-lab-page__header-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  flex: 1;
-  min-width: 0;
-}
-
-.voice-lab-page__name {
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: var(--text-primary);
-  margin: 0;
-  line-height: 1.2;
-}
-
-.voice-lab-page__edit-meta-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: 0.7rem;
-  color: var(--action-primary);
-  padding: 2px 8px;
-  border-radius: var(--radius-round);
-  border: 1px solid var(--accent-tint-border);
-  background: var(--accent-tint-bg);
-  height: 24px;
-  white-space: nowrap;
-}
-
-.voice-lab-page__description {
-  font-size: var(--type-caption);
-  color: var(--text-secondary);
-  margin: 4px 0 0;
-  line-height: 1.5;
-  max-width: 560px;
-}
-
-.voice-lab-page__sections {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-/* Voice-level fields disclosure (task 007) -- Overview pulled out of the tab
-   shell into its own collapsible section, expanded by default, above the
-   remaining Samples/Variants/Test tabs. */
-.voice-lab-page__overview-disclosure {
-  margin-bottom: 20px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface-light);
-  overflow: hidden;
-}
-
-.voice-lab-page__overview-summary {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  cursor: pointer;
-  color: var(--text-primary);
-  font-size: 0.92rem;
-  font-weight: 700;
-  list-style: none;
-  padding: 0.9rem 1rem;
-}
-
-.voice-lab-page__overview-body {
-  padding: 0 1rem 1.1rem;
-  border-top: 1px solid var(--border);
-}
-
+/* Section label inside the voice editor (Variants). */
 .voice-lab-section-label {
   font-size: 0.72rem;
   font-weight: 700;
@@ -332,22 +7,6 @@
   text-transform: uppercase;
   display: block;
   margin-bottom: 6px;
-}
-
-.voice-lab-page__footer-actions {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
-  flex-wrap: wrap;
-}
-
-.voice-lab-page__footer-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
 /* Phase stepper — R5-T5 */
@@ -460,122 +119,6 @@
   font-weight: 800; /* no matching --type-weight-* token (700/700/600/400/500/600) — token gap */
   color: var(--text-muted);
   letter-spacing: 0.05em; /* no matching --tracking-* token (tight -0.01em / wide 0.08em) — token gap */
-}
-
-/* ---------------------------------------------------------------------------
- * Voice Detail page shell — voice-card-consolidation task 001
- * VoiceDetailHeader + VoiceDetailTabs. Header keeps the identity block
- * (.voice-lab-page__avatar/__header-body/__name/__edit-meta-btn/__description
- * above already cover that part); this block adds the actions row +
- * persistent status strip, and the generic tabs primitive.
- * --------------------------------------------------------------------------- */
-
-.voice-detail-header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-
-.voice-detail-header__identity {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-}
-
-/* Avatar + upload/replace + copy-prompt controls, folded onto the header's
- * avatar directly (task 003, voice-variants round 2) instead of a separate
- * IconUpload section in the Overview tab. */
-.voice-detail-header__avatar-block {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  flex-shrink: 0;
-}
-
-/* User-reported (2026-07-16): the icon read as "not quite far left" because
-   this row (Upload/Replace + the copy-prompt button, side by side) was wider
-   than the avatar circle above it, and the avatar-block column centers on
-   its widest child. Stacking the copy-prompt button below instead of beside
-   keeps this row's width bounded by the Upload/Replace button alone. */
-.voice-detail-header__icon-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.voice-detail-header__icon-btn {
-  height: 28px;
-  padding: 0 var(--space-2);
-  font-size: 0.7rem;
-}
-
-/* Pinned top-right of the identity row (user-reported, 2026-07-16: this used
-   to stack below the whole avatar/name/pills/description block). margin-left:
-   auto pushes it to the row's far edge; align-self keeps it at the row's top
-   even though the identity row is align-items: flex-start by default. */
-.voice-detail-header__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  margin-left: auto;
-  align-self: flex-start;
-  flex-shrink: 0;
-}
-
-.voice-detail-header__actions .btn-glass,
-.voice-detail-header__actions .btn-ghost {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  height: 36px;
-  padding: 0 16px;
-  font-size: 0.85rem;
-  border-radius: var(--radius-button);
-}
-
-.voice-detail-header__delete-btn {
-  color: var(--error);
-  border: 1px solid var(--error);
-}
-
-/* Generic ARIA tabs primitive — VoiceDetailTabs.tsx */
-.voice-detail-tabs {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.voice-detail-tabs__list {
-  display: flex;
-  gap: var(--space-2);
-  border-bottom: 1px solid var(--border);
-}
-
-.voice-detail-tabs__tab {
-  padding: var(--space-2) var(--space-3);
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-}
-
-.voice-detail-tabs__tab--active {
-  color: var(--action-primary);
-  border-bottom-color: var(--action-primary);
-}
-
-.voice-detail-tabs__panel {
-  min-height: 80px;
-}
-
-.voice-detail-tabs__placeholder {
-  color: var(--text-muted);
-  font-size: var(--type-caption);
 }
 
 .script-editor-field-group {
@@ -692,8 +235,8 @@
 /* ---------------------------------------------------------------------------
  * Metadata editor modal + fields — ST-3 conversion (task 014, see
  * design-docs/plans/active/simplification/styling_separation_execution/)
- * Shared field-pattern classes below are reused across MetadataEditorModal.tsx
- * and its metadata/{IconUpload,ManySelect,OneSelect,TagsInput,chip}.tsx children.
+ * Shared field-pattern classes below are reused by the voice editor's
+ * metadata/{IconUpload,ManySelect,OneSelect,TagsInput,chip}.tsx fields.
  * --------------------------------------------------------------------------- */
 
 .metadata-field {
@@ -1029,109 +572,6 @@
   border-radius: 12px;
 }
 
-/* ---------------------------------------------------------------------------
- * Voices tab header (My Voices / Discover) — styling_separation_execution
- * task 016, converted from VoicesTabHeader.tsx inline styles
- * --------------------------------------------------------------------------- */
-
-.voices-tab-header {
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-light);
-  z-index: 10;
-}
-
-.voices-tab-header__toolbar-row {
-  padding: 0.75rem 2rem;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.voices-tab-header__search-row {
-  padding: 0.5rem 2rem 0.75rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.voices-tab-header__tab-pills {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.voices-tab-pill {
-  font-size: var(--type-caption);
-  font-weight: 600;
-  padding: var(--space-1) 14px;
-  border-radius: var(--radius-round);
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.voices-tab-header__toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.voices-tab-header__hidden-file-input {
-  display: none;
-}
-
-.voices-toolbar-divider {
-  width: 1px;
-  height: var(--space-5);
-  background: var(--border);
-  margin: 0 var(--space-1);
-}
-
-.voices-tab-header__search-wrap {
-  position: relative;
-}
-
-.voice-chip-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.voices-engine-filter-btn {
-  height: 30px;
-  border-radius: var(--radius-round);
-  padding: 0 var(--space-3);
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-
-.voice-facet-label {
-  font-size: 0.6875rem;
-  color: var(--text-muted);
-  font-weight: 700;
-  user-select: none;
-}
-
-.voice-facet-chip {
-  height: 28px;
-  border-radius: var(--radius-round);
-  padding: 0 10px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.voice-facet-divider {
-  width: 1px;
-  height: 18px;
-  background: var(--border);
-}
 
 
 /* ==========================================================================
@@ -1523,6 +963,7 @@
   justify-content: center;
   width: 24px;
   height: 24px;
+  padding: 0;
   border-radius: var(--radius-round);
   border: 1px dashed var(--border);
   background: transparent;
@@ -1632,69 +1073,6 @@
  * Targeted a11y/layout fixes only; no visual/theme changes above 768px.
  * --------------------------------------------------------------------------- */
 @media (max-width: 768px) {
-  /* Facet chip rows (CLASS/GENDER/AGE + engine filter): wrapping mixed the
-     group label into the middle of the previous group's wrapped line,
-     stranding "GENDER"/"AGE" away from their own chips (Gestalt proximity).
-     Horizontal scroll per row is the standard mobile chip pattern and also
-     recovers most of the vertical space the always-open filter panel was
-     costing before any voice card was visible. */
-  .voice-chip-row {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    padding-bottom: 2px;
-    /* No existing fade-edge scroll utility in this theme (checked
-       theme/ and pages/Voices/) -- clipping a chip mid-glyph with no
-       visual cue that more content scrolls off-edge reads as a dead
-       end. A mask-image fade signals the scrollable overflow without
-       an extra wrapper element. */
-    -webkit-mask-image: linear-gradient(to right, transparent, black 12px, black calc(100% - 12px), transparent);
-    mask-image: linear-gradient(to right, transparent, black 12px, black calc(100% - 12px), transparent);
-  }
-
-  .voice-chip-row::-webkit-scrollbar {
-    display: none;
-  }
-
-  .voice-chip-row > * {
-    flex-shrink: 0;
-  }
-
-  /* Back link: 23px-tall hit area on a primary navigation control falls
-     below the WCAG 2.5.8 24px floor and well under the HIG 44pt guidance
-     for a control this important. Grow the tappable area without changing
-     the visual label. */
-  .voice-lab-page__back {
-    min-height: 44px;
-    padding: 10px 4px;
-    margin-bottom: 2px;
-  }
-
-  /* Edit metadata pill: 24px sits right at the WCAG floor for a standalone
-     button (not inline text) — give it real headroom. */
-  .voice-lab-page__edit-meta-btn {
-    height: 32px;
-    padding: 4px 10px;
-  }
-
-  /* Voice catalog card actions: the primary "Build voice"/"Edit voice" CTA was 26px
-     tall, below Apple's 44pt touch-target guidance for primary actions. */
-  .voice-catalog-card__cta-btn {
-    height: 36px;
-    font-size: 0.75rem;
-  }
-
-  /* Play overlay: reachable via tap regardless of hover per INV-FOCUS, so touch
-     users need a real target. The base rule (F5.7) already grows this to the
-     44px WCAG 2.5.5 floor — this override previously shrank it back to 30px,
-     which would have regressed the floor on touch viewports, so it now just
-     confirms the same 44px target rather than shrinking it. */
-  .voice-catalog-card__avatar-play-btn {
-    width: 44px;
-    height: 44px;
-  }
-
   /* Variant editor controls row: play button + speed pill + engine badge +
      Script + Rebuild/Generate all sat in one non-wrapping flex row wider
      than a 375px viewport, clipping the Script and Rebuild/Generate
@@ -1758,4 +1136,808 @@
 
 .record-controls__verdict-icon {
   flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Voices M4: list beside editor, as in Contacts. The page
+   fills the content column (AppShell .shell-main--fill) and the list and the
+   editor scroll on their own. Phone width: they take turns.
+   ========================================================================== */
+
+.shell-main--fill {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.shell-main--fill > div,
+.shell-main--fill div:has(> .route-transition),
+.shell-main--fill .route-transition {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.voices-page {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Toolbar (in the window toolbar on desktop, its own row at 1024px and below) */
+.voices-toolbar__segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-button);
+  background: var(--glass-hover);
+}
+
+.voices-toolbar__segment {
+  min-height: 1.75rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-compact);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--type-callout);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.voices-toolbar__segment--selected {
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.voices-toolbar__file-input {
+  display: none;
+}
+
+.voices-toolbar__icon-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.voices-toolbar__icon-btn:hover:not(:disabled) {
+  background: var(--glass-hover);
+  color: var(--text-primary);
+}
+
+.voices-toolbar__icon-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.voices-toolbar__new {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 1.875rem;
+  padding: 0 var(--space-3);
+  font-size: var(--type-callout);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.voices-toolbar__segment:focus-visible,
+.voices-toolbar__icon-btn:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 1px;
+}
+
+/* One banner for voices that can't speak: the reason and the fix */
+.voices-blocked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--warning-tint-border);
+  border-radius: var(--radius-card);
+  background: var(--warning-tint-bg);
+  color: var(--text-primary);
+  font-size: var(--type-caption);
+}
+
+.voices-blocked__icon {
+  flex: none;
+  color: var(--warning-text);
+}
+
+.voices-blocked__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.voices-blocked__text strong {
+  font-size: var(--type-callout);
+}
+
+.voices-blocked__text span {
+  color: var(--text-secondary);
+}
+
+.voices-blocked__fix {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Split view */
+.voices-split {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.voice-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-3);
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+
+/* Positioned, so an absolutely placed child (a live region) scrolls with the
+   column instead of stretching the window's scroller. */
+.voices-split__detail {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.voices-page__discover {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: var(--space-6) var(--space-5);
+  overflow-y: auto;
+}
+
+.voices-page__discover > * {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+/* List: search, Filter, rows */
+.voice-list__search-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.voice-list__search {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+}
+
+.voice-list__search-icon {
+  position: absolute;
+  left: 8px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.voice-list__search input {
+  width: 100%;
+  min-height: 0;
+  height: 2rem;
+  padding: 0 var(--space-2) 0 1.75rem;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--glass-hover);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--type-callout);
+  outline: none;
+}
+
+.voice-list__filter-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: 2rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--glass-hover);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--type-callout);
+  cursor: pointer;
+}
+
+.voice-list__filter-btn[data-active] {
+  background: var(--accent-tint-bg);
+  color: var(--action-primary);
+  font-weight: 600;
+}
+
+.voice-list__search:focus-within,
+.voice-list__filter-btn:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 1px;
+  border-radius: var(--radius-button);
+}
+
+.voice-list__filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.voice-list__filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--type-caption);
+  color: var(--text-secondary);
+}
+
+.voice-list__filter-field select {
+  min-height: 2.25rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  background: var(--surface-light);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--type-callout);
+}
+
+.voice-list__clear {
+  align-self: flex-start;
+}
+
+.voice-list__bulk {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--accent-tint-bg);
+  font-size: var(--type-caption);
+  font-weight: 600;
+}
+
+.voice-list__bulk > span {
+  flex: 1;
+}
+
+.voice-list__bulk button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.voice-list__bulk-delete:not(:disabled) {
+  color: var(--error-text-strong);
+}
+
+.voice-list__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--type-callout);
+  text-align: center;
+}
+
+.voice-list__empty strong {
+  color: var(--text-primary);
+  font-size: var(--type-headline);
+}
+
+.voice-list__empty button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.voice-list__rows {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.voice-list__rows li + li .voice-row {
+  border-top: 1px solid var(--hairline);
+}
+
+.voice-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 3.5rem;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.voice-row:hover {
+  background: var(--glass-hover);
+}
+
+.voice-row--selected,
+.voice-row--selected:hover {
+  background: var(--accent-tint-bg);
+}
+
+.voice-row:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: -2px;
+}
+
+.voice-row__check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.voice-row__check--on {
+  border-color: var(--action-primary);
+  background: var(--action-primary);
+  box-shadow: inset 0 0 0 3px var(--surface);
+}
+
+.voice-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.voice-row__name {
+  overflow: hidden;
+  font-size: var(--type-callout);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.voice-row__sub {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.voice-row__trail {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.voice-row__star {
+  display: inline-flex;
+  color: var(--warning-text);
+}
+
+.voice-avatar {
+  display: inline-grid;
+  flex: none;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-alt);
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.voice-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.voice-avatar--row {
+  width: 34px;
+  height: 34px;
+  font-size: var(--type-callout);
+}
+
+.voice-avatar--header {
+  width: 64px;
+  height: 64px;
+  font-size: 1.375rem;
+}
+
+/* Editor */
+.voice-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 720px;
+  padding: var(--space-5) var(--space-6) var(--space-7);
+}
+
+.voice-detail-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.voice-detail-header__back {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
+
+.voice-detail-header__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.voice-detail-header__avatar {
+  flex: none;
+  border: 2px dashed transparent;
+  border-radius: 50%;
+}
+
+.voice-detail-header__avatar--drop {
+  border-color: var(--action-primary);
+  background: var(--accent-glow);
+}
+
+.voice-detail-header__title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.voice-detail-header__name {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--type-title);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.voice-detail-header__usage {
+  color: var(--text-secondary);
+  font-size: var(--type-callout);
+}
+
+.voice-detail-header__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.voice-detail-header__play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.voice-detail__variants {
+  margin-top: var(--space-4);
+  outline: none;
+  scroll-margin-top: var(--space-4);
+}
+
+/* Inset grouped sections (About, Details, Sound) */
+.inset-heading {
+  margin: var(--space-4) 0 var(--space-1) var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--type-callout);
+  font-weight: 600;
+}
+
+.inset-group {
+  overflow: visible;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.inset-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  margin: 0 var(--space-4);
+  padding: var(--space-2) 0;
+}
+
+.inset-row + .inset-row {
+  border-top: 1px solid var(--hairline);
+}
+
+.inset-row__label {
+  flex: none;
+  width: 8.5rem;
+  color: var(--text-secondary);
+  font-size: var(--type-callout);
+  font-weight: 500;
+}
+
+.inset-row__required {
+  color: var(--error-text-strong);
+}
+
+.inset-row__value {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  font-size: var(--type-callout);
+}
+
+.inset-row__value > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.inset-row__select,
+.inset-row__textarea {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.inset-row__select {
+  min-height: 2rem;
+  padding: 0;
+  cursor: pointer;
+}
+
+.inset-row__textarea {
+  min-height: 2.5rem;
+  padding: var(--space-1) 0;
+  resize: vertical;
+}
+
+.inset-row__select:focus-visible,
+.inset-row__textarea:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-compact);
+}
+
+.inset-nav-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 3.25rem;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.inset-nav-row:first-child {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.inset-nav-row:last-child {
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+
+.inset-nav-row + .inset-nav-row {
+  border-top: 1px solid var(--hairline);
+}
+
+.inset-nav-row:hover {
+  background: var(--glass-hover);
+}
+
+.inset-nav-row:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: -2px;
+}
+
+.inset-nav-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.inset-nav-row__title {
+  font-size: var(--type-callout);
+  font-weight: 500;
+}
+
+.inset-nav-row__sub {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.inset-nav-row__chevron {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.tag-multiselect--inline {
+  width: 100%;
+}
+
+.tag-multiselect__none {
+  color: var(--text-muted);
+}
+
+.voice-about {
+  display: flex;
+  flex-direction: column;
+}
+
+.voice-about__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.voice-about__required {
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
+}
+
+.voice-about__save {
+  min-height: 2.25rem;
+  padding: 0 var(--space-5);
+}
+
+/* At 1024px and below the toolbar is the page's own first row. */
+.voices-page > .page-toolbar {
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) 0;
+}
+
+.voices-page > .page-toolbar .voices-toolbar__new {
+  margin-left: auto;
+}
+
+/* Phone and narrow windows: the list and the editor take turns */
+@media (max-width: 768px) {
+  .voices-blocked__text {
+    flex-basis: calc(100% - 32px);
+  }
+
+  .voices-blocked__fix {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .voices-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .voice-list {
+    border-right: 0;
+  }
+
+  .voices-blocked {
+    flex-wrap: wrap;
+    margin-inline: var(--space-3);
+  }
+
+  .voices-blocked__fix {
+    min-height: 44px;
+  }
+
+  .voice-detail {
+    padding: var(--space-3) var(--space-3) var(--space-6);
+  }
+
+  .voice-detail-header__identity {
+    flex-wrap: wrap;
+  }
+
+  .voice-detail-header__actions {
+    width: 100%;
+  }
+
+  .voice-detail-header__play {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .voice-row,
+  .voices-toolbar__segment,
+  .voices-toolbar__new,
+  .voice-list__search input,
+  .voice-list__filter-btn {
+    min-height: 44px;
+  }
+
+  .voices-toolbar__icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .inset-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .inset-row__label {
+    width: auto;
+  }
+
+  .inset-row__value {
+    width: 100%;
+  }
+}
+
+/* A phone toolbar has room for the plus sign only, as in iOS. */
+@media (max-width: 480px) {
+  .voices-toolbar__new-label {
+    display: none;
+  }
+
+  .voices-toolbar__new {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
 }
