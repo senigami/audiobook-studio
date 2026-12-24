@@ -12,7 +12,6 @@ handler; they keep calling it on the service instance.
 from __future__ import annotations
 
 from .eta import (
-    BracketedEtaTracker,
     EtaSampleRing,
     N_MATURE,
     apply_eta_ceiling,

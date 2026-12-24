@@ -60,7 +60,7 @@ retained; full frontend suite + all `App.test.tsx` cases green, unmodified.
 
 ## Backend
 
-### LF-6 — `progress/service.py` (1503) → emit-gate + kernel — DONE
+### LF-6: `progress/service.py` (1503) → emit-gate + kernel, DONE
 Emit-gate half done (2026-07-04, `8d2ee030`; 1503→1283 lines): `_claim_emit_slot` /
 `_should_emit_unlocked` / `_apply_progress_regression_guard` moved to `progress/emit_gate.py` as
 `EmitGateMixin`, same lock instance and attribute names; progress suite green. Do BE-1's

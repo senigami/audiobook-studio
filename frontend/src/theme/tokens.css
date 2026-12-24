@@ -45,8 +45,9 @@
   --rail-width: 190px;
   --rail-width-collapsed: 56px;
 
-  /* Z-index scale: the one source for stacking order (design-system.md §Z-index).
-     Every z-index in CSS and inline styles reads one of these; no raw numbers.
+  /* Z-index scale: the one source for stacking order (design-system.md §2.5).
+     Every z-index in CSS and inline styles reads one of these, apart from the
+     known exceptions listed in §2.5.
      Lowest to highest. The local steps order siblings inside one component. */
   --z-base: 0;
   --z-raised: 1;
