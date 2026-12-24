@@ -32,12 +32,15 @@ def _decode_segment_ids(raw_value: Any) -> Optional[List[str]]:
 
 def upsert_queue_row(job_id: str, project_id: str = None, chapter_id: str = None,
                      split_part: int = 0, status: str = 'queued', custom_title: str = None,
-                     engine: str = None, segment_ids: Optional[List[str]] = None):
+                     engine: str = None, segment_ids: Optional[List[str]] = None,
+                     force_rerender: Optional[bool] = None):
     """
     Insert or update a processing_queue row for any job type.
     Called by enqueue() so EVERY job appears in the global queue.
     Uses an upsert so rows created earlier by add_to_queue() still receive
     their final display metadata once the live job object is created.
+    ``force_rerender`` left as None keeps what the row already records
+    (not forced for a new row).
     """
     with _db_lock:
         with get_connection() as conn:
@@ -45,16 +48,18 @@ def upsert_queue_row(job_id: str, project_id: str = None, chapter_id: str = None
             now = time.time()
             encoded_segment_ids = _encode_segment_ids(segment_ids)
             cursor.execute("""
-                INSERT INTO processing_queue (id, project_id, chapter_id, segment_ids, split_part, status, created_at, custom_title, engine)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO processing_queue (id, project_id, chapter_id, segment_ids, split_part, status, created_at, custom_title, engine, force_rerender)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     project_id = COALESCE(excluded.project_id, processing_queue.project_id),
                     chapter_id = COALESCE(excluded.chapter_id, processing_queue.chapter_id),
                     segment_ids = COALESCE(excluded.segment_ids, processing_queue.segment_ids),
                     split_part = COALESCE(excluded.split_part, processing_queue.split_part),
                     custom_title = COALESCE(excluded.custom_title, processing_queue.custom_title),
-                    engine = COALESCE(excluded.engine, processing_queue.engine)
-            """, (job_id, project_id, chapter_id, encoded_segment_ids, split_part, status, now, custom_title, engine))
+                    engine = COALESCE(excluded.engine, processing_queue.engine),
+                    force_rerender = CASE WHEN ? IS NULL THEN processing_queue.force_rerender ELSE excluded.force_rerender END
+            """, (job_id, project_id, chapter_id, encoded_segment_ids, split_part, status, now, custom_title, engine,
+                  int(bool(force_rerender)), force_rerender))
             conn.commit()
             trace(
                 "queue.upsert",
@@ -67,7 +72,8 @@ def upsert_queue_row(job_id: str, project_id: str = None, chapter_id: str = None
                 segment_ids=segment_ids,
             )
 
-def add_to_queue(project_id: str, chapter_id: str, split_part: int = 0, queue_id: Optional[str] = None):
+def add_to_queue(project_id: str, chapter_id: str, split_part: int = 0, queue_id: Optional[str] = None,
+                 force_rerender: bool = False):
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()
@@ -106,9 +112,9 @@ def add_to_queue(project_id: str, chapter_id: str, split_part: int = 0, queue_id
             queue_id = queue_id or f"job-{uuid.uuid4()}"
             now = time.time()
             cursor.execute("""
-                INSERT INTO processing_queue (id, project_id, chapter_id, split_part, status, created_at)
-                VALUES (?, ?, ?, ?, 'queued', ?)
-            """, (queue_id, project_id, chapter_id, split_part, now))
+                INSERT INTO processing_queue (id, project_id, chapter_id, split_part, status, created_at, force_rerender)
+                VALUES (?, ?, ?, ?, 'queued', ?, ?)
+            """, (queue_id, project_id, chapter_id, split_part, now, int(bool(force_rerender))))
 
             # Mark the chapter as actively queued without touching segment-level progress.
             # audio_generated_at stays: it is the render time of the chapter audio
@@ -136,9 +142,6 @@ def add_to_queue(project_id: str, chapter_id: str, split_part: int = 0, queue_id
 
 def get_queue() -> List[Dict[str, Any]]:
     from .core import get_studio_db_path
-    # Read the job state before taking _db_lock: update_job holds the state
-    # lock while it takes _db_lock, so the reverse order deadlocks.
-    forced_ids = _forced_rerender_job_ids()
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()
@@ -186,12 +189,13 @@ def get_queue() -> List[Dict[str, Any]]:
                 # #337: processing_queue has no kind column yet; read the
                 # legacy kind value out of engine (compatibility adapter).
                 item["kind"] = resolve_job_kind(engine=item.get("engine"))
+                item["force_rerender"] = bool(item.get("force_rerender"))
                 queue_rows.append(item)
-            _attach_cancel_stop_points(cursor, queue_rows, forced_ids)
+            _attach_cancel_stop_points(cursor, queue_rows)
             return queue_rows
 
 
-def _attach_cancel_stop_points(cursor, queue_rows: List[Dict[str, Any]], forced_ids: set) -> None:
+def _attach_cancel_stop_points(cursor, queue_rows: List[Dict[str, Any]]) -> None:
     """Say where a cancelled render stopped: how many of its segments are rendered.
 
     Counts come from the segment rows' ``audio_status`` (set only by the guarded
@@ -225,10 +229,12 @@ def _attach_cancel_stop_points(cursor, queue_rows: List[Dict[str, Any]], forced_
         total = len(rows)
         if total == 0:
             continue
-        if item["id"] in forced_ids:
+        if item.get("force_rerender"):
             # A forced re-render renders every line again, so a line still done
             # from before it started was not rendered by this job. Counting it
             # showed "Stopped at 40 of 40" for a render cancelled early (#515).
+            # The row records the flag (migration 4), so this holds for rows
+            # whose job the job state has already pruned.
             since = item.get("started_at")
             done = sum(
                 1 for row in rows.values()
@@ -240,20 +246,6 @@ def _attach_cancel_stop_points(cursor, queue_rows: List[Dict[str, Any]], forced_
         item["cancelled_segments_done"] = done
         item["cancelled_segments_total"] = total
 
-
-def _forced_rerender_job_ids() -> set:
-    """Ids of jobs that were forced re-renders, from the job state.
-
-    The queue row has no column for it. The job state keeps recent finished
-    jobs (prune_completed_jobs keeps the newest 50), so an older cancelled
-    job falls back to counting every done line.
-    """
-    try:
-        from .state import get_jobs  # noqa: PLC0415 -- state imports this module's package
-
-        return {jid for jid, job in get_jobs().items() if getattr(job, "force_rerender", False)}
-    except Exception:
-        return set()
 
 def clear_queue() -> bool:
     with _db_lock:

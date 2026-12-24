@@ -577,10 +577,11 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                 isOpen={!!confirmConfig}
                 title={confirmConfig?.title || ''}
                 message={confirmConfig?.message || ''}
-                onConfirm={() => { confirmConfig?.onConfirm(); setConfirmConfig(null); }}
+                onConfirm={() => { void confirmConfig?.onConfirm(); setConfirmConfig(null); }}
                 onCancel={() => setConfirmConfig(null)}
                 isDestructive={confirmConfig?.isDestructive}
                 confirmText={confirmConfig?.confirmText}
+                cancelText={confirmConfig?.cancelText}
             />
         </div>
     );

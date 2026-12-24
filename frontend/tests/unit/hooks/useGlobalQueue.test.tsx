@@ -244,22 +244,23 @@ describe('useGlobalQueue', () => {
     window.removeEventListener(APP_TOAST_EVENT, toastHandler);
   });
 
-  // #564: the Queue page hid a cancelled render at once, but the sidebar Queue
-  // item and its popover read the shared live queue and kept showing it as
-  // running until the cancel went out after the undo window.
-  describe('rows being removed leave every queue view at once', () => {
-    const running: ProcessingQueueItem[] = [
-      { id: 'job1', status: 'running', chapter_id: 'c1', chapter_title: 'Chapter 1' } as any,
+  // #564: the Queue page hid a removed row at once, but the sidebar Queue
+  // item and its popover read the shared live queue and kept showing it
+  // until the remove went out after the undo window. Rows still waiting to
+  // start keep that undo window.
+  describe('queued rows being removed leave every queue view at once', () => {
+    const waiting: ProcessingQueueItem[] = [
+      { id: 'job1', status: 'queued', chapter_id: 'c1', chapter_title: 'Chapter 1' } as any,
       { id: 'job2', status: 'queued', chapter_title: 'Chapter 2' } as any,
     ];
 
-    it('takes a removed running render out of the sidebar queue and count before the cancel is sent', () => {
-      const { result } = renderHook(() => useGlobalQueue(running, false));
+    it('takes a removed queued render out of the sidebar queue and count before the cancel is sent', () => {
+      const { result } = renderHook(() => useGlobalQueue(waiting, false));
       vi.useFakeTimers();
       act(() => { result.current.handleRemove('job1'); });
 
       expect(api.cancelChapterGeneration).not.toHaveBeenCalled();
-      const shell = withoutPendingRemovals(running, 2, getPendingQueueRemovals());
+      const shell = withoutPendingRemovals(waiting, 2, getPendingQueueRemovals());
       expect(shell.queue.map(q => q.id)).toEqual(['job2']);
       expect(shell.queueCount).toBe(1);
     });
@@ -267,7 +268,7 @@ describe('useGlobalQueue', () => {
     it('puts the row back everywhere when the user clicks Undo', () => {
       const toastHandler = vi.fn();
       window.addEventListener(APP_TOAST_EVENT, toastHandler);
-      const { result } = renderHook(() => useGlobalQueue(running, false));
+      const { result } = renderHook(() => useGlobalQueue(waiting, false));
       vi.useFakeTimers();
       act(() => { result.current.handleRemove('job1'); });
 
@@ -279,7 +280,7 @@ describe('useGlobalQueue', () => {
 
     it('puts the row back everywhere when the server refuses the remove', async () => {
       (api.removeProcessingQueue as any).mockRejectedValueOnce(new Error('nope'));
-      const { result } = renderHook(() => useGlobalQueue(running, false));
+      const { result } = renderHook(() => useGlobalQueue(waiting, false));
       vi.useFakeTimers();
       act(() => { result.current.handleRemove('job1'); });
       await act(async () => {
@@ -290,6 +291,80 @@ describe('useGlobalQueue', () => {
       });
 
       expect(getPendingQueueRemovals().has('job1')).toBe(false);
+    });
+  });
+
+  // A running render stops at once after a confirmation, with no undo
+  // window: waiting 10 seconds kept rendering audio the user had stopped.
+  describe('stopping a running render', () => {
+    const running: ProcessingQueueItem[] = [
+      { id: 'run1', status: 'running', chapter_id: 'c1', chapter_title: 'Chapter 1' } as any,
+      { id: 'job2', status: 'queued', chapter_title: 'Chapter 2' } as any,
+    ];
+
+    it('asks first and sends nothing until the user confirms', () => {
+      const toastHandler = vi.fn();
+      window.addEventListener(APP_TOAST_EVENT, toastHandler);
+      const { result } = renderHook(() => useGlobalQueue(running, false));
+
+      act(() => { result.current.handleRemove('run1'); });
+
+      expect(result.current.confirmConfig).toMatchObject({
+        title: 'Stop Rendering?',
+        confirmText: 'Stop Rendering',
+        cancelText: 'Keep Rendering',
+        isDestructive: true,
+      });
+      expect(result.current.confirmConfig?.message).toContain('Chapter 1');
+      expect(api.cancelChapterGeneration).not.toHaveBeenCalled();
+      expect(api.removeProcessingQueue).not.toHaveBeenCalled();
+      expect(toastHandler).not.toHaveBeenCalled();
+      expect(result.current.queue.map(q => q.id)).toEqual(['run1', 'job2']);
+      window.removeEventListener(APP_TOAST_EVENT, toastHandler);
+    });
+
+    it('stops at once on confirm, with no Undo toast', async () => {
+      const onRefresh = vi.fn();
+      const toastHandler = vi.fn();
+      window.addEventListener(APP_TOAST_EVENT, toastHandler);
+      const { result } = renderHook(() => useGlobalQueue(running, false, onRefresh));
+      act(() => { result.current.handleRemove('run1'); });
+
+      await act(async () => { await result.current.confirmConfig?.onConfirm(); });
+
+      expect(api.cancelChapterGeneration).toHaveBeenCalledWith('c1');
+      expect(api.removeProcessingQueue).toHaveBeenCalledWith('run1');
+      expect(onRefresh).toHaveBeenCalled();
+      expect(result.current.queue.map(q => q.id)).toEqual(['job2']);
+      expect(toastHandler).not.toHaveBeenCalled();
+      window.removeEventListener(APP_TOAST_EVENT, toastHandler);
+    });
+
+    it('leaves the render alone when the user keeps it', () => {
+      const { result } = renderHook(() => useGlobalQueue(running, false));
+      act(() => { result.current.handleRemove('run1'); });
+      act(() => { result.current.setConfirmConfig(null); });
+
+      expect(api.cancelChapterGeneration).not.toHaveBeenCalled();
+      expect(api.removeProcessingQueue).not.toHaveBeenCalled();
+      expect(result.current.queue.map(q => q.id)).toEqual(['run1', 'job2']);
+    });
+
+    it('says so in a red toast when the stop is refused', async () => {
+      (api.removeProcessingQueue as any).mockRejectedValueOnce(new Error('nope'));
+      const toastHandler = vi.fn();
+      window.addEventListener(APP_TOAST_EVENT, toastHandler);
+      const { result } = renderHook(() => useGlobalQueue(running, false));
+      act(() => { result.current.handleRemove('run1'); });
+
+      await act(async () => { await result.current.confirmConfig?.onConfirm(); });
+
+      const failure = (toastHandler.mock.calls[0][0] as CustomEvent).detail;
+      expect(failure.message).toBe("Couldn't stop Chapter 1");
+      expect(failure.tone).toBe('error');
+      expect(failure.action.label).toBe('Try again');
+      expect(result.current.queue.map(q => q.id)).toEqual(['run1', 'job2']);
+      window.removeEventListener(APP_TOAST_EVENT, toastHandler);
     });
   });
 

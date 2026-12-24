@@ -14,14 +14,14 @@ Rendering happens in the background, so you can keep editing chapter twelve whil
 - **Running:** being rendered, with a progress bar and time estimate.
 - **Done:** finished, with a green label.
 - **Failed:** stopped with an error, with a red label and the reason.
-- **Cancelled:** a grey label and where it stopped, such as "Stopped at 12 of 40 segments".
+- **Cancelled:** a grey label and where it stopped, such as "Stopped at 12 of 40 segments". For a rebuild, which renders every line again, the count is only the lines it rendered again before you stopped it.
 
 ## Controls
 
 - **Reorder:** drag rows in Up Next, or focus a row and press Option+Up or Option+Down. The new order decides what renders next.
 - **Pause and resume:** pausing keeps every waiting chapter. Resume starts them again. If the queue was paused when Studio closed, chapters stay parked until you resume.
-- **Cancel:** stops a job. A running job may take a few seconds to stop.
-- **Remove:** a removed row hides at once with an **Undo**.
+- **Cancel a running render:** Studio asks first (**Stop Rendering** or **Keep Rendering**), then stops it right away. There is no Undo. Lines already rendered are kept. The chapter's **Stop All** and **...** > **Stop rendering** work the same way.
+- **Remove a waiting row:** a row that hasn't started hides at once with an **Undo** for 10 seconds.
 - **Clear Completed** and **Clear All Jobs** tidy the history.
 - **Retry:** a failed row can retry all of its segments at once.
 

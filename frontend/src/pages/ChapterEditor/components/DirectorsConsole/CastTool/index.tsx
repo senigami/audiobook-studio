@@ -744,6 +744,7 @@ const CastToolBody: React.FC = () => {
         onCancel={() => setConfirmConfig(null)}
         isDestructive={confirmConfig?.isDestructive}
         confirmText={confirmConfig?.confirmText}
+        cancelText={confirmConfig?.cancelText}
       />
 
       <ResyncPreviewModal

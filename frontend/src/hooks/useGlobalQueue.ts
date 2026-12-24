@@ -2,7 +2,8 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 import { api } from '@/api';
 import { emitToast } from '@/utils/toast';
-import { isPendingJobStatus } from '@/utils/jobStatus';
+import { isPendingJobStatus, isRunningJobStatus } from '@/utils/jobStatus';
+import { stopRenderConfirmCopy } from '@/utils/stopRenderConfirm';
 import type { ProcessingQueueItem } from '@/types';
 import { releasePendingQueueRemoval, setPendingQueueRemovals } from '@/store/queueRemovals';
 
@@ -14,9 +15,10 @@ export const useGlobalQueue = (initialQueue: ProcessingQueueItem[], paused: bool
     const [confirmConfig, setConfirmConfig] = useState<{
         title: string;
         message: string;
-        onConfirm: () => void;
+        onConfirm: () => void | Promise<void>;
         isDestructive?: boolean;
         confirmText?: string;
+        cancelText?: string;
     } | null>(null);
 
     const isDraggingRef = useRef(false);
@@ -122,38 +124,65 @@ export const useGlobalQueue = (initialQueue: ProcessingQueueItem[], paused: bool
         }
     }, [queue, onRefresh]);
 
+    // The real cancel/remove request, shared by the undo path and the
+    // confirmed stop of a running render.
+    const removeNow = useCallback(async (id: string, job: ProcessingQueueItem | undefined) => {
+        const currentJob = queueRef.current.find(q => q.id === id) ?? job;
+        if (currentJob?.chapter_id && currentJob.status !== 'done' && currentJob.status !== 'failed' && currentJob.status !== 'cancelled') {
+            try {
+                await api.cancelChapterGeneration(currentJob.chapter_id);
+            } catch (e) {
+                console.warn('Could not cancel chapter job, removing from queue anyway', e);
+            }
+        }
+        await api.removeProcessingQueue(id);
+        // Drop it locally too: the refresh has not landed yet.
+        setQueue(prev => prev.filter(q => q.id !== id));
+        if (onRefresh) onRefresh();
+    }, [onRefresh]);
+
+    const stopRunningNow = useCallback(async (id: string, job: ProcessingQueueItem | undefined, title: string) => {
+        try {
+            await removeNow(id, job);
+        } catch (e) {
+            console.error(`Couldn't stop ${title}`, e);
+            emitToast(`Couldn't stop ${title}`, {
+                label: 'Try again',
+                onClick: () => { void stopRunningNow(id, job, title); },
+            }, { tone: 'error', detail: 'It may still be rendering.' });
+        }
+    }, [removeNow]);
+
     const handleRemove = useCallback((id: string) => {
-        // Removing a queue item is a real cancel/remove request. The row hides
-        // at once, the request waits for the undo window, and it still runs if
-        // the user leaves the page (see usePendingDeletes).
         const job = queueRef.current.find(q => q.id === id);
         const title = job?.custom_title || job?.chapter_title || 'Job';
 
+        // A render that has started stops at once, after a confirmation:
+        // an undo window would keep it rendering for ten more seconds.
+        if (job && isRunningJobStatus(job.status)) {
+            setConfirmConfig({
+                ...stopRenderConfirmCopy(title, Boolean(job.chapter_id)),
+                onConfirm: () => stopRunningNow(id, job, title),
+            });
+            return;
+        }
+
+        // A row still waiting to start hides at once, the request waits for
+        // the undo window, and it still runs if the user leaves the page (see
+        // usePendingDeletes).
         scheduleDelete(id, {
             message: `Removed ${title}`,
             failureMessage: `Couldn't remove ${title}`,
             run: async () => {
-                const currentJob = queueRef.current.find(q => q.id === id) ?? job;
-                if (currentJob?.chapter_id && currentJob.status !== 'done' && currentJob.status !== 'failed' && currentJob.status !== 'cancelled') {
-                    try {
-                        await api.cancelChapterGeneration(currentJob.chapter_id);
-                    } catch (e) {
-                        console.warn('Could not cancel chapter job, removing from queue anyway', e);
-                    }
-                }
                 try {
-                    await api.removeProcessingQueue(id);
+                    await removeNow(id, job);
                 } catch (e) {
                     releasePendingQueueRemoval(id);
                     throw e;
                 }
-                // Drop it locally too: the hook un-hides the id once this
-                // resolves, and the refresh has not landed yet.
-                setQueue(prev => prev.filter(q => q.id !== id));
-                if (onRefresh) onRefresh();
             },
         });
-    }, [scheduleDelete, onRefresh]);
+    }, [scheduleDelete, removeNow, stopRunningNow]);
 
     const handleClearCompleted = async () => {
         try {

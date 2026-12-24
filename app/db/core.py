@@ -209,6 +209,7 @@ def init_db():
                     started_at REAL,
                     completed_at REAL,
                     error TEXT,
+                    force_rerender INTEGER NOT NULL DEFAULT 0,
                     FOREIGN KEY (project_id) REFERENCES projects (id),
                     FOREIGN KEY (chapter_id) REFERENCES chapters (id)
                 )
@@ -355,7 +356,8 @@ def init_db():
             add_column_if_missing("ALTER TABLE characters ADD COLUMN ai_suggested INTEGER DEFAULT 0", "characters.ai_suggested")
 
             # processing_queue's NOT NULL rebuild lives in the versioned
-            # runner (migration 3), not here.
+            # runner (migration 3), not here; so does adding force_rerender
+            # to an existing table (migration 4).
 
             conn.commit()
         finally:

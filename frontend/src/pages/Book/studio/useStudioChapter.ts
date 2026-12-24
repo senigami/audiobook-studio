@@ -13,6 +13,9 @@ import { resolveVoiceEngineStatus, downloadBlob, formatExportFilename } from '@/
 import { useSegmentHandoffQueue, getHandoffTransitions, recordExternalHandoffEvent } from '@/hooks/useSegmentHandoffQueue';
 import { useAnimatedSegmentProgress } from '@/hooks/useAnimatedSegmentProgress';
 import { selectPreparingSegmentIds } from '@/pages/Book/studio/preparingSegmentIds';
+import { isRunningJobStatus } from '@/utils/jobStatus';
+import { stopRenderConfirmCopy } from '@/utils/stopRenderConfirm';
+import { emitToast } from '@/utils/toast';
 import type { Job, SegmentProgress, SpeakerProfile, TtsEngine } from '@/types';
 import type { ResyncPreviewData } from '@/pages/ChapterEditor/components/ResyncPreviewModal';
 
@@ -24,6 +27,7 @@ export interface StudioConfirmConfig {
   onConfirm: () => void | Promise<void>;
   isDestructive?: boolean;
   confirmText?: string;
+  cancelText?: string;
 }
 
 export interface UseStudioChapterProps {
@@ -682,15 +686,35 @@ export function useStudioChapter({
   const hasUnsavedChanges = (title || '').trim() !== (chapter?.title || '').trim()
     || (text || '').replace(/\r\n/g, '\n') !== (chapter?.text_content || '').replace(/\r\n/g, '\n');
 
-  const handleStopAll = useCallback(async () => {
+  const stopRenderNow = useCallback(async () => {
     try {
       stopPlayback();
       await api.cancelChapterGeneration(chapterId);
       loadChapter('cancel');
     } catch (error) {
       console.error('Cancel failed', error);
+      emitToast("Couldn't stop rendering", undefined, { tone: 'error', detail: 'It may still be rendering.' });
     }
   }, [chapterId, loadChapter, stopPlayback]);
+
+  const renderRunning = isRunningJobStatus(job?.status)
+    || chapterJobs.some((chapterJob) => isRunningJobStatus(chapterJob.status));
+
+  // A render that has started stops at once after a confirmation, as on the
+  // Queue page. One still waiting to start stops without asking.
+  const handleStopAll = useCallback(async () => {
+    if (!renderRunning) {
+      await stopRenderNow();
+      return;
+    }
+    setConfirmConfig({
+      ...stopRenderConfirmCopy(chapter?.title || 'This chapter', true),
+      onConfirm: async () => {
+        setConfirmConfig(null);
+        await stopRenderNow();
+      },
+    });
+  }, [renderRunning, chapter?.title, stopRenderNow]);
 
   const handleQueue = useCallback(() => {
     const onBlocked = (msg: string) => setConfirmConfig({
