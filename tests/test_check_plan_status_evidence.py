@@ -211,8 +211,10 @@ def test_one_removed_marker_carries_over_only_one_added_line():
 
 
 def test_carry_over_pairs_with_the_closest_removed_marker():
-    removed = ["- [x] Wire the collector queue A (2026-12-19)", "- [x] Wire the collector queue B (2026-12-19)"]
-    added = ["- [x] Wire the collector queue B (2026-12-19) reworded", "- [x] Wire the collector queue A (2026-12-19)"]
+    # The first line is close to both removed lines but closest to the second. Paired with the
+    # first instead, the second added line (an unchanged copy of it) would be left unmatched.
+    removed = ["- [x] Wire the collector queue", "- [x] Wire the collector queue and the batching layer"]
+    added = ["- [x] Wire the collector queue and batch", "- [x] Wire the collector queue"]
     assert _flagged(added, removed=removed) == []
 
 
@@ -320,9 +322,10 @@ def test_quoted_and_non_ascii_paths_are_read(repo, name):
     assert [(f.path, f.line) for f in mod.run(base, head)] == [(f"design-docs/plans/{name}", 1)]
 
 
-def test_unicode_line_separators_do_not_shift_line_numbers(repo):
+@pytest.mark.parametrize("middle", ["x\u2028y\fz", "x\u2028+y", "x\u0085+y"])
+def test_unicode_line_separators_do_not_shift_line_numbers(repo, middle):
     base = _commit(repo, "design-docs/plans/a.md", "# Plan\n", "base")
-    head = _commit(repo, "design-docs/plans/a.md", "# Plan\nx\u2028y\fz\n- [x] after\n", "work")
+    head = _commit(repo, "design-docs/plans/a.md", f"# Plan\n{middle}\n- [x] after\n", "work")
     assert [f.line for f in mod.run(base, head)] == [3]
 
 
@@ -335,3 +338,11 @@ def test_crlf_files_are_read(repo):
 def test_an_unreadable_diff_header_fails_closed():
     with pytest.raises(mod.GitError):
         mod.parse_diff("diff --git x y\n--- x\n+++ weird/path.md\n@@ -0,0 +1 @@\n+- [x] t\n")
+
+
+def test_a_line_separator_in_the_diff_does_not_pull_in_an_old_line(repo):
+    # Split on U+2028, the one changed line would count as two added lines, and the
+    # unchanged old tick below it would be read as added.
+    base = _commit(repo, "design-docs/plans/a.md", "# Plan\nold\n- [x] old tick\n", "base")
+    head = _commit(repo, "design-docs/plans/a.md", "# Plan\nx\u2028+y\n- [x] old tick\n", "work")
+    assert mod.run(base, head) == []
