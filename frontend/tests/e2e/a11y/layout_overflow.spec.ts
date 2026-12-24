@@ -11,6 +11,7 @@
  * Pages: library, a book (Contents stage), the chapter editor, voices (list and editor),
  * the queue page, settings (General) and engines. Network is mocked with `page.route` and
  * `page.routeWebSocket`; the mock shapes mirror axe.spec.ts and mobile_mode_gate.spec.ts.
+ * A test fails if the page makes an API call that has no mock, so every part is drawn.
  * Book and chapter titles are long on purpose so a toolbar that cannot shrink shows up.
  *
  * Assertions per page, size and theme:
@@ -121,6 +122,22 @@ const mockShell = async (page: Page) => {
     project(PROJECT_ID, BOOK_TITLE),
     project('overflow-project-2', 'A Second Book With an Equally Generous Title for the Library Grid'),
   ]));
+  await page.route('**/api/system/resources', route => fulfillJson(route, {
+    cpu_pct: 42, ram_used_gb: 12.5, ram_total_gb: 32, ram_available_gb: 19.5, vram_used_gb: 6.2, vram_total_gb: 24,
+  }));
+  // A notice code so the Engines page shows its hardware notice too.
+  await page.route('**/api/system/hardware', route => fulfillJson(route, {
+    system: 'Linux', machine: 'x86_64', has_nvidia_gpu: false, notice: 'no_gpu',
+  }));
+  await page.route('**/api/speaker-profiles/*/versions', route => fulfillJson(route, {
+    versions: [
+      { id: 'v2', created_at: 1766500000, backfilled: false, engine_id: 'xtts', model: 'xtts_v2', test_text: '',
+        sample_count: 2, has_artifact: true, is_active: true, artifact_url: null },
+      { id: 'v1', created_at: 1766400000, backfilled: true, engine_id: 'xtts', model: 'xtts_v2', test_text: '',
+        sample_count: 1, has_artifact: true, is_active: false, artifact_url: null },
+    ],
+    active_version_id: 'v2',
+  }));
   await page.route('**/api/processing_queue', route => fulfillJson(route, [
     { id: 'overflow-queue-1', project_id: PROJECT_ID, chapter_id: CHAPTER_ID, chapter_title: CHAPTER_TITLE,
       split_part: 0, status: 'queued', engine: 'xtts', created_at: Date.now() / 1000 },
@@ -289,14 +306,23 @@ for (const theme of THEMES) {
 
       for (const target of TARGETS) {
         test(`${target.name} has no sideways scroll or clipped toolbar [${size.name} ${theme}]`, async ({ page }) => {
+          // An API call with no mock fails, and the part of the page it feeds is never
+          // drawn or measured. Collect them so a new gap fails the test instead.
+          const unmocked: string[] = [];
+          page.on('response', response => {
+            const { pathname } = new URL(response.url());
+            if (pathname.startsWith('/api/') && !response.ok()) unmocked.push(`${response.status()} ${pathname}`);
+          });
+
           await target.goto(page);
           await page.waitForLoadState('networkidle');
-          // Let the route transition finish so its slide offset is not measured.
           await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+          // Let the route transition finish so its slide offset is not measured.
           // Finite animations only: spinners and shimmer loop forever.
           await page.waitForFunction(() => document.getAnimations().every(a =>
             a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
 
+          expect(unmocked, 'API calls with no mock').toEqual([]);
           expect(await horizontalOverflow(page), 'content wider than the page').toEqual([]);
           const chrome = await clippedChrome(page);
           // Guard against a vacuous pass: the toolbar must have been found and measured.

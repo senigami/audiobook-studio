@@ -48,7 +48,7 @@ Can start in parallel with Stage 4 (different files); finish before Stage 6.
 - [ ] **5b. Responsive completion** (mobile nav, ChapterEditor collapse, small-screen passes) — doc 07 §3.
 - [ ] **5c. UX improvements** — doc 10 (quick wins first, then U1–U14 as scoped).
 - [ ] **5d. Accessibility + performance** — doc 11 (A-blockers are release gates; P1–P3 strongly recommended).
-- [ ] **Gate:** doc 07 §4 viewport×theme snapshots + axe clean; doc 10/11 verification walkthroughs pass.
+- [ ] **Gate:** doc 07 §4 layout overflow check (replaced the viewport×theme snapshots, #321) + axe clean; doc 10/11 verification walkthroughs pass.
   - **Axe baseline rollout decision (resolved 2026-07-09):** axe already runs in CI now, not
     deferred to manual-only release validation — `.github/workflows/ci.yml`'s `a11y-axe` job
     runs `frontend/tests/e2e/a11y/axe.spec.ts` (via `@axe-core/playwright`) on every PR/main

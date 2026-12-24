@@ -346,6 +346,7 @@ jobs:
   # 5. Axe accessibility scan — serious/critical violations + color-contrast, both themes.
   # Owner decision 2026-06-11 (doc 07 §4.2): axe now, visual snapshots later.
   # Blocking since #321: any serious/critical violation fails the build.
+  # Also runs the layout overflow check, which replaced the visual snapshots (#321, 2026-12-24).
   a11y-axe:
     name: Accessibility (axe)
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
