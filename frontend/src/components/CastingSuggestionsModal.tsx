@@ -136,11 +136,11 @@ export const CastingSuggestionsModal: React.FC<CastingSuggestionsModalProps> = (
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.5rem 1.5rem 1rem', borderBottom: '1px solid var(--border)' }}>
               <div>
-                <h2 id="casting-suggestions-title" style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <h2 id="casting-suggestions-title" style={{ margin: 0, fontSize: 'var(--type-headline)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Sparkles size={18} style={{ color: 'var(--action-primary)' }} />
                   Suggest voices
                 </h2>
-                <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                <p style={{ margin: '2px 0 0', fontSize: 'var(--type-caption)', color: 'var(--text-muted)' }}>
                   {character.name}
                 </p>
               </div>
@@ -156,24 +156,24 @@ export const CastingSuggestionsModal: React.FC<CastingSuggestionsModalProps> = (
             {/* Body */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '1.5rem', overflowY: 'auto', maxHeight: 'calc(100vh - 240px)' }}>
               {loading && (
-                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>Ranking voices…</p>
+                <p style={{ margin: 0, fontSize: 'var(--type-callout)', color: 'var(--text-muted)' }}>Ranking voices…</p>
               )}
 
               {!loading && error && (
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '12px', borderRadius: '10px', background: 'var(--error-tint-bg)', color: 'var(--error)', fontSize: '0.8rem' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '12px', borderRadius: '10px', background: 'var(--error-tint-bg)', color: 'var(--error)', fontSize: 'var(--type-caption)' }}>
                   <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
                   <span style={{ whiteSpace: 'pre-wrap' }}>{error}</span>
                 </div>
               )}
 
               {!loading && !error && recommendations.length === 0 && (
-                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                <p style={{ margin: 0, fontSize: 'var(--type-callout)', color: 'var(--text-muted)' }}>
                   No voices in the catalog could be scored for this character yet. Add or tag some voices in the Voice Lab, then try again.
                 </p>
               )}
 
               {!loading && !error && needsInput && (
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '10px 12px', borderRadius: '10px', background: 'var(--warning-tint-bg)', border: '1px solid var(--warning-tint-border)', color: 'var(--warning-text)', fontSize: '0.8rem' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '10px 12px', borderRadius: '10px', background: 'var(--warning-tint-bg)', border: '1px solid var(--warning-tint-border)', color: 'var(--warning-text)', fontSize: 'var(--type-caption)' }}>
                   <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
                   <span>
                     Not enough eligible voices to rank with confidence yet — add more voices to the catalog, or give
@@ -200,12 +200,12 @@ export const CastingSuggestionsModal: React.FC<CastingSuggestionsModalProps> = (
                   >
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                        <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{meta?.name || rec.voice_id}</span>
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700 }}>
+                        <span style={{ fontWeight: 700, fontSize: 'var(--type-callout)' }}>{meta?.name || rec.voice_id}</span>
+                        <span style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)', fontWeight: 700 }}>
                           {Math.round(rec.score * 100)}% match
                         </span>
                       </div>
-                      <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      <p style={{ margin: '2px 0 0', fontSize: 'var(--type-caption)', color: 'var(--text-muted)' }}>
                         {rec.reason}
                       </p>
                     </div>
@@ -214,7 +214,7 @@ export const CastingSuggestionsModal: React.FC<CastingSuggestionsModalProps> = (
                       onClick={() => handleSelect(rec.voice_id)}
                       disabled={isAssigned}
                       className={isAssigned ? 'btn-ghost' : 'btn-primary'}
-                      style={{ height: '36px', padding: '0 14px', borderRadius: '10px', fontSize: '0.8rem', fontWeight: 700, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '6px' }}
+                      style={{ height: '36px', padding: '0 14px', borderRadius: '10px', fontSize: 'var(--type-caption)', fontWeight: 700, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '6px' }}
                     >
                       {isAssigned ? (<><Check size={14} /> Assigned</>) : 'Use this voice'}
                     </button>

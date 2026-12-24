@@ -166,7 +166,7 @@ export const VoicePill: React.FC<VoicePillProps> = ({ spec }) => {
                         cursor: 'pointer',
                         padding: 0,
                         lineHeight: 1,
-                        fontSize: '0.85rem',
+                        fontSize: 'var(--type-callout)',
                     }}
                 >
                     ×

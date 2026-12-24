@@ -39,7 +39,7 @@
   border: none;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.7rem;
+  font-size: var(--type-micro);
   font-weight: 700;
   cursor: pointer;
   transition: color var(--dur-fast) var(--ease-standard),

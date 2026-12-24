@@ -32,7 +32,7 @@ export const EngineSetupNotices: React.FC<EngineSetupNoticesProps> = ({
             border: `1px solid ${uiMetadata?.privacy_tone === 'warning' ? 'var(--warning-tint-border)' : 'var(--border)'}`,
             background: uiMetadata?.privacy_tone === 'warning' ? 'var(--warning-tint-bg)' : 'var(--surface-dim)',
             color: uiMetadata?.privacy_tone === 'warning' ? 'var(--warning-text)' : 'var(--text-secondary)',
-            fontSize: '0.82rem',
+            fontSize: 'var(--type-callout)',
           }}
         >
           <Cloud size={16} style={{ marginTop: '0.1rem', flexShrink: 0 }} />
@@ -49,7 +49,7 @@ export const EngineSetupNotices: React.FC<EngineSetupNoticesProps> = ({
               {setupMessage || 'This engine is waiting on a setup step before it can be used.'}
             </span>
             {dependencyMessage && (
-              <div style={{ marginTop: '0.2rem', padding: '0.4rem 0.6rem', background: 'var(--surface-dim)', borderRadius: '6px', fontSize: '0.78rem', fontStyle: 'italic' }}>
+              <div style={{ marginTop: '0.2rem', padding: '0.4rem 0.6rem', background: 'var(--surface-dim)', borderRadius: '6px', fontSize: 'var(--type-caption)', fontStyle: 'italic' }}>
                 Missing: {dependencyMessage}
               </div>
             )}

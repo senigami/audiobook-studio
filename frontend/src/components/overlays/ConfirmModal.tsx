@@ -117,11 +117,11 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                             <h3
                                 id="confirm-modal-title"
-                                style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)' }}
+                                style={{ fontSize: 'var(--type-headline)', fontWeight: 700, color: 'var(--text-primary)' }}
                             >
                                 {title}
                             </h3>
-                            <p style={{ fontSize: '0.925rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                            <p style={{ fontSize: 'var(--type-body)', color: 'var(--text-muted)', lineHeight: 1.5 }}>
                                 {projectName ? (
                                     <>
                                         Are you sure you want to delete <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>"{projectName}"</span>? This will permanently remove all chapters and audio files. This action cannot be undone.

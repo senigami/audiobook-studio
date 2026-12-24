@@ -25,7 +25,7 @@ export const EngineTestSample: React.FC<{
         <span className="engine-eyebrow">
           Latest Test Sample
         </span>
-        <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+        <span style={{ fontSize: 'var(--type-micro)', fontWeight: 600, color: 'var(--text-muted)' }}>
           Generated at: {formatEngineTestGeneratedAt(testResult.generated_at)}
         </span>
       </div>

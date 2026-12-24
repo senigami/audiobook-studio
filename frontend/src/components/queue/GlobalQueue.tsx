@@ -323,7 +323,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                     {/* Only the full-page route shows this heading; a compact host
                         carries its own title. One name everywhere: "Queue". */}
                     {!compact && (
-                        <h2 style={{ fontSize: '1.75rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
+                        <h2 style={{ fontSize: 'var(--type-large-title)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
                             <Layers size={24} strokeWidth={2} color="var(--action-primary)" /> Queue
                         </h2>
                     )}
@@ -354,7 +354,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                             gap: 'var(--space-2)',
                             padding: compact ? 'var(--space-2) var(--space-3)' : '10px 20px',
                             borderRadius: '10px',
-                            fontSize: '0.85rem',
+                            fontSize: 'var(--type-callout)',
                             fontWeight: 600,
                             boxShadow: nothingToPause ? 'none' : 'var(--shadow-sm)',
                             transition: 'all 0.2s ease',
@@ -383,8 +383,8 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                         <Layers size={32} />
                     </div>
                     <div>
-                        <h3 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 'var(--space-1)' }}>Queue is empty</h3>
-                        <p style={{ maxWidth: '300px', margin: '0 auto', fontSize: '0.9rem', lineHeight: 1.5 }}>
+                        <h3 style={{ fontSize: 'var(--type-headline)', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 'var(--space-1)' }}>Queue is empty</h3>
+                        <p style={{ maxWidth: '300px', margin: '0 auto', fontSize: 'var(--type-callout)', lineHeight: 1.5 }}>
                             Jobs you add from the project chapter view will appear here for processing.
                         </p>
                     </div>
@@ -394,7 +394,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                     {localPaused && (
                         <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} style={{ background: 'var(--warning-tint-bg)', border: '1px solid var(--warning-tint-border)', borderRadius: '12px', padding: 'var(--space-4) var(--space-5)', display: 'flex', alignItems: 'center', gap: 'var(--space-3)', color: 'var(--warning-text)' }}>
                             <Pause size={18} fill="currentColor" />
-                            <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>Processing is currently paused. Resume to continue the queue.</span>
+                            <span style={{ fontSize: 'var(--type-callout)', fontWeight: 600 }}>Processing is currently paused. Resume to continue the queue.</span>
                         </motion.div>
                     )}
 
@@ -427,7 +427,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                             <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--surface-alt)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: 0.5 }}>
                                 <Layers size={24} />
                             </div>
-                            <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>No active renders</span>
+                            <span style={{ fontSize: 'var(--type-callout)', fontWeight: 600, color: 'var(--text-secondary)' }}>No active renders</span>
                         </div>
                     ) : null}
 
@@ -480,7 +480,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                                     <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} style={{ overflow: 'hidden' }}>
                                         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', paddingBottom: 'var(--space-4)' }}>
                                             {filteredPastJobs.length === 0 ? (
-                                                <div style={{ padding: '0.85rem var(--space-4)', borderRadius: '12px', border: '1px dashed var(--border)', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                                                <div style={{ padding: '0.85rem var(--space-4)', borderRadius: '12px', border: '1px dashed var(--border)', color: 'var(--text-muted)', fontSize: 'var(--type-callout)' }}>
                                                     No history matches this filter.
                                                 </div>
                                             ) : filteredPastJobs.map(job => {
@@ -510,7 +510,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                                                         <StatusIcon size={18} strokeWidth={2} />
                                                     </div>
                                                     <div style={{ flex: 1, minWidth: 0 }}>
-                                                        <h4 className="queue-history-title" style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--text-primary)' }}>{formatJobTitle(displayJob as any)}</h4>
+                                                        <h4 className="queue-history-title" style={{ fontWeight: 600, fontSize: 'var(--type-body)', color: 'var(--text-primary)' }}>{formatJobTitle(displayJob as any)}</h4>
                                                         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-2)', rowGap: '4px', marginTop: '2px' }}>
                                                             <span style={{ ...( !job.project_name ? { color: 'var(--action-primary)', fontWeight: 700, fontSize: compact ? 'var(--type-micro)' : 'var(--type-caption)', textTransform: 'uppercase' as const } : {}), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
                                                                 {formatQueueContext(displayJob as any, engines)}

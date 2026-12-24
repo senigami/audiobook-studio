@@ -38,7 +38,7 @@ export const VoiceSettingsPanel: React.FC<VoiceSettingsPanelProps> = ({
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
             <div className="glass-panel" style={{ padding: '1.5rem' }}>
-                <p style={{ margin: '0 0 1.25rem', fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                <p style={{ margin: '0 0 1.25rem', fontSize: 'var(--type-callout)', color: 'var(--text-muted)', lineHeight: 1.5 }}>
                     Per-voice settings for <strong>{activeEngine?.display_name || engine}</strong>. These apply only to this voice profile — engine-wide module settings live on the Engines page.
                 </p>
 
@@ -52,7 +52,7 @@ export const VoiceSettingsPanel: React.FC<VoiceSettingsPanelProps> = ({
                         propertyFilter={synthesisSettings}
                     />
                 ) : (
-                    <div style={{ fontStyle: 'italic', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                    <div style={{ fontStyle: 'italic', color: 'var(--text-muted)', fontSize: 'var(--type-callout)' }}>
                         {activeEngine?.display_name || 'This engine'} does not expose any per-voice settings.
                     </div>
                 )}

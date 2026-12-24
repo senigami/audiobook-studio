@@ -199,7 +199,7 @@ export const Drawer: React.FC<DrawerProps> = ({ isOpen, onClose, title, children
                                 <div className="icon-circle" style={{ width: '32px', height: '32px' }}>
                                     <FileEdit size={16} />
                                 </div>
-                                <h3 style={{ fontSize: '1.1rem', fontWeight: 700 }}>{title}</h3>
+                                <h3 style={{ fontSize: 'var(--type-headline)', fontWeight: 700 }}>{title}</h3>
                             </div>
                             <button onClick={onClose} aria-label="Close" className="btn-ghost" style={{ padding: '8px' }}>
                                 <X size={20} />
@@ -306,7 +306,7 @@ export const SpeedPopover: React.FC<SpeedPopoverProps> = ({ value, onChange, tri
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <span style={{ fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Speed Adjustment</span>
-                        <span style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--action-primary)', fontFamily: 'monospace' }}>{value.toFixed(2)}x</span>
+                        <span style={{ fontSize: 'var(--type-callout)', fontWeight: 800, color: 'var(--action-primary)', fontFamily: 'monospace' }}>{value.toFixed(2)}x</span>
                     </div>
 
                     <input
@@ -327,7 +327,7 @@ export const SpeedPopover: React.FC<SpeedPopoverProps> = ({ value, onChange, tri
                                 className="btn-ghost"
                                 style={{
                                     flex: 1,
-                                    fontSize: '0.7rem',
+                                    fontSize: 'var(--type-micro)',
                                     padding: '4px 0',
                                     borderRadius: '6px',
                                     background: Math.abs(value - p) < 0.01 ? 'var(--accent-glow)' : 'var(--surface)',

@@ -195,7 +195,7 @@
 }
 
 .label-uppercase-sm {
-  font-size: 0.7rem;
+  font-size: var(--type-micro);
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;

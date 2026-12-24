@@ -293,7 +293,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
           border: '1px solid var(--border)',
           background: 'var(--surface-light)',
           color: 'var(--text-primary)',
-          fontSize: '0.85rem',
+          fontSize: 'var(--type-callout)',
           textAlign: 'left',
           cursor: disabled ? 'not-allowed' : 'pointer',
         }}
@@ -340,14 +340,14 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
                 setHighlight(0);
               }}
               onKeyDown={onSearchKeyDown}
-              style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--text-primary)', fontSize: '0.85rem' }}
+              style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--text-primary)', fontSize: 'var(--type-callout)' }}
             />
           </label>
           {FILTER_FIELDS.some(({ key }) => chipValues[key].length > 0) && (
             <div role="group" aria-label="Filter voices" style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '0.4rem 0.75rem', borderBottom: '1px solid var(--border)' }}>
               {FILTER_FIELDS.filter(({ key }) => chipValues[key].length > 0).map(({ key, label }) => (
                 <div key={key} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4 }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', width: 48 }}>{label}</span>
+                  <span style={{ fontSize: 'var(--type-micro)', color: 'var(--text-muted)', width: 48 }}>{label}</span>
                   {chipValues[key].map((value) => {
                     const on = filters[key] === value;
                     return (
@@ -357,7 +357,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
                         aria-pressed={on}
                         onClick={() => toggleFilter(key, value)}
                         style={{
-                          fontSize: '0.72rem',
+                          fontSize: 'var(--type-caption)',
                           padding: '2px 8px',
                           borderRadius: 999,
                           border: '1px solid var(--border)',
@@ -384,7 +384,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
                       className="btn-ghost"
                       // The row goes away once pressed: focus returns to the search so Escape and arrows still work.
                       onClick={() => { setShowAll(true); searchRef.current?.focus(); }}
-                      style={{ width: '100%', justifyContent: 'flex-start', fontSize: '0.85rem', color: 'var(--action-primary)' }}
+                      style={{ width: '100%', justifyContent: 'flex-start', fontSize: 'var(--type-callout)', color: 'var(--action-primary)' }}
                     >
                       Show all voices ({row.total})
                     </button>
@@ -393,7 +393,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
               }
               if (row.kind === 'heading') {
                 return (
-                  <li key={row.key} role="presentation" style={{ padding: '0.4rem 0.75rem 0.2rem', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                  <li key={row.key} role="presentation" style={{ padding: '0.4rem 0.75rem 0.2rem', fontSize: 'var(--type-micro)', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
                     {row.label}
                   </li>
                 );
@@ -419,7 +419,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
                       flex: 1,
                       minWidth: 0,
                       padding: '0.45rem 0.75rem',
-                      fontSize: '0.85rem',
+                      fontSize: 'var(--type-callout)',
                       color: isDisabled ? 'var(--text-muted)' : 'var(--text-primary)',
                       cursor: isDisabled ? 'not-allowed' : 'pointer',
                       fontWeight: row.value === value ? 600 : 400,
@@ -439,7 +439,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
               );
             })}
             {optionRows.length === 0 && (
-              <li role="presentation" style={{ padding: '0.75rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+              <li role="presentation" style={{ padding: '0.75rem', fontSize: 'var(--type-callout)', color: 'var(--text-muted)' }}>
                 No voices match.
               </li>
             )}

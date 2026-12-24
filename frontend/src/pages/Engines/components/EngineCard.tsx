@@ -305,7 +305,7 @@ export const EngineCard: React.FC<{
           onResetCalibration={handleResetCalibration}
         />
 
-        <p style={{ margin: '0 0 1.25rem 0', fontSize: '0.85rem' }}>
+        <p style={{ margin: '0 0 1.25rem 0', fontSize: 'var(--type-callout)' }}>
           {displayEngine.author ? `Engine by ${displayEngine.author}. ` : ''}
           {displayEngine.homepage && (
             <a href={displayEngine.homepage} target="_blank" rel="noreferrer" style={{ color: 'var(--action-primary)', textDecoration: 'none' }}>
@@ -315,7 +315,7 @@ export const EngineCard: React.FC<{
         </p>
 
         {websiteUrl && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', margin: '0 0 1.25rem 0', fontSize: '0.85rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', margin: '0 0 1.25rem 0', fontSize: 'var(--type-callout)' }}>
             <span style={{ color: 'var(--text-muted)' }}>Website</span>
             <a
               href={websiteUrl}

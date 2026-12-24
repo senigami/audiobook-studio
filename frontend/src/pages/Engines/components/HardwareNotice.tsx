@@ -70,7 +70,7 @@ export const HardwareNotice: React.FC = () => {
           display: 'grid',
           placeItems: 'center',
           fontWeight: 700,
-          fontSize: '0.8rem',
+          fontSize: 'var(--type-caption)',
           background: warn ? 'var(--warning-tint-bg)' : 'var(--accent-tint-bg)',
           color: warn ? 'var(--warning-text)' : 'var(--action-primary)',
         }}
@@ -79,7 +79,7 @@ export const HardwareNotice: React.FC = () => {
       </span>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontWeight: 600, fontSize: 'var(--type-body)', color: 'var(--text-primary)' }}>{c.title}</div>
-        <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>{c.body}</div>
+        <div style={{ fontSize: 'var(--type-callout)', color: 'var(--text-muted)' }}>{c.body}</div>
       </div>
     </div>
   );

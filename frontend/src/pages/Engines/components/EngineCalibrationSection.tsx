@@ -96,7 +96,7 @@ export const EngineCalibrationSection: React.FC<{
           title="Reset the calibration history for this engine."
           disabled={saving || !hasCalibrationSummary}
           onClick={onResetCalibration}
-          style={{ padding: '0.45rem 0.75rem', borderRadius: '10px', minHeight: 44, fontSize: '0.78rem', fontWeight: 800 }}
+          style={{ padding: '0.45rem 0.75rem', borderRadius: '10px', minHeight: 44, fontSize: 'var(--type-caption)', fontWeight: 800 }}
         >
           Reset Baseline
         </button>
@@ -114,7 +114,7 @@ export const EngineCalibrationSection: React.FC<{
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
-          <span style={{ fontSize: '1.05rem', fontWeight: 900, color: 'var(--text-primary)' }}>
+          <span style={{ fontSize: 'var(--type-reading)', fontWeight: 900, color: 'var(--text-primary)' }}>
             {engine.calibrated_cps !== undefined && engine.calibrated_cps !== null
               ? `${Number(engine.calibrated_cps).toFixed(1)} characters/sec${
                   engine.calibration_confidence_percent !== undefined &&
@@ -125,22 +125,22 @@ export const EngineCalibrationSection: React.FC<{
               : 'Not yet computed'}
           </span>
           {hasCalibrationSummary ? (
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 700 }}>
+            <span style={{ fontSize: 'var(--type-callout)', color: 'var(--text-secondary)', fontWeight: 700 }}>
               from {engine.calibration_sample_count} samples since {calibrationSince}
             </span>
           ) : (
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+            <span style={{ fontSize: 'var(--type-callout)', color: 'var(--text-secondary)', fontWeight: 600 }}>
               Computed from completed renders for this plugin and shown in characters per second.
             </span>
           )}
         </div>
       </div>
       {isLowConfidence && (
-        <p style={{ margin: '0.75rem 0 0 0', fontSize: '0.82rem', color: 'var(--warning-text-strong)', fontWeight: 600, lineHeight: 1.5 }}>
+        <p style={{ margin: '0.75rem 0 0 0', fontSize: 'var(--type-callout)', color: 'var(--warning-text-strong)', fontWeight: 600, lineHeight: 1.5 }}>
           Generate more text-to-speech renders to improve confidence in this speed estimate.
         </p>
       )}
-      <p style={{ margin: '0.75rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+      <p style={{ margin: '0.75rem 0 0 0', fontSize: 'var(--type-callout)', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
         This calibrates Studio&apos;s render-time estimates and does not change voice speaking speed.
       </p>
     </div>

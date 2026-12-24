@@ -42,7 +42,7 @@
 
 .script-view-toggle-btn {
   padding: 6px 14px;
-  font-size: 0.85rem;
+  font-size: var(--type-callout);
   font-weight: 600;
   border-radius: 7px;
   border: 1px solid transparent;
@@ -73,7 +73,7 @@
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
   font-weight: 700;
   letter-spacing: 0.01em;
   box-shadow: var(--shadow-sm);
@@ -142,7 +142,7 @@
   padding: 0.75rem 1rem;
   margin-bottom: 0.25rem;
   line-height: var(--line-height-book, 1.7);
-  font-size: var(--font-size-book, 1.15rem);
+  font-size: var(--font-size-book, var(--type-headline));
   color: var(--text-primary);
   position: relative;
   border-radius: 8px;
@@ -478,7 +478,7 @@
 }
 
 .script-span-number {
-  font-size: 0.7rem;
+  font-size: var(--type-micro);
   color: var(--text-muted);
   vertical-align: super;
   margin-right: 2px;
@@ -540,7 +540,7 @@
 }
 
 .script-line-speaker {
-  font-size: 0.85rem;
+  font-size: var(--type-callout);
   font-weight: 700;
   color: var(--text-secondary);
   text-align: right;
@@ -551,7 +551,7 @@
 }
 
 .script-line-content {
-  font-size: 1.05rem;
+  font-size: var(--type-reading);
   line-height: 1.7;
 }
 
@@ -721,7 +721,7 @@
 
 .selection-assign-btn {
   padding: 8px 16px;
-  font-size: 0.9rem;
+  font-size: var(--type-callout);
   border-radius: 8px;
   display: flex;
   align-items: center;

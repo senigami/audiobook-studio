@@ -114,7 +114,7 @@ const TIER_LABEL: Record<Exclude<ArchetypeMatchTier, null>, string> = {
 function sectionHeaderStyle(): CSSProperties {
     return {
         padding: '10px 12px 4px',
-        fontSize: '0.7rem',
+        fontSize: 'var(--type-micro)',
         fontWeight: 700,
         color: 'var(--text-muted)',
         textTransform: 'uppercase',
@@ -184,7 +184,7 @@ function LibraryRow({ entry, onSelect }: { entry: RankedArchetype; onSelect: (a:
                 <PortraitThumbnail archetype={archetype} />
                 <span style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0, flex: 1 }}>
                     <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                        <span style={{ color: 'var(--text-primary)', fontSize: '0.9rem', fontWeight: 500 }}>
+                        <span style={{ color: 'var(--text-primary)', fontSize: 'var(--type-callout)', fontWeight: 500 }}>
                             {archetype.archetype_name}
                         </span>
                         {tier && (
@@ -391,7 +391,7 @@ export function ArchetypeQuickPick({ onPick, attrs, disabled, label = 'Character
                                 <LibraryRow key={entry.archetype.archetype_name} entry={entry} onSelect={handleSelect} />
                             ))}
                             {visible.length === 0 && (
-                                <div style={{ padding: '12px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                                <div style={{ padding: '12px', color: 'var(--text-muted)', fontSize: 'var(--type-callout)' }}>
                                     No characters match "{search}"
                                 </div>
                             )}

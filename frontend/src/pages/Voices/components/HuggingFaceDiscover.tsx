@@ -134,7 +134,7 @@ const ImportWizardModal: React.FC<ImportWizardModalProps> = ({ hubId, onClose, o
                 }}
             >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.25rem 1.25rem 1rem', borderBottom: '1px solid var(--border)' }}>
-                    <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800 }}>Import from Hugging Face</h2>
+                    <h2 style={{ margin: 0, fontSize: 'var(--type-reading)', fontWeight: 800 }}>Import from Hugging Face</h2>
                     <button
                         onClick={onClose}
                         aria-label="Close import dialog"
@@ -146,13 +146,13 @@ const ImportWizardModal: React.FC<ImportWizardModalProps> = ({ hubId, onClose, o
 
                 <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '14px' }}>
                     {step === 'loading' && (
-                        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Fetching voice card…</p>
+                        <p style={{ fontSize: 'var(--type-callout)', color: 'var(--text-secondary)' }}>Fetching voice card…</p>
                     )}
 
                     {step === 'error' && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                             <div style={{
-                                fontSize: '0.8rem', color: 'var(--error)', background: 'var(--error-tint-bg)',
+                                fontSize: 'var(--type-caption)', color: 'var(--error)', background: 'var(--error-tint-bg)',
                                 border: '1px solid var(--error-tint-border)', borderRadius: '10px', padding: '10px 12px',
                             }}>
                                 {error}
@@ -164,7 +164,7 @@ const ImportWizardModal: React.FC<ImportWizardModalProps> = ({ hubId, onClose, o
                     {step === 'inspect' && card && (
                         <>
                             <div>
-                                <div style={{ fontSize: '0.95rem', fontWeight: 700 }}>{card.hub_id}</div>
+                                <div style={{ fontSize: 'var(--type-body)', fontWeight: 700 }}>{card.hub_id}</div>
                                 {card.author && <div style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)' }}>by {card.author}</div>}
                             </div>
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -176,11 +176,11 @@ const ImportWizardModal: React.FC<ImportWizardModalProps> = ({ hubId, onClose, o
                                 ))}
                             </div>
                             {card.description && (
-                                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
+                                <p style={{ fontSize: 'var(--type-caption)', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
                                     {card.description}
                                 </p>
                             )}
-                            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                            <div style={{ fontSize: 'var(--type-micro)', color: 'var(--text-muted)', fontStyle: 'italic' }}>
                                 No code is run when importing a voice — only reference audio and metadata are downloaded.
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
@@ -194,7 +194,7 @@ const ImportWizardModal: React.FC<ImportWizardModalProps> = ({ hubId, onClose, o
                         <>
                             {card.is_restrictive_license && (
                                 <div style={{
-                                    fontSize: '0.8rem', color: 'var(--warning-text)', background: 'var(--warning-tint-bg)',
+                                    fontSize: 'var(--type-caption)', color: 'var(--warning-text)', background: 'var(--warning-tint-bg)',
                                     border: '1px solid var(--warning-tint-border)', borderRadius: '10px', padding: '10px 12px',
                                     display: 'flex', gap: 8, alignItems: 'flex-start',
                                 }}>
@@ -207,12 +207,12 @@ const ImportWizardModal: React.FC<ImportWizardModalProps> = ({ hubId, onClose, o
                                 </div>
                             )}
                             <div style={{
-                                fontSize: '0.7rem', color: 'var(--text-muted)', background: 'var(--surface-alt)',
+                                fontSize: 'var(--type-micro)', color: 'var(--text-muted)', background: 'var(--surface-alt)',
                                 border: '1px solid var(--border)', borderRadius: '10px', padding: '10px 12px',
                             }}>
                                 This will contact huggingface.co to download reference audio and metadata for this voice.
                             </div>
-                            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontSize: '0.8rem' }}>
+                            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontSize: 'var(--type-caption)' }}>
                                 <input
                                     type="checkbox"
                                     checked={consentChecked}
@@ -234,7 +234,7 @@ const ImportWizardModal: React.FC<ImportWizardModalProps> = ({ hubId, onClose, o
                     )}
 
                     {step === 'importing' && (
-                        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', textAlign: 'center', padding: '1rem 0' }}>
+                        <p style={{ fontSize: 'var(--type-callout)', color: 'var(--text-secondary)', textAlign: 'center', padding: '1rem 0' }}>
                             Downloading reference audio and registering the voice…
                         </p>
                     )}
@@ -247,7 +247,7 @@ const ImportWizardModal: React.FC<ImportWizardModalProps> = ({ hubId, onClose, o
                             }}>
                                 <Check size={18} color="var(--success)" />
                             </div>
-                            <span style={{ fontSize: '1rem', fontWeight: 700 }}>Voice imported</span>
+                            <span style={{ fontSize: 'var(--type-reading)', fontWeight: 700 }}>Voice imported</span>
                             <span style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)', textAlign: 'center' }}>
                                 "{result.voice_name}" is now in My Voices. Assign an engine and build it to start using it.
                             </span>
@@ -322,7 +322,7 @@ export const HuggingFaceDiscover: React.FC<{ onImported?: () => void }> = ({ onI
                         onChange={e => setQuery(e.target.value)}
                         placeholder="Search voices tagged audiobook-studio-voice…"
                         aria-label="Search Hugging Face voices"
-                        style={{ flex: 1, border: 'none', background: 'none', outline: 'none', fontSize: '0.85rem', color: 'var(--text-primary)' }}
+                        style={{ flex: 1, border: 'none', background: 'none', outline: 'none', fontSize: 'var(--type-callout)', color: 'var(--text-primary)' }}
                     />
                 </div>
                 <button type="submit" className="btn-primary" disabled={loading}>
@@ -332,7 +332,7 @@ export const HuggingFaceDiscover: React.FC<{ onImported?: () => void }> = ({ onI
 
             {error && (
                 <div style={{
-                    fontSize: '0.8rem', color: 'var(--error)', background: 'var(--error-tint-bg)',
+                    fontSize: 'var(--type-caption)', color: 'var(--error)', background: 'var(--error-tint-bg)',
                     border: '1px solid var(--error-tint-border)', borderRadius: '10px', padding: '10px 12px',
                 }}>
                     {error}
@@ -358,8 +358,8 @@ export const HuggingFaceDiscover: React.FC<{ onImported?: () => void }> = ({ onI
                         >
                             <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                                    <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{r.hub_id}</span>
-                                    {r.author && <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>by {r.author}</span>}
+                                    <span style={{ fontWeight: 700, fontSize: 'var(--type-callout)' }}>{r.hub_id}</span>
+                                    {r.author && <span style={{ fontSize: 'var(--type-micro)', color: 'var(--text-muted)' }}>by {r.author}</span>}
                                 </div>
                                 <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
                                     {r.tags.filter(t => t !== 'audiobook-studio-voice').map(t => (
@@ -384,7 +384,7 @@ export const HuggingFaceDiscover: React.FC<{ onImported?: () => void }> = ({ onI
                     );
                 })}
                 {results && results.length === 0 && !error && (
-                    <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                    <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: 'var(--type-callout)' }}>
                         No voices found. Try a different search.
                     </div>
                 )}

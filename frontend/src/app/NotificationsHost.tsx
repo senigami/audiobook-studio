@@ -103,7 +103,7 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onD
                 display: 'flex',
                 alignItems: 'center',
                 gap: '12px',
-                fontSize: '0.9rem',
+                fontSize: 'var(--type-callout)',
                 fontWeight: 600,
                 minWidth: '300px',
                 maxWidth: 'calc(100vw - 2rem)',
@@ -114,7 +114,7 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onD
               <span style={{ minWidth: 0, overflowWrap: 'break-word' }}>
                 {toast.message}
                 {toast.detail && (
-                  <span style={{ display: 'block', fontWeight: 400, fontSize: '0.8rem', opacity: 0.9 }}>{toast.detail}</span>
+                  <span style={{ display: 'block', fontWeight: 400, fontSize: 'var(--type-caption)', opacity: 0.9 }}>{toast.detail}</span>
                 )}
               </span>
               {toast.action && (

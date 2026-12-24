@@ -107,7 +107,7 @@ h4 {
 code,
 pre {
   font-family: var(--font-mono);
-  font-size: 0.8125rem;
+  font-size: var(--type-callout);
 }
 
 /* tap-target: standard buttons via padding; icon-button 44px hit-area is a follow-up (don't blanket min-height — it deforms compact transport/card buttons) */
@@ -115,7 +115,7 @@ button {
   cursor: pointer;
   font-family: inherit;
   padding: 0.75rem 1.25rem;
-  font-size: 0.9rem;
+  font-size: var(--type-callout);
   font-weight: 600;
   transition:
     background-color var(--dur-fast) var(--ease-standard),

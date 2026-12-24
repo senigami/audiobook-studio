@@ -3,7 +3,7 @@
    tasks/007-st3-globalqueue.md */
 
 .queue-section-label {
-  font-size: 0.85rem;
+  font-size: var(--type-callout);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
@@ -61,7 +61,7 @@
   }
 
   .global-queue-header__title h2 {
-    font-size: 1.25rem !important;
+    font-size: var(--type-headline) !important;
   }
 
   .global-queue-header__actions {

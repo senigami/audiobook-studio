@@ -14,7 +14,7 @@ function extraLinks(ui: any): Array<{ label: string; url: string }> {
   });
 }
 
-const linkStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: '0.45rem', color: 'var(--action-primary)', textDecoration: 'none', fontWeight: 900, fontSize: '0.83rem', padding: '0.55rem 0.75rem', borderRadius: '999px', border: '1px solid var(--accent-focus-ring)', background: 'var(--surface-glass-white)', boxShadow: 'var(--shadow-sm)' };
+const linkStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: '0.45rem', color: 'var(--action-primary)', textDecoration: 'none', fontWeight: 900, fontSize: 'var(--type-callout)', padding: '0.55rem 0.75rem', borderRadius: '999px', border: '1px solid var(--accent-focus-ring)', background: 'var(--surface-glass-white)', boxShadow: 'var(--shadow-sm)' };
 
 export const EngineMetadataPanel: React.FC<{
   engine: TtsEngine;
@@ -54,9 +54,9 @@ export const EngineMetadataPanel: React.FC<{
             <KeyRound size={16} />
           </div>
           <div>
-            <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 900, color: 'var(--text-primary)' }}>{panelTitle}</h4>
+            <h4 style={{ margin: 0, fontSize: 'var(--type-body)', fontWeight: 900, color: 'var(--text-primary)' }}>{panelTitle}</h4>
             {summary && (
-              <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.84rem', lineHeight: 1.6, color: 'var(--text-secondary)' }}>
+              <p style={{ margin: '0.25rem 0 0 0', fontSize: 'var(--type-callout)', lineHeight: 1.6, color: 'var(--text-secondary)' }}>
                 {summary}
               </p>
             )}
@@ -97,7 +97,7 @@ export const EngineMetadataPanel: React.FC<{
             border: privacyTone === 'warning' ? '1px solid var(--warning-tint-border)' : '1px solid var(--accent-tint-border)',
             background: privacyTone === 'warning' ? 'var(--warning-tint-bg)' : 'var(--surface-tinted-light)',
             color: privacyTone === 'warning' ? 'var(--warning-text)' : 'var(--text-secondary)',
-            fontSize: '0.78rem',
+            fontSize: 'var(--type-caption)',
             lineHeight: 1.5,
             marginBottom: '0.9rem',
           }}

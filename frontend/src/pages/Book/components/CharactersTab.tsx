@@ -212,11 +212,11 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
     <div style={{ padding: '0.5rem 0' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
         <div>
-          <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <h2 style={{ fontSize: 'var(--type-headline)', fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <UserIcon size={20} />
             Characters & Voices
           </h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '0.25rem' }}>
+          <p style={{ color: 'var(--text-muted)', fontSize: 'var(--type-callout)', marginTop: '0.25rem' }}>
             Map character names to specific speakers. You can then assign sentences to these characters in the Production editor.
           </p>
         </div>
@@ -226,13 +226,13 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
       <div style={{ background: 'var(--surface-light)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1rem', marginBottom: '2rem' }}>
         <form onSubmit={handleAdd} style={{ display: 'flex', gap: '1rem', alignItems: 'flex-end' }}>
           <div style={{ width: '60px' }}>
-            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <label style={{ display: 'block', fontSize: 'var(--type-caption)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Color
             </label>
             <ColorSwatchPicker value={newColor} onChange={setNewColor} />
           </div>
           <div style={{ flex: 2 }}>
-            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <label style={{ display: 'block', fontSize: 'var(--type-caption)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Character Name
             </label>
             <input
@@ -246,7 +246,7 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
             />
           </div>
           <div className="flex-1">
-            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <label style={{ display: 'block', fontSize: 'var(--type-caption)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               SPEAKER
             </label>
             <div className="select-wrapper">

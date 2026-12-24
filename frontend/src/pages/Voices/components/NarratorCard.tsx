@@ -159,7 +159,7 @@ export const NarratorCard: React.FC<NarratorCardProps> = ({
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <h3 style={{ fontSize: 'var(--type-headline)', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 {speaker.name}
                                 {profiles.some(p => p.is_default) && (
                                     <Star size={16} fill="var(--action-primary)" color="var(--action-primary)" />
@@ -285,7 +285,7 @@ export const NarratorCard: React.FC<NarratorCardProps> = ({
                                             style={{
                                                 padding: '6px 14px',
                                                 borderRadius: '100px',
-                                                fontSize: '0.8rem',
+                                                fontSize: 'var(--type-caption)',
                                                 fontWeight: 800,
                                                 transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
                                                 border: '1px solid',
@@ -326,7 +326,7 @@ export const NarratorCard: React.FC<NarratorCardProps> = ({
                                     style={{
                                         padding: '6px 10px',
                                         borderRadius: '100px',
-                                        fontSize: '0.8rem',
+                                        fontSize: 'var(--type-caption)',
                                         fontWeight: 800,
                                         color: 'var(--action-primary)',
                                         display: 'flex',

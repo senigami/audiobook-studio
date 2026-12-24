@@ -29,7 +29,7 @@
 
 .casting-stage__warning span {
   color: var(--text-secondary);
-  font-size: 0.86rem;
+  font-size: var(--type-callout);
 }
 
 /* Cast stage: inset grouped list. Title plus subtitle, trailing source

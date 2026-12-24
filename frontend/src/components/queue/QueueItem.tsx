@@ -572,17 +572,17 @@ export const QueueItem: React.FC<QueueItemProps> = ({
             <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: compact ? '4px' : '12px' }}>
                     <div style={{ minWidth: 0 }}>
-                        <h4 style={{ fontWeight: 700, fontSize: compact ? '0.95rem' : '1.1rem', marginBottom: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <h4 style={{ fontWeight: 700, fontSize: compact ? 'var(--type-body)' : 'var(--type-headline)', marginBottom: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {formatJobTitle(displayJob)}
                         </h4>
-                        <div style={{ fontSize: compact ? '0.75rem' : '0.85rem', color: 'var(--text-secondary)', fontWeight: 500, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', rowGap: '2px' }}>
-                            <span style={{ ...(!job.project_name ? { color: 'var(--action-primary)', fontWeight: 700, fontSize: compact ? 'var(--type-micro)' : '0.75rem', textTransform: 'uppercase' as const } : {}), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
+                        <div style={{ fontSize: compact ? 'var(--type-caption)' : 'var(--type-callout)', color: 'var(--text-secondary)', fontWeight: 500, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', rowGap: '2px' }}>
+                            <span style={{ ...(!job.project_name ? { color: 'var(--action-primary)', fontWeight: 700, fontSize: compact ? 'var(--type-micro)' : 'var(--type-caption)', textTransform: 'uppercase' as const } : {}), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
                                 {formatQueueContext(displayJob as any, engines)}
                             </span>
                             {started && (
                                 <>
                                     <span style={{ width: '3px', height: '3px', borderRadius: '50%', background: 'var(--text-muted)' }} />
-                                    <span style={{ fontSize: compact ? '0.7rem' : '0.8rem', color: 'var(--text-muted)' }}>Started {formatTime(started)}</span>
+                                    <span style={{ fontSize: compact ? 'var(--type-micro)' : 'var(--type-caption)', color: 'var(--text-muted)' }}>Started {formatTime(started)}</span>
                                 </>
                             )}
                         </div>

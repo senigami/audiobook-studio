@@ -149,7 +149,7 @@ export const IconCropModal: React.FC<IconCropModalProps> = ({ file, onCancel, on
                     }}
                 >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <h3 id="icon-crop-modal-title" style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                        <h3 id="icon-crop-modal-title" style={{ fontSize: 'var(--type-reading)', fontWeight: 700, color: 'var(--text-primary)' }}>
                             Crop icon
                         </h3>
                         <button onClick={onCancel} aria-label="Cancel crop" className="modal-close-btn">
@@ -157,7 +157,7 @@ export const IconCropModal: React.FC<IconCropModalProps> = ({ file, onCancel, on
                         </button>
                     </div>
 
-                    <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
+                    <p style={{ fontSize: 'var(--type-callout)', color: 'var(--text-muted)', margin: 0 }}>
                         Voice icons must be square. Drag to reposition, use the slider to zoom.
                     </p>
 
@@ -194,7 +194,7 @@ export const IconCropModal: React.FC<IconCropModalProps> = ({ file, onCancel, on
                         )}
                     </div>
 
-                    <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: 'var(--type-caption)', color: 'var(--text-secondary)' }}>
                         Zoom
                         <input
                             type="range"

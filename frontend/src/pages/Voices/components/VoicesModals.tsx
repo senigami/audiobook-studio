@@ -176,16 +176,16 @@ export const VoicesModals: React.FC<VoicesModalsProps> = (props) => {
                         gap: '1.25rem'
                     }}>
                         <div>
-                            <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 0.5rem', color: 'var(--text-primary)' }}>
+                            <h3 style={{ fontSize: 'var(--type-headline)', fontWeight: 700, margin: '0 0 0.5rem', color: 'var(--text-primary)' }}>
                                 Export Voice Bundle
                             </h3>
-                            <p style={{ fontSize: '0.925rem', color: 'var(--text-muted)', lineHeight: 1.5, margin: 0 }}>
+                            <p style={{ fontSize: 'var(--type-body)', color: 'var(--text-muted)', lineHeight: 1.5, margin: 0 }}>
                                 Export a voice bundle with all variants, metadata, previews, and model files.
                             </p>
                         </div>
 
                         <label style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                            <span style={{ fontSize: 'var(--type-callout)', fontWeight: 700, color: 'var(--text-primary)' }}>
                                 Voice to export
                             </span>
                             <select
@@ -224,7 +224,7 @@ export const VoicesModals: React.FC<VoicesModalsProps> = (props) => {
                                 checked={props.includeSourceWavs}
                                 onChange={(event) => props.setIncludeSourceWavs(event.target.checked)}
                             />
-                            <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                            <span style={{ fontSize: 'var(--type-callout)', fontWeight: 700, color: 'var(--text-primary)' }}>
                                 Include source WAV samples
                             </span>
                         </label>

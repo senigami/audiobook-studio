@@ -45,7 +45,7 @@ export const SamplesSection: React.FC<SamplesSectionProps> = ({ profiles, onRefr
                 <div className="voice-lab-section__header">
                     <span className="voice-lab-section-label">Samples</span>
                 </div>
-                <div className="voice-lab-section__body" style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                <div className="voice-lab-section__body" style={{ color: 'var(--text-muted)', fontSize: 'var(--type-caption)' }}>
                     No profile found. Create a variant first.
                 </div>
             </div>

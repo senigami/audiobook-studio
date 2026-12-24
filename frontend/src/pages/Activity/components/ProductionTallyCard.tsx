@@ -69,7 +69,7 @@ export const ProductionTallyCard: React.FC = () => {
         }}
       >
         <RefreshCw size={16} className="spin" />
-        <span style={{ fontSize: '0.85rem', fontWeight: 700 }}>Gathering production tally...</span>
+        <span style={{ fontSize: 'var(--type-callout)', fontWeight: 700 }}>Gathering production tally...</span>
       </section>
     );
   }
@@ -108,7 +108,7 @@ export const ProductionTallyCard: React.FC = () => {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)' }}>
           <Volume2 size={16} />
-          <span style={{ fontSize: '0.82rem', fontWeight: 800, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+          <span style={{ fontSize: 'var(--type-callout)', fontWeight: 800, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
             Production
           </span>
         </div>
@@ -116,18 +116,18 @@ export const ProductionTallyCard: React.FC = () => {
 
       <div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem' }}>
-          <span style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
+          <span style={{ fontSize: 'var(--type-large-title)', fontWeight: 900, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
             {formatDurationSmart(audioDurationSeconds)}
           </span>
-          <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+          <span style={{ fontSize: 'var(--type-caption)', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
             Audio
           </span>
         </div>
-        <div style={{ marginTop: '0.3rem', fontSize: '0.92rem', color: 'var(--text-secondary)', fontWeight: 600, lineHeight: 1.4 }}>
+        <div style={{ marginTop: '0.3rem', fontSize: 'var(--type-body)', color: 'var(--text-secondary)', fontWeight: 600, lineHeight: 1.4 }}>
           {wordCount.toLocaleString()} words<br />
           {chars.toLocaleString()} characters
         </div>
-        <div style={{ marginTop: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+        <div style={{ marginTop: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: 'var(--type-caption)', color: 'var(--text-muted)' }}>
           <RefreshCw size={12} />
           <span>Tally since {formatSinceDate(renderStats.since_timestamp)}</span>
         </div>

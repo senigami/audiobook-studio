@@ -17,7 +17,7 @@ const engineSelectStyle: React.CSSProperties = {
     background: 'var(--surface-alt)',
     border: '1px solid var(--border)',
     color: 'var(--text-primary)',
-    fontSize: '0.9rem',
+    fontSize: 'var(--type-callout)',
     outline: 'none',
     cursor: 'pointer'
 };

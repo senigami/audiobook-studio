@@ -1,6 +1,6 @@
 /* Section label inside the voice editor (Variants). */
 .voice-lab-section-label {
-  font-size: 0.72rem;
+  font-size: var(--type-caption);
   font-weight: 700;
   color: var(--text-muted);
   letter-spacing: 0.05em;
@@ -100,7 +100,7 @@
 .voice-lab-section__add-variant-btn {
   height: 28px;
   padding: 0 var(--space-2);
-  font-size: 0.7rem; /* no matching --type-* token — token gap */
+  font-size: var(--type-micro); /* no matching --type-* token — token gap */
   border-radius: var(--radius-round);
   border: 1px dashed var(--action-primary);
   color: var(--action-primary);
@@ -134,17 +134,17 @@
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  font-size: 0.95rem; /* no matching --type-* token — token gap */
+  font-size: var(--type-body); /* no matching --type-* token — token gap */
 }
 
 .script-editor-helper-text {
-  font-size: 0.78rem; /* no matching --type-* token — token gap */
+  font-size: var(--type-caption); /* no matching --type-* token — token gap */
   color: var(--text-muted);
   line-height: var(--leading-normal);
 }
 
 .script-editor-btn-compact {
-  font-size: 0.7rem; /* no matching --type-* token — token gap */
+  font-size: var(--type-micro); /* no matching --type-* token — token gap */
   height: 28px; /* no matching --space-* token — token gap */
   padding: 0 var(--space-2);
 }
@@ -226,7 +226,7 @@
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  font-size: 0.95rem; /* no matching --type-* token — token gap */
+  font-size: var(--type-body); /* no matching --type-* token — token gap */
   line-height: 1.6; /* no matching --leading-* token (normal 1.5 / reading 1.7) — token gap */
   resize: vertical;
   margin-bottom: var(--space-5);
@@ -246,7 +246,7 @@
 }
 
 .metadata-field-label {
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
   font-weight: 700;
   color: var(--text-muted);
   letter-spacing: 0.04em;
@@ -294,13 +294,13 @@
 
 .metadata-editor-modal__title {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--type-headline);
   font-weight: 800;
 }
 
 .metadata-editor-modal__subtitle {
   margin: 2px 0 0;
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
   color: var(--text-muted);
 }
 
@@ -335,7 +335,7 @@
   border-radius: var(--radius-card);
   background: var(--error-tint-bg);
   color: var(--error);
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
 }
 
 .metadata-editor-modal__divider {
@@ -352,7 +352,7 @@
   border-radius: var(--radius-card);
   background: var(--error-tint-bg);
   color: var(--error);
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
 }
 
 .metadata-editor-modal__footer {
@@ -396,7 +396,7 @@
 }
 
 .sample-manager__drag-label {
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
   font-weight: 700;
   color: var(--action-primary);
 }
@@ -426,7 +426,7 @@
 }
 
 .sample-manager__title {
-  font-size: 0.85rem;
+  font-size: var(--type-callout);
   font-weight: 700;
 }
 
@@ -500,7 +500,7 @@
   padding: 20px;
   text-align: center;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
 }
 
 /* ---------------------------------------------------------------------------
@@ -528,13 +528,13 @@
 }
 
 .voice-modal-title {
-  font-size: 1.25rem;
+  font-size: var(--type-headline);
   font-weight: 800;
   margin-bottom: var(--space-2);
 }
 
 .voice-modal-subtitle {
-  font-size: 0.85rem;
+  font-size: var(--type-callout);
   color: var(--text-muted);
   margin-bottom: var(--space-5);
 }
@@ -595,7 +595,7 @@
 }
 
 .variant-editor__variant-label {
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
   font-weight: 800;
   color: var(--text-primary);
   flex-shrink: 0;
@@ -645,7 +645,7 @@
   border-radius: 100px;
   background: var(--surface);
   border: 1px solid var(--border);
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
   font-weight: 700;
   gap: 6px;
   color: var(--text-primary);
@@ -666,7 +666,7 @@
   padding: var(--space-1) 10px;
   height: var(--space-6);
   border-radius: 100px;
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
   font-weight: 800;
   display: inline-flex;
   align-items: center;
@@ -679,7 +679,7 @@
   border-radius: var(--radius-card);
   background: var(--surface);
   border: 1px solid var(--border);
-  font-size: 0.85rem;
+  font-size: var(--type-callout);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -689,7 +689,7 @@
   padding: var(--space-2) var(--space-3);
   height: 36px;
   border-radius: var(--radius-card);
-  font-size: 0.85rem;
+  font-size: var(--type-callout);
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -706,7 +706,7 @@
 
 .variant-editor__cloud-copy {
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: var(--type-callout);
   line-height: 1.5;
 }
 
@@ -752,7 +752,7 @@
 }
 
 .variant-editor__rebuild-desc {
-  font-size: 0.7rem;
+  font-size: var(--type-micro);
   color: var(--text-muted);
   line-height: 1.2;
 }
@@ -774,13 +774,13 @@
 }
 
 .variant-editor__footer-title {
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
   font-weight: 800;
   color: var(--text-primary);
 }
 
 .variant-editor__footer-desc {
-  font-size: 0.7rem;
+  font-size: var(--type-micro);
   color: var(--text-muted);
 }
 
@@ -806,7 +806,7 @@
 
 .variant-editor__footer-btn {
   gap: 6px;
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
   padding: 0 var(--space-3);
   height: var(--space-6);
   border-radius: var(--radius-button);
@@ -819,7 +819,7 @@
  * --------------------------------------------------------------------------- */
 
 .metadata-field-hint {
-  font-size: 0.72rem;
+  font-size: var(--type-caption);
   color: var(--text-muted);
   margin: 0;
 }
@@ -852,7 +852,7 @@
 .metadata-icon-upload__btn {
   height: 36px;
   padding: 0 14px;
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
   font-weight: 700;
 }
 
@@ -917,14 +917,14 @@
   cursor: pointer;
   padding: 0 2px;
   line-height: 1;
-  font-size: 0.85rem;
+  font-size: var(--type-callout);
 }
 
 .metadata-tags-input__draft {
   border: none;
   outline: none;
   background: transparent;
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
   color: var(--text-primary);
   min-width: 120px;
 }
@@ -1093,7 +1093,7 @@
   align-self: flex-start;
   height: 36px;
   padding: 0 14px;
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
 }
 
 .recording-cue-card {
@@ -1104,13 +1104,13 @@
 }
 
 .recording-cue-card__prompt {
-  font-size: 1rem;
+  font-size: var(--type-reading);
   font-weight: 600;
   margin: 0 0 var(--space-2);
 }
 
 .recording-cue-card__direction {
-  font-size: 0.85rem;
+  font-size: var(--type-callout);
   color: var(--text-muted);
   margin: 0;
 }
@@ -1576,7 +1576,7 @@
 .voice-avatar--header {
   width: 64px;
   height: 64px;
-  font-size: 1.375rem;
+  font-size: var(--type-title);
 }
 
 /* Editor */

@@ -74,7 +74,7 @@ export const QueueStats: React.FC<QueueStatsProps> = React.memo(({ queue, jobs }
                 alignItems: 'center', 
                 gap: '6px', 
                 color: 'var(--action-primary)', 
-                fontSize: '0.85rem', 
+                fontSize: 'var(--type-callout)', 
                 fontWeight: 600,
                 background: 'var(--accent-tint)',
                 padding: '2px 10px',

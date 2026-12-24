@@ -160,7 +160,7 @@ export const VariantsSection: React.FC<VariantsSectionProps> = ({
             </div>
             <div className="voice-lab-section__body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {profiles.length === 0 ? (
-                    <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                    <div style={{ color: 'var(--text-muted)', fontSize: 'var(--type-caption)' }}>
                         No variants yet. Use Add variant to create one.
                     </div>
                 ) : (

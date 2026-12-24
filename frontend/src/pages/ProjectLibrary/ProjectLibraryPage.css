@@ -29,19 +29,19 @@
 }
 
 .project-library-empty-title {
-  font-size: 1.25rem;
+  font-size: var(--type-headline);
   font-weight: 700;
   color: var(--text-primary);
 }
 
 .project-library-empty-subtitle {
-  font-size: 0.9rem;
+  font-size: var(--type-callout);
   color: var(--text-muted);
 }
 
 .project-library-empty-cta {
   padding: 0.85rem var(--space-7);
-  font-size: 1rem;
+  font-size: var(--type-reading);
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -79,12 +79,12 @@
 }
 
 .project-library-no-results-title {
-  font-size: 1.1rem;
+  font-size: var(--type-headline);
   margin-bottom: var(--space-2);
 }
 
 .project-library-no-results-copy {
-  font-size: 0.85rem;
+  font-size: var(--type-callout);
   opacity: 0.7;
 }
 
@@ -130,7 +130,7 @@
 }
 
 .project-library-modal-heading {
-  font-size: 1.25rem;
+  font-size: var(--type-headline);
   font-weight: 600;
 }
 
@@ -211,7 +211,7 @@
   color: var(--text-primary);
   padding: 0.6rem 0.8rem;
   border-radius: 6px;
-  font-size: 0.9rem;
+  font-size: var(--type-callout);
   width: 100%;
 }
 
@@ -720,7 +720,7 @@ main .library-toolbar__search input {
 
 /* First-run checklist (inset list, Apple "Finish setting up" pattern). */
 .project-library-checklist { width: 100%; max-width: 460px; text-align: left; }
-.project-library-checklist-title { font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); margin: 0 0 0.5rem 0.25rem; }
+.project-library-checklist-title { font-size: var(--type-callout); font-weight: 600; color: var(--text-secondary); margin: 0 0 0.5rem 0.25rem; }
 .project-library-checklist-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
 .project-library-checklist-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.625rem 0.875rem; min-width: 0; }
 .project-library-checklist-row + .project-library-checklist-row { border-top: 1px solid var(--hairline); }
@@ -728,7 +728,7 @@ main .library-toolbar__search input {
 .project-library-checklist-step--done { background: var(--success-tint-bg); color: var(--success-on-tint, var(--success-text)); }
 .project-library-checklist-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .project-library-checklist-name { font-size: var(--type-body); font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.project-library-checklist-sub { font-size: 0.8125rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-library-checklist-sub { font-size: var(--type-callout); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project-library-checklist-capsule { flex: 0 0 auto; font-size: var(--type-caption); font-weight: 600; padding: 0.125rem 0.625rem; border-radius: 999px; background: var(--surface-alt); color: var(--text-secondary); }
 .project-library-checklist-capsule--done { background: var(--success-tint-bg); color: var(--success-on-tint, var(--success-text)); }
 .project-library-checklist-action { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 0.5rem; background: none; border: 0; padding: 0; margin: 0; font: inherit; text-align: left; cursor: pointer; color: var(--text-muted); }

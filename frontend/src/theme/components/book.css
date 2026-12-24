@@ -394,12 +394,12 @@
 }
 
 .manuscript-stage__import-row strong {
-  font-size: 0.9rem;
+  font-size: var(--type-callout);
 }
 
 .manuscript-stage__import-row span {
   color: var(--text-secondary);
-  font-size: 0.78rem;
+  font-size: var(--type-caption);
 }
 
 .chapter-table {
@@ -423,7 +423,7 @@
 
 .chapter-table__toolbar h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--type-reading);
 }
 
 .chapter-table__header,
@@ -439,7 +439,7 @@
   padding: 0 1rem;
   border-bottom: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 0.7rem;
+  font-size: var(--type-micro);
   font-weight: 800;
   text-transform: uppercase;
 }
@@ -495,7 +495,7 @@
 
 .chapter-table__words {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: var(--type-callout);
 }
 
 .chapter-table__pill {
@@ -508,7 +508,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-round);
   color: var(--text-secondary);
-  font-size: 0.72rem;
+  font-size: var(--type-caption);
   font-weight: 800;
 }
 
@@ -565,7 +565,7 @@
 
 .chapter-text-panel__header h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--type-reading);
 }
 
 .chapter-text-panel__eyebrow {
@@ -583,7 +583,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-round);
   color: var(--text-secondary);
-  font-size: 0.72rem;
+  font-size: var(--type-caption);
   font-weight: 800;
 }
 
@@ -612,7 +612,7 @@
 
 .chapter-text-panel__warning p {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: var(--type-callout);
 }
 
 .chapter-text-panel__unlock-strip {
@@ -620,7 +620,7 @@
   border-bottom: 1px solid var(--warning-tint-border);
   background: var(--warning-tint-bg);
   color: var(--warning-text);
-  font-size: 0.82rem;
+  font-size: var(--type-callout);
   font-weight: 700;
 }
 
@@ -644,7 +644,7 @@
 
 .chapter-text-panel__info-banner p {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--type-callout);
 }
 
 .chapter-text-panel__textarea,
@@ -658,7 +658,7 @@
   background: var(--bg);
   color: var(--text-primary);
   font-family: system-ui, -apple-system, sans-serif;
-  font-size: 0.98rem;
+  font-size: var(--type-body);
   line-height: 1.65;
   outline: none;
   overflow: auto;
@@ -697,7 +697,7 @@
 }
 
 .chapter-text-panel__analysis-value {
-  font-size: 0.95rem;
+  font-size: var(--type-body);
   font-weight: 700;
   color: var(--text-primary);
 }
@@ -730,7 +730,7 @@
   gap: 0.6rem;
   padding: 0.5rem 1rem 0.75rem;
   color: var(--text-secondary);
-  font-size: 0.82rem;
+  font-size: var(--type-callout);
 }
 
 .chapter-text-panel__empty {
@@ -784,7 +784,7 @@
   padding: 0.25rem 0.6rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-round);
-  font-size: 0.7rem;
+  font-size: var(--type-micro);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -819,7 +819,7 @@
 
 .studio-analysis-strip__details-head {
   color: var(--warning-text);
-  font-size: 0.72rem;
+  font-size: var(--type-caption);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -850,7 +850,7 @@
 .studio-analysis-strip__detail-text {
   color: var(--text-secondary);
   font-family: system-ui, -apple-system, sans-serif;
-  font-size: 0.82rem;
+  font-size: var(--type-callout);
   line-height: 1.5;
 }
 
@@ -939,13 +939,13 @@
 }
 
 .resync-modal-title {
-  font-size: 1.25rem;
+  font-size: var(--type-headline);
   font-weight: 700;
   color: var(--text-primary);
 }
 
 .resync-modal-description {
-  font-size: 0.925rem;
+  font-size: var(--type-body);
   color: var(--text-muted);
   line-height: 1.5;
 }
@@ -959,7 +959,7 @@
 }
 
 .resync-modal-loading-text {
-  font-size: 0.9rem;
+  font-size: var(--type-callout);
   color: var(--text-secondary);
 }
 
@@ -983,7 +983,7 @@
 }
 
 .resync-modal-stat-label {
-  font-size: 0.7rem;
+  font-size: var(--type-micro);
   text-transform: uppercase;
   color: var(--text-muted);
   font-weight: 700;
@@ -1007,7 +1007,7 @@
 }
 
 .resync-modal-stat-note {
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
   color: var(--text-muted);
 }
 
@@ -1027,11 +1027,11 @@
   gap: var(--space-2);
   color: var(--error);
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: var(--type-callout);
 }
 
 .resync-modal-warning-text {
-  font-size: 0.85rem;
+  font-size: var(--type-callout);
   color: var(--text-secondary);
   line-height: 1.5;
 }
@@ -1049,7 +1049,7 @@
 }
 
 .resync-modal-affected-chip {
-  font-size: 0.7rem;
+  font-size: var(--type-micro);
   font-weight: 600;
   padding: 0.15rem 0.4rem;
   background: var(--error-tint-bg);
@@ -1086,7 +1086,7 @@
 
 .resync-modal-line-kind {
   flex-shrink: 0;
-  font-size: 0.7rem;
+  font-size: var(--type-micro);
   font-weight: 600;
   color: var(--text-muted);
 }
@@ -1103,7 +1103,7 @@
 
 .resync-modal-changed-heading {
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: var(--type-callout);
   color: var(--text-primary);
 }
 
@@ -1118,7 +1118,7 @@
 }
 
 .resync-modal-success-text {
-  font-size: 0.88rem;
+  font-size: var(--type-callout);
   color: var(--success-text);
   font-weight: 600;
 }
@@ -1139,7 +1139,7 @@
 }
 
 .resync-modal-info-text {
-  font-size: 0.8rem;
+  font-size: var(--type-caption);
   color: var(--text-muted);
   line-height: 1.4;
 }
@@ -1292,7 +1292,7 @@
 }
 
 .cast-palette__name {
-  font-size: 0.72rem;
+  font-size: var(--type-caption);
   font-weight: 600;
   line-height: 1.2;
   overflow: hidden;
@@ -1449,7 +1449,7 @@
 }
 
 .cast-palette__narrator-name {
-  font-size: 0.72rem;
+  font-size: var(--type-caption);
   font-weight: 700;
   line-height: 1.2;
   overflow: hidden;

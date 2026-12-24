@@ -4,7 +4,7 @@ import './SettingsComponents.css';
 
 /** Muted explanatory line under a control. Not a live region: polls would make it noisy. */
 export const CapHintText: React.FC<{ id: string; children: React.ReactNode }> = ({ id, children }) => (
-  <p id={id} style={{ margin: '0.25rem 0 0 0', color: 'var(--text-muted)', fontSize: '0.8rem', lineHeight: 1.4 }}>
+  <p id={id} style={{ margin: '0.25rem 0 0 0', color: 'var(--text-muted)', fontSize: 'var(--type-caption)', lineHeight: 1.4 }}>
     {children}
   </p>
 );
@@ -24,7 +24,7 @@ export const CapWarningMessage: React.FC<{ id: string; children: React.ReactNode
       border: '1px solid var(--warning-tint-border)',
       background: 'var(--warning-tint-bg)',
       color: 'var(--warning-text)',
-      fontSize: '0.8rem',
+      fontSize: 'var(--type-caption)',
       lineHeight: 1.4,
     }}
   >
@@ -48,7 +48,7 @@ export const CapRefusalMessage: React.FC<{ id: string; children: React.ReactNode
       border: '1px solid var(--error-tint-border)',
       background: 'var(--error-tint-bg)',
       color: 'var(--error-text-strong)',
-      fontSize: '0.8rem',
+      fontSize: 'var(--type-caption)',
       lineHeight: 1.4,
     }}
   >
@@ -275,7 +275,7 @@ export const NumberStepper: React.FC<{
           border: 'none',
           background: 'transparent',
           color: 'var(--text-primary)',
-          fontSize: '0.9rem',
+          fontSize: 'var(--type-callout)',
           fontWeight: 800,
         }}
       />

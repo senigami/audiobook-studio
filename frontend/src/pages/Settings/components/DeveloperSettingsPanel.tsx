@@ -44,8 +44,8 @@ const DevLinkCard: React.FC<DevLinkCardProps> = ({ icon: Icon, title, descriptio
           <Icon size={20} />
         </div>
         <div>
-          <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-primary)' }}>{title}</h3>
-          <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: 1.5 }}>
+          <h3 style={{ margin: 0, fontSize: 'var(--type-reading)', color: 'var(--text-primary)' }}>{title}</h3>
+          <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-muted)', fontSize: 'var(--type-callout)', lineHeight: 1.5 }}>
             {description}
           </p>
         </div>

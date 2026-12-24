@@ -67,7 +67,7 @@ export const VoiceModulesPanel: React.FC<VoiceModulesPanelProps> = ({
 
     if (configurable.length === 0) {
         return (
-            <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+            <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: 'var(--type-callout)' }}>
                 No installed engines have configurable module settings.
             </div>
         );
@@ -95,7 +95,7 @@ export const VoiceModulesPanel: React.FC<VoiceModulesPanelProps> = ({
                     }}>
                         <Settings size={16} color="var(--action-primary)" />
                         <div>
-                            <span style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+                            <span style={{ fontWeight: 800, fontSize: 'var(--type-body)', color: 'var(--text-primary)' }}>
                                 {engine.display_name}
                             </span>
                             <span style={{ marginLeft: '0.5rem', fontSize: 'var(--type-caption)', color: 'var(--text-muted)' }}>
@@ -104,7 +104,7 @@ export const VoiceModulesPanel: React.FC<VoiceModulesPanelProps> = ({
                         </div>
                         <span style={{
                             marginLeft: 'auto',
-                            fontSize: '0.72rem',
+                            fontSize: 'var(--type-caption)',
                             fontWeight: 800,
                             padding: '2px 8px',
                             borderRadius: '99px',

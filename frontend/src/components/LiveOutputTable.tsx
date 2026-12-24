@@ -220,7 +220,7 @@ export const LiveOutputTable: React.FC<LiveOutputTableProps> = ({
             aria-pressed={hiddenTopics.length === 0}
             style={{
               padding: '4px 12px',
-              fontSize: '0.85rem',
+              fontSize: 'var(--type-callout)',
               borderRadius: '6px',
               height: '30px',
               border: 'none',
@@ -241,7 +241,7 @@ export const LiveOutputTable: React.FC<LiveOutputTableProps> = ({
               aria-pressed={!isTopicHidden(id)}
               style={{
                 padding: '4px 12px',
-                fontSize: '0.85rem',
+                fontSize: 'var(--type-callout)',
                 borderRadius: '6px',
                 height: '30px',
                 border: 'none',
@@ -261,13 +261,13 @@ export const LiveOutputTable: React.FC<LiveOutputTableProps> = ({
         </button>
         <button type="button" className="btn-ghost" onClick={handleClear}>Clear</button>
         <button type="button" className="btn-ghost" onClick={() => void handleCopy()}>Copy JSON</button>
-        <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+        <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontSize: 'var(--type-callout)' }}>
           {filteredRecords.length} / {records.length} entries
         </span>
       </div>
 
       <div className="live-output-table-wrapper" style={{ flex: 1, minHeight: 0, overflow: 'auto', border: '1px solid var(--border)', borderRadius: 8, background: 'var(--surface)' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--type-caption)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' }}>
           <thead style={{ position: 'sticky', top: 0, background: 'var(--surface)', zIndex: 'var(--z-raised)' }}>
             <tr>
               {COLUMNS.map(label => (
