@@ -105,6 +105,26 @@ jobs:
       - name: Check the licence file names and the credit line
         run: python scripts/check_licence_credit.py
 
+  # Plan-doc status markers carry evidence (#197). Pull requests into studio-2.0 only: the
+  # check diffs the branch from its merge base with studio-2.0, so it needs full history. A
+  # release PR from studio-2.0 into main would diff everything since the v1 split instead.
+  check-plan-status-evidence:
+    name: Check plan status evidence
+    if: github.event_name == 'pull_request' && github.base_ref == 'studio-2.0'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Done markers in changed plan docs carry a PR, commit or path:line
+        run: python scripts/check_plan_status_evidence.py --base origin/studio-2.0 --head HEAD
+
   # Builds the tour-only demo bundle, then serves it from a subpath and crawls it in
   # Chrome (broken images, >=400 responses, left nav after Home). A vite build is slow,
   # so on pull requests it runs only when something under frontend/ or a check changed.

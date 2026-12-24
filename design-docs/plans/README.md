@@ -28,6 +28,35 @@ your question:
   its own done/pending markers are point-in-time snapshots that go stale, so don't trust them for
   status; use `REMAINING_TASKS.md`/`COMPLETED_WORK.md` for that.
 
+## Status markers carry evidence
+
+A line that marks something done is a claim about the code, so it carries a pointer someone can
+follow (#197). This covers a ticked box; a `Status:` field whose value opens with done, built,
+shipped or complete (at the start of a line or after a `·` or `|` separator); a heading with DONE
+in capitals; and a table cell that is a tick emoji or opens with DONE, Shipped, Built or Complete
+followed by the cell end, punctuation or a date. The pointer goes on the same line, or on the next
+line when that line continues the same item (a wrapped line, a nested sub-item, or the first line
+under a heading):
+
+- a PR or issue number (`#602`) or a GitHub pull, issue or commit URL;
+- a commit sha, 7 to 40 hex characters;
+- a repo path with a line, such as `app/tts_server/server.py:493`.
+
+When there is honestly nothing to point at (an owner listening check, a decision with no code),
+write `evidence: none (why)` on the marker line, with the reason in the brackets.
+
+`scripts/check_plan_status_evidence.py` enforces this on the pre-push hook and in CI. It checks only
+lines a branch adds under `design-docs/plans/`, diffed from the merge base with `studio-2.0` (on a
+push with no `origin/studio-2.0`, from what the remote already has), so old markers are not flagged
+until someone edits them; rewording a line that was already done counts as
+carried over. Lines inside fenced code blocks are ignored. It checks that a pointer is there, not
+that the pointer is right or still current: a marker can still go stale after it is written.
+
+```
+- [x] Collector queue batches mutations (#561, frontend/src/editor/collector.ts:40)
+- [x] Owner listened to the mixed render. evidence: none (ear check, no artifact)
+```
+
 ## Folder structure
 
 | Folder | Meaning |

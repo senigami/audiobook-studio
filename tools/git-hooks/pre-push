@@ -90,10 +90,12 @@ DIFF_OUT=""
 DIFF_FAILED=0
 for R in "${PUSH_RANGES[@]}"; do
     # stdout only: merging stderr in would turn a warning on a SUCCESSFUL diff into a filename
-    out="$(git diff --name-only "$R" 2>/dev/null)"
+    # core.quotePath=false: by default git quotes a non-ASCII name ("caf\303\251.md"), and a
+    # quoted name never matches the path tests below, so its gates would silently not run.
+    out="$(git -c core.quotePath=false diff --name-only "$R" 2>/dev/null)"
     if [ $? -ne 0 ]; then
         echo "── could not compute the diff for ${R}:"
-        git diff --name-only "$R" 2>&1 >/dev/null | sed 's/^/     /'
+        git -c core.quotePath=false diff --name-only "$R" 2>&1 >/dev/null | sed 's/^/     /'
         DIFF_FAILED=1
     else
         DIFF_OUT="${DIFF_OUT}${out}"$'\n'
@@ -122,7 +124,10 @@ echo "Pre-push gates (${#CHANGED_FILES[@]} changed files, ${SCOPE})"
 BACKEND_PY_FILES=()
 BACKEND_TEST_FILES=()
 FRONTEND_FILES=()
+PLAN_DOCS_CHANGED=0
 for FILE in "${CHANGED_FILES[@]}"; do
+    # Before the existence test: a deleted plan doc is still a plan-doc change.
+    if [[ "$FILE" =~ ^design-docs/plans/.*\.md$ ]]; then PLAN_DOCS_CHANGED=1; fi
     [ -e "$FILE" ] || continue
     if [[ "$FILE" =~ ^app/.*\.py$ || "$FILE" =~ ^tests/.*\.py$ ]]; then BACKEND_PY_FILES+=("$FILE"); fi
     if [[ "$FILE" =~ ^tests/.*\.py$ ]]; then BACKEND_TEST_FILES+=("$FILE"); fi
@@ -156,6 +161,26 @@ gate_tracked_links() {
     return 0
 }
 run "tracked links resolve" gate_tracked_links
+
+# Gate: a plan-doc line that newly marks something done must carry evidence (#197). Each
+# pushed head is diffed from its merge base with origin/studio-2.0 (the branch's own lines,
+# never the base's, even after studio-2.0 was merged in), or from the pushed range's left
+# side when there is no origin/studio-2.0. The script exits 2 when git cannot answer, and
+# that is a failure here, never a pass.
+gate_plan_status() {
+    local R base rc=0
+    for R in "$@"; do
+        base="${R%%...*}"
+        if git show-ref --verify --quiet refs/remotes/origin/studio-2.0; then base="origin/studio-2.0"; fi
+        python3 scripts/check_plan_status_evidence.py --base "$base" --head "${R##*...}" || rc=1
+    done
+    return "$rc"
+}
+if [ "$PLAN_DOCS_CHANGED" -eq 1 ]; then
+    run "plan status markers carry evidence" gate_plan_status "${PUSH_RANGES[@]}"
+else
+    echo "── plan status: no changed plan docs, skipped"
+fi
 
 if [ "${#BACKEND_PY_FILES[@]}" -gt 0 ]; then
     run "ruff (changed backend files)" ./venv/bin/python -m ruff check "${BACKEND_PY_FILES[@]}"
