@@ -105,6 +105,25 @@ jobs:
       - name: Check the licence file names and the credit line
         run: python scripts/check_licence_credit.py
 
+  # Plan-doc status markers carry evidence (#197). Pull requests only: the check diffs the
+  # branch from its merge base with the target, so it needs full history and a base ref.
+  check-plan-status-evidence:
+    name: Check plan status evidence
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Done markers in changed plan docs carry a PR, commit or path:line
+        run: python scripts/check_plan_status_evidence.py --base "origin/${{ github.base_ref }}" --head HEAD
+
   # Builds the tour-only demo bundle, then serves it from a subpath and crawls it in
   # Chrome (broken images, >=400 responses, left nav after Home). A vite build is slow,
   # so on pull requests it runs only when something under frontend/ or a check changed.

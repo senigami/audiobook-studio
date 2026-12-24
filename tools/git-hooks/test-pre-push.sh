@@ -106,6 +106,37 @@ else
     else echo "  FAIL  a seeded violation went undetected: the default pattern is dead"; FAIL=$((FAIL+1)); fi
 fi
 
+# The plan-status gate (#197): same two failure shapes. A ref git cannot resolve must fail,
+# and a seeded evidence-free tick must be caught by the REAL patterns. The probe commit is
+# built with a throwaway index and never moves a branch, so the tree and HEAD are untouched.
+echo "  ---- plan-status gate (real function, extracted)"
+eval "$(sed -n '/^gate_plan_status() {/,/^}/p' "$HOOK")"
+if ! declare -f gate_plan_status >/dev/null; then
+    echo "  FAIL  could not extract gate_plan_status from $HOOK (did it get renamed?)"
+    FAIL=$((FAIL+1))
+else
+    gate_plan_status "$UNKNOWN...$UNKNOWN" >/dev/null 2>&1
+    if [ $? -ne 0 ]; then echo "  pass  a ref git cannot resolve is a failure, not a clean sweep"; PASS=$((PASS+1))
+    else echo "  FAIL  the plan-status gate passed on a ref git cannot resolve"; FAIL=$((FAIL+1)); fi
+
+    PROBE_INDEX="$(mktemp "${TMPDIR:-/tmp}/plan-probe-index.XXXXXX")"
+    PROBE_BLOB="$(printf '# probe\n\n- [x] seeded tick with nothing behind it\n' | git hash-object -w --stdin)"
+    PROBE_COMMIT=""
+    if GIT_INDEX_FILE="$PROBE_INDEX" git read-tree HEAD \
+        && GIT_INDEX_FILE="$PROBE_INDEX" git update-index --add --cacheinfo "100644,$PROBE_BLOB,design-docs/plans/__gate-probe.md" \
+        && PROBE_TREE="$(GIT_INDEX_FILE="$PROBE_INDEX" git write-tree)"; then
+        PROBE_COMMIT="$(git commit-tree "$PROBE_TREE" -p HEAD -m "plan-status gate probe")"
+    fi
+    rm -f "$PROBE_INDEX"
+    if [ -z "$PROBE_COMMIT" ]; then
+        echo "  FAIL  could not build the plan-status probe commit"; FAIL=$((FAIL+1))
+    else
+        gate_plan_status "HEAD...$PROBE_COMMIT" >/dev/null 2>&1
+        if [ $? -ne 0 ]; then echo "  pass  the DEFAULT patterns catch a seeded evidence-free tick"; PASS=$((PASS+1))
+        else echo "  FAIL  a seeded evidence-free tick went undetected"; FAIL=$((FAIL+1)); fi
+    fi
+fi
+
 echo ""
 if [ "$FAIL" -gt 0 ]; then echo "$FAIL failed, $PASS passed"; exit 1; fi
 echo "all $PASS passed"
