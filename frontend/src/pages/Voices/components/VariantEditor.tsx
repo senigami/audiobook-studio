@@ -501,6 +501,9 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
                             onClick={handlePlayClick}
                         className="btn-ghost hover-bg-subtle variant-editor__play-btn"
                         disabled={!canPreviewOrGenerate || isTesting}
+                        aria-label={`${profile.preview_url
+                            ? (isPlaying ? 'Pause' : 'Play')
+                            : 'Generate'} ${getVariantDisplayName(profile)} sample`}
                         title={!profile.preview_url && !engineUsable
                             ? `Engine ${activeEngine?.display_name || formatVoiceEngineLabel(engine)} is disabled or unavailable.`
                             : !hasBuildMaterial

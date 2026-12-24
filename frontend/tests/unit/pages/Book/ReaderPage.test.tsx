@@ -76,4 +76,13 @@ describe('ReaderPage (standalone route)', () => {
     });
     expect(screen.getByTestId('reader-idle')).toBeInTheDocument();
   });
+
+  it('has one level-1 heading naming the page (#321)', async () => {
+    renderRoute();
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Reader' })).toBeInTheDocument();
+  });
 });

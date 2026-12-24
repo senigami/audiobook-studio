@@ -119,6 +119,20 @@ describe('VariantEditor', () => {
         engines: [],
     };
 
+    describe('play button accessible name (#321)', () => {
+        it('names the play button after the variant, not only a title tooltip', () => {
+            vi.mocked(useReducedMotion).mockReturnValue(false);
+            render(<VariantEditor {...baseProps} profile={softProfile} />);
+            expect(screen.getByRole('button', { name: 'Play Soft sample' })).toBeInTheDocument();
+        });
+
+        it('names it Generate when the variant has no preview yet', () => {
+            vi.mocked(useReducedMotion).mockReturnValue(false);
+            render(<VariantEditor {...baseProps} profile={{ ...softProfile, preview_url: null }} />);
+            expect(screen.getByRole('button', { name: 'Generate Soft sample' })).toBeInTheDocument();
+        });
+    });
+
     describe('play-pulse reduced-motion guard (DC-004)', () => {
         it('animates the play-pulse when the user has no motion preference', () => {
             vi.mocked(useReducedMotion).mockReturnValue(false);

@@ -89,6 +89,9 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
     if (projects.length === 0) {
         return (
             <div className="project-library-empty-page">
+                <h1 className="project-library-visually-hidden-heading">
+                    Library
+                </h1>
                 <div className="project-library-empty-content">
                     <Book size={56} className="project-library-empty-icon" />
                     <div className="project-library-empty-copy">

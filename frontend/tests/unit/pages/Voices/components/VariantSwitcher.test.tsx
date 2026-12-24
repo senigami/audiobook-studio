@@ -7,12 +7,11 @@
  * (task 005), roving-tabindex keyboard nav in both orientations, and
  * performance-tag chip capping (via `VoicePillRow`'s existing `max` prop).
  *
- * Re-model coverage (this round): the switcher is `role="listbox"` +
- * `role="option"` (not the previous `tablist`/`tab`, which fabricated an
- * `aria-controls` pointing at a panel that never existed — a real bug, not
- * just a lint nit), and roving tabindex now also governs the row's nested
- * play/default-star controls so an inactive row contributes zero Tab
- * stops (previously always-focusable regardless of row state).
+ * Re-model coverage: each row holds sibling play, select and default-star
+ * buttons, none nested in another (#578; the earlier listbox/option model
+ * nested the play and star buttons inside the option). Roving tabindex
+ * governs all of a row's buttons so an inactive row contributes zero Tab
+ * stops.
  */
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -66,7 +65,8 @@ describe('VariantSwitcher', () => {
                 voiceName="Aria Nova"
             />
         );
-        fireEvent.click(screen.getByRole('option', { name: /Angry/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Angry/ }));
+        expect(onSelect).toHaveBeenCalledTimes(1);
         expect(onSelect).toHaveBeenCalledWith(profiles[1].name);
     });
 
@@ -126,9 +126,9 @@ describe('VariantSwitcher', () => {
                 voiceName="Aria Nova"
             />
         );
-        const options = screen.getAllByRole('option');
-        options[0].focus();
-        fireEvent.keyDown(options[0], { key: 'ArrowRight' });
+        const calm = screen.getByRole('button', { name: /^Calm/ });
+        calm.focus();
+        fireEvent.keyDown(calm, { key: 'ArrowRight' });
         expect(onSelect).toHaveBeenCalledWith(profiles[1].name);
     });
 
@@ -144,14 +144,14 @@ describe('VariantSwitcher', () => {
                 voiceName="Aria Nova"
             />
         );
-        const options = screen.getAllByRole('option');
-        options[0].focus();
-        fireEvent.keyDown(options[0], { key: 'ArrowDown' });
+        const first = screen.getByRole('button', { name: /^A\b/ });
+        first.focus();
+        fireEvent.keyDown(first, { key: 'ArrowDown' });
         expect(onSelect).toHaveBeenCalledWith(profiles[1].name);
 
         // ArrowRight/ArrowLeft must NOT navigate in rail (vertical) mode.
         onSelect.mockClear();
-        fireEvent.keyDown(options[0], { key: 'ArrowRight' });
+        fireEvent.keyDown(first, { key: 'ArrowRight' });
         expect(onSelect).not.toHaveBeenCalled();
     });
 
@@ -170,14 +170,14 @@ describe('VariantSwitcher', () => {
                 voiceName="Aria Nova"
             />
         );
-        expect(screen.getByRole('option')).not.toHaveAttribute('aria-controls');
+        expect(screen.getByRole('button', { name: /^Calm/ })).not.toHaveAttribute('aria-controls');
     });
 
-    it('Tab from outside the group lands on exactly one element: the active option', () => {
+    it('only the active row\'s buttons are Tab stops', () => {
         // Regression for A11Y-2: previously the nested play/default-star
         // controls were always tabIndex=0 regardless of row state, so an
         // inactive row (even one that sorts before the active row in DOM)
-        // would still produce reachable Tab stops before the active option.
+        // would still produce reachable Tab stops before the active row.
         const profiles = [
             makeProfile({ variant_name: 'Calm' }),
             makeProfile({ variant_name: 'Angry' }), // active — sorts second
@@ -194,12 +194,13 @@ describe('VariantSwitcher', () => {
                 />
             </>
         );
-        const options = screen.getAllByRole('option');
-        const inactiveOption = options[0];
-        const activeOption = options[1];
+        const inactiveSelect = screen.getByRole('button', { name: /^Calm/ });
+        const activeSelect = screen.getByRole('button', { name: /^Angry/ });
 
-        expect(inactiveOption).toHaveAttribute('tabIndex', '-1');
-        expect(activeOption).toHaveAttribute('tabIndex', '0');
+        expect(inactiveSelect).toHaveAttribute('tabIndex', '-1');
+        expect(activeSelect).toHaveAttribute('tabIndex', '0');
+        expect(activeSelect).toHaveAttribute('aria-current', 'true');
+        expect(inactiveSelect).not.toHaveAttribute('aria-current');
 
         // The inactive row's nested play/star controls must not be Tab
         // stops either — only the active row's own controls should be.
@@ -265,5 +266,90 @@ describe('VariantSwitcher', () => {
         expect(playButton.style.height).toBe('44px');
         expect(starButton.style.width).toBe('44px');
         expect(starButton.style.height).toBe('44px');
+    });
+
+    it('no interactive element sits inside another (#578)', () => {
+        // Three tags so the chip row renders its own "+1" overflow button too.
+        const profiles = [
+            makeProfile({ variant_name: 'Calm', performance_tags: ['soft', 'slow', 'warm'] }),
+            makeProfile({ variant_name: 'Angry' }),
+        ];
+        const { container } = render(
+            <VariantSwitcher
+                profiles={profiles}
+                selectedVariantName={profiles[0].name}
+                onSelect={vi.fn()}
+                onSetDefault={vi.fn()}
+                voiceName="Aria Nova"
+            />
+        );
+        const interactive = 'button, a[href], input, select, textarea, [tabindex], [role="button"], [role="option"]';
+        const controls = Array.from(container.querySelectorAll(interactive));
+        expect(controls.length).toBeGreaterThan(0);
+        expect(screen.getByRole('button', { name: 'Show 1 more attributes' })).toBeInTheDocument();
+        for (const el of controls) {
+            expect(el.parentElement?.closest(interactive)).toBeNull();
+        }
+    });
+
+    it('clicking a row outside its buttons still selects it', () => {
+        const profiles = [
+            makeProfile({ variant_name: 'Calm' }),
+            makeProfile({ variant_name: 'Angry' }),
+        ];
+        const onSelect = vi.fn();
+        render(
+            <VariantSwitcher
+                profiles={profiles}
+                selectedVariantName={profiles[0].name}
+                onSelect={onSelect}
+                onSetDefault={vi.fn()}
+                voiceName="Aria Nova"
+            />
+        );
+        const row = screen.getByRole('button', { name: /^Angry/ }).closest('.variant-switcher__item')!;
+        fireEvent.click(row);
+        expect(onSelect).toHaveBeenCalledTimes(1);
+        expect(onSelect).toHaveBeenCalledWith(profiles[1].name);
+    });
+
+    it('arrow keys, Home and End move focus to the newly selected row\'s select button', () => {
+        const profiles = ['A', 'B', 'C'].map(n => makeProfile({ variant_name: n }));
+        render(
+            <VariantSwitcher
+                profiles={profiles}
+                selectedVariantName={profiles[0].name}
+                onSelect={vi.fn()}
+                onSetDefault={vi.fn()}
+                voiceName="Aria Nova"
+            />
+        );
+        const select = (n: string) => screen.getByRole('button', { name: new RegExp(`^${n}\\b`) });
+        select('A').focus();
+        fireEvent.keyDown(select('A'), { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(select('B'));
+        fireEvent.keyDown(select('B'), { key: 'End' });
+        expect(document.activeElement).toBe(select('C'));
+        fireEvent.keyDown(select('C'), { key: 'Home' });
+        expect(document.activeElement).toBe(select('A'));
+    });
+
+    it('a mouse click on a row moves focus to its select button', () => {
+        const profiles = [
+            makeProfile({ variant_name: 'Calm' }),
+            makeProfile({ variant_name: 'Angry' }),
+        ];
+        render(
+            <VariantSwitcher
+                profiles={profiles}
+                selectedVariantName={profiles[0].name}
+                onSelect={vi.fn()}
+                onSetDefault={vi.fn()}
+                voiceName="Aria Nova"
+            />
+        );
+        const angry = screen.getByRole('button', { name: /^Angry/ });
+        fireEvent.click(angry.closest('.variant-switcher__item')!);
+        expect(document.activeElement).toBe(angry);
     });
 });
