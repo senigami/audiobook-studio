@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, act, within, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { MemoryRouter, useSearchParams } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { BoothTool } from '@/pages/ChapterEditor/components/DirectorsConsole/BoothTool';
 import { resetLineFlagsForTests } from '@/pages/ChapterEditor/components/DirectorsConsole/BoothTool/LineFlags';
 import { getSnapshot, reportTime, resetPlayerBusForTests, notifyEnded } from '@/store/playerBus';
@@ -67,8 +67,8 @@ const AUDIO_URL = '/api/projects/proj-123/chapters/chap-1/assets/audio?filename=
 
 function renderListen() {
   return render(
-    <MemoryRouter initialEntries={['/?chapter=chap-1']}>
-      <BoothToolBody />
+    <MemoryRouter initialEntries={['/book/proj-123/chapter/chap-1']}>
+      <Routes><Route path="/book/:bookId/chapter/:chapterId" element={<BoothToolBody />} /></Routes>
     </MemoryRouter>,
   );
 }
@@ -101,14 +101,33 @@ describe('Listen', () => {
     resetPlayerBusForTests();
   });
 
+  // #583: the chapter route is the one source. A stale ?chapter= naming
+  // another chapter is ignored, and there is no first-chapter fallback.
+  it.each([
+    ['/book/proj-123/chapter/chap-9?chapter=chap-1'],
+    ['/book/proj-123/chapter/chap-9'],
+  ])('loads the route chapter only (%s)', async (entry) => {
+    render(
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes><Route path="/book/:bookId/chapter/:chapterId" element={<BoothToolBody />} /></Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(mockFetchScriptView).toHaveBeenCalled());
+    expect(mockFetchScriptView.mock.calls.map((call) => call[0])).toEqual(['chap-9']);
+  });
+
   it('keeps the later chapter when an earlier response arrives after a chapter switch', async () => {
     const resolvers: Record<string, (value: ScriptViewResponse) => void> = {};
     mockFetchScriptView = vi.fn((id: string) => new Promise<ScriptViewResponse>((resolve) => { resolvers[id] = resolve; }));
     function Switcher() {
-      const [, setParams] = useSearchParams();
-      return <><button onClick={() => setParams({ chapter: 'chap-2' })}>Next chapter</button><BoothToolBody /></>;
+      const navigate = useNavigate();
+      return <><button onClick={() => navigate('/book/proj-123/chapter/chap-2')}>Next chapter</button><BoothToolBody /></>;
     }
-    render(<MemoryRouter initialEntries={['/?chapter=chap-1']}><Switcher /></MemoryRouter>);
+    render(
+      <MemoryRouter initialEntries={['/book/proj-123/chapter/chap-1']}>
+        <Routes><Route path="/book/:bookId/chapter/:chapterId" element={<Switcher />} /></Routes>
+      </MemoryRouter>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Next chapter' }));
     await act(async () => resolvers['chap-2']({ ...SCRIPT, chapter_id: 'chap-2', spans: [span('later', 'Later chapter.')], paragraphs: [{ id: 'p2', span_ids: ['later'] }] }));
     expect(await screen.findByText('Later chapter.')).toBeInTheDocument();

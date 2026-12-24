@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { AlertTriangle, PenLine, Scissors } from 'lucide-react';
 import type { DirectorsTool } from '../types';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
@@ -43,10 +43,11 @@ function excerpt(text: string, words = 8): string {
  * ignore clicks, so an edit is never abandoned by a stray click.
  */
 const ReviseToolBody: React.FC = () => {
-  const { chapters, characters: bookCharacters = [], reload: reloadBook } = useBookDataContext();
-  const [searchParams] = useSearchParams();
+  const { characters: bookCharacters = [], reload: reloadBook } = useBookDataContext();
   const { setDirty } = useDirtyGuard();
-  const resolvedChapterId = searchParams.get('chapter') || chapters[0]?.id || null;
+  // The chapter route is the one source (#583); no ?chapter=, no fallback.
+  const { chapterId: routeChapterId } = useParams<{ chapterId?: string }>();
+  const resolvedChapterId = routeChapterId || null;
 
   const { script, setScript, loading, reload } = useChapterScript(resolvedChapterId);
   const characters = useMemo(() => withIdentityColors(bookCharacters), [bookCharacters]);

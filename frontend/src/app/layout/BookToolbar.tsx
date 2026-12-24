@@ -1,6 +1,6 @@
 import { useRef, useSyncExternalStore } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
-import { useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { useMatch, useNavigate } from 'react-router-dom';
 import { Archive, ChevronDown, ChevronLeft, Ellipsis } from 'lucide-react';
 import { getBookIdentitySnapshot, subscribeBookIdentity } from '@/app/layout/bookIdentityStore';
 import { ToolbarMenu, type ToolbarMenuEntry } from '@/pages/ChapterEditor/components/DirectorsConsole/ToolbarMenu';
@@ -26,7 +26,6 @@ interface BookToolbarProps {
  */
 export function BookToolbar({ leading }: BookToolbarProps) {
   const navigate = useNavigate();
-  const location = useLocation();
   const stageMatch = useMatch('/book/:bookId/:stage');
   const bookMatch = useMatch('/book/:bookId/*');
   const isPhone = useMediaQuery('(max-width: 768px)');
@@ -43,12 +42,7 @@ export function BookToolbar({ leading }: BookToolbarProps) {
   const title = knownIdentity?.title ?? '';
   const subtitle = knownIdentity ? summarizeChapterProgress(knownIdentity.chapters, knownIdentity.jobs) : null;
 
-  const stageHref = (target: BookStage) => {
-    // Carry ?chapter= so the chapter tools keep their chapter across stages.
-    const chapterParam = new URLSearchParams(location.search).get('chapter');
-    const base = `/book/${encodeURIComponent(bookId)}/${target}`;
-    return chapterParam ? `${base}?chapter=${encodeURIComponent(chapterParam)}` : base;
-  };
+  const stageHref = (target: BookStage) => `/book/${encodeURIComponent(bookId)}/${target}`;
 
   const goToStage = (target: BookStage) => {
     if (target !== stage) navigate(stageHref(target));

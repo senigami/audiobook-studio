@@ -1,6 +1,6 @@
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { MemoryRouter, useSearchParams } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { ReviseTool } from '@/pages/ChapterEditor/components/DirectorsConsole/ReviseTool';
 import type { ScriptSpan, ScriptViewResponse } from '@/types';
 
@@ -71,8 +71,8 @@ const LONG_NO_BREAK = 'word '.repeat(130).trim();
 
 function renderRevise() {
   return render(
-    <MemoryRouter initialEntries={['/?chapter=chap-1']}>
-      <ReviseToolBody />
+    <MemoryRouter initialEntries={['/book/proj-123/chapter/chap-1']}>
+      <Routes><Route path="/book/:bookId/chapter/:chapterId" element={<ReviseToolBody />} /></Routes>
     </MemoryRouter>,
   );
 }
@@ -88,14 +88,33 @@ describe('Revise', () => {
     mockSplitSegment = vi.fn();
   });
 
+  // #583: the chapter route is the one source. A stale ?chapter= naming
+  // another chapter is ignored, and there is no first-chapter fallback.
+  it.each([
+    ['/book/proj-123/chapter/chap-9?chapter=chap-1'],
+    ['/book/proj-123/chapter/chap-9'],
+  ])('loads the route chapter only (%s)', async (entry) => {
+    render(
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes><Route path="/book/:bookId/chapter/:chapterId" element={<ReviseToolBody />} /></Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(mockFetchScriptView).toHaveBeenCalled());
+    expect(mockFetchScriptView.mock.calls.map((call) => call[0])).toEqual(['chap-9']);
+  });
+
   it('keeps the later chapter when an earlier response arrives after a chapter switch', async () => {
     const resolvers: Record<string, (value: ScriptViewResponse) => void> = {};
     mockFetchScriptView = vi.fn((id: string) => new Promise<ScriptViewResponse>((resolve) => { resolvers[id] = resolve; }));
     function Switcher() {
-      const [, setParams] = useSearchParams();
-      return <><button onClick={() => setParams({ chapter: 'chap-2' })}>Next chapter</button><ReviseToolBody /></>;
+      const navigate = useNavigate();
+      return <><button onClick={() => navigate('/book/proj-123/chapter/chap-2')}>Next chapter</button><ReviseToolBody /></>;
     }
-    render(<MemoryRouter initialEntries={['/?chapter=chap-1']}><Switcher /></MemoryRouter>);
+    render(
+      <MemoryRouter initialEntries={['/book/proj-123/chapter/chap-1']}>
+        <Routes><Route path="/book/:bookId/chapter/:chapterId" element={<Switcher />} /></Routes>
+      </MemoryRouter>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Next chapter' }));
     await act(async () => resolvers['chap-2']({ ...script([span('later', 'Later chapter.')]), chapter_id: 'chap-2' }));
     expect(await screen.findByText('Later chapter.')).toBeInTheDocument();

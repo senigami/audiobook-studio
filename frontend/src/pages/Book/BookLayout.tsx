@@ -1,5 +1,5 @@
 import { api } from '@/api';
-import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useEffect, useMemo } from 'react';
 import { setBookIdentity } from '@/app/layout/bookIdentityStore';
 import { recordRecentBook } from '@/app/layout/recentBooks';
@@ -131,7 +131,6 @@ function BookIdentityPublisher() {
 /** Chapter Workspace — renders when a chapter is opened from Contents. */
 function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: string }) {
   const { actions, chapters, jobs, reload, project, engines, projectVoiceStatus, speakerProfiles } = useBookDataContext();
-  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const chapter = chapters.find((c) => c.id === chapterId);
@@ -141,19 +140,6 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
   useEffect(() => {
     setLastChapter(bookId, chapterId);
   }, [bookId, chapterId]);
-
-  // Sync the route-level chapterId into ?chapter= so the workspace tools
-  // (which read searchParams.get('chapter')) pick up the correct chapter.
-  // Replace rather than push so the extra param doesn't pollute history.
-  // Depends only on chapterId: the guard is idempotent, and including
-  // setSearchParams would create a re-entrancy loop.
-  useEffect(() => {
-    if (searchParams.get('chapter') !== chapterId) {
-      const next = new URLSearchParams(searchParams);
-      next.set('chapter', chapterId);
-      setSearchParams(next, { replace: true });
-    }
-  }, [chapterId]); // intentional: see comment above
 
   const chapterJob = useMemo(
     () => pickRelevantJob(
