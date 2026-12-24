@@ -186,7 +186,7 @@ def _render(
         with patch("app.orchestration.tasks.synthesis._manifest_resource_claim", side_effect=cap), \
              patch("app.orchestration.tasks.segment_synthesis._manifest_resource_claim", side_effect=cap), \
              patch("app.engines.watchdog.get_watchdog", return_value=watchdog), \
-             patch("tts_engines.tts_mixed.handler.stitch_segments", side_effect=_fake_stitch), \
+             patch("app.engines.audio_ops.stitch_segments", side_effect=_fake_stitch), \
              patch("tts_engines.tts_mixed.handler.get_audio_duration", return_value=1.0), \
              patch("app.api.ws.manager.broadcast", side_effect=sink), \
              patch.object(segment_synthesis.SegmentSynthesisTask, "run",

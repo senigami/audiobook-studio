@@ -160,6 +160,16 @@ def update_segments_status_bulk(sids, chapter_id, status):
     return _fn(sids, chapter_id, status)
 
 
+def write_back_segment_audio_guarded(fingerprints, audio_file_path, chapter_id):
+    from app.db.segments import write_back_segment_audio_guarded as _fn  # noqa: PLC0415
+    return _fn(fingerprints, audio_file_path, chapter_id)
+
+
+def group_write_back_fingerprints(group):
+    from app.domain.chunk_groups import group_write_back_fingerprints as _fn  # noqa: PLC0415
+    return _fn(group)
+
+
 def clear_duplicate_segment_audio_paths(chapter_id, group_sids, filename):
     from app.db import clear_duplicate_segment_audio_paths as _fn  # noqa: PLC0415
     return _fn(chapter_id, group_sids, filename)
@@ -313,8 +323,9 @@ def render_one_group(
         group: A ``build_chunk_groups`` chunk-group dict.
         chapter_dir: The chapter's asset directory (``pdir`` in the
             sequential caller).
-        chapter_id: Owning chapter id, used only for the segment-updated
-            broadcast/dedup calls (best-effort — omitted safely when unknown).
+        chapter_id: Owning chapter id, used for the segment-updated
+            broadcast/dedup calls and the guarded done write (best-effort —
+            omitted safely when unknown).
         on_output: Marker/log sink — the caller's orchestrator listener.
         cancel_check: Returns True if the render should abort.
         task_id: The id attributed to emitted markers (``task_id=`` kwarg to
@@ -324,10 +335,11 @@ def render_one_group(
         safe_mode: Whether to sanitize/split text before synthesis.
         lexicon_entries: Pre-loaded project lexicon entries (loaded once by
             the caller — zero-impact when empty/``None``).
-        persist_done: Write the group's rows done when it renders. The
-            chapter fan-out passes False and writes them through the
-            write-back guard itself, so an edit made during the render is
-            never overwritten with the old audio (#522).
+        persist_done: Write the group's rows done when it renders. With a
+            chapter_id the write goes through the write-back guard, and a
+            line edited during the render fails the group (#531). The
+            chapter fan-out passes False and writes them through the guard
+            itself (#522).
 
     Returns:
         RenderGroupResult: ``"completed"`` with ``output_path`` set on
@@ -357,6 +369,11 @@ def render_one_group(
         silent = render_silent_group(group, chapter_dir)
         on_output(f"[SEGMENT_SAVED] {silent.absolute()}\n")
         return RenderGroupResult(status="completed", output_path=silent)
+
+    # What each line looked like when its render started: the done write
+    # below goes through the same guard as the chapter fan-out, so a line
+    # edited during the render keeps its edit (#531).
+    fingerprints = group_write_back_fingerprints(group) if persist_done and chapter_id else None
 
     # The orchestrator's marker pipeline owns chapter-level progress:
     # [START_SEGMENT] sets the active segment, [PROGRESS] lines drive weighted
@@ -408,7 +425,14 @@ def render_one_group(
         f"[SEGMENT_ENGINE_SAMPLE] {segment_id} {engine} {len(chunk_text)} {segment_render_seconds:.3f}\n"
     )
 
-    if persist_done:
+    if persist_done and fingerprints:
+        writeback = write_back_segment_audio_guarded(fingerprints, seg_out.name, chapter_id)
+        if writeback["applied"]:
+            clear_duplicate_segment_audio_paths(chapter_id, writeback["applied"], seg_out.name)
+        if writeback["stale"]:
+            return RenderGroupResult(status="failed", message="The line changed while it was rendering.")
+    elif persist_done:
+        # No chapter to check the lines against (a caller outside a chapter).
         generated_at = time.time()
         group_sids = [gs["id"] for gs in group["segments"]]
         update_segments_bulk(
@@ -417,8 +441,6 @@ def render_one_group(
             audio_file_path=seg_out.name,
             audio_generated_at=generated_at,
         )
-        if chapter_id:
-            clear_duplicate_segment_audio_paths(chapter_id, group_sids, seg_out.name)
 
     return RenderGroupResult(status="completed", output_path=seg_out)
 

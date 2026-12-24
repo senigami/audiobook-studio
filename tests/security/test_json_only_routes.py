@@ -16,7 +16,6 @@ def client():
 
 _ROUTES = [
     ("put", "/api/segments/seg-1", {"text_content": "x"}),
-    ("post", "/api/chapters/ch-1/sync-segments", {"text": "x"}),
     ("post", "/api/speaker-profiles/Nobody/settings", {"speed": 1.0}),
     ("post", "/api/speaker-profiles/Nobody/versions/ab-test", {"version_a_id": "a", "version_b_id": "b", "test_text": "t"}),
 ]
@@ -27,7 +26,6 @@ def test_text_plain_body_is_refused_with_415(client, method, path, body):
     from unittest.mock import patch
 
     with patch("app.api.routers.chapters.update_segment") as update, \
-            patch("app.api.routers.chapters.sync_chapter_segments") as sync, \
             patch("app.api.routers.voices_actions.update_speaker_settings") as speaker:
         response = getattr(client, method)(
             path, content=json.dumps(body), headers={**_HEADERS, "Content-Type": "text/plain"}
@@ -35,7 +33,6 @@ def test_text_plain_body_is_refused_with_415(client, method, path, body):
 
     assert response.status_code == 415
     update.assert_not_called()
-    sync.assert_not_called()
     speaker.assert_not_called()
 
 

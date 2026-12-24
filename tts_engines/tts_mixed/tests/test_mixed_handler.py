@@ -19,6 +19,10 @@ def clean_db(tmp_path):
     import app.db.core
     importlib.reload(app.db.core)
     app.db.core.init_db()
+    # The done write goes through the write-back guard, which reads the
+    # render-block columns the versioned migrations add (text_hash).
+    from app.core.boot import run_schema_migrations
+    run_schema_migrations()
     yield
 
 
@@ -846,3 +850,42 @@ def test_handle_mixed_job_does_not_emit_segment_engine_sample_for_failed_group(c
 
     assert result == "failed"
     assert not any("[SEGMENT_ENGINE_SAMPLE]" in line for line in output_lines)
+
+
+def test_render_one_group_keeps_a_line_edited_during_its_render(clean_db, tmp_path):
+    """R1 (#531): the mixed handler marked lines done without the write-back
+    guard the chapter fan-out uses, so an edit made while the line rendered
+    was overwritten with the old audio."""
+    from app.db.projects import create_project
+    from app.db.chapters import create_chapter
+    from app.db.core import get_connection
+    from app.db.segments import sync_chapter_segments, get_chapter_segments
+    from app.domain.chunk_groups import build_chunk_groups
+    from tts_engines.tts_mixed.handler import render_one_group
+
+    pid = create_project("P-guard")
+    cid = create_chapter(pid, "C1", "Hello world.")
+    sync_chapter_segments(cid, "Hello world.")
+    segs = get_chapter_segments(cid)
+
+    def fake_generate_via_bridge(**kwargs):
+        # The line gets a new voice while it is rendering.
+        with get_connection() as conn:
+            conn.execute("UPDATE chapter_segments SET speaker_profile_name = 'Other Voice' WHERE id = ?", (segs[0]["id"],))
+            conn.commit()
+        Path(kwargs["out_wav"]).write_text("audio")
+        return 0
+
+    with patch("app.domain.chunk_groups.resolve_profile_engine", return_value="xtts"):
+        group = build_chunk_groups(segs, default_profile="XTTS Voice")[0]
+    with patch("tts_engines.tts_mixed.handler.get_speaker_settings", return_value={"speed": 1.0}), \
+         patch("tts_engines.tts_mixed.handler.get_speaker_wavs", return_value="ref.wav"), \
+         patch("tts_engines.tts_mixed.handler.get_voice_profile_dir", return_value=tmp_path / "voice"), \
+         patch("tts_engines.tts_mixed.handler.generate_via_bridge", side_effect=fake_generate_via_bridge), \
+         patch("tts_engines.tts_mixed.handler._is_valid_segment_artifact", return_value=True):
+        result = render_one_group(group, tmp_path, lambda _l: None, lambda: False, "job-guard", False, chapter_id=cid)
+
+    assert result.status == "failed"
+    row = get_chapter_segments(cid)[0]
+    assert row["audio_status"] != "done"
+    assert row["speaker_profile_name"] == "Other Voice"

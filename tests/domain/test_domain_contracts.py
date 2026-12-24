@@ -213,3 +213,20 @@ def test_new_domain_modules_do_not_import_web_or_jobs(module_path: str) -> None:
             for alias in node.names:
                 if alias.name in forbidden:
                     raise AssertionError(f"{module_path} imports forbidden module {alias.name}")
+
+
+@pytest.mark.ondemand
+def test_app_never_imports_private_names_from_an_engine_package() -> None:
+    """#531: the orchestrator and generation routes imported underscore
+    helpers from ``tts_engines.tts_mixed.handler``."""
+    app_root = Path(__file__).resolve().parents[2] / "app"
+    offenders = []
+    for path in app_root.rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("tts_engines"):
+                offenders.extend(
+                    f"{path.relative_to(app_root.parent)}: {node.module}.{alias.name}"
+                    for alias in node.names if alias.name.startswith("_")
+                )
+    assert offenders == []

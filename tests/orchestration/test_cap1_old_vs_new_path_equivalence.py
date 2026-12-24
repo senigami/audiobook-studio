@@ -216,7 +216,7 @@ def test_cap1_single_group_marker_sequence_matches_old_vs_new_path(tmp_path):
     with ExitStack() as stack:
         stack.enter_context(patch("app.engines.watchdog.get_watchdog", return_value=old_watchdog))
         stack.enter_context(patch(
-            "tts_engines.tts_mixed.handler.stitch_segments",
+            "app.engines.audio_ops.stitch_segments",
             side_effect=lambda pdir, paths, out, on_output, cc: (_write_wav(out), 0)[1],
         ))
         for p in _common_patches(old_watchdog):

@@ -961,7 +961,7 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         same way the live submission path builds it via
         ``build_script_entry_for_group``), never trusted from the stale
         payload. ``needs_render_fn``/``resolve_existing_output_fn`` wire
-        ``_group_needs_render``/its matching path resolver (INV-8) so only
+        ``group_needs_render``/its matching path resolver (INV-8) so only
         the N-K unfinished segments are resubmitted and the K already-valid
         segments still reach the stitch barrier (W-PAR 008 bug fix).
 
@@ -993,7 +993,7 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
                 ChapterSynthesisTask,
                 make_dispatch_segment_bridge_call,
             )
-            from tts_engines.tts_mixed.handler import _group_needs_render, _group_ready_audio_path
+            from app.domain.chapters.render_output import group_needs_render, group_ready_audio_path
 
             chapter_row = get_chapter(chapter_id) or {}
             voice_profile_id = payload.get("voice_profile_id") or chapter_row.get("speaker_profile_name")
@@ -1017,12 +1017,12 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
                 )
 
             def needs_render_fn(group: dict) -> bool:
-                if _group_needs_render(group, chapter_dir):
+                if group_needs_render(group, chapter_dir):
                     return True
                 return force_rerender and not _rendered_by_this_job(group)
 
             def resolve_existing_output_fn(group: dict) -> str | None:
-                existing = _group_ready_audio_path(group, chapter_dir)
+                existing = group_ready_audio_path(group, chapter_dir)
                 return str(existing) if existing else None
 
             from pathlib import Path
@@ -1070,7 +1070,8 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         (``handle_mixed_job`` L473-513), scoped to fire exactly once via the
         parent's own INV-2 barrier rather than per-group.
         """
-        from tts_engines.tts_mixed.handler import stitch_segments, _persist_mixed_chapter_output
+        from app.engines.audio_ops import stitch_segments
+        from app.domain.chapters.render_output import persist_chapter_render_output
         from app.db.state import update_job
         from app.domain.chunk_groups import check_stitch_matches_live_rows
 
@@ -1098,7 +1099,7 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
             except Exception:
                 logger.exception("Recovery: failed to mark segments done for chapter %s.", context.chapter_id)
 
-            _persist_mixed_chapter_output(context.task_id, context.chapter_id, output_path)
+            persist_chapter_render_output(context.task_id, context.chapter_id, output_path)
 
         try:
             update_job(context.task_id, status="done", finished_at=time.time(), progress=1.0, output_wav=output_path.name)

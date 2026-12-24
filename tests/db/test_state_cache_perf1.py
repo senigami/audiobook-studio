@@ -77,8 +77,10 @@ def test_midmutation_exception_leaves_state_untouched(state_file, monkeypatch):
 
     real_write = sh._atomic_write_text
     monkeypatch.setattr(sh, "_atomic_write_text", boom)
+    # A log change is written at once (a progress-only tick is deferred, #529),
+    # so the failing write happens inside this call.
     with pytest.raises(OSError):
-        update_job("j1", progress=0.9, force_broadcast=True)
+        update_job("j1", progress=0.9, log="written now", force_broadcast=True)
     # Restore ONLY the write fn (not monkeypatch.undo(), which would also revert
     # the fixture's STATE_FILE path and read the wrong file).
     monkeypatch.setattr(sh, "_atomic_write_text", real_write)

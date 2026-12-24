@@ -223,9 +223,9 @@ def _build_chapter_synthesis_task(
     stays serial/byte-identical until a manifest actually raises it). Every
     other engine keeps today's sequential ``SynthesisTask`` path unchanged.
 
-    Groups that fail ``_group_needs_render`` are the only ones fanned out
+    Groups that fail ``group_needs_render`` are the only ones fanned out
     (INV-8), and the already-valid groups still reach the stitch barrier via
-    ``_group_ready_audio_path`` (the same W-PAR 008 bug-fix contract used by
+    ``group_ready_audio_path`` (the same W-PAR 008 bug-fix contract used by
     recovery reconstruction), bake or not. ``force_rerender`` asks for every
     group to render again, for bake too.
     """
@@ -251,7 +251,7 @@ def _build_chapter_synthesis_task(
     from ...db.segments import get_chapter_segments as _get_chapter_segments
     from ...domain.chunk_groups import load_chunk_segments
     from ...orchestration.tasks.synthesis import _manifest_resource_claim
-    from tts_engines.tts_mixed.handler import _group_needs_render, _group_ready_audio_path
+    from ...domain.chapters.render_output import group_needs_render, group_ready_audio_path
 
     chapter_dir = get_chapter_dir(project_id, chapter_id)
     segments = _get_chapter_segments(chapter_id)
@@ -283,14 +283,15 @@ def _build_chapter_synthesis_task(
     # spec 3.7; #388, #424).
     if not force_rerender:
         def needs_render_fn(group: dict) -> bool:  # noqa: F811
-            return _group_needs_render(group, chapter_dir)
+            return group_needs_render(group, chapter_dir)
 
         def resolve_existing_output_fn(group: dict) -> Optional[str]:  # noqa: F811
-            existing = _group_ready_audio_path(group, chapter_dir)
+            existing = group_ready_audio_path(group, chapter_dir)
             return str(existing) if existing else None
 
     def stitch_fn(paths: list[str]) -> None:
-        from tts_engines.tts_mixed.handler import stitch_segments, _persist_mixed_chapter_output
+        from ...engines.audio_ops import stitch_segments
+        from ...domain.chapters.render_output import persist_chapter_render_output
         from ...db import update_segments_status_bulk
         from ...db.state import update_job
         from ...domain.chunk_groups import check_stitch_matches_live_rows
@@ -316,7 +317,7 @@ def _build_chapter_synthesis_task(
         # the lines the audiobook does not speak are marked here.
         update_segments_status_bulk(unspoken_ids, chapter_id, "done")
 
-        _persist_mixed_chapter_output(task_id, chapter_id, out_wav)
+        persist_chapter_render_output(task_id, chapter_id, out_wav)
         update_job(task_id, status="done", finished_at=time.time(), progress=1.0, output_wav=out_wav.name)
 
     task = ChapterSynthesisTask(

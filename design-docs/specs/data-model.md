@@ -1,7 +1,7 @@
 # Data Model
 
 ```
-spec_version: 1.34.0
+spec_version: 1.35.0
 status: active
 updated: 2026-12-24
 sources:
@@ -12,6 +12,8 @@ sources:
   - app/db/state_settings.py
   - app/db/state_performance.py
   - app/db/state_helpers.py
+  - app/db/state_job_audio.py
+  - app/db/state_job_maintenance.py
   - app/db/__init__.py
   - app/db/characters.py
   - app/db/lexicon.py
@@ -34,6 +36,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.35.0  | 2026-12-24 | **state.json: progress ticks are written on a debounce, writes are fsynced; segment status values are checked; the orphan cleanup spares files a line still uses (#529, #531).** (1) #529: a job update that changes only progress fields (`PROGRESS_ONLY_JOB_FIELDS` in `app/db/state_job_guards.py`: progress, ETA, active segment and render-group counters, `updated_at`) is adopted in the in-memory cache at once and reaches disk after `STATE_FLUSH_DELAY_SECONDS` (0.5 s, one daemon timer started on the first deferred write, never at import) or with the next write that is not progress-only, whichever is first; `flush_state()` also runs at exit. A crash can lose only those progress fields of the last half second, which startup recovery resets anyway. A job update copies only its own job record, not the whole state. If the file changes on disk while a deferred write is pending (an external write or a `STATE_FILE` switch), the file wins. (2) #531: `_atomic_write_text` writes a uniquely named temp file in the same folder, fsyncs it and renames it into place; an empty `state.json` is still replaced with defaults but now logs a warning. (3) #531: `PUT /api/segments/{id}` and `POST /api/segments/bulk-update` answer 400 for an `audio_status` outside `unprocessed`, `processing`, `done`, `failed`, `cancelled`, `error` (`SEGMENT_AUDIO_STATUSES`, the set `bulk-status` already used). (4) #531: `cleanup_orphaned_segments` (called by the XTTS handler) keeps a file any row names as its `audio_file_path`, not only files named after a segment id, and leaves a tombstoned file to `segment_gc`. (5) #531: `POST /api/chapters/{id}/sync-segments` is removed; it had no caller and resynced lines without saving the text or taking the chapter lock. Tests: `tests/db/test_state_json_update_cost.py`, `tests/db/test_db_segments_cleanup.py`, `tests/api/test_api_chapters.py` (R1 revert-checked). |
 | 1.34.0  | 2026-12-24 | **Deleting a character marks its chapters stale; render history reads per engine (#574, #609).** (1) #574: `delete_character` resets the character's lines (as before) and marks every chapter those lines were in stale the way a voice change does (#527): `text_last_modified` moves to now and `audio_status` becomes `unprocessed`; the chapter file and its render time stay until a re-render replaces it. (2) #609: `get_render_history` takes optional `engine`, `tts_models` and `include_null_model` filters, applied in SQL before the `limit`, so an engine's newest rows are read from its own history rather than from the newest rows of every engine. Called with no filter it returns the newest rows of every engine, as before. |
 | 1.33.0  | 2026-12-24 | **`processing_queue.force_rerender`: migration registry entry version 4, `processing_queue_force_rerender` (#515).** The queue row records whether its job was a forced re-render (`INTEGER NOT NULL DEFAULT 0`). `add_to_queue(..., force_rerender=)` writes it at enqueue (`POST /processing_queue` passes the form flag); `upsert_queue_row(..., force_rerender=None)` keeps what the row already records unless a value is given. `get_queue()` returns it as a bool and the cancelled row's stop count reads it from the row, so a forced render cancelled long ago still counts only the lines it rewrote; the job-state lookup (`_forced_rerender_job_ids`, newest 50 finished jobs only) is gone. Migration 4 is additive: `ALTER TABLE ... ADD COLUMN` when the column is missing, so every row from before it reads `0` (not forced), which is the count those rows showed before; a no-op on a fresh database, whose `init_db` table already has the column. Runs after migration 3, so a legacy NOT NULL table rebuilt by 3 gains the column too. Tests: `tests/db/test_migration_004_queue_force_rerender.py`, `tests/db/test_queue_cancel_stop_point.py`, `tests/api/test_queue_get_during_enqueue.py` (R1 revert-checked). |
 | 1.32.0  | 2026-12-23 | **Stale chapter audio is kept and shown stale; the write-back guard compares the voice a line renders with; reads keep finished lines when the folder cannot be seen (#523, #526, #527, #528).** (1) #523: `write_back_segment_audio_guarded` and the fingerprint compare the effective voice, `COALESCE(segment.speaker_profile_name, character.speaker_profile_name)` (`guard_profile_name`), so a line voiced through its character is no longer rejected as stale, and a character voice change mid-render is. (2) #526: `get_chapter_segments` heals `done` rows with missing files only when the chapter folder exists and the segments folder could be listed; a missing chapter folder or an unreadable segments folder leaves the rows alone. (3) #527, #528: chapter audio goes stale instead of being deleted. A voice change (`save_script_assignments`) or a line edit (`update_segment`) moves `chapters.text_last_modified` and sets a `done` chapter to `unprocessed`, keeping `audio_file_path`, `audio_generated_at` and the chapter file. `chapters.audio_generated_at` is the time the current chapter file was stitched: segment writes no longer touch it and `add_to_queue` no longer clears it. A chapter is stale when `text_last_modified > audio_generated_at`. The chapter list's reconcile does not flip a stale chapter back to `done`. `POST /api/projects/{id}/assemble` answers 409 `{error, stale_chapters}` for stale chapters unless the form sends `allow_stale=true`. Tests: `tests/db/test_writeback_fingerprint_guard.py`, `tests/db/test_segments_read_keeps_state_without_folder.py`, `tests/api/test_stale_chapter_audio.py`, `tests/db/test_chapters_ops.py` (revert-checked). |
@@ -100,7 +103,7 @@ Managed by `app/db/state.py`, which is a facade over decomposed modules:
 - `state_performance` — ETA/performance samples
 - `state_helpers` — RLock, atomic writes, corruption-resistant persistence
 
-All access is RLock-guarded. Writes are atomic (write to a temp file, rename into place).
+All access is RLock-guarded. Writes are atomic: a uniquely named temp file in the same folder, fsynced, then renamed into place. A job update that changes only progress fields is held in memory and written on a 0.5 s debounce or with the next other write (§ changelog 1.35.0); every other mutation is written before the call returns.
 
 ### Top-level shape
 

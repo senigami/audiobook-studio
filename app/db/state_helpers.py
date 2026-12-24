@@ -1,8 +1,10 @@
 import os
+import atexit
 import copy
 import json
 import logging
 import re
+import tempfile
 import threading
 import inspect
 from pathlib import Path
@@ -39,6 +41,19 @@ _LISTENER_SNAPSHOT_SUPPORT: dict[object, bool] = {}
 _STATE_CACHE: Optional[Dict[str, Any]] = None
 _STATE_CACHE_KEY: Optional[tuple] = None
 
+# --- deferred writes for progress-only job updates (#529) -----------------
+# A job update that changes only progress, ETA or active-segment fields is
+# applied to the in-memory cache at once (every reader sees it) and reaches
+# disk on a short debounce, so a busy render no longer rewrites the whole file
+# on every tick. Any other change is written at once, and that write carries
+# every pending change with it. What a crash can lose is progress fields from
+# the last STATE_FLUSH_DELAY_SECONDS of a job that startup recovery resets
+# anyway. _DIRTY_PATH is the file the cache is ahead of, or None.
+STATE_FLUSH_DELAY_SECONDS = 0.5
+_DIRTY_PATH: Optional[Path] = None
+_FLUSH_TIMER: Optional[threading.Timer] = None
+_ATEXIT_REGISTERED = False
+
 
 def _state_file_signature(path: Path) -> tuple:
     try:
@@ -52,8 +67,18 @@ def _state_file_signature(path: Path) -> tuple:
 def _invalidate_state_cache() -> None:
     """Drop the cached state (e.g. after an out-of-band mutation). Caller holds the lock."""
     global _STATE_CACHE, _STATE_CACHE_KEY
+    _drop_pending_flush_no_lock()
     _STATE_CACHE = None
     _STATE_CACHE_KEY = None
+
+
+def _drop_pending_flush_no_lock() -> None:
+    """Forget a deferred write without performing it. Caller holds the lock."""
+    global _DIRTY_PATH, _FLUSH_TIMER
+    _DIRTY_PATH = None
+    if _FLUSH_TIMER is not None:
+        _FLUSH_TIMER.cancel()
+        _FLUSH_TIMER = None
 
 
 def get_state_file() -> Path:
@@ -97,9 +122,25 @@ def _cache_listener_snapshot_support(callback) -> bool:
 
 
 def _atomic_write_text(path: Path, text: str) -> None:
-    tmp_path = path.with_suffix(path.suffix + ".tmp")
-    tmp_path.write_text(text, encoding="utf-8")
-    os.replace(tmp_path, path)
+    """Write ``text`` to ``path`` so a crash leaves either the old or the new file.
+
+    The temp file has a unique name, so two writers never share one, and it is
+    flushed to disk before the rename: without the fsync a crash right after
+    the rename could leave an empty state.json (#531).
+    """
+    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def _default_state_minimal() -> Dict[str, Any]:
@@ -140,6 +181,12 @@ def _load_state_no_lock() -> Dict[str, Any]:
     if _STATE_CACHE is not None and _STATE_CACHE_KEY == _state_file_signature(state_file):
         return _STATE_CACHE
 
+    if _DIRTY_PATH is not None:
+        # The file changed under a cache that was ahead of it (a test writing
+        # state.json directly, or a STATE_FILE switch). The file wins.
+        logger.debug("state.json changed on disk with a deferred write pending; using the file")
+        _drop_pending_flush_no_lock()
+
     if not state_file.exists():
         state = _default_state_minimal()
         _atomic_write_text(state_file, json.dumps(state, indent=2))
@@ -147,6 +194,9 @@ def _load_state_no_lock() -> Dict[str, Any]:
 
     raw = state_file.read_text(encoding="utf-8", errors="replace").strip()
     if not raw:
+        # An empty file holds no settings to keep. Say so: starting from
+        # defaults resets every setting, which the user will notice (#531).
+        logger.warning("State file %s is empty; starting from default settings", state_file)
         state = _default_state_minimal()
         _atomic_write_text(state_file, json.dumps(state, indent=2))
         return _prime_cache_no_lock(state, state_file)
@@ -166,25 +216,89 @@ def _load_state_no_lock() -> Dict[str, Any]:
         return _prime_cache_no_lock(state, state_file)
 
 
-def _load_state_for_update_no_lock() -> Dict[str, Any]:
-    """Return a private, mutable deepcopy of the state for a read-modify-write.
+def _load_state_for_update_no_lock(job_id: Optional[str] = None) -> Dict[str, Any]:
+    """Return a private, mutable copy of the state for a read-modify-write.
 
     Working on a copy (not the cached object) means a mutator that raises
     part-way through leaves the committed state — disk and cache — untouched,
     preserving the pre-cache safety guarantee. Assumes caller holds _STATE_LOCK.
+
+    With ``job_id`` the copy is scoped to that one job (#529): the top-level
+    dict and the ``jobs`` map are new, that job's record is a deep copy, and
+    every other value is shared with the cache. The caller may then change
+    only that job's record or replace entries of ``jobs``.
     """
-    return copy.deepcopy(_load_state_no_lock())
+    current = _load_state_no_lock()
+    if job_id is None:
+        return copy.deepcopy(current)
+    state = dict(current)
+    jobs = dict(current.get("jobs") or {})
+    if job_id in jobs:
+        jobs[job_id] = copy.deepcopy(jobs[job_id])
+    state["jobs"] = jobs
+    return state
 
 
-def _commit_state_no_lock(state: Dict[str, Any]) -> None:
-    """Persist `state` to disk and adopt it as the cache. Assumes caller holds _STATE_LOCK.
+def _commit_state_no_lock(state: Dict[str, Any], *, defer_write: bool = False) -> None:
+    """Adopt `state` as the cache and persist it. Assumes caller holds _STATE_LOCK.
 
     This is the single write chokepoint: every state.json mutation goes through
     here so the in-memory cache stays coherent with disk.
+
+    ``defer_write=True`` (progress-only job updates, #529) adopts the state at
+    once and leaves the disk write to a short debounce. A normal commit writes
+    at once and so also carries any deferred change.
     """
+    global _STATE_CACHE, _DIRTY_PATH
     state_file = get_state_file()
+    if defer_write and _STATE_CACHE_KEY is not None and _STATE_CACHE_KEY[0] == str(state_file):
+        # The cache key stays the signature of the file as last written, so
+        # readers keep using the cache rather than re-reading the older file.
+        _STATE_CACHE = state
+        _DIRTY_PATH = state_file
+        _schedule_flush_no_lock()
+        return
     _atomic_write_text(state_file, json.dumps(state, indent=2))
+    _drop_pending_flush_no_lock()
     _prime_cache_no_lock(state, state_file)
+
+
+def _schedule_flush_no_lock() -> None:
+    """Start the debounce timer if none is pending. Caller holds the lock.
+
+    The timer starts on the first deferred write, never at import.
+    """
+    global _FLUSH_TIMER, _ATEXIT_REGISTERED
+    if not _ATEXIT_REGISTERED:
+        atexit.register(flush_state)
+        _ATEXIT_REGISTERED = True
+    if _FLUSH_TIMER is not None:
+        return
+    timer = threading.Timer(STATE_FLUSH_DELAY_SECONDS, flush_state)
+    timer.daemon = True
+    timer.name = "state-json-flush"
+    _FLUSH_TIMER = timer
+    timer.start()
+
+
+def flush_state() -> None:
+    """Write a deferred state change to disk now. Safe to call at any time."""
+    global _FLUSH_TIMER, _DIRTY_PATH
+    with _STATE_LOCK:
+        _FLUSH_TIMER = None
+        dirty_path = _DIRTY_PATH
+        if dirty_path is None or _STATE_CACHE is None:
+            return
+        if _STATE_CACHE_KEY is None or _STATE_CACHE_KEY[0] != str(dirty_path):
+            _DIRTY_PATH = None
+            return
+        _DIRTY_PATH = None
+        try:
+            _atomic_write_text(dirty_path, json.dumps(_STATE_CACHE, indent=2))
+        except OSError:
+            logger.warning("Deferred state.json write to %s failed", dirty_path, exc_info=True)
+            return
+        _prime_cache_no_lock(_STATE_CACHE, dirty_path)
 
 
 def load_state() -> Dict[str, Any]:

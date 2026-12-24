@@ -212,17 +212,16 @@ def _attach_cancel_stop_points(cursor, queue_rows: List[Dict[str, Any]]) -> None
         if best is None or (item.get("created_at") or 0) > (best.get("created_at") or 0):
             newest_by_chapter[chapter_id] = item
 
-    for item in queue_rows:
-        chapter_id = item.get("chapter_id")
-        if item.get("status") != "cancelled" or not chapter_id:
-            continue
-        if newest_by_chapter.get(chapter_id) is not item:
-            continue
-        cursor.execute(
-            "SELECT id, audio_status, audio_generated_at FROM chapter_segments WHERE chapter_id = ?",
-            (chapter_id,),
-        )
-        rows = {row["id"]: row for row in cursor.fetchall()}
+    stopped = [
+        item for item in queue_rows
+        if item.get("status") == "cancelled" and item.get("chapter_id")
+        and newest_by_chapter.get(item["chapter_id"]) is item
+    ]
+    # One query for every stopped chapter, not one per chapter (#530).
+    segments_by_chapter = _segment_rows_by_chapter(cursor, [item["chapter_id"] for item in stopped])
+
+    for item in stopped:
+        rows = segments_by_chapter.get(item["chapter_id"], {})
         scope = item.get("segment_ids")
         if scope:
             rows = {sid: rows[sid] for sid in scope if sid in rows}
@@ -245,6 +244,26 @@ def _attach_cancel_stop_points(cursor, queue_rows: List[Dict[str, Any]]) -> None
             done = sum(1 for row in rows.values() if row["audio_status"] == "done")
         item["cancelled_segments_done"] = done
         item["cancelled_segments_total"] = total
+
+
+# Bound on the ids in one IN (...) list, under SQLite's oldest variable limit.
+_IN_LIST_CHUNK = 500
+
+
+def _segment_rows_by_chapter(cursor, chapter_ids: List[str]) -> Dict[str, Dict[str, Any]]:
+    """``{chapter_id: {segment_id: row}}`` for the given chapters, in few queries."""
+    by_chapter: Dict[str, Dict[str, Any]] = {}
+    unique_ids = list(dict.fromkeys(chapter_ids))
+    for start in range(0, len(unique_ids), _IN_LIST_CHUNK):
+        chunk = unique_ids[start:start + _IN_LIST_CHUNK]
+        placeholders = ",".join("?" * len(chunk))
+        cursor.execute(
+            f"SELECT chapter_id, id, audio_status, audio_generated_at FROM chapter_segments WHERE chapter_id IN ({placeholders})",
+            chunk,
+        )
+        for row in cursor.fetchall():
+            by_chapter.setdefault(row["chapter_id"], {})[row["id"]] = row
+    return by_chapter
 
 
 def clear_queue() -> bool:
@@ -498,3 +517,23 @@ def remove_from_queue(queue_id: str) -> bool:
             cursor.execute("DELETE FROM processing_queue WHERE id = ?", (queue_id,))
             conn.commit()
             return cursor.rowcount > 0
+
+
+def list_waiting_job_order() -> list[str]:
+    """Ids of queued and waiting jobs in stored queue order, in one query (#530).
+
+    Same order the admission pass built from two ``list_jobs_by_status`` calls:
+    oldest ``created_at`` first, queued before waiting on a tie, then row order.
+    """
+    with _db_lock:
+        with get_connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT id FROM processing_queue
+                 WHERE status IN ('queued', 'waiting_for_resources')
+                 ORDER BY COALESCE(created_at, 0.0),
+                          CASE status WHEN 'queued' THEN 0 ELSE 1 END,
+                          rowid
+                """
+            ).fetchall()
+            return [str(row["id"]) for row in rows]

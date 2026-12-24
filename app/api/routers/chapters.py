@@ -10,7 +10,6 @@ from ...db import (
     list_chapters, reconcile_project_audio, create_chapter, update_chapter,
     get_chapter, delete_chapter, reset_chapter_audio, get_connection,
     get_chapter_segments, update_segment, update_segments_status_bulk, update_segments_bulk,
-    sync_chapter_segments
 )
 from ...core import config
 from .json_body import read_json_body
@@ -31,7 +30,7 @@ from ...domain.chapters.performance_schema import PerformanceDataValidationError
 
 # Sub-modules
 from .job_control import cancel_jobs_for_chapters
-from .chapters_models import BulkStatusUpdate, BulkSegmentsUpdate
+from .chapters_models import BulkStatusUpdate, BulkSegmentsUpdate, SEGMENT_AUDIO_STATUSES
 from .chapters_production import router as production_router
 from .chapters_assets import (
     router as assets_router,
@@ -112,11 +111,30 @@ async def api_update_chapter_details(
     speaker_profile_name: Optional[str] = Form(None),
     base_revision: Optional[str] = Form(None),
 ):
+    # The form is read here, so a field sent empty is told apart from one not
+    # sent. The save, its metrics and the read-back are synchronous work and
+    # run on a worker thread: a long chapter must not block the event loop
+    # and every other request with it (#530).
     form_data = await request.form()
+    present = {name for name in ("title", "text_content", "speaker_profile_name") if name in form_data}
+    return await anyio.to_thread.run_sync(
+        _save_chapter_details,
+        chapter_id, present, title, text_content, speaker_profile_name, base_revision,
+    )
+
+
+def _save_chapter_details(
+    chapter_id: str,
+    present: set,
+    title: Optional[str],
+    text_content: Optional[str],
+    speaker_profile_name: Optional[str],
+    base_revision: Optional[str],
+) -> JSONResponse:
     updates = {}
-    if "title" in form_data:
+    if "title" in present:
         updates["title"] = title or ""
-    if "text_content" in form_data:
+    if "text_content" in present:
         # A text save must name the revision it was edited from; with none there
         # is nothing to check, and the write could overwrite newer text (#360).
         if not base_revision:
@@ -127,7 +145,7 @@ async def api_update_chapter_details(
         updates["text_content"] = text_content or ""
         metrics = compute_chapter_metrics(updates["text_content"])
         updates.update(metrics)
-    if "speaker_profile_name" in form_data:
+    if "speaker_profile_name" in present:
         normalized_profile_name = (speaker_profile_name.strip() or None) if speaker_profile_name else None
         if normalized_profile_name == DEFAULT_VOICE_SENTINEL:
             normalized_profile_name = None
@@ -278,6 +296,15 @@ SEGMENT_UPDATE_ALLOWED_FIELDS = {"character_id", "speaker_profile_name", "audio_
 BULK_SEGMENT_UPDATE_ALLOWED_FIELDS = SEGMENT_UPDATE_ALLOWED_FIELDS - {"text_content"}
 
 
+def _validated_audio_status(updates: dict) -> None:
+    """Reject an audio_status a segment row cannot hold with 400 (#531)."""
+    if "audio_status" in updates and updates["audio_status"] not in SEGMENT_AUDIO_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"audio_status must be one of: {', '.join(sorted(SEGMENT_AUDIO_STATUSES))}.",
+        )
+
+
 def _validated_performance_updates(updates: dict) -> dict:
     """Reject a malformed performance_data with 400 before any row is written.
 
@@ -304,6 +331,7 @@ async def api_update_segment_route(segment_id: str, request: Request):
     for k in ["speaker_profile_name", "character_id"]:
         if k in updates and updates[k] == "":
             updates[k] = None
+    _validated_audio_status(updates)
     _validated_performance_updates(updates)
     # An empty line would share its start offset with the next line.
     if "text_content" in updates and not (updates["text_content"] or ""):
@@ -370,21 +398,10 @@ async def api_bulk_update_segments(req: BulkSegmentsUpdate):
     unknown_fields = set(req.updates) - BULK_SEGMENT_UPDATE_ALLOWED_FIELDS
     if unknown_fields:
         raise HTTPException(status_code=400, detail=f"Unsupported field(s): {', '.join(sorted(unknown_fields))}")
+    _validated_audio_status(req.updates)
     _validated_performance_updates(req.updates)
 
     await anyio.to_thread.run_sync(
         lambda: update_segments_bulk(req.segment_ids, **req.updates)
     )
     return JSONResponse({"status": "ok"})
-
-
-@router.post("/chapters/{chapter_id}/sync-segments")
-async def api_sync_segments(chapter_id: str, request: Request):
-    data = await read_json_body(request)
-    text = data.get("text")
-    lost_assignments_count = 0
-    if text is not None:
-        result = await anyio.to_thread.run_sync(sync_chapter_segments, chapter_id, text)
-        if isinstance(result, dict):
-            lost_assignments_count = result.get("lost_assignments_count", 0)
-    return JSONResponse({"status": "ok", "lost_assignments_count": lost_assignments_count})

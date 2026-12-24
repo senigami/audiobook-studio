@@ -16,6 +16,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-12-24
 
+- **Busy renders stay responsive:** while several lines render at once, saving a long chapter, opening a book's chapter list and checking the queue no longer wait behind each other. Nothing changes in how progress or the countdown look.
+
+- **A line you edit while it renders keeps your edit:** when you changed a line in a mixed-voice selection while it was rendering, the finished audio could be saved over your change. That line now reports "The line changed while it was rendering" so you can render it again.
+
 - **Mixed chapters get their countdown after one render:** lines a mixed chapter sent to ElevenLabs (or another cloud engine) never counted toward that engine's speed, so a mixed chapter never showed how long was left. Each line now counts toward its own engine, and each engine's speed is read from its own renders, so a long XTTS render no longer makes ElevenLabs look new again. A mixed chapter now shows a countdown once each of its engines has rendered a line or been verified on the Engines page. Single-engine XTTS chapters count down as before.
 
 - **Deleting a character marks its chapters out of date:** the character's lines were reset, but the chapter still looked finished and could be assembled with audio in the deleted character's voice. Those chapters now show as needing a re-render, the same as after a voice change. The old chapter audio stays until you re-render.

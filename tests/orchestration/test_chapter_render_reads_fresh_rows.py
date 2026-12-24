@@ -82,7 +82,7 @@ def _task(pid, cid, on_render):
 
 
 def _run(task):
-    with patch("tts_engines.tts_mixed.handler.stitch_segments", side_effect=_fake_stitch), \
+    with patch("app.engines.audio_ops.stitch_segments", side_effect=_fake_stitch), \
          patch("tts_engines.tts_mixed.handler.get_audio_duration", return_value=1.0):
         return task.run()
 
