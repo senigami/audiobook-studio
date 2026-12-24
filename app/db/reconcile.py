@@ -14,6 +14,16 @@ def chapter_audio_is_stale(text_last_modified, audio_generated_at) -> bool:
     return bool(text_last_modified and audio_generated_at and text_last_modified > audio_generated_at)
 
 
+# The write guard for a reconcile planned with the database lock released: every
+# value the plan was made from must still hold. Text time and render time are
+# included, so a text edit during the scan (status stays 'unprocessed') or a
+# render that finished in between (status back to 'done') is left alone (#528).
+_UNCHANGED_SINCE_READ = (
+    " AND audio_status = ? AND audio_file_path IS ?"
+    " AND text_last_modified IS ? AND audio_generated_at IS ?"
+)
+
+
 def reconcile_project_audio(project_id: str):
     """
     Scans the project's audio directories and updates the database if audio files exist
@@ -62,8 +72,8 @@ def reconcile_project_audio(project_id: str):
             if status == "done":
                 planned.append((
                     "UPDATE chapters SET audio_status = 'unprocessed', audio_file_path = NULL, audio_length_seconds = NULL"
-                    " WHERE id = ? AND audio_status = ? AND audio_file_path IS ?",
-                    (cid, status, current_path),
+                    " WHERE id = ?" + _UNCHANGED_SINCE_READ,
+                    (cid, status, current_path, text_modified, audio_generated),
                 ))
             continue
 
@@ -82,8 +92,8 @@ def reconcile_project_audio(project_id: str):
 
             planned.append((
                 "UPDATE chapters SET audio_status = 'done', audio_file_path = ?, audio_length_seconds = ?"
-                " WHERE id = ? AND audio_status = ? AND audio_file_path IS ?",
-                (best_file, duration, cid, status, current_path),
+                " WHERE id = ?" + _UNCHANGED_SINCE_READ,
+                (best_file, duration, cid, status, current_path, text_modified, audio_generated),
             ))
 
     if not planned:
