@@ -135,3 +135,10 @@ def test_state_json_write_uses_a_unique_fsynced_temp_file(state_file, monkeypatc
     assert synced, "the temp file is flushed to disk before the rename"
     assert not (state_file.parent / "state.json.tmp").exists()
     assert list(state_file.parent.glob("*.tmp")) == []
+
+
+def test_state_json_keeps_its_file_mode(state_file):
+    """The unique temp file must not turn state.json owner-only."""
+    state_file.chmod(0o644)
+    put_job(_running_job())
+    assert state_file.stat().st_mode & 0o777 == 0o644
