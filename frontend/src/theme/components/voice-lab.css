@@ -100,7 +100,7 @@
 .voice-lab-section__add-variant-btn {
   height: 28px;
   padding: 0 var(--space-2);
-  font-size: var(--type-micro); /* no matching --type-* token — token gap */
+  font-size: var(--type-micro);
   border-radius: var(--radius-round);
   border: 1px dashed var(--action-primary);
   color: var(--action-primary);
@@ -134,17 +134,17 @@
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  font-size: var(--type-body); /* no matching --type-* token — token gap */
+  font-size: var(--type-body);
 }
 
 .script-editor-helper-text {
-  font-size: var(--type-caption); /* no matching --type-* token — token gap */
+  font-size: var(--type-caption);
   color: var(--text-muted);
   line-height: var(--leading-normal);
 }
 
 .script-editor-btn-compact {
-  font-size: var(--type-micro); /* no matching --type-* token — token gap */
+  font-size: var(--type-micro);
   height: 28px; /* no matching --space-* token — token gap */
   padding: 0 var(--space-2);
 }
@@ -226,7 +226,7 @@
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  font-size: var(--type-body); /* no matching --type-* token — token gap */
+  font-size: var(--type-body);
   line-height: 1.6; /* no matching --leading-* token (normal 1.5 / reading 1.7) — token gap */
   resize: vertical;
   margin-bottom: var(--space-5);
