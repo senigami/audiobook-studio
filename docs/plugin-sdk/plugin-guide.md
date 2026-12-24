@@ -341,13 +341,13 @@ Use this hook to ensure users have provided all required model inputs before the
 
 ## Installation and Lifecycle
 
-Studio installs plugins four ways: from the official **Plugin Registry** (pinned to a checked commit), with **Install from GitHub** (paste a `https://github.com/<owner>/<repo>` link), by zip import, or by dropping a folder in by hand. Every route validates the manifest before the plugin loads, and the registry, GitHub and zip routes show a confirmation listing the engine, its source and its dependencies first.
+Studio installs plugins four ways: from the official list under **Available to add** (pinned to a checked commit), with **Install from GitHub** (paste a `https://github.com/<owner>/<repo>` link), by zip import, or by dropping a folder in by hand. Every route validates the manifest before the plugin loads, and the registry, GitHub and zip routes show a confirmation listing the engine, its source and its dependencies first. To publish your plugin from its own GitHub repository, see [Publishing a TTS plugin](publishing-a-plugin.md).
 
 ### 1. Manual Drop-in
-Copy the plugin folder into the `tts_engines/` directory. The folder name **must** match `^tts_[a-z][a-z0-9]{1,14}$`. After copying, click **Refresh Plugins** on the Engines page.
+Copy the plugin folder into the `tts_engines/` directory. The folder name **must** match `^tts_[a-z][a-z0-9]{1,14}$`. After copying, choose **Refresh plugins** from the **...** menu on the Engines page.
 
 ### 2. Zip Import (Recommended)
-Users can upload a `.zip` file containing the plugin via the **Import Plugin (.zip)** button on the Engines page.
+Users can upload a `.zip` file containing the plugin with **Import plugin file** in the **...** menu on the Engines page.
 - **Safety**: Studio validates the zip for path traversal attacks and ensures `manifest.json` is present and valid before extraction.
 - **Root Level**: `manifest.json` must be at the top level of the zip file.
 - **Conflicts**: Studio will reject the import if a plugin with the same `engine_id` already exists.

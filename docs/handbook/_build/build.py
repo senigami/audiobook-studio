@@ -897,6 +897,17 @@ page("user-guide/settings",
   p("<strong>About</strong> shows the version and loaded engines, the production tally with <em>Reset tally</em>, diagnostics (addresses and the TTS server, with Restart), and the credits and licences."),
   h2("Engines"),
   p("<strong>Your engines come first</strong>, each a row with its status, an on switch and an arrow; click a name for its settings, <em>Verify</em>, <em>Run Test</em>, how many segments it renders at once, calibration reset and Uninstall. When no engine is on, a note at the top offers one button to fix it. <em>Available to add</em> lists the official engines you don't have, with <em>Get</em>, and takes a GitHub link for a community engine. The engine server and its Restart come last. The <em>...</em> menu holds Import plugin file, Refresh plugins (it never stops a render), diagnostics and Module settings. See " + L("../engines/engine-settings.html", "Engine Settings &amp; Verification") + " and " + L("../plugin-sdk/install-import.html", "Installing Engines") + "."),
+  h3("Adding an engine from the official list"),
+  ol([
+    "Under <em>Available to add</em>, press <strong>Get</strong> next to the engine.",
+    "Studio fetches the exact version the project has checked. The <em>Trust this plugin?</em> dialog shows its name, source, version and dependencies, marked <strong>Official</strong>.",
+    "Press <strong>Install Plugin</strong>."]),
+  h3("Adding an engine from a GitHub link"),
+  ol([
+    "Paste the repository's address into <em>Install from GitHub</em>, such as <code>https://github.com/owner/repo</code>, and press <strong>Install</strong>. Only plain github.com repository links work; a trailing <code>.git</code> is fine.",
+    "The same dialog appears, marked <strong>Community</strong>: not reviewed, and it installs the latest code. Pasting an official engine's link still installs its checked version.",
+    "Press <strong>Install Plugin</strong>, or <strong>Cancel</strong> to throw the download away."]),
+  p("<strong>Then get it ready.</strong> Open the new engine's settings and fill in what it asks for (cloud engines need an API key); press <em>Install Deps</em> if its settings offer it. Press <em>Verify</em>: a new engine can't be turned on until it passes. Then turn on its switch."),
   h2("Outside apps"),
   p("<strong>Turn on <em>Allow outside apps</em> to start the TTS Gateway API.</strong> Turning it on makes an access key (masked, with Show, Copy key and Reset key). A <em>Status</em> row shows what the server answers without your key. See " + L("../api/overview.html", "Gateway Overview") + "."))
 
@@ -1090,7 +1101,8 @@ page("plugin-sdk/standalone-repos",
   h2("Official engines"),
   p("<strong>Voxtral and ElevenLabs live in their own <code>senigami/studio-tts-*</code> repositories.</strong> Studio's official registry names each one and pins the exact commit the project has checked, and CI checks those pins."),
   h2("Your own"),
-  p("<strong>Put your engine folder in its own repo</strong> and anyone can install it from the Engines page by pasting the link. It installs as a community plugin, at the latest code."))
+  p("<strong>Put your engine folder in its own repo</strong> and anyone can install it from the Engines page by pasting the link. It installs as a community plugin, at the latest code."),
+  note("Step by step, including the manifest, <code>built_in</code> and how a registry pin works: <code>docs/plugin-sdk/publishing-a-plugin.md</code>."))
 
 page("plugin-sdk/dev-mode",
   "Studio Dev Mode Preview",
@@ -1110,21 +1122,21 @@ page("plugin-sdk/install-import",
   "Installing engines from the registry, a GitHub link, or a zip.",
   "Engines install from the Engines page in three ways. Each shows you what you're installing before any code runs.",
   glance([
-    "<strong>Plugin Registry:</strong> official engines, pinned.",
+    "<strong>Available to add:</strong> official engines with <em>Get</em>, pinned.",
     "<strong>Install from GitHub:</strong> paste a repo link.",
-    "<strong>Import Plugin (.zip)</strong> for offline or private engines.",
+    "<strong>Import plugin file</strong> (in the <em>...</em> menu) for a zip, offline or private.",
     "Refresh picks up changes without stopping a render."]),
-  h2("Plugin Registry"),
-  p("<strong>Official engines install at the exact commit the project has checked.</strong> An engine you already have shows Installed."),
+  h2("Available to add"),
+  p("<strong>Official engines install at the exact commit the project has checked.</strong> Press <em>Get</em>. Engines you already have are listed with your installed engines instead."),
   h2("Install from GitHub"),
-  p("<strong>Paste a <code>https://github.com/&lt;owner&gt;/&lt;repo&gt;</code> link.</strong> Studio accepts only plain github.com repository links, clones the repo into a staging folder, refuses it if it contains symlinks, and validates the manifest. A community plugin isn't reviewed and installs the latest code."),
+  p("<strong>Paste a <code>https://github.com/&lt;owner&gt;/&lt;repo&gt;</code> link.</strong> Studio accepts only plain github.com repository links, clones the repo into a staging folder, refuses it if it contains symlinks, and validates the manifest. A community plugin isn't reviewed and installs the latest code. Pasting an official engine's link still installs its pinned commit."),
   h2("Import a zip"),
-  p("<strong>Upload a plugin zip.</strong> Names are checked before anything is unpacked, and the manifest is validated the same way."),
+  p("<strong>Choose <em>Import plugin file</em> from the <em>...</em> menu and pick a plugin zip.</strong> Names are checked before anything is unpacked, and the manifest is validated the same way."),
   h2("The confirmation"),
-  p("<strong>Before install, Studio shows the engine's name, version, source and every dependency.</strong> Dependencies that download from a web address are marked REMOTE. Nothing runs until you confirm."),
+  p("<strong>Before install, the <em>Trust this plugin?</em> dialog shows the engine's name, version, source and every dependency.</strong> A GitHub install is marked Official or Community. Dependencies that download from a web address are marked REMOTE. Nothing is installed until you press <em>Install Plugin</em>."),
   warn("plugins aren't sandboxed. They run with Studio's access to your files and network. Only install plugins from sources you trust."),
   h2("Refresh and uninstall"),
-  p("<strong>Refresh Plugins</strong> loads new plugins and drops deleted ones; engines that stay installed keep running. <strong>Uninstall</strong> removes an engine and its test result; voices assigned to it keep their settings."))
+  p("<strong>Refresh plugins</strong> (in the <em>...</em> menu) loads new plugins and drops deleted ones; engines that stay installed keep running. <strong>Uninstall</strong> removes an engine and its test result; voices assigned to it keep their settings."))
 
 page("plugin-sdk/template",
   "Using the Template",

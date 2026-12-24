@@ -9,10 +9,9 @@ This page covers how to submit one, what review looks for, and the security bar,
 1.  **Preparation**: Ensure your plugin follows the [Plugin Guide](plugin-guide.md) and passes the [Submission Checklist](plugin-guide.md#submission-checklist).
 2.  **Packaging**:
     *   **Folder plugin**: a `tts_<engine_id>` folder with a `manifest.json`, installed by zip or GitHub import. Pip entry-point plugins are not supported.
-3.  **Fork and PR**:
-    *   Fork the repository.
-    *   Plugins live in their own repositories. Open a PR that proposes adding yours to the official registry (`app/engines/official_registry.json`), pinned to a commit.
-    *   Submit a Pull Request (PR) with a clear description of the engine's capabilities and dependencies.
+3.  **Propose it**:
+    *   Plugins live in their own repositories. The official registry (`app/engines/official_registry.json`) only lists repositories owned by the project's GitHub account, each pinned to a commit. See [Publishing a TTS plugin](publishing-a-plugin.md#the-official-list).
+    *   Open an issue on Audiobook Studio with a link to your repository and a clear description of the engine's capabilities and dependencies.
 
 ---
 
