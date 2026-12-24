@@ -22,7 +22,7 @@ Milestone 3 backend namespace (006).
   In particular: Studio CastPalette at 420px (flex-row with fixed CastPalette width could be
   tight), Voice Lab SamplesSection stacking order at 390px. (MobileNavDrawer's focus-trap/Escape
   gap, previously tracked alongside this, already shipped — see COMPLETED_WORK.md.)
-- **R6-T10 dead-code retirement, SUPERVISED FOLLOW-UP.** Built together with catalog task 019 in
+- **R6-T10 dead-code retirement, BUILT in #511.** Built together with catalog task 019 in
   checklist `legacy-project-details-retirement` (see `../BUILD_CHECKLISTS.md`), with the `uploads/`
   removal and the R6-T7 sweep staying an owner check in #195. Remove the legacy ProjectDetail/
   ChapterEditor page chain now that all routes redirect into the book pipeline. Scope (verify
