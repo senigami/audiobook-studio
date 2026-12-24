@@ -15,8 +15,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = createRequire(path.join(root, 'frontend', 'package.json'))('playwright');
 
 const args = process.argv.slice(2);
-const dist = args.find(a => !a.startsWith('--') && a !== args[args.indexOf('--port') + 1]);
 const portIdx = args.indexOf('--port');
+// The value after --port is not the dist dir; with no --port, every bare argument is a candidate.
+const dist = args.find((a, i) => !a.startsWith('--') && (portIdx < 0 || i !== portIdx + 1));
 const port = portIdx >= 0 ? Number(args[portIdx + 1]) : 8765;
 if (!dist || !fs.existsSync(path.join(dist, 'index.html'))) {
   console.error('usage: node scripts/demo_subpath_crawl.mjs <distDir with index.html> [--port N]');
