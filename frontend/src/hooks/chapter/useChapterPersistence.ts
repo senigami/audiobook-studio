@@ -13,6 +13,15 @@ export interface ChapterLoaderLink {
   getTextBaseRevision: () => string | null;
 }
 
+/** Says a text save was refused as stale and offers the server copy. */
+export function emitChapterConflictToast(onLoadServerCopy: () => void) {
+  emitToast(
+    'This chapter changed somewhere else',
+    { label: 'Load server copy', onClick: onLoadServerCopy },
+    { tone: 'error', detail: 'Your edits are still here and are not saved.' },
+  );
+}
+
 const normalized = (value: string | null | undefined) => (value || '').replace(/\r\n/g, '\n');
 const isConflict = (error: unknown) => (error as { status?: number } | null)?.status === 409;
 
@@ -45,11 +54,7 @@ export const useChapterPersistence = (
   // stays; saving pauses until the user loads the server copy.
   const reportConflict = useCallback((message: string) => {
     setSaveConflictError(message);
-    emitToast(
-      'This chapter changed somewhere else',
-      { label: 'Load server copy', onClick: () => { void loadServerCopy(); } },
-      { tone: 'error', detail: 'Your edits are still here and are not saved.' },
-    );
+    emitChapterConflictToast(() => { void loadServerCopy(); });
   }, [loadServerCopy, setSaveConflictError]);
 
   const handleSave = useCallback(async (manualTitle?: string, manualText?: string) => {

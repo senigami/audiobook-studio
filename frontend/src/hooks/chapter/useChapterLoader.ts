@@ -266,12 +266,13 @@ export const useChapterLoader = (
   }, [loadOnce]);
 
   // The user chose to drop a text draft the server refused: forget it, so the
-  // next load applies the server's text and its revision.
+  // next load applies the server's text and its revision. Saving stays paused
+  // until that text is in, or autosave would send the old draft again.
   const loadServerCopy = useCallback(async () => {
     if (!chapterVisit.isCurrent()) return;
     lastLoadedTextRef.current = undefined;
-    setSaveConflictError(null);
     await loadChapter('server-copy');
+    if (chapterVisit.isCurrent() && lastLoadedTextRef.current !== undefined) setSaveConflictError(null);
   }, [chapterVisit, loadChapter, setSaveConflictError]);
 
   useEffect(() => { loadChapter('mount'); }, [loadChapter]);

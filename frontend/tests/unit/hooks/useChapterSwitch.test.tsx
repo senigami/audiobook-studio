@@ -576,4 +576,28 @@ describe('chapter editor text-save revision guard', () => {
     // here would make the untouched draft look like an edit of it.
     expect(result.current.state.chapter?.text_content).toBe('Old text');
   });
+
+  it('keeps saving paused until the server copy has arrived', async () => {
+    (api.fetchChapter as any).mockResolvedValueOnce(chapterFixture('A', 'Ch 1', 'Old text', 'rev-1'));
+    (api.updateChapter as any).mockRejectedValueOnce(conflict());
+    const { result } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    await waitFor(() => expect(result.current.state.text).toBe('Old text'));
+    act(() => { result.current.state.setText('My draft'); });
+    await act(async () => { await result.current.handleSave('Ch 1', 'My draft'); });
+
+    let release: (value: unknown) => void = () => {};
+    (api.fetchChapter as any).mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+    let pending: Promise<void> = Promise.resolve();
+    act(() => { pending = result.current.loadServerCopy(); });
+
+    // What autosave does while the server copy is still on its way.
+    (api.updateChapter as any).mockClear();
+    await act(async () => { await result.current.handleSave('Ch 1', 'My draft'); });
+    expect(api.updateChapter).not.toHaveBeenCalled();
+    expect(result.current.state.saveConflictError).toBeTruthy();
+
+    await act(async () => { release(chapterFixture('A', 'Ch 1', 'Written elsewhere', 'rev-9')); await pending; });
+    expect(result.current.state.text).toBe('Written elsewhere');
+    expect(result.current.state.saveConflictError).toBeNull();
+  });
 });

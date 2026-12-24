@@ -514,6 +514,37 @@ describe('CastTool', () => {
     await waitFor(() => expect(shell.status?.saveState).toBe('error'));
   });
 
+  it('says why Save and next did nothing while a refused text save waits, and offers the server copy again', async () => {
+    mockBookDataContext({ chapters: [buildChapter('c1'), buildChapter('c2')] });
+    const loadServerCopy = vi.fn();
+    mockStudioChapter('c1', {
+      saveConflictError: 'This chapter changed somewhere else.',
+      handleSave: vi.fn().mockResolvedValue(false),
+      loadServerCopy,
+    });
+    toasts.length = 0;
+
+    render(
+      <MemoryRouter initialEntries={['/book/book-1/chapter/c1?chapter=c1']}>
+        <WorkspaceHarness>
+          <Routes>
+            <Route path="/book/:bookId/chapter/:chapterId" element={<CastToolBody />} />
+          </Routes>
+        </WorkspaceHarness>
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(shell.actions?.onSaveAndNext).toBeDefined());
+    await act(async () => { shell.actions?.onSaveAndNext?.(); });
+
+    expect(screen.getByTestId('location').textContent).toBe('/book/book-1/chapter/c1?chapter=c1');
+    expect(toasts).toHaveLength(1);
+    expect(toasts[0].message).toBe('This chapter changed somewhere else');
+    expect(toasts[0].action?.label).toBe('Load server copy');
+    toasts[0].action?.onClick();
+    expect(loadServerCopy).toHaveBeenCalledTimes(1);
+  });
+
   it('takes the chapter from the route, never from a ?chapter= that names another one', async () => {
     mockBookDataContext({ chapters: [buildChapter('c1'), buildChapter('c2')] });
     mockStudioChapter('c2');

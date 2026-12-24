@@ -37,7 +37,7 @@ All notable changes to this project will be documented in this file.
 
 ### Chapter editor
 
-- **Cast never saves over newer chapter text:** if a chapter's text changed somewhere else (another window, or Write) while you had edits in Cast, Cast no longer overwrites it. You see "This chapter changed somewhere else" with **Load server copy**, your edits stay on screen, and the status bar says Save failed until you choose. Renaming a chapter in Cast no longer sends its text again.
+- **Renaming a chapter in Cast no longer saves its text again:** a rename used to send the chapter text along with the title, which could put back older text over edits made in Write or another window. Every chapter text save now names the version it was edited from, and Studio refuses one made from an older version. If that happens you see "This chapter changed somewhere else" with **Load server copy**, your edits stay on screen, and the status bar says Save failed until you choose.
 - **Cast always opens the chapter you picked:** Cast takes the chapter from the address, so it no longer opens chapter 1 for a moment and then switches, and voice assignments can't reach the chapter you just left.
 - **Render chapter says why it can't run:** when no voice engine is on and ready, or the engine for the chapter's voice is off, the button keeps its name and is greyed out, and a note above the text gives the reason with an **Open Engines** button. It used to read "Disabled" with no reason.
 

@@ -44,6 +44,7 @@ import {
   type PaintTarget,
 } from '@/pages/ChapterEditor/castBrush';
 import type { ScriptAssignment, ScriptSpan } from '@/types';
+import { emitChapterConflictToast } from '@/hooks/chapter/useChapterPersistence';
 import type { PerformanceAnnotation } from '@/types/performanceScript';
 
 interface CueTarget {
@@ -161,6 +162,7 @@ const CastToolBody: React.FC = () => {
     playSegment,
     handleSave,
     saveConflictError,
+    loadServerCopy,
     saving,
     submitting,
     hasUnsavedChanges,
@@ -221,7 +223,11 @@ const CastToolBody: React.FC = () => {
   const navigateToChapter = async (nextId: string | null) => {
     if (!nextId) return;
     const saved = await handleSave(title, text);
-    if (!saved) return;
+    if (!saved) {
+      // The toast from the refusal may be long gone; say again why nothing moved.
+      if (saveConflictError) emitChapterConflictToast(() => { void loadServerCopy(); });
+      return;
+    }
     const nextSearch = new URLSearchParams(searchParams);
     nextSearch.set('chapter', nextId);
     navigate({ pathname: `/book/${bookId}/chapter/${nextId}`, search: `?${nextSearch.toString()}` });
