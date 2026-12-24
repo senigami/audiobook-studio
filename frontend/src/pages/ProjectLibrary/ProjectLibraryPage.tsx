@@ -88,7 +88,7 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
     // When the library is empty, render only a centered empty state with one CTA
     if (projects.length === 0) {
         return (
-            <div className="animate-in project-library-empty-page">
+            <div className="project-library-empty-page">
                 <div className="project-library-empty-content">
                     <Book size={56} className="project-library-empty-icon" />
                     <div className="project-library-empty-copy">
@@ -259,7 +259,7 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
     }
 
     return (
-        <div className="animate-in project-library-page">
+        <div className="project-library-page">
             <h1 className="project-library-visually-hidden-heading">
                 Library
             </h1>

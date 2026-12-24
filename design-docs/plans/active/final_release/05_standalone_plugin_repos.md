@@ -226,19 +226,23 @@ registry list but still runs the same clone, manifest validation, dependency, an
 
 ---
 
-## 3. On-disk folder name — KEEP `plugins/`
+## 3. On-disk folder name (superseded: renamed to `tts_engines/`)
 
-**Decision: keep `plugins/` as the on-disk folder through the 2.0 release.**
+**Superseded 2026-07-16:** the original decision below kept `plugins/` through 2.0; the
+`tts_engines/` rename shipped instead, and `plugins/` no longer exists.
+
+~~**Decision: keep `plugins/` as the on-disk folder through the 2.0 release.**~~
 
 The GitHub spec proposed renaming to `tts_engines/`. That rename is a breaking change for
 any user who has manually placed plugins, for all documentation, and for path references
 scattered throughout the codebase — with no user-visible value at release time.
 
-- `plugins/tts_<name>/` remains the install location.
-- `tts_engines/` rename is recorded as a **post-release candidate** in `Memory/state.json`
-  under deferred items, to be evaluated after 2.0 ships.
-- Discovery code in `app/tts_server/plugin_loader.py` already scans `plugins/tts_*` — no
-  change needed.
+- ~~`plugins/tts_<name>/` remains the install location.~~
+- `tts_engines/` rename was first deferred as a post-release candidate. It has since
+  shipped (2026-07-16): the install location is `tts_engines/tts_<name>/`, and
+  `Memory/state.json` no longer exists.
+- Discovery code in `app/tts_server/plugin_loader.py` scans `tts_engines/tts_*` (folder
+  names must match `PLUGIN_FOLDER_RE` in `app/engines/engine_ids.py`).
 
 ---
 
@@ -276,6 +280,8 @@ scattered throughout the codebase — with no user-visible value at release time
   _Acceptance: dropping the restructured folder as `plugins/tts_xtts/` and running
   `POST /plugins/refresh` loads the engine with no `PluginLoadError` (the authoritative
   manifest validator is `plugin_loader._validate_manifest`, not a standalone JSON schema)._
+  Outcome: no rename. XTTS stays bundled at `tts_engines/tts_xtts/` with module
+  `interface.py`, class `XttsPlugin` and `entry_class` `interface:XttsPlugin`.
 
 - [-] STRUCK (OD-0047 / owner ruling 2026-12-19): **X3. Verify no `app/` imports in engine code.**
   _Acceptance: `grep -rE "from app|import app" plugin/` returns nothing._
@@ -336,18 +342,22 @@ break stored job/queue references; `_invalid_manifest_plugin`'s fallback
 **Concern 2 — the plugin imports `app/` internals (session model, etc.).**
 Because it is in-tree and loaded in the TTS Server subprocess, this is acceptable as an
 explicit exception to the "no app imports" rule — but it must be documented in the
-manifest (`builtin: true`) and in doc 02's contract notes.
+manifest (`built_in: true`) and in doc 02's contract notes.
 
-- [ ] **M1. Rename `plugins/synthesis_mixed/` → `plugins/tts_mixed/`** via
+- [x] **M1. Rename `plugins/synthesis_mixed/` → `plugins/tts_mixed/`** via
   `git mv plugins/synthesis_mixed plugins/tts_mixed`. Then fix every reference to the old
   folder name: `grep -rn "synthesis_mixed" app/ plugins/ tests/ frontend/src/ docs/ --include="*.py" --include="*.ts" --include="*.tsx" --include="*.json" --include="*.md" | grep -v __pycache__` and update each hit (imports, manifest `entry_class`
   module paths if they embed the folder name, test fixtures, docs). Per the clean-break
   policy, no compatibility shim or old-name alias is kept.
   _Acceptance: the grep above returns nothing outside `design-docs/plans/`; `POST /plugins/refresh` discovers both `tts_xtts` and `tts_mixed` via the normal regex path; `GET /api/engines` lists engine_ids `xtts` and `mixed`; pytest green._
+  Shipped: the folder is `tts_engines/tts_mixed/`. Two stale mentions remain outside the plans folder: `design-docs/decisions/ADR-0004-plugin-first-engine-architecture.md` and `design-docs/specs/text-processing.md`.
 
-- [ ] **M2. Add `"builtin": true` field to `plugins/tts_mixed/manifest.json`.**
+- [x] **M2. Add `"built_in": true` field to `tts_engines/tts_mixed/manifest.json`.**
   Studio uses this to suppress the "Install from URL" / "Uninstall" buttons for built-in
-  plugins — they are not user-removable.
+  plugins — they are not user-removable. Shipped: the manifest carries `"built_in": true`,
+  but Studio decides built-in status from `BUILT_IN_ENGINE_IDS` in
+  `app/engines/engine_ids.py`; `plugin_loader` overwrites the manifest value, so a manifest
+  cannot claim it.
   _Acceptance: Settings → TTS Engines shows no Uninstall button for the mixed engine._
 
 ---
@@ -418,9 +428,9 @@ X1-X6/V1-V3, trust-warning e2e §5.3, update-flow §5.2.)*
 
 ### Group 4 — `synthesis_mixed` registration
 
-- [x] **4.1** Add `"builtin": true` to `plugins/synthesis_mixed/manifest.json` (step M2).
-- [x] **4.2** Verify both engine_ids `xtts` (folder `tts_xtts`) and `mixed` (folder `synthesis_mixed`) appear in `GET /api/engines` after a plugin refresh.
-- [x] **4.3** Verify Uninstall button is absent for `synthesis_mixed` in Settings UI (step M2 acceptance).
+- [x] **4.1** Add `"built_in": true` to `tts_engines/tts_mixed/manifest.json` (step M2; the folder was renamed from `synthesis_mixed`).
+- [x] **4.2** Verify both engine_ids `xtts` (folder `tts_xtts`) and `mixed` (folder `tts_mixed`) appear in `GET /api/engines` after a plugin refresh.
+- [x] **4.3** Verify Uninstall button is absent for the `mixed` engine (folder `tts_mixed`) in Settings UI (step M2 acceptance).
 
 ### Group 5 — End-to-end acceptance test
 
@@ -448,7 +458,7 @@ X1-X6/V1-V3, trust-warning e2e §5.3, update-flow §5.2.)*
 
 ### Group 6 — Docs and state
 
-- [ ] **6.1** Update `Memory/state.json`: mark standalone plugin repos complete; add `tts_engines/` rename and `synthesis_mixed` → `tts_mixed` rename as post-release candidates.
+- [ ] **6.1** Update `design-docs/plans/REMAINING_TASKS.md` (the state file; `Memory/state.json` no longer exists): mark standalone plugin repos complete. The `tts_engines/` and `synthesis_mixed` → `tts_mixed` renames both shipped, so they are no longer post-release candidates.
 - [ ] **6.2** Update Settings → TTS Engines section of the user handbook: ZIP install,
   install from GitHub URL, official registry install, dependency setup, and trust prompts.
 - [ ] **6.3** Write contributor guide page: "Publishing a TTS plugin for Audiobook Studio" —

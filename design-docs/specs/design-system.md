@@ -1,7 +1,7 @@
 # Design System
 
 ```
-spec_version: 1.34.0
+spec_version: 1.35.0
 status: active
 created: 2026-06-13
 updated: 2026-12-24
@@ -42,6 +42,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.35.0 | 2026-12-24 | **One page entry motion (U14, #322).** Added §8.6: the shared route transition in `app/App.tsx` (`.route-transition`, Framer Motion fade and 8px rise, 0.16s, collapsed under reduced motion) is the only entry animation a page gets. `.animate-in` is for in-page reveals only (an expanded card, a switched profile, a create form opening), never a page or route root. Removed the page-root `.animate-in` from `ProjectLibraryPage` (both branches) and `CharactersTab` (the Cast stage root). `GlobalQueue`'s root keeps it for now: the same component draws the queue slide-out. |
 | 1.34.0 | 2026-12-24 | **The queue slide-out replaces the Queue popover (#589).** The popover's styles (`.queue-popover*` in `theme/components/nav.css`) are gone; the slide-out is the shared `Drawer` (`pages/Voices/components/VoiceUtils.tsx`), already on tokens (`--surface`, `--surface-light` header, `--overlay-backdrop`, `--shadow-lg`, `--border`), restored unchanged apart from its title. Its one new rule is `.queue-drawer__show-all`, the popover's accent text button carried over (`--action-primary`, `--type-callout`, `--radius-compact`). The `Drawer` now closes on Escape through `useFocusTrap(ref, isOpen, onClose)` instead of its own `onKeyDown`, so a confirmation opened inside it closes alone (§8.1). |
 | 1.33.0 | 2026-12-23 | **Settings and Engines M5 (#549, #550, #551).** The inset row pattern moves to its own shared file, `theme/components/inset.css` (imported before `voice-lab.css`), with four additions: **static rows** (`.inset-nav-row--static`: a settings row whose control sits in the trailing slot, `__trail`, wrapping under the text on a narrow pane; at least 44px tall), a 30px **row icon tile** (`.inset-nav-row__icon`), **action rows** (`.inset-action-row`: accent text button as a whole row, `--destructive` variant) and **footnotes** (`.inset-footnote`). The settings panes use them through `SettingsGroup` and `SettingsRow` (`pages/Settings/components/SettingsComponents.tsx`) inside a centred 680px `.settings-pane`, plus a warning-tint **callout** (`.settings-callout`, title, detail and one primary action) for "No engine is on". Status capsules on these panes are sentence case ("Not checked", "Needs verification", "Running"), never uppercase badges; an official registry plugin carries one "Official" capsule. The rail's theme pill and the "Platform" banner, the Settings hero card and the guide cards on the API page are gone. Every `ActionMenu` now says whether it is open (`aria-expanded`, `aria-controls` on the open menu), moves focus to the first enabled item when it opens, moves between items with the Up and Down arrows, and returns focus to its trigger on Escape. |
 | 1.32.0 | 2026-12-23 | **Voices M4 (#547, #548).** Two CSS patterns for settings-like pages, in `theme/components/voice-lab.css`: **inset grouped rows** (`.inset-heading` above an `.inset-group` card of `.inset-row` label-value rows, hairline between rows, labels in a fixed column that stacks above the value at 768px and below) and **navigation rows** (`.inset-nav-row`: title, subtitle, trailing capsule and chevron, as in iOS Settings). The Voices page is a list-beside-editor split (`.voices-split`, list column 260 to 320px) that fills the content column (`.shell-main--fill`), each side scrolling on its own; at 768px and below they take turns. Toolbar segmented control (`.voices-toolbar__segmented`) for My voices / Discover. Category-tinted field labels (1.16.0) are kept on the voice editor's rows (owner-approved with the M4 mockup); filter controls use plain borders. |
@@ -419,6 +420,17 @@ The `prefers-reduced-motion` guard is now the **first rule in `base.css`** (INV-
 This resolves the prior coverage gap (was demo-only). The `--pulse-duration` token is **not** changed by this guard — the guard zeroes `animation-duration` on all elements; `.is-running` re-enables `animation-duration: var(--pulse-duration)` (with `!important` + higher specificity) so the calm-pulse survives the guard — an exemption that is semantically meaningful (a live running indicator is structural status, not decorative motion).
 
 **Functional-motion exemptions (essential, per WCAG 2.3.3):** the blanket guard must NOT freeze motion that is the *sole* cue distinguishing "working" from "hung". Loading spinners (`.animate-spin`, `.animate-spin-slow`) and indeterminate progress (`.progress-bar-animated`, `.progress-bar-pending::before`, `.progress-bar-finalizing::before`) are therefore re-enabled (slowed to a calm cadence) inside the guard alongside `.is-running`. These are the universal busy indicators across the app (boot screen, every submit button, modals, the predictive progress bar's preparing/finalizing states); freezing them would leave a reduced-motion user unable to tell a running render from a stalled one. Framer Motion animations on real-app pages remain a tracked follow-up for explicit `useReducedMotion()` adoption, but the global guard provides a safety net for all *decorative* CSS transitions and keyframe animations.
+
+
+### 8.6 Page entry motion (binding)
+
+A page or route gets exactly one entry animation: the shared route transition in `app/App.tsx`
+(`AnimatePresence` around a `.route-transition` wrapper keyed by `routeTransitionKey`). Its
+reduced-motion handling lives in `App.tsx` and `base.css`. A page root never adds `.animate-in`
+(utilities.css) on top, which would play a second, longer fade on every navigation.
+`.animate-in` stays for in-page reveals: a card expanding, a selected profile switching, a create
+form opening. Known exception: `GlobalQueue`'s root keeps `.animate-in` because the same
+component draws the queue slide-out.
 
 ---
 

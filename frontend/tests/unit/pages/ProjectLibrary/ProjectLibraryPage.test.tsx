@@ -61,6 +61,18 @@ describe('ProjectLibrary', () => {
         expect(within(card).queryByRole('button', { name: 'Details' })).toBeNull()
     })
 
+    it('the page root has no entry animation of its own; the shared route transition is the only one (U14)', async () => {
+        const { container } = render(
+            <MemoryRouter>
+                <ProjectLibrary onSelectProject={vi.fn()} />
+            </MemoryRouter>
+        )
+
+        await screen.findByTestId('library-book-project-1')
+        expect(container.querySelector('.project-library-page')).not.toBeNull()
+        expect(container.querySelector('.animate-in')).toBeNull()
+    })
+
     it('opening a book from its cover calls onSelectProject', async () => {
         const onSelect = vi.fn()
         render(

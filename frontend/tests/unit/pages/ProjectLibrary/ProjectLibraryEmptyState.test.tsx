@@ -80,6 +80,15 @@ describe('ProjectLibrary empty-state branch (Q12)', () => {
   })
 })
 
+describe('empty library entry motion (U14)', () => {
+  it('the empty page root has no entry animation of its own; the shared route transition is the only one', () => {
+    mockHook.mockReturnValue(baseHookReturn({ projects: [] }))
+    const { container } = wrap(<ProjectLibrary />)
+    expect(container.querySelector('.project-library-empty-page')).not.toBeNull()
+    expect(container.querySelector('.animate-in')).toBeNull()
+  })
+})
+
 describe('first-run checklist (U13)', () => {
   it('shows three steps and the manuscript step opens the create modal', () => {
     const setShowModal = vi.fn()
