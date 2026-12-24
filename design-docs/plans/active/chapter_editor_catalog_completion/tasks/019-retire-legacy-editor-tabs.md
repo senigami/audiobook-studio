@@ -1,6 +1,6 @@
 # Task 019 — Retire legacy Script/Source-Text tab pair + per-span dropdown
 
-Status: pending
+Status: built (checklist `legacy-project-details-retirement`, merged in #511)
 
 Risk: quality-sensitive (deleting a still-live route)
 

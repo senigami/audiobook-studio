@@ -91,7 +91,7 @@ done_when = "assets committed"
 
 [[group.item]]
 id = "r6t10"
-text = "R6-T10 dead-code retirement, finishing #194, #205 and #325"
+text = "R6-T10 dead-code retirement, finishing #194, #205 and #325 (the retirement itself was built in run legacy-project-details-retirement, PR #511)"
 done_when = "#194, #205, #325 closed as completed"
 proof = "run"
 check = "gh issue view 194 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED && gh issue view 205 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED && gh issue view 325 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED"
