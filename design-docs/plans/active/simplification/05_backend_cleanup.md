@@ -4,8 +4,8 @@
 > mis-named-but-live `app/jobs` package. All behavior-preserving; `pytest -q` (incl. plugin suites)
 > green per task. The backend is broadly sound — this is targeted debt removal, not restructuring.
 
-**Done:** BE-1 (4 of 5 sub-items; the 5th confirmed invalid), BE-4. Still open: BE-2, BE-3, BE-5,
-BE-6.
+**Done:** BE-1 (4 of 5 sub-items; the 5th confirmed invalid), BE-4, BE-5 (confirmed 2026-12-24,
+#440: each endpoint resolves once and passes the list down). Still open: BE-2, BE-3, BE-6.
 
 ---
 
@@ -64,7 +64,7 @@ timing/ETA suites green.
 
 ---
 
-## BE-5 — Stop recomputing `_resolved_segment_profiles` per request
+## BE-5 — Stop recomputing `_resolved_segment_profiles` per request (done)
 
 **Why:** in `app/api/routers/generation.py`, `_resolved_segment_profiles(chapter_id)` (a DB query +
 per-segment profile resolution) is called 3× in `api_add_to_queue` (287, 349, 354), 3× in

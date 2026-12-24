@@ -56,6 +56,8 @@ export interface TtsEngine {
   health_message?: string;
   /** Why verification failed or was lost (TTS Server engine detail). */
   verification_error?: string | null;
+  /** False when the engine must load its model before it can speak; null or absent when it has nothing to load. */
+  model_warm?: boolean | null;
   health_details?: Record<string, any>;
   dependencies_satisfied?: boolean;
   missing_dependencies?: string[];

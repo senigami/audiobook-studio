@@ -12,6 +12,8 @@ All notable changes to this project will be documented in this file.
 
 - **Mixed chapters show a countdown again:** a chapter that mixes engines (for example XTTS and ElevenLabs) now shows how long is left, worked out from each line's own engine speed (XTTS lines from past XTTS renders, ElevenLabs lines from past ElevenLabs renders). If one of those engines hasn't rendered anything yet, there is no countdown until it has, rather than a guess.
 
+- **Verify says when it is loading the voice model:** on the Engines page, verifying XTTS when its model isn't loaded yet now shows "Loading the voice model, this can take about a minute." under the timer, so the wait has a reason. When the model is already loaded (after a recent render), verifying reuses it and finishes in seconds.
+
 - **One page fade:** opening the Library or a book's Cast stage plays the same short fade as every other page. Before, those pages added a second, slower fade on top.
 
 ## [Fixed] - 2026-12-24

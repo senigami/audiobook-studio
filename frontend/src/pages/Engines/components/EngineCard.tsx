@@ -356,6 +356,9 @@ export const EngineCard: React.FC<{
               ) : (
                 <strong className="engine-setup-notice__title">Needs verification</strong>
               )}
+              {verifying && displayEngine.model_warm === false && (
+                <span>Loading the voice model, this can take about a minute.</span>
+              )}
               {!verifying && displayEngine.status === 'unverified' && (
                 <span>
                   {verificationReason(displayEngine) || 'Verify this engine before it can be used.'}

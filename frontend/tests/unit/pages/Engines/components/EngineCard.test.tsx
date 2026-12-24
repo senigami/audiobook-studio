@@ -573,6 +573,51 @@ describe('EngineCard settings save and verification (#568)', () => {
   });
 });
 
+describe('EngineCard verification of a cold model (#586)', () => {
+  const unverified = {
+    ...voxtralEngine,
+    status: 'unverified',
+    verified: false,
+    dev: { enabled: false },
+  } as any;
+  const coldLoadLine = 'Loading the voice model, this can take about a minute.';
+
+  beforeEach(() => {
+    vi.mocked(api.verifyEngine).mockReset();
+  });
+
+  /** Clicks Verify and holds the request open, so the in-flight state can be read. */
+  const startVerify = async (engine: any) => {
+    let resolve!: (value: any) => void;
+    vi.mocked(api.verifyEngine).mockReturnValue(new Promise((r) => { resolve = r; }));
+    renderOpen(<EngineCard engine={engine} onUpdate={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: /^verify$/i }));
+    await waitFor(() => expect(screen.getByTestId('engine-verify-state')).toHaveTextContent('Verifying'));
+    return resolve;
+  };
+
+  it('says the model is loading while it verifies an engine whose model is not loaded', async () => {
+    const resolve = await startVerify({ ...unverified, model_warm: false });
+
+    expect(screen.getByTestId('engine-verify-state')).toHaveTextContent(coldLoadLine);
+
+    resolve({ ok: true });
+    await waitFor(() => expect(screen.getByTestId('engine-verify-state')).not.toHaveTextContent(coldLoadLine));
+  });
+
+  it.each([
+    ['already loaded', true],
+    ['with nothing to load', null],
+    ['that does not say', undefined],
+  ])('says nothing about loading for an engine %s', async (_label, modelWarm) => {
+    const resolve = await startVerify({ ...unverified, model_warm: modelWarm });
+
+    expect(screen.getByTestId('engine-verify-state')).not.toHaveTextContent(coldLoadLine);
+    resolve({ ok: true });
+    await waitFor(() => expect(screen.getByTestId('engine-verify-state')).not.toHaveTextContent('Verifying'));
+  });
+});
+
 describe('EngineCard row', () => {
   const rowEngine = {
     engine_id: 'xtts', display_name: 'XTTS', status: 'ready', verified: true, enabled: true, version: '1.0.1',
