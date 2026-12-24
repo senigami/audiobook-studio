@@ -531,7 +531,7 @@ export const QueueItem: React.FC<QueueItemProps> = ({
     ]);
 
     return (
-        <div style={{
+        <div data-testid={`queue-item-${job.id}`} style={{
             background: 'var(--surface)',
             border: '1px solid var(--action-primary)',
             borderRadius: compact ? '12px' : '16px',
@@ -604,6 +604,7 @@ export const QueueItem: React.FC<QueueItemProps> = ({
                             style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '6px', borderRadius: '8px' }}
                             className="hover-bg-destructive"
                             title="Cancel Job"
+                            aria-label={`Cancel job ${formatJobTitle(displayJob)}`}
                         >
                             <XCircle size={18} strokeWidth={2} />
                         </button>

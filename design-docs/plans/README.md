@@ -63,7 +63,7 @@ Routing only — for current status/remaining work, check [REMAINING_TASKS.md](R
 | [performance_script_model_execution/](active/performance_script_model_execution/README.md) | W-PERF execution plan. Workloads 1–3 (safe foundation) shipped; AI extraction (tasks 005 to 009, 012) is post-2.0 under the AI studio agent proposal; the export layer (tasks 010, 011) is #432, post-2.0. |
 | [audio_player_completion_004/](active/audio_player_completion_004/README.md) | Remaining audio-player work (tape wiring, peaks sidecar, segment-nav fix). Owner visual sign-off pending. |
 | [chapter_editor_catalog_completion/](active/chapter_editor_catalog_completion/README.md) | Director's Console catalog: tasks 001 to 018 and 020 in build (run `188-chapter-editor-console`); task 019 is checklist `legacy-project-details-retirement`. |
-| [frontend_testability_sweep/](active/frontend_testability_sweep/README.md) | Saved-for-later plan (not yet dispatched): stable-selector convention for agent/Playwright reliability. |
+| [frontend_testability_sweep/](active/frontend_testability_sweep/README.md) | Done 2026-12-24 (#192): stable-selector convention and the Voices, Voice Lab, Library and Queue sweeps. Retire the folder at plan-update. |
 | [master_agnostic_tasks.md](active/master_agnostic_tasks.md) | Namespace rename (`plugins/`→`tts_engines/`), MobileNav focus-trap, CONTRIBUTING. Master W6. |
 | [v2_phase_delivery_plan.md](active/v2_phase_delivery_plan.md) | Phase 12 active; Phase 13 (release docs) not started. |
 | [book_view_ia_proposal.md](active/book_view_ia_proposal.md) | Book + Chapter workspace IA. Live port substantially done (W4); design source kept active. `book_chapter_ia_proposal.md` is superseded by it and by `workflows/chapter-editor-modes.md`. |

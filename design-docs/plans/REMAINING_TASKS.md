@@ -175,20 +175,16 @@ Face (#115) is a fast-follow; the `JobHandlerRegistry` question moves with BE-6 
 
 ## Test-suite hygiene
 
-- [ ] **Finish the 2026-07-10 low-value test pruning.** A December pass landed (#361 frontend, #362
-      backend, 2026-12-09); #192 stays open for what is left (cluster K). The notes
-      below are from before that pass. The audit landed
-      (`active/final_release/audits/`) and most of its execution branches merged, but three never did:
-      Voices/VoiceLab (`751e6bd4`), backend DB (`7753b3fd`), and misc frontend pages (`f3493c36`), all
-      on `origin/studio2/phase-12.5-style`. The work is pushed and safe, just unmerged.
-      **Do not cherry-pick** — all three conflict in the same three VoiceLab test files
-      (`TestSection.test.tsx`, `VariantsSection.test.tsx`, `VoiceIconControls.test.tsx`), which have
-      moved on since. Redo the deletions against today's files instead, using each commit as the list
-      of what to remove and re-checking each against `testing-standards.md` R1–R4 before deleting
-      (a test that was low-value in July may have become load-bearing since). Rough cost: an hour.
-      Worth doing: the vitest suite leaks memory, so a smaller suite is a real win.
-- [ ] Fix the hardcoded-style violation at `frontend/src/pages/Voices/.../ArchetypeQuickPick.tsx:242`
-      (found in passing during the 2026-07-29 reconciliation; unrelated to the branches assessed).
+- [x] **2026-07-10 low-value test pruning: done.** Re-checked 2026-12-24 (#192): every test the
+      three "unmerged" commits (`751e6bd4`, `7753b3fd`, `f3493c36`) pruned or fixed is already gone
+      or already strengthened on `studio-2.0` (most landed with the Phase 12.5 merge #126, the rest
+      in #361, #362 and the Voice Lab rework), so nothing is left from that list. The wider prune
+      (#483: PRs #488 to #492) was separate work.
+- [x] The `ArchetypeQuickPick.tsx` hardcoded-style violation (a `#d33` fallback) was fixed in #212;
+      `scripts/check_hardcoded_styles.py` is clean.
+- [x] Frontend testability sweep (#192 A4 to A9): selector convention in
+      `design-docs/engineering-rules/frontend-interactions.md` and `specs/testing-standards.md`
+      1.0.9; keyed `data-testid`s and per-entity labels on Voices, Voice Lab, Library and Queue rows.
 
 ---
 

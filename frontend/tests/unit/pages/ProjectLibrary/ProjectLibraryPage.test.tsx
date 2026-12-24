@@ -52,8 +52,8 @@ describe('ProjectLibrary', () => {
             </MemoryRouter>
         )
 
-        const title = await screen.findByRole('heading', { level: 3, name: 'Test Project' })
-        const card = title.closest('[data-testid="library-book"]') as HTMLElement
+        const card = await screen.findByTestId('library-book-project-1')
+        expect(within(card).getByRole('heading', { level: 3, name: 'Test Project' })).toBeInTheDocument()
         expect(within(card).getByText('Test Author')).toBeInTheDocument()
         expect(within(card).getByRole('button', { name: 'Open Test Project' })).toBeInTheDocument()
         // The old card body (dates, a Details button) is gone; Details lives in the menu.

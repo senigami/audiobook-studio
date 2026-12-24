@@ -204,7 +204,7 @@ export const VoiceList: React.FC<VoiceListProps> = ({
                                     className={`voice-row${isSelected ? ' voice-row--selected' : ''}`}
                                     aria-current={!selectMode && isSelected ? 'true' : undefined}
                                     aria-pressed={selectMode ? isSelected : undefined}
-                                    data-testid="voice-row"
+                                    data-testid={`voice-row-${voice.id}`}
                                     aria-label={rowLabel}
                                     onClick={() => (selectMode ? onToggleSelect(voice.id) : onSelect(voice.id))}
                                 >

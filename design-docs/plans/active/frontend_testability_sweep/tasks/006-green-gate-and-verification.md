@@ -1,6 +1,6 @@
 # Task 006 — Green gate + verification
 
-Status: pending
+Status: done except the full suite (2026-12-24, #192): tsc, lint, the touched vitest files, the seeded e2e and the demo crawl ran locally; the full vitest suite and `npm run build` run in the CI Frontend (React) job on the PR, never locally (repo rule). `TASKS.md` is a pointer file now; the completion note is in `REMAINING_TASKS.md`
 
 ## Goal
 

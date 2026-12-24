@@ -149,6 +149,7 @@ export const SampleManager: React.FC<SampleManagerProps> = ({
                                     {visibleSamples.map((s, idx) => (
                                         <div
                                             key={s.name}
+                                            data-testid={`sample-row-${s.name}`}
                                             className="sample-row"
                                             onMouseEnter={() => setHoveredSampleIdx(idx)}
                                             onMouseLeave={() => setHoveredSampleIdx(null)}
@@ -173,6 +174,7 @@ export const SampleManager: React.FC<SampleManagerProps> = ({
                                                         e.stopPropagation();
                                                         handlePlaySample(s.name);
                                                     }}
+                                                    aria-label={playingSample === s.name ? `Pause sample ${s.name}` : `Play sample ${s.name}`}
                                                     className="btn-ghost"
                                                     style={{
                                                         padding: 0,
@@ -204,6 +206,7 @@ export const SampleManager: React.FC<SampleManagerProps> = ({
                                                         e.stopPropagation();
                                                         handleDeleteSample(s.name);
                                                     }}
+                                                    aria-label={`Delete sample ${s.name}`}
                                                     className="btn-ghost"
                                                     style={{
                                                         padding: 'var(--space-1)',

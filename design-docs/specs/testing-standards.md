@@ -1,10 +1,10 @@
 # Testing Standards
 
 ```
-spec_version: 1.0.8
+spec_version: 1.0.9
 status: active
 created: 2026-06-10
-updated: 2026-12-23
+updated: 2026-12-24
 sources:
   - design-docs/engineering-rules/verification.md
   - pytest.ini
@@ -17,6 +17,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.0.9   | 2026-12-24 | Frontend selectors: tests select by role and accessible name first, then by a `data-testid` on the repeated container keyed by the real entity id; never by CSS class or array index. The convention itself is in `design-docs/engineering-rules/frontend-interactions.md` |
 | 1.0.8   | 2026-12-23 | R4: a synchronous `getBy*` straight after `fireEvent` is a timing defect; `local/no-sync-query-after-fire-event` is now an error and the existing sites are converted to `findBy*`. Named the two exceptions: transient in-flight state (hold the mock open) and fake timers (query first, or a disable comment with a reason). `findBy*` on an element that already exists does not wait for a state change; that assertion goes in `waitFor` |
 | 1.0.7   | 2026-12-23 | Any test file, not only a database, goes under `tmp_path`; the root conftest fails a test that writes to a fixed `/tmp` path (active where the system temp dir is not `/tmp`; CI sets `TMPDIR`). Tests that scan `tts_engines/` cover the bundled engines only (`tests/engines/bundled_engines.py`), and a local install's tests are not collected |
 | 1.0.6   | 2026-12-23 | CI runs both on-demand sets as their own steps (backend and frontend jobs), so the import-boundary scans still gate merges |
@@ -212,6 +213,14 @@ Two cases need more than the swap:
 
 **Engine scans:** a test that checks every engine in `tts_engines/` takes the list from `tests/engines/bundled_engines.py` (the `.gitignore` allow-list), not a glob of the folder. Engines installed from the Engines page land in the same folder and are gitignored, so a glob judges whatever the developer has installed. For the same reason the root `conftest.py` does not collect a local install's own `tests/`.
 
+
+## Frontend selectors
+
+Frontend unit tests and Playwright specs follow the selector convention in `design-docs/engineering-rules/frontend-interactions.md` (Stable selectors for repeated UI):
+
+- Select by role and accessible name first (`getByRole('button', { name: 'More actions for Hollow Crown' })`).
+- When the same control renders once per entity, find the entity's container by its `data-testid` (keyed by the real id, such as `queue-item-${job.id}`) and scope with `within(...)`.
+- Never select by CSS class, DOM position or array index; they change with styling and sort order and are FRAGILE in the rubric below.
 
 ---
 

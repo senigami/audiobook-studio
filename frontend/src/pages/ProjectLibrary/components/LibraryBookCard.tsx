@@ -73,7 +73,7 @@ export const LibraryBookCard: React.FC<LibraryBookCardProps> = ({
     return (
         <div
             className={`library-book${active ? ' library-book--active' : ''}`}
-            data-testid="library-book"
+            data-testid={`library-book-${project.id}`}
             onMouseEnter={() => onHover(project.id)}
             onMouseLeave={() => onHover(null)}
             onFocus={() => onHover(project.id)}

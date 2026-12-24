@@ -27,6 +27,7 @@ export const ReorderableQueueItem: React.FC<ReorderableQueueItemProps> = React.m
     onMove
 }) => {
     const dragControls = useDragControls();
+    const jobTitle = formatJobTitle(job);
     const [isHovered, setIsHovered] = React.useState(false);
     const [isDragging, setIsDragging] = React.useState(false);
 
@@ -52,6 +53,7 @@ export const ReorderableQueueItem: React.FC<ReorderableQueueItemProps> = React.m
     return (
         <Reorder.Item
             value={job}
+            data-testid={`queue-item-${job.id}`}
             dragListener={false}
             tabIndex={0}
             aria-description="Press Option and Up or Down arrow to move this job"
@@ -91,7 +93,7 @@ export const ReorderableQueueItem: React.FC<ReorderableQueueItemProps> = React.m
                     padding: '4px'
                 }}
                 title="Drag to reorder"
-                aria-label="Drag to reorder"
+                aria-label={`Drag to reorder ${jobTitle}`}
                 role="button"
                 tabIndex={0}
             >
@@ -101,7 +103,7 @@ export const ReorderableQueueItem: React.FC<ReorderableQueueItemProps> = React.m
                 <Clock size={compact ? 14 : 18} strokeWidth={2} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-                <h4 style={{ fontWeight: 600, fontSize: compact ? '0.85rem' : '0.95rem', marginBottom: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{formatJobTitle(job)}</h4>
+                <h4 style={{ fontWeight: 600, fontSize: compact ? '0.85rem' : '0.95rem', marginBottom: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{jobTitle}</h4>
                 <div style={{ fontSize: compact ? '0.7rem' : '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>{formatQueueContext(job, engines)}</div>
                 {job.status === 'waiting_for_resources' && (
                     <div style={{ fontSize: compact ? '0.7rem' : '0.8rem', color: 'var(--text-muted)' }}>Waiting to start</div>
@@ -109,7 +111,7 @@ export const ReorderableQueueItem: React.FC<ReorderableQueueItemProps> = React.m
             </div>
             <button
                 onClick={(e) => { e.stopPropagation(); handleRemove(job.id); }}
-                aria-label="Remove from queue"
+                aria-label={`Remove ${jobTitle} from queue`}
                 className="hover-bg-destructive"
                 style={{
                     background: 'none',

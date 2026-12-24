@@ -105,8 +105,9 @@ jobs:
       - name: Check the licence file names and the credit line
         run: python scripts/check_licence_credit.py
 
-  # Builds the tour-only demo bundle. A vite build is slow, so on pull requests it
-  # runs only when something under frontend/ or the check itself changed.
+  # Builds the tour-only demo bundle, then serves it from a subpath and crawls it in
+  # Chrome (broken images, >=400 responses, left nav after Home). A vite build is slow,
+  # so on pull requests it runs only when something under frontend/ or a check changed.
   demo-build:
     name: Demo bundle check
     runs-on: ubuntu-latest
@@ -119,7 +120,7 @@ jobs:
         id: changes
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^(frontend/|scripts/check_demo_build\.py|\.github/workflows/ci\.yml)'; then
+            if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^(frontend/|scripts/check_demo_build\.py|scripts/demo_subpath_crawl\.mjs|\.github/workflows/ci\.yml)'; then
               echo "run=true" >> "$GITHUB_OUTPUT"
             else
               echo "run=false" >> "$GITHUB_OUTPUT"
@@ -148,7 +149,81 @@ jobs:
 
       - name: Build the demo and check the bundle
         if: steps.changes.outputs.run == 'true'
-        run: python scripts/check_demo_build.py
+        run: python scripts/check_demo_build.py --outdir "$RUNNER_TEMP/demo"
+
+      # The crawl launches the installed Google Chrome (Playwright channel "chrome");
+      # GitHub's Ubuntu image ships it, and this installs it only if it is missing.
+      - name: Make sure Chrome is installed
+        if: steps.changes.outputs.run == 'true'
+        run: command -v google-chrome || (cd frontend && npx playwright install --with-deps chrome)
+
+      - name: Crawl the demo from a subpath
+        if: steps.changes.outputs.run == 'true'
+        run: node scripts/demo_subpath_crawl.mjs "$RUNNER_TEMP/demo"
+
+  # The pre-push hook's own regression suite. It drives the real hook, which runs real
+  # gates (ruff, pytest, eslint, vitest on changed files) several times over, so it runs
+  # only on pull requests into studio-2.0 that touch the hook or this workflow. Pull
+  # requests only: the suite needs a diff against origin/studio-2.0, which a push to
+  # studio-2.0 itself does not have.
+  pre-push-self-test:
+    name: Pre-push hook self-test
+    if: github.event_name == 'pull_request' && github.base_ref == 'studio-2.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect hook changes
+        id: changes
+        run: |
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^(tools/git-hooks/|\.github/workflows/ci\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Install backend dependencies
+        if: steps.changes.outputs.run == 'true'
+        run: python -m pip install -r requirements.txt
+
+      # The pytest gate runs whatever backend tests are in the diff, as backend-full does.
+      - name: Install ffmpeg
+        if: steps.changes.outputs.run == 'true'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Set up Node.js
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        if: steps.changes.outputs.run == 'true'
+        run: cd frontend && npm ci
+
+      # The hook runs ./venv/bin/python, as a local clone has; point it at this runner's Python.
+      - name: Point ./venv at the runner's Python
+        if: steps.changes.outputs.run == 'true'
+        run: mkdir -p venv/bin && ln -s "$(command -v python)" venv/bin/python
+
+      - name: Run the pre-push regression suite
+        if: steps.changes.outputs.run == 'true'
+        env:
+          TMPDIR: ${{ runner.temp }}  # the fixed-/tmp test guard only runs when temp is not /tmp
+        run: bash tools/git-hooks/test-pre-push.sh
 
   # 1. The "Quick" check - only for local/pushes, NOT PRs
   backend-quick:
