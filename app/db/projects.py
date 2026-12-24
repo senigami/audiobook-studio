@@ -127,6 +127,41 @@ def list_projects() -> List[Dict[str, Any]]:
 
     return rows
 
+_VOICE_PROFILE_USAGE_SQL = """
+    SELECT speaker_profile_name AS profile, id AS project_id FROM projects
+        WHERE TRIM(COALESCE(speaker_profile_name, '')) != ''
+    UNION
+    SELECT speaker_profile_name, project_id FROM chapters
+        WHERE TRIM(COALESCE(speaker_profile_name, '')) != ''
+    UNION
+    SELECT speaker_profile_name, project_id FROM characters
+        WHERE TRIM(COALESCE(speaker_profile_name, '')) != ''
+    UNION
+    SELECT s.speaker_profile_name, c.project_id FROM chapter_segments s
+        JOIN chapters c ON c.id = s.chapter_id
+        WHERE TRIM(COALESCE(s.speaker_profile_name, '')) != ''
+"""
+
+
+def get_voice_profile_usage() -> Dict[str, List[str]]:
+    """Which books name each voice profile: profile name -> sorted project ids.
+
+    A book uses a profile when it is the book voice, a chapter voice, a
+    character's voice or one line's voice. A book that only falls back to the
+    app default voice names no profile, so it is not counted.
+    """
+    with _db_lock:
+        with get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(_VOICE_PROFILE_USAGE_SQL)
+            rows = cursor.fetchall()
+
+    usage: Dict[str, set] = {}
+    for row in rows:
+        usage.setdefault(row["profile"], set()).add(row["project_id"])
+    return {name: sorted(ids) for name, ids in usage.items()}
+
+
 def update_project(project_id: str, **updates) -> bool:
     if not updates: return False
     with _db_lock:

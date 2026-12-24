@@ -46,12 +46,15 @@ export function useIconUpload({
     const [copyError, setCopyError] = useState<string | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
 
-    const handleCopyPrompt = async () => {
+    /** Copies the icon prompt; resolves true when it reached the clipboard. */
+    const handleCopyPrompt = async (): Promise<boolean> => {
         setCopyError(null);
         try {
             await navigator.clipboard.writeText(buildIconPrompt(metadata ?? null));
+            return true;
         } catch {
             setCopyError('Could not copy. Allow clipboard access and try again.');
+            return false;
         }
     };
 

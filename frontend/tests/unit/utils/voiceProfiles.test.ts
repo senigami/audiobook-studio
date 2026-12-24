@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildVoiceOptions, getDefaultEngineId, getDefaultVoiceProfileName, isDefaultVoiceProfile, resolveBookDefaultVoice } from '@/utils/voiceProfiles';
+import { buildVoiceOptions, getDefaultEngineId, getDefaultVoiceProfileName, getVoiceDefaultProfile, isDefaultVoiceProfile, resolveBookDefaultVoice } from '@/utils/voiceProfiles';
 import type { SpeakerProfile, Speaker, Character, TtsEngine } from '@/types';
 
 describe('voiceProfiles - buildVoiceOptions grouping', () => {
@@ -185,4 +185,15 @@ describe('book default voice', () => {
     expect(resolveBookDefaultVoice('', 'Dark Fantasy')).toBe('Dark Fantasy');
     expect(resolveBookDefaultVoice(null, null)).toBe('');
   });
+});
+
+describe('getVoiceDefaultProfile', () => {
+    const p = (name: string, extra: object = {}) => ({ name, wav_count: 1, speed: 1, is_default: false, preview_url: null, ...extra }) as SpeakerProfile;
+
+    it('prefers the variant marked as the voice default, then the base variant, then the first', () => {
+        expect(getVoiceDefaultProfile([p('A - Warm'), p('A - Loud', { is_variant_default: true })])?.name).toBe('A - Loud');
+        expect(getVoiceDefaultProfile([p('A - Warm', { variant_name: 'Warm' }), p('A', { variant_name: 'Default' })])?.name).toBe('A');
+        expect(getVoiceDefaultProfile([p('A - Warm', { variant_name: 'Warm' }), p('A - Loud', { variant_name: 'Loud' })])?.name).toBe('A - Warm');
+        expect(getVoiceDefaultProfile([])).toBeUndefined();
+    });
 });

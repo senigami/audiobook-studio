@@ -4,7 +4,7 @@
  * Reduced pre-recording attribute picker exposing ONLY the 6 fields that
  * actually drive archetype matching in `recordingPromptSuggester.ts`'s
  * `scoreArchetype()` (class/gender/age/tone/timbre/pace) — NOT the full
- * 11-field taxonomy MetadataEditorModal exposes (accent/language/style/
+ * 11-field taxonomy the voice editor exposes (accent/language/style/
  * use_case/quality are confirmed unused by the matcher). Reuses the same
  * OneSelect/ManySelect components and getSection() lookup as the metadata
  * editor for visual/behavioral consistency.
@@ -35,7 +35,7 @@ export function ArchetypePicker({
 
     return (
         <div className="archetype-picker">
-            {/* Owner-requested (2026-07-16): same quick-pick as OverviewTab's
+            {/* Owner-requested (2026-07-16): same quick-pick as the voice editor's
                 attribute editor -- picking an archetype overwrites all 6
                 fields below at once, a fast starting point before fine-tuning
                 individual fields for this recording session. Passing `value`

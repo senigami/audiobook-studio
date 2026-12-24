@@ -1,6 +1,6 @@
 # Voices and Voice Profiles
 
-Your cast lives here. Open **Voices** in the left rail to see every voice you have, then click one to open its **Voice Lab**.
+Your cast lives here. Open **Voices** in the left rail: your voices are listed on the left, and the one you pick opens beside the list.
 
 ## The pieces
 
@@ -11,13 +11,17 @@ Your cast lives here. Open **Voices** in the left rail to see every voice you ha
 
 ## The Voices page
 
-Every voice shows as a card with its picture, name, engine and attribute pills (class, gender, age and so on). A voice missing a required attribute shows a **Not tagged** chip. Use the toolbar to search, filter by attribute, or sort by name or date. Select several voices to export or delete them together.
+Every voice is a row in the list with its picture, name, and a line such as "Human · XTTS · 2 variants". The app's default voice has a star. Search sits above the list, and **Filter** narrows it by engine, class, gender, age or tags.
+
+**All** really is all of them. A voice whose engine is turned off stays in the list with an **Engine off** label, and a note at the top says how many voices can't speak yet and why, with a button to fix it (for example **Turn on XTTS**, or **Open Engines**).
+
+The toolbar has **My voices** and **Discover**, an import button for a voice bundle, a **...** menu (Export voice, Select voices to export or delete several at once, and the Recording guide), and **New voice**. On a phone the list and the voice take turns, and the voice has a back button.
 
 The **Discover** tab searches Hugging Face for voices tagged `audiobook-studio-voice`. Each result shows its licence before you import it; a restrictive licence gets a warning but doesn't block you.
 
 ## Making a voice
 
-1. Click **New Voice**, name it, and pick an engine.
+1. Click **New voice**, name it, and pick an engine.
 2. Give it something to sound like:
    - **XTTS:** add clean samples (the in-app guide suggests 10 to 15 clips), or record takes in the app with the on-screen cue cards. The [[Recording Guide]] has tips and practice lines.
    - **An engine with a voice list (ElevenLabs):** pick one of the engine's ready-made voices from a searchable list, with a play button on each. You can also paste a voice id.
@@ -25,19 +29,16 @@ The **Discover** tab searches Hugging Face for voices tagged `audiobook-studio-v
 3. **Build** the voice (XTTS turns the samples into a speaker profile), then **Test** it on a passage to hear the result.
 4. Add more variants for other moods or styles.
 
-## The Voice Lab
+## A voice
 
-The Voice Lab (`/voices/<id>`) is one page per voice. From it you can:
+The voice you pick (`/voices/<id>`) opens beside the list. At the top are its picture, its name, how many books use it ("Used in 2 books"), and **Play sample** (or **Build voice** if it has no sample yet). Drop an image on the picture to change it. The **...** menu has everything else: build, rename, upload or replace the picture, **Copy icon prompt**, export, publish to Hugging Face, set as the app's default voice, and delete (with Undo).
 
-- rename the voice and change its picture
-- add, rename, star and delete variants
-- add, reorder and remove samples
-- build or rebuild the voice and test it
-- change the test passage and the default speed
-- edit the voice's tags (**Edit Metadata**)
-- set it as the app's default voice
-- export it as a bundle, or publish it to Hugging Face
-- delete it (with Undo)
+Below that:
+
+- **Sound:** the engine the voice speaks with and whether it is on, how many recordings it has, and its variants. Click the engine to open Engines; click Samples or Variants to jump to the variant editor.
+- **About:** a description, class, gender, age and accent, and the languages it speaks, picked by name (such as "American English"). Class, gender and age are needed before you can save.
+- **Details:** pick a character from the library to fill in class, gender and age at once, then add language tags, style, use case, quality and your own tags. An empty one says "None". **Save** lights up once you change something.
+- **Variants:** add, rename, star, move and delete variants; add, reorder, record and remove samples; build or rebuild; change the test passage, the default speed and the engine's settings; and test it.
 
 **Copy icon prompt** copies an image prompt in the house avatar style, with the voice's description filled in, for making its picture in an image tool.
 
@@ -51,7 +52,7 @@ Variants can carry their own performance tags, such as "breathless" or "slow-bur
 
 ### Per-voice engine settings
 
-An engine can offer settings for a single voice, such as a speed multiplier or a model choice. When it does, they appear in the Voice Lab for that variant. They are saved with the voice and travel with it when you export a bundle.
+An engine can offer settings for a single voice, such as a speed multiplier or a model choice. When it does, they appear in that variant's settings on the voice. They are saved with the voice and travel with it when you export a bundle.
 
 ## Tags and suggestions
 

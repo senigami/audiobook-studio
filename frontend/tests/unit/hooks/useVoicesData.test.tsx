@@ -38,11 +38,41 @@ describe('useVoicesData', () => {
             exportVoiceName: null,
         }));
 
-        // Grid renders one card per voice group (speaker), not per profile.
-        expect(result.current.activeVoices).toHaveLength(2);
+        // The list shows one row per voice group (speaker), not per profile.
+        expect(result.current.voices).toHaveLength(2);
 
         const allOption = result.current.engineFilterOptions.find(o => o.key === 'all');
         expect(allOption?.label).toBe('All (2)');
+    });
+
+    it('"All" includes voices whose engine is off, marked as unable to speak, and "Engine off" narrows to them (#547)', () => {
+        const speakers: Speaker[] = [
+            { id: 's1', name: 'Alice', default_profile_name: 'Alice', created_at: 0, updated_at: 0 },
+            { id: 's2', name: 'Bob', default_profile_name: 'Bob', created_at: 0, updated_at: 0 },
+        ];
+        const on = { name: 'Alice', wav_count: 1, speed: 1, is_default: false, speaker_id: 's1', variant_name: 'Default', preview_url: null, engine: 'xtts' } as SpeakerProfile;
+        const off = { name: 'Bob', wav_count: 1, speed: 1, is_default: false, speaker_id: 's2', variant_name: 'Default', preview_url: null, engine: 'voxtral' } as SpeakerProfile;
+        const twoEngines = [
+            { engine_id: 'xtts', display_name: 'XTTS', enabled: true, status: 'ready' },
+            { engine_id: 'voxtral', display_name: 'Voxtral', enabled: false, status: 'ready' },
+        ] as unknown as TtsEngine[];
+        const run = (engineFilter: 'all' | 'disabled') => renderHook(() => useVoicesData({
+            speakers,
+            activeSpeakerProfiles: [on],
+            disabledSpeakerProfiles: [off],
+            engines: twoEngines,
+            searchQuery: '',
+            engineFilter,
+            exportVoiceName: null,
+        })).result.current;
+
+        const all = run('all');
+        expect(all.filteredVoices.map(v => [v.name, v.canSpeak])).toEqual([['Alice', true], ['Bob', false]]);
+        expect(all.blockedVoices.map(v => v.name)).toEqual(['Bob']);
+        expect(all.engineFilterOptions.map(o => o.label)).toEqual(['All (2)', 'XTTS (1)', 'Engine off (1)']);
+        expect(all.exportVoiceOptions.map(o => o.value)).toEqual(['Alice', 'Bob']);
+
+        expect(run('disabled').filteredVoices.map(v => v.name)).toEqual(['Bob']);
     });
 
     // ---------------------------------------------------------------------------

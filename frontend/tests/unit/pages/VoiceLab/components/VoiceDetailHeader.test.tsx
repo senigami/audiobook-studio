@@ -1,18 +1,12 @@
 /**
- * VoiceDetailHeader.test.tsx — task 003 (voice-variants round 2, icon-upload
- * consolidation)
- *
- * IconUpload.tsx's upload/drag-drop/copy-prompt behavior is folded directly
- * onto the avatar rendered here instead of a standalone section in
- * OverviewTab. This includes a DC-013 regression check (moved from
- * OverviewTab.test.tsx, which used to own it): the icon-only "copy icon
- * prompt" button must remain mounted somewhere reachable on the page after
- * the move -- it was orphaned once already in an earlier rework.
+ * VoiceDetailHeader: the voice editor's header (M4, #548). Name, usage,
+ * Play sample, and one More menu that keeps every icon action (upload,
+ * replace, copy prompt) reachable; an image dropped on the avatar uploads.
  */
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { VoiceDetailHeader, type VoiceDetailHeaderProps } from '@/pages/VoiceLab/components/VoiceDetailHeader';
+import { VoiceDetailHeader, usageLabel, type VoiceDetailHeaderProps } from '@/pages/VoiceLab/components/VoiceDetailHeader';
 import { buildIconPrompt } from '@/pages/VoiceLab/iconPrompt';
 import type { VoiceMetadata } from '@/types';
 
@@ -59,20 +53,41 @@ const mockVoice: VoiceMetadata = {
     is_untagged: false,
 };
 
+const readyProfile = {
+    name: 'Aria Nova',
+    speaker_id: 'voice-abc',
+    variant_name: 'Default',
+    engine: 'xtts',
+    is_default: false,
+    wav_count: 3,
+    speed: 1,
+    preview_url: '/api/voices/Aria%20Nova/preview.mp3',
+} as any;
+
+const xtts = [{ engine_id: 'xtts', display_name: 'XTTS', enabled: true, status: 'ready' }] as any;
+
 function baseProps(overrides: Partial<VoiceDetailHeaderProps> = {}): VoiceDetailHeaderProps {
     return {
         voiceId: 'voice-abc',
+        name: 'Aria Nova',
         metadata: mockVoice,
-        iconUrl: null,
-        pills: [],
-        isMobile: false,
-        profiles: [],
-        onSetDefault: vi.fn(),
+        profiles: [readyProfile],
+        engines: xtts,
+        buildingProfiles: {},
+        usageCount: 2,
+        onBuildNow: vi.fn().mockResolvedValue(true),
+        onRename: vi.fn(),
         onExport: vi.fn(),
         onPublish: vi.fn(),
+        onSetDefault: vi.fn(),
         onDelete: vi.fn(),
         ...overrides,
     };
+}
+
+async function chooseFromMore(label: RegExp | string) {
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Aria Nova' }));
+    fireEvent.click(await screen.findByRole('button', { name: label }));
 }
 
 describe('VoiceDetailHeader', () => {
@@ -89,73 +104,118 @@ describe('VoiceDetailHeader', () => {
         (global as any).Image = originalImage;
     });
 
-    it('uploads a new icon via the "Upload icon" button under the avatar', async () => {
+    it('shows the name, how many books use the voice and Play sample', () => {
+        render(<VoiceDetailHeader {...baseProps()} />);
+        expect(screen.getByRole('heading', { name: 'Aria Nova' })).toBeInTheDocument();
+        expect(screen.getByText('Used in 2 books')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Play sample' })).not.toBeDisabled();
+    });
+
+    it('usageLabel words the count and says nothing while it is unknown', () => {
+        expect(usageLabel(null)).toBeNull();
+        expect(usageLabel(0)).toBe('Not used in a book yet');
+        expect(usageLabel(1)).toBe('Used in 1 book');
+        expect(usageLabel(3)).toBe('Used in 3 books');
+    });
+
+    it('with no sample yet, the main button builds the voice instead', async () => {
+        const onBuildNow = vi.fn().mockResolvedValue(true);
+        render(<VoiceDetailHeader {...baseProps({ profiles: [{ ...readyProfile, preview_url: null }], onBuildNow })} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Build voice' }));
+        expect(onBuildNow).toHaveBeenCalledWith('Aria Nova', [], 'voice-abc', 'Default');
+    });
+
+    it('with its engine off, Play is disabled and says why', () => {
+        const off = [{ engine_id: 'xtts', display_name: 'XTTS', enabled: false, status: 'ready' }] as any;
+        render(<VoiceDetailHeader {...baseProps({ engines: off, profiles: [{ ...readyProfile, preview_url: null }] })} />);
+        const play = screen.getByRole('button', { name: 'Play sample' });
+        expect(play).toBeDisabled();
+        expect(play).toHaveAttribute('title', "This voice's engine is off");
+    });
+
+    it('More holds rename, export, publish and delete, each wired to its handler', async () => {
+        const props = baseProps();
+        render(<VoiceDetailHeader {...props} />);
+        await chooseFromMore('Rename voice…');
+        expect(props.onRename).toHaveBeenCalled();
+        await chooseFromMore('Export voice…');
+        expect(props.onExport).toHaveBeenCalled();
+        await chooseFromMore('Publish to Hugging Face…');
+        expect(props.onPublish).toHaveBeenCalled();
+        await chooseFromMore('Delete voice');
+        expect(props.onDelete).toHaveBeenCalled();
+    });
+
+    it('Set as app default names the variant that speaks for the voice', async () => {
+        const props = baseProps();
+        render(<VoiceDetailHeader {...props} />);
+        await chooseFromMore('Set as app default');
+        expect(props.onSetDefault).toHaveBeenCalledWith('Aria Nova');
+    });
+
+    it('uploads a new icon from More, then offers Replace icon', async () => {
         FakeImage.behavior = 'square';
         (api.uploadVoiceIcon as any).mockResolvedValue({ image: 'icon.png' });
 
         render(<VoiceDetailHeader {...baseProps()} />);
 
-        const uploadButton = screen.getByRole('button', { name: 'Upload icon' });
         const input = screen.getByLabelText('Upload voice icon') as HTMLInputElement;
-        fireEvent.click(uploadButton);
+        const click = vi.spyOn(input, 'click');
+        await chooseFromMore('Upload icon…');
+        expect(click).toHaveBeenCalled();
         fireEvent.change(input, { target: { files: [makeFile()] } });
 
         await waitFor(() => {
             expect(api.uploadVoiceIcon).toHaveBeenCalledWith('voice-abc', expect.any(File));
         });
-        await waitFor(() => {
-            expect(screen.getByRole('button', { name: 'Replace icon' })).toBeInTheDocument();
-        });
+        fireEvent.click(screen.getByRole('button', { name: 'More actions for Aria Nova' }));
+        expect(await screen.findByRole('button', { name: 'Replace icon…' })).toBeInTheDocument();
     });
 
-    it('bumps the icon src after a successful upload so the browser actually re-fetches it (user-reported: image did not update until page reload)', async () => {
+    it('bumps the icon src after an upload so the browser fetches the new image', async () => {
         FakeImage.behavior = 'square';
         (api.uploadVoiceIcon as any).mockResolvedValue({ image: 'icon.png' });
 
-        render(<VoiceDetailHeader {...baseProps({ iconUrl: '/api/voices/voice-abc/icon' })} />);
+        const { container } = render(<VoiceDetailHeader {...baseProps({ metadata: { ...mockVoice, image: 'icon.png' } })} />);
+        const before = (container.querySelector('.voice-avatar img') as HTMLImageElement).src;
 
-        const beforeSrc = (screen.getByAltText('Aria Nova icon') as HTMLImageElement).src;
-
-        const uploadButton = screen.getByRole('button', { name: 'Replace icon' });
-        const input = screen.getByLabelText('Upload voice icon') as HTMLInputElement;
-        fireEvent.click(uploadButton);
-        fireEvent.change(input, { target: { files: [makeFile()] } });
+        fireEvent.change(screen.getByLabelText('Upload voice icon'), { target: { files: [makeFile()] } });
 
         await waitFor(() => {
-            expect(api.uploadVoiceIcon).toHaveBeenCalled();
-        });
-
-        await waitFor(() => {
-            const afterSrc = (screen.getByAltText('Aria Nova icon') as HTMLImageElement).src;
-            expect(afterSrc).not.toBe(beforeSrc);
+            const after = (container.querySelector('.voice-avatar img') as HTMLImageElement).src;
+            expect(after).not.toBe(before);
         });
     });
 
-    it('uploads an image dropped directly onto the avatar', async () => {
+    it('uploads an image dropped on the avatar', async () => {
         FakeImage.behavior = 'square';
         (api.uploadVoiceIcon as any).mockResolvedValue({ image: 'icon.png' });
 
-        const { container } = render(<VoiceDetailHeader {...baseProps()} />);
-        const avatar = container.querySelector('.voice-lab-page__avatar') as HTMLElement;
-
-        fireEvent.drop(avatar, { dataTransfer: { files: [makeFile()] } });
+        render(<VoiceDetailHeader {...baseProps()} />);
+        fireEvent.drop(screen.getByTestId('voice-detail-avatar'), { dataTransfer: { files: [makeFile()] } });
 
         await waitFor(() => {
             expect(api.uploadVoiceIcon).toHaveBeenCalledWith('voice-abc', expect.any(File));
         });
     });
 
-    it('surfaces an upload error near the avatar instead of swallowing it', async () => {
+    it('shows an upload error under the header instead of swallowing it', async () => {
         FakeImage.behavior = 'square';
         (api.uploadVoiceIcon as any).mockRejectedValue(new Error('Icon must be square (1:1 aspect ratio). Got 400×300.'));
 
         render(<VoiceDetailHeader {...baseProps()} />);
-
-        const input = screen.getByLabelText('Upload voice icon') as HTMLInputElement;
-        fireEvent.change(input, { target: { files: [makeFile()] } });
+        fireEvent.change(screen.getByLabelText('Upload voice icon'), { target: { files: [makeFile()] } });
 
         await waitFor(() => {
             expect(screen.getByRole('alert')).toHaveTextContent('Icon must be square (1:1 aspect ratio). Got 400×300.');
         });
+    });
+
+    it('Copy icon prompt is labelled and copies the prompt built from the voice', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        Object.assign(navigator, { clipboard: { writeText } });
+        render(<VoiceDetailHeader {...baseProps()} />);
+        await chooseFromMore('Copy icon prompt');
+        await waitFor(() => expect(writeText).toHaveBeenCalledWith(buildIconPrompt(mockVoice)));
     });
 });

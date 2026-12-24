@@ -2,6 +2,16 @@ import { useMemo, useCallback } from 'react';
 import type { Speaker, SpeakerProfile, VoiceEngine, TtsEngine, VoiceMetadata } from '@/types';
 import { formatVoiceEngineLabel, getVariantDisplayName, getVoiceProfileEngine } from '@/utils/voiceProfiles';
 
+/** One voice in the list: a speaker and its variant profiles. */
+export interface VoiceGroup {
+    id: string;
+    name: string;
+    profiles: SpeakerProfile[];
+    isUnassigned?: boolean;
+    /** False when no variant's engine is on and ready. */
+    canSpeak: boolean;
+}
+
 interface UseVoicesDataProps {
     speakers: Speaker[];
     activeSpeakerProfiles: SpeakerProfile[];
@@ -31,7 +41,7 @@ export function useVoicesData({
     ageFilter = [],
     tagFilter = [],
 }: UseVoicesDataProps) {
-    const buildVoiceGroups = useCallback((profiles: SpeakerProfile[]) => {
+    const buildVoiceGroups = useCallback((profiles: SpeakerProfile[]): Array<Omit<VoiceGroup, 'canSpeak'>> => {
         const groupedVoices = (speakers || []).map(speaker => {
             const pList = profiles.filter(p => p.speaker_id === speaker.id);
             if (pList.length === 0) return null;
@@ -40,7 +50,7 @@ export function useVoicesData({
                 name: speaker.name,
                 profiles: pList
             };
-        }).filter(Boolean) as Array<{ id: string; name: string; profiles: SpeakerProfile[] }>;
+        }).filter(Boolean) as Array<Omit<VoiceGroup, 'canSpeak'>>;
 
         const unassigned = profiles.filter(p => !p.speaker_id || !speakers.some(s => s.id === p.speaker_id));
         const unassignedGroups: Record<string, SpeakerProfile[]> = {};
@@ -64,20 +74,30 @@ export function useVoicesData({
         return [...groupedVoices, ...unassignedVoices];
     }, [speakers]);
 
-    const activeVoices = useMemo(() => buildVoiceGroups(activeSpeakerProfiles), [buildVoiceGroups, activeSpeakerProfiles]);
-    const disabledVoices = useMemo(() => buildVoiceGroups(disabledSpeakerProfiles), [buildVoiceGroups, disabledSpeakerProfiles]);
-    
-    const allVoices = activeVoices;
-    
+    // "All" is every voice (#547): a voice whose engine is off stays in the
+    // list with an "Engine off" capsule instead of vanishing behind a filter.
+    // A voice can speak when any of its variants can.
+    const voices = useMemo<VoiceGroup[]>(() => {
+        const disabledNames = new Set(disabledSpeakerProfiles.map(p => p.name));
+        return buildVoiceGroups([...activeSpeakerProfiles, ...disabledSpeakerProfiles]).map(group => ({
+            ...group,
+            canSpeak: group.profiles.some(p => !disabledNames.has(p.name)),
+        }));
+    }, [buildVoiceGroups, activeSpeakerProfiles, disabledSpeakerProfiles]);
+
+    const blockedVoices = useMemo(() => voices.filter(v => !v.canSpeak), [voices]);
+
+    const allVoices = voices;
+
     const exportVoiceOptions = useMemo(() => {
-        const options = activeVoices
-            .filter(voice => !(voice as any).isUnassigned)
+        const options = voices
+            .filter(voice => !voice.isUnassigned)
             .map(voice => ({
                 value: voice.name,
                 label: voice.name
             }))
             .filter((option, index, self) => self.findIndex(candidate => candidate.value === option.value) === index);
-        
+
         if (exportVoiceName && !options.some(option => option.value === exportVoiceName)) {
             options.unshift({
                 value: exportVoiceName,
@@ -85,9 +105,7 @@ export function useVoicesData({
             });
         }
         return options;
-    }, [activeVoices, exportVoiceName]);
-
-    const voices = engineFilter === 'disabled' ? disabledVoices : activeVoices;
+    }, [voices, exportVoiceName]);
 
     const filteredVoices = useMemo(() => {
         return voices.filter(v => {
@@ -99,7 +117,8 @@ export function useVoicesData({
                 (meta?.description?.toLowerCase().includes(query) ?? false) ||
                 (meta?.tags?.some(t => t.toLowerCase().includes(query)) ?? false)
             );
-            const matchesEngine = engineFilter === 'all' || engineFilter === 'disabled' || v.profiles.some((p: SpeakerProfile) => getVoiceProfileEngine(p) === engineFilter);
+            const matchesEngine = engineFilter === 'all'
+                || (engineFilter === 'disabled' ? !v.canSpeak : v.profiles.some((p: SpeakerProfile) => getVoiceProfileEngine(p) === engineFilter));
             const attrs = meta?.attributes;
             // OR-within-facet (any selected value in a facet matches), AND-across-facets
             // (search/engine/class/gender/age/tags must all match) — task 005.
@@ -112,31 +131,26 @@ export function useVoicesData({
     }, [voices, searchQuery, engineFilter, voiceMetadataMap, classFilter, genderFilter, ageFilter, tagFilter]);
 
     const engineFilterOptions = useMemo(() => {
-        const engineCounts = activeSpeakerProfiles.reduce((acc, profile) => {
-            const engine = getVoiceProfileEngine(profile) || 'unknown';
-            acc[engine] = (acc[engine] || 0) + 1;
+        const engineCounts = voices.reduce((acc, voice) => {
+            const ids = new Set(voice.profiles.map(p => getVoiceProfileEngine(p) || 'unknown'));
+            ids.forEach(id => { acc[id] = (acc[id] || 0) + 1; });
             return acc;
         }, {} as Record<string, number>);
 
-        const disabledCount = disabledSpeakerProfiles.length;
-
         return [
-            // "All" mirrors the grid, which renders one card per voice group
-            // (speaker), not one per variant profile — count activeVoices,
-            // not the flat profile list, or this chip overcounts whenever a
-            // voice has more than one variant.
-            { key: 'all' as const, label: `All (${activeVoices.length})` },
+            // Counts voices (one row per voice group), not variant profiles.
+            { key: 'all' as const, label: `All (${voices.length})` },
             ...engines.filter(e => e.enabled && e.status === 'ready').map(e => ({
                 key: e.engine_id as VoiceEngine,
                 label: `${e.display_name || formatVoiceEngineLabel(e.engine_id)} (${engineCounts[e.engine_id as VoiceEngine] || 0})`
             })),
-            ...(disabledCount > 0 ? [{ key: 'disabled' as const, label: `Disabled (${disabledCount})` }] : [])
+            ...(blockedVoices.length > 0 ? [{ key: 'disabled' as const, label: `Engine off (${blockedVoices.length})` }] : [])
         ];
-    }, [activeVoices, activeSpeakerProfiles, disabledSpeakerProfiles, engines]);
+    }, [voices, blockedVoices, engines]);
 
     return {
-        activeVoices,
-        disabledVoices,
+        voices,
+        blockedVoices,
         filteredVoices,
         engineFilterOptions,
         exportVoiceOptions,

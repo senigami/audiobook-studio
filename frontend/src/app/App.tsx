@@ -16,9 +16,9 @@ import { useNotifications, NotificationsHost } from '@/app/NotificationsHost';
 import { StartupGate } from '@/app/StartupGate';
 import { EngineVerifyBanner } from '@/app/EngineVerifyBanner';
 import { getDevRoutes } from '@/app/runtimeDebug';
+import { routeTransitionKey } from '@/app/routeTransitionKey';
 
 const VoicesTab = lazy(() => import('@/pages/Voices/VoicesPage').then(m => ({ default: m.VoicesTab })));
-const VoiceLabPage = lazy(() => import('@/pages/VoiceLab/VoiceLabPage').then(m => ({ default: m.VoiceLabPage })));
 const BookLayout = lazy(() => import('@/pages/Book').then(m => ({ default: m.BookLayout })));
 const BookIndexRedirect = lazy(() => import('@/pages/Book').then(m => ({ default: m.BookIndexRedirect })));
 const ReaderPage = lazy(() => import('@/pages/Book').then(m => ({ default: m.ReaderPage })));
@@ -262,7 +262,7 @@ function App() {
             <Suspense fallback={<RouteFallback />}>
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
-                key={location.pathname}
+                key={routeTransitionKey(location.pathname)}
                 className="route-transition"
                 {...routeTransition}
               >
@@ -333,7 +333,9 @@ function App() {
                 />
               } />
               <Route path="/integrations" element={<IntegrationsPage onShowNotification={notifications.showToast} />} />
-              <Route path="/voices" element={
+              {/* One route for the list and the selected voice, so choosing a
+                  voice keeps the page (and its Undo windows) mounted. */}
+              <Route path="/voices/:id?" element={
                 <VoicesTab
                   speakerProfiles={initialData?.speaker_profiles || []}
                   onRefresh={handleRefresh}
@@ -341,15 +343,6 @@ function App() {
                   jobs={jobs}
                   settings={initialData?.settings}
                   engines={initialData?.engines || []}
-                />
-              } />
-              <Route path="/voices/:id" element={
-                <VoiceLabPage
-                  speakerProfiles={initialData?.speaker_profiles || []}
-                  engines={initialData?.engines || []}
-                  jobs={jobs}
-                  testProgress={testProgress}
-                  onRefresh={handleRefresh}
                 />
               } />
               <Route path="/settings/*" element={

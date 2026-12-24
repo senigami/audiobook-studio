@@ -25,9 +25,11 @@ export interface TagAutocompleteInputProps {
      *  in VariantEditor, which has no standalone label of its own. */
     label?: string;
     labelColor?: string;
+    /** In a label-value row: no label element of its own, and "None" while empty. */
+    inline?: boolean;
 }
 
-export function TagAutocompleteInput({ tags, onChange, suggestions, placeholder, label, labelColor }: TagAutocompleteInputProps) {
+export function TagAutocompleteInput({ tags, onChange, suggestions, placeholder, label, labelColor, inline = false }: TagAutocompleteInputProps) {
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState('');
     // -1 means "no suggestion highlighted" (Enter commits the typed draft).
@@ -103,14 +105,14 @@ export function TagAutocompleteInput({ tags, onChange, suggestions, placeholder,
     const addLabel = `Add ${fieldName}`;
 
     return (
-        <div className="metadata-field">
-            {label && (
+        <div className={inline ? 'tag-multiselect--inline' : 'metadata-field'}>
+            {label && !inline && (
                 <label className="metadata-field-label" style={labelColor ? { color: labelColor } : undefined}>
                     {label}
                 </label>
             )}
             <div className="tag-multiselect__row">
-                <VoicePillRow pills={pills} />
+                {inline && tags.length === 0 ? <span className="tag-multiselect__none">None</span> : <VoicePillRow pills={pills} />}
                 <div className="tag-multiselect__control" ref={containerRef}>
                     <button
                         type="button"

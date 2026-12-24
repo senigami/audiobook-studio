@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 // ---------------------------------------------------------------------------
 // TagsInput — free-form lowercase-hyphenated tags
 // ---------------------------------------------------------------------------
-export function TagsInput({ tags, onChange }: { tags: string[]; onChange: (t: string[]) => void }) {
+export function TagsInput({ tags, onChange, inline = false }: { tags: string[]; onChange: (t: string[]) => void; inline?: boolean }) {
     const [draft, setDraft] = useState('');
 
     const commit = () => {
@@ -23,39 +23,46 @@ export function TagsInput({ tags, onChange }: { tags: string[]; onChange: (t: st
         }
     };
 
+    const container = (
+        <div className="metadata-tags-input__container">
+            {tags.map(t => (
+                <span
+                    key={t}
+                    className="metadata-tag-pill"
+                >
+                    {t}
+                    <button
+                        type="button"
+                        onClick={() => onChange(tags.filter(x => x !== t))}
+                        aria-label={`Remove tag ${t}`}
+                        className="metadata-tag-pill__remove"
+                    >
+                        ×
+                    </button>
+                </span>
+            ))}
+            <input
+                value={draft}
+                onChange={e => setDraft(e.target.value)}
+                onKeyDown={handleKey}
+                onBlur={commit}
+                placeholder={tags.length === 0 ? (inline ? 'Add a tag, then press Return' : 'cowboy, wizard, grandmother...') : ''}
+                aria-label="Add free tag"
+                className="metadata-tags-input__draft"
+                style={{ flex: 1 }}
+            />
+        </div>
+    );
+
+    // In a label-value row the row carries the label and the placeholder the hint.
+    if (inline) return container;
+
     return (
         <div className="metadata-field">
             <label className="metadata-field-label">
                 FREE TAGS
             </label>
-            <div className="metadata-tags-input__container">
-                {tags.map(t => (
-                    <span
-                        key={t}
-                        className="metadata-tag-pill"
-                    >
-                        {t}
-                        <button
-                            type="button"
-                            onClick={() => onChange(tags.filter(x => x !== t))}
-                            aria-label={`Remove tag ${t}`}
-                            className="metadata-tag-pill__remove"
-                        >
-                            ×
-                        </button>
-                    </span>
-                ))}
-                <input
-                    value={draft}
-                    onChange={e => setDraft(e.target.value)}
-                    onKeyDown={handleKey}
-                    onBlur={commit}
-                    placeholder={tags.length === 0 ? 'cowboy, wizard, grandmother...' : ''}
-                    aria-label="Add free tag"
-                    className="metadata-tags-input__draft"
-                    style={{ flex: 1 }}
-                />
-            </div>
+            {container}
             <p className="metadata-field-hint">
                 Enter or comma to add. Lowercase, hyphen-separated.
             </p>

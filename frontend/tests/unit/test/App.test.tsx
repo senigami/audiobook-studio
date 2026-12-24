@@ -412,10 +412,9 @@ describe('App', () => {
     const voicesTab = screen.getAllByRole('button', { name: 'Voices' })[0]
     fireEvent.click(voicesTab)
 
-    // Voices page (R5 redesign) no longer has an <h2>; assert the "My Voices" tab pill instead
-    await waitFor(() => {
-        expect(screen.getByText('My Voices')).toBeTruthy()
-    })
+    // The Voices page names itself with a heading and shows its voice list.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Voices' })).toBeTruthy()
+    expect(await screen.findByRole('complementary', { name: 'Voice list' })).toBeTruthy()
   })
 
   it('folds the old Activity page into the Queue page', async () => {

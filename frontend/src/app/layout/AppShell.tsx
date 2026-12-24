@@ -46,7 +46,11 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
   // The chapter editor fills the content column edge to edge, like a
   // document window: its toolbar is the window toolbar (M3).
-  const flush = Boolean(useMatch('/book/:bookId/chapter/:chapterId'));
+  const inChapterEditor = Boolean(useMatch('/book/:bookId/chapter/:chapterId'));
+  // Voices is a split view (list beside editor, M4): it fills the column
+  // too, and each side scrolls on its own.
+  const inVoices = Boolean(useMatch('/voices/*'));
+  const flush = inChapterEditor || inVoices;
 
   const mobileNavButton = (
     <button
@@ -84,7 +88,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           <div className="shell-column__scroll">
             {flush ? (
-              <main className="shell-main shell-main--flush">
+              <main className={`shell-main shell-main--flush${inVoices ? ' shell-main--fill' : ''}`}>
                 <ToolbarSlotProvider value={toolbarSlot}>{children}</ToolbarSlotProvider>
               </main>
             ) : (

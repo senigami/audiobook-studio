@@ -3,7 +3,8 @@
  *
  * R3 acceptance: variant rebuild must genuinely work end-to-end from the
  * Variants tab, not merely forward a caller-supplied callback prop. This
- * exercises `VoiceLabPage`'s real `VariantsTab` call site (real
+ * exercises the Voices page's real `VariantsTab` call site in the voice
+ * editor (real
  * `useVoiceManagement` wiring, not a mocked hook) and asserts an
  * *observable real effect*:
  *   1. clicking "Rebuild" fires the actual build-triggering API call
@@ -22,8 +23,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import React, { Suspense } from 'react';
-import { VoiceLabPage } from '@/pages/VoiceLab/VoiceLabPage';
+import { VoicesTab } from '@/pages/Voices/VoicesPage';
 import type { SpeakerProfile, TtsEngine, VoiceMetadata } from '@/types';
 
 vi.mock('@/api', () => ({
@@ -32,6 +32,7 @@ vi.mock('@/api', () => ({
         exportVoiceBundleUrl: vi.fn().mockReturnValue('/api/voices/test/bundle/download'),
         uploadHfVoice: vi.fn(),
         patchVoiceMetadata: vi.fn(),
+        getVoiceUsage: vi.fn().mockResolvedValue({ version: 1, profiles: {} }),
     },
 }));
 
@@ -94,33 +95,22 @@ function renderVoiceLab() {
     return render(
         <MemoryRouter initialEntries={[`/voices/${VOICE_ID}`]}>
             <Routes>
-                <Route path="/voices" element={<div>Voices page</div>} />
                 <Route
-                    path="/voices/:id"
-                    element={
-                        <Suspense fallback={<div>Loading</div>}>
-                            <VoiceLabPage
-                                speakerProfiles={[mockProfile]}
-                                engines={mockEngines}
-                                jobs={{}}
-                                testProgress={{}}
-                                onRefresh={vi.fn()}
-                            />
-                        </Suspense>
-                    }
+                    path="/voices/:id?"
+                    element={<VoicesTab speakerProfiles={[mockProfile]} engines={mockEngines} testProgress={{}} onRefresh={vi.fn()} />}
                 />
             </Routes>
         </MemoryRouter>
     );
 }
 
-describe('VoiceLabPage Variants tab — real rebuild wiring (R3)', () => {
+describe('Voice editor variants: real rebuild wiring (R3)', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve({
             ok: true,
-            json: async () => ({ job_id: 'job-1' }),
-        }));
+            json: async () => (url === '/api/speakers' ? [{ id: VOICE_ID, name: 'Aria Nova' }] : { job_id: 'job-1' }),
+        })));
     });
 
     afterEach(() => {
@@ -132,7 +122,7 @@ describe('VoiceLabPage Variants tab — real rebuild wiring (R3)', () => {
         renderVoiceLab();
 
         await waitFor(() => {
-            expect(screen.getByText('Aria Nova')).toBeInTheDocument();
+            expect(screen.getByRole('heading', { name: 'Aria Nova' })).toBeInTheDocument();
         });
 
         // Rebuild is now consolidated into the per-variant ActionMenu overflow
@@ -180,28 +170,17 @@ describe('VoiceLabPage Variants tab — real rebuild wiring (R3)', () => {
 
         render(
             <MemoryRouter initialEntries={[`/voices/${VOICE_ID}`]}>
-                <Routes>
-                    <Route path="/voices" element={<div>Voices page</div>} />
-                    <Route
-                        path="/voices/:id"
-                        element={
-                            <Suspense fallback={<div>Loading</div>}>
-                                <VoiceLabPage
-                                    speakerProfiles={[mockProfile]}
-                                    engines={enginesWithSettings}
-                                    jobs={{}}
-                                    testProgress={{}}
-                                    onRefresh={vi.fn()}
-                                />
-                            </Suspense>
-                        }
-                    />
-                </Routes>
-            </MemoryRouter>
+            <Routes>
+                <Route
+                    path="/voices/:id?"
+                    element={<VoicesTab speakerProfiles={[mockProfile]} engines={enginesWithSettings} testProgress={{}} onRefresh={vi.fn()} />}
+                />
+            </Routes>
+        </MemoryRouter>
         );
 
         await waitFor(() => {
-            expect(screen.getByText('Aria Nova')).toBeInTheDocument();
+            expect(screen.getByRole('heading', { name: 'Aria Nova' })).toBeInTheDocument();
         });
 
         // Task 009: Voice Settings is no longer promoted separately -- it's
@@ -231,7 +210,7 @@ describe('VoiceLabPage Variants tab — real rebuild wiring (R3)', () => {
         renderVoiceLab();
 
         await waitFor(() => {
-            expect(screen.getByText('Aria Nova')).toBeInTheDocument();
+            expect(screen.getByRole('heading', { name: 'Aria Nova' })).toBeInTheDocument();
         });
 
         // Rebuild is now consolidated into the per-variant ActionMenu overflow
