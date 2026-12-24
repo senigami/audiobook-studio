@@ -135,10 +135,11 @@ const horizontalOverflow = (page: Page) => page.evaluate(() => {
  */
 const escapedContent = (page: Page, selectors: string[]) => page.evaluate((sels) => {
   const offenders: string[] = [];
-  let found = 0;
+  const found: Record<string, number> = {};
   for (const sel of sels) {
+    found[sel] = 0;
     for (const box of Array.from(document.querySelectorAll(sel))) {
-      found += 1;
+      found[sel] += 1;
       const outer = box.getBoundingClientRect();
       const walker = document.createTreeWalker(box, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -236,7 +237,8 @@ for (const theme of THEMES) {
           expect(chrome.offenders, 'toolbar or navigation controls cut off').toEqual([]);
           if (target.contained) {
             const escaped = await escapedContent(page, target.contained);
-            expect(escaped.found, 'contained cards found').toBeGreaterThanOrEqual(target.contained.length);
+            // Every selector must match, so a renamed card cannot pass by matching nothing.
+            for (const sel of target.contained) expect(escaped.found[sel], `boxes matching ${sel}`).toBeGreaterThan(0);
             expect(escaped.offenders, 'text running past its card').toEqual([]);
           }
         });

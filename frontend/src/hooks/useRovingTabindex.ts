@@ -28,6 +28,8 @@ export interface UseRovingTabindexOptions {
    * radio group pattern does (#610). Enter and Space still activate.
    */
   selectionFollowsFocus?: boolean;
+  /** Items the arrow keys, Home and End step over (a disabled button cannot take focus). */
+  isItemDisabled?: (index: number) => boolean;
 }
 
 export interface RovingItemProps {
@@ -55,6 +57,7 @@ export function useRovingTabindex({
   initialIndex = 0,
   loop = false,
   selectionFollowsFocus = false,
+  isItemDisabled,
 }: UseRovingTabindexOptions): UseRovingTabindexResult {
   const [activeIndex, setActiveIndexState] = useState(() => clampIndex(initialIndex, itemCount));
   const itemRefs = useRef<Array<HTMLElement | null>>([]);
@@ -101,23 +104,28 @@ export function useRovingTabindex({
       const vertical = orientation === 'vertical' || orientation === 'both';
       const horizontal = orientation === 'horizontal' || orientation === 'both';
       let next: number | null = null;
+      // Direction to keep stepping when the target item is disabled.
+      let step = 1;
       switch (event.key) {
         case 'ArrowDown':
           if (vertical) next = move(index, 1);
           break;
         case 'ArrowUp':
+          step = -1;
           if (vertical) next = move(index, -1);
           break;
         case 'ArrowRight':
           if (horizontal) next = move(index, 1);
           break;
         case 'ArrowLeft':
+          step = -1;
           if (horizontal) next = move(index, -1);
           break;
         case 'Home':
           next = 0;
           break;
         case 'End':
+          step = -1;
           next = Math.max(itemCount - 1, 0);
           break;
         case 'Enter':
@@ -130,10 +138,20 @@ export function useRovingTabindex({
       }
       if (next === null) return;
       event.preventDefault();
+      if (isItemDisabled) {
+        // Step over disabled items; with none enabled that way, stay put.
+        let tries = 0;
+        while (next !== null && isItemDisabled(next) && tries < itemCount) {
+          const after: number = move(next, step);
+          next = after === next ? null : after;
+          tries += 1;
+        }
+        if (next === null || isItemDisabled(next)) return;
+      }
       setActiveIndex(next);
       if (selectionFollowsFocus) onActivate?.(next);
     },
-    [itemCount, move, onActivate, orientation, selectionFollowsFocus, setActiveIndex],
+    [isItemDisabled, itemCount, move, onActivate, orientation, selectionFollowsFocus, setActiveIndex],
   );
 
   const getItemProps = useCallback(

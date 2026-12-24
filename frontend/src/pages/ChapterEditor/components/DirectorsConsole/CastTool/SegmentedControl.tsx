@@ -41,6 +41,7 @@ export function SegmentedControl<T extends string>({
     initialIndex: selectedIndex,
     loop: true,
     selectionFollowsFocus: true,
+    isItemDisabled: (index) => Boolean(options[index]?.disabled),
     onActivate: (index) => {
       const option = options[index];
       if (option && !option.disabled) onChange(option.value);

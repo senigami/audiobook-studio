@@ -90,7 +90,7 @@ export const EngineCalibrationCard: React.FC<EngineCalibrationCardProps> = ({ en
                 {speed}
               </div>
 
-                            <div className="engine-calibration-row__confidence" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', justifyContent: 'flex-end' }}>
+              <div className="engine-calibration-row__confidence" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', justifyContent: 'flex-end' }}>
                 <span
                   data-testid={`engine-calibration-confidence-${engine.engine_id}`}
                   data-confidence-state={confidenceState}

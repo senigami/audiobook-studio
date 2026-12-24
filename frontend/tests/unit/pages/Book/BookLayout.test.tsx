@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { BookIndexRedirect, BookLayout } from '@/pages/Book';
@@ -289,6 +289,29 @@ describe('BookLayout', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Yes, Rebuild It' }));
       await waitFor(() => expect(api.addProcessingQueue).toHaveBeenCalledWith('book-1', 'c1', 0, undefined, true));
       expect(api.resetChapter).toHaveBeenCalledWith('c1');
+    });
+
+    it('closes an open rebuild confirm when the chapter changes, so it never rebuilds the next chapter', async () => {
+      vi.mocked(api.fetchChapters).mockResolvedValue([renderedChapter(), renderedChapter({ id: 'c2', title: 'Chapter Two' })]);
+      function GoToC2() {
+        const navigate = useNavigate();
+        return <button type="button" onClick={() => navigate('/book/book-1/chapter/c2')}>Go to c2</button>;
+      }
+      render(
+        <MemoryRouter initialEntries={['/book/book-1/chapter/c1']}>
+          <GoToC2 />
+          <Routes>
+            <Route path="/book/:bookId/chapter/:chapterId" element={<BookLayout />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Re-render chapter' }));
+      await screen.findByRole('dialog');
+      fireEvent.click(screen.getByRole('button', { name: 'Go to c2' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(api.addProcessingQueue).not.toHaveBeenCalled();
     });
 
     it('reads Render chapter and queues straight away on a chapter with no audio', async () => {

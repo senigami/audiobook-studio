@@ -9,7 +9,9 @@ function List({
   onActivate,
   initialIndex,
   selectionFollowsFocus,
+  disabled = [],
 }: {
+  disabled?: number[];
   count?: number;
   selectionFollowsFocus?: boolean;
   loop?: boolean;
@@ -17,7 +19,7 @@ function List({
   onActivate?: (index: number) => void;
   initialIndex?: number;
 }) {
-  const { getItemProps, setActiveIndex } = useRovingTabindex({ itemCount: count, loop, orientation, onActivate, initialIndex, selectionFollowsFocus });
+  const { getItemProps, setActiveIndex } = useRovingTabindex({ itemCount: count, loop, orientation, onActivate, initialIndex, selectionFollowsFocus, isItemDisabled: (i) => disabled.includes(i) });
   return (
     <div role="listbox" aria-label="Lines">
       {Array.from({ length: count }, (_, i) => (
@@ -136,5 +138,16 @@ describe('useRovingTabindex', () => {
     options[0].focus();
     fireEvent.keyDown(options[0], { key: 'ArrowDown' });
     expect(onActivate).not.toHaveBeenCalled();
+  });
+
+  it('steps over disabled items with the arrow keys, Home and End', () => {
+    const onActivate = vi.fn();
+    render(<List count={4} disabled={[0, 1]} onActivate={onActivate} selectionFollowsFocus loop />);
+    const options = screen.getAllByRole('option');
+    options[2].focus();
+    fireEvent.keyDown(options[2], { key: 'ArrowUp' });
+    expect(onActivate).toHaveBeenLastCalledWith(3);
+    fireEvent.keyDown(options[3], { key: 'Home' });
+    expect(onActivate).toHaveBeenLastCalledWith(2);
   });
 });

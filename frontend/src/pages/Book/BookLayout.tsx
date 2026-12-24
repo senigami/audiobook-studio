@@ -175,9 +175,11 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
   // Revise, Listen): the same label as Cast, and a chapter that already has
   // its final render rebuilds after a confirm instead of queueing a no-op (#608).
   const hostRender = hostRenderState(chapter);
-  const [confirmRebuild, setConfirmRebuild] = useState(false);
+  // Held per chapter: a confirm left open across a chapter change never
+  // rebuilds the chapter the user moved to.
+  const [confirmRebuildFor, setConfirmRebuildFor] = useState<string | null>(null);
   const handleRenderChapter = () => {
-    if (hostRender.rebuild) setConfirmRebuild(true);
+    if (hostRender.rebuild) setConfirmRebuildFor(chapterId);
     else void actions.handleQueueChapter(chapterId);
   };
 
@@ -219,15 +221,16 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
         onOpenFullReader={() => navigate(`/book/${bookId}/chapter/${chapterId}/reader`)}
       />
       <ConfirmModal
-        isOpen={confirmRebuild}
+        isOpen={confirmRebuildFor === chapterId}
         title={REBUILD_CONFIRM.title}
         message={REBUILD_CONFIRM.message}
         confirmText={REBUILD_CONFIRM.confirmText}
         isDestructive
-        onCancel={() => setConfirmRebuild(false)}
+        onCancel={() => setConfirmRebuildFor(null)}
         onConfirm={() => {
-          setConfirmRebuild(false);
-          void actions.handleQueueChapter(chapterId, undefined, true);
+          const target = confirmRebuildFor;
+          setConfirmRebuildFor(null);
+          if (target === chapterId) void actions.handleQueueChapter(target, undefined, true);
         }}
       />
     </section>

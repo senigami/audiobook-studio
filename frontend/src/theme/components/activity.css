@@ -143,8 +143,8 @@
    real fix; keep the viewport query as a fallback for very narrow windows
    where no container context applies (e.g. the row rendered standalone). */
 /* Speed and confidence stay on one line in the wide row. When the row
-   stacks, its two halves may shrink and their text wraps inside the row
-   instead of running past it (#606). */
+   stacks, each half grows to its one-line width while the row has room and
+   shrinks, wrapping its text inside the row, when it does not (#606). */
 .engine-calibration-row__speed,
 .engine-calibration-row__confidence {
   min-width: 0;
@@ -153,7 +153,7 @@
 
 @media (max-width: 480px) {
   .engine-calibration-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    grid-template-columns: minmax(0, auto) minmax(0, auto) !important;
     row-gap: 0.35rem !important;
   }
 
@@ -174,15 +174,15 @@
     text-align: end;
   }
 
-  /* A wrapped label keeps its own width, so the dot stays beside it. */
+  /* A wrapped label fills its half, so its text starts beside the dot. */
   .engine-calibration-row__confidence-label {
-    width: min-content;
+    text-align: start;
   }
 }
 
 @container activity-stats (max-width: 380px) {
   .engine-calibration-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    grid-template-columns: minmax(0, auto) minmax(0, auto) !important;
     row-gap: 0.35rem !important;
   }
 
@@ -203,9 +203,9 @@
     text-align: end;
   }
 
-  /* A wrapped label keeps its own width, so the dot stays beside it. */
+  /* A wrapped label fills its half, so its text starts beside the dot. */
   .engine-calibration-row__confidence-label {
-    width: min-content;
+    text-align: start;
   }
 }
 
