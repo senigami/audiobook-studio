@@ -55,7 +55,7 @@ Studio checks the manifest on every install and every load, before any plugin co
 
 - `version`: your engine's own `MAJOR.MINOR.PATCH` version. It shows in the install dialog.
 - `min_studio`: the oldest Studio your engine runs on, such as `"2.0.0"`. A Studio older than that refuses the plugin and names both versions.
-- `homepage`: shown as a **Website** link on your engine's row.
+- `homepage`: shown as a **View Documentation** link when someone opens your engine's settings. (The **Website** row there comes from the official list, so only official engines get one.)
 - `behavior`, `resource`, `languages`, `local`, `cloud`, `network`: how Studio should handle your engine. See [Manifest And Hook Declaration Rules](plugin-guide.md#manifest-and-hook-declaration-rules).
 
 **The `distribution` block** tells Studio where the engine comes from. It's optional, and every field inside it is optional too, but each one has to be the right type:
@@ -177,4 +177,4 @@ Plugins aren't sandboxed. Once installed, a plugin runs with the same access as 
 - **Official** means the project owns the repository and has checked the exact commit people get.
 - **Community** means nobody has reviewed it, and people get your latest code.
 
-Either way, keep your plugin inside its lane: no imports from Studio's `app` package, no writes outside your plugin folder, its plugin-data folder and the output path Studio hands you, and say plainly in your README what goes over the network. More in the Plugin Guide's [Security Boundary and Trust Model](plugin-guide.md#security-boundary-and-trust-model).
+Either way, keep your plugin inside its lane: no imports from Studio's `app` package, no reading or writing files outside your plugin folder and the output path Studio hands you (Studio keeps your settings for you), and say plainly in your README what goes over the network. More in the Plugin Guide's [Security Boundary and Trust Model](plugin-guide.md#security-boundary-and-trust-model).

@@ -907,7 +907,7 @@ page("user-guide/settings",
     "Paste the repository's address into <em>Install from GitHub</em>, such as <code>https://github.com/owner/repo</code>, and press <strong>Install</strong>. Only plain github.com repository links work; a trailing <code>.git</code> is fine.",
     "The same dialog appears, marked <strong>Community</strong>: not reviewed, and it installs the latest code. Pasting an official engine's link still installs its checked version.",
     "Press <strong>Install Plugin</strong>, or <strong>Cancel</strong> to throw the download away."]),
-  p("<strong>Then get it ready.</strong> Open the new engine's settings and fill in what it asks for (cloud engines need an API key); press <em>Install Deps</em> if its row offers it. Press <em>Verify</em>: a new engine can't be turned on until it passes. Then turn on its switch."),
+  p("<strong>Then get it ready.</strong> Open the new engine's settings and fill in what it asks for (cloud engines need an API key); press <em>Install Deps</em> if its settings offer it. Press <em>Verify</em>: a new engine can't be turned on until it passes. Then turn on its switch."),
   h2("Outside apps"),
   p("<strong>Turn on <em>Allow outside apps</em> to start the TTS Gateway API.</strong> Turning it on makes an access key (masked, with Show, Copy key and Reset key). A <em>Status</em> row shows what the server answers without your key. See " + L("../api/overview.html", "Gateway Overview") + "."))
 

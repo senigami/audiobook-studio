@@ -83,7 +83,7 @@ Studio refuses a repository that has no `manifest.json` at its top level, contai
 
 **Then get it ready:**
 
-1. Click the new engine's name to open its settings and fill in what it asks for (the cloud engines need an API key). If its row offers **Install Deps**, press it and confirm to install the Python packages it lists.
+1. Click the new engine's name to open its settings and fill in what it asks for (the cloud engines need an API key). If its settings offer **Install Deps**, press it and confirm to install the Python packages it lists.
 2. Press **Verify**. A new engine can't be turned on until it passes.
 3. Turn on its switch. **Run Test** renders a short sample so you can hear it.
 
