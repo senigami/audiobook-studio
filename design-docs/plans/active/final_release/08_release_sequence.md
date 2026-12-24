@@ -36,8 +36,8 @@ Goal: plugins talk to Studio only through the versioned SDK.
 
 ## Stage 4 — Voice metadata & standalone repos
 
-- [ ] **4a. Voice attributes/taxonomy + tag UI + icon upload + casting card** — doc 04 (the open Phase 12 voice items). Owner resolves the flagged D7/D8 and class-filter decisions first.
-- [ ] **4b. Standalone GitHub plugin repos** — doc 05 (depends on Stage 3): extract XTTS and Voxtral, install/update flow, `synthesis_mixed` registration fix.
+- [x] **4a. Voice attributes/taxonomy + tag UI + icon upload + casting card** — doc 04 (the open Phase 12 voice items). Owner resolves the flagged D7/D8 and class-filter decisions first. *Shipped:* doc 04 status is shipped (2026-12-19); the tag export/import round-trip test landed in PR #460.
+- [x] **4b. Standalone GitHub plugin repos** — doc 05 (depends on Stage 3): extract XTTS and Voxtral, install/update flow, `synthesis_mixed` registration fix. *Shipped:* Voxtral and ElevenLabs install from their own repos at pinned commits (PR #417); XTTS and mixed stay bundled (OD-0047); the folder is now `tts_mixed`.
 - [ ] **Gate:** doc 05's end-to-end acceptance (fresh Studio + cloned plugin repo → discovered, verified, renders); a voice tagged via UI round-trips through an HF-shaped bundle export/import.
 
 ## Stage 5 — Frontend release polish

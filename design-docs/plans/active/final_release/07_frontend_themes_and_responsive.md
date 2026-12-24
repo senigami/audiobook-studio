@@ -46,6 +46,6 @@ this file (see `git log -p` on this path) rather than reproduced here.
 - [ ] All 8 Playwright viewport snapshots pass.
 - [ ] Zero axe `color-contrast` violations in light mode.
 - [ ] Zero axe `color-contrast` violations in dark mode.
-- [ ] `grep -rn "rgba(248, 249, 252\|rgba(255,255,255,.8\|#059669\|#047857\|#b45309\|#15803d" frontend/src --include="*.tsx" --include="*.css"` returns zero results (excluding `tokens.css` and `ColorSwatchPicker.tsx`).
+- [ ] `grep -rn "rgba(248, 249, 252\|rgba(255,255,255,.8\|#059669\|#047857\|#b45309\|#15803d" frontend/src --include="*.tsx" --include="*.css"` returns zero results (excluding `tokens.css` and `ColorSwatchPicker.tsx`). The 64-colour character palette lives in `frontend/src/components/forms/colorPalette.ts` (outside the grep's `--include`); the style guide's swatch specimen imports it rather than copying it.
 - [ ] Toggling `data-theme` on `<html>` in DevTools produces visible inversion with no component
       edits needed.

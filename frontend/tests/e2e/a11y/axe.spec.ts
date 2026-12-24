@@ -14,8 +14,8 @@
  * Pages scanned: Welcome/home shell (no network mocking — static content, matches CI's
  * unmocked `vite preview` run), the Voices page (empty state, and populated with a list, the
  * open voice's editor and the engine-off banner), and the Chapter Workspace (mocked via
- * `page.route`/`page.routeWebSocket`, reusing the same network-mock recipe already
- * established in `tests/e2e/chapter-render.spec.ts`, populated with real segments so the
+ * `page.route`/`page.routeWebSocket`, with the network-mock recipe defined in this file and
+ * shared by `tests/e2e/a11y/mobile_mode_gate.spec.ts`, populated with real segments so the
  * scan covers actual interactive script-view content, not just an empty shell). The four
  * settings panes (General, Engines, Outside apps, About) are scanned with mocked data, and
  * the queue slide-out is scanned open over the Chapter Workspace.
@@ -47,7 +47,7 @@ const fulfillJson = async (route: import('@playwright/test').Route, payload: unk
 };
 
 // Reply to jobs_snapshot_request with an empty jobs list — same minimal pattern used by
-// tests/e2e/settings-navigation.spec.ts and tests/e2e/chapter-render.spec.ts.
+// tests/e2e/a11y/mobile_mode_gate.spec.ts.
 const mockEmptyJobsWebSocket = async (page: Page) => {
   await page.routeWebSocket('**/ws', ws => {
     ws.on('message', message => {

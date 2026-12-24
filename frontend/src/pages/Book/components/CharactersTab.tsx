@@ -209,7 +209,7 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
   };
 
   return (
-    <div className="animate-in" style={{ padding: '0.5rem 0' }}>
+    <div style={{ padding: '0.5rem 0' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
         <div>
           <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>

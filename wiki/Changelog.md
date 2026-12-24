@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 
 - **Stopping a running render asks first, then stops at once:** cancelling a render that has started (on the Queue page, or with **Stop All** or **...** > **Stop rendering** in a chapter) now asks "Stop Rendering?" and stops it as soon as you confirm. Before, it kept rendering through the 10 second Undo window. Rows still waiting to start keep their Undo.
 
+- **One page fade:** opening the Library or a book's Cast stage plays the same short fade as every other page. Before, those pages added a second, slower fade on top.
+
 ## [Fixed] - 2026-12-24
 
 - **A stopped rebuild no longer says "Stopped at 40 of 40":** when you stop a rebuild of a chapter that was already fully rendered, the Queue history now counts only the lines the rebuild rendered again. The queue remembers which jobs were rebuilds, so this holds for older history rows too (rows from before this update keep the old count).

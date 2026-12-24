@@ -166,6 +166,15 @@ describe('CharactersTab — Suggest voices action', () => {
     });
   });
 
+  it('the tab root has no entry animation of its own; the shared route transition is the only one (U14)', async () => {
+    const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
+    const { container } = render(
+      <CharactersTab projectId="proj-1" speakers={speakers} speakerProfiles={speakerProfiles} engines={engines} />
+    );
+    await findRow('Sheriff Boone');
+    expect(container.querySelector('.animate-in')).toBeNull();
+  });
+
   it('Rename opens an input labelled with the character name', async () => {
     const { CharactersTab } = await import('@/pages/Book/components/CharactersTab');
 
