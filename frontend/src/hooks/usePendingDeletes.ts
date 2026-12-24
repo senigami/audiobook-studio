@@ -109,3 +109,5 @@ export function usePendingDeletes() {
 
     return { hiddenIds, schedule };
 }
+
+export type PendingDeletes = ReturnType<typeof usePendingDeletes>;

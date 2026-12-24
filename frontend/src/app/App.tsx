@@ -11,7 +11,7 @@ import { useChapterRedirect } from '@/hooks/useChapterRedirect';
 import { createStudioShellState } from '@/app/layout/StudioShell';
 import type { Chapter } from '@/types';
 import { AnimatePresence, motion } from 'framer-motion';
-import { openQueuePopover } from '@/app/layout/queuePopoverStore';
+import { openQueueDrawer } from '@/app/queueDrawerStore';
 import { useNotifications, NotificationsHost } from '@/app/NotificationsHost';
 import { StartupGate } from '@/app/StartupGate';
 import { EngineVerifyBanner } from '@/app/EngineVerifyBanner';
@@ -192,15 +192,8 @@ function App() {
 
   const notifications = useNotifications();
   // "Queue remaining" and similar actions show the live queue without leaving
-  // the page: the sidebar's Queue popover on desktop, the Queue page on a
-  // phone, where the sidebar is hidden.
-  const openQueue = useCallback(() => {
-    if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 768px)').matches) {
-      navigate('/queue');
-      return;
-    }
-    openQueuePopover();
-  }, [navigate]);
+  // the page: the queue slide-out, at every width.
+  const openQueue = openQueueDrawer;
 
   const handleRefresh = async () => {
     setRefreshingSource('refresh');
@@ -247,6 +240,7 @@ function App() {
         queue={mergedQueue}
         jobs={jobs}
         paused={initialData?.paused || false}
+        queueLoading={queueLoading}
         onRefreshQueue={() => refreshQueue('refresh')}
       >
         <div style={{

@@ -5,6 +5,7 @@ import { buildNavModel, getActiveBookId, getActiveNavId, type NavGroup } from '@
 import { getRecentBooks, subscribeRecentBooks } from '@/app/layout/recentBooks';
 import { useDevMode } from '@/utils/devMode';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { openQueueDrawer } from '@/app/queueDrawerStore';
 
 interface MobileNavDrawerProps {
   open: boolean;
@@ -32,8 +33,6 @@ export function MobileNavDrawer({ open, onClose, queueCount }: MobileNavDrawerPr
     onClose();
   };
 
-  // On a phone the Queue item goes straight to the Queue page: there is no
-  // sidebar for its popover to sit beside.
   const renderGroup = (group: NavGroup) => (
     <div key={group.id} className="mobile-nav-drawer__group" role="group" aria-label={group.label ?? undefined}>
       {group.label ? <div className="mobile-nav-drawer__group-label" aria-hidden="true">{group.label}</div> : null}
@@ -49,7 +48,16 @@ export function MobileNavDrawer({ open, onClose, queueCount }: MobileNavDrawerPr
               className={isActive ? 'mobile-nav-drawer__item mobile-nav-drawer__item--active' : 'mobile-nav-drawer__item'}
               aria-current={isActive ? 'page' : undefined}
               aria-label={showBadge ? `${item.label}, ${queueCount} active` : item.label}
-              onClick={() => handleItemClick(item.path)}
+              aria-haspopup={item.opensQueueDrawer ? 'dialog' : undefined}
+              onClick={() => {
+                if (item.opensQueueDrawer) {
+                  // The Queue item opens the queue slide-out, as in the sidebar.
+                  onClose();
+                  openQueueDrawer();
+                  return;
+                }
+                handleItemClick(item.path);
+              }}
             >
               <item.icon aria-hidden="true" size={18} strokeWidth={isActive ? 2.4 : 2} />
               <span className="mobile-nav-drawer__label">{item.label}</span>

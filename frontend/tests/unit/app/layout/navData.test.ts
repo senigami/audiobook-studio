@@ -19,9 +19,9 @@ describe('navData', () => {
     expect(labels).not.toContain('Activity');
   });
 
-  it('opens the Queue popover from the Queue item, with /queue as its page', () => {
+  it('opens the queue slide-out from the Queue item, with /queue as its page', () => {
     const queue = buildNavModel(false).top[0].items.find((item) => item.id === 'queue');
-    expect(queue).toMatchObject({ path: '/queue', badge: 'queue', opensQueuePopover: true });
+    expect(queue).toMatchObject({ path: '/queue', badge: 'queue', opensQueueDrawer: true });
   });
 
   it('includes the developer group and Developer pane only when dev mode is enabled', () => {

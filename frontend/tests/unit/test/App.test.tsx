@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, act, within } from '@testing-library/react'
 import App from '@/app/App'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { vi, describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
@@ -402,12 +402,14 @@ describe('App', () => {
         expect(screen.getByTestId('layout-root')).toBeTruthy()
     })
 
-    // The sidebar Queue item opens the Queue popover (M1, #534).
+    // The sidebar Queue item opens the queue slide-out over the page.
     const queueItem = screen.getAllByRole('button', { name: /^Queue/ })[0]
     fireEvent.click(queueItem)
 
-    expect(await screen.findByRole('dialog', { name: 'Queue' })).toBeTruthy()
-    expect(await screen.findByText('Nothing is rendering.')).toBeTruthy()
+    const drawer = await screen.findByRole('dialog', { name: 'Queue' })
+    expect(await within(drawer).findByText('Queue is empty')).toBeTruthy()
+    fireEvent.keyDown(drawer, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Queue' })).toBeNull())
 
     const voicesTab = screen.getAllByRole('button', { name: 'Voices' })[0]
     fireEvent.click(voicesTab)

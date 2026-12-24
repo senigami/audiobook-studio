@@ -1,7 +1,7 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.36.1
+spec_version: 1.37.0
 status: active
 updated: 2026-12-24
 created: 2026-06-10
@@ -35,6 +35,7 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
 
 ## Changelog
 
+| 1.37.0  | 2026-12-24 | **§10: the queue slide-out is back; the Queue popover is gone (#589).** The sidebar's Queue item (and the phone menu's) opens the queue slide-out again: the drawer that #534 removed (`QueueDrawerHost`, restored from before 5aa9b78d), a modal side sheet named "Queue" over whatever page is showing, including a book and the chapter editor. It holds the Queue page's own `GlobalQueue` in compact form, so it shows every job with its whole-chapter bar and segment expansion, Pause, and the cancel controls with the §10.4 rules (a running render asks "Stop Rendering?" and stops at once; a waiting row keeps the 10 second Undo). "Show all" (carried over from the popover) opens the Queue page. Escape closes it and focus returns to the Queue button; Escape on the stop confirmation closes only the confirmation. Pages' "Queue remaining" opens it at every width (before, a phone went to the Queue page). Open state lives in `frontend/src/app/queueDrawerStore.ts`. The host owns the slide-out's undo state, so closing it keeps a waiting row's full 10 second Undo, and `queueRemovals.ts` keys hidden rows by view and publishes their union, so opening the slide-out on the Queue page no longer wipes the page's pending removals. No progress, ETA or queue data code changed. Tests: `frontend/tests/unit/app/QueueDrawerHost.test.tsx` and `frontend/tests/unit/store/queueRemovals.test.ts` (each fix revert-checked), the axe scan's slide-out target. |
 | 1.36.1  | 2026-12-24 | **A mixed chapter has no rate of its own, so it gets no chapter ETA from a `mixed` row (#588).** 1.12.2 stopped renders from recording samples under `engine="mixed"`, but verifying Mixed still wrote one: `verify_plugin` timed Mixed's self-check, which renders no audio, at the 0.1 s floor and stored 30 characters as 300 characters a second. `_publish_chapter_dispatch_eta` read that row for every mixed chapter, so the chapter ETA covered a few seconds of a render that takes minutes; the queue bar's predictive fill reached 100% around the end of the first batch and held there while later segments rendered (progress itself stayed correct). Now `verify_plugin` records no sample for an engine whose manifest declares `delegation_only`, and `filter_history_for_engine_model` returns no history for such an engine, so a `mixed` row already stored is ignored by the chapter ETA, the task estimate and the Engines page calibration alike. A mixed chapter therefore shows its real progress with no countdown, as it did before Mixed was verified. Single-engine renders are unchanged. Tests: `tests/orchestration/test_chapter_render_progress_eta.py` (a multi-batch render through the real orchestrator: progress covers every segment, stays under 1.0 until the last one, and the ETA only counts down; the mixed case revert-checked against the history guard), `tests/core/test_verification_isolation.py` (revert-checked). |
 | 1.36.0  | 2026-12-24 | **Stopping a running render asks first and takes effect at once; a forced render's stop count is read from its queue row (#584, #515).** (1) #584 (§10.4): stopping a render that has started (`preparing`, `running`, `finalizing`; `isRunningJobStatus`) shows the app's `ConfirmModal` ("Stop Rendering?", buttons "Stop Rendering" and "Keep Rendering", copy from `stopRenderConfirmCopy`), and on confirm the cancel goes out at once with no Undo toast: on the Queue page (the running row's Cancel Job button; `DELETE /processing_queue/{id}` after `POST /chapters/{id}/cancel`, both through `orchestrator.cancel`) and in the chapter editor (Stop All and More > Stop rendering; `POST /chapters/{id}/cancel`). A refused stop shows a red toast. A row still waiting to start keeps the 10 second undo window on the Queue page and in every queue view; the chapter editor stops a render still waiting to start without asking, as before. (2) #515 (§1.2): the cancelled row's forced check reads `processing_queue.force_rerender` (data-model migration version 4) instead of the job state, which keeps only the newest 50 finished jobs. The column also reaches the recovery payload (`list_jobs_by_status` returns every column), so a task rebuilt by `SynthesisTask.from_task_context` after a restart stays forced; before, the flag was lost there. Not changed: `_reconstruct_chapter_task_from_context` (the XTTS and mixed whole-chapter recovery) still resumes a forced render as a normal one. A render that ends while the Stop dialog is open is left alone on confirm, so its history row stays. Tests: `tests/orchestration/test_recovery_db_integration.py`, `frontend/tests/unit/hooks/useGlobalQueue.test.tsx`, `frontend/tests/unit/components/queue/GlobalQueue.test.tsx`, `frontend/tests/unit/pages/Book/studio/useStudioChapter.test.tsx`, `tests/db/test_queue_cancel_stop_point.py` (R1 revert-checked). |
 | 1.35.0  | 2026-12-23 | **§6: the `TTS_API_PRIORITY` env fallback is gone (#519).** The settings store always seeds `api_priority_mode`, so the env var could only apply when the store failed to load. `get_priority_mode` now reads the setting alone; an unreadable store or unknown value means `studio_first`. Tests: `tests/orchestration/test_priority_mode.py` (revert-checked). |
@@ -1182,19 +1183,21 @@ data**. Neither surface is a separate source of truth.
 
 | Surface | Posture | Where | Audience question |
 |---|---|---|---|
-| Queue popover | Glance | Popover from the sidebar Queue item | "What's happening right now, without losing my place?" |
+| Queue slide-out | Glance | Side sheet from the sidebar (or phone menu) Queue item | "What's happening right now, without losing my place?" |
 | Queue page | Depth | Routed page at `/queue` | "Show me everything: in-flight, history, calibration, totals." |
 
-### 10.1 Queue popover (glance)
+### 10.1 Queue slide-out (glance)
 
-The Queue popover (`frontend/src/app/layout/QueuePopover.tsx`) opens from the
-sidebar's Queue item, which carries the live queue count (see
-[site-shell-and-book-pipeline.md](site-shell-and-book-pipeline.md) §2.4.1). It
-shows the job running now (else the first waiting one) with the job's own
-reported `progress`, how many wait behind it, Pause or Resume, how many jobs
-finished today, and **Show all**, which opens the Queue page. It is scoped to
-monitoring; the user does not lose their place. At phone width there is no
-sidebar, so callers open the Queue page instead.
+The queue slide-out (`frontend/src/app/QueueDrawerHost.tsx`, in the shared
+`Drawer`) opens from the sidebar's Queue item, which carries the live queue
+count (see [site-shell-and-book-pipeline.md](site-shell-and-book-pipeline.md)
+§2.4.1), from the phone menu's Queue item, and from pages ("Queue remaining").
+It is a modal side sheet named "Queue" over the current page, full width at
+phone size, so the user does not lose their place. It renders `GlobalQueue`
+in compact form: every in-flight and waiting job with its whole-chapter bar,
+segment expansion, Pause or Resume, reordering and the cancel controls (§10.4).
+**Show all** opens the Queue page. Escape or the close button closes it and
+focus returns to the button that opened it; a page change closes it.
 
 ### 10.2 Queue page (depth)
 
@@ -1216,12 +1219,15 @@ same job data:
 ### 10.3 Shared data; no duplicate authority
 
 Both surfaces render from the same job state described in §1–§2 and receive the
-same live updates. The popover and the Queue page are **views**, not stores:
+same live updates. The slide-out and the Queue page are **views**, not stores:
 neither holds an independent copy of queue truth, and a job's status/progress/ETA
 shown in one MUST match the other. Both read one per-run progress floor
 (progress-presentation §3.5), and a row the user is removing (inside the undo
-window) is hidden from the Queue page, the sidebar count and the popover alike
-(`frontend/src/store/queueRemovals.ts`). Live-row authority is unchanged — the
+window) is hidden from the Queue page, the sidebar count and the slide-out alike
+(`frontend/src/store/queueRemovals.ts`). Each view publishes its rows under its
+own owner key (`queue-page`, `queue-slide-out`) and the shell reads the union,
+so opening the slide-out on the Queue page never shows a row the page is
+removing. Live-row authority is unchanged — the
 `queue.items` topic is the sole row authority and every other topic is overlay-
 only on existing rows (see [live-events.md](live-events.md) §"Queue row
 authority" / `QUEUE_OVERLAY_FIELDS`). Chapter-status and progress presentation
@@ -1237,15 +1243,20 @@ stop a running render uses the app's `ConfirmModal` with one copy
 (`frontend/src/utils/stopRenderConfirm.ts`): title "Stop Rendering?", body
 "NAME stops right away. Lines already rendered are kept. This can't be undone."
 (the middle sentence only for chapter and line renders), confirm "Stop
-Rendering", cancel "Keep Rendering". The surfaces are the Queue page's running
-row (Cancel Job) and the chapter editor (Stop All, and More > Stop rendering).
-The On Air light and the sidebar Queue popover show state only and cannot stop
-a render. The stop goes through the orchestrator (`POST /chapters/{id}/cancel`
+Rendering", cancel "Keep Rendering". The surfaces are the running row's Cancel Job
+on the Queue page and in the queue slide-out (the same `GlobalQueue`), and the
+chapter editor (Stop All, and More > Stop rendering). The On Air light shows
+state only and cannot stop a render. The stop goes through the orchestrator (`POST /chapters/{id}/cancel`
 and `DELETE /processing_queue/{id}` both call `orchestrator.cancel`). A refused
 stop shows a red toast.
 
 A row still waiting to start (`queued`, `waiting_for_resources`) is removed
-behind the 10 second Undo toast on the Queue page (§10.3). The chapter editor
+behind the 10 second Undo toast on the Queue page and in the slide-out (§10.3).
+Leaving the Queue page inside that window sends the removal at once
+(`usePendingDeletes`). Closing the slide-out does not: its host
+(`QueueDrawerHost`) stays mounted and owns the slide-out's undo state, passed
+to `GlobalQueue` as `pendingDeletes`, so the window runs its full 10 seconds
+and Undo still works. The chapter editor
 stops such a render without asking.
 
 ---

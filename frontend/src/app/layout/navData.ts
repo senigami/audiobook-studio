@@ -20,10 +20,10 @@ export interface NavItem {
   /** Shows the live queue count as a badge. */
   badge?: 'queue';
   /**
-   * In the desktop sidebar this item opens the Queue popover instead of
-   * navigating; `path` is where "Show all" (and the phone drawer) goes.
+   * This item opens the queue slide-out over the page instead of
+   * navigating; `path` is the Queue page its "Show all" goes to.
    */
-  opensQueuePopover?: boolean;
+  opensQueueDrawer?: boolean;
 }
 
 export interface NavGroup {
@@ -46,7 +46,7 @@ const STUDIO_GROUP: NavGroup = {
   items: [
     { id: 'library', label: 'Library', path: '/library', icon: Library },
     { id: 'voices', label: 'Voices', path: '/voices', icon: Mic },
-    { id: 'queue', label: 'Queue', path: '/queue', icon: Layers, badge: 'queue', opensQueuePopover: true },
+    { id: 'queue', label: 'Queue', path: '/queue', icon: Layers, badge: 'queue', opensQueueDrawer: true },
   ],
 };
 

@@ -1,8 +1,8 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.15.0
-updated: 2026-12-23
+spec_version: 1.15.1
+updated: 2026-12-24
 status: active
 sources:
   - app/api/ws.py
@@ -18,7 +18,7 @@ sources:
   - frontend/src/components/queue/ReorderableQueueItem.tsx
   - frontend/src/components/ui/StatusOrb.tsx
   - frontend/src/app/layout/bookToolbarModel.ts
-  - frontend/src/app/layout/QueuePopover.tsx
+  - frontend/src/app/QueueDrawerHost.tsx
   - frontend/src/pages/Book/components/ChapterTable.tsx
   - frontend/src/hooks/useSegmentHandoffQueue.ts
   - frontend/src/store/live-jobs.ts
@@ -42,6 +42,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.15.1  | 2026-12-24 | **Surface rename only (#589).** The Queue popover is gone; the queue slide-out took its place and draws the Queue page's own `QueueItem` bar (`PredictiveProgressBar`), so the chapter-level bar has one implementation on both surfaces. No progress, floor or ETA code changed. |
 | 1.15.0  | 2026-12-23 | **A queue bar resumes where it was when its surface reopens; a finished job never pulses a line as preparing (#563, #562).** (1) #563: `progressMemory` moved to its own module (`progressMemory.ts`) and now outlives the bar. A bar unmounted while its run is still active keeps its floor (COR-F-5's unmount eviction is reversed), so the Queue page or the Queue popover reopened mid-render starts at the last shown value instead of 0 until the next backend update. Growth stays bounded by the 100-entry cap, which now evicts the least recently written run first, so a live bar's floor is never the one dropped. A terminal status still evicts the run's floor, and a new run (new `started_at`) gets its own key. (2) #563: the Queue popover reads the further of the queue row's and the jobs store's `progress` (as the Queue page row does) and floors it at the shared `progressMemory` value for the same run, then records its own reading there, so both surfaces show one value (queue-jobs §10.3). (3) #562: the editor's preparing set (`selectPreparingSegmentIds`) is empty unless the chapter's render is live or its completion handoff is still playing. A finished job can still carry a `preparing` map entry from before the backend cleanup (queue-jobs 1.33.0), and the editor selects finished jobs too, so a line that rendered fine kept pulsing, even after a reload. |
 | 1.14.0  | 2026-12-23 | **Shell surfaces renamed (#534).** `RailBookBlock` is gone; its chapter glance is the book toolbar subtitle (`summarizeChapterProgress`, "N of M chapters rendered, K rendering": only `preparing`/`running`/`finalizing` count as rendering; waiting jobs are not counted). The chapter-level bar surfaces are the Queue popover (a native `<progress>` from `job.progress`, shown only once the job has started) and the Queue page, which replaced the queue drawer and the Activity page. No new signal, no estimated value. |
 | 1.13.0  | 2026-12-15 | **Queued and parked chapters read as waiting, never as rendering (owner-approved wording).** A job that has not started (`queued` or `waiting_for_resources`, which includes every pending job while the queue is paused) shows: one status word per Book-page row (`ChapterTable` hides the progress bar's own lowercase label for these; the bar's right-hand "Queued" stays); a still queued-clock `StatusOrb` (no `Loader2` spinner, no "Rendering..." tooltip, no running ring); `RailBookBlock` counting it as "N queued" and only `preparing`/`running`/`finalizing` jobs as "N rendering"; and a small "Waiting to start" line under the title of a parked (`waiting_for_resources`) row in the Global Queue Up Next list. No new signal, no progress value invented. |
@@ -112,9 +113,9 @@ A progress broadcast fires **only when progress advances by ≥ 1%** relative to
 | Scope           | Source field        | Used for                           |
 |-----------------|---------------------|------------------------------------|
 | Segment         | `segments.progress` | Per-chunk synthesis progress only  |
-| Chapter / job   | `job.progress`      | Chapter-level bar (Queue popover and Queue page) |
+| Chapter / job   | `job.progress`      | Chapter-level bar (queue slide-out and Queue page) |
 
-Callers that render a chapter-level bar MUST source progress from `job.progress` or the equivalent job-level event field. The chapter-level bar surfaces in the **Queue popover** and the **Queue page**; both consume the same `job.progress` field and the same per-run display floor (§3.5) (the §7 segment-handoff fill is a separate, ScriptView-scoped display concern).
+Callers that render a chapter-level bar MUST source progress from `job.progress` or the equivalent job-level event field. The chapter-level bar surfaces in the **queue slide-out** and the **Queue page**; both render `GlobalQueue`'s `QueueItem` bar and consume the same `job.progress` field and the same per-run display floor (§3.5) (the §7 segment-handoff fill is a separate, ScriptView-scoped display concern).
 
 > **Scope note (1.4.0).** This separation is about **progress**. The **ETA and confidence** are a different concern: a per-segment ETA *does* compose into the displayed chapter ETA via the share-weighted blend in **§4A.3**. Keeping progress scopes separate does NOT mean the chapter ETA ignores the active segment's clock.
 
@@ -236,7 +237,7 @@ When backward motion is disallowed (`allowBackwardProgress` falsy), the bar will
 
 The floor is maintained automatically per `persistenceKey`; callers do not pass a numeric floor value.
 
-The floor outlives the bar (1.15.0). It lives in `progressMemory.ts`, keyed by `${persistenceKey}:${startedAt}`, and is evicted only when the run reaches a terminal status or when the 100-entry cap drops the least recently written run. A bar that unmounts mid-render (a queue surface closed, a page left) leaves its floor in place, so the next bar for the same run starts there instead of at the raw backend value. The Queue popover, which draws a native `<progress>` and no `PredictiveProgressBar`, reads and writes the same floor.
+The floor outlives the bar (1.15.0). It lives in `progressMemory.ts`, keyed by `${persistenceKey}:${startedAt}`, and is evicted only when the run reaches a terminal status or when the 100-entry cap drops the least recently written run. A bar that unmounts mid-render (a queue surface closed, a page left) leaves its floor in place, so the next bar for the same run starts there instead of at the raw backend value. The queue slide-out mounts a fresh `PredictiveProgressBar` each time it opens, so this is what keeps its bar where the Queue page's bar was.
 
 ---
 

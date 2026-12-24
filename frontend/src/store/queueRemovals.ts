@@ -2,22 +2,36 @@ import { selectActiveQueueCount } from '@/api/hydration';
 import type { ProcessingQueueItem } from '@/types';
 
 /**
- * Queue rows the user removed on the Queue page that are still in their undo
- * window.
+ * Queue rows the user removed that are still in their undo window.
  *
- * The Queue page hides a removed row at once and sends the cancel when the
- * undo window ends. The sidebar Queue item and its popover read the same live
- * queue, so without this shared set they kept showing the cancelled render as
- * running (and counting it) until the request went out and the render stopped.
+ * A queue view (the Queue page, the queue slide-out) hides a removed row at
+ * once and sends the cancel when the undo window ends. The sidebar Queue
+ * count and the other view read the same live queue, so without this shared
+ * set they kept showing the cancelled render as running (and counting it)
+ * until the request went out and the render stopped.
+ *
+ * Each view publishes its own rows under its own owner key and the shell
+ * reads the union, so one view opening never wipes the other's removals.
  */
 
 const EMPTY: ReadonlySet<string> = new Set();
 
+/** The owner key of the Queue page's rows; the default. */
+export const QUEUE_PAGE_REMOVALS = 'queue-page';
+
+const byOwner = new Map<string, ReadonlySet<string>>();
 let pending: ReadonlySet<string> = EMPTY;
 const listeners = new Set<() => void>();
 
-function publish(next: ReadonlySet<string>): void {
-  pending = next;
+function sameIds(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  return a.size === b.size && [...a].every((id) => b.has(id));
+}
+
+function publish(): void {
+  const union = new Set<string>();
+  byOwner.forEach((ids) => ids.forEach((id) => union.add(id)));
+  if (sameIds(union, pending)) return;
+  pending = union.size ? union : EMPTY;
   listeners.forEach((listener) => listener());
 }
 
@@ -32,19 +46,27 @@ export function subscribePendingQueueRemovals(listener: () => void): () => void 
   };
 }
 
-/** The Queue page's current hidden rows replace the set (Undo shows a row again). */
-export function setPendingQueueRemovals(ids: ReadonlySet<string>): void {
-  const same = ids.size === pending.size && [...ids].every((id) => pending.has(id));
-  if (same) return;
-  publish(ids.size ? new Set(ids) : EMPTY);
+/** One view's current hidden rows replace that view's set (Undo shows a row again). */
+export function setPendingQueueRemovals(ids: ReadonlySet<string>, owner: string = QUEUE_PAGE_REMOVALS): void {
+  const current = byOwner.get(owner) ?? EMPTY;
+  if (sameIds(ids, current)) return;
+  if (ids.size) byOwner.set(owner, new Set(ids));
+  else byOwner.delete(owner);
+  publish();
 }
 
 /** A removal that failed puts its row back everywhere. */
 export function releasePendingQueueRemoval(id: string): void {
-  if (!pending.has(id)) return;
-  const next = new Set(pending);
-  next.delete(id);
-  publish(next.size ? next : EMPTY);
+  let changed = false;
+  byOwner.forEach((ids, owner) => {
+    if (!ids.has(id)) return;
+    const next = new Set(ids);
+    next.delete(id);
+    if (next.size) byOwner.set(owner, next);
+    else byOwner.delete(owner);
+    changed = true;
+  });
+  if (changed) publish();
 }
 
 /** The queue and its active count as the shell shows them: rows being removed are gone. */

@@ -80,7 +80,7 @@ The sidebar on the left is the main navigation:
 | **Recent books** | The books you opened last |
 | **Settings** | General, Engines, Outside apps, About |
 
-**Queue** shows how many jobs are active. Click it for a quick look at what is rendering now, with Pause and **Show all** for the full Queue page.
+**Queue** shows how many jobs are active. Click it and the queue slides in over the page you are on, with every job, Pause and cancel, and **Show all** for the full Queue page.
 
 Inside a book, the bar at the top shows the book's title, how many chapters are rendered, and the book's stages: Book, Contents, Cast, Pronunciation and Publish. Backups is in the **...** (More) menu at the right. On a phone the stages are in a menu next to the title.
 

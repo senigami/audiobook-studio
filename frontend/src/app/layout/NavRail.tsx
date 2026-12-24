@@ -4,15 +4,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '@/components/layout/BrandLogo';
 import { buildNavModel, getActiveBookId, getActiveNavId, type NavGroup, type NavItem } from '@/app/layout/navData';
 import { LAYERS } from '@/app/layout/layering';
-import { QUEUE_POPOVER_TRIGGER_ATTR, QueuePopover } from '@/app/layout/QueuePopover';
 import { getRecentBooks, subscribeRecentBooks } from '@/app/layout/recentBooks';
-import {
-  closeQueuePopover,
-  getQueuePopoverOpen,
-  subscribeQueuePopover,
-  toggleQueuePopover,
-} from '@/app/layout/queuePopoverStore';
-import type { Job, ProcessingQueueItem } from '@/types';
+import { getQueueDrawerOpen, subscribeQueueDrawer, toggleQueueDrawer } from '@/app/queueDrawerStore';
 import {
   MAX_RAIL_WIDTH,
   MIN_RAIL_WIDTH,
@@ -26,14 +19,7 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent a
 
 interface NavRailProps {
   queueCount?: number;
-  /** Live queue rows and job overlays for the Queue popover. */
-  queue?: ProcessingQueueItem[];
-  jobs?: Record<string, Job>;
-  paused?: boolean;
-  onRefreshQueue?: () => void | Promise<void>;
 }
-
-const NO_QUEUE: ProcessingQueueItem[] = [];
 
 // A quick mouse pass-through over the 64px collapsed rail shouldn't flash the
 // overlay open and shut — only a deliberate hover (dwell) should trigger it,
@@ -41,7 +27,7 @@ const NO_QUEUE: ProcessingQueueItem[] = [];
 const HOVER_EXPAND_DELAY_MS = 220;
 const HOVER_COLLAPSE_DELAY_MS = 200;
 
-export function NavRail({ queueCount, queue = NO_QUEUE, jobs, paused = false, onRefreshQueue }: NavRailProps) {
+export function NavRail({ queueCount }: NavRailProps) {
   const collapsed = useRailCollapsed();
   const railWidth = useRailWidth();
   const devMode = useDevMode();
@@ -66,26 +52,8 @@ export function NavRail({ queueCount, queue = NO_QUEUE, jobs, paused = false, on
   const activeNavId = getActiveNavId(location.pathname);
   const activeBookId = getActiveBookId(location.pathname);
   const recentBooks = useSyncExternalStore(subscribeRecentBooks, getRecentBooks, getRecentBooks);
-  const queuePopoverOpen = useSyncExternalStore(subscribeQueuePopover, getQueuePopoverOpen, getQueuePopoverOpen);
-  const queueButtonRef = useRef<HTMLButtonElement | null>(null);
-  // The popover sits beside the Queue item that opened it: the panel's, or the
-  // hover overlay's when the rail is collapsed. Falls back to the panel's item
-  // (pages open the popover too, and the overlay unmounts on mouse leave).
-  const queueTriggerRef = useRef<HTMLElement | null>(null);
-  const popoverAnchorRef = useMemo(
-    () => ({
-      get current(): HTMLElement | null {
-        const clicked = queueTriggerRef.current;
-        return clicked && clicked.isConnected ? clicked : queueButtonRef.current;
-      },
-    }),
-    [],
-  );
-
-  // A page change closes the Queue popover (Show all, a sidebar item, a link).
-  useEffect(() => {
-    closeQueuePopover();
-  }, [location.pathname]);
+  const queueDrawerOpen = useSyncExternalStore(subscribeQueueDrawer, getQueueDrawerOpen, getQueueDrawerOpen);
+  const panelQueueRef = useRef<HTMLButtonElement | null>(null);
   const showOverlay = collapsed && hoverExpanded;
 
   const finishResize = useCallback(() => {
@@ -179,21 +147,28 @@ export function NavRail({ queueCount, queue = NO_QUEUE, jobs, paused = false, on
     const showBadge = item.badge === 'queue' && typeof queueCount === 'number' && queueCount > 0;
     const badgeLabel = showBadge ? `${item.label}, ${queueCount} active` : item.label;
 
-    if (item.opensQueuePopover) {
+    if (item.opensQueueDrawer) {
       return (
         <button
           key={item.id}
-          ref={variant === 'panel' ? queueButtonRef : undefined}
+          ref={variant === 'panel' ? panelQueueRef : undefined}
           type="button"
           className={isActive ? 'nav-rail__item nav-rail__item--active' : 'nav-rail__item'}
           aria-label={badgeLabel}
           aria-haspopup="dialog"
-          aria-expanded={queuePopoverOpen}
+          aria-expanded={queueDrawerOpen}
           title={compact ? item.label : undefined}
-          {...{ [QUEUE_POPOVER_TRIGGER_ATTR]: '' }}
-          onClick={(event) => {
-            queueTriggerRef.current = event.currentTarget;
-            toggleQueuePopover();
+          onClick={() => {
+            if (variant === 'overlay') {
+              // The hover overlay goes away once the pointer reaches the
+              // slide-out, taking this button with it. Hand focus to the
+              // panel's Queue item first, so closing the slide-out returns
+              // focus to a button that is still there.
+              clearHoverTimeout();
+              setHoverExpanded(false);
+              panelQueueRef.current?.focus();
+            }
+            toggleQueueDrawer();
           }}
         >
           <item.icon aria-hidden="true" size={18} strokeWidth={isActive ? 2.4 : 2} />
@@ -355,16 +330,6 @@ export function NavRail({ queueCount, queue = NO_QUEUE, jobs, paused = false, on
           <div className="nav-rail__panel nav-rail__panel--overlay">{renderRailContent('overlay', false)}</div>
         </div>
       ) : null}
-
-      <QueuePopover
-        open={queuePopoverOpen}
-        onClose={closeQueuePopover}
-        anchorRef={popoverAnchorRef}
-        queue={queue}
-        jobs={jobs}
-        paused={paused}
-        onRefresh={onRefreshQueue}
-      />
     </nav>
   );
 }

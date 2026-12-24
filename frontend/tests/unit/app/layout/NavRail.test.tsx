@@ -3,7 +3,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NavRail } from '@/app/layout/NavRail';
 import { recordRecentBook, resetRecentBooksCacheForTests } from '@/app/layout/recentBooks';
-import { closeQueuePopover } from '@/app/layout/queuePopoverStore';
+import { closeQueueDrawer, getQueueDrawerOpen } from '@/app/queueDrawerStore';
 import { STORAGE_KEY as RAIL_STORAGE_KEY } from '@/utils/railState';
 
 function LocationProbe() {
@@ -15,7 +15,7 @@ describe('NavRail', () => {
   beforeEach(() => {
     localStorage.clear();
     resetRecentBooksCacheForTests();
-    closeQueuePopover();
+    act(() => closeQueueDrawer());
     document.documentElement.removeAttribute('data-theme');
   });
 
@@ -115,7 +115,7 @@ describe('NavRail', () => {
     expect(queueWithoutBadge.querySelector('.nav-rail__badge')).toBeNull();
   });
 
-  it('opens the Queue popover from the Queue item instead of navigating', async () => {
+  it('opens the queue slide-out from the Queue item instead of navigating', () => {
     render(
       <MemoryRouter initialEntries={['/library']}>
         <LocationProbe />
@@ -129,15 +129,12 @@ describe('NavRail', () => {
 
     fireEvent.click(queueButton);
 
-    expect(await screen.findByRole('dialog', { name: 'Queue' })).toBeTruthy();
+    expect(getQueueDrawerOpen()).toBe(true);
     expect(queueButton).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByTestId('pathname')).toHaveTextContent('/library');
-
-    fireEvent.click(queueButton);
-    expect(screen.queryByRole('dialog', { name: 'Queue' })).toBeNull();
   });
 
-  it('closes the Queue popover from the hover overlay\'s own Queue item', async () => {
+  it('opens the queue slide-out from the hover overlay\'s own Queue item', () => {
     vi.useFakeTimers();
     try {
       localStorage.setItem(RAIL_STORAGE_KEY, 'true');
@@ -151,40 +148,13 @@ describe('NavRail', () => {
       act(() => {
         vi.advanceTimersByTime(220);
       });
-      vi.useRealTimers();
       const overlay = document.querySelector('.nav-rail__overlay') as HTMLElement;
-      const overlayQueue = within(overlay).getByRole('button', { name: 'Queue' });
+      fireEvent.click(within(overlay).getByRole('button', { name: 'Queue' }));
 
-      // A real click is mousedown then click: the outside-click handler sees
-      // the mousedown first, so the trigger must not count as "outside".
-      fireEvent.mouseDown(overlayQueue);
-      fireEvent.click(overlayQueue);
-      expect(await screen.findByRole('dialog', { name: 'Queue' })).toBeTruthy();
-
-      fireEvent.mouseDown(overlayQueue);
-      fireEvent.click(overlayQueue);
-      await waitFor(() => {
-        expect(screen.queryByRole('dialog', { name: 'Queue' })).toBeNull();
-      });
+      expect(getQueueDrawerOpen()).toBe(true);
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it('closes the Queue popover when the page changes', async () => {
-    render(
-      <MemoryRouter initialEntries={['/library']}>
-        <NavRail queue={[]} />
-      </MemoryRouter>,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
-    expect(await screen.findByRole('dialog', { name: 'Queue' })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Voices' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Queue' })).toBeNull();
-    });
   });
 
   it('lists recent books, marks the open one and opens a book from it', async () => {
