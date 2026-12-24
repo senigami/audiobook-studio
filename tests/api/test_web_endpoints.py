@@ -61,7 +61,8 @@ def test_chapter_endpoints():
     assert len(res.json()) >= 1
 
     # updated chapter text
-    res = client.put(f"/api/chapters/{cid}", data={"title": "C1", "text_content": "updated world"})
+    base = client.get(f"/api/chapters/{cid}").json()["text_revision"]
+    res = client.put(f"/api/chapters/{cid}", data={"title": "C1", "text_content": "updated world", "base_revision": base})
     assert res.status_code == 200
 
     # test analyze

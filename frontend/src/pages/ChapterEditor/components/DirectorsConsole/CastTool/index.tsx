@@ -44,6 +44,7 @@ import {
   type PaintTarget,
 } from '@/pages/ChapterEditor/castBrush';
 import type { ScriptAssignment, ScriptSpan } from '@/types';
+import { emitChapterConflictToast } from '@/hooks/chapter/useChapterPersistence';
 import type { PerformanceAnnotation } from '@/types/performanceScript';
 
 interface CueTarget {
@@ -88,8 +89,10 @@ const CastToolBody: React.FC = () => {
     projectVoiceStatus,
     effectiveProjectVoice,
   } = useBookDataContext();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  // The chapter route is the one source for the active chapter (#366): the
+  // workspace mounts Cast per chapter, so Cast never switches chapter in place.
   const { chapterId: routeChapterId } = useParams<{ chapterId?: string }>();
   // View, safe text and section numbers live in the workspace toolbar's View menu.
   const { viewMode, setViewMode, showSafeText, setShowSafeText, showNumbers, setShowNumbers } = useWorkspaceView();
@@ -103,23 +106,11 @@ const CastToolBody: React.FC = () => {
   const [cueTarget, setCueTarget] = useState<CueTarget | null>(null);
   const [announcement, setAnnouncement] = useState('');
 
-  const resolvedChapterId = searchParams.get('chapter') || chapters[0]?.id || null;
+  const activeChapterId = routeChapterId || null;
   const selectedChapter = useMemo(
-    () => chapters.find((chapter) => chapter.id === resolvedChapterId) || null,
-    [chapters, resolvedChapterId],
+    () => chapters.find((chapter) => chapter.id === activeChapterId) || null,
+    [chapters, activeChapterId],
   );
-
-  useEffect(() => {
-    if (searchParams.get('chapter') || !chapters[0]?.id) {
-      return;
-    }
-
-    const nextSearchParams = new URLSearchParams(searchParams);
-    nextSearchParams.set('chapter', chapters[0].id);
-    setSearchParams(nextSearchParams, { replace: true });
-  }, [chapters, searchParams, setSearchParams]);
-
-  const activeChapterId = resolvedChapterId || chapters[0]?.id || null;
   const { job, chapterJobs } = selectChapterEditorJobs({
     jobs,
     projectId: bookId,
@@ -170,6 +161,8 @@ const CastToolBody: React.FC = () => {
     playbackQueue,
     playSegment,
     handleSave,
+    saveConflictError,
+    loadServerCopy,
     saving,
     submitting,
     hasUnsavedChanges,
@@ -230,18 +223,14 @@ const CastToolBody: React.FC = () => {
   const navigateToChapter = async (nextId: string | null) => {
     if (!nextId) return;
     const saved = await handleSave(title, text);
-    if (!saved) return;
-    // Under the chapter route the route is the single source for the active
-    // chapter (the workspace header and last-chapter memory read it).
-    if (routeChapterId) {
-      const nextSearch = new URLSearchParams(searchParams);
-      nextSearch.set('chapter', nextId);
-      navigate({ pathname: `/book/${bookId}/chapter/${nextId}`, search: `?${nextSearch.toString()}` });
+    if (!saved) {
+      // The toast from the refusal may be long gone; say again why nothing moved.
+      if (saveConflictError) emitChapterConflictToast(() => { void loadServerCopy(); });
       return;
     }
-    const nextSearchParams = new URLSearchParams(searchParams);
-    nextSearchParams.set('chapter', nextId);
-    setSearchParams(nextSearchParams, { replace: true });
+    const nextSearch = new URLSearchParams(searchParams);
+    nextSearch.set('chapter', nextId);
+    navigate({ pathname: `/book/${bookId}/chapter/${nextId}`, search: `?${nextSearch.toString()}` });
   };
 
   // Leaving Cast queues a render of exactly the lines whose voice changed
@@ -274,7 +263,8 @@ const CastToolBody: React.FC = () => {
   useWorkspaceStatus({
     lines: lineCount,
     byNarrator: narratorCount,
-    saveState: saving ? 'saving' : hasUnsavedChanges ? 'unsaved' : 'saved',
+    // A refused stale text save stays "Save failed" until the user loads the server copy.
+    saveState: saving ? 'saving' : saveConflictError ? 'error' : hasUnsavedChanges ? 'unsaved' : 'saved',
   });
 
   const jobActive = Boolean(job && ACTIVE_STATUSES.has(job.status));

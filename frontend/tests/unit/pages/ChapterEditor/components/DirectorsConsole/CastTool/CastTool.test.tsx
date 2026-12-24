@@ -356,10 +356,10 @@ describe('CastTool', () => {
     });
 
     render(
-      <MemoryRouter initialEntries={['/book/book-1/studio?chapter=c2']}>
+      <MemoryRouter initialEntries={['/book/book-1/chapter/c2?chapter=c2']}>
         <WorkspaceHarness>
           <Routes>
-            <Route path="/book/:bookId/studio" element={<CastToolBody />} />
+            <Route path="/book/:bookId/chapter/:chapterId" element={<CastToolBody />} />
           </Routes>
         </WorkspaceHarness>
         <LocationProbe />
@@ -403,7 +403,7 @@ describe('CastTool', () => {
     act(() => shell.actions?.onSaveAndPrev?.());
     expect(latestStudioChapterState.handleSave).toHaveBeenCalledWith('c2', 'text');
     await waitFor(() => {
-      expect(screen.getByTestId('location')).toHaveTextContent('/book/book-1/studio?chapter=c1');
+      expect(screen.getByTestId('location').textContent).toBe('/book/book-1/chapter/c1?chapter=c1');
     });
   });
 
@@ -441,10 +441,10 @@ describe('CastTool', () => {
 
     function renderCast() {
       return render(
-        <MemoryRouter initialEntries={['/book/book-1/studio?chapter=c1']}>
+        <MemoryRouter initialEntries={['/book/book-1/chapter/c1?chapter=c1']}>
           <WorkspaceHarness>
             <Routes>
-              <Route path="/book/:bookId/studio" element={<CastToolBody />} />
+              <Route path="/book/:bookId/chapter/:chapterId" element={<CastToolBody />} />
             </Routes>
           </WorkspaceHarness>
         </MemoryRouter>,
@@ -461,10 +461,10 @@ describe('CastTool', () => {
         scriptViewData: scriptData([span('a', null), span('b', 'dov', 'Natural'), span('c', 'maren'), span('c2', 'maren')]),
       });
       rerender(
-        <MemoryRouter initialEntries={['/book/book-1/studio?chapter=c1']}>
+        <MemoryRouter initialEntries={['/book/book-1/chapter/c1?chapter=c1']}>
           <WorkspaceHarness>
             <Routes>
-              <Route path="/book/:bookId/studio" element={<CastToolBody />} />
+              <Route path="/book/:bookId/chapter/:chapterId" element={<CastToolBody />} />
             </Routes>
           </WorkspaceHarness>
         </MemoryRouter>,
@@ -497,43 +497,76 @@ describe('CastTool', () => {
     });
   });
 
-  it('leaves the page h1 to the workspace while no chapter is loaded yet', () => {
-    mockBookDataContext({ chapters: [] });
-    mockStudioChapter('');
+  it('reports Save failed while a refused stale text save waits on the user', async () => {
+    mockBookDataContext();
+    mockStudioChapter('c1', { saveConflictError: 'This chapter changed somewhere else.', saving: false });
 
     render(
-      <MemoryRouter initialEntries={['/book/book-1/studio']}>
-        <Routes>
-          <Route path="/book/:bookId/studio" element={<CastToolBody />} />
-        </Routes>
+      <MemoryRouter initialEntries={['/book/book-1/chapter/c1?chapter=c1']}>
+        <WorkspaceHarness>
+          <Routes>
+            <Route path="/book/:bookId/chapter/:chapterId" element={<CastToolBody />} />
+          </Routes>
+        </WorkspaceHarness>
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('Loading chapter...')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
-    expect(screen.getByRole('region', { name: 'Studio' })).toBeInTheDocument();
+    await waitFor(() => expect(shell.status?.saveState).toBe('error'));
   });
 
-  it('defaults to the first chapter when the query is empty', async () => {
+  it('says why Save and next did nothing while a refused text save waits, and offers the server copy again', async () => {
     mockBookDataContext({ chapters: [buildChapter('c1'), buildChapter('c2')] });
-    mockStudioChapter('c1');
+    const loadServerCopy = vi.fn();
+    mockStudioChapter('c1', {
+      saveConflictError: 'This chapter changed somewhere else.',
+      handleSave: vi.fn().mockResolvedValue(false),
+      loadServerCopy,
+    });
+    toasts.length = 0;
 
     render(
-      <MemoryRouter initialEntries={['/book/book-1/studio']}>
+      <MemoryRouter initialEntries={['/book/book-1/chapter/c1?chapter=c1']}>
+        <WorkspaceHarness>
+          <Routes>
+            <Route path="/book/:bookId/chapter/:chapterId" element={<CastToolBody />} />
+          </Routes>
+        </WorkspaceHarness>
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(shell.actions?.onSaveAndNext).toBeDefined());
+    await act(async () => { shell.actions?.onSaveAndNext?.(); });
+
+    expect(screen.getByTestId('location').textContent).toBe('/book/book-1/chapter/c1?chapter=c1');
+    expect(toasts).toHaveLength(1);
+    expect(toasts[0].message).toBe('This chapter changed somewhere else');
+    expect(toasts[0].action?.label).toBe('Load server copy');
+    toasts[0].action?.onClick();
+    expect(loadServerCopy).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the chapter from the route, never from a ?chapter= that names another one', async () => {
+    mockBookDataContext({ chapters: [buildChapter('c1'), buildChapter('c2')] });
+    mockStudioChapter('c2');
+    mockUseStudioChapter.mockClear();
+
+    render(
+      <MemoryRouter initialEntries={['/book/book-1/chapter/c2?chapter=c1']}>
         <Routes>
-          <Route path="/book/:bookId/studio" element={<CastToolBody />} />
+          <Route path="/book/:bookId/chapter/:chapterId" element={<CastToolBody />} />
         </Routes>
         <LocationProbe />
       </MemoryRouter>,
     );
 
     await waitFor(() => {
-      expect(mockUseStudioChapter).toHaveBeenCalledWith(expect.objectContaining({ chapterId: 'c1' }));
+      expect(mockUseStudioChapter).toHaveBeenCalledWith(expect.objectContaining({ chapterId: 'c2' }));
     });
-
-    await waitFor(() => {
-      expect(screen.getByTestId('location')).toHaveTextContent('/book/book-1/studio?chapter=c1');
-    });
+    for (const [args] of mockUseStudioChapter.mock.calls) {
+      expect((args as { chapterId: string }).chapterId).toBe('c2');
+    }
+    // Cast does not rewrite the query either.
+    expect(screen.getByTestId('location').textContent).toBe('/book/book-1/chapter/c2?chapter=c1');
   });
 
   it('wires ScriptView assign clicks to handleScriptAssign with the active brush', async () => {
@@ -544,9 +577,9 @@ describe('CastTool', () => {
     });
 
     render(
-      <MemoryRouter initialEntries={['/book/book-1/studio?chapter=c1']}>
+      <MemoryRouter initialEntries={['/book/book-1/chapter/c1?chapter=c1']}>
         <Routes>
-          <Route path="/book/:bookId/studio" element={<CastToolBody />} />
+          <Route path="/book/:bookId/chapter/:chapterId" element={<CastToolBody />} />
         </Routes>
       </MemoryRouter>,
     );
@@ -590,9 +623,9 @@ describe('CastTool painting', () => {
       scriptViewData: { chapter_id: 'c1', base_revision_id: 'rev', paragraphs: [{ id: 'p', span_ids: spans.map((s: any) => s.id) }], spans, render_batches: [], audio_groups: [] },
     });
     return render(
-      <MemoryRouter initialEntries={['/book/book-1/studio?chapter=c1']}>
+      <MemoryRouter initialEntries={['/book/book-1/chapter/c1?chapter=c1']}>
         <Routes>
-          <Route path="/book/:bookId/studio" element={<StatefulCast />} />
+          <Route path="/book/:bookId/chapter/:chapterId" element={<StatefulCast />} />
         </Routes>
       </MemoryRouter>,
     );
@@ -687,9 +720,9 @@ describe('CastTool painting', () => {
         scriptViewData: { chapter_id: 'c1', base_revision_id: 'rev', paragraphs: [], spans: [line('s1', null)], render_batches: [], audio_groups: [] },
       });
       render(
-        <MemoryRouter initialEntries={['/book/book-1/studio?chapter=c1']}>
+        <MemoryRouter initialEntries={['/book/book-1/chapter/c1?chapter=c1']}>
           <Routes>
-            <Route path="/book/:bookId/studio" element={<StatefulCast />} />
+            <Route path="/book/:bookId/chapter/:chapterId" element={<StatefulCast />} />
           </Routes>
         </MemoryRouter>,
       );

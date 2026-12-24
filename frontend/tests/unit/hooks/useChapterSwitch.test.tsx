@@ -5,6 +5,7 @@ import { useChapterEditorState } from '@/hooks/chapter/useChapterEditorState';
 import { useChapterLoader } from '@/hooks/chapter/useChapterLoader';
 import { useChapterPersistence } from '@/hooks/chapter/useChapterPersistence';
 import { useChapterEditor } from '@/hooks/useChapterEditor';
+import { emitToast } from '@/utils/toast';
 
 vi.mock('@/api', () => ({
   api: {
@@ -14,23 +15,27 @@ vi.mock('@/api', () => ({
     fetchScriptView: vi.fn(),
     updateChapter: vi.fn(),
     addProcessingQueue: vi.fn(),
+    saveScriptAssignments: vi.fn(),
   },
 }));
 
-const chapterFixture = (id: string, title: string, text = `${id} body`) => ({
+vi.mock('@/utils/toast', () => ({ emitToast: vi.fn() }));
+
+const chapterFixture = (id: string, title: string, text = `${id} body`, revision = `rev-${text}`) => ({
   id,
   project_id: 'proj-1',
   title,
   text_content: text,
+  text_revision: revision,
 });
 
 // The real state, loader and persistence hooks wired the way useChapterEditor
 // wires them; only the API boundary is mocked.
 const useEditor = ({ chapterId }: { chapterId: string }) => {
   const state = useChapterEditorState(chapterId);
-  const { loadChapter, chapterVisit, markLoadedValues } = useChapterLoader(state, chapterId, 'proj-1', []);
-  const { handleSave } = useChapterPersistence(state, chapterId, loadChapter, chapterVisit, markLoadedValues);
-  return { state, loadChapter, handleSave };
+  const loader = useChapterLoader(state, chapterId, 'proj-1', []);
+  const { handleSave } = useChapterPersistence(state, chapterId, loader);
+  return { state, loadChapter: loader.loadChapter, loadServerCopy: loader.loadServerCopy, handleSave };
 };
 
 describe('chapter editor chapter switching', () => {
@@ -55,7 +60,7 @@ describe('chapter editor chapter switching', () => {
 
     act(() => { result.current.state.setTitle('Prologue'); });
     await act(async () => { await result.current.handleSave('Prologue', 'A body'); });
-    expect(api.updateChapter).toHaveBeenCalledWith('A', { title: 'Prologue', text_content: 'A body' });
+    expect(api.updateChapter).toHaveBeenCalledWith('A', { title: 'Prologue' });
     (api.updateChapter as any).mockClear();
 
     rerender({ chapterId: 'B' });
@@ -121,7 +126,7 @@ describe('chapter editor chapter switching', () => {
       await result.current.handleSave(result.current.state.title, result.current.state.chapter?.text_content);
     });
     expect(api.updateChapter).toHaveBeenCalledTimes(1);
-    expect(api.updateChapter).toHaveBeenCalledWith('B', { title: 'Renamed B', text_content: 'B body' });
+    expect(api.updateChapter).toHaveBeenCalledWith('B', { title: 'Renamed B' });
   });
 
   it('does not put the old title back when a same-chapter load that started before a save resolves after it', async () => {
@@ -409,5 +414,190 @@ describe('chapter editor chapter switching', () => {
     await act(async () => { await result.current.loadChapter('completion-refresh'); });
 
     expect(result.current.state.title).toBe('Draft title');
+  });
+
+  it('clears segments and the script view on a chapter change, so an assignment cannot send the previous chapter\'s span ids', async () => {
+    (api.fetchChapter as any).mockImplementation(async (id: string) => chapterFixture(id, `${id} title`));
+    (api.fetchSegments as any).mockImplementation(async (id: string) => [{ id: `${id}-seg`, audio_status: 'done' }]);
+    (api.fetchScriptView as any).mockImplementation(async (id: string) => ({
+      chapter_id: id, base_revision_id: `${id}-rev`, paragraphs: [], render_batches: [], audio_groups: [],
+      spans: [{ id: `${id}-span`, character_id: null, speaker_profile_name: null, status: 'draft' }],
+    }));
+
+    const { result, rerender } = renderHook(
+      ({ chapterId }: { chapterId: string }) => useChapterEditor(chapterId, 'proj-1', [], []),
+      { initialProps: { chapterId: 'A' } },
+    );
+    await waitFor(() => expect(result.current.scriptViewData?.chapter_id).toBe('A'));
+
+    // Chapter B's data is still on its way.
+    (api.fetchChapter as any).mockImplementation(() => new Promise(() => {}));
+    rerender({ chapterId: 'B' });
+
+    expect(result.current.scriptViewData).toBeNull();
+    expect(result.current.segments).toEqual([]);
+    await act(async () => {
+      await result.current.handleScriptAssign(['A-span'], 'char-1', 'Profile');
+    });
+    expect(api.saveScriptAssignments).not.toHaveBeenCalled();
+  });
+
+  it('lets a handleSave kept from before the editor unmounted change nothing', async () => {
+    (api.fetchChapter as any).mockResolvedValue(chapterFixture('A', 'Ch 1'));
+    (api.updateChapter as any).mockResolvedValue({ chapter: chapterFixture('A', 'Late') });
+    const { result, unmount } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    await waitFor(() => expect(result.current.state.title).toBe('Ch 1'));
+    const keptHandleSave = result.current.handleSave;
+
+    unmount();
+    await act(async () => { await keptHandleSave('Late', 'A body'); });
+
+    expect(api.updateChapter).not.toHaveBeenCalled();
+  });
+});
+
+describe('chapter editor text-save revision guard', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: async () => ({}) }));
+    (api.fetchSegments as any).mockResolvedValue([]);
+    (api.fetchCharacters as any).mockResolvedValue([]);
+    (api.fetchScriptView as any).mockResolvedValue(null);
+  });
+
+  const conflict = () => Object.assign(new Error('This chapter\'s text changed since you started editing.'), { status: 409 });
+
+  it('sends the revision the text was edited from with a text save', async () => {
+    (api.fetchChapter as any).mockResolvedValue(chapterFixture('A', 'Ch 1', 'Old text', 'rev-1'));
+    (api.updateChapter as any).mockResolvedValue({ chapter: chapterFixture('A', 'Ch 1', 'New text', 'rev-2') });
+    const { result } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    await waitFor(() => expect(result.current.state.text).toBe('Old text'));
+
+    act(() => { result.current.state.setText('New text'); });
+    await act(async () => { await result.current.handleSave('Ch 1', 'New text'); });
+
+    expect(api.updateChapter).toHaveBeenCalledWith('A', { text_content: 'New text', base_revision: 'rev-1' });
+
+    // The next save is based on the revision that save wrote.
+    (api.updateChapter as any).mockClear();
+    act(() => { result.current.state.setText('Newer text'); });
+    await act(async () => { await result.current.handleSave('Ch 1', 'Newer text'); });
+    expect(api.updateChapter).toHaveBeenCalledWith('A', { text_content: 'Newer text', base_revision: 'rev-2' });
+  });
+
+  it('keeps the revision a draft was edited from when a background reload brings newer server text', async () => {
+    (api.fetchChapter as any).mockResolvedValueOnce(chapterFixture('A', 'Ch 1', 'Old text', 'rev-1'));
+    (api.updateChapter as any).mockRejectedValue(conflict());
+    const { result } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    await waitFor(() => expect(result.current.state.text).toBe('Old text'));
+
+    act(() => { result.current.state.setText('My draft'); });
+    (api.fetchChapter as any).mockResolvedValueOnce(chapterFixture('A', 'Ch 1', 'Written elsewhere', 'rev-9'));
+    await act(async () => { await result.current.loadChapter('chapter-update'); });
+    expect(result.current.state.text).toBe('My draft');
+
+    await act(async () => { await result.current.handleSave('Ch 1', 'My draft'); });
+    expect(api.updateChapter).toHaveBeenCalledWith('A', { text_content: 'My draft', base_revision: 'rev-1' });
+  });
+
+  it('keeps the draft, says why and stops saving when the server refuses a stale text save', async () => {
+    (api.fetchChapter as any).mockResolvedValue(chapterFixture('A', 'Ch 1', 'Old text', 'rev-1'));
+    (api.updateChapter as any).mockRejectedValue(conflict());
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    await waitFor(() => expect(result.current.state.text).toBe('Old text'));
+
+    act(() => { result.current.state.setText('My draft'); });
+    let saved = true;
+    await act(async () => { saved = await result.current.handleSave('Ch 1', 'My draft'); });
+
+    expect(saved).toBe(false);
+    expect(result.current.state.text).toBe('My draft');
+    expect(result.current.state.saveConflictError).toBeTruthy();
+    expect(emitToast).toHaveBeenCalledWith(
+      'This chapter changed somewhere else',
+      expect.objectContaining({ label: 'Load server copy' }),
+      expect.objectContaining({ tone: 'error', detail: 'Your edits are still here and are not saved.' }),
+    );
+
+    // Autosave pauses: a later save sends nothing until the user loads the server copy.
+    (api.updateChapter as any).mockClear();
+    await act(async () => { saved = await result.current.handleSave('Ch 1', 'My draft'); });
+    expect(saved).toBe(false);
+    expect(api.updateChapter).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it('replaces the draft with the server copy only when the user asks, then saves on the new revision', async () => {
+    (api.fetchChapter as any).mockResolvedValueOnce(chapterFixture('A', 'Ch 1', 'Old text', 'rev-1'));
+    (api.updateChapter as any).mockRejectedValueOnce(conflict());
+    const { result } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    await waitFor(() => expect(result.current.state.text).toBe('Old text'));
+    act(() => { result.current.state.setText('My draft'); });
+    await act(async () => { await result.current.handleSave('Ch 1', 'My draft'); });
+
+    (api.fetchChapter as any).mockResolvedValueOnce(chapterFixture('A', 'Ch 1', 'Written elsewhere', 'rev-9'));
+    const toastAction = (emitToast as any).mock.calls[0][1];
+    await act(async () => { toastAction.onClick(); });
+    await waitFor(() => expect(result.current.state.text).toBe('Written elsewhere'));
+    expect(result.current.state.saveConflictError).toBeNull();
+
+    (api.updateChapter as any).mockResolvedValueOnce({ chapter: chapterFixture('A', 'Ch 1', 'Written elsewhere, edited', 'rev-10') });
+    act(() => { result.current.state.setText('Written elsewhere, edited'); });
+    await act(async () => { await result.current.handleSave('Ch 1', 'Written elsewhere, edited'); });
+    expect(api.updateChapter).toHaveBeenLastCalledWith('A', { text_content: 'Written elsewhere, edited', base_revision: 'rev-9' });
+  });
+
+  it('does not save text it has no revision for', async () => {
+    const { text_revision: _omit, ...withoutRevision } = chapterFixture('A', 'Ch 1', 'Old text');
+    (api.fetchChapter as any).mockResolvedValue(withoutRevision);
+    const { result } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    await waitFor(() => expect(result.current.state.text).toBe('Old text'));
+
+    let saved = true;
+    await act(async () => { saved = await result.current.handleSave('Ch 1', 'My draft'); });
+
+    expect(saved).toBe(false);
+    expect(api.updateChapter).not.toHaveBeenCalled();
+  });
+
+  it('saves a title change without the text, so a rename never rewrites the chapter text', async () => {
+    (api.fetchChapter as any).mockResolvedValue(chapterFixture('A', 'Ch 1', 'Old text', 'rev-1'));
+    (api.updateChapter as any).mockResolvedValue({ chapter: chapterFixture('A', 'Prologue', 'Written elsewhere', 'rev-9') });
+    const { result } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    await waitFor(() => expect(result.current.state.text).toBe('Old text'));
+
+    act(() => { result.current.state.setTitle('Prologue'); });
+    await act(async () => { await result.current.handleSave('Prologue', 'Old text'); });
+
+    expect(api.updateChapter).toHaveBeenCalledWith('A', { title: 'Prologue' });
+    expect(result.current.state.chapter?.title).toBe('Prologue');
+    // The newer text in the response is left for a load to apply; taking it
+    // here would make the untouched draft look like an edit of it.
+    expect(result.current.state.chapter?.text_content).toBe('Old text');
+  });
+
+  it('keeps saving paused until the server copy has arrived', async () => {
+    (api.fetchChapter as any).mockResolvedValueOnce(chapterFixture('A', 'Ch 1', 'Old text', 'rev-1'));
+    (api.updateChapter as any).mockRejectedValueOnce(conflict());
+    const { result } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+    await waitFor(() => expect(result.current.state.text).toBe('Old text'));
+    act(() => { result.current.state.setText('My draft'); });
+    await act(async () => { await result.current.handleSave('Ch 1', 'My draft'); });
+
+    let release: (value: unknown) => void = () => {};
+    (api.fetchChapter as any).mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+    let pending: Promise<void> = Promise.resolve();
+    act(() => { pending = result.current.loadServerCopy(); });
+
+    // What autosave does while the server copy is still on its way.
+    (api.updateChapter as any).mockClear();
+    await act(async () => { await result.current.handleSave('Ch 1', 'My draft'); });
+    expect(api.updateChapter).not.toHaveBeenCalled();
+    expect(result.current.state.saveConflictError).toBeTruthy();
+
+    await act(async () => { release(chapterFixture('A', 'Ch 1', 'Written elsewhere', 'rev-9')); await pending; });
+    expect(result.current.state.text).toBe('Written elsewhere');
+    expect(result.current.state.saveConflictError).toBeNull();
   });
 });

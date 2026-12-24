@@ -283,6 +283,9 @@ def test_chapter_counts_ignore_windows_line_endings(client):
     chapter = resp.json()["chapter"]
     assert (chapter["char_count"], chapter["word_count"]) == (28, 4)
 
-    resp = client.put(f"/api/chapters/{chapter['id']}", data={"text_content": "One.\r\nTwo.\r\nThree."})
+    resp = client.put(
+        f"/api/chapters/{chapter['id']}",
+        data={"text_content": "One.\r\nTwo.\r\nThree.", "base_revision": chapter["text_revision"]},
+    )
     assert resp.status_code == 200
     assert _counts(chapter["id"])[:2] == (16, 3)
