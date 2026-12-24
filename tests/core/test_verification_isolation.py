@@ -112,3 +112,23 @@ class TestVerificationIsolation:
 
         assert result.ok is True
         assert engine.seen_settings == {"mistral_api_key": "saved-key"}
+
+
+def test_verifying_a_delegation_only_engine_records_no_calibration_sample(tmp_path):
+    """Mixed's self-check renders no audio, so its time must not become a rate (#588)."""
+    from app.db.performance import get_render_history
+
+    def plugin(engine_id, features):
+        engine = MagicMock()
+        engine.run_test.return_value = SDKVerificationResult(ok=True, message="ok")
+        return LoadedPlugin(
+            folder_name=f"tts_{engine_id}",
+            plugin_dir=tmp_path / f"tts_{engine_id}",
+            manifest={"engine_id": engine_id, "display_name": engine_id, "behavior": {"features": features}},
+            engine=engine,
+        )
+
+    assert verify_plugin(plugin("mixed", ["mixed_rendering", "delegation_only"])).ok is True
+    assert verify_plugin(plugin("cloud", ["segment_rendering"])).ok is True
+
+    assert [sample["engine"] for sample in get_render_history()] == ["cloud"]
