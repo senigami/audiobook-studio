@@ -125,7 +125,11 @@ else
     if GIT_INDEX_FILE="$PROBE_INDEX" git read-tree HEAD \
         && GIT_INDEX_FILE="$PROBE_INDEX" git update-index --add --cacheinfo "100644,$PROBE_BLOB,design-docs/plans/__gate-probe.md" \
         && PROBE_TREE="$(GIT_INDEX_FILE="$PROBE_INDEX" git write-tree)"; then
-        PROBE_COMMIT="$(git commit-tree "$PROBE_TREE" -p HEAD -m "plan-status gate probe")"
+        # Identity through env on this one command: CI runners have no user.name, and a
+        # config write here would land in the real repo's config.
+        PROBE_COMMIT="$(GIT_AUTHOR_NAME=probe GIT_AUTHOR_EMAIL=probe@invalid \
+            GIT_COMMITTER_NAME=probe GIT_COMMITTER_EMAIL=probe@invalid \
+            git commit-tree "$PROBE_TREE" -p HEAD -m "plan-status gate probe")"
     fi
     rm -f "$PROBE_INDEX"
     if [ -z "$PROBE_COMMIT" ]; then
