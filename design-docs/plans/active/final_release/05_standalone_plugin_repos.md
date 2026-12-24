@@ -226,15 +226,18 @@ registry list but still runs the same clone, manifest validation, dependency, an
 
 ---
 
-## 3. On-disk folder name — KEEP `plugins/`
+## 3. On-disk folder name (superseded: renamed to `tts_engines/`)
 
-**Decision: keep `plugins/` as the on-disk folder through the 2.0 release.**
+**Superseded 2026-07-16:** the original decision below kept `plugins/` through 2.0; the
+`tts_engines/` rename shipped instead, and `plugins/` no longer exists.
+
+~~**Decision: keep `plugins/` as the on-disk folder through the 2.0 release.**~~
 
 The GitHub spec proposed renaming to `tts_engines/`. That rename is a breaking change for
 any user who has manually placed plugins, for all documentation, and for path references
 scattered throughout the codebase — with no user-visible value at release time.
 
-- `plugins/tts_<name>/` remains the install location.
+- ~~`plugins/tts_<name>/` remains the install location.~~
 - `tts_engines/` rename was first deferred as a post-release candidate. It has since
   shipped (2026-07-16): the install location is `tts_engines/tts_<name>/`, and
   `Memory/state.json` no longer exists.
@@ -272,13 +275,13 @@ scattered throughout the codebase — with no user-visible value at release time
   Restructure into `plugin/server/engine.py` (the in-tree code is `interface.py` with class
   `XttsPlugin`; rename module to `plugin/server/engine.py` and class to `XTTSEngine`, or keep
   the existing names — either way `entry_class` must reference the dotted module path).
-  Outcome: no rename. XTTS stays bundled at `tts_engines/tts_xtts/` with module
-  `interface.py`, class `XttsPlugin` and `entry_class` `interface:XttsPlugin`.
   Update `entry_class` in `manifest.json` to `plugin.server.engine:XTTSEngine` (dotted, not a
   slash path — see §2.1 note). Add the `distribution` block (§1.2 example above).
   _Acceptance: dropping the restructured folder as `plugins/tts_xtts/` and running
   `POST /plugins/refresh` loads the engine with no `PluginLoadError` (the authoritative
   manifest validator is `plugin_loader._validate_manifest`, not a standalone JSON schema)._
+  Outcome: no rename. XTTS stays bundled at `tts_engines/tts_xtts/` with module
+  `interface.py`, class `XttsPlugin` and `entry_class` `interface:XttsPlugin`.
 
 - [-] STRUCK (OD-0047 / owner ruling 2026-12-19): **X3. Verify no `app/` imports in engine code.**
   _Acceptance: `grep -rE "from app|import app" plugin/` returns nothing._
@@ -341,12 +344,13 @@ Because it is in-tree and loaded in the TTS Server subprocess, this is acceptabl
 explicit exception to the "no app imports" rule — but it must be documented in the
 manifest (`built_in: true`) and in doc 02's contract notes.
 
-- [ ] **M1. Rename `plugins/synthesis_mixed/` → `plugins/tts_mixed/`** via
+- [x] **M1. Rename `plugins/synthesis_mixed/` → `plugins/tts_mixed/`** via
   `git mv plugins/synthesis_mixed plugins/tts_mixed`. Then fix every reference to the old
   folder name: `grep -rn "synthesis_mixed" app/ plugins/ tests/ frontend/src/ docs/ --include="*.py" --include="*.ts" --include="*.tsx" --include="*.json" --include="*.md" | grep -v __pycache__` and update each hit (imports, manifest `entry_class`
   module paths if they embed the folder name, test fixtures, docs). Per the clean-break
   policy, no compatibility shim or old-name alias is kept.
   _Acceptance: the grep above returns nothing outside `design-docs/plans/`; `POST /plugins/refresh` discovers both `tts_xtts` and `tts_mixed` via the normal regex path; `GET /api/engines` lists engine_ids `xtts` and `mixed`; pytest green._
+  Shipped: the folder is `tts_engines/tts_mixed/`. Two stale mentions remain outside the plans folder: `design-docs/decisions/ADR-0004-plugin-first-engine-architecture.md` and `design-docs/specs/text-processing.md`.
 
 - [x] **M2. Add `"built_in": true` field to `tts_engines/tts_mixed/manifest.json`.**
   Studio uses this to suppress the "Install from URL" / "Uninstall" buttons for built-in
