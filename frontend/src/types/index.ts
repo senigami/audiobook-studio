@@ -279,6 +279,8 @@ export interface ProcessingQueueItem {
   produced_chars?: number;
   produced_word_count?: number;
   produced_segment_count?: number;
+  /** The job re-renders every line (rebuild). Its stop count leaves out lines still done from an earlier render. */
+  force_rerender?: boolean;
   /** Cancelled rows only (newest job of its chapter): rendered segments of the job's total, from segment metadata. */
   cancelled_segments_done?: number;
   cancelled_segments_total?: number;

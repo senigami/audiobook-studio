@@ -104,7 +104,7 @@ def api_add_to_queue(
             created_at=time.time(),
             force_rerender=force_rerender,
         ), announce=False)
-        qid = db_add_to_queue(project_id, chapter_id, split_part, queue_id=pending_id)
+        qid = db_add_to_queue(project_id, chapter_id, split_part, queue_id=pending_id, force_rerender=force_rerender)
         if not qid:
             delete_jobs([pending_id])
             # Already in queue? Return existing ID if possible
