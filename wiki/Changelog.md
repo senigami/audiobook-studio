@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-12-25
 
+- **A voice with no samples says so:** rendering with an XTTS voice variant whose folder has no audio samples now fails with a message naming that folder, instead of an FFmpeg library error. Add samples to the variant, or pick one that has them.
 - **Large chapters ask before rendering in every mode:** pressing **Render chapter** in Write, Revise or Listen on a chapter over 50,000 characters now asks "Large Chapter Warning" first, the same question Cast already asked.
 - **"Edit in Write" opens Write:** the link under the long-sentence warning in Cast used to point at a Manuscript page that no longer exists. It now reads **Edit in Write** and switches the chapter to Write (asking first if Cast has unsaved changes).
 - **The cue editor keeps your Other value:** in a performance cue, moving through Pace, Pitch or Volume with the arrow keys (or clicking a preset) and back to **Other** brings back the value you typed, instead of clearing it.

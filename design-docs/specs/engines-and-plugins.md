@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.17.0
+spec_version: 1.17.1
 updated: 2026-12-25
 status: active
 sources:
@@ -28,6 +28,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.17.1  | 2026-12-25 | **XTTS names a voice folder with no reference audio (#641).** When a request carries no `speaker_wav` and the voice folder has no WAVs and no cached latents, the XTTS worker (`_run_synthesis_loop`, `tts_engines/tts_xtts/plugin/core/xtts_inference.py`) now fails with "The voice folder <path> has no reference audio" before calling coqui. It used to pass the folder path itself as `speaker_wav` (the latent-cache key), and coqui decoding a directory through torchaudio/torchcodec failed with an FFmpeg library error. A folder with WAVs still falls back to its first WAV. Tests: `tts_engines/tts_xtts/tests/test_empty_variant_reference.py` (R1 revert-checked). |
 | 1.17.0  | 2026-12-25 | **XTTS verification uses the saved settings; an idle time of 0 keeps the model loaded (#622).** `XttsPlugin.run_test` takes `settings`, so `verification.verify_plugin` passes the saved settings (`_accepts_settings`) and they reach synthesis: with Keep Model Loaded off, verification no longer starts the warm worker, and the pool verification starts uses the saved idle time, the same as renders. `keep_model_loaded_idle_seconds = 0` now means what the settings schema says (no idle timeout): the warm worker is used and never unloads on idle. It used to skip the warm worker, so every render cold-loaded the model. The Verify now banner and the "No engine is on" callout show the model-loading line too (site-shell-and-book-pipeline.md 1.24.0). Tests: `tts_engines/tts_xtts/tests/test_verify_uses_warm_worker.py::test_verification_takes_the_saved_settings`, `tts_engines/tts_xtts/tests/test_warm_worker.py::test_idle_zero_keeps_the_warm_worker_with_no_timeout`. |
 | 1.16.0  | 2026-12-25 | **First start verifies and turns on bundled engines (#635, ADR-0016).** After a fresh install or an upgrade, XTTS no longer waits switched off for the user to find the Engines page. When the TTS Server starts, Studio checks each engine in the Studio-owned `FIRST_START_ENGINE_IDS` (`engine_ids.py`; XTTS only) on a background thread: it verifies it when unverified and turns it on when the check passes. A failed check leaves it off with the error on the Engines page. A user who switched it on or off is never overridden (the route's save and first start's switch-on share one lock), the TTS Server runs one verify per engine at a time, and it runs once per engine version. State lives in the versioned `engine_first_start` Studio setting. See [First start](#first-start-bundled-engines). Tests: `tests/engines/test_first_start.py` (R1 revert-checked). |
 | 1.15.1  | 2026-12-24 | **SDK 1.5 (plan 06 PL-5).** `studio_plugin_sdk.SDK_VERSION` is `"1.5"`: the `VoiceEngineAdapter` Protocol no longer requires `validate_environment` or `build_voice_asset` (plugin-contract.md 1.23.0). No loader, registry, bridge or queue change; installed engines declaring `sdk_version` 1.0 to 1.4 load as before. |
