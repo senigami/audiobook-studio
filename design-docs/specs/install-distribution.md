@@ -1,7 +1,7 @@
 # Install & Distribution
 
 ```
-spec_version: 1.6.0
+spec_version: 1.7.0
 status: active
 updated: 2026-12-25
 sources:
@@ -10,6 +10,8 @@ sources:
   - requirements.txt
   - tts_engines/tts_xtts/requirements.txt
   - app/core/config.py
+  - app/domain/demo_bundle.py
+  - demo/demo.zip
   - app/db/core.py
   - app/db/state_helpers.py
   - app/tts_server/server.py
@@ -24,6 +26,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.7.0   | 2026-12-25 | Studio 2.0 demo bundle (#343, #323 PK7): `demo/demo.zip` is now native 2.0 (all schema migrations recorded, `project.json` v2, `voices/<voice>/voice.json` v2 plus `<variant>/profile.json` with `engine: xtts`), XTTS only, produced by upgrading the v1 demo with the 2.0 migration, so restoring it runs no migration. Restore checks every entry before writing and removes a stale `audiobook_studio.db-wal`/`-shm`/`-journal` before writing the database. The `status` check's output is discarded by `run.sh`/`run.ps1` (exit code only) |
 | 1.6.0   | 2026-12-25 | `AUDIOBOOK_STUDIO_DATA_DIR` (#323): one variable moves the whole library (every user-data folder, `state.json`, both databases) out of the checkout, so the Pinokio launcher's Reset cannot delete it; each folder's own variable still wins; unset keeps the old layout exactly. `run.sh`/`run.ps1` restore the demo into it. Env table now lists `DB_PATH`, `STUDIO_DB_PATH`, `STATE_FILE`, `LOG_DIR`, `TRASH_DIR`, `REPORT_DIR` |
 | 1.5.0   | 2026-12-21 | Retire the `uploads/` folder (#444): `UPLOAD_DIR` and `COVER_DIR` are gone; the v1 cover migration reads an explicit `LEGACY_COVER_DIR` |
 | 1.4.0   | 2026-12-09 | Launcher fixes: the PyTorch index is added with `--extra-index-url` beside PyPI (cpu and cuda) instead of replacing it; a failed XTTS env step warns and Studio still starts (`--setup-only` still fails); uvicorn reload is off by default (`--reload` / `AUDIOBOOK_STUDIO_RELOAD=1` / `-Reload` turn it on); torch family and transformers have upper bounds; the XTTS plugin falls back to `TTS_ENV_DIR` like the launchers |
@@ -154,7 +157,8 @@ These are binding defaults that MUST ship with every release.
 ### Invariants
 
 - MUST NOT remove or rename `demo/demo.zip`.
-- `demo/demo.zip` MUST be refreshed for Studio 2.0 project format before the v2.0.0 release — the v1 format is incompatible.
+- `demo/demo.zip` is in native Studio 2.0 format: restoring it MUST run no schema, voice or project migration. Its top-level entries are exactly `audiobook_studio.db`, `projects/` and `voices/` (`ALLOWED_TOP_LEVEL`); the database records every migration in the registry; each project has a version 2 `project.json`; each voice is `voices/<voice>/voice.json` (version 2) with `<variant>/profile.json` (`engine: xtts`, `variant_name`), `sample.mp3` and `latent.pth`. Only XTTS voices ship in it. The book has a default voice, every voice name it references is one the voice list shows, and the rendered chapter ships with its line audio. Pinned by `tests/domain/test_demo_bundle.py::test_shipped_demo_bundle_is_native_2_0_and_xtts_only`.
+- Demo restore validates every archive entry before writing any file, and removes `audiobook_studio.db-wal`, `-shm` and `-journal` beside the database before writing it, so SQLite never replays an earlier database's journal into the restored one.
 - The "Studio Voice" voice bundle MUST be present in `VOICES_DIR` after a default install without any user action.
 
 ---
@@ -179,6 +183,8 @@ Demo restore runs in `run.sh` during provisioning (not at first boot inside the 
 | `1` / `true` / `yes` | Demo bundle is restored unconditionally |
 | `0` / `false` / `no` | Skipped without prompting |
 | Unset (default `ask`) | In an interactive shell: user is prompted (default Y); in a non-interactive shell: installs automatically |
+
+The `status` check (`python -m app.domain.demo_bundle status`) answers with its exit code (0 = restore needed); the launchers discard its printed word so it does not appear in the install log.
 
 ### Library location
 

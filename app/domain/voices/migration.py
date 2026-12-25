@@ -16,6 +16,8 @@ from .manifest import (
     CURRENT_VOICE_STORAGE_VERSION
 )
 from ...core import config
+# v1 had one engine: a v1 profile with no ``engine`` field was an XTTS voice.
+from ...db.legacy_migration import _LEGACY_ENGINE_ID_FALLBACK
 
 # Exposed so tests can patch it directly
 VOICES_DIR = config.VOICES_DIR
@@ -52,6 +54,31 @@ def _move_profile_contents(src_dir: Path, dest_dir: Path, *, preserve_names: set
 
 _migration_lock = threading.Lock()
 
+
+def _recorded_variant_name(folder: Path, flat_names: set[str]) -> str:
+    """Variant name for a v1 folder named without " - ": its profile.json ``variant_name``.
+
+    Falls back to ``Default`` when the recorded name is missing or not a safe
+    folder name, or when another source already claims that variant (a flat
+    ``<voice> - <variant>`` folder or an existing nested folder), so two v1
+    folders never merge into one. Names compare without case: on a
+    case-insensitive disk (macOS, Windows) "calm" and "Calm" are one folder.
+    """
+    recorded = load_variant_manifest(folder).get("variant_name")
+    if not isinstance(recorded, str):
+        return "Default"
+    recorded = recorded.strip()
+    key = recorded.casefold()
+    if not recorded or key == "default" or not SAFE_PROFILE_NAME_RE.fullmatch(recorded):
+        return "Default"
+    if " - " in recorded or key in {"voice.json", ".quarantine"}:
+        return "Default"
+    if f"{folder.name} - {recorded}".casefold() in {name.casefold() for name in flat_names}:
+        return "Default"
+    if any(child.name.casefold() == key for child in folder.iterdir()):
+        return "Default"
+    return recorded
+
 def migrate_voices_to_v2() -> bool:
     """Migrates all flat voice folders to the nested v2 structure."""
     if not config.VOICES_DIR.exists():
@@ -74,6 +101,10 @@ def migrate_voices_to_v2() -> bool:
             if not (entry / "voice.json").exists():
                 flat_folders.append(entry)
 
+        # Plain "<voice>" folders first: each one becomes its own voice root, and a
+        # "<voice> - <variant>" folder moved in before it would be swept into its variant.
+        flat_folders.sort(key=lambda folder: (" - " in folder.name, folder.name))
+        flat_names = {folder.name for folder in flat_folders}
         for folder in flat_folders:
             if " - " in folder.name:
                 voice_name, variant_name = folder.name.split(" - ", 1)
@@ -81,7 +112,7 @@ def migrate_voices_to_v2() -> bool:
                 variant_name = variant_name.strip()
             else:
                 voice_name = folder.name
-                variant_name = "Default"
+                variant_name = _recorded_variant_name(folder, flat_names)
 
             migrate_voice_variant(folder, voice_name, variant_name)
 
@@ -169,7 +200,11 @@ def migrate_voice_variant(src_dir: Path, voice_name: str, variant_name: str) -> 
     meta = load_variant_manifest(src_dir)
     voice_manifest["version"] = CURRENT_VOICE_STORAGE_VERSION
     voice_manifest["name"] = voice_name
-    voice_manifest["default_variant"] = variant_name or "Default"
+    # The first folder migrated into a voice sets its default variant; later ones
+    # never move it. Plain "<voice>" folders migrate first, so a v1 reference to
+    # "<voice>" keeps rendering with the files that folder held.
+    if not voice_manifest.get("default_variant"):
+        voice_manifest["default_variant"] = variant_name or "Default"
     # Attempt to find speaker_id from profile.json
     if "speaker_id" in meta:
         voice_manifest["id"] = meta["speaker_id"]
@@ -179,6 +214,8 @@ def migrate_voice_variant(src_dir: Path, voice_name: str, variant_name: str) -> 
     if src_dir.resolve() == variant_dir.resolve():
         meta = load_variant_manifest(variant_dir)
         meta["variant_name"] = variant_name
+        if not meta.get("engine"):
+            meta["engine"] = _LEGACY_ENGINE_ID_FALLBACK
         save_variant_manifest(variant_dir, meta)
         return True
 
@@ -202,6 +239,8 @@ def migrate_voice_variant(src_dir: Path, voice_name: str, variant_name: str) -> 
     # Update variant manifest
     meta = load_variant_manifest(variant_dir)
     meta["variant_name"] = variant_name
+    if not meta.get("engine"):
+        meta["engine"] = _LEGACY_ENGINE_ID_FALLBACK
     save_variant_manifest(variant_dir, meta)
 
     return True

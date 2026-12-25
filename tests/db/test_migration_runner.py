@@ -248,6 +248,10 @@ class TestBackupDatabase:
         assert backup_database(db_path) is None
 
     def test_run_migrations_backs_up_before_first_write(self, tmp_path, conn, db_path):
+        # A database with data (an empty one is not backed up; see TestBackupOnlyWhenThereIsData).
+        conn.execute("CREATE TABLE existing (id INTEGER)")
+        conn.execute("INSERT INTO existing VALUES (1)")
+        conn.commit()
         run_migrations(conn, [make_migration(1, "a", "t_a")], db_path=db_path)
         backups = list(tmp_path.glob("runner_test.db.backup-*"))
         assert len(backups) == 1
@@ -268,3 +272,36 @@ class TestBackupDatabase:
         run_migrations(conn, [], db_path=db_path)
         backups = list(tmp_path.glob("runner_test.db.backup-*"))
         assert backups == []
+
+
+class TestBackupOnlyWhenThereIsData:
+    """#343 finding 10: a brand-new install's first migration run made a backup of an empty DB."""
+
+    def test_empty_database_is_not_backed_up(self, tmp_path):
+        db_path = tmp_path / "fresh.db"
+        conn = sqlite3.connect(db_path)
+        try:
+            conn.execute("CREATE TABLE speakers (id TEXT)")
+            conn.commit()
+            run_migrations(conn, [make_migration(1, "first", "t1")], db_path=db_path)
+        finally:
+            conn.close()
+        assert list(tmp_path.glob("*.backup-*")) == []
+
+    def test_database_with_a_row_is_backed_up(self, tmp_path):
+        db_path = tmp_path / "used.db"
+        conn = sqlite3.connect(db_path)
+        try:
+            conn.execute("CREATE TABLE speakers (id TEXT)")
+            conn.execute("INSERT INTO speakers VALUES ('one')")
+            conn.commit()
+            run_migrations(conn, [make_migration(1, "first", "t1")], db_path=db_path)
+        finally:
+            conn.close()
+        backups = list(tmp_path.glob("used.db.backup-*"))
+        assert len(backups) == 1
+        backup = sqlite3.connect(backups[0])
+        try:
+            assert backup.execute("SELECT id FROM speakers").fetchall() == [("one",)]
+        finally:
+            backup.close()

@@ -1,9 +1,9 @@
 # Data Model
 
 ```
-spec_version: 1.35.0
+spec_version: 1.36.0
 status: active
-updated: 2026-12-24
+updated: 2026-12-25
 sources:
   - app/domain/chapters/operations.py
   - app/db/segment_alignment.py
@@ -28,6 +28,10 @@ sources:
   - app/domain/chapters/timing.py
   - app/domain/chapters/timing_generator.py
   - app/domain/projects/models.py
+  - app/domain/projects/migration.py
+  - app/domain/voices/migration.py
+  - app/db/migration.py
+  - app/db/migrations/runner.py
 ```
 
 > **TL;DR:** Studio 2.0 uses two complementary stores — volatile in-memory state.json for live job state and settings, and durable SQLite for project/chapter/queue history — with disk artifact state as the ultimate source of truth.
@@ -36,6 +40,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.36.0  | 2026-12-25 | **v1 upgrade fixes from the 2.0 fresh-install test (#343).** Voices: `run_voice_layout_migration()` (`app/core/boot.py`) runs `migrate_voices_to_v2()` in `startup_event()` before `migrate_voice_profiles()` and the project layout move, so v1 flat voice folders move at startup instead of on the first voices-list call. Plain `<voice>` folders migrate before `<voice> - <variant>` ones; a plain folder takes its `profile.json` `variant_name` as the variant (falling back to `Default` when it is missing, unsafe, contains ` - `, or is already claimed by a flat `<voice> - <variant>` folder or an existing subfolder, compared without case). The first folder migrated into a voice sets its `default_variant` and later ones never move it, so a bare v1 `<voice>` reference keeps rendering with the plain folder's files. A migrated `profile.json` with no `engine` gets `xtts` (`_LEGACY_ENGINE_ID_FALLBACK`; v1 had only XTTS); a recorded engine is kept. Speakers: `migrate_voice_profiles()` reads a v2 voice with no `Default` variant through its recorded default variant, and repoints `speakers.default_profile_name` to the speaker name only when the current value resolves to no profile (v1's `Male_1`); a valid variant choice is kept. Projects: during a v1 project's layout move (only then), `canonicalize_v1_voice_references()` rewrites `speaker_profile_name` on the project, its chapters, characters and segments to the name the voice list shows (`Default` variant: the voice name; otherwise `<voice> - <variant>`) when the reference resolves to an existing voice folder, then `clear_v1_copied_line_voices()` clears a segment's voice when the segment has a character and both resolve to the same folder (v1 copied the character's voice onto every line, which 2.0 counts as a one-line override); unresolvable references are left. Runner: the pre-migration backup is skipped when no table other than `schema_migrations` has a row (`database_holds_rows()`), so a brand-new install makes no backup. Tests: `tests/db/test_storage_normalization.py`, `tests/core/test_project_layout_migration.py`, `tests/db/test_migration_runner.py` (R1 revert-checked). |
 | 1.35.0  | 2026-12-24 | **state.json: progress ticks are written on a debounce, writes are fsynced; segment status values are checked; the orphan cleanup spares files a line still uses (#529, #531).** (1) #529: a job update that changes only progress fields (`PROGRESS_ONLY_JOB_FIELDS` in `app/db/state_job_guards.py`: progress, ETA, active segment and render-group counters, `updated_at`) is adopted in the in-memory cache at once and reaches disk after `STATE_FLUSH_DELAY_SECONDS` (0.5 s, one daemon timer started on the first deferred write, never at import) or with the next write that is not progress-only, whichever is first; `flush_state()` also runs at exit. A crash can lose only those progress fields of the last half second, which startup recovery resets anyway. A job update copies only its own job record, not the whole state. If the file changes on disk while a deferred write is pending (an external write or a `STATE_FILE` switch), the file wins. (2) #531: `_atomic_write_text` writes a uniquely named temp file in the same folder, fsyncs it and renames it into place; an empty `state.json` is still replaced with defaults but now logs a warning. (3) #531: `PUT /api/segments/{id}` and `POST /api/segments/bulk-update` answer 400 for an `audio_status` outside `unprocessed`, `processing`, `done`, `failed`, `cancelled`, `error` (`SEGMENT_AUDIO_STATUSES`, the set `bulk-status` already used). (4) #531: `cleanup_orphaned_segments` (called by the XTTS handler) keeps a file any row names as its `audio_file_path`, not only files named after a segment id, and leaves a tombstoned file to `segment_gc`. (5) #531: `POST /api/chapters/{id}/sync-segments` is removed; it had no caller and resynced lines without saving the text or taking the chapter lock. Tests: `tests/db/test_state_json_update_cost.py`, `tests/db/test_db_segments_cleanup.py`, `tests/api/test_api_chapters.py` (R1 revert-checked). |
 | 1.34.0  | 2026-12-24 | **Deleting a character marks its chapters stale; render history reads per engine (#574, #609).** (1) #574: `delete_character` resets the character's lines (as before) and marks every chapter those lines were in stale the way a voice change does (#527): `text_last_modified` moves to now and `audio_status` becomes `unprocessed`; the chapter file and its render time stay until a re-render replaces it. (2) #609: `get_render_history` takes optional `engine`, `tts_models` and `include_null_model` filters, applied in SQL before the `limit`, so an engine's newest rows are read from its own history rather than from the newest rows of every engine. Called with no filter it returns the newest rows of every engine, as before. |
 | 1.33.0  | 2026-12-24 | **`processing_queue.force_rerender`: migration registry entry version 4, `processing_queue_force_rerender` (#515).** The queue row records whether its job was a forced re-render (`INTEGER NOT NULL DEFAULT 0`). `add_to_queue(..., force_rerender=)` writes it at enqueue (`POST /processing_queue` passes the form flag); `upsert_queue_row(..., force_rerender=None)` keeps what the row already records unless a value is given. `get_queue()` returns it as a bool and the cancelled row's stop count reads it from the row, so a forced render cancelled long ago still counts only the lines it rewrote; the job-state lookup (`_forced_rerender_job_ids`, newest 50 finished jobs only) is gone. Migration 4 is additive: `ALTER TABLE ... ADD COLUMN` when the column is missing, so every row from before it reads `0` (not forced), which is the count those rows showed before; a no-op on a fresh database, whose `init_db` table already has the column. Runs after migration 3, so a legacy NOT NULL table rebuilt by 3 gains the column too. Tests: `tests/db/test_migration_004_queue_force_rerender.py`, `tests/db/test_queue_cancel_stop_point.py`, `tests/api/test_queue_get_during_enqueue.py` (R1 revert-checked). |
@@ -447,6 +452,7 @@ voices/
     voice.json              # { version: 2, name, id, default_variant }
     {VariantName}/
       profile.json          # { variant_name, engine, speaker_id }
+                            # a v1 profile with no engine migrates as engine "xtts"
       1.wav .. 5.wav        # Reference audio samples
       latent.pth            # Engine-specific cached state (optional)
 ```
@@ -481,7 +487,8 @@ Two independent migration mechanisms run at boot, in order:
      the final name has one-second resolution, so two overlapping backups would otherwise share
      one scratch file, and a leftover `.partial` makes a later backup targeting that path fail
      outright (`sqlite3` opens a junk file, then fails the copy). No backup is taken when there is
-     nothing pending, in `dry_run` mode, or when the DB file doesn't exist yet (fresh install).
+     nothing pending, in `dry_run` mode, when the DB file doesn't exist yet, or when no table other
+     than `schema_migrations` holds a row (a brand-new install's empty database).
    - `dry_run=True` runs every pending migration's `up` and unconditionally rolls back —
      validates a pending set with zero persisted effect, and still raises `MigrationError` on
      failure.
@@ -516,7 +523,8 @@ Two independent migration mechanisms run at boot, in order:
    remains best-effort: each call site wraps these in `except Exception: logger.exception(...)`,
    unchanged by #233. `app/db/__init__.py` exposes `migrate_state_json_to_db()` for explicit
    invocation. The DB MUST NOT run migrations on import. Trigger sites are split as of #247:
-   `startup_event()` (`app/api/web.py`) runs the schema runner, then `migrate_voice_profiles()`,
+   `startup_event()` (`app/api/web.py`) runs the schema runner, then `run_voice_layout_migration()`
+   (v1 flat voice folders into the v2 layout), `migrate_voice_profiles()`,
    `migrate_legacy_project_covers()` and `run_project_layout_migration()` (the v1 to v2 project
    layout move, before the recovery snapshot; it runs only from `startup_event()`, never from
    `boot_studio()`); `boot_studio()` runs the schema runner (a no-op by then

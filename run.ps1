@@ -484,7 +484,7 @@ function Maybe-RestoreDemoBundle($PythonInfo) {
 
     Push-Location $Root
     try {
-        & $PythonInfo.Command @($PythonInfo.Prefix + @("-m", "app.domain.demo_bundle", "status", "--base-dir", $DataRoot))
+        & $PythonInfo.Command @($PythonInfo.Prefix + @("-m", "app.domain.demo_bundle", "status", "--base-dir", $DataRoot)) | Out-Null
         if ($LASTEXITCODE -ne 0) {
             return
         }

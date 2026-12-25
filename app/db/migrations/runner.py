@@ -79,6 +79,26 @@ def pending_migrations(conn: sqlite3.Connection, migrations: Sequence[Migration]
     return sorted((m for m in migrations if m.version not in applied), key=lambda m: m.version)
 
 
+def database_holds_rows(conn: sqlite3.Connection) -> bool:
+    """True when any table other than ``schema_migrations`` has a row.
+
+    A brand-new install's database has only the empty tables ``init_db`` made,
+    so there is nothing a pre-migration backup could protect. Any row at all,
+    in any table, means there is.
+    """
+    tables = [
+        row[0]
+        for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'schema_migrations'"
+        ).fetchall()
+    ]
+    for table in tables:
+        quoted = '"' + table.replace('"', '""') + '"'
+        if conn.execute(f"SELECT 1 FROM {quoted} LIMIT 1").fetchone() is not None:
+            return True
+    return False
+
+
 def backup_database(db_path: Path) -> Optional[Path]:
     """Consolidate and copy the SQLite database to a timestamped backup.
 
@@ -165,7 +185,10 @@ def run_migrations(
         return []
 
     if db_path is not None and not dry_run:
-        backup_database(db_path)
+        if database_holds_rows(conn):
+            backup_database(db_path)
+        else:
+            logger.info("Migration: %s holds no rows yet; nothing to back up.", db_path)
 
     applied: list = []
     for migration in to_run:

@@ -294,7 +294,7 @@ maybe_restore_demo_bundle() {
 
   [[ -f "$DEMO_ZIP" ]] || return 0
 
-  if ! ( cd "$DIR" && "$PYTHON_BIN" -m app.domain.demo_bundle status --base-dir "$DATA_ROOT" ); then
+  if ! ( cd "$DIR" && "$PYTHON_BIN" -m app.domain.demo_bundle status --base-dir "$DATA_ROOT" >/dev/null ); then
     return 0
   fi
 

@@ -137,6 +137,131 @@ def _warn_about_leftovers(project_id: str, folders: List[str]) -> None:
         )
 
 
+def _resolved_voice_dir(profile_name: Any) -> str | None:
+    """Real path of the v2 voice folder a profile name renders with, or None."""
+    from app.db.speaker_paths import resolve_existing_profile_dir
+
+    if not isinstance(profile_name, str) or not profile_name.strip():
+        return None
+    try:
+        resolved = resolve_existing_profile_dir(config.VOICES_DIR, profile_name.strip())
+    except ValueError:
+        return None
+    return os.path.realpath(resolved) if resolved else None
+
+
+def _canonical_profile_name(profile_name: Any) -> str | None:
+    """The name the voice list shows for the folder a v1 reference renders with.
+
+    A ``Default`` variant is listed under the voice name, any other variant as
+    ``<voice> - <variant>``. None when the reference resolves to nothing.
+    """
+    resolved = _resolved_voice_dir(profile_name)
+    if resolved is None:
+        return None
+    variant = os.path.basename(resolved)
+    voice = os.path.basename(os.path.dirname(resolved))
+    return voice if variant == "Default" else f"{voice} - {variant}"
+
+
+# Tables whose speaker_profile_name names a voice, with how each row belongs to a project.
+_VOICE_REFERENCE_QUERIES = (
+    ("projects", "SELECT id, speaker_profile_name FROM projects WHERE id = ?"),
+    ("chapters", "SELECT id, speaker_profile_name FROM chapters WHERE project_id = ?"),
+    ("characters", "SELECT id, speaker_profile_name FROM characters WHERE project_id = ?"),
+    (
+        "chapter_segments",
+        "SELECT s.id, s.speaker_profile_name FROM chapter_segments s JOIN chapters c ON s.chapter_id = c.id WHERE c.project_id = ?",
+    ),
+)
+
+
+def canonicalize_v1_voice_references(project_id: str) -> int:
+    """Rewrite a v1 project's voice references to the names the 2.0 voice list shows, once.
+
+    v1 referred to voices by folder name ("Studio Narrator") or by a speaker
+    name ("Male"). After the voice migration those resolve to a variant folder
+    whose listed name differs ("Studio Narrator - Dramatic", "Male - Young"), and
+    the 2.0 pickers and engine checks match names exactly. A reference is
+    rewritten only when it resolves to an existing voice folder, so it renders
+    with exactly the voice it had; one that resolves to nothing is left as it is.
+    Returns how many references were rewritten.
+    """
+    from app.db.core import _db_lock, get_connection
+
+    changed = 0
+    cache: Dict[str, str | None] = {}
+    with _db_lock:
+        with get_connection() as conn:
+            for table, query in _VOICE_REFERENCE_QUERIES:
+                updates = []
+                for row in conn.execute(query, (project_id,)).fetchall():
+                    current = row["speaker_profile_name"]
+                    if not isinstance(current, str) or not current.strip():
+                        continue
+                    if current not in cache:
+                        cache[current] = _canonical_profile_name(current)
+                    canonical = cache[current]
+                    if canonical and canonical != current:
+                        updates.append((canonical, row["id"]))
+                if updates:
+                    conn.executemany(f"UPDATE {table} SET speaker_profile_name = ? WHERE id = ?", updates)
+                    changed += len(updates)
+            if changed:
+                conn.commit()
+    if changed:
+        logger.info("Project %s: %d voice reference(s) renamed to the voice list's names.", project_id, changed)
+    return changed
+
+
+def clear_v1_copied_line_voices(project_id: str) -> int:
+    """Clear line voices v1 copied from the line's character, once, at the v1 upgrade.
+
+    v1 stored the character's voice on every attributed line ("Male - Young"),
+    which 2.0 counts as a one-line override. A line's voice is cleared only when
+    the line has a character and both names resolve to the same existing voice
+    folder, so the line renders with exactly the voice it had. Anything that
+    does not resolve, or resolves elsewhere, is kept as the user's override.
+    Returns how many lines were cleared.
+    """
+    from app.db.core import _db_lock, get_connection
+
+    with _db_lock:
+        with get_connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT s.id, s.speaker_profile_name AS line_voice,
+                       ch.speaker_profile_name AS character_voice
+                FROM chapter_segments s
+                JOIN chapters c ON s.chapter_id = c.id
+                JOIN characters ch ON s.character_id = ch.id
+                WHERE c.project_id = ?
+                  AND s.speaker_profile_name IS NOT NULL AND TRIM(s.speaker_profile_name) != ''
+                  AND ch.speaker_profile_name IS NOT NULL AND TRIM(ch.speaker_profile_name) != ''
+                """,
+                (project_id,),
+            ).fetchall()
+            cache: Dict[str, str | None] = {}
+
+            def resolve(name: str) -> str | None:
+                if name not in cache:
+                    cache[name] = _resolved_voice_dir(name)
+                return cache[name]
+
+            cleared = [
+                (row["id"],)
+                for row in rows
+                if resolve(row["line_voice"]) is not None
+                and resolve(row["line_voice"]) == resolve(row["character_voice"])
+            ]
+            if cleared:
+                conn.executemany("UPDATE chapter_segments SET speaker_profile_name = NULL WHERE id = ?", cleared)
+                conn.commit()
+    if cleared:
+        logger.info("Project %s: %d line(s) now follow their character's voice (v1 copied it onto each line).", project_id, len(cleared))
+    return len(cleared)
+
+
 def migrate_project_to_v2(project_id: str) -> bool:
     """Migrates a project from flat v1 layout to nested v2 chapter folders."""
     from app.storage.manager import get_storage_manager
@@ -338,6 +463,12 @@ def migrate_project_to_v2(project_id: str) -> bool:
                     elif row_names_legacy_file and os.path.exists(dest_path):
                         # A previous run was interrupted after the file moved but before the row was updated.
                         update_segment(sid, broadcast=False, audio_status="done", audio_file_path=dest_filename)
+
+        # 3b. Name v1 voice references the way the 2.0 voice list does, then let lines
+        # whose voice v1 copied from their character follow the character.
+        if current_version < CURRENT_STORAGE_VERSION:
+            canonicalize_v1_voice_references(project_id)
+            clear_v1_copied_line_voices(project_id)
 
         # 4. Update manifest
         from app.db.projects import get_project
