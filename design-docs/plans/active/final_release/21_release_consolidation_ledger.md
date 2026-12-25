@@ -85,7 +85,7 @@ not on COMPLETED_WORK's word.)
 | W-QS Quiet Studio redesign (token re-skin, forms, status/progress, glass audit) | 2026-06-20, 07-11 (North Star parity) ✓ | Getting-Started/Concepts `?` | `reference/quiet_studio_migration/`, `reference/site_redesign_rollout/`, `reference/site_experience_north_star.md` (B1 — repoint specs first) | [ ] |
 | Milestone 1 foundation cleanup | 2026-06-20 ✓ | — | `master_fix_plan/tasks/001` | [ ] |
 | Milestone 2 two-level IA (Book/Chapter shell, Cast 3-tier, Review, bookmarks, RST suite, lexicon, per-span assignment) | 2026-07-09/10/11, word-boundary 07-17 ✓ | Library-and-Projects, Concepts `?` | `active/book_view_ia_proposal.md`, `book_chapter_ia_proposal.md`, `reference/book_view_redesign/` | [ ] |
-| Audio player + waveform scrubber (scope-agnostic player, tape, peaks sidecar, block nav) | 2026-07-03, 07-10, 07-11 ✓ | Concepts/Getting-Started `?` | `active/audio_player_completion_004/`, `proposals/audio_player_scrubbing_waveform_proposal.md` (B1) | [ ] |
+| Audio player + waveform scrubber (scope-agnostic player, tape, peaks sidecar, block nav) | 2026-07-03, 07-10, 07-11 ✓ | Concepts/Getting-Started `?` | `active/audio_player_completion_004/`, `proposals/audio_player_scrubbing_waveform_proposal.md` (B1; deleted 2026-12-25, #190, citers repointed) | [ ] |
 
 ### Simplification · Namespace
 | Item | CL section | UD | Retires | Verify |
@@ -96,7 +96,7 @@ not on COMPLETED_WORK's word.)
 ### Plugin SDK · Engines · API
 | Item | CL section | UD | Retires | Verify |
 |---|---|---|---|---|
-| Plugin SDK Stage 3 (`studio_plugin_sdk` real package, liftable engines, install/trust E2E) | 2026-07-16 ✓ | plugin-sdk handbook `?` | `reference/v2_plugin_sdk.md`, `reference/v2_engine_bundle_github_distribution.md` (B1) | [ ] |
+| Plugin SDK Stage 3 (`studio_plugin_sdk` real package, liftable engines, install/trust E2E) | 2026-07-16 ✓ | plugin-sdk handbook `?` | `reference/v2_plugin_sdk.md`, `reference/v2_engine_bundle_github_distribution.md` (B1; deleted 2026-12-25, #190, citers repointed) | [ ] |
 | Standalone plugin repos — registry JSON + paste-URL install UI (extraction itself → do-now) | 2026-07-16 ✓ | plugin-sdk `?` | — (plan `active/final_release/05` stays; extraction open) | [ ] |
 | External TTS Gateway API (queued download, input hardening) | 2026-07-16 ✓ | studio-as-tts-gateway `?` | — | [ ] |
 | Video sample export | 2026-07-16 ✓ | user-guide `?` | — | [ ] |
@@ -104,7 +104,7 @@ not on COMPLETED_WORK's word.)
 ### Voices · Casting
 | Item | CL section | UD | Retires | Verify |
 |---|---|---|---|---|
-| Voice taxonomy v2 Phase G (`language`/`style`, Edit Metadata UI, HF tag maps, schema 2.0) | 2026-07-03 ✓ | Voices-and-Voice-Profiles, `user-guide/voice-tags-icons.md` `?` | `reference/v2_voice_tag_taxonomy.md` (B1) | [ ] |
+| Voice taxonomy v2 Phase G (`language`/`style`, Edit Metadata UI, HF tag maps, schema 2.0) | 2026-07-03 ✓ | Voices-and-Voice-Profiles, `user-guide/voice-tags-icons.md` `?` | `reference/v2_voice_tag_taxonomy.md` (B1; deleted 2026-12-25, #190, citers repointed) | [ ] |
 | Voice-variant version history + A/B panel | 2026-07-15 ✓ | Voices `?` | — | [ ] |
 | Voice variant tagging + catalog IA redesign | 2026-07-15 ✓ | Voices `?` | — | [ ] |
 | ~~HuggingFace voice browse + upload~~ **→ NOT COMPLETE (owner, 07-18): built but untested, needs owner sign-off. Moved to §1c. CL entry reverted.** | — | — | **do not delete** | — |
