@@ -599,13 +599,20 @@ class StudioPluginContext:
 
     def get_plugin_data_dir(self, engine_id: str | None = None) -> str:
         """Absolute path to plugin_data/<engine_id>/ (writable runtime dir)."""
-        from app.core.config import PLUGIN_DATA_DIR  # noqa: PLC0415
-        from app.tts_server.settings_store import validate_engine_id  # noqa: PLC0415
-        eid = engine_id or self._engine_id
-        validate_engine_id(eid)
-        path = PLUGIN_DATA_DIR / eid
+        from app.tts_server.settings_store import plugin_data_dir  # noqa: PLC0415
+        path = plugin_data_dir(engine_id or self._engine_id)
         path.mkdir(parents=True, exist_ok=True)
         return str(path)
+
+    def subprocess_env(self, base: dict[str, str] | None = None) -> dict[str, str]:
+        """Environment for a subprocess this engine launches.
+
+        A copy of ``base`` (default ``os.environ``) with ``STUDIO_PLUGIN_DATA_DIR``
+        set to this engine's ``plugin_data/<engine_id>/`` (doc 02 section 4.5).
+        Engines that spawn a child process build its ``env=`` from this.
+        """
+        from app.tts_server.settings_store import engine_subprocess_env  # noqa: PLC0415
+        return engine_subprocess_env(self._engine_id, base)
 
     def get_chapter_dir(self, chapter_id: str, project_id: str | None = None) -> str:
         """Absolute path to the chapter's working/output directory.

@@ -14,6 +14,7 @@ from typing import Any, Callable
 from .text_utils import pack_text_to_limit, safe_split_long_sentences, sanitize_text
 from .proc_utils import run_cmd_stream
 from .diagnostics import emit_diagnostics
+from .plugin_storage import PLUGIN_DATA_ENV
 # Engine environment resolution
 XTTS_ENV_DIR_DEFAULT = Path.home() / "xtts-env"
 XTTS_ENV_DIR = Path(os.getenv("XTTS_ENV_DIR") or os.getenv("TTS_ENV_DIR") or str(XTTS_ENV_DIR_DEFAULT))
@@ -103,7 +104,7 @@ def _get_warm_worker_manager(idle_seconds: int = 300):
     with _warm_worker_lock:
         if _warm_worker_manager is None:
             from .warm_worker import WarmWorkerManager  # noqa: PLC0415
-            env = os.environ.copy()
+            env = _subprocess_env()
             env["PYTHONUNBUFFERED"] = "1"
             # Read concurrency cap from this plugin's own manifest behavior block.
             # Every current manifest declares max_concurrent_workers=1, so this
@@ -228,7 +229,7 @@ def xtts_generate(
         cmd.extend(["--voice_profile_dir", str(voice_profile_dir)])
     if task_id:
         cmd.extend(["--task_id", task_id])
-    env = os.environ.copy()
+    env = _subprocess_env()
     env["PYTHONUNBUFFERED"] = "1"
     emit_diagnostics(on_output, "Launching XTTS inference...\n")
     emit_diagnostics(on_output, "XTTS may take a while on first use while models load, caches warm, or assets download.\n")
@@ -310,7 +311,7 @@ def xtts_generate_script(
         cmd.extend(["--voice_profile_dir", str(voice_profile_dir)])
     if task_id:
         cmd.extend(["--task_id", task_id])
-    env = os.environ.copy()
+    env = _subprocess_env()
     env["PYTHONUNBUFFERED"] = "1"
     emit_diagnostics(on_output, "Launching XTTS inference...\n")
     emit_diagnostics(on_output, "XTTS may take a while on first use while models load, caches warm, or assets download.\n")
@@ -343,6 +344,29 @@ def xtts_generate_script(
     return run_cmd_stream(cmd, on_output, cancel_check, env=env)
 
 
+def _plugin_data_dir() -> Path:
+    """This engine's ``plugin_data/xtts/``: the exported variable, else the host's answer."""
+    value = os.environ.get(PLUGIN_DATA_ENV)
+    if value:
+        return Path(value)
+    from studio_plugin_sdk import get_plugin_ctx  # noqa: PLC0415
+    return Path(get_plugin_ctx("xtts").get_plugin_data_dir())
+
+
+def _latent_cache_dir() -> Path | None:
+    """``plugin_data/xtts/latent_cache`` (matches what ``xtts_inference.py`` writes)."""
+    try:
+        return _plugin_data_dir() / "latent_cache"
+    except Exception:
+        return None
+
+
+def _subprocess_env() -> dict[str, str]:
+    """Environment for an XTTS inference subprocess, with ``STUDIO_PLUGIN_DATA_DIR`` set by the host."""
+    from studio_plugin_sdk import get_plugin_ctx  # noqa: PLC0415
+    return get_plugin_ctx("xtts").subprocess_env()
+
+
 def get_speaker_latent_path(speaker_wavs_str: str | list[str] | None, voice_profile_dir: Path | None = None) -> Path | None:
     """Computes the same latent path as xtts_inference.py."""
     if voice_profile_dir is not None:
@@ -360,7 +384,9 @@ def get_speaker_latent_path(speaker_wavs_str: str | list[str] | None, voice_prof
         combined_paths = os.path.abspath(speaker_wavs_str)
 
     speaker_id = hashlib.md5(combined_paths.encode()).hexdigest()
-    voice_dir = Path(os.path.expanduser("~/.cache/audiobook-studio/voices"))
+    voice_dir = _latent_cache_dir()
+    if voice_dir is None:
+        return None
     return voice_dir / f"{speaker_id}.pth"
 
 

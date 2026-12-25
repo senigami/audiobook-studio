@@ -217,6 +217,12 @@ class FakeStudioPluginContext(StudioPluginContext):
     def get_plugin_data_dir(self, engine_id: str | None = None) -> str:
         return str(self.base_dir / "plugin_data" / (engine_id or self._engine_id))
 
+    def subprocess_env(self, base: dict[str, str] | None = None) -> dict[str, str]:
+        import os
+        env = dict(os.environ if base is None else base)
+        env["STUDIO_PLUGIN_DATA_DIR"] = self.get_plugin_data_dir()
+        return env
+
     def get_chapter_dir(self, chapter_id: str, project_id: str | None = None) -> str:
         return str(self.base_dir / "projects" / (project_id or "project") / chapter_id)
 

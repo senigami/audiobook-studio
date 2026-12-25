@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Changed] - 2026-12-25
 
+- **XTTS keeps its model and voice cache in its own plugin data folder:** the 2 GB XTTS model and the speaker cache now live in `plugin_data/xtts/` instead of your user folders (`~/Library/Application Support/tts` and `~/.cache/audiobook-studio`). If you already have the model, Studio moves that one model folder across the next time XTTS starts, with no new download; other models in that folder (Bark, for example) are left where they are, and if the move fails nothing is deleted and XTTS downloads as before. Removing the XTTS engine does not delete `plugin_data/xtts/`; delete that folder yourself to reclaim the space.
+
 - **Open the queue from the keyboard:** press **Option+Q** (Mac) or **Alt+Q** to open or close the queue panel from any page. It does nothing while you are typing in a text field. The shortcut shows when you hover the Queue item in the sidebar.
 - **The Queue item shows when the panel is open:** while the queue panel is open, the sidebar's Queue item is drawn as pressed, so it no longer looks like the page you are on. The count badge keeps its digits steady, shows 99+ for a long queue, and has a ring around it when the sidebar is collapsed.
 - **The text commit dialog says "commit":** after you edit the text of a chapter that has audio, the preview asks "Commit These Changes?" with **Commit Only** (saves the text) and **Commit and Queue** (saves it and renders only the changed lines). What the buttons do has not changed.
