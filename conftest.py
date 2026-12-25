@@ -434,6 +434,19 @@ def reset_progress_service_singleton():
 
 
 @pytest.fixture(autouse=True)
+def no_engine_first_start(request, monkeypatch):
+    """Keep boot's first-start thread (#635) out of tests that call boot_studio().
+
+    Left running, it writes the engine_first_start setting after its test ends.
+    Tests marked ``engine_first_start`` keep the real call.
+    """
+    if request.node.get_closest_marker("engine_first_start"):
+        return
+    import app.core.boot
+    monkeypatch.setattr(app.core.boot, "run_engine_first_start", lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def reset_job_handler_registry():
     """Reset the JobHandlerRegistry singleton between tests.
 

@@ -6,7 +6,7 @@ When a spec and the running code disagree, that is a bug in one or the other; th
 to update the spec (with a version bump and changelog note) or to correct the code. Silently
 accepting the divergence is not acceptable.
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 ---
 
@@ -72,6 +72,7 @@ internet connection is required during synthesis.
 | Segment-artifact reconciliation | DB is truth (validated metadata, not file existence); orphan segment WAVs GC'd per-book on open, never library-wide at boot | [ADR-0013](../decisions/ADR-0013-segment-orphan-reconciliation.md) |
 | Chapter editor layout | Director's Console: three-panel (rail · text · console-right) + Book/Screenplay/Stage views (one editor surface) | [ADR-0014](../decisions/ADR-0014-directors-console-layout.md) |
 | Dialogue attribution encoding | Color = character identity only (one per character); variation = text label; voice collision = ⚠ flag — never overload color | [ADR-0015](../decisions/ADR-0015-attribution-color-is-identity.md) |
+| Bundled engines at first start | Studio-owned `FIRST_START_ENGINE_IDS` (XTTS) verified in the background and turned on when the check passes; never a manifest flag | [ADR-0016](../decisions/ADR-0016-first-start-engine-auto-enable.md) |
 
 ---
 

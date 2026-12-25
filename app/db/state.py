@@ -18,6 +18,7 @@ from .state_settings import (
     get_settings,
     update_settings,
     set_engine_cap,
+    update_setting_entry,
 )
 from .state_performance import (
     _default_performance_metrics,
@@ -50,6 +51,7 @@ __all__ = [
     "get_settings",
     "update_settings",
     "set_engine_cap",
+    "update_setting_entry",
     "_default_performance_metrics",
     "get_performance_metrics",
     "update_performance_metrics",

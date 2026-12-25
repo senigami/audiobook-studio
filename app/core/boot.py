@@ -233,7 +233,24 @@ def boot_studio() -> None:
     run_transient_sweep()
 
     # 5. Start services
-    boot_tts_server()
+    if boot_tts_server():
+        # 6. Verify and turn on bundled engines in the background (#635).
+        run_engine_first_start()
+
+
+def run_engine_first_start() -> None:
+    """Start the first-start engine check on its own daemon thread and return at once.
+
+    Verifying an engine can take a minute while its model loads, so it never
+    holds up boot, startup recovery or the TTS Server's READY handshake.
+    Never raises.
+    """
+    try:
+        from app.engines.first_start import start_first_start_thread  # noqa: PLC0415
+
+        start_first_start_thread()
+    except Exception:
+        logger.exception("Could not start the first-start engine check.")
 
 
 def boot_tts_server(
@@ -241,8 +258,8 @@ def boot_tts_server(
     plugins_dir: Path | None = None,
     port: int = 7862,
     host: str = "127.0.0.1",
-) -> None:
-    """Start the TTS Server watchdog.
+) -> bool:
+    """Start the TTS Server watchdog. Returns True when its first start succeeded.
 
     This function is the **only** place where the watchdog subprocess is
     started.  It must be called from an explicit app entry point, never
@@ -266,6 +283,7 @@ def boot_tts_server(
             host=host,
         )
         logger.info("TTS Server watchdog started via boot sequence.")
+        return True
     except WatchdogError:
         logger.exception(
             "TTS Server failed its first start during boot. "
@@ -276,3 +294,4 @@ def boot_tts_server(
             "TTS Server watchdog failed to start during boot. "
             "TTS services will be unavailable."
         )
+    return False

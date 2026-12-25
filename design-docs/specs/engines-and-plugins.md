@@ -1,8 +1,8 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.15.1
-updated: 2026-12-24
+spec_version: 1.16.0
+updated: 2026-12-25
 status: active
 sources:
   - app/tts_server/server.py
@@ -16,6 +16,9 @@ sources:
   - scripts/check_registry_pins.py
   - app/tts_server/plugin_staging.py
   - app/core/boot.py
+  - app/engines/first_start.py
+  - app/engines/engine_ids.py
+  - app/api/routers/engines_registry.py
   - app/engines/system_hardware.py
 ```
 
@@ -25,6 +28,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.16.0  | 2026-12-25 | **First start verifies and turns on bundled engines (#635, ADR-0016).** After a fresh install or an upgrade, XTTS no longer waits switched off for the user to find the Engines page. When the TTS Server starts, Studio checks each engine in the Studio-owned `FIRST_START_ENGINE_IDS` (`engine_ids.py`; XTTS only) on a background thread: it verifies it when unverified and turns it on when the check passes. A failed check leaves it off with the error on the Engines page. A user who switched it on or off is never overridden (the route's save and first start's switch-on share one lock), the TTS Server runs one verify per engine at a time, and it runs once per engine version. State lives in the versioned `engine_first_start` Studio setting. See [First start](#first-start-bundled-engines). Tests: `tests/engines/test_first_start.py` (R1 revert-checked). |
 | 1.15.1  | 2026-12-24 | **SDK 1.5 (plan 06 PL-5).** `studio_plugin_sdk.SDK_VERSION` is `"1.5"`: the `VoiceEngineAdapter` Protocol no longer requires `validate_environment` or `build_voice_asset` (plugin-contract.md 1.23.0). No loader, registry, bridge or queue change; installed engines declaring `sdk_version` 1.0 to 1.4 load as before. |
 | 1.15.0  | 2026-12-24 | **Verifying a cold model says so (#586).** The engine detail (`/engines`, `/engines/{id}`) carries `model_warm` from the engine's optional hook (plugin-contract.md 1.22.0), and while the Engines page verifies an engine whose `model_warm` is false, the row's verify state adds "Loading the voice model, this can take about a minute." The row reads `model_warm` again from `/api/engines` when the verification starts, since the page does not poll. Nothing changed in how verification runs: XTTS verification passes no saved settings, so it already speaks through the warm worker pool with the default Keep Model Loaded settings, a warm model answers at once, and only a cold pool pays the load (now pinned by a test). Tests: `tests/engines/test_tts_server_health.py`, `tts_engines/tts_xtts/tests/test_verify_uses_warm_worker.py`, `frontend/tests/unit/pages/Engines/components/EngineCard.test.tsx` (R1 revert-checked). |
 | 1.14.0  | 2026-12-23 | **Engines pane as settings rows (M5, #549).** UI only; no backend change. Each engine card is now a row of the Installed group (name as the disclosure button, a sentence-case status capsule, the on switch outside the disclosure) and opens to the same contents; the official registry lists only plugins not yet installed, under "Available to add"; import, refresh and diagnostics moved to the toolbar More menu, and the engine server group is last. A "No engine is on" callout offers one engine to turn on, picked from `can_enable`, `status`, `cloud` and the `delegation_only` behaviour feature (never an engine id): when the pick has never been checked it calls the same verify as the row first and turns the engine on only when that passes. Layout and copy: site-shell-and-book-pipeline.md 1.19.0 §2.6. Tests: `frontend/tests/unit/pages/Engines/EnginesPage.test.tsx`, `components/engineStatus.test.ts`, `components/EngineCard.test.tsx` (R1 revert-checked). |
@@ -158,6 +162,52 @@ trusts it for production work.
 5. `verify` vs `run_test`: `verify(req)` is a lightweight, request-scoped readiness
    check (MUST NOT render audio); `run_test()` is the full self-contained test and is
    the gate for `ready` status.
+
+---
+
+## First start: bundled engines
+
+A bundled engine that needs verification (XTTS) would otherwise start off after a fresh
+install or an upgrade, so nothing renders until the user finds the Engines page. At first
+start Studio checks it in the background instead (#635, ADR-0016).
+
+- **Which engines:** `FIRST_START_ENGINE_IDS` in `app/engines/engine_ids.py` (today only
+  `xtts`). Studio owns the list; a manifest cannot opt itself in, since that would let any
+  installed plugin run its self-test at every boot. Queue, routes and UI never name it.
+- **When:** `boot_studio()` starts the check on the daemon thread `EngineFirstStart` once
+  `boot_tts_server()` reports the TTS Server started. Boot, startup recovery and the
+  server's READY handshake never wait on it. Importing `app.engines.first_start` starts nothing.
+- **What, per engine** (read through `VoiceBridge.describe_registry()`), in order:
+  1. the user already chose (a stored `user_choice`): leave it;
+  2. this engine version was already handled (a stored `engine_version` equal to the
+     installed one): leave it, so an ordinary restart does nothing and an upgrade runs again;
+  3. its plugin settings hold `enabled: false` (switched off before this record existed;
+     only the user's switch writes it): record `user_off`, leave it;
+  4. already on: record `already_on`;
+  5. status not `ready` or `unverified` (not installed or not set up): record nothing,
+     look again at the next start;
+  6. not verified: `VoiceBridge.verify_engine()`. A failure records `verify_failed` and
+     leaves it off; the TTS Server keeps `verification_error`, which the Engines page shows
+     as it does for a manual verify (in memory, so until the next TTS Server start);
+  7. turn it on with `VoiceBridge.update_engine_settings(id, {"enabled": true})`, unless a
+     user choice arrived while the verify ran, and record `enabled`. An error here records
+     nothing, so the next start tries again.
+- **The user's choice:** `PUT /api/engines/{id}/settings` with an `enabled` key, after the
+  save succeeds, stores `user_choice` for that engine (any engine; the route never branches
+  on the id). From then on first start never touches that engine. The route's save plus
+  that record, and first start's last check plus its switch-on, hold one lock
+  (`first_start.user_choice_guard()`), so a switch never lands between them.
+- **One verify at a time:** the TTS Server's `POST /engines/{id}/verify` runs one
+  verification per engine at a time; a Verify click during the first-start check waits for
+  it, then runs, so the model never loads twice and `test_output.wav` has one writer.
+- **Tests:** conftest turns `boot.run_engine_first_start` off for every test not marked
+  `engine_first_start`, so boot tests leave no thread writing settings behind.
+- **Record:** the Studio setting `engine_first_start`:
+  `{"version": 1, "engines": {"<id>": {"user_choice"?: bool, "engine_version"?: str,
+  "outcome"?: "enabled"|"verify_failed"|"already_on"|"user_off", "at"?: ISO time}}}`.
+  Missing or null reads as an empty version 1 record. Any other version or shape is not
+  read: first start does nothing and the record is left as it is. Writes are a
+  read-modify-write under the state lock (`state.update_setting_entry`).
 
 ---
 

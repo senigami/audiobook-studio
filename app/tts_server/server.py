@@ -156,6 +156,9 @@ async def request_origin_middleware(request: Request, call_next):
 
 # Shared mutable state protected by a lock.
 _state_lock = threading.Lock()
+# One verification at a time per engine: the first-start check (#635) and a
+# Verify click must not load the model twice or write test_output.wav together.
+_verify_locks: dict[str, threading.Lock] = {}
 _plugins: list[LoadedPlugin] = []
 _plugins_dir: Path = PLUGINS_DIR
 # task_id -> cancellation monotonic timestamp (COR-B-4). A bare set here grew
@@ -686,9 +689,12 @@ def delete_engine(engine_id: str) -> dict[str, Any]:
 def reverify_engine(engine_id: str) -> dict[str, Any]:
     """Re-run verification synthesis for an engine."""
     plugin = _plugin_by_id(engine_id)
-    result = verify_plugin(plugin)
-    plugin.verified = bool(result.ok)
-    plugin.verification_error = None if result.ok else result.error
+    with _state_lock:
+        verify_lock = _verify_locks.setdefault(plugin.engine_id, threading.Lock())
+    with verify_lock:
+        result = verify_plugin(plugin)
+        plugin.verified = bool(result.ok)
+        plugin.verification_error = None if result.ok else result.error
     return {
         "engine_id": engine_id,
         "ok": result.ok,
