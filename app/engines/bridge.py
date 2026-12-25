@@ -251,14 +251,14 @@ class VoiceBridge:
             logs = watchdog.get_logs()
 
         if not logs:
-            from app.core.config import BASE_DIR # noqa: PLC0415
-            log_dir = BASE_DIR / "logs"
+            from app.core.config import LOG_DIR # noqa: PLC0415
+            log_dir = LOG_DIR
 
             msg = "Direct log streaming is not available in the UI."
             if log_dir.exists():
                 msg += f" Please check the '{log_dir}' directory for detailed engine and server output."
             else:
-                msg += " No 'logs/' directory was found in your Studio root."
+                msg += f" No log directory was found at '{log_dir}'."
 
             return {
                 "ok": False,

@@ -10,24 +10,53 @@ from ..utils.pathing import safe_join, safe_join_flat, find_secure_file, secure_
 
 BASE_DIR = Path(os.getenv("AUDIOBOOK_BASE_DIR", str(Path(__file__).resolve().parents[2])))
 
+
+def _read_data_dir() -> Optional[Path]:
+    """The user's library folder from AUDIOBOOK_STUDIO_DATA_DIR, or None when unset.
+
+    A launcher (Pinokio) sets it to keep the library outside the app checkout, so
+    deleting the checkout cannot delete projects, voices, settings or databases.
+    An empty value counts as unset. A relative value is made absolute against the
+    working directory at load time, so a later chdir cannot move the library.
+    """
+    raw = os.getenv("AUDIOBOOK_STUDIO_DATA_DIR", "").strip()
+    if not raw:
+        return None
+    return Path(os.path.abspath(os.path.expanduser(raw)))
+
+
+# Set: parent of every user-data folder, state.json and both databases (each
+# folder's own variable still wins). Unset: the historical layout, unchanged.
+DATA_DIR: Optional[Path] = _read_data_dir()
+USER_DATA_ROOT = DATA_DIR if DATA_DIR is not None else BASE_DIR
+
+
+def default_db_path(filename: str) -> Path:
+    """Default location of a database file when its own variable is unset.
+
+    With AUDIOBOOK_STUDIO_DATA_DIR unset this stays the bare filename, which
+    SQLite resolves against the working directory (the historical behaviour).
+    """
+    return DATA_DIR / filename if DATA_DIR is not None else Path(filename)
+
 # Global limits
 PART_CHAR_LIMIT = 30000
 MAKE_MP3_DEFAULT = False
 MP3_QUALITY = "2"  # ffmpeg -q:a 2
 AUDIOBOOK_BITRATE = "64k"
 
-REPORT_DIR = Path(os.getenv("REPORT_DIR", str(BASE_DIR / "reports")))
-VOICES_DIR = Path(os.getenv("VOICES_DIR", str(BASE_DIR / "voices")))
-PROJECTS_DIR = Path(os.getenv("PROJECTS_DIR", str(BASE_DIR / "projects")))
+REPORT_DIR = Path(os.getenv("REPORT_DIR", str(USER_DATA_ROOT / "reports")))
+VOICES_DIR = Path(os.getenv("VOICES_DIR", str(USER_DATA_ROOT / "voices")))
+PROJECTS_DIR = Path(os.getenv("PROJECTS_DIR", str(USER_DATA_ROOT / "projects")))
 # v1 stored shared covers here. Only the v1 to v2 cover migration reads it; nothing writes to it.
-LEGACY_COVER_DIR = Path(os.getenv("LEGACY_COVER_DIR", str(BASE_DIR / "uploads" / "covers")))
-TRANSIENT_DIR = Path(os.getenv("TRANSIENT_DIR", str(BASE_DIR / "transient")))
-TRASH_DIR = Path(os.getenv("TRASH_DIR", str(BASE_DIR / "trash")))
-LOG_DIR = Path(os.getenv("LOG_DIR", str(BASE_DIR / "logs")))
+LEGACY_COVER_DIR = Path(os.getenv("LEGACY_COVER_DIR", str(USER_DATA_ROOT / "uploads" / "covers")))
+TRANSIENT_DIR = Path(os.getenv("TRANSIENT_DIR", str(USER_DATA_ROOT / "transient")))
+TRASH_DIR = Path(os.getenv("TRASH_DIR", str(USER_DATA_ROOT / "trash")))
+LOG_DIR = Path(os.getenv("LOG_DIR", str(USER_DATA_ROOT / "logs")))
 
 # Storage layout constants
 PLUGINS_DIR = Path(os.getenv("PLUGINS_DIR", str(BASE_DIR / "tts_engines")))
-PLUGIN_DATA_DIR = Path(os.getenv("PLUGIN_DATA_DIR", str(BASE_DIR / "plugin_data")))
+PLUGIN_DATA_DIR = Path(os.getenv("PLUGIN_DATA_DIR", str(USER_DATA_ROOT / "plugin_data")))
 FRONTEND_DIST = BASE_DIR / "frontend" / "dist"
 SAFE_PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 SAFE_VOICE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]*$")

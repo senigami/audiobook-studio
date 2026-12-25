@@ -11,11 +11,11 @@ from pathlib import Path
 from typing import Dict, Any, Optional
 from json import JSONDecodeError
 
-from ..core.config import BASE_DIR
+from ..core.config import USER_DATA_ROOT
 
 
 SAFE_OUTPUT_FILE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]*$")
-STATE_FILE = Path(os.getenv("STATE_FILE", str(BASE_DIR / "state.json")))
+STATE_FILE = Path(os.getenv("STATE_FILE", str(USER_DATA_ROOT / "state.json")))
 
 logger = logging.getLogger(__name__)
 
