@@ -21,6 +21,10 @@ coqui-tts==0.27.5
 # coqpit-config: 0.27.5 declares coqpit-config>=0.2.0,<0.3.0; pin the known-good
 # exact version installed alongside it so the resolve is fully reproducible.
 coqpit-config==0.2.4
+# coqui-tts 0.27.5 imports six (TTS/tts/utils/text/punctuation.py) without declaring it.
+# It used to arrive through python-dateutil, which dropped six in 4.0.0, so a fresh
+# xtts-env could not import TTS. Declare it here.
+six>=1.16.0
 # Upper bounds are the versions tested together with coqui-tts 0.27.5; a newer
 # torch family can break the TTS import or the codec backend.
 transformers<=4.57.6
