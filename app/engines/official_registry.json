@@ -20,7 +20,7 @@
       "summary": "Cloud voice cloning from Mistral. Needs a Mistral API key with billing set up.",
       "trust_level": "official",
       "repo_url": "https://github.com/senigami/studio-tts-voxtral.git",
-      "commit": "bab44fbf8756fa7866bf7c18e171a4d13e1b2f57",
+      "commit": "a03086dc76b086ca07ac79465045ae223d52bf9a",
       "version": "1.0.0",
       "homepage": "https://github.com/senigami/studio-tts-voxtral",
       "tags": ["cloud"],
