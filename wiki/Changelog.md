@@ -19,6 +19,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Changed] - 2026-12-25
 
+- **Every install gets the same tested package versions:** `run.sh` and `run.ps1` (and so the Pinokio launcher) now install Studio's and XTTS's Python packages at the exact versions pinned in `requirements.lock`, instead of whatever was newest that day. The one exception is the NVIDIA (CUDA) libraries under XTTS, which follow the PyTorch download for your graphics card. The first launch after this update reinstalls the packages once to match the pins.
 - **Pinokio keeps your library when you Reset:** the Pinokio launcher now stores your projects, voices, engine settings and database in a `data` folder next to the app instead of inside it, and moves an existing library there the first time it starts. Reset still reinstalls the app from scratch but no longer deletes your work. If you install with `run.sh` or `run.ps1` yourself, nothing changes: set `AUDIOBOOK_STUDIO_DATA_DIR` to a folder if you want the same separation (move your existing `projects`, `voices`, `plugin_data` and `.db` files there first, with Studio stopped).
 
 ## [Changed] - 2026-12-24

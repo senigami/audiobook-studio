@@ -34,7 +34,7 @@ Last updated: 2026-12-25
 | [progress-presentation.md](progress-presentation.md) | `PredictiveProgressBar` contract, ETA trust model, broadcast thresholds, segment ETA decay-handoff (§4A.10), segment block-fill / render-monitor presentation (§7A, batch-granular per M6) | 1.15.1 |
 | [code-organization.md](code-organization.md) | Repo layout, module boundary rules, file-size norms, import constraints | 1.5.2 |
 | [security.md](security.md) | Path containment pattern, API key auth, input validation, CodeQL requirements |1.6.0 |
-| [install-distribution.md](install-distribution.md) | `run.sh` behaviour, env var reference, Pinokio wrapper, first-run defaults, GitHub install/trust flow (URL validation, preview/confirm staging, registry-membership trust model) | 1.4.0 |
+| [install-distribution.md](install-distribution.md) | `run.sh` behaviour, env var reference, Pinokio wrapper, first-run defaults, GitHub install/trust flow (URL validation, preview/confirm staging, registry-membership trust model), pinned installs (`requirements.lock`) | 1.8.0 |
 | [glossary.md](glossary.md) | Canonical term definitions — word/sentence/span/paragraph/segment. Owner ruling: "segment" = the render block (current code calls this "render group"/"batch"); "span" = a selection assigned to a speaker (sentence-level today, word-level planned). Rename execution not yet scoped. | 1.1.0 |
 
 ---

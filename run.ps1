@@ -289,6 +289,28 @@ function Test-SameFileContent($PathA, $PathB) {
     return (Get-FileHash $PathA).Hash -eq (Get-FileHash $PathB).Hash
 }
 
+# .NET file calls resolve a relative path against the process directory, not
+# PowerShell's current location (a relative XTTS_ENV_DIR), so pass them full paths.
+function Get-FullPath($Path) {
+    return $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+}
+
+# The requirements file followed by its lock, so a change to either one reinstalls.
+function Get-RequirementsStamp($RequirementsFile, $LockFile) {
+    $text = [System.IO.File]::ReadAllText((Get-FullPath $RequirementsFile))
+    if (Test-Path $LockFile) {
+        $text += [System.IO.File]::ReadAllText((Get-FullPath $LockFile))
+    }
+    return $text
+}
+
+function Test-RequirementsStamp($RequirementsFile, $LockFile, $StampFile) {
+    if (-not (Test-Path $StampFile)) {
+        return $false
+    }
+    return [System.IO.File]::ReadAllText((Get-FullPath $StampFile)) -eq (Get-RequirementsStamp $RequirementsFile $LockFile)
+}
+
 function Test-VenvPythonHealthy($EnvDir) {
     $PythonExe = Join-Path $EnvDir "Scripts/python.exe"
     if (-not (Test-Path $PythonExe)) {
@@ -311,6 +333,15 @@ function Sync-PythonRequirements($PythonInfo, $EnvDir, $RequirementsFile, $Label
     $StampFile = Join-Path $EnvDir ".requirements.stamp"
 
     $CheckScript = Join-Path (Split-Path $RequirementsFile) "scripts/check_env.py"
+    # The pinned versions (#323 PK9) sit beside each requirements file; refresh them
+    # with scripts/lock_requirements.sh. Installs use them as constraints (-c).
+    $LockFile = Join-Path (Split-Path $RequirementsFile) "requirements.lock"
+    $ConstraintArgs = @()
+    if (Test-Path $LockFile) {
+        $ConstraintArgs = @("-c", $LockFile)
+    } else {
+        Write-Step "No $Label lock file at $LockFile; installing unpinned versions"
+    }
     if ((Test-Path $CheckScript) -and (Test-Path $PythonExe)) {
         & $PythonExe $CheckScript "conflicts"
         if ($LASTEXITCODE -eq 0) {
@@ -344,20 +375,20 @@ function Sync-PythonRequirements($PythonInfo, $EnvDir, $RequirementsFile, $Label
         & $PythonExe -m ensurepip --upgrade
     }
 
-    if (-not (Test-SameFileContent $RequirementsFile $StampFile)) {
+    if (-not (Test-RequirementsStamp $RequirementsFile $LockFile $StampFile)) {
         Write-Step "Installing $Label dependencies"
         & $PythonExe -m pip install --upgrade pip
         if ($LASTEXITCODE -ne 0) {
             if ($NonFatal) { $script:SyncFailed = $true; return }
             Fail "Failed to upgrade pip in $Label environment"
         }
-        $installArgs = @("-m", "pip", "install") + $ExtraPipArgs + @("-r", $RequirementsFile)
+        $installArgs = @("-m", "pip", "install") + $ExtraPipArgs + $ConstraintArgs + @("-r", $RequirementsFile)
         & $PythonExe @installArgs
         if ($LASTEXITCODE -ne 0) {
             if ($NonFatal) { $script:SyncFailed = $true; return }
             Fail "Failed to install $Label dependencies"
         }
-        Copy-Item $RequirementsFile $StampFile -Force
+        [System.IO.File]::WriteAllText((Get-FullPath $StampFile), (Get-RequirementsStamp $RequirementsFile $LockFile))
     } else {
         Write-Step "$Label dependencies already up to date"
     }

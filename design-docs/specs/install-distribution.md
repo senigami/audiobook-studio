@@ -1,14 +1,18 @@
 # Install & Distribution
 
 ```
-spec_version: 1.7.0
+spec_version: 1.8.0
 status: active
 updated: 2026-12-25
 sources:
   - run.sh
   - run.ps1
   - requirements.txt
+  - requirements.lock
   - tts_engines/tts_xtts/requirements.txt
+  - tts_engines/tts_xtts/requirements.lock
+  - scripts/lock_requirements.sh
+  - .github/workflows/ci.yml
   - app/core/config.py
   - app/domain/demo_bundle.py
   - demo/demo.zip
@@ -26,6 +30,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.8.0   | 2026-12-25 | Pinned installs (#323 PK9): `requirements.lock` (app venv) and `tts_engines/tts_xtts/requirements.lock` (XTTS env) pin every package from one universal resolve for Python 3.11; `run.sh`/`run.ps1` install each `requirements.txt` with `-c` and the lock beside it, and the env stamp holds the requirements file plus its lock, so a lock change alone reinstalls. The XTTS lock leaves the CUDA runtime wheels (`nvidia-*`, `cuda-*`, `triton`) to the PyTorch index. `scripts/lock_requirements.sh` refreshes both. CI's XTTS resolve uses the XTTS lock. Tests: `tests/core/test_requirements_lock.py` (R1 revert-checked) |
 | 1.7.0   | 2026-12-25 | Studio 2.0 demo bundle (#343, #323 PK7): `demo/demo.zip` is now native 2.0 (all schema migrations recorded, `project.json` v2, `voices/<voice>/voice.json` v2 plus `<variant>/profile.json` with `engine: xtts`), XTTS only, produced by upgrading the v1 demo with the 2.0 migration, so restoring it runs no migration. Restore checks every entry before writing and removes a stale `audiobook_studio.db-wal`/`-shm`/`-journal` before writing the database. The `status` check's output is discarded by `run.sh`/`run.ps1` (exit code only) |
 | 1.6.0   | 2026-12-25 | `AUDIOBOOK_STUDIO_DATA_DIR` (#323): one variable moves the whole library (every user-data folder, `state.json`, both databases) out of the checkout, so the Pinokio launcher's Reset cannot delete it; each folder's own variable still wins; unset keeps the old layout exactly. `run.sh`/`run.ps1` restore the demo into it. Env table now lists `DB_PATH`, `STUDIO_DB_PATH`, `STATE_FILE`, `LOG_DIR`, `TRASH_DIR`, `REPORT_DIR` |
 | 1.5.0   | 2026-12-21 | Retire the `uploads/` folder (#444): `UPLOAD_DIR` and `COVER_DIR` are gone; the v1 cover migration reads an explicit `LEGACY_COVER_DIR` |
@@ -55,8 +60,8 @@ The app is available at `http://127.0.0.1:8123` after launch.
 
 | Step | Detail |
 |------|--------|
-| 1. Provision `./venv` | Python 3.11; installs `requirements.txt` |
-| 2. Provision XTTS env | Python 3.11; installs `tts_engines/tts_xtts/requirements.txt` (cpu and cuda add the PyTorch index with `--extra-index-url`; PyPI stays the main index); a failure warns and the launch continues unless `--setup-only`; defaults to `~/xtts-env` (overridable via `XTTS_ENV_DIR`/`TTS_ENV_DIR`) |
+| 1. Provision `./venv` | Python 3.11; installs `requirements.txt` with `-c requirements.lock` |
+| 2. Provision XTTS env | Python 3.11; installs `tts_engines/tts_xtts/requirements.txt` with `-c tts_engines/tts_xtts/requirements.lock` (cpu and cuda add the PyTorch index with `--extra-index-url`; PyPI stays the main index); a failure warns and the launch continues unless `--setup-only`; defaults to `~/xtts-env` (overridable via `XTTS_ENV_DIR`/`TTS_ENV_DIR`) |
 | 3. Build frontend | `npm -C frontend run build` → `frontend/dist` |
 | 4. Launch uvicorn | `uvicorn run:app --port 8123` (default) |
 
@@ -74,6 +79,21 @@ The app is available at `http://127.0.0.1:8123` after launch.
 - MUST provision both `./venv` and `~/xtts-env`; skipping either leaves the XTTS engine non-functional.
 - Frontend MUST be built before launch; the SPA catch-all in `app/api/web.py` serves from `frontend/dist` and will 404 on missing assets.
 - MUST NOT require the user to run any manual steps beyond `./run.sh` for a functional first install.
+
+### Pinned versions (`requirements.lock`)
+
+Each `requirements.txt` stays the loose, hand-edited list. The `requirements.lock` beside it pins every package (direct and transitive) to the version one known-good resolve picked, and the launchers pass it to pip as constraints (`-c`), so every install of a commit gets the same versions.
+
+| Lock | Pins | Installed with |
+|------|------|----------------|
+| `requirements.lock` | the app venv (`requirements.txt`) | `run.sh` / `run.ps1` step 1 |
+| `tts_engines/tts_xtts/requirements.lock` | the XTTS env (`tts_engines/tts_xtts/requirements.txt`) | `run.sh` / `run.ps1` step 2, and CI's XTTS resolve job |
+
+- Each lock is a universal resolve for Python 3.11 and up (every OS in one file, environment markers where a pin differs).
+- The XTTS lock does not pin the CUDA runtime wheels (`nvidia-*`, `cuda-*`, `triton`): which ones torch needs depends on the PyTorch index the launcher adds (cpu, cu128 or PyPI). `torch==2.11.0` matches the index's local build (`2.11.0+cpu`, `2.11.0+cu128`).
+- The env stamp (`<env>/.requirements.stamp`) holds the requirements file followed by its lock; a change to either one reinstalls on the next launch.
+- A missing lock is logged and the install runs unpinned.
+- Refresh: edit `requirements.txt`, run `scripts/lock_requirements.sh` (needs `uv`, a maintainer tool), commit both. The script resolves from scratch (`--upgrade`), so nothing carries over from the old lock. `tests/core/test_requirements_lock.py` fails when a lock no longer pins every requirement at an allowed version.
 
 ---
 
@@ -95,6 +115,7 @@ XTTS has dependency conflicts with the core Studio requirements. It lives in a d
 |-----------|-------|
 | Location | `~/xtts-env` (`$HOME/xtts-env`) by default; overridable via `XTTS_ENV_DIR` (preferred) or legacy `TTS_ENV_DIR` (`run.sh:6`) |
 | Requirements file | `tts_engines/tts_xtts/requirements.txt` |
+| Lock file | `tts_engines/tts_xtts/requirements.lock` (see Pinned versions) |
 | Core requirements file | `requirements.txt` (deliberately excludes XTTS deps) |
 | Provisioned by | `./run.sh` (both envs in one command) |
 
