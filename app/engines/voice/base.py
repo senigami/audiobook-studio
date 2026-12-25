@@ -60,10 +60,6 @@ class BaseVoiceEngine:
 
         raise NotImplementedError
 
-    def validate_environment(self) -> None:
-        """Check whether the engine can run in the current environment."""
-        raise NotImplementedError("Subclasses must implement validate_environment")
-
     def validate_request(self, request: dict[str, object]) -> None:
         """Validate an engine-specific request before synthesis or preview.
 
@@ -105,17 +101,6 @@ class BaseVoiceEngine:
     def current_settings(self) -> dict[str, Any]:
         """Return the engine's current persisted settings snapshot."""
         return {}
-
-    def build_voice_asset(self, request: dict[str, object]) -> dict[str, object]:
-        """Build or refresh engine-specific voice assets for a profile.
-
-        Args:
-            request: Engine-ready voice-asset build payload.
-
-        Returns:
-            dict[str, object]: Asset-build result payload.
-        """
-        raise NotImplementedError("Subclasses must implement build_voice_asset")
 
     # ------------------------------------------------------------------
     # Shared request-adapter helpers (PL-3)

@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.15.0
+spec_version: 1.15.1
 updated: 2026-12-24
 status: active
 sources:
@@ -25,6 +25,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.15.1  | 2026-12-24 | **SDK 1.5 (plan 06 PL-5).** `studio_plugin_sdk.SDK_VERSION` is `"1.5"`: the `VoiceEngineAdapter` Protocol no longer requires `validate_environment` or `build_voice_asset` (plugin-contract.md 1.23.0). No loader, registry, bridge or queue change; installed engines declaring `sdk_version` 1.0 to 1.4 load as before. |
 | 1.15.0  | 2026-12-24 | **Verifying a cold model says so (#586).** The engine detail (`/engines`, `/engines/{id}`) carries `model_warm` from the engine's optional hook (plugin-contract.md 1.22.0), and while the Engines page verifies an engine whose `model_warm` is false, the row's verify state adds "Loading the voice model, this can take about a minute." The row reads `model_warm` again from `/api/engines` when the verification starts, since the page does not poll. Nothing changed in how verification runs: XTTS verification passes no saved settings, so it already speaks through the warm worker pool with the default Keep Model Loaded settings, a warm model answers at once, and only a cold pool pays the load (now pinned by a test). Tests: `tests/engines/test_tts_server_health.py`, `tts_engines/tts_xtts/tests/test_verify_uses_warm_worker.py`, `frontend/tests/unit/pages/Engines/components/EngineCard.test.tsx` (R1 revert-checked). |
 | 1.14.0  | 2026-12-23 | **Engines pane as settings rows (M5, #549).** UI only; no backend change. Each engine card is now a row of the Installed group (name as the disclosure button, a sentence-case status capsule, the on switch outside the disclosure) and opens to the same contents; the official registry lists only plugins not yet installed, under "Available to add"; import, refresh and diagnostics moved to the toolbar More menu, and the engine server group is last. A "No engine is on" callout offers one engine to turn on, picked from `can_enable`, `status`, `cloud` and the `delegation_only` behaviour feature (never an engine id): when the pick has never been checked it calls the same verify as the row first and turns the engine on only when that passes. Layout and copy: site-shell-and-book-pipeline.md 1.19.0 §2.6. Tests: `frontend/tests/unit/pages/Engines/EnginesPage.test.tsx`, `components/engineStatus.test.ts`, `components/EngineCard.test.tsx` (R1 revert-checked). |
 | 1.13.1  | 2026-12-23 | **An engine change reaches enqueue at once (#508).** `VoiceBridge.update_engine_settings`, `clear_engine_setting`, `verify_engine` and `run_test` (the Engines page Test button, which verifies on the TTS Server) clear the registry cache when they return (or raise), and a registry fetch that started before a clear no longer stores its result (a generation counter in `registry.py`). Before, enabling or verifying an engine and queueing straight away was refused as disabled until the 5 s cache expired. Tests: `tests/engines/test_registry_cache.py` (revert-checked). |
@@ -303,7 +304,7 @@ permanent architectural constraint, not a temporary gap.
 ## Plugin SDK and import boundary
 
 `studio_plugin_sdk/` (repo root) is the real top-level SDK package
-(`SDK_VERSION = "1.4"`, ships `py.typed`): `types`, `engine` (StudioTTSEngine),
+(`SDK_VERSION = "1.5"`, ships `py.typed`): `types`, `engine` (StudioTTSEngine),
 `engine_adapter` (VoiceEngineAdapter Protocol + the four request helpers),
 `engine_models`, `engine_errors`, `context`, `plugin_utils`, `errors`, `text`,
 `proc`, `audio`, `_import_utils`.

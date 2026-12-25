@@ -1,7 +1,7 @@
 # Plugin Contract
 
 ```
-spec_version: 1.22.0
+spec_version: 1.23.0
 updated: 2026-12-24
 status: active
 sources:
@@ -16,6 +16,7 @@ sources:
   - app/tts_server/settings_store.py
   - studio_plugin_sdk/testing.py
   - studio_plugin_sdk/__init__.py
+  - studio_plugin_sdk/engine_adapter.py
   - studio_plugin_sdk/context.py
   - studio_plugin_sdk/text.py
   - scripts/validate_plugin_manifests.py
@@ -31,6 +32,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.23.0  | 2026-12-24 | **SDK 1.5: `VoiceEngineAdapter` drops `validate_environment` and `build_voice_asset` (plan 06 PL-5, owner decision in Repo Hub item-96).** The Protocol now requires seven methods. No engine implemented either one (every adapter raised `NotImplementedError`) and the host never called them: readiness comes from `describe_health()`, and no engine builds voice assets through its adapter. The raising stubs are gone from the bundled `XttsVoiceEngine` and from the host's `BaseVoiceEngine`; `tts_mixed` has no app adapter. **Why minor, not major:** removing a required member only loosens the check. `isinstance` against a `runtime_checkable` Protocol tests that the required methods are present, so an adapter written for SDK 1.4 or earlier that still defines the two keeps satisfying it, and nothing calls the extra methods. `sdk_version` 1.0 to 1.4 manifests keep loading under the same-major, at-or-below-minor rule, so the extracted engines at their registry pins (`studio-tts-elevenlabs` declares 1.0, `studio-tts-voxtral` 1.4) load and verify unchanged. An engine that deletes the two methods should test against SDK 1.5 or later, since an older SDK's Protocol still lists them. `contract_version` (the manifest and `StudioTTSEngine` contract) is untouched and stays `"1.0"`. Pinned by `tests/engines/test_sdk_engine_adapter.py` (a seven-method stand-in and a nine-method legacy stand-in both satisfy the Protocol) and `tests/engines/test_manifest_sdk_version_check.py` (every 1.0 to 1.4 declaration loads). |
 | 1.22.0  | 2026-12-24 | **Optional `model_warm()` hook, now documented and shown (#586).** Additive, no version field moves. An engine MAY define `model_warm() -> bool`: true when its model is already loaded in memory. It is not on the ABC. The TTS Server already read it for `/health` (the load-aware ETA); `/engines` and `/engines/{id}` now carry it as `model_warm` (`null` when the engine has no hook or the hook raises), and the Engines page uses it to say a verification will start with a model load. XTTS answers from its warm worker pool. Tests: `tests/engines/test_tts_server_health.py`. |
 | 1.21.0  | 2026-12-23 | **Optional `x-ui.links` in a settings schema (senigami/studio-tts-voxtral#1).** Additive, no version field moves: a schema's top-level `x-ui` MAY carry `links`, a list of `{label, url}`, shown on the Engines page as buttons beside the `help_url` button, each opening in a new tab. An item without a non-empty string `label` or with a URL that is not `http(s)` is dropped. `help_url` now gets the same `http(s)` check. Lets Voxtral add "Open Mistral console" next to its key instructions. See §Settings schema — panel links. Test: `EngineMetadataPanel.test.tsx`. |
 | 1.20.0  | 2026-12-23 | **A finishing attempt no longer clears a user cancel that a running retry still needs (#462).** When an attempt of a task finished, `POST /synthesize` cleared the whole-task cancel marker as well as its own, so a timed-out attempt that finished after a user cancel let the running retry keep rendering. The server now counts the live attempts of each task id: a finishing attempt clears its own marker, and the whole-task marker only when it was the last live attempt of that task. `tests/tts_server/test_attempt_scoped_cancel.py::test_user_cancel_survives_a_late_finishing_attempt` (R1 revert-checked). |
@@ -265,18 +267,23 @@ class MyVoiceEngine:  # no base class
     ...
 ```
 
-`VoiceEngineAdapter` requires all nine of `hooks`, `describe_health`,
-`validate_environment`, `validate_request`, `synthesize`, `preview`,
-`settings_schema`, `current_settings`, `build_voice_asset`. Being
+`VoiceEngineAdapter` requires all seven of `hooks`, `describe_health`,
+`validate_request`, `synthesize`, `preview`, `settings_schema`,
+`current_settings`. Being
 `runtime_checkable`, `isinstance` against it checks method **presence** only,
 never signatures, which is the same guarantee the TTS Server's plugin loader
 gives for `StudioTTSEngine`. Nothing is inherited, so an adapter must declare
-all nine even where the host has a fallback (no hooks, empty schema, empty
+all seven even where the host has a fallback (no hooks, empty schema, empty
 settings).
+
+SDK 1.5 (spec 1.23.0) dropped `validate_environment` and `build_voice_asset`
+from the Protocol. An adapter written for an earlier SDK that still defines them
+keeps satisfying it; the host never calls them, so they can be deleted at the
+engine's convenience once it tests against SDK 1.5 or later.
 
 `BaseVoiceEngine` is the host's own base class and is **not** part of this
 contract: it is not exported by `studio_plugin_sdk` and a plugin must not
-import or subclass it. It shipped nine `NotImplementedError` stubs and four
+import or subclass it. It shipped `NotImplementedError` stubs and four
 concrete method bodies, which is app implementation detail that plugin authors
 would inherit without being able to see it. It remains for host-side use and
 binds the four SDK helper functions above rather than holding its own copies.
@@ -373,7 +380,7 @@ a per-engine limit.
 
 `sdk_version` is the one version field NOT checked against a literal allow-list.
 It is compared at load time against the installed
-`studio_plugin_sdk.SDK_VERSION`, currently `"1.4"`:
+`studio_plugin_sdk.SDK_VERSION`, currently `"1.5"`:
 
 - The **major** MUST match exactly.
 - The **minor** MUST be at or below the installed SDK's minor. A plugin written

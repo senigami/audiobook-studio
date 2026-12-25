@@ -49,6 +49,14 @@ def test_older_compatible_minor_is_accepted():
     _validate("1.0")
 
 
+@pytest.mark.parametrize("declared", ["1.0", "1.1", "1.2", "1.3", "1.4"])
+def test_every_earlier_minor_loads_after_the_1_5_contract_change(declared: str) -> None:
+    """SDK 1.5 dropped two VoiceEngineAdapter members (plan 06 PL-5) as a minor
+    bump. The extracted engine repos declare 1.0 (ElevenLabs) and 1.4 (Voxtral)
+    at their registry pins, so every earlier 1.x minor must keep loading."""
+    _validate(declared)
+
+
 def test_newer_minor_than_the_installed_sdk_is_rejected():
     """A plugin needing SDK features this install does not have must not load."""
     too_new = _bump_minor(SDK_VERSION, 1)

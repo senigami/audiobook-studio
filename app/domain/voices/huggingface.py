@@ -549,9 +549,10 @@ def build_voice_asset_from_download(
     """Stub for running the existing engine clone path on downloaded files.
 
     A real implementation locates the voice bundle (if the repo follows the
-    Audiobook Studio voice bundle shape) or the reference audio, then calls
-    the engine contract's ``build_voice_asset(...)`` (see
-    ``design-docs/plans/reference/v2_voice_system_interface.md`` §3). This
+    Audiobook Studio voice bundle shape) or the reference audio, then runs
+    the engine's clone path. The app-adapter contract no longer has a
+    ``build_voice_asset`` method (dropped in SDK 1.5, plan 06 PL-5), so wiring
+    this up means adding a real path through ``VoiceBridge`` first. This
     scaffold returns a plain dict describing what a caller would need,
     without touching the engine registry or voice bridge.
     """
@@ -559,7 +560,7 @@ def build_voice_asset_from_download(
         "hub_id": card.hub_id,
         "revision": card.revision,
         "source_files": [str(p) for p in downloaded_files],
-        "status": "not_built",  # future pass wires this to build_voice_asset()
+        "status": "not_built",  # future pass wires this to the engine clone path
     }
 
 

@@ -39,7 +39,7 @@ __all__ = [
 
 @runtime_checkable
 class VoiceEngineAdapter(Protocol):
-    """The nine methods the Studio host may call on a plugin's app adapter.
+    """The seven methods the Studio host may call on a plugin's app adapter.
 
     Structural, not nominal: implement the methods on a plain class and the
     adapter satisfies this without importing or subclassing anything host-side.
@@ -49,7 +49,14 @@ class VoiceEngineAdapter(Protocol):
 
     ``hooks``, ``settings_schema`` and ``current_settings`` have sensible
     fallbacks in the host (no hooks, empty schema, empty settings), but an
-    adapter must still define all nine to satisfy the Protocol.
+    adapter must still define all seven to satisfy the Protocol.
+
+    SDK 1.5 dropped ``validate_environment`` and ``build_voice_asset``: no
+    engine implemented them and the host never called them (readiness is
+    ``describe_health``, and no engine builds voice assets through its adapter).
+    Removing a required member only loosens the check, so an adapter written
+    for SDK 1.4 or earlier that still defines them keeps satisfying this
+    Protocol; the extra methods are simply never called.
     """
 
     def hooks(self) -> VoiceProcessingHooks:
@@ -58,10 +65,6 @@ class VoiceEngineAdapter(Protocol):
 
     def describe_health(self) -> EngineHealthModel:
         """Summarize readiness for discovery and diagnostics, without side effects."""
-        ...
-
-    def validate_environment(self) -> None:
-        """Raise if the engine cannot run in the current environment."""
         ...
 
     def validate_request(self, request: dict[str, object]) -> None:
@@ -82,10 +85,6 @@ class VoiceEngineAdapter(Protocol):
 
     def current_settings(self) -> dict[str, Any]:
         """Return the engine's current persisted settings snapshot."""
-        ...
-
-    def build_voice_asset(self, request: dict[str, object]) -> dict[str, object]:
-        """Build or refresh engine-specific voice assets for a profile."""
         ...
 
 
