@@ -353,3 +353,36 @@ def test_v1_recorded_variant_name_never_merges_two_folders(tmp_path):
 
     assert (voices_dir / "Woman" / "Default" / "sample.mp3").read_bytes() == b"Woman"
     assert (voices_dir / "Woman" / "Calm" / "sample.mp3").read_bytes() == b"Woman - Calm"
+
+
+def test_plain_v1_folder_stays_the_voice_default_when_variants_follow(tmp_path):
+    """Review F1: "Male" (variant_name Young) then "Male - Old"; a bare "Male" must still render Young."""
+    voices_dir = tmp_path / "voices"
+    voices_dir.mkdir()
+    _flat_voice(voices_dir, "Male", {"speaker_id": "m", "variant_name": "Young"})
+    _flat_voice(voices_dir, "Male - Old", {"speaker_id": "m", "variant_name": "Old"})
+
+    from app.db.speaker_paths import resolve_existing_profile_dir
+    from app.domain.voices.migration import migrate_voices_to_v2
+    with patch("app.core.config.VOICES_DIR", voices_dir):
+        assert migrate_voices_to_v2() is True
+
+    resolved = resolve_existing_profile_dir(voices_dir, "Male")
+    assert resolved == voices_dir / "Male" / "Young"
+    assert (resolved / "sample.mp3").read_bytes() == b"Male"
+
+
+def test_recorded_variant_name_collision_check_ignores_case(tmp_path):
+    """Review F2: "Woman" (variant_name "calm") beside "Woman - Calm" must not share one folder."""
+    voices_dir = tmp_path / "voices"
+    voices_dir.mkdir()
+    _flat_voice(voices_dir, "Woman", {"speaker_id": "w", "variant_name": "calm"})
+    _flat_voice(voices_dir, "Woman - Calm", {"speaker_id": "w", "variant_name": "Calm"})
+
+    from app.domain.voices.migration import migrate_voices_to_v2
+    with patch("app.core.config.VOICES_DIR", voices_dir):
+        assert migrate_voices_to_v2() is True
+
+    assert (voices_dir / "Woman" / "Default" / "sample.mp3").read_bytes() == b"Woman"
+    assert (voices_dir / "Woman" / "Calm" / "sample.mp3").read_bytes() == b"Woman - Calm"
+    assert not (voices_dir / "Woman - Calm").exists()

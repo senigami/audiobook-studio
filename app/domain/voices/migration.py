@@ -61,19 +61,21 @@ def _recorded_variant_name(folder: Path, flat_names: set[str]) -> str:
     Falls back to ``Default`` when the recorded name is missing or not a safe
     folder name, or when another source already claims that variant (a flat
     ``<voice> - <variant>`` folder or an existing nested folder), so two v1
-    folders never merge into one.
+    folders never merge into one. Names compare without case: on a
+    case-insensitive disk (macOS, Windows) "calm" and "Calm" are one folder.
     """
     recorded = load_variant_manifest(folder).get("variant_name")
     if not isinstance(recorded, str):
         return "Default"
     recorded = recorded.strip()
-    if not recorded or recorded == "Default" or not SAFE_PROFILE_NAME_RE.fullmatch(recorded):
+    key = recorded.casefold()
+    if not recorded or key == "default" or not SAFE_PROFILE_NAME_RE.fullmatch(recorded):
         return "Default"
-    if " - " in recorded or recorded in {"voice.json", ".quarantine"}:
+    if " - " in recorded or key in {"voice.json", ".quarantine"}:
         return "Default"
-    if f"{folder.name} - {recorded}" in flat_names:
+    if f"{folder.name} - {recorded}".casefold() in {name.casefold() for name in flat_names}:
         return "Default"
-    if (folder / recorded).exists():
+    if any(child.name.casefold() == key for child in folder.iterdir()):
         return "Default"
     return recorded
 
@@ -198,7 +200,11 @@ def migrate_voice_variant(src_dir: Path, voice_name: str, variant_name: str) -> 
     meta = load_variant_manifest(src_dir)
     voice_manifest["version"] = CURRENT_VOICE_STORAGE_VERSION
     voice_manifest["name"] = voice_name
-    voice_manifest["default_variant"] = variant_name or "Default"
+    # The first folder migrated into a voice sets its default variant; later ones
+    # never move it. Plain "<voice>" folders migrate first, so a v1 reference to
+    # "<voice>" keeps rendering with the files that folder held.
+    if not voice_manifest.get("default_variant"):
+        voice_manifest["default_variant"] = variant_name or "Default"
     # Attempt to find speaker_id from profile.json
     if "speaker_id" in meta:
         voice_manifest["id"] = meta["speaker_id"]
