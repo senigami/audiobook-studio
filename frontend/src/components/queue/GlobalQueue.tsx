@@ -125,7 +125,8 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
         const liveJob = jobs[job.id];
         const displayJob = liveJob ? { ...job, ...liveJob } : job;
         const base = displayJob.custom_title || displayJob.chapter_title || "System Task";
-        if (displayJob.engine === 'audiobook') {
+        // #337: the title follows the job kind; engine names the engine only.
+        if (displayJob.kind === 'assembly') {
             return `Assembling m4b for: ${base}`;
         }
         return base;

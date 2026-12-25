@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useProjectActions } from '@/hooks/useProjectActions';
 import { api } from '@/api';
 import * as toast from '@/utils/toast';
+import { BACKEND_JOB_SHAPES } from '../../helpers/jobKindShapes';
 
 // Mock API
 vi.mock('@/api', () => ({
@@ -281,5 +282,36 @@ describe('useProjectActions', () => {
 
     expect(success).toBe(true);
     expect(api.assembleProject).toHaveBeenCalledWith(projectId, ['c1', 'c2']);
+  });
+  // #337: Queue Remaining skips chapters a live job already covers, except
+  // the book assembly. Pinned for every engine/kind pair the backend sends.
+  describe('Queue Remaining by job kind (#337)', () => {
+    const queueWithJob = async (job: Record<string, unknown>) => {
+      (api.addProcessingQueue as any).mockResolvedValue({ status: 'success' });
+      const { result } = renderHook(() => useProjectActions(projectId, onDataRefresh, navigate, vi.fn()));
+      const jobs = { 'job-k': { id: 'job-k', status: 'running', chapter_file: 'c1.txt', ...job } };
+      await act(async () => {
+        await result.current.handleQueueAllUnprocessed([{ id: 'c1', audio_status: 'unprocessed' }] as any, jobs);
+      });
+    };
+
+    it.each(BACKEND_JOB_SHAPES)('$label covers its chapter the same as before', async ({ engine, kind }) => {
+      await queueWithJob({ engine, kind });
+      if (kind === 'assembly') {
+        expect(api.addProcessingQueue).toHaveBeenCalledWith(projectId, 'c1', 0, undefined);
+      } else {
+        expect(api.addProcessingQueue).not.toHaveBeenCalled();
+      }
+    });
+
+    it('decides on kind, not on an engine id', async () => {
+      await queueWithJob({ engine: 'xtts', kind: 'assembly' });
+      expect(api.addProcessingQueue).toHaveBeenCalledWith(projectId, 'c1', 0, undefined);
+    });
+
+    it('counts a job without a kind as covering its chapter', async () => {
+      await queueWithJob({ engine: 'audiobook' });
+      expect(api.addProcessingQueue).not.toHaveBeenCalled();
+    });
   });
 });

@@ -2,6 +2,7 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useVoiceManagement } from '@/hooks/useVoiceManagement';
 import { APP_TOAST_EVENT } from '@/utils/toast';
+import { BACKEND_JOB_SHAPES } from '../../helpers/jobKindShapes';
 
 describe('useVoiceManagement', () => {
   const onRefresh = vi.fn();
@@ -71,6 +72,7 @@ describe('useVoiceManagement', () => {
       'job-1': {
         id: 'job-1',
         engine: 'voice_build',
+        kind: 'voice_build',
         speaker_profile: 'Voice 1',
         status: 'running',
       } as any,
@@ -107,6 +109,7 @@ describe('useVoiceManagement', () => {
         'job-1': {
           id: 'job-1',
           engine: 'voice_build',
+          kind: 'voice_build',
           speaker_profile: 'Voice 1',
           status: 'running',
         } as any,
@@ -126,6 +129,7 @@ describe('useVoiceManagement', () => {
         'job-1': {
           id: 'job-1',
           engine: 'voice_build',
+          kind: 'voice_build',
           speaker_profile: 'Voice 1',
           status: 'done',
         } as any,
@@ -259,5 +263,31 @@ describe('useVoiceManagement', () => {
     expect(onRefresh).not.toHaveBeenCalled();
 
     window.removeEventListener(APP_TOAST_EVENT, toastHandler);
+  });
+  // #337: a running voice build marks its profile as building. Pinned for
+  // every engine/kind pair the backend sends; only the voice build counts.
+  describe('building profiles by job kind (#337)', () => {
+    const renderWithJob = (job: Record<string, unknown>) => renderHook(
+      ({ jobs }: { jobs: Record<string, any> }) => useVoiceManagement(onRefresh, speakerProfiles, requestConfirm, jobs),
+      { initialProps: { jobs: { 'job-k': { id: 'job-k', speaker_profile: 'Voice 1', status: 'running', ...job } } } },
+    );
+
+    it.each(BACKEND_JOB_SHAPES)('$label marks the profile the same as before', async ({ engine, kind }) => {
+      const { result } = renderWithJob({ engine, kind });
+      await act(async () => {});
+      expect(result.current.buildingProfiles['Voice 1']).toBe(kind === 'voice_build' ? true : undefined);
+    });
+
+    it('decides on kind, not on an engine id', async () => {
+      const { result } = renderWithJob({ engine: 'xtts', kind: 'voice_build' });
+      await act(async () => {});
+      expect(result.current.buildingProfiles['Voice 1']).toBe(true);
+    });
+
+    it('does not count a job without a kind as a voice build', async () => {
+      const { result } = renderWithJob({ engine: 'voice_build' });
+      await act(async () => {});
+      expect(result.current.buildingProfiles['Voice 1']).toBeUndefined();
+    });
   });
 });

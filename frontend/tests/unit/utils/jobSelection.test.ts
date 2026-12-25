@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Job } from '@/types';
 import { hasSegmentProgressCapability, isSegmentScopedJob, pickRelevantJob, isMainQueueSegmentItem } from '@/utils/jobSelection';
+import { BACKEND_JOB_SHAPES } from '../../helpers/jobKindShapes';
 
 function makeJob(overrides: Partial<Job>): Job {
   return {
@@ -126,5 +127,35 @@ describe('classification logic rules', () => {
       active_segment_id: 'seg-1',
     };
     expect(isMainQueueSegmentItem(job)).toBe(false);
+  });
+});
+
+// #337: segment scoping reads the job kind. Pinned for every engine/kind pair
+// the backend sends, so switching from `engine` to `kind` changes nothing the
+// queue drawer shows.
+describe('isSegmentScopedJob by job kind (#337)', () => {
+  const expected: Record<string, boolean> = {
+    synthesis: false,
+    mixed: false,
+    voice_build: true,
+    voice_test: false,
+    voice_ab_test: false,
+    assembly: false,
+    api_synthesis: false,
+  };
+
+  it.each(BACKEND_JOB_SHAPES)('$label is scoped the same as before', ({ engine, kind }) => {
+    const job = makeJob({ engine, kind });
+    expect(isSegmentScopedJob(job)).toBe(expected[kind]);
+    expect(hasSegmentProgressCapability(job)).toBe(expected[kind]);
+  });
+
+  it('decides on kind, not on an engine id', () => {
+    expect(isSegmentScopedJob(makeJob({ engine: 'xtts', kind: 'voice_build' }))).toBe(true);
+    expect(isSegmentScopedJob(makeJob({ engine: 'voice_build', kind: 'synthesis' }))).toBe(false);
+  });
+
+  it('treats a job without a kind as a plain render', () => {
+    expect(isSegmentScopedJob(makeJob({ engine: 'voice_build', kind: undefined }))).toBe(false);
   });
 });

@@ -4,6 +4,7 @@ import { api } from '@/api';
 import { PublishStage } from '@/pages/Book/stages/PublishStage';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import type { Audiobook, Chapter, Job, Project } from '@/types';
+import { BACKEND_JOB_SHAPES } from '../../../helpers/jobKindShapes';
 
 vi.mock('@/api', () => ({
   api: {
@@ -69,6 +70,7 @@ const audiobook: Audiobook = {
 const assemblyJob: Job = {
   id: 'assembly-job',
   engine: 'audiobook',
+  kind: 'assembly',
   chapter_file: '',
   status: 'running',
   created_at: 1,
@@ -140,5 +142,36 @@ describe('PublishStage', () => {
     const name = audiobook.title || audiobook.filename;
     expect(screen.getByRole('button', { name: `Download ${name}` })).toHaveAttribute('aria-label', `Download ${name}`);
     expect(screen.getByRole('button', { name: `Delete ${name}` })).toHaveAttribute('aria-label', `Delete ${name}`);
+  });
+  // #337: the assembly progress card follows the job kind. Pinned for every
+  // engine/kind pair the backend sends; only the book assembly shows it.
+  describe('assembly progress by job kind (#337)', () => {
+    const renderWithJob = (job: Partial<Job>) => {
+      vi.mocked(useBookDataContext).mockReturnValue({
+        ...vi.mocked(useBookDataContext)(),
+        jobs: { 'job-k': { ...assemblyJob, id: 'job-k', ...job } },
+      } as any);
+      render(<PublishStage />);
+    };
+
+    it.each(BACKEND_JOB_SHAPES)('$label shows the assembly card the same as before', ({ engine, kind }) => {
+      renderWithJob({ engine, kind });
+      if (kind === 'assembly') {
+        expect(screen.getByText('Assembling Book One...')).toBeInTheDocument();
+        expect(screen.getByText('40%')).toBeInTheDocument();
+      } else {
+        expect(screen.queryByText('Assembling Book One...')).toBeNull();
+      }
+    });
+
+    it('decides on kind, not on an engine id', () => {
+      renderWithJob({ engine: 'xtts', kind: 'assembly' });
+      expect(screen.getByText('Assembling Book One...')).toBeInTheDocument();
+    });
+
+    it('does not show a job without a kind as the assembly', () => {
+      renderWithJob({ engine: 'audiobook', kind: undefined });
+      expect(screen.queryByText('Assembling Book One...')).toBeNull();
+    });
   });
 });

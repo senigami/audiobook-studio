@@ -675,6 +675,7 @@ describe('useQueueSync', () => {
       created_at: Date.now() / 1000,
       classification: 'job' as const,
       engine: 'voice_build',
+      kind: 'voice_build',
       active_segment_id: 'seg-active',
       active_segment_progress: 0.5,
     };
