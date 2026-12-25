@@ -162,3 +162,10 @@ def test_relative_value_is_pinned_to_the_start_directory(tmp_path):
     assert Path(os.path.realpath(paths["data_dir"])) == expected
     assert Path(os.path.realpath(paths["db"])) == expected / "audiobook_studio.db"
     assert Path(paths["db"]).is_absolute()
+
+
+def test_launcher_can_detect_support():
+    """The Pinokio launcher moves the library out of the checkout only when the
+    app reads AUDIOBOOK_STUDIO_DATA_DIR, and it finds that out by searching
+    app/core/config.py for the name. Keep the name in that file."""
+    assert "AUDIOBOOK_STUDIO_DATA_DIR" in (REPO_ROOT / "app" / "core" / "config.py").read_text()

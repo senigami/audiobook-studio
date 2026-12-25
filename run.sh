@@ -10,7 +10,11 @@ APP_HOST="${AUDIOBOOK_STUDIO_HOST:-0.0.0.0}"
 DEMO_ZIP="${AUDIOBOOK_STUDIO_DEMO_ZIP:-$DIR/demo/demo.zip}"
 # Library location: AUDIOBOOK_STUDIO_DATA_DIR when set (the Pinokio launcher keeps it
 # outside the checkout), else the checkout itself, as before. The app reads the same variable.
-DATA_ROOT="${AUDIOBOOK_STUDIO_DATA_DIR:-$DIR}"
+# Trimmed like the app does, so a blank value means "not set" in both places.
+DATA_ROOT="${AUDIOBOOK_STUDIO_DATA_DIR:-}"
+DATA_ROOT="${DATA_ROOT#"${DATA_ROOT%%[![:space:]]*}"}"
+DATA_ROOT="${DATA_ROOT%"${DATA_ROOT##*[![:space:]]}"}"
+[[ -n "$DATA_ROOT" ]] || DATA_ROOT="$DIR"
 BOOTSTRAP_PYTHON_ENV="$DIR/.pinokio-python311"
 case "${AUDIOBOOK_STUDIO_RELOAD:-0}" in
   1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]) RELOAD=1 ;;

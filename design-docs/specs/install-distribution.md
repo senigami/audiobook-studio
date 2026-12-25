@@ -134,7 +134,8 @@ All storage roots are resolved in `app/core/config.py` (databases in `app/db/cor
 
 - MUST NOT assume any storage path is absolute at config load time: code roots derive from `AUDIOBOOK_BASE_DIR`, library roots from `AUDIOBOOK_STUDIO_DATA_DIR` when set, else `AUDIOBOOK_BASE_DIR`.
 - With `AUDIOBOOK_STUDIO_DATA_DIR` unset, every path MUST equal the pre-1.6.0 layout (pinned by `tests/core/test_data_dir.py`).
-- Nothing the app writes for the user (projects, voices, settings, databases, logs, trash, reports, plugin data) may be placed under `BASE_DIR` when `AUDIOBOOK_STUDIO_DATA_DIR` is set.
+- Nothing the app writes for the user (projects, voices, settings, databases, logs, trash, reports, plugin data) may be placed under `BASE_DIR` when `AUDIOBOOK_STUDIO_DATA_DIR` is set. The one exception is engines installed from the Engines page: they are code and land in `PLUGINS_DIR` (`BASE_DIR/tts_engines`), so deleting the checkout removes them and they are installed again with **Get**; their settings in `PLUGIN_DATA_DIR` are kept.
+- The Pinokio launcher detects that the app reads `AUDIOBOOK_STUDIO_DATA_DIR` by finding that name in `app/core/config.py` (pinned by `tests/core/test_data_dir.py`).
 - Tests MUST set `APP_TEST_MODE=1` (handled by `conftest.py`); production MUST leave it unset.
 - `STUDIO_RECOVER_ON_STARTUP` defaults to `"1"`; disabling it is a deployment override, not a code change.
 
