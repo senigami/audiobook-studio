@@ -18,7 +18,7 @@ import { stopRenderConfirmCopy } from '@/utils/stopRenderConfirm';
 import { emitToast } from '@/utils/toast';
 import type { Job, SegmentProgress, SpeakerProfile, TtsEngine } from '@/types';
 import type { ResyncPreviewData } from '@/pages/ChapterEditor/components/ResyncPreviewModal';
-import { REBUILD_CONFIRM } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
+import { REBUILD_CONFIRM, isLargeChapter, largeChapterConfirm } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
 
 export type ChapterEditorTab = 'script' | 'edit';
 
@@ -744,15 +744,13 @@ export function useStudioChapter({
         confirmText: REBUILD_CONFIRM.confirmText,
         isDestructive: true,
       });
-    } else if (chapter?.char_count && chapter.char_count > 50000) {
+    } else if (chapter?.char_count && isLargeChapter(chapter.char_count)) {
       setConfirmConfig({
-        title: 'Large Chapter Warning',
-        message: `Chapter is long (${chapter.char_count.toLocaleString()} chars). Queue anyway?`,
+        ...largeChapterConfirm(chapter.char_count),
         onConfirm: async () => {
           setConfirmConfig(null);
           await executeQueue(effectiveSelectedVoice, onBlocked, onSuccess);
         },
-        confirmText: 'Yes, Queue It',
         isDestructive: false,
       });
     } else {

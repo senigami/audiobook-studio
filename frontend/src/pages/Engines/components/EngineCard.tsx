@@ -16,7 +16,7 @@ import { EngineCalibrationChip, EngineCalibrationSection } from '@/pages/Engines
 import { EngineSettingsForm } from '@/pages/Engines/components/EngineSettingsForm';
 import { EngineTestSample } from '@/pages/Engines/components/EngineTestSample';
 import { EngineSetupNotices } from '@/pages/Engines/components/EngineSetupNotices';
-import { verificationReason } from '@/utils/engineVerification';
+import { MODEL_LOADING_NOTE, verificationReason } from '@/utils/engineVerification';
 import '@/pages/Engines/components/EngineCard.css';
 
 const getErrorMessage = (err: any): string => {
@@ -368,7 +368,7 @@ export const EngineCard: React.FC<{
                 <strong className="engine-setup-notice__title">Needs verification</strong>
               )}
               {verifying && modelLoading && (
-                <span>Loading the voice model, this can take about a minute.</span>
+                <span>{MODEL_LOADING_NOTE}</span>
               )}
               {!verifying && displayEngine.status === 'unverified' && (
                 <span>

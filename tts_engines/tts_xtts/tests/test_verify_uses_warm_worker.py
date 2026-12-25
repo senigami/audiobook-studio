@@ -91,3 +91,40 @@ def test_verification_runs_on_the_warm_worker_pool(tmp_path, warm_path_enabled, 
     job = manager.jobs[0]
     assert job["speaker_wav"] == str(root / "assets" / "latent.pth")
     assert job["out_path"] == str(root / "assets" / "test_output.wav")
+
+
+def _write_test_wav(out_path: str) -> None:
+    with wave.open(out_path, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(24000)
+        wf.writeframes(b"\x00\x00" * 24000 * 5)
+
+
+def test_verification_takes_the_saved_settings(tmp_path, warm_path_enabled):
+    """#622: the TTS Server passes the saved settings to ``run_test``, and they reach synthesis.
+
+    ``verify_plugin`` passes ``settings=load_settings(...)`` only when
+    ``run_test`` takes a ``settings`` keyword. With Keep Model Loaded saved
+    off, verification must not start the warm worker that holds the model.
+    """
+    from app.tts_server.verification import _accepts_settings
+
+    root = _isolated_plugin_root(tmp_path)
+    manager = _FakeWarmManager(model_ready=False)
+    plugin = XttsPlugin()
+    assert _accepts_settings(plugin.run_test)
+
+    def _one_shot(cmd, on_output, cancel_check, env=None):
+        _write_test_wav(cmd[cmd.index("--out_path") + 1])
+        return 0
+
+    with patch("studio_plugin_sdk.engine.inspect.getfile", return_value=str(root / "plugin" / "server" / "engine.py")), \
+         patch.object(plugin, "check_env", return_value=(True, "OK")), \
+         patch(f"{_IMPL}._warm_worker_manager", manager), \
+         patch(f"{_IMPL}.run_cmd_stream", side_effect=_one_shot) as one_shot:
+        result = plugin.run_test(settings={"keep_model_loaded": False})
+
+    assert result.ok, result.message
+    assert manager.jobs == [], "Keep Model Loaded off: verification must not use the warm worker"
+    assert one_shot.call_count == 1

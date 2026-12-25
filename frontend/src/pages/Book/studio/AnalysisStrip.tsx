@@ -2,6 +2,11 @@ import { useMemo, useState } from 'react';
 import { AlertTriangle, ChevronUp, ChevronDown, Info, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Chapter } from '@/types';
+import { setLastChapterTab } from '@/pages/Book/lib/chapterTab';
+import { useWorkspaceBridge } from '@/pages/ChapterEditor/components/DirectorsConsole/WorkspaceContext';
+
+/** The mode that edits a chapter's text; the long-sentence link opens it (#618). */
+const WRITE_TOOL_ID = 'write';
 
 export interface StudioAnalysis {
   char_count?: number | null;
@@ -53,6 +58,7 @@ export function AnalysisStrip({
   hideCaption = false,
 }: AnalysisStripProps) {
   const [showLongSentenceDetails, setShowLongSentenceDetails] = useState(false);
+  const workspace = useWorkspaceBridge();
 
   const stats = useMemo(() => ({
     chars: analysis?.char_count ?? chapter?.char_count ?? 0,
@@ -142,11 +148,23 @@ export function AnalysisStrip({
             ))}
           </div>
 
+          {/* The chapter's own route; the mode is not in the URL, so the
+              link opens Write in place inside the workspace, and elsewhere
+              the chapter opens on Write (#618). */}
           <Link
-            to={`/book/${bookId}/manuscript?chapter=${chapterId}`}
+            to={`/book/${bookId}/chapter/${chapterId}`}
             className="studio-analysis-strip__edit-link"
+            onClick={(event) => {
+              if (workspace?.switchMode) {
+                // The switch records the mode itself, once it happens.
+                event.preventDefault();
+                workspace.switchMode(WRITE_TOOL_ID);
+                return;
+              }
+              setLastChapterTab(chapterId, WRITE_TOOL_ID);
+            }}
           >
-            Edit in Manuscript
+            Edit in Write
           </Link>
         </div>
       )}

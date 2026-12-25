@@ -236,7 +236,8 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
     focusMode,
     setFocusMode,
     compactInspector: isMobile && !sheetExpanded,
-  }), [viewMode, showSafeText, showNumbers, registerModeExit, inspectorTarget, canvasHudTarget, focusMode, isMobile, sheetExpanded]);
+    switchMode: requestSwitch,
+  }), [viewMode, showSafeText, showNumbers, registerModeExit, inspectorTarget, canvasHudTarget, focusMode, isMobile, sheetExpanded, requestSwitch]);
 
   const playerBus = usePlayerBus();
   const isThisChapterLoaded = Boolean(chapterAudioUrl) && playerBus.audioUrl === chapterAudioUrl;
