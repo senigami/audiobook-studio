@@ -191,6 +191,13 @@ class TestBaseVoiceEngineSharesTheSameImplementation:
 
         assert getattr(BaseVoiceEngine, attribute) is sdk_function
 
+    def test_base_drops_the_stubs_removed_in_sdk_1_5(self) -> None:
+        """Plan 06 PL-5: the host base class no longer carries the two stubs."""
+        from app.engines.voice.base import BaseVoiceEngine
+
+        for name in _DROPPED_IN_SDK_1_5:
+            assert not hasattr(BaseVoiceEngine, name), name
+
     def test_subclass_call_shape_still_works(self, tmp_path: Path) -> None:
         """Existing adapters call these through self, with keyword-only engine_name."""
         from app.engines.voice.base import BaseVoiceEngine
