@@ -17,7 +17,7 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
          app/orchestration/scheduler/orchestrator_eta.py,
          tests/orchestration/test_chapter_render_progress_eta.py, tests/core/test_verification_isolation.py,
          tests/orchestration/test_mixed_chapter_dispatch_eta.py,
-         frontend/src/components/queue/QueueItem.tsx, frontend/src/store/queueRemovals.ts, frontend/src/hooks/useProjectActions.ts,
+         frontend/src/components/queue/QueueItem.tsx, frontend/src/store/queueRemovals.ts,
          frontend/src/components/queue/GlobalQueue.tsx, frontend/src/utils/jobSelection.ts,
          frontend/src/hooks/useVoiceManagement.ts, frontend/src/hooks/useProjectActions.ts,
          frontend/src/pages/Book/stages/PublishStage.tsx,

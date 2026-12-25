@@ -113,14 +113,18 @@ def test_edit_then_render_does_not_crash_on_ux_seg_audio_file(db_conn, tmp_path,
         )
 
 
-def test_mixed_chapter_same_voice_lines_render_without_sharing_a_file(db_conn, tmp_path):
-    """#615: three adjacent lines with the same voice in a Mixed chapter.
+def test_same_voice_lines_render_without_sharing_a_file(db_conn, tmp_path):
+    """#615: three adjacent lines with the same voice, among lines of another voice.
 
-    Reproduction of the reported ``IntegrityError`` on ``ux_seg_audio_file``
-    on studio-2.0: every row is its own render group (``rows_as_groups``), so
-    the three lines get three files and the guarded write-back of each one
-    succeeds. If a future change merges same-voice rows into one group at
-    render time, the shared ``save_path`` fails here before it reaches a user.
+    Reproduction attempt of the reported ``IntegrityError`` on
+    ``ux_seg_audio_file`` on studio-2.0, through the shared script builder
+    (``_build_script_for_chapter``, ``rows_as_groups``): every row is its own
+    render group, so the three lines get three files and the guarded
+    write-back of each one succeeds. If a future change merges same-voice
+    rows into one group at render time, the shared ``save_path`` fails here.
+    The Mixed handler's own grouping (``ctx.build_chunk_groups``) is pinned by
+    ``tts_engines/tts_mixed/tests/test_mixed_handler.py::
+    test_handle_mixed_job_renders_each_row_as_its_own_chunk``.
     """
     from unittest.mock import patch
     from app.api.routers.generation_shared import _build_script_for_chapter
