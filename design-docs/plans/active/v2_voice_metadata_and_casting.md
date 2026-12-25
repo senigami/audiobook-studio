@@ -54,7 +54,7 @@ must degrade gracefully):
 
 ### 3.2 `VoiceAttributes` (controlled vocabularies)
 
-**The controlled vocabulary is owned by `design-docs/plans/reference/v2_voice_tag_taxonomy.md`**, that spec is
+**The controlled vocabulary is owned by `design-docs/specs/voice-taxonomy.json`**, that spec is
 the single source of truth for every section, value, and cardinality rule. `VoiceAttributes`
 is its structured form:
 
@@ -148,7 +148,7 @@ Decided:
 - **Casting is both handoff and in-app.** The casting-card + recommendation JSON is a
   documented, AI-handoff-ready contract (per the handbook style guide); Studio also offers
   an in-app "Suggest voices" convenience that uses it.
-- **Vocabulary** is owned and versioned by `design-docs/plans/reference/v2_voice_tag_taxonomy.md` (locked v1.0,
+- **Vocabulary** is owned and versioned by `design-docs/specs/voice-taxonomy.json` (taxonomy 2.0,
   extensible via minor bumps).
 - **`tags`** (the taxonomy's Free tags) is the going-forward field; the legacy `labels`
   field is migrated into it.
@@ -160,7 +160,7 @@ Still open (minor):
 
 ## 7. References
 
-- `design-docs/plans/reference/v2_voice_tag_taxonomy.md` (attribute/tag source of truth)
+- `design-docs/specs/voice-taxonomy.json` (attribute/tag source of truth)
 - `design-docs/plans/reference/v2_huggingface_voice_repo_spec.md` (bundle shape)
 - `design-docs/plans/reference/v2_voice_system_interface.md`
 - `design-docs/plans/implementation/domain_data_model.md`

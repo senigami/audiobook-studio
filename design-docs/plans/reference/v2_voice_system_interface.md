@@ -219,7 +219,7 @@ Plus 2 optional overrides:
 
 Engines must not import Studio modules, start background threads, or write files outside their plugin folder and the requested output path.
 
-Full specification: `design-docs/plans/v2_plugin_sdk.md`
+Full specification: `design-docs/specs/plugin-contract.md`
 
 ## 12. Implementation References
 
@@ -227,6 +227,6 @@ Full specification: `design-docs/plans/v2_plugin_sdk.md`
 - `design-docs/plans/implementation/voice_engine_impl.md`
 - `design-docs/plans/v2_project_library_management.md`
 - `design-docs/plans/v2_tts_server.md`
-- `design-docs/plans/v2_plugin_sdk.md`
+- `design-docs/specs/plugin-contract.md`
 - `design-docs/plans/v2_local_tts_api.md`
 - `design-docs/plans/v2_settings_architecture.md`

@@ -31,11 +31,12 @@ not automate or skip them.
   **style guide** and the **demo/showcase + workup pages** (`frontend/src/demo/`, the `docs/demo/`
   build, the in-app styleguide route).
   **Before deleting any remaining spec-cited plan, repoint or inline its provenance first** —
-  `design-docs/specs/` still link into `reference/site_experience_north_star.md`,
-  `reference/audio_player_scrubbing_waveform_proposal.md`, the `reference/v2_*` set,
-  `reference/site_redesign_rollout/`, and
-  `pr-dispatch/08-video-utils-decision.md`; rewrite those spec references or remove the links so no
-  spec is left with a dangling pointer. (`active/audio_player_waveform_scrubber/`,
+  `design-docs/specs/` still link into `reference/site_experience_north_star.md` and
+  `reference/site_redesign_rollout/` (both held for the owner, see doc 20 §B1 status); rewrite those
+  spec references or remove the links so no spec is left with a dangling pointer. (The waveform-tape
+  proposal, `v2_plugin_sdk.md`, `v2_voice_tag_taxonomy.md`,
+  `v2_engine_bundle_github_distribution.md` and `pr-dispatch/` were repointed and deleted
+  2026-12-25, #190.) (`active/audio_player_waveform_scrubber/`,
   `active/huggingface_voice_upload/`, and `active/synced_reader/` were already deleted and their
   citations repointed to `wiki/Changelog.md` in the 2026-07-17 docs consolidation — no longer on
   this list.)

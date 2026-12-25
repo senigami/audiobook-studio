@@ -25,7 +25,8 @@ From the 2026-12-09 audit and release plan (`active/final_release/RELEASE_PLAN.m
   synthesis-only duration accounting, ETA suspension + per-group preparing phase, frontend
   preparing-state presentation, 5 specs reconciled. Shipped and visually confirmed on a live mixed
   XTTS+Voxtral render. (One optional item, `StatusOrb.tsx` preparing appearance, was never in
-  scope and remains undone — see Remaining Tasks.)
+  scope and remains undone. Audit 2026-12-25, #190: it is not listed in `REMAINING_TASKS.md` or
+  `FUTURE_WORK.md`, so nothing tracks it.)
 - **W-MIX-LA — Mixed-synthesis load attribution.** Segment-tagged load-marker identity,
   load-aware ETA (`pre_load_eta`). Folded into W-MIX's spec set.
 
@@ -39,6 +40,8 @@ From the 2026-12-09 audit and release plan (`active/final_release/RELEASE_PLAN.m
   the shipped default** (owner directive 2026-07-06).
 - **Phase 2 — dedicated render monitor.** Segment inventory hydration, milestone a11y, popover
   interaction, peek strip, cap config UI, bracketed ETA wiring, live cap admission. Full green gate.
+  The monitor and peek strip show only in Developer mode (`QueueItem.tsx:98`); the cap settings are
+  visible to everyone. (Audit 2026-12-25, #190.)
 - **Phase 3 — multi-job render-monitor rows.** Every concurrently-rendering job gets its own strip,
   not just the first found.
 - (5 live-render visual checks on this work remain open — see Remaining Tasks.)
@@ -60,7 +63,8 @@ From the 2026-12-09 audit and release plan (`active/final_release/RELEASE_PLAN.m
 ## Plugin SDK
 
 - **Stage 3 — versioned plugin SDK migration.** `synthesis_mixed` → `tts_mixed` rename; all 10
-  sub-stages plus one residue fix landed.
+  sub-stages plus one residue fix landed. The doc 08 Stage 3 acceptance check itself is still open
+  (epic #190, item 3b).
 
 ## Foundation & IA
 
@@ -72,8 +76,9 @@ From the 2026-12-09 audit and release plan (`active/final_release/RELEASE_PLAN.m
   Publish/Backups), Chapter Workspace, Review redesign, Cast panel 3-tier, bookmarks, the full RST
   suite (progress bar/play/download/guards/edit/default-voice/engine-banner/segment-aware player),
   book-scope Lexicon, per-span range assignment including word-boundary snapping (PR #143). A
-  previously "dead" tree (`DC-1b`) was found to have live callers and kept, not deleted. (One real
-  gap remains — spans don't survive a source-text resync — see Remaining Tasks.)
+  previously "dead" tree (`DC-1b`) was found to have live callers and kept, not deleted. The
+  resync gap (spans lost on a source-text resync) is closed: the resync preview lists the lines that
+  change and renders only those (#424, PR #471).
 - **Audio player + waveform scrubber.** Scope-agnostic single-owner player, expandable waveform
   tape (paged/moving motion, zoom presets, minimap, `m:ss` ruler), duration-cap-gated peaks
   sidecar (browser-decoded below the cap, server-sidecar above it, emitted proactively at render
@@ -86,28 +91,33 @@ From the 2026-12-09 audit and release plan (`active/final_release/RELEASE_PLAN.m
 - **Milestone 3 — Code simplification.** Frontend dead-code removal, styling separation
   (`components.css` → an 11-file split), large-file splits including `ChapterHeader.tsx` (now a
   6-line barrel over `useChapterStatus`/`ChapterTopBar`/`ChapterScriptToolbar`), backend cleanup,
-  plugin consolidation, a new shared text-ops package. (A couple of items — an `enrich()`
-  extraction and a wide-blast-radius package move — were deliberately deferred to dedicated
-  follow-up sessions rather than rushed; see Remaining Tasks.)
+  plugin consolidation, a new shared text-ops package. The `enrich()` extraction (LF-6) landed
+  later (#194); the wide-blast-radius `app/jobs` package move (BE-6) is post-2.0.
 - **Backend namespace & code-org.** `plugins/` → `tts_engines/` rename fully shipped (111 tracked
   files under `tts_engines/`; `PLUGINS_DIR` resolves there by default — the old `plugins/` path
   that may still appear on a local disk is untracked runtime state, not part of the repo).
   `speakers.py` decomposition, API router sub-package restructure, dev-only route gating,
-  `App.tsx` split, input-style unification, Phase-12 owner decisions, `MobileNavDrawer`
+  `App.tsx` split, input-style unification (partly: `.form-input` has one definition, but folding
+  `.input-group input` and `.project-library-form-input` into it waits on an owner-approved visual
+  change, see Remaining Tasks), Phase-12 owner decisions, `MobileNavDrawer`
   focus-trap, plugin docs, a Vite dev-server triage, a large-book load-timing fix. (A voice
   namespace rename and a few doc-cleanup items remain — see Remaining Tasks.)
 
 ## Feature & polish backlog
 
-- **Voice taxonomy v2, Phase G.** `language`/`style` attributes, Edit Metadata UI, HuggingFace tag
-  mappings, taxonomy schema bumped 1.0→2.0.
+- **Voice taxonomy v2, Phase G.** `language`/`style` attributes, metadata editing (now the inline
+  About and Details sections on the voice page, `VoiceAboutForm.tsx`), HuggingFace tag mappings,
+  taxonomy schema bumped 1.0→2.0.
 - **UX / A11y / Perf backlog.** All scoped accessibility items, all scoped performance items,
   contrast + reduced-motion fixes, the full UX punch list, a responsive sweep, and an axe a11y gate
   — all landed. (One item, `U7` ActionMenu correctness, was dropped from scope after finding no
-  confirmed bug; two first-run/onboarding items remain — see Remaining Tasks.)
+  confirmed bug. The two first-run items also landed: U4 skeleton startup and the U13 Get started
+  checklist on an empty library, PR #464.)
 - **Security backlog.** All scoped hardening items done; dependency audit clean at last check.
-- **Standalone plugin repos.** Official registry JSON + paste-URL install UI shipped. (Extracting
-  XTTS/Voxtral into their own repos and the install-flow E2E test remain — see Remaining Tasks.)
+- **Standalone plugin repos.** Official registry JSON + paste-URL install UI shipped. Voxtral and
+  ElevenLabs now install from their own repos at a pinned commit (PR #417); XTTS and mixed stay
+  bundled (OD-0047). The clean-machine install check and the update-flow test remain (see Remaining
+  Tasks).
 
 - **Queue group, 2026-10-04.** Removed-segment audio is deleted only after the chapter commit (#248);
   `waiting_for_resources` is a real job status shown as "Waiting to start" and the unused `processing`
@@ -131,7 +141,11 @@ From the 2026-12-09 audit and release plan (`active/final_release/RELEASE_PLAN.m
 Two items were listed above as "shipped" until an owner review on 2026-07-18 corrected both — kept
 here, clearly separated, rather than in the shipped list above, until each is actually done. (A
 third corrected item, AI casting + voice-metadata UI, was a placeholder mislabeled as shipped; it's
-been moved entirely to `FUTURE_WORK.md` rather than kept here, since the UI itself doesn't exist yet.)
+been moved entirely to `FUTURE_WORK.md` rather than kept here. Correction from the 2026-12-25 audit,
+#190: a placeholder UI does exist. A character's **Suggest voices** menu item calls
+`POST /api/voices/cast`, but the brief it sends carries only the character's name
+(`frontend/src/utils/voiceCasting.ts:40`), so no class, gender or age match can fire. AI casting is
+post-2.0, #429.)
 
 - **Recording cue & persona sample expansion.** Mad-lib cue composer, filtered character-library
   ranking, square-portrait image prompts, character library expanded 39→103 archetypes across 8
@@ -142,7 +156,9 @@ been moved entirely to `FUTURE_WORK.md` rather than kept here, since the UI itse
 - **HuggingFace voice browse + upload.** Code + endpoints landed (import/browse/export/upload/
   token-handling/provenance; spec `voice-bundles.md` 1.3.0–1.9.0, 2026-07-03/07-12). **Not yet
   owner-signed-off** — untested end-to-end; treated as built-but-unverified, not shipped (see
-  Remaining Tasks).
+  Remaining Tasks). It is a fast-follow after 2.0 (#115), though Discover and Publish are visible
+  in the app with no Developer-mode gate (`VoicesToolbar.tsx:43`, `VoiceDetailHeader.tsx:204`); the
+  wiki calls it an early version.
 
 ## Cleanup along the way
 
@@ -163,6 +179,10 @@ been moved entirely to `FUTURE_WORK.md` rather than kept here, since the UI itse
   (`audio_player_waveform_scrubber/`, `huggingface_voice_upload/`, `synced_reader/`) and repointed
   those citations at the wiki.
 - Fixed a pre-existing broken spec link (`voice-bundles.md` → `final_release/04_voice_metadata_and_tagging.md`).
+- 2026-12-25 (#190): deleted five more spec-cited plans for shipped features (`v2_plugin_sdk.md`,
+  `v2_voice_tag_taxonomy.md`, `v2_engine_bundle_github_distribution.md`, the waveform-tape proposal
+  and `pr-dispatch/`) after repointing their citers, plus `active/frontend_testability_sweep/` and
+  `active/book_chapter_ia_proposal.md`. Doc 20 §B1 lists what was held for the owner and why.
 - Replaced the old sprawling `TASKS.md` (823 lines, status + history + backlog all mixed together)
   with this three-document split: `REMAINING_TASKS.md`, `FUTURE_WORK.md` (merged with the former
   `post_release_backlog.md`), and this file.

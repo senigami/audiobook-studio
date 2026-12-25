@@ -370,5 +370,5 @@ it's plausible narrower tools exist that this pass didn't surface.
 - `design-docs/specs/engines-and-plugins.md` — the current manifest/lifecycle spec;
   any manifest schema change from this research (e.g. a preview-sample block) needs a
   `spec_version` bump and changelog row here per this repo's binding contract rule.
-- `design-docs/plans/reference/v2_engine_bundle_github_distribution.md` — the superseded
-  predecessor doc 05 replaces; kept for historical reference only.
+- `design-docs/specs/engines-and-plugins.md` (install from a GitHub repository, the official
+  registry), which replaced the earlier GitHub engine-bundle distribution plan.

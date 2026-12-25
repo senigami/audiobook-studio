@@ -69,7 +69,6 @@ that the pointer is right or still current: a marker can still go stale after it
 | `active/` | Plans with **open work**, each an authoritative data source the master points at. |
 | `reference/` | **Done/superseded** plans kept because a spec **cites them as provenance** — do not delete without repointing the citing spec first (see `REMAINING_TASKS.md`'s release-gating checklist). |
 | `proposals/` | **Undecided design drafts** + **design sources for deferred features** awaiting a decision/scheduling before they become work (e.g. `localization_interface_*` — the interface-localization inventory an active spec cites, feature deferred post-v2). |
-| `pr-dispatch/` | Self-contained PR briefs. All but one shipped and merged 2026-07-16/17 and were deleted; `08-video-utils-decision.md` stays because `design-docs/specs/video-sample.md` cites it in its `sources:` list. |
 
 `_archive/` was **retired 2026-07-18** — the repo keeps no archive going forward. A completed plan is deleted outright (its narrative lives in `wiki/Changelog.md`), never archived. Its last surviving fragment (the localization inventory) was relocated to `proposals/localization_interface_*` because it's the design source for a still-deferred feature, not a done plan.
 
@@ -92,10 +91,9 @@ Routing only — for current status/remaining work, check [REMAINING_TASKS.md](R
 | [performance_script_model_execution/](active/performance_script_model_execution/README.md) | W-PERF execution plan. Workloads 1–3 (safe foundation) shipped; AI extraction (tasks 005 to 009, 012) is post-2.0 under the AI studio agent proposal; the export layer (tasks 010, 011) is #432, post-2.0. |
 | [audio_player_completion_004/](active/audio_player_completion_004/README.md) | Remaining audio-player work (tape wiring, peaks sidecar, segment-nav fix). Owner visual sign-off pending. |
 | [chapter_editor_catalog_completion/](active/chapter_editor_catalog_completion/README.md) | Director's Console catalog: tasks 001 to 018 and 020 in build (run `188-chapter-editor-console`); task 019 is checklist `legacy-project-details-retirement`. |
-| [frontend_testability_sweep/](active/frontend_testability_sweep/README.md) | Done 2026-12-24 (#192): stable-selector convention and the Voices, Voice Lab, Library and Queue sweeps. Retire the folder at plan-update. |
 | [master_agnostic_tasks.md](active/master_agnostic_tasks.md) | Namespace rename (`plugins/`→`tts_engines/`), MobileNav focus-trap, CONTRIBUTING. Master W6. |
 | [v2_phase_delivery_plan.md](active/v2_phase_delivery_plan.md) | Phase 12 active; Phase 13 (release docs) not started. |
-| [book_view_ia_proposal.md](active/book_view_ia_proposal.md) | Book + Chapter workspace IA. Live port substantially done (W4); design source kept active. `book_chapter_ia_proposal.md` is superseded by it and by `workflows/chapter-editor-modes.md`. |
+| [book_view_ia_proposal.md](active/book_view_ia_proposal.md) | Book + Chapter workspace IA. Live port substantially done (W4); design source kept active because `workflows/chapter-editor-modes.md` links it as the place its workflows are specified. The superseded `book_chapter_ia_proposal.md` was deleted 2026-12-25 (#190). |
 | [v2_huggingface_voice_interface.md](active/v2_huggingface_voice_interface.md) · [v2_voice_metadata_and_casting.md](active/v2_voice_metadata_and_casting.md) | HF browse/upload UI (fast-follow, #115); the casting doc is superseded by `final_release/04` and AI casting is post-2.0 (#429). |
 | [library_project_usability/](active/library_project_usability/README.md) | Project-create series combo box, optional series position, and multi-file chapter import drag-and-drop. Tasks 001 to 003 built (verified 2026-12-24, #197); task 004 lacks a spec line for series suggestions. |
 
@@ -108,7 +106,7 @@ Routing only — for current status/remaining work, check [REMAINING_TASKS.md](R
 | [quiet_studio_migration/](reference/quiet_studio_migration/README.md) | Done; cited by `design-system.md`, `voice-tone.md`. One owner-gated rename deferred. |
 | [site_experience_north_star.md](reference/site_experience_north_star.md) | Current product reference (its owner rounds stay binding where `workflows/chapter-editor-modes.md` does not override them); cited by 4 specs (`design-system`, `site-shell-and-book-pipeline`, `audio-player`, `voice-bundles`). |
 | [master_agnostic_plan.md](reference/master_agnostic_plan.md) | Superseded with residuals tracked elsewhere; cited by active plans. |
-| [v2_plugin_sdk.md](reference/v2_plugin_sdk.md) · [v2_voice_system_interface.md](reference/v2_voice_system_interface.md) · [v2_voice_tag_taxonomy.md](reference/v2_voice_tag_taxonomy.md) · [v2_huggingface_voice_repo_spec.md](reference/v2_huggingface_voice_repo_spec.md) · [v2_engine_bundle_github_distribution.md](reference/v2_engine_bundle_github_distribution.md) | Superseded; cited as provenance by `design-docs/specs/` templates + schemas (`voice.schema.json`, `voice-taxonomy.json`, `engine-bundle-template/`). |
+| [v2_voice_system_interface.md](reference/v2_voice_system_interface.md) · [v2_huggingface_voice_repo_spec.md](reference/v2_huggingface_voice_repo_spec.md) | Design sources for deferred features (Hugging Face is a fast-follow, #115; AI casting is post-2.0, #429), kept per doc 20 §B2. Cited by `voice.schema.json` and `engine-bundle-template/engine.py`. The shipped-feature docs `v2_plugin_sdk.md`, `v2_voice_tag_taxonomy.md` and `v2_engine_bundle_github_distribution.md` were deleted 2026-12-25 after their citers were repointed (#190, doc 20 §B1). |
 
 ## `proposals/` — undecided design drafts
 
@@ -118,7 +116,6 @@ Routing only — for current status/remaining work, check [REMAINING_TASKS.md](R
 | [sub_sentence_speaker_assignment.md](proposals/sub_sentence_speaker_assignment.md) | ~90% already shipped (see FUTURE_WORK.md); remaining gaps scoped in `span_resync_preservation.md`. |
 | [span_resync_preservation.md](proposals/span_resync_preservation.md) | Spans surviving a source-text resync; remaining work is #424 and checklist `snap-parity-and-span-save-tests`. |
 | [ai_studio_agent/](proposals/ai_studio_agent/) | High-level post-2.0 proposal for an in-app AI agent (AI casting, #429). |
-| [audio_player_scrubbing_waveform_proposal.md](proposals/audio_player_scrubbing_waveform_proposal.md) | Design source for the shipped waveform tape; cited by `audio-player.md`. |
 | [research_*.md](proposals/) | Prior-art / academic research backing the sub-sentence and casting proposals above — reference material, not a to-do list. |
 
 ---
