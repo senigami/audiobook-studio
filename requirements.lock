@@ -7,8 +7,7 @@ attrs==26.1.0
 certifi==2026.11.20
 click==8.5.1
 colorama==0.4.6 ; sys_platform == 'win32'
-coverage==7.18.0
-fastapi==0.168.4
+fastapi==0.168.5
 filelock==4.7.0
 fsspec==2026.9.0
 h11==0.16.0
@@ -21,7 +20,6 @@ httpx2==2.18.2
 httpx2-jsfetch==1.0 ; python_full_version >= '3.12' and sys_platform == 'emscripten'
 huggingface-hub==2.8.0
 idna==3.22
-iniconfig==2.3.1
 jinja2==3.1.6
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
@@ -29,20 +27,15 @@ markupsafe==3.0.4
 opentelemetry-api==1.46.2
 packaging==26.4
 pillow==13.0.0
-pluggy==1.7.0
 psutil==7.2.2
 pydantic==2.14.4
 pydantic-core==2.50.5
-pygments==2.21.1
-pytest==9.2.0
-pytest-cov==7.1.0
 python-dotenv==1.2.4
 python-multipart==0.0.37
 pyyaml==6.0.5
 referencing==0.37.0
 rpds-py==2026.9.1 ; python_full_version < '3.12'
 rpds-py==2026.12.2 ; python_full_version >= '3.12'
-ruff==0.17.8
 starlette==1.11.2
 tqdm==4.70.2
 truststore==0.10.5 ; sys_platform != 'emscripten'

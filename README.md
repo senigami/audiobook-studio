@@ -180,12 +180,13 @@ If you want a fully local workflow, keep your voices on `XTTS (Local)`. If you w
 ## Quick Start
 
 ### Requirements
-- macOS, Linux, or Windows (XTTS needs Apple Silicon on a Mac; an Intel Mac can run Studio but not XTTS)
 - macOS, Linux, or Windows
-- Python `3.11+`
+- Python `3.11+` (the launchers fetch 3.11 with `uv` or `conda` when none is installed)
 - Node.js `18+`
 - `ffmpeg`
 - NVIDIA GPU recommended for faster local synthesis
+
+**XTTS supported platforms:** the bundled XTTS engine runs on Apple Silicon Macs, and on 64-bit Windows and Linux, with Python 3.11. Anywhere else (an Intel Mac, for example, or a Python PyTorch has no wheels for) the install still finishes and Studio starts. XTTS shows as unavailable with a message, and the cloud engines still work.
 
 ## Installation Paths
 
@@ -218,7 +219,6 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1
 
 The startup scripts will:
 
-- create or update the main `venv`
 - create or update the main `venv`
 - create or update the engine environments (default: `~/xtts-env`)
 - automatically repair stale environments if legacy package conflicts are detected
@@ -256,6 +256,8 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1 -Port 9000
    source venv/bin/activate
    pip install -r requirements.txt
    ```
+
+   Contributors also install the dev tools (pytest, ruff, coverage): `pip install -r requirements-dev.txt`.
 
 2. **Engine Environment Setup**
    The application expects the primary engine environment at `~/xtts-env` by default (configurable via `XTTS_ENV_DIR` (checked first) or `TTS_ENV_DIR`).

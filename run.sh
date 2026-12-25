@@ -118,6 +118,21 @@ PY
   return 1
 }
 
+# No system Python 3.11: let uv fetch one before reaching for conda (#637).
+# uv ships with Pinokio and needs no solver. Output goes to stderr because the
+# caller reads this function's stdout as the interpreter path.
+bootstrap_uv_python() {
+  command -v uv >/dev/null 2>&1 || return 1
+
+  log "Installing Python 3.11 with uv"
+  uv python install 3.11 >&2 || return 1
+
+  local found
+  found="$(uv python find 3.11 2>/dev/null)" || return 1
+  [[ -n "$found" ]] && [[ -x "$found" ]] || return 1
+  printf '%s\n' "$found"
+}
+
 bootstrap_conda_python() {
   local conda_cmd=""
   local python_exe="$BOOTSTRAP_PYTHON_ENV/bin/python"
@@ -140,9 +155,19 @@ PY
   fi
 
   log "Creating bundled Python 3.11 environment"
-  if ! "$conda_cmd" create -y -p "$BOOTSTRAP_PYTHON_ENV" python=3.11 pip; then
+  # conda's output goes to stderr so only the interpreter path reaches stdout.
+  if ! "$conda_cmd" create -y -p "$BOOTSTRAP_PYTHON_ENV" python=3.11 pip >&2; then
     [[ -d "$BOOTSTRAP_PYTHON_ENV" ]] && rm -rf "$BOOTSTRAP_PYTHON_ENV"
-    return 1
+    # Pinokio's conda can fail to load its default solver (libmamba) on some
+    # Macs; the classic solver still works (#637). mamba has no such flag.
+    if [[ "$conda_cmd" != "conda" ]]; then
+      return 1
+    fi
+    log "Retrying with the classic conda solver"
+    if ! "$conda_cmd" create -y --solver classic -p "$BOOTSTRAP_PYTHON_ENV" python=3.11 pip >&2; then
+      [[ -d "$BOOTSTRAP_PYTHON_ENV" ]] && rm -rf "$BOOTSTRAP_PYTHON_ENV"
+      return 1
+    fi
   fi
   if [[ ! -x "$python_exe" ]]; then
     [[ -d "$BOOTSTRAP_PYTHON_ENV" ]] && rm -rf "$BOOTSTRAP_PYTHON_ENV"
@@ -271,9 +296,17 @@ ensure_frontend_ready() {
     log "Installing frontend dependencies"
     (
       cd "$FRONTEND_DIR"
-      npm install
+      # npm ci installs exactly what package-lock.json says and never rewrites it,
+      # so the launcher's Update does not see a dirty tree (#639).
+      if [[ -f "$lockfile" ]]; then
+        npm ci
+      else
+        npm install
+      fi
     )
-    cp "$lockfile" "$install_stamp"
+    if [[ -f "$lockfile" ]]; then
+      cp "$lockfile" "$install_stamp"
+    fi
     needs_build=1
   else
     log "Frontend dependencies already up to date"
@@ -341,7 +374,7 @@ maybe_restore_demo_bundle() {
 
 require_cmd bash
 
-PYTHON_BIN="$(pick_python || bootstrap_conda_python)"
+PYTHON_BIN="$(pick_python || bootstrap_uv_python || bootstrap_conda_python || true)"
 [[ -n "$PYTHON_BIN" ]] || die "Python 3.11+ is required. Please install Python 3.11 or newer, or use Pinokio's AI bundle with conda support."
 
 log "Using Python: $PYTHON_BIN"
@@ -349,10 +382,9 @@ ensure_ffmpeg_ready
 sync_python_requirements "$APP_VENV" "$DIR/requirements.txt" "app"
 XTTS_TORCH_ARGS="$(select_torch_backend)"
 if ! sync_python_requirements "$TTS_ENV_DIR" "$DIR/tts_engines/tts_xtts/requirements.txt" "XTTS" "$XTTS_TORCH_ARGS"; then
-  if [[ "$SETUP_ONLY" -eq 1 ]]; then
-    die "XTTS environment setup failed"
-  fi
-  printf '\nWarning: XTTS environment setup failed. Studio will start. An existing XTTS install keeps running on the packages it already has and the update is retried on the next launch; a fresh install reports as needing setup.\n         Fix the error above and rerun ./run.sh to retry.\n' >&2
+  # An unsupported platform or Python (no torch wheel, say) must not fail the
+  # whole install (#639): Studio installs and starts, and XTTS reports as unavailable.
+  printf '\nWarning: XTTS could not be installed on this machine (it needs a platform and Python that PyTorch supports; see the README). XTTS will show as unavailable. Studio will start. An existing XTTS install keeps running on the packages it already has and the update is retried on the next launch; a fresh install reports as needing setup.\n         Fix the error above and rerun ./run.sh to retry.\n' >&2
 fi
 ensure_frontend_ready
 maybe_restore_demo_bundle

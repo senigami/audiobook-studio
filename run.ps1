@@ -209,6 +209,33 @@ function Find-Python {
     return $null
 }
 
+# No system Python 3.11: let uv fetch one before reaching for conda (#637).
+# uv ships with Pinokio and needs no solver.
+function Get-UvBootstrapPython {
+    $uv = Get-Command "uv" -ErrorAction SilentlyContinue
+    if (-not $uv) {
+        return $null
+    }
+
+    Write-Step "Installing Python 3.11 with uv"
+    try {
+        & $uv.Source python install 3.11 | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "uv python install failed" }
+        $found = & $uv.Source python find 3.11
+        if ($LASTEXITCODE -ne 0) { throw "uv python find failed" }
+    } catch {
+        Write-Warning "Failed to provision Python 3.11 with uv; trying conda."
+        return $null
+    }
+    $pythonExe = ($found | Select-Object -First 1)
+    if (-not $pythonExe -or -not (Test-Path $pythonExe)) {
+        Write-Warning "uv did not report a Python 3.11 interpreter; trying conda."
+        return $null
+    }
+
+    return @{ Command = $pythonExe; Prefix = @() }
+}
+
 function Get-CondaBootstrapPython {
     $condaCandidates = @()
 
@@ -240,14 +267,31 @@ function Get-CondaBootstrapPython {
 
     $condaExe = $condaCandidates[0]
     Write-Step "Creating bundled Python 3.11 environment"
+    $created = $false
     try {
-        & $condaExe create -y -p $BootstrapPythonEnv python=3.11 pip
+        & $condaExe create -y -p $BootstrapPythonEnv python=3.11 pip | Out-Host
+        $created = ($LASTEXITCODE -eq 0)
     } catch {
+        $created = $false
+    }
+    if (-not $created -and (Split-Path $condaExe -Leaf) -notmatch '^mamba') {
+        # Pinokio's conda can fail to load its default solver (libmamba) on some
+        # machines; the classic solver still works (#637). mamba has no such flag.
+        Remove-BootstrapPythonEnv
+        Write-Step "Retrying with the classic conda solver"
+        try {
+            & $condaExe create -y --solver classic -p $BootstrapPythonEnv python=3.11 pip | Out-Host
+            $created = ($LASTEXITCODE -eq 0)
+        } catch {
+            $created = $false
+        }
+    }
+    if (-not $created) {
         Remove-BootstrapPythonEnv
         Write-Warning "Failed to provision Python 3.11 with conda; falling back to standard Python discovery."
         return $null
     }
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $pythonExe)) {
+    if (-not (Test-Path $pythonExe)) {
         Remove-BootstrapPythonEnv
         Write-Warning "Failed to provision Python 3.11 with conda; falling back to standard Python discovery."
         return $null
@@ -452,7 +496,9 @@ function Ensure-FrontendReady() {
         Write-Step "Installing frontend dependencies"
         Push-Location $FrontendDir
         try {
-            npm install
+            # npm ci installs exactly what package-lock.json says and never rewrites it,
+            # so the launcher's Update does not see a dirty tree (#639).
+            if (Test-Path $Lockfile) { npm ci } else { npm install }
             if ($LASTEXITCODE -ne 0) { Fail "Frontend dependency install failed" }
         } finally {
             Pop-Location
@@ -552,6 +598,9 @@ function Maybe-RestoreDemoBundle($PythonInfo) {
 
 $PythonInfo = Find-Python
 if (-not $PythonInfo) {
+    $PythonInfo = Get-UvBootstrapPython
+}
+if (-not $PythonInfo) {
     $PythonInfo = Get-CondaBootstrapPython
 }
 if (-not $PythonInfo) {
@@ -564,8 +613,9 @@ Sync-PythonRequirements $PythonInfo $AppVenv (Join-Path $Root "requirements.txt"
 $XttsTorchArgs = Select-TorchBackend
 Sync-PythonRequirements $PythonInfo $TtsEnvDir (Join-Path $Root "tts_engines/tts_xtts/requirements.txt") "XTTS" $XttsTorchArgs -NonFatal
 if ($script:SyncFailed) {
-    if ($SetupOnly) { Fail "XTTS environment setup failed" }
-    Write-Warning "XTTS environment setup failed. Studio will start. An existing XTTS install keeps running on the packages it already has and the update is retried on the next launch; a fresh install reports as needing setup. Fix the error above and rerun .\run.ps1 to retry."
+    # An unsupported platform or Python (no torch wheel, say) must not fail the
+    # whole install (#639): Studio installs and starts, and XTTS reports as unavailable.
+    Write-Warning "XTTS could not be installed on this machine (it needs a platform and Python that PyTorch supports; see the README). XTTS will show as unavailable. Studio will start. An existing XTTS install keeps running on the packages it already has and the update is retried on the next launch; a fresh install reports as needing setup. Fix the error above and rerun .\run.ps1 to retry."
 }
 Ensure-FrontendReady
 Maybe-RestoreDemoBundle $PythonInfo

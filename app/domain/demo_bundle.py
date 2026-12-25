@@ -1,9 +1,11 @@
 import argparse
 import shutil
+import sqlite3
 import zipfile
 from pathlib import Path
 
 
+DATABASE_NAME = "audiobook_studio.db"
 ALLOWED_TOP_LEVEL = {"audiobook_studio.db", "projects", "voices"}
 
 
@@ -19,12 +21,48 @@ def _has_meaningful_entries(path: Path) -> bool:
     return False
 
 
+def _database_has_applied_migrations(database_path: Path) -> bool:
+    """True when the database records at least one applied schema migration.
+
+    A database the app has started against carries rows in ``schema_migrations``,
+    along with the user's settings, engines and queue history. A file that is
+    missing or empty, or a database with no such table or no rows, is a first run.
+    A file SQLite cannot read counts as present: replacing it would destroy
+    whatever it holds, so the restore leaves it alone.
+    """
+    if not database_path.is_file() or database_path.stat().st_size == 0:
+        return False
+    try:
+        conn = sqlite3.connect(f"{database_path.resolve().as_uri()}?mode=ro", uri=True)
+    except sqlite3.Error:
+        return True
+    try:
+        has_table = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+        ).fetchone()
+        if not has_table:
+            return False
+        return conn.execute("SELECT 1 FROM schema_migrations LIMIT 1").fetchone() is not None
+    except sqlite3.Error:
+        return True
+    finally:
+        conn.close()
+
+
 def demo_restore_needed(base_dir: Path) -> bool:
+    """True only on a true first run (#638).
+
+    The library folders must be empty and the database must hold no applied
+    migrations. Empty folders alone are not enough: a user who deleted every
+    book and voice still has settings in the database, and the restore writes
+    over it.
+    """
     projects_dir = base_dir / "projects"
     voices_dir = base_dir / "voices"
     return (
         not _has_meaningful_entries(projects_dir)
         and not _has_meaningful_entries(voices_dir)
+        and not _database_has_applied_migrations(base_dir / DATABASE_NAME)
     )
 
 
@@ -44,8 +82,6 @@ def _safe_extract_path(base_dir: Path, member_name: str) -> Path:
 
     return destination
 
-
-DATABASE_NAME = "audiobook_studio.db"
 # SQLite files that belong to whatever database sat at DATABASE_NAME before.
 # Left beside a restored database, SQLite would replay them into it.
 DATABASE_SIDECAR_SUFFIXES = ("-wal", "-shm", "-journal")
