@@ -40,6 +40,15 @@ OUTCOME_USER_OFF = "user_off"
 
 _RUNNABLE_STATUSES = frozenset({"ready", "unverified"})
 
+# Held across "has the user chosen?" plus the switch-on, and across the settings
+# route's save plus its record, so a user's switch never lands in between.
+_choice_lock = threading.Lock()
+
+
+def user_choice_guard() -> threading.Lock:
+    """The lock the settings route holds while it saves and records an on/off switch."""
+    return _choice_lock
+
 
 class FirstStartRecordError(ValueError):
     """The stored record has a version or shape this Studio does not read."""
@@ -141,11 +150,12 @@ def _first_start_one(bridge: Any, entry: dict[str, Any], record: dict[str, Any])
             _record_outcome(engine_id, engine_version, OUTCOME_VERIFY_FAILED)
             return OUTCOME_VERIFY_FAILED
 
-    if "user_choice" in _read_record()["engines"].get(engine_id, {}):
-        # The user switched it while the verify ran; their choice stands.
-        return "skip:user_decided"
-    bridge.update_engine_settings(engine_id, {"enabled": True})
-    _record_outcome(engine_id, engine_version, OUTCOME_ENABLED)
+    with _choice_lock:
+        if "user_choice" in _read_record()["engines"].get(engine_id, {}):
+            # The user switched it while the verify ran; their choice stands.
+            return "skip:user_decided"
+        bridge.update_engine_settings(engine_id, {"enabled": True})
+        _record_outcome(engine_id, engine_version, OUTCOME_ENABLED)
     logger.info("First start: %s verified and turned on.", engine_id)
     return OUTCOME_ENABLED
 

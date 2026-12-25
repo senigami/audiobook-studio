@@ -220,11 +220,17 @@ def update_engine_settings(engine_id: str, settings: dict[str, Any] = Body(...))
     from ...engines.errors import EngineUnavailableError
     bridge = create_voice_bridge()
     try:
-        result = bridge.update_engine_settings(engine_id, settings)
         if "enabled" in settings:
             # The user decided; first start never switches this engine again (#635).
-            from ...engines.first_start import record_user_enable_choice
-            record_user_enable_choice(engine_id, bool(settings["enabled"]))
+            from ...engines import first_start
+            with first_start.user_choice_guard():
+                result = bridge.update_engine_settings(engine_id, settings)
+                try:
+                    first_start.record_user_enable_choice(engine_id, bool(settings["enabled"]))
+                except Exception:
+                    logger.exception("Could not record the on/off choice for %r", engine_id)
+        else:
+            result = bridge.update_engine_settings(engine_id, settings)
         # A new API key can change which voices the engine lists.
         from .engines_voices import clear_voice_cache
         clear_voice_cache(engine_id)

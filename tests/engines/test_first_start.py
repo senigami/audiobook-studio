@@ -27,6 +27,7 @@ class FakeBridge:
         self.verify_started = threading.Event()
         self.verify_calls: list[str] = []
         self.settings_calls: list[tuple[str, dict]] = []
+        self.guard_held: list[bool] = []
 
     def describe_registry(self):
         return [dict(e) for e in self.entries]
@@ -42,6 +43,8 @@ class FakeBridge:
 
     def update_engine_settings(self, engine_id, settings):
         self.settings_calls.append((engine_id, dict(settings)))
+        if "enabled" in settings:
+            self.guard_held.append(first_start.user_choice_guard().locked())
         return {"ok": True, "settings": settings, "verification_cleared": False}
 
 
@@ -224,6 +227,7 @@ def test_settings_route_without_enabled_records_nothing():
     assert _record() is None
 
 
+@pytest.mark.engine_first_start
 def test_boot_does_not_wait_for_first_start():
     import app.core.boot as boot
 
@@ -248,6 +252,7 @@ def test_boot_does_not_wait_for_first_start():
     assert bridge.settings_calls == [("xtts", {"enabled": True})]
 
 
+@pytest.mark.engine_first_start
 def test_boot_skips_first_start_when_tts_server_did_not_start():
     import app.core.boot as boot
 
@@ -276,3 +281,70 @@ def test_import_starts_nothing():
         app.engines.first_start = original
 
     assert started == []
+
+
+def test_enable_and_user_switch_share_one_lock():
+    """First start's switch-on and the route's save both hold the choice lock (review finding)."""
+    from fastapi.testclient import TestClient
+    from app.api.web import app as fastapi_app
+
+    bridge = FakeBridge([_xtts()])
+    run_first_start(bridge)
+    route_bridge = FakeBridge([])
+    with patch("app.api.routers.engines_registry.create_voice_bridge", return_value=route_bridge):
+        TestClient(fastapi_app).put("/api/engines/xtts/settings", json={"enabled": False})
+
+    assert bridge.guard_held == [True]
+    assert route_bridge.guard_held == [True]
+    assert not first_start.user_choice_guard().locked()
+
+
+def test_tts_server_runs_one_verify_at_a_time_per_engine():
+    """The first-start verify and a Verify click never run together (review finding)."""
+    from types import SimpleNamespace
+    from app.tts_server import server
+
+    plugin = SimpleNamespace(engine_id="xtts", verified=False, verification_error=None)
+    first_entered = threading.Event()
+    second_entered = threading.Event()
+    release = threading.Event()
+    state = {"active": 0, "max": 0}
+    lock = threading.Lock()
+
+    def fake_verify(_plugin):
+        if first_entered.is_set():
+            second_entered.set()
+        with lock:
+            state["active"] += 1
+            state["max"] = max(state["max"], state["active"])
+        first_entered.set()
+        release.wait(timeout=5)
+        with lock:
+            state["active"] -= 1
+        return SimpleNamespace(ok=True, duration_sec=0.1, error=None)
+
+    with patch.object(server, "_plugin_by_id", return_value=plugin), \
+         patch.object(server, "verify_plugin", side_effect=fake_verify):
+        workers = [threading.Thread(target=server.reverify_engine, args=("xtts",)) for _ in range(2)]
+        workers[0].start()
+        assert first_entered.wait(timeout=5)
+        workers[1].start()
+        # Bounded wait for something that must not happen while the first verify runs.
+        overlapped = second_entered.wait(timeout=0.5)
+        release.set()
+        for worker in workers:
+            worker.join(timeout=5)
+
+    assert not overlapped
+    assert state["max"] == 1
+    assert second_entered.is_set()  # the second verify still ran, after the first
+
+
+def test_unmarked_tests_never_start_the_first_start_thread():
+    """conftest keeps boot's thread out of ordinary boot tests (review finding)."""
+    import app.core.boot as boot
+
+    with patch("app.engines.first_start.start_first_start_thread") as start:
+        boot.run_engine_first_start()
+
+    start.assert_not_called()
