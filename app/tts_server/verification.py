@@ -1,9 +1,10 @@
 """Verification synthesis runner for the TTS Server.
 
-Verification is an explicit user action from engine settings. It runs a short
-test synthesis through the selected engine to confirm it can produce audio.
-Automatic startup verification is intentionally avoided because plugin tests
-may generate files such as ``test_output.wav`` and emit synthesis progress.
+Verification runs a short test synthesis through the selected engine to confirm
+it can produce audio. It runs on request: the user from engine settings, or
+Studio's first-start check for its own bundled engines (``app.engines.first_start``,
+#635). The TTS Server never verifies plugins by itself at startup, because plugin
+tests may generate files such as ``test_output.wav`` and emit synthesis progress.
 """
 
 from __future__ import annotations

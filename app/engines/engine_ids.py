@@ -15,6 +15,12 @@ PLUGIN_FOLDER_RE = re.compile(r"^tts_[a-z][a-z0-9]{1,14}$")
 # Studio owns which engines count as bundled. A manifest never decides this.
 BUILT_IN_ENGINE_IDS = frozenset({"mixed"})
 
+# Bundled engines Studio verifies in the background at first start and turns on
+# when the check passes (#635, ADR-0016). Studio owns this list for the same
+# reason as above: an installed plugin must never opt itself in to running its
+# self-test at every boot.
+FIRST_START_ENGINE_IDS = frozenset({"xtts"})
+
 
 def is_valid_engine_id(value: object) -> bool:
     return isinstance(value, str) and ENGINE_ID_RE.fullmatch(value) is not None
@@ -26,3 +32,7 @@ def is_valid_plugin_folder(value: object) -> bool:
 
 def is_built_in(engine_id: object) -> bool:
     return isinstance(engine_id, str) and engine_id in BUILT_IN_ENGINE_IDS
+
+
+def is_first_start_engine(engine_id: object) -> bool:
+    return isinstance(engine_id, str) and engine_id in FIRST_START_ENGINE_IDS

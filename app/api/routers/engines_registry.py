@@ -221,6 +221,10 @@ def update_engine_settings(engine_id: str, settings: dict[str, Any] = Body(...))
     bridge = create_voice_bridge()
     try:
         result = bridge.update_engine_settings(engine_id, settings)
+        if "enabled" in settings:
+            # The user decided; first start never switches this engine again (#635).
+            from ...engines.first_start import record_user_enable_choice
+            record_user_enable_choice(engine_id, bool(settings["enabled"]))
         # A new API key can change which voices the engine lists.
         from .engines_voices import clear_voice_cache
         clear_voice_cache(engine_id)

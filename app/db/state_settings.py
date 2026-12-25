@@ -1,5 +1,5 @@
 import json
-from typing import Dict, Any, Optional
+from typing import Any, Callable, Dict, Optional
 
 from ..engines.voice_engines import normalize_tts_engine, get_default_profile_engine
 from .state_helpers import (
@@ -232,3 +232,23 @@ def set_engine_cap(engine_id: str, cap: Optional[int]) -> None:
             current_caps[str(engine_id)] = max(1, int(cap))
 
         update_settings({"tts_engine_caps": current_caps})
+
+
+def update_setting_entry(key: str, mutate: Callable[[Any], Any]) -> Any:
+    """Read one top-level setting, pass a deep copy to ``mutate`` and store what it returns.
+
+    The read and the write share one ``_STATE_LOCK`` hold (the lock is
+    reentrant), so two writers of the same key never lose each other's
+    change. ``mutate`` returning ``None`` stores nothing. Returns the stored
+    value, or ``None`` when nothing was stored.
+    """
+    import copy
+
+    with _STATE_LOCK:
+        state = _load_state_no_lock()
+        current = copy.deepcopy(state.get("settings", {}).get(key))
+        updated = mutate(current)
+        if updated is None:
+            return None
+        update_settings({key: updated})
+        return updated
