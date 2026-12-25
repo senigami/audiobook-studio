@@ -60,3 +60,44 @@ def test_launcher_invokes_the_module_at_its_real_import_path(launcher):
     assert "app.demo_bundle" not in text.replace("app.domain.demo_bundle", ""), (
         f"{launcher} still references the stale app.demo_bundle module path"
     )
+
+
+def test_restore_removes_stale_sqlite_sidecars_beside_the_database(tmp_path):
+    """#343 finding 9: a -wal/-shm left from an earlier database would be replayed into the restored one."""
+    bundle = tmp_path / "demo.zip"
+    with zipfile.ZipFile(bundle, "w") as archive:
+        archive.writestr("audiobook_studio.db", b"db")
+    target = tmp_path / "install"
+    target.mkdir()
+    for suffix in ("-wal", "-shm", "-journal"):
+        (target / f"audiobook_studio.db{suffix}").write_bytes(b"stale")
+    (target / "other.db-wal").write_bytes(b"not ours")
+
+    restore_demo_bundle(target, bundle)
+
+    assert target.joinpath("audiobook_studio.db").read_bytes() == b"db"
+    assert sorted(p.name for p in target.iterdir()) == ["audiobook_studio.db", "other.db-wal"]
+
+
+def test_restore_writes_nothing_when_any_entry_is_rejected(tmp_path):
+    bundle = tmp_path / "demo.zip"
+    with zipfile.ZipFile(bundle, "w") as archive:
+        archive.writestr("audiobook_studio.db", b"db")
+        archive.writestr("projects/demo/project.json", b"{}")
+        archive.writestr("../escape.txt", b"bad")
+    target = tmp_path / "install"
+    target.mkdir()
+    (target / "audiobook_studio.db-wal").write_bytes(b"kept")
+
+    with pytest.raises(ValueError):
+        restore_demo_bundle(target, bundle)
+
+    assert sorted(p.name for p in target.iterdir()) == ["audiobook_studio.db-wal"]
+
+
+def test_launchers_keep_the_status_word_out_of_the_install_log():
+    """#343 finding 10: the status check printed a stray restore-needed/library-present line."""
+    run_sh = (REPO_ROOT / "run.sh").read_text()
+    assert re.search(r"demo_bundle status --base-dir \"\$DATA_ROOT\" >/dev/null", run_sh)
+    run_ps1 = (REPO_ROOT / "run.ps1").read_text()
+    assert re.search(r'"status", "--base-dir", \$DataRoot\)\) \| Out-Null', run_ps1)

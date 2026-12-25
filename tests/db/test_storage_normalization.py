@@ -209,7 +209,7 @@ def test_voice_v2_migration_root_default_profile(tmp_path):
         assert success is True
 
         voice_root = voices_dir / "Test"
-        variant_dir = voice_root / "Default"
+        variant_dir = voice_root / "Vox"
 
         assert voice_root.exists()
         assert (voice_root / "voice.json").exists()
@@ -226,7 +226,9 @@ def test_voice_v2_migration_root_default_profile(tmp_path):
         assert v_manifest["version"] == 2
         assert v_manifest["id"] == "voxtral-uuid"
         assert v_manifest["name"] == "Test"
-        assert v_manifest["default_variant"] == "Default"
+        assert v_manifest["default_variant"] == "Vox"
+        # An engine the v1 profile recorded is kept as it was.
+        assert json.loads((variant_dir / "profile.json").read_text())["engine"] == "voxtral"
 
 def test_voice_v2_backfill(tmp_path):
     voices_dir = tmp_path / "voices"
@@ -277,3 +279,77 @@ def test_project_v2_enrichment_backfill(clean_db):
     assert manifest["version"] == 2
     assert manifest["author"] == "Backfill Author"
     assert manifest["series"] == "Backfill Series"
+
+
+def _flat_voice(voices_dir, folder, profile):
+    legacy_dir = voices_dir / folder
+    legacy_dir.mkdir()
+    (legacy_dir / "profile.json").write_text(json.dumps(profile))
+    (legacy_dir / "sample.mp3").write_bytes(folder.encode())
+    return legacy_dir
+
+
+def test_v1_profile_without_engine_migrates_as_xtts(tmp_path):
+    """#343 finding 3: v1 had only XTTS, so a v1 profile with no engine is an XTTS voice."""
+    voices_dir = tmp_path / "voices"
+    voices_dir.mkdir()
+    _flat_voice(voices_dir, "Male - Young", {"speaker_id": "m", "variant_name": "Young"})
+    _flat_voice(voices_dir, "Narrator", {"speaker_id": "n"})
+
+    from app.domain.voices.migration import migrate_voices_to_v2
+    with patch("app.core.config.VOICES_DIR", voices_dir):
+        assert migrate_voices_to_v2() is True
+
+    for profile in (voices_dir / "Male" / "Young" / "profile.json", voices_dir / "Narrator" / "Default" / "profile.json"):
+        assert json.loads(profile.read_text())["engine"] == "xtts", profile
+
+
+def test_v1_root_folder_keeps_its_recorded_variant_name(tmp_path):
+    """#343 finding 5: "Studio Narrator" recorded variant_name "Dramatic"; it must not become "Default"."""
+    voices_dir = tmp_path / "voices"
+    voices_dir.mkdir()
+    _flat_voice(voices_dir, "Studio Narrator", {"speaker_id": "sn", "variant_name": "Dramatic"})
+
+    from app.db.speaker_paths import resolve_existing_profile_dir
+    from app.domain.voices.migration import migrate_voices_to_v2
+    with patch("app.core.config.VOICES_DIR", voices_dir):
+        assert migrate_voices_to_v2() is True
+
+    variant_dir = voices_dir / "Studio Narrator" / "Dramatic"
+    assert (variant_dir / "sample.mp3").read_bytes() == b"Studio Narrator"
+    assert not (voices_dir / "Studio Narrator" / "Default").exists()
+    assert json.loads((variant_dir / "profile.json").read_text())["variant_name"] == "Dramatic"
+    # The v1 profile name still renders with the same files.
+    assert resolve_existing_profile_dir(voices_dir, "Studio Narrator") == variant_dir
+
+
+@pytest.mark.parametrize("recorded", ["../escape", "Bad/Name", "", None, "sample.mp3", "A - B"])
+def test_v1_root_folder_with_unusable_variant_name_becomes_default(tmp_path, recorded):
+    voices_dir = tmp_path / "voices"
+    voices_dir.mkdir()
+    profile = {"speaker_id": "w"}
+    if recorded is not None:
+        profile["variant_name"] = recorded
+    _flat_voice(voices_dir, "Woman", profile)
+
+    from app.domain.voices.migration import migrate_voices_to_v2
+    with patch("app.core.config.VOICES_DIR", voices_dir):
+        assert migrate_voices_to_v2() is True
+
+    assert (voices_dir / "Woman" / "Default" / "sample.mp3").read_bytes() == b"Woman"
+    assert sorted(p.name for p in (voices_dir / "Woman").iterdir()) == ["Default", "voice.json"]
+
+
+def test_v1_recorded_variant_name_never_merges_two_folders(tmp_path):
+    """A flat "Woman - Calm" already claims Calm, so "Woman" (variant_name Calm) stays Default."""
+    voices_dir = tmp_path / "voices"
+    voices_dir.mkdir()
+    _flat_voice(voices_dir, "Woman", {"speaker_id": "w", "variant_name": "Calm"})
+    _flat_voice(voices_dir, "Woman - Calm", {"speaker_id": "w", "variant_name": "Calm"})
+
+    from app.domain.voices.migration import migrate_voices_to_v2
+    with patch("app.core.config.VOICES_DIR", voices_dir):
+        assert migrate_voices_to_v2() is True
+
+    assert (voices_dir / "Woman" / "Default" / "sample.mp3").read_bytes() == b"Woman"
+    assert (voices_dir / "Woman" / "Calm" / "sample.mp3").read_bytes() == b"Woman - Calm"

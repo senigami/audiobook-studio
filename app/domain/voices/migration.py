@@ -16,6 +16,8 @@ from .manifest import (
     CURRENT_VOICE_STORAGE_VERSION
 )
 from ...core import config
+# v1 had one engine: a v1 profile with no ``engine`` field was an XTTS voice.
+from ...db.legacy_migration import _LEGACY_ENGINE_ID_FALLBACK
 
 # Exposed so tests can patch it directly
 VOICES_DIR = config.VOICES_DIR
@@ -52,6 +54,29 @@ def _move_profile_contents(src_dir: Path, dest_dir: Path, *, preserve_names: set
 
 _migration_lock = threading.Lock()
 
+
+def _recorded_variant_name(folder: Path, flat_names: set[str]) -> str:
+    """Variant name for a v1 folder named without " - ": its profile.json ``variant_name``.
+
+    Falls back to ``Default`` when the recorded name is missing or not a safe
+    folder name, or when another source already claims that variant (a flat
+    ``<voice> - <variant>`` folder or an existing nested folder), so two v1
+    folders never merge into one.
+    """
+    recorded = load_variant_manifest(folder).get("variant_name")
+    if not isinstance(recorded, str):
+        return "Default"
+    recorded = recorded.strip()
+    if not recorded or recorded == "Default" or not SAFE_PROFILE_NAME_RE.fullmatch(recorded):
+        return "Default"
+    if " - " in recorded or recorded in {"voice.json", ".quarantine"}:
+        return "Default"
+    if f"{folder.name} - {recorded}" in flat_names:
+        return "Default"
+    if (folder / recorded).exists():
+        return "Default"
+    return recorded
+
 def migrate_voices_to_v2() -> bool:
     """Migrates all flat voice folders to the nested v2 structure."""
     if not config.VOICES_DIR.exists():
@@ -74,6 +99,10 @@ def migrate_voices_to_v2() -> bool:
             if not (entry / "voice.json").exists():
                 flat_folders.append(entry)
 
+        # Plain "<voice>" folders first: each one becomes its own voice root, and a
+        # "<voice> - <variant>" folder moved in before it would be swept into its variant.
+        flat_folders.sort(key=lambda folder: (" - " in folder.name, folder.name))
+        flat_names = {folder.name for folder in flat_folders}
         for folder in flat_folders:
             if " - " in folder.name:
                 voice_name, variant_name = folder.name.split(" - ", 1)
@@ -81,7 +110,7 @@ def migrate_voices_to_v2() -> bool:
                 variant_name = variant_name.strip()
             else:
                 voice_name = folder.name
-                variant_name = "Default"
+                variant_name = _recorded_variant_name(folder, flat_names)
 
             migrate_voice_variant(folder, voice_name, variant_name)
 
@@ -179,6 +208,8 @@ def migrate_voice_variant(src_dir: Path, voice_name: str, variant_name: str) -> 
     if src_dir.resolve() == variant_dir.resolve():
         meta = load_variant_manifest(variant_dir)
         meta["variant_name"] = variant_name
+        if not meta.get("engine"):
+            meta["engine"] = _LEGACY_ENGINE_ID_FALLBACK
         save_variant_manifest(variant_dir, meta)
         return True
 
@@ -202,6 +233,8 @@ def migrate_voice_variant(src_dir: Path, voice_name: str, variant_name: str) -> 
     # Update variant manifest
     meta = load_variant_manifest(variant_dir)
     meta["variant_name"] = variant_name
+    if not meta.get("engine"):
+        meta["engine"] = _LEGACY_ENGINE_ID_FALLBACK
     save_variant_manifest(variant_dir, meta)
 
     return True

@@ -45,13 +45,28 @@ def _safe_extract_path(base_dir: Path, member_name: str) -> Path:
     return destination
 
 
+DATABASE_NAME = "audiobook_studio.db"
+# SQLite files that belong to whatever database sat at DATABASE_NAME before.
+# Left beside a restored database, SQLite would replay them into it.
+DATABASE_SIDECAR_SUFFIXES = ("-wal", "-shm", "-journal")
+
+
+def _remove_stale_database_sidecars(database_path: Path) -> None:
+    for suffix in DATABASE_SIDECAR_SUFFIXES:
+        sidecar = database_path.with_name(database_path.name + suffix)
+        if sidecar.is_file() or sidecar.is_symlink():
+            sidecar.unlink()
+
+
 def restore_demo_bundle(base_dir: Path, zip_path: Path) -> list[Path]:
     extracted: list[Path] = []
     with zipfile.ZipFile(zip_path) as archive:
-        for member in archive.infolist():
-            if member.is_dir():
-                continue
-            destination = _safe_extract_path(base_dir, member.filename)
+        members = [member for member in archive.infolist() if not member.is_dir()]
+        # Check every entry before writing anything, so a bad bundle leaves the folder as it was.
+        destinations = [(member, _safe_extract_path(base_dir, member.filename)) for member in members]
+        for member, destination in destinations:
+            if member.filename.strip("/") == DATABASE_NAME:
+                _remove_stale_database_sidecars(destination)
             destination.parent.mkdir(parents=True, exist_ok=True)
             with archive.open(member) as src, destination.open("wb") as dst:
                 shutil.copyfileobj(src, dst)

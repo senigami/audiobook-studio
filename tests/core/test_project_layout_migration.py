@@ -1,4 +1,5 @@
 import errno
+import json
 from pathlib import Path
 import logging
 import shutil
@@ -436,3 +437,68 @@ def test_unreadable_manifest_gets_one_warning_per_boot_and_is_not_pending():
     warnings = [m for lvl, m in collector.records if lvl == logging.WARNING]
     assert len(warnings) == 1 and project_id in warnings[0]
     assert not [m for _l, m in collector.records if "need the v2 layout migration" in m]
+
+
+def _flat_v1_voice(folder: str, profile: dict) -> Path:
+    voice_dir = config.VOICES_DIR / folder
+    voice_dir.mkdir(parents=True)
+    (voice_dir / "profile.json").write_text(json.dumps(profile), encoding="utf-8")
+    (voice_dir / "sample.mp3").write_bytes(b"mp3")
+    return voice_dir
+
+
+def test_v1_voices_speakers_and_line_voices_are_upgraded_at_boot():
+    """#343 findings 7 and 8: a v1 library is fully upgraded by startup alone.
+
+    Voices move to the v2 layout during startup (not on the first voices-list
+    call), a speaker default that names no profile ("Vlad_1") is repointed, and
+    a line whose voice v1 copied from its character follows the character again.
+    A line voice that resolves elsewhere, or not at all, is the user's and stays.
+    """
+    from app.db.characters import create_character
+    from app.db.speakers_crud import create_speaker, get_speaker
+
+    _flat_v1_voice("Vlad - Young", {"speaker_id": "vlad-id", "variant_name": "Young"})
+    _flat_v1_voice("Mira", {"speaker_id": "mira-id", "variant_name": "Calm"})
+    speaker_id = create_speaker("Vlad", default_profile_name="Vlad_1")
+    project_id, chapter_id, _root = _make_v1_project(
+        "Voices Book", chapter_text="First line here. Second line here. Third line here. Fourth line here."
+    )
+    character_id = create_character(project_id, "Vee", speaker_profile_name="Vlad")
+    with get_connection() as conn:
+        segment_ids = [row[0] for row in conn.execute(
+            "SELECT id FROM chapter_segments WHERE chapter_id=? ORDER BY segment_order", (chapter_id,)
+        ).fetchall()]
+    assert len(segment_ids) >= 4
+    line_voices = ["Vlad - Young", "Mira", "Gone - Away", None]
+    for segment_id, voice in zip(segment_ids, line_voices):
+        _sql("UPDATE chapter_segments SET character_id=?, speaker_profile_name=? WHERE id=?", (character_id, voice, segment_id))
+
+    _run_startup()
+
+    young = config.VOICES_DIR / "Vlad" / "Young" / "profile.json"
+    assert json.loads(young.read_text(encoding="utf-8"))["engine"] == "xtts"
+    assert (config.VOICES_DIR / "Mira" / "Calm" / "sample.mp3").exists()
+    assert not (config.VOICES_DIR / "Vlad - Young").exists()
+    assert get_speaker(speaker_id)["default_profile_name"] == "Vlad"
+    with get_connection() as conn:
+        after = dict(conn.execute(
+            "SELECT id, speaker_profile_name FROM chapter_segments WHERE chapter_id=?", (chapter_id,)
+        ).fetchall())
+    assert [after[sid] for sid in segment_ids[:4]] == [None, "Mira", "Gone - Away", None]
+
+
+def test_speaker_default_that_names_a_real_variant_is_kept():
+    """Only a default naming no existing profile is repointed; a user's variant choice stays."""
+    from app.db.migration import migrate_voice_profiles
+    from app.db.speakers_crud import create_speaker, get_speaker
+    from app.domain.voices.migration import migrate_voices_to_v2
+
+    _flat_v1_voice("Drac - Angry", {"speaker_id": "drac-id", "variant_name": "Angry"})
+    _flat_v1_voice("Drac - Calm", {"speaker_id": "drac-id", "variant_name": "Calm"})
+    kept_id = create_speaker("Drac", default_profile_name="Drac - Calm")
+    assert migrate_voices_to_v2() is True
+
+    migrate_voice_profiles()
+
+    assert get_speaker(kept_id)["default_profile_name"] == "Drac - Calm"

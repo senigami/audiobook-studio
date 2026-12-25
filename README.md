@@ -40,19 +40,18 @@ Step-by-step setup, feature walkthroughs, and troubleshooting.
 XTTS is the private local-default engine. Voxtral and ElevenLabs are optional cloud voice engines: install either one from the Engines page, then add your own API key.
 
 > [!IMPORTANT]
-> **This is the current recommended release line for new users.**
-> It keeps XTTS as the private local-default path, offers Voxtral and ElevenLabs as optional installs from the Engines page, and includes the latest patch-line fixes for persisted voice defaults, clearer XTTS startup visibility, and post-1.8.0 workflow stability.
+> **Studio 2.0 is the line to install for new users.**
+> XTTS runs on your machine and is the default engine. Cloud engines (ElevenLabs, Voxtral) are optional plugins: install one from the Engines page and add your own API key. A v1 library upgrades the first time 2.0 starts: voices, books and finished chapter audio move to the 2.0 layout, and the database is backed up first.
 
 <details>
-<summary>What's New In The Current Release</summary>
-## What's New In The Current Release
+<summary>What's new in Studio 2.0</summary>
 
-- **Project and chapter voice choices now persist correctly**: Voice selections now save through the API, survive refreshes, and properly clear back to inherited defaults when you choose the default option again.
-- **Default voice labels are clearer**: Default options now show the actual effective fallback voice in parentheses using the same display-name logic as the rest of the picker.
-- **XTTS first-run setup is easier to understand**: Worker output now surfaces more Hugging Face and model-download progress so long first-run preparation looks like active work instead of a silent stall.
-- **Patch-line stability work continues**: This release keeps the local-first XTTS path and the optional cloud engines while tightening the voice workflow and speeding up PR validation.
+- **Engines are plugins**: XTTS ships with the app; cloud engines install from the Engines page. Engines run in a separate TTS server process that the app watches and restarts if it stops.
+- **A chapter editor built for repair**: write, cast, revise and listen to a chapter line by line, and re-render only the lines you changed.
+- **Voices with variants**: one voice can hold several variants (Calm, Angry, Young), each with its own sample, and every line a character speaks follows that character's voice unless you give the line its own.
+- **A queue you can see**: renders show live progress, can be paused and stopped, and pick up where they left off after a restart.
 
-If you want the earlier patch-release details for chunking, playback, and Windows startup fixes, see the [changelog](https://github.com/senigami/audiobook-studio/wiki/Changelog).
+For the full list of changes, see the [changelog](https://github.com/senigami/audiobook-studio/wiki/Changelog).
 </details>
 
 ## Why People Use It
@@ -243,7 +242,7 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1 -Reload
 powershell -ExecutionPolicy Bypass -File .\run.ps1 -Port 9000
 ```
 
-###Manual Install
+### Manual Install
 <details>
 <summary>Manual Install Steps</summary>
 

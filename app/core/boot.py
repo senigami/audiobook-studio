@@ -114,6 +114,23 @@ def run_schema_migrations() -> None:
         conn.close()
 
 
+def run_voice_layout_migration() -> None:
+    """Move every v1 flat voice folder into the v2 ``voices/<voice>/<variant>/`` layout.
+
+    Runs in the startup handler before the speaker reconciliation and the
+    project layout migration, so both of those, and the first request, see the
+    v2 voice layout. Idempotent: a voice root that already has ``voice.json``
+    is only backfilled. A failure is logged and never stops the boot.
+    """
+    try:
+        from app.domain.voices.migration import migrate_voices_to_v2  # noqa: PLC0415
+
+        if not migrate_voices_to_v2():
+            logger.warning("Startup: voice layout migration did not finish; see the error above.")
+    except Exception:
+        logger.exception("Voice layout migration failed during boot.")
+
+
 def run_project_layout_migration() -> None:
     """Move every project still in the v1 flat layout into the v2 chapter folders.
 

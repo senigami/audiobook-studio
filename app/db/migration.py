@@ -184,6 +184,18 @@ def migrate_legacy_project_covers() -> int:
     return len(migrated_updates)
 
 
+def _resolve_profile_dir(voices_dir: Path, profile_name: Optional[str]) -> Optional[Path]:
+    """The existing v2 profile folder a profile name points at, or None."""
+    from .speaker_paths import resolve_existing_profile_dir
+
+    if not profile_name:
+        return None
+    try:
+        return resolve_existing_profile_dir(voices_dir, profile_name)
+    except ValueError:
+        return None
+
+
 def migrate_voice_profiles(voices_dir: Optional[Path] = None) -> None:
     """
     Migration: Reconciles speaker metadata and default profile assignments
@@ -222,11 +234,17 @@ def migrate_voice_profiles(voices_dir: Optional[Path] = None) -> None:
 
         # Check for v2 structure
         voice_json = voice_dir / "voice.json"
+        has_default_variant = True
         if voice_json.exists():
-            # Authoritative V2 structure: resolve to Default variant
+            # Authoritative V2 structure: the Default variant, else the voice's
+            # recorded default variant (a v1 "Male - Young" has no Default).
             variant_dir = voice_dir / "Default"
             if not variant_dir.is_dir():
-                continue
+                has_default_variant = False
+                resolved = _resolve_profile_dir(voices_dir, speaker_name)
+                if resolved is None:
+                    continue
+                variant_dir = resolved
             meta_path_full = variant_dir / "profile.json"
         else:
             # LEGACY FALLBACK: Flat layout
@@ -254,8 +272,14 @@ def migrate_voice_profiles(voices_dir: Optional[Path] = None) -> None:
             except Exception:
                 logger.warning("Failed to persist base profile metadata for %s", speaker_name, exc_info=True)
 
-        if speaker.get("default_profile_name") != speaker_name:
-            pending_updates.append((speaker_name, time.time(), speaker["id"]))
+        current_default = speaker.get("default_profile_name")
+        if current_default != speaker_name:
+            # With a Default variant the speaker name is always the default
+            # (unchanged rule). Without one, only a default that names no
+            # existing profile (v1's "Male_1") is repointed: a valid choice
+            # such as "Dracula - Calm" is the user's and stays.
+            if has_default_variant or _resolve_profile_dir(voices_dir, current_default) is None:
+                pending_updates.append((speaker_name, time.time(), speaker["id"]))
 
     if pending_updates:
         with _db_lock:

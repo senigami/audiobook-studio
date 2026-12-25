@@ -374,6 +374,11 @@ def startup_event():
     from ..core.boot import run_schema_migrations
     run_schema_migrations()
 
+    # Move v1 flat voice folders into the v2 layout first, so the speaker
+    # reconciliation and the project migration below resolve v2 voices.
+    from ..core.boot import run_voice_layout_migration
+    run_voice_layout_migration()
+
     # Reconcile speaker metadata and default profile assignments during transition to v2 storage.
     try:
         from ..db.migration import migrate_voice_profiles
