@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Changed] - 2026-12-24
 
+- **For plugin authors, a smaller app adapter (plugin SDK 1.5):** an engine's app adapter no longer needs `validate_environment` or `build_voice_asset`. Nothing ever called them, so every engine had them only to raise an error. Engines that still have them keep loading and working with no change, and you can delete them whenever you like once you test against SDK 1.5 or later.
+
 - **Guides for adding and publishing engines:** the Engines part of [[Settings]] now walks through adding an engine with **Get** from the official list or by pasting a GitHub link, and what to do before turning it on. Plugin authors get a new page, Publishing a TTS plugin for Audiobook Studio, covering the template, the manifest, sharing a repository link, and how the official list pins each engine to a checked commit.
 
 - **Text sizes tidied:** text across the app now uses the same small set of sizes. Most labels and captions moved by less than a pixel and a few headings by a little more, so text lines up more evenly from page to page.

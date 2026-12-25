@@ -133,10 +133,16 @@ def test_describe_health_message_never_mentions_install_deps(monkeypatch):
 def test_xtts_adapter_satisfies_the_sdk_protocol_without_inheriting():
     """Issue #200 Stage C: the adapter subclasses nothing host-side.
 
-    The nine-method contract is satisfied structurally, so tts_xtts can be
+    The seven-method contract is satisfied structurally, so tts_xtts can be
     extracted into its own repo without the app package on the path.
     """
     from studio_plugin_sdk import VoiceEngineAdapter
 
     assert XttsVoiceEngine.__bases__ == (object,)
     assert isinstance(_make_engine(), VoiceEngineAdapter)
+
+
+def test_xtts_adapter_drops_the_stubs_removed_in_sdk_1_5():
+    """Plan 06 PL-5: the two raising stubs are gone from the bundled adapter."""
+    assert not hasattr(XttsVoiceEngine, "validate_environment")
+    assert not hasattr(XttsVoiceEngine, "build_voice_asset")

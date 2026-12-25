@@ -183,24 +183,6 @@ class XttsVoiceEngine:
         """
         return {}
 
-    def validate_environment(self) -> None:
-        """Not implemented on the app side.
-
-        Readiness for XTTS is a filesystem check of the external ~/xtts-env,
-        reported through describe_health(). Kept on the contract, and raising,
-        exactly as the inherited BaseVoiceEngine version did.
-        """
-        raise NotImplementedError("XTTS readiness is reported by describe_health(), not validate_environment().")
-
-    def build_voice_asset(self, request: dict[str, object]) -> dict[str, object]:
-        """Not implemented on the app side.
-
-        XTTS voice assets are built through the TTS Server's own job path.
-        Kept on the contract, and raising, exactly as the inherited
-        BaseVoiceEngine version did.
-        """
-        raise NotImplementedError("XTTS does not build voice assets through the app adapter.")
-
     def validate_request(self, request: dict[str, object]) -> None:
         """Describe XTTS request validation."""
         if not isinstance(request, dict):

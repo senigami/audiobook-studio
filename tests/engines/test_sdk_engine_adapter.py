@@ -24,20 +24,21 @@ from studio_plugin_sdk.engine_adapter import (
 from studio_plugin_sdk.engine_errors import EngineRequestError
 
 
-# The nine methods the app-adapter contract requires, written as literals.
+# The seven methods the app-adapter contract requires, written as literals.
+# SDK 1.5 (plan 06 PL-5) dropped validate_environment and build_voice_asset.
 _EXPECTED_PROTOCOL_METHODS = frozenset(
     {
         "hooks",
         "describe_health",
-        "validate_environment",
         "validate_request",
         "synthesize",
         "preview",
         "settings_schema",
         "current_settings",
-        "build_voice_asset",
     }
 )
+
+_DROPPED_IN_SDK_1_5 = ("validate_environment", "build_voice_asset")
 
 
 class TestProtocolShape:
@@ -50,22 +51,59 @@ class TestProtocolShape:
         }
         assert declared == _EXPECTED_PROTOCOL_METHODS
 
-    def test_a_class_with_all_nine_methods_satisfies_it(self) -> None:
-        class Complete:
+    def test_the_dropped_methods_are_not_on_the_protocol(self) -> None:
+        for name in _DROPPED_IN_SDK_1_5:
+            assert not hasattr(VoiceEngineAdapter, name), name
+
+    def test_a_class_with_the_seven_methods_satisfies_it(self) -> None:
+        """An engine written for SDK 1.5 defines only the seven."""
+
+        class Current:
             def hooks(self): ...
             def describe_health(self): ...
-            def validate_environment(self): ...
             def validate_request(self, request): ...
             def synthesize(self, request): ...
             def preview(self, request): ...
             def settings_schema(self): ...
             def current_settings(self): ...
-            def build_voice_asset(self, request): ...
 
-        assert isinstance(Complete(), VoiceEngineAdapter)
+        assert isinstance(Current(), VoiceEngineAdapter)
+
+    def test_a_pre_1_5_adapter_that_keeps_the_old_methods_still_satisfies_it(self) -> None:
+        """Compatibility: the extracted engine repos (senigami/studio-tts-*) still
+        define all nine, raising NotImplementedError from the two dropped ones.
+        They must keep satisfying the Protocol with no change on their side."""
+
+        class Legacy:
+            def hooks(self): ...
+            def describe_health(self): ...
+            def validate_environment(self):
+                raise NotImplementedError
+            def validate_request(self, request): ...
+            def synthesize(self, request): ...
+            def preview(self, request): ...
+            def settings_schema(self): ...
+            def current_settings(self): ...
+            def build_voice_asset(self, request):
+                raise NotImplementedError
+
+        assert isinstance(Legacy(), VoiceEngineAdapter)
 
     def test_a_class_missing_one_method_does_not(self) -> None:
         class MissingPreview:
+            def hooks(self): ...
+            def describe_health(self): ...
+            def validate_request(self, request): ...
+            def synthesize(self, request): ...
+            def settings_schema(self): ...
+            def current_settings(self): ...
+
+        assert not isinstance(MissingPreview(), VoiceEngineAdapter)
+
+    def test_the_old_methods_do_not_stand_in_for_a_required_one(self) -> None:
+        """A pre-1.5 adapter missing a still-required method is still rejected."""
+
+        class LegacyMissingPreview:
             def hooks(self): ...
             def describe_health(self): ...
             def validate_environment(self): ...
@@ -75,7 +113,7 @@ class TestProtocolShape:
             def current_settings(self): ...
             def build_voice_asset(self, request): ...
 
-        assert not isinstance(MissingPreview(), VoiceEngineAdapter)
+        assert not isinstance(LegacyMissingPreview(), VoiceEngineAdapter)
 
 
 class TestNormalizeOutputFormat:

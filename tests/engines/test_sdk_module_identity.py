@@ -51,7 +51,7 @@ class TestEngineIdentity:
         A plugin adapter no longer needs the base class: it satisfies
         ``studio_plugin_sdk.VoiceEngineAdapter`` (a Protocol, so nothing is
         inherited) and calls the four request helpers as module-level SDK
-        functions. Publishing ``BaseVoiceEngine`` would ship nine
+        functions. Publishing ``BaseVoiceEngine`` would ship its
         ``NotImplementedError`` stubs and four concrete method bodies into the
         contract, and put a second engine base class next to
         ``StudioTTSEngine`` for plugin authors to confuse it with.
