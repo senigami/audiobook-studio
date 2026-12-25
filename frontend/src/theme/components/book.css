@@ -1151,7 +1151,9 @@
 }
 
 .resync-modal-btn {
-  flex: 1;
+  /* Sized to the words so "Commit and Queue" stays on one line. */
+  flex: 1 1 auto;
+  white-space: nowrap;
   padding: var(--space-3);
   border-radius: 12px;
 }

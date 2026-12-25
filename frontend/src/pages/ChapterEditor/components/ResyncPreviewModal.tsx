@@ -19,9 +19,9 @@ export interface ResyncPreviewData {
 interface ResyncPreviewModalProps {
   isOpen: boolean;
   data: ResyncPreviewData | null;
-  /** Apply and render: save the text, then render only the changed lines. */
+  /** Commit and Queue: save the text, then render only the changed lines. */
   onConfirm: () => void;
-  /** Apply: save the text without rendering. Hidden when omitted. */
+  /** Commit Only: save the text without rendering. Hidden when omitted. */
   onApply?: () => void;
   onCancel: () => void;
   loading: boolean;
@@ -88,7 +88,7 @@ export const ResyncPreviewModal: React.FC<ResyncPreviewModalProps> = ({
 
             <div className="resync-modal-title-block">
               <h3 id="resync-modal-title" className="resync-modal-title">
-                Apply these changes?
+                Commit These Changes?
               </h3>
               <p className="resync-modal-description">
                 Changed lines need a new render. Here is what happens to your speaker assignments.
@@ -201,7 +201,7 @@ export const ResyncPreviewModal: React.FC<ResyncPreviewModalProps> = ({
                   className="btn-ghost resync-modal-btn"
                   style={{ opacity: (loading || !data) ? 0.5 : 1 }}
                 >
-                  Apply
+                  Commit Only
                 </button>
               )}
               <button
@@ -210,7 +210,7 @@ export const ResyncPreviewModal: React.FC<ResyncPreviewModalProps> = ({
                 className={`resync-modal-btn resync-modal-btn--confirm ${data?.is_destructive ? 'btn-danger' : 'btn-primary'}`}
                 style={{ opacity: (loading || !data) ? 0.5 : 1 }}
               >
-                {loading ? <RefreshCw size={18} className="animate-spin" /> : 'Apply and render'}
+                {loading ? <RefreshCw size={18} className="animate-spin" /> : 'Commit and Queue'}
               </button>
             </div>
           </motion.div>

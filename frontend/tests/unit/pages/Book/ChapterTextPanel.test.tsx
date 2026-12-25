@@ -132,7 +132,7 @@ describe('ChapterTextPanel', () => {
     await waitFor(() => {
       expect(api.previewSourceTextResync).toHaveBeenCalledWith('chapter-rendered', 'Updated rendered text');
     });
-    expect(await screen.findByRole('dialog', { name: 'Apply these changes?' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Commit These Changes?' })).toBeInTheDocument();
   });
 
   it('reports dirty via onDirtyChange while a produced chapter has an uncommitted edit, and clears it on commit', async () => {
@@ -158,8 +158,8 @@ describe('ChapterTextPanel', () => {
     await waitFor(() => {
       expect(api.previewSourceTextResync).toHaveBeenCalled();
     });
-    const dialog = await screen.findByRole('dialog', { name: 'Apply these changes?' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply and render' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Commit These Changes?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Commit and Queue' }));
 
     await waitFor(() => {
       expect(onDirtyChange).toHaveBeenLastCalledWith(false);
@@ -195,12 +195,12 @@ describe('ChapterTextPanel', () => {
       target: { value: 'Updated rendered text' },
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Commit changes' }));
-    return screen.findByRole('dialog', { name: 'Apply these changes?' });
+    return screen.findByRole('dialog', { name: 'Commit These Changes?' });
   }
 
-  it('Apply and render saves the text, then queues the chapter without force so only changed lines render (#424)', async () => {
+  it('Commit and Queue saves the text, then queues the chapter without force so only changed lines render (#424)', async () => {
     const dialog = await openResyncDialog();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply and render' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Commit and Queue' }));
 
     await waitFor(() => {
       expect(api.addProcessingQueue).toHaveBeenCalledTimes(1);
@@ -211,12 +211,12 @@ describe('ChapterTextPanel', () => {
       .toBeLessThan(vi.mocked(api.addProcessingQueue).mock.invocationCallOrder[0]);
   });
 
-  it('Apply saves the text without queueing a render (#424)', async () => {
+  it('Commit Only saves the text without queueing a render (#424)', async () => {
     const dialog = await openResyncDialog();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Commit Only' }));
 
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Apply these changes?' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'Commit These Changes?' })).not.toBeInTheDocument();
     });
     expect(api.updateChapter).toHaveBeenCalledWith('chapter-rendered', { text_content: 'Updated rendered text', base_revision: 'rev-0' });
     expect(api.addProcessingQueue).toHaveBeenCalledTimes(0);

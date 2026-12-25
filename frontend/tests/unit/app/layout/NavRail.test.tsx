@@ -3,7 +3,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NavRail } from '@/app/layout/NavRail';
 import { recordRecentBook, resetRecentBooksCacheForTests } from '@/app/layout/recentBooks';
-import { closeQueueDrawer, getQueueDrawerOpen } from '@/app/queueDrawerStore';
+import { closeQueueDrawer, getQueueDrawerOpen, openQueueDrawer } from '@/app/queueDrawerStore';
 import { STORAGE_KEY as RAIL_STORAGE_KEY } from '@/utils/railState';
 
 function LocationProbe() {
@@ -289,5 +289,72 @@ describe('NavRail', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  describe('queue shortcut and open state (U5)', () => {
+    const renderRail = (queueCount?: number) =>
+      render(
+        <MemoryRouter initialEntries={['/library']}>
+          <input aria-label="Notes" />
+          <div contentEditable suppressContentEditableWarning data-testid="editable" />
+          <NavRail queueCount={queueCount} />
+        </MemoryRouter>,
+      );
+
+    it('toggles the queue slide-out on Alt+Q (matched by code, since Option+Q types a character on a Mac)', () => {
+      renderRail();
+      fireEvent.keyDown(window, { key: '\u0153', code: 'KeyQ', altKey: true });
+      expect(getQueueDrawerOpen()).toBe(true);
+      fireEvent.keyDown(window, { key: '\u0153', code: 'KeyQ', altKey: true });
+      expect(getQueueDrawerOpen()).toBe(false);
+    });
+
+    it('ignores Alt+Q while focus is in a text input or an editable region', () => {
+      renderRail();
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Notes' }), { key: '\u0153', code: 'KeyQ', altKey: true });
+      expect(getQueueDrawerOpen()).toBe(false);
+      fireEvent.keyDown(screen.getByTestId('editable'), { key: '\u0153', code: 'KeyQ', altKey: true });
+      expect(getQueueDrawerOpen()).toBe(false);
+    });
+
+    it('does not fire on a plain Q or on Q with another modifier', () => {
+      renderRail();
+      fireEvent.keyDown(window, { key: 'q', code: 'KeyQ' });
+      fireEvent.keyDown(window, { key: 'q', code: 'KeyQ', ctrlKey: true });
+      fireEvent.keyDown(window, { key: 'q', code: 'KeyQ', metaKey: true, altKey: true });
+      expect(getQueueDrawerOpen()).toBe(false);
+    });
+
+    it('shows the shortcut in the Queue item tooltip and aria-keyshortcuts', () => {
+      renderRail();
+      const queueButton = screen.getByRole('button', { name: 'Queue' });
+      expect(queueButton).toHaveAttribute('aria-keyshortcuts', 'Alt+Q');
+      expect(queueButton.getAttribute('title')).toMatch(/^Queue (\u2325Q|Alt\+Q)$/);
+    });
+
+    it('draws the pressed style only while the slide-out is open', () => {
+      renderRail();
+      const queueButton = screen.getByRole('button', { name: 'Queue' });
+      expect(queueButton).not.toHaveClass('nav-rail__item--pressed');
+      act(() => openQueueDrawer());
+      expect(queueButton).toHaveClass('nav-rail__item--pressed');
+      expect(screen.getByRole('button', { name: 'Library' })).not.toHaveClass('nav-rail__item--pressed');
+      act(() => closeQueueDrawer());
+      expect(queueButton).not.toHaveClass('nav-rail__item--pressed');
+    });
+
+    it('caps the badge at 99+ and keeps the real count in the accessible name', () => {
+      renderRail(108);
+      const queueButton = screen.getByRole('button', { name: 'Queue, 108 active' });
+      expect(within(queueButton).getByText('99+')).toBeTruthy();
+      expect(within(queueButton).queryByText('108')).toBeNull();
+    });
+
+    it('shows 99 as is and rings the badge when the rail is collapsed', () => {
+      localStorage.setItem(RAIL_STORAGE_KEY, 'true');
+      renderRail(99);
+      const queueButton = screen.getByRole('button', { name: 'Queue, 99 active' });
+      expect(within(queueButton).getByText('99')).toBeTruthy();
+      expect(queueButton.querySelector('.nav-rail__badge--collapsed')).not.toBeNull();
+    });
   });
 });

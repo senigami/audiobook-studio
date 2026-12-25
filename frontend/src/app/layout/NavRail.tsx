@@ -26,6 +26,18 @@ interface NavRailProps {
 const HOVER_EXPAND_DELAY_MS = 220;
 const HOVER_COLLAPSE_DELAY_MS = 200;
 
+const MAX_BADGE_COUNT = 99;
+const IS_MAC = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent || '');
+const QUEUE_SHORTCUT_LABEL = IS_MAC ? '\u2325Q' : 'Alt+Q';
+const QUEUE_ARIA_SHORTCUT = 'Alt+Q';
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable || target.closest('[contenteditable]:not([contenteditable="false"])')) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
 export function NavRail({ queueCount }: NavRailProps) {
   const collapsed = useRailCollapsed();
   const railWidth = useRailWidth();
@@ -54,6 +66,21 @@ export function NavRail({ queueCount }: NavRailProps) {
   const queueDrawerOpen = useSyncExternalStore(subscribeQueueDrawer, getQueueDrawerOpen, getQueueDrawerOpen);
   const panelQueueRef = useRef<HTMLButtonElement | null>(null);
   const showOverlay = collapsed && hoverExpanded;
+
+  // Option+Q (Mac) or Alt+Q toggles the queue slide-out from anywhere. The
+  // physical key is matched (`code`) because Option+Q types a character in
+  // `key` on a Mac. A text field keeps the keystroke.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== 'KeyQ' || !event.altKey) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.repeat) return;
+      if (isEditableTarget(event.target)) return;
+      event.preventDefault();
+      toggleQueueDrawer();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const finishResize = useCallback(() => {
     dragStateRef.current = null;
@@ -145,6 +172,7 @@ export function NavRail({ queueCount }: NavRailProps) {
     const isActive = activeNavId === item.id;
     const showBadge = item.badge === 'queue' && typeof queueCount === 'number' && queueCount > 0;
     const badgeLabel = showBadge ? `${item.label}, ${queueCount} active` : item.label;
+    const badgeText = typeof queueCount === 'number' && queueCount > MAX_BADGE_COUNT ? `${MAX_BADGE_COUNT}+` : queueCount;
 
     if (item.opensQueueDrawer) {
       return (
@@ -152,11 +180,16 @@ export function NavRail({ queueCount }: NavRailProps) {
           key={item.id}
           ref={variant === 'panel' ? panelQueueRef : undefined}
           type="button"
-          className={isActive ? 'nav-rail__item nav-rail__item--active' : 'nav-rail__item'}
+          className={[
+            'nav-rail__item',
+            isActive ? 'nav-rail__item--active' : '',
+            queueDrawerOpen ? 'nav-rail__item--pressed' : '',
+          ].filter(Boolean).join(' ')}
           aria-label={badgeLabel}
           aria-haspopup="dialog"
           aria-expanded={queueDrawerOpen}
-          title={compact ? item.label : undefined}
+          aria-keyshortcuts={QUEUE_ARIA_SHORTCUT}
+          title={`${item.label} ${QUEUE_SHORTCUT_LABEL}`}
           onClick={() => {
             if (variant === 'overlay') {
               // The hover overlay goes away once the pointer reaches the
@@ -170,14 +203,14 @@ export function NavRail({ queueCount }: NavRailProps) {
             toggleQueueDrawer();
           }}
         >
-          <item.icon aria-hidden="true" size={18} strokeWidth={isActive ? 2.4 : 2} />
+          <item.icon aria-hidden="true" size={18} strokeWidth={isActive || queueDrawerOpen ? 2.4 : 2} />
           {showLabels ? <span className="nav-rail__label">{item.label}</span> : null}
           {showBadge ? (
             <span
               aria-hidden="true"
               className={compact ? 'nav-rail__badge nav-rail__badge--collapsed' : 'nav-rail__badge'}
             >
-              {queueCount}
+              {badgeText}
             </span>
           ) : null}
         </button>
