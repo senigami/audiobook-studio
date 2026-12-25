@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-25
+
+- **Open the queue from the keyboard:** press **Option+Q** (Mac) or **Alt+Q** to open or close the queue panel from any page. It does nothing while you are typing in a text field. The shortcut shows when you hover the Queue item in the sidebar.
+- **The Queue item shows when the panel is open:** while the queue panel is open, the sidebar's Queue item is drawn as pressed, so it no longer looks like the page you are on. The count badge keeps its digits steady, shows 99+ for a long queue, and has a ring around it when the sidebar is collapsed.
+- **The text commit dialog says "commit":** after you edit the text of a chapter that has audio, the preview asks "Commit These Changes?" with **Commit Only** (saves the text) and **Commit and Queue** (saves it and renders only the changed lines). What the buttons do has not changed.
+
 ## [Fixed] - 2026-12-25
 
 - **Install finds Python 3.11 on its own:** with no Python 3.11 on the machine, the launcher now asks `uv` to fetch one first, then falls back to `conda`, and retries `conda` with its classic solver when the default one cannot load (the Pinokio failure on some Macs).

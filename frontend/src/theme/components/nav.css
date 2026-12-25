@@ -108,6 +108,18 @@
   font-weight: 600;
 }
 
+/* Queue slide-out open: a pressed toggle (neutral fill, accent glyph and
+   label), distinct from the tinted route-active row. Wins over route-active
+   when the Queue page is also showing. */
+.nav-rail__item--pressed,
+.nav-rail__item--pressed:hover,
+.nav-rail__item--active.nav-rail__item--pressed,
+.nav-rail__item--active.nav-rail__item--pressed:hover {
+  background: var(--surface-pressed);
+  color: var(--action-primary);
+  font-weight: 600;
+}
+
 /* Recent book row: a small cover in place of the icon. */
 .nav-rail__book-cover {
   display: inline-flex;
@@ -239,6 +251,7 @@
   color: var(--text-on-accent);
   font-size: var(--type-micro);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
   flex-shrink: 0;
 }
@@ -247,6 +260,12 @@
   position: absolute;
   top: 0.25rem;
   right: 0.25rem;
+  /* A ring in the rail colour separates the pill from the icon it overlaps. */
+  box-shadow: 0 0 0 2px var(--surface-alt);
+}
+
+.nav-rail__item--pressed .nav-rail__badge--collapsed {
+  box-shadow: 0 0 0 2px var(--surface-pressed);
 }
 
 .nav-rail__bottom {

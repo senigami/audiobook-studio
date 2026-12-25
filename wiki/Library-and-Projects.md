@@ -90,7 +90,7 @@ The editor saves 1.5 seconds after you stop typing, and again when you leave the
 
 ### Editing a rendered chapter
 
-When you change the text of a chapter that already has audio, a preview lists what changes: lines that lose their voice (and which character they had) and lines that need a new render. **Apply and render** renders only those lines; **Apply** saves without rendering.
+When you change the text of a chapter that already has audio, a preview lists what changes: lines that lose their voice (and which character they had) and lines that need a new render. **Commit and Queue** renders only those lines; **Commit Only** saves without rendering.
 
 ### When lines fail
 
