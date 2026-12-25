@@ -1,4 +1,7 @@
 import re
+import sqlite3
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -9,17 +12,86 @@ from app.domain.demo_bundle import demo_restore_needed, restore_demo_bundle
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_demo_restore_needed_only_when_library_is_empty(tmp_path):
+def _make_database(path: Path, *, migrations: int, settings: bool = False) -> None:
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at REAL NOT NULL)")
+    for version in range(1, migrations + 1):
+        conn.execute("INSERT INTO schema_migrations VALUES (?, ?, 0)", (version, f"m{version}"))
+    if settings:
+        conn.execute("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)")
+        conn.execute("INSERT INTO settings VALUES ('default_engine', 'xtts')")
+    conn.commit()
+    conn.close()
+
+
+def test_demo_restore_needed_on_a_true_first_run(tmp_path):
     assert demo_restore_needed(tmp_path)
 
-    (tmp_path / "audiobook_studio.db").write_bytes(b"sqlite bootstrap")
+    (tmp_path / "audiobook_studio.db").write_bytes(b"")
+    assert demo_restore_needed(tmp_path)
+
+    # The database init_db makes on a fresh install: tables, no applied migrations.
+    (tmp_path / "audiobook_studio.db").unlink()
+    _make_database(tmp_path / "audiobook_studio.db", migrations=0)
     assert demo_restore_needed(tmp_path)
 
     (tmp_path / "projects").mkdir()
     assert demo_restore_needed(tmp_path)
 
+
+def test_demo_restore_not_needed_when_the_library_has_content(tmp_path):
+    (tmp_path / "projects").mkdir()
     (tmp_path / "projects" / "example").mkdir()
     assert not demo_restore_needed(tmp_path)
+
+
+def test_demo_restore_keeps_a_database_with_settings_when_the_library_is_empty(tmp_path):
+    # #638: every book and voice deleted, settings and engines kept. The database
+    # is the user's, and the empty folders must not send the demo over it.
+    _make_database(tmp_path / "audiobook_studio.db", migrations=3, settings=True)
+    (tmp_path / "projects").mkdir()
+    (tmp_path / "voices").mkdir()
+
+    assert not demo_restore_needed(tmp_path)
+
+
+def test_demo_restore_keeps_a_legacy_database_with_rows_and_no_migrations_table(tmp_path):
+    db = tmp_path / "audiobook_studio.db"
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE projects (id TEXT)")
+    conn.execute("INSERT INTO projects VALUES ('p1')")
+    conn.commit()
+    conn.close()
+    (tmp_path / "projects").mkdir()
+    (tmp_path / "voices").mkdir()
+
+    assert not demo_restore_needed(tmp_path)
+
+
+def test_demo_restore_runs_for_a_database_with_empty_tables_and_no_migrations_table(tmp_path):
+    db = tmp_path / "audiobook_studio.db"
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE projects (id TEXT)")
+    conn.commit()
+    conn.close()
+
+    assert demo_restore_needed(tmp_path)
+
+
+def test_demo_restore_keeps_a_database_sqlite_cannot_read(tmp_path):
+    (tmp_path / "audiobook_studio.db").write_bytes(b"not a sqlite file, but not ours to overwrite")
+
+    assert not demo_restore_needed(tmp_path)
+
+
+def test_status_command_reports_library_present_for_an_empty_library_with_settings(tmp_path):
+    _make_database(tmp_path / "audiobook_studio.db", migrations=2, settings=True)
+    result = subprocess.run(
+        [sys.executable, "-m", "app.domain.demo_bundle", "status", "--base-dir", str(tmp_path)],
+        cwd=REPO_ROOT, capture_output=True, text=True, timeout=60,
+    )
+    assert result.returncode == 1
+    assert result.stdout.strip() == "library-present"
 
 
 def test_restore_demo_bundle_extracts_supported_entries(tmp_path):

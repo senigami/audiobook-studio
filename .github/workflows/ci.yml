@@ -213,11 +213,11 @@ jobs:
         with:
           python-version: "3.11"
           cache: "pip"
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: requirements*.txt
 
       - name: Install backend dependencies
         if: steps.changes.outputs.run == 'true'
-        run: python -m pip install -r requirements.txt
+        run: python -m pip install -r requirements-dev.txt -c requirements.lock
 
       # The pytest gate runs whatever backend tests are in the diff, as backend-full does.
       - name: Install ffmpeg
@@ -263,7 +263,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt -c requirements.lock
 
       - name: Lint with ruff
         run: ruff check .
@@ -295,7 +295,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt -c requirements.lock
 
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
@@ -430,10 +430,10 @@ jobs:
         with:
           python-version: "3.11"
           cache: "pip"
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: requirements*.txt
 
       - name: Install backend dependencies
-        run: python -m pip install -r requirements.txt
+        run: python -m pip install -r requirements-dev.txt -c requirements.lock
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

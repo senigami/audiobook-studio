@@ -4,10 +4,10 @@ From nothing to a narrated chapter. The first launch does most of the heavy lift
 
 ## Requirements
 
-- **Python 3.11+**
+- **Python 3.11+** (if none is installed, the launcher fetches 3.11 with `uv`, then `conda`)
 - **Node.js 18+**
 - **FFmpeg**
-- macOS, Linux or Windows. On a Mac, the local XTTS engine needs Apple Silicon; an Intel Mac runs Studio and the cloud engines, but not XTTS.
+- macOS, Linux or Windows. The local XTTS engine runs on Apple Silicon Macs and on 64-bit Windows and Linux with Python 3.11. On any other platform (an Intel Mac, for example), setup still finishes and Studio starts, with XTTS shown as unavailable; the cloud engines still work.
 - An NVIDIA GPU makes local synthesis much faster. It isn't required.
 
 ## Install
@@ -40,7 +40,7 @@ The launcher:
 - offers the demo library on a fresh install
 - starts Studio on `http://127.0.0.1:8123`
 
-If the XTTS setup fails, the launcher prints a warning and starts Studio anyway, so you can still use cloud engines while you sort it out.
+If the XTTS setup fails (an unsupported platform or Python, or a network problem), the launcher prints a warning and finishes the install anyway, then starts Studio with XTTS marked unavailable, so you can still use cloud engines while you sort it out. This is the same with `--setup-only`.
 
 ### Launcher options
 
@@ -88,7 +88,7 @@ The sidebar collapses to icons. On a phone it opens from the menu button at the 
 
 ## The demo library
 
-On a fresh install (no library yet), the launcher asks whether to install a demo book and its voices from `demo/demo.zip`; press Enter for yes. With no terminal to ask in, as with Pinokio, it installs them without asking. Set `AUDIOBOOK_STUDIO_INSTALL_DEMO=0` to skip it, or point `AUDIOBOOK_STUDIO_DEMO_ZIP` at another zip to use your own.
+On a true first run (no database yet, or one that has never been used, and no books or voices), the launcher asks whether to install a demo book and its voices from `demo/demo.zip`; press Enter for yes. With no terminal to ask in, as with Pinokio, it installs them without asking. The demo never replaces an existing database: if you delete every book and voice but keep your settings, the next start leaves your database alone. Set `AUDIOBOOK_STUDIO_INSTALL_DEMO=0` to skip it, or point `AUDIOBOOK_STUDIO_DEMO_ZIP` at another zip to use your own.
 
 Open the demo book and click through its tabs to see a finished setup. The demo voices work in any book you make.
 
@@ -100,7 +100,7 @@ Open the demo book and click through its tabs to see a finished setup. The demo 
 
 ## Manual install
 
-For a fully manual setup, follow the root `README.md`. The launcher is the recommended path.
+For a fully manual setup, follow the root `README.md`. The launcher is the recommended path. The launcher installs `requirements.txt` only; contributors add the test and lint tools with `pip install -r requirements-dev.txt`.
 
 ---
 

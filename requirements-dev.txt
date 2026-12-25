@@ -1,0 +1,6 @@
+# Contributor and CI tools. A user install (run.sh, run.ps1) does not need these;
+# `pip install -r requirements-dev.txt` adds them on top of requirements.txt.
+-r requirements.txt
+pytest
+pytest-cov
+ruff
