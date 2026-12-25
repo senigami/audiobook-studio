@@ -30,7 +30,7 @@ import {
 } from '@/pages/Book/lib/stages';
 import { getLastChapterTab, setLastChapterTab } from '@/pages/Book/lib/chapterTab';
 import { directorsConsoleTools } from '@/pages/ChapterEditor/components/DirectorsConsole/registry';
-import { hostRenderBlockedReason, hostRenderState, REBUILD_CONFIRM } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
+import { hostRenderBlockedReason, hostRenderState, isLargeChapter, largeChapterConfirm, REBUILD_CONFIRM } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
 
 const CHAPTER_TAB_IDS = directorsConsoleTools.map((tool) => tool.id);
 
@@ -178,10 +178,15 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
   // Held per chapter: a confirm left open across a chapter change never
   // rebuilds the chapter the user moved to.
   const [confirmRebuildFor, setConfirmRebuildFor] = useState<string | null>(null);
+  // A chapter over the large-chapter size asks first, as Cast does (#619);
+  // a rebuild asks its own question instead, as in Cast.
+  const [confirmLargeFor, setConfirmLargeFor] = useState<string | null>(null);
   const handleRenderChapter = () => {
     if (hostRender.rebuild) setConfirmRebuildFor(chapterId);
+    else if (isLargeChapter(chapter?.char_count)) setConfirmLargeFor(chapterId);
     else void actions.handleQueueChapter(chapterId);
   };
+  const largeConfirm = largeChapterConfirm(chapter?.char_count ?? 0);
 
   const chapterAudioUrl = chapter?.audio_file_path
     ? `/api/projects/${bookId}/chapters/${chapterId}/assets/audio?filename=${encodeURIComponent(chapter.audio_file_path)}`
@@ -231,6 +236,18 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
           const target = confirmRebuildFor;
           setConfirmRebuildFor(null);
           if (target === chapterId) void actions.handleQueueChapter(target, undefined, true);
+        }}
+      />
+      <ConfirmModal
+        isOpen={confirmLargeFor === chapterId}
+        title={largeConfirm.title}
+        message={largeConfirm.message}
+        confirmText={largeConfirm.confirmText}
+        onCancel={() => setConfirmLargeFor(null)}
+        onConfirm={() => {
+          const target = confirmLargeFor;
+          setConfirmLargeFor(null);
+          if (target === chapterId) void actions.handleQueueChapter(target);
         }}
       />
     </section>

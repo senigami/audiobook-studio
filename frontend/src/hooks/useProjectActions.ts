@@ -125,6 +125,9 @@ export function useProjectActions(
             // #337: the book assembly is skipped by kind; engine names the engine only.
             .filter((j: any) => j.kind !== 'assembly' && (j.status === 'queued' || j.status === 'waiting_for_resources' || j.status === 'running'))
             .map((j: any) => {
+                // A job from a live update can arrive without chapter_file:
+                // match it by chapter_id, or skip it, never throw (#626).
+                if (typeof j.chapter_file !== 'string') return j.chapter_id ?? null;
                 const stem = j.chapter_file.replace('.txt', '');
                 const parts = stem.split('_'); 
                 if (parts.length > 1 && !isNaN(Number(parts[parts.length - 1]))) {
@@ -132,6 +135,7 @@ export function useProjectActions(
                 }
                 return parts.join('_');
             })
+            .filter((id: string | null): id is string => Boolean(id))
     );
 
     const unprocessed = chapters.filter(c => 

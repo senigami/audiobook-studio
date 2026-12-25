@@ -109,4 +109,28 @@ describe('EngineVerifyBanner', () => {
     renderBanner([engine({})], { path: '/engines' });
     expect(screen.queryByTestId('engine-verify-banner')).toBeNull();
   });
+  // #622: Verify now says the model is loading, as the engine row does (#586).
+  it('says the voice model is loading while it verifies an engine whose model is cold', async () => {
+    let finish: (value: unknown) => void = () => {};
+    vi.mocked(api.verifyEngine).mockReturnValue(new Promise((resolve) => { finish = resolve; }) as never);
+    renderBanner([engine({ model_warm: false })]);
+
+    fireEvent.click(screen.getByRole('button', { name: /verify now/i }));
+    expect(await screen.findByText('Loading the voice model, this can take about a minute.')).toBeInTheDocument();
+
+    finish({ ok: true });
+    await waitFor(() => expect(screen.queryByText('Loading the voice model, this can take about a minute.')).toBeNull());
+  });
+
+  it('says nothing about loading when the model is already warm', async () => {
+    let finish: (value: unknown) => void = () => {};
+    vi.mocked(api.verifyEngine).mockReturnValue(new Promise((resolve) => { finish = resolve; }) as never);
+    renderBanner([engine({ model_warm: true })]);
+
+    fireEvent.click(screen.getByRole('button', { name: /verify now/i }));
+    expect(await screen.findByRole('button', { name: /verifying/i })).toBeInTheDocument();
+    expect(screen.queryByText('Loading the voice model, this can take about a minute.')).toBeNull();
+    finish({ ok: true });
+    await waitFor(() => expect(screen.queryByRole('button', { name: /verifying/i })).toBeNull());
+  });
 });

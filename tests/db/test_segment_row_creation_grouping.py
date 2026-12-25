@@ -111,3 +111,62 @@ def test_edit_then_render_does_not_crash_on_ux_seg_audio_file(db_conn, tmp_path,
         assert len(done_paths) == len(set(done_paths)), (
             f"two rows ended up sharing one audio_file_path post-write-back: {done_paths}"
         )
+
+
+def test_same_voice_lines_render_without_sharing_a_file(db_conn, tmp_path):
+    """#615: three adjacent lines with the same voice, among lines of another voice.
+
+    Reproduction attempt of the reported ``IntegrityError`` on
+    ``ux_seg_audio_file`` on studio-2.0, through the shared script builder
+    (``_build_script_for_chapter``, ``rows_as_groups``): every row is its own
+    render group, so the three lines get three files and the guarded
+    write-back of each one succeeds. If a future change merges same-voice
+    rows into one group at render time, the shared ``save_path`` fails here.
+    The Mixed handler's own grouping (``ctx.build_chunk_groups``) is pinned by
+    ``tts_engines/tts_mixed/tests/test_mixed_handler.py::
+    test_handle_mixed_job_renders_each_row_as_its_own_chunk``.
+    """
+    from unittest.mock import patch
+    from app.api.routers.generation_shared import _build_script_for_chapter
+    from app.core.boot import run_schema_migrations
+    from app.db.segments import update_segment
+
+    run_schema_migrations()
+
+    pid = create_project("P615", "/tmp")
+    cid = create_chapter(pid, "C615", "")
+    # A first import keeps one row per sentence (see the test above).
+    sync_chapter_segments(cid, "Line one here. Line two here. Line three here. A narrator line.")
+    rows = get_chapter_segments(cid)
+    assert len(rows) == 4
+    for row in rows[:3]:
+        update_segment(row["id"], broadcast=False, speaker_profile_name="Same Voice")
+    update_segment(rows[3]["id"], broadcast=False, speaker_profile_name="Narrator Voice")
+
+    with patch("app.core.config.PROJECTS_DIR", tmp_path):
+        from app.core.config import get_chapter_dir
+
+        (get_chapter_dir(pid, cid) / "segments").mkdir(parents=True, exist_ok=True)
+        script = _build_script_for_chapter(cid, pid, default_profile="Narrator Voice", safe_mode=False)
+
+        same_voice = [entry for entry in script if set(entry["ids"]) & {r["id"] for r in rows[:3]}]
+        assert [len(entry["ids"]) for entry in same_voice] == [1, 1, 1]
+        save_paths = [entry["save_path"] for entry in script]
+        assert len(save_paths) == len(set(save_paths))
+
+        for entry in script:
+            filename = entry["save_path"].rsplit("/", 1)[-1]
+            result = write_back_segment_audio_guarded(entry["fingerprints"], filename, cid)
+            assert result["stale"] == []
+
+    # Read the stored rows: the chapter read validates files on disk, and
+    # this test writes none.
+    from app.db.core import get_connection
+
+    with get_connection() as conn:
+        stored = conn.execute(
+            "SELECT audio_file_path FROM chapter_segments WHERE chapter_id = ? AND audio_status = 'done'",
+            (cid,),
+        ).fetchall()
+    assert len(stored) == 4
+    assert len({row[0] for row in stored}) == 4

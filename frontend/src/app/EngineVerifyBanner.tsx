@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { AlertTriangle, Loader2, ShieldCheck, X } from 'lucide-react';
 import { api } from '@/api';
 import type { TtsEngine } from '@/types';
-import { needsVerification, verificationReason } from '@/utils/engineVerification';
+import { MODEL_LOADING_NOTE, needsVerification, verificationReason, verifyLoadsModel } from '@/utils/engineVerification';
 
 interface EngineVerifyBannerProps {
   engines: TtsEngine[];
@@ -100,6 +100,9 @@ export function EngineVerifyNotice({ engines, onRefresh, onEnginesPage = false }
               ))}
             </ul>
           </>
+        )}
+        {verifying && needing.some(verifyLoadsModel) && (
+          <span role="status" style={{ color: 'var(--text-secondary)' }}>{MODEL_LOADING_NOTE}</span>
         )}
         {resultEntries.length > 0 && (
           <div role="status" style={{ color: 'var(--text-secondary)' }}>

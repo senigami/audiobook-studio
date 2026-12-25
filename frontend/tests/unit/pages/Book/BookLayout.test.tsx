@@ -314,6 +314,39 @@ describe('BookLayout', () => {
       expect(api.addProcessingQueue).not.toHaveBeenCalled();
     });
 
+    // #619: Write, Revise and Listen share this button, so a chapter over
+    // 50,000 characters asks Cast's Large Chapter Warning before it queues.
+    it('asks the Large Chapter Warning before queueing a chapter over 50,000 characters', async () => {
+      vi.mocked(api.fetchChapters).mockResolvedValue([renderedChapter({
+        audio_status: 'unprocessed', audio_file_path: null, has_wav: false, done_segments_count: 0, char_count: 60_000,
+      })]);
+      renderWorkspace();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Render chapter' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('Large Chapter Warning');
+      expect(dialog).toHaveTextContent(`Chapter is long (${(60_000).toLocaleString()} chars). Queue anyway?`);
+      expect(api.addProcessingQueue).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Yes, Queue It' }));
+      await waitFor(() => expect(api.addProcessingQueue).toHaveBeenCalledWith('book-1', 'c1', 0, undefined, false));
+      expect(api.resetChapter).not.toHaveBeenCalled();
+    });
+
+    it('queues nothing when the Large Chapter Warning is cancelled', async () => {
+      vi.mocked(api.fetchChapters).mockResolvedValue([renderedChapter({
+        audio_status: 'unprocessed', audio_file_path: null, has_wav: false, done_segments_count: 0, char_count: 60_000,
+      })]);
+      renderWorkspace();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Render chapter' }));
+      await screen.findByRole('dialog');
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(api.addProcessingQueue).not.toHaveBeenCalled();
+    });
+
     it('reads Render chapter and queues straight away on a chapter with no audio', async () => {
       vi.mocked(api.fetchChapters).mockResolvedValue([renderedChapter({
         audio_status: 'unprocessed', audio_file_path: null, has_wav: false, done_segments_count: 0,

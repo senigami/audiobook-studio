@@ -62,6 +62,8 @@ export interface WorkspaceBridge {
   setFocusMode: (value: boolean) => void;
   /** Phone width with the inspector sheet collapsed: tools show their compact form (Cast's voice chips). */
   compactInspector: boolean;
+  /** Switch to another mode by tool id, through the same unsaved-changes guard as the mode switch (#618). */
+  switchMode?: (toolId: string) => void;
 }
 
 const WorkspaceContext = createContext<WorkspaceBridge | null>(null);

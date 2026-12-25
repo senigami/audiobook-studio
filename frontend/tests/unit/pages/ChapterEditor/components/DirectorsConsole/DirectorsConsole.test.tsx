@@ -9,6 +9,7 @@ import {
   InspectorContent,
   useModeExit,
   useWorkspaceActions,
+  useWorkspaceBridge,
   useWorkspaceStatus,
   useWorkspaceView,
 } from '@/pages/ChapterEditor/components/DirectorsConsole/WorkspaceContext';
@@ -46,6 +47,7 @@ const castBlock: { reason?: string } = {};
 function CastToolMockBody() {
   const { setDirty } = useDirtyGuard();
   const view = useWorkspaceView();
+  const bridge = useWorkspaceBridge();
   useModeExit(castExit);
   useWorkspaceStatus({ lines: 9, byNarrator: 1, saveState: 'saved' });
   useWorkspaceActions({
@@ -61,6 +63,7 @@ function CastToolMockBody() {
     <div data-testid="cast-tool-mock" data-view={view.viewMode} data-safe={String(view.showSafeText)} data-numbers={String(view.showNumbers)}>
       Cast body
       <button type="button" onClick={() => setDirty(true, 'Unsaved cast change')}>Make dirty</button>
+      <button type="button" onClick={() => bridge?.switchMode?.('write')}>Open Write from the tool</button>
       <InspectorContent>
         <div data-testid="cast-inspector">Cast list</div>
       </InspectorContent>
@@ -341,6 +344,28 @@ describe('DirectorsConsole workspace', () => {
       await user.click(modeTab('Write'));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(modeTab('Write')).toHaveAttribute('aria-selected', 'true');
+    });
+  });
+
+  // #618: a tool (the long-sentence link in Cast) can open another mode.
+  describe('switching mode from inside a tool', () => {
+    it('opens the requested mode and records it, as the mode switch does', async () => {
+      const user = userEvent.setup();
+      const onToolChange = vi.fn();
+      renderConsole({ onToolChange });
+      await user.click(screen.getByRole('button', { name: 'Open Write from the tool' }));
+      expect(modeTab('Write')).toHaveAttribute('aria-selected', 'true');
+      expect(onToolChange).toHaveBeenCalledWith('write');
+      expect(castExit).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks first when the mode has unsaved changes', async () => {
+      const user = userEvent.setup();
+      renderConsole();
+      await user.click(screen.getByRole('button', { name: 'Make dirty' }));
+      await user.click(screen.getByRole('button', { name: 'Open Write from the tool' }));
+      expect(await screen.findByRole('dialog')).toHaveTextContent(/unsaved changes in cast/i);
+      expect(modeTab('Cast')).toHaveAttribute('aria-selected', 'true');
     });
   });
 

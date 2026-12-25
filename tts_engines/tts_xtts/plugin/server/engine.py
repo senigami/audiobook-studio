@@ -161,11 +161,17 @@ class XttsPlugin(StudioTTSEngine):
         except Exception:
             return False
 
-    def run_test(self) -> VerificationResult:
-        """Run a self-contained synthesis test."""
+    def run_test(self, settings: dict[str, Any] | None = None) -> VerificationResult:
+        """Run a self-contained synthesis test with the engine's saved settings.
+
+        The TTS Server passes the saved settings (``verification.verify_plugin``
+        reads them when this method takes ``settings``), so verification honours
+        Keep Model Loaded and its idle time like a render does (#622).
+        """
         return super().run_test(
             asset_search_order=["latent.pth", "voice.wav", "sample.wav"],
             default_text="This is an internal XTTS verification test.",
+            settings=settings,
         )
 
     def check_request(self, req: TTSRequest) -> tuple[bool, str]:
