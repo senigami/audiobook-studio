@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-25
+
+- **Pinokio keeps your library when you Reset:** the Pinokio launcher now stores your projects, voices, engine settings and database in a `data` folder next to the app instead of inside it, and moves an existing library there the first time it starts. Reset still reinstalls the app from scratch but no longer deletes your work. If you install with `run.sh` or `run.ps1` yourself, nothing changes: set `AUDIOBOOK_STUDIO_DATA_DIR` to a folder if you want the same separation (move your existing `projects`, `voices`, `plugin_data` and `.db` files there first, with Studio stopped).
+
 ## [Changed] - 2026-12-24
 
 - **For plugin authors, a smaller app adapter (plugin SDK 1.5):** an engine's app adapter no longer needs `validate_environment` or `build_voice_asset`. Nothing ever called them, so every engine had them only to raise an error. Engines that still have them keep loading and working with no change, and you can delete them whenever you like once you test against SDK 1.5 or later.

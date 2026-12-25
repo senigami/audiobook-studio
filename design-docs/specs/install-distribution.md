@@ -1,15 +1,17 @@
 # Install & Distribution
 
 ```
-spec_version: 1.5.0
+spec_version: 1.6.0
 status: active
-updated: 2026-12-21
+updated: 2026-12-25
 sources:
   - run.sh
   - run.ps1
   - requirements.txt
   - tts_engines/tts_xtts/requirements.txt
   - app/core/config.py
+  - app/db/core.py
+  - app/db/state_helpers.py
   - app/tts_server/server.py
   - app/engines/official_registry.py
   - frontend/vite.config.ts
@@ -22,6 +24,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.6.0   | 2026-12-25 | `AUDIOBOOK_STUDIO_DATA_DIR` (#323): one variable moves the whole library (every user-data folder, `state.json`, both databases) out of the checkout, so the Pinokio launcher's Reset cannot delete it; each folder's own variable still wins; unset keeps the old layout exactly. `run.sh`/`run.ps1` restore the demo into it. Env table now lists `DB_PATH`, `STUDIO_DB_PATH`, `STATE_FILE`, `LOG_DIR`, `TRASH_DIR`, `REPORT_DIR` |
 | 1.5.0   | 2026-12-21 | Retire the `uploads/` folder (#444): `UPLOAD_DIR` and `COVER_DIR` are gone; the v1 cover migration reads an explicit `LEGACY_COVER_DIR` |
 | 1.4.0   | 2026-12-09 | Launcher fixes: the PyTorch index is added with `--extra-index-url` beside PyPI (cpu and cuda) instead of replacing it; a failed XTTS env step warns and Studio still starts (`--setup-only` still fails); uvicorn reload is off by default (`--reload` / `AUDIOBOOK_STUDIO_RELOAD=1` / `-Reload` turn it on); torch family and transformers have upper bounds; the XTTS plugin falls back to `TTS_ENV_DIR` like the launchers |
 | 1.3.0   | 2026-07-16 | Document the GitHub install/trust flow contract: URL validation rule, two-phase preview/confirm staging, symlink rejection, and the registry-membership trust model (pinned by `tests/tts_server/test_install_flow_e2e.py`) |
@@ -102,17 +105,24 @@ XTTS has dependency conflicts with the core Studio requirements. It lives in a d
 
 ## Environment Variables
 
-All storage roots are resolved from env vars relative to `AUDIOBOOK_BASE_DIR` in `app/core/config.py`.
+All storage roots are resolved in `app/core/config.py` (databases in `app/db/core.py`, `state.json` in `app/db/state_helpers.py`). Code lives under `AUDIOBOOK_BASE_DIR`; the user's library lives under `DATA` below, which is `AUDIOBOOK_STUDIO_DATA_DIR` when set and `BASE_DIR` when not. A folder's own variable always wins over both.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `AUDIOBOOK_BASE_DIR` | Parent of `app/` | Root for all storage paths |
-| `LEGACY_COVER_DIR` | `BASE_DIR/uploads/covers` | v1 shared covers; read only by the v1 to v2 cover migration (`migrate_legacy_project_covers`). Project covers live in each project folder under `cover/` |
-| `VOICES_DIR` | `BASE_DIR/voices` | Voice profiles and samples |
-| `PROJECTS_DIR` | `BASE_DIR/projects` | User projects |
-| `TRANSIENT_DIR` | `BASE_DIR/transient` | Temporary working files |
-| `PLUGINS_DIR` | `BASE_DIR/plugins` | TTS plugin bundles |
-| `PLUGIN_DATA_DIR` | `BASE_DIR/plugin_data` | Plugin persistent data |
+| `AUDIOBOOK_BASE_DIR` | Parent of `app/` | Root of the code (`tts_engines/`, `frontend/dist`) |
+| `AUDIOBOOK_STUDIO_DATA_DIR` | unset (`DATA` = `BASE_DIR`) | Parent of the whole library: every row marked `DATA/...` and both databases. A relative value is made absolute against the working directory at load; an empty value counts as unset. The Pinokio launcher sets it to a folder beside the checkout |
+| `LEGACY_COVER_DIR` | `DATA/uploads/covers` | v1 shared covers; read only by the v1 to v2 cover migration (`migrate_legacy_project_covers`). Project covers live in each project folder under `cover/` |
+| `VOICES_DIR` | `DATA/voices` | Voice profiles and samples |
+| `PROJECTS_DIR` | `DATA/projects` | User projects |
+| `TRANSIENT_DIR` | `DATA/transient` | Temporary working files |
+| `TRASH_DIR` | `DATA/trash` | Deleted items kept for undo |
+| `REPORT_DIR` | `DATA/reports` | Analysis reports |
+| `LOG_DIR` | `DATA/logs` | `studio.log` and its rotations |
+| `PLUGINS_DIR` | `BASE_DIR/tts_engines` | TTS plugin bundles (code, not library) |
+| `PLUGIN_DATA_DIR` | `DATA/plugin_data` | Plugin persistent data (engine settings, test results) |
+| `STATE_FILE` | `DATA/state.json` | App settings and live job state |
+| `DB_PATH` | `audiobook_studio.db` in the working directory; `AUDIOBOOK_STUDIO_DATA_DIR/audiobook_studio.db` when that is set | Main database |
+| `STUDIO_DB_PATH` | `studio.db` in the working directory; `AUDIOBOOK_STUDIO_DATA_DIR/studio.db` when that is set | Settings and performance database |
 | `STUDIO_RECOVER_ON_STARTUP` | `"1"` | Re-submit interrupted tasks on restart; set `"0"` to disable |
 | `APP_TEST_MODE` | unset | Set to `"1"` in tests; redirects all storage to a session temp dir |
 | `AUDIOBOOK_STUDIO_PORT` | `8123` | Override the uvicorn listen port (`run.sh:8`) |
@@ -122,7 +132,9 @@ All storage roots are resolved from env vars relative to `AUDIOBOOK_BASE_DIR` in
 
 ### Invariants
 
-- MUST NOT assume any storage path is absolute at config load time — all roots MUST derive from `AUDIOBOOK_BASE_DIR`.
+- MUST NOT assume any storage path is absolute at config load time: code roots derive from `AUDIOBOOK_BASE_DIR`, library roots from `AUDIOBOOK_STUDIO_DATA_DIR` when set, else `AUDIOBOOK_BASE_DIR`.
+- With `AUDIOBOOK_STUDIO_DATA_DIR` unset, every path MUST equal the pre-1.6.0 layout (pinned by `tests/core/test_data_dir.py`).
+- Nothing the app writes for the user (projects, voices, settings, databases, logs, trash, reports, plugin data) may be placed under `BASE_DIR` when `AUDIOBOOK_STUDIO_DATA_DIR` is set.
 - Tests MUST set `APP_TEST_MODE=1` (handled by `conftest.py`); production MUST leave it unset.
 - `STUDIO_RECOVER_ON_STARTUP` defaults to `"1"`; disabling it is a deployment override, not a code change.
 
@@ -166,6 +178,10 @@ Demo restore runs in `run.sh` during provisioning (not at first boot inside the 
 | `1` / `true` / `yes` | Demo bundle is restored unconditionally |
 | `0` / `false` / `no` | Skipped without prompting |
 | Unset (default `ask`) | In an interactive shell: user is prompted (default Y); in a non-interactive shell: installs automatically |
+
+### Library location
+
+The launcher sets `AUDIOBOOK_STUDIO_DATA_DIR` to a `data/` folder beside the `app/` checkout, so its Reset (which deletes `app/`) keeps the library. Before the app starts, the launcher moves an existing library out of `app/` into `data/` once, by rename only, never overwriting and undoing every move on failure. `run.sh`/`run.ps1` check for and restore the demo library in `AUDIOBOOK_STUDIO_DATA_DIR` when it is set.
 
 ### Post-v1 blockers
 

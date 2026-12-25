@@ -12,6 +12,9 @@ param(
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
+# Library location: AUDIOBOOK_STUDIO_DATA_DIR when set (the Pinokio launcher keeps it
+# outside the checkout), else the checkout itself, as before. The app reads the same variable.
+$DataRoot = if ($env:AUDIOBOOK_STUDIO_DATA_DIR -and $env:AUDIOBOOK_STUDIO_DATA_DIR.Trim()) { $env:AUDIOBOOK_STUDIO_DATA_DIR.Trim() } else { $Root }
 $AppVenv = Join-Path $Root "venv"
 $TtsEnvDir = if ($env:XTTS_ENV_DIR) { $env:XTTS_ENV_DIR } elseif ($env:TTS_ENV_DIR) { $env:TTS_ENV_DIR } else { Join-Path $HOME "xtts-env" }
 $FrontendDir = Join-Path $Root "frontend"
@@ -481,7 +484,7 @@ function Maybe-RestoreDemoBundle($PythonInfo) {
 
     Push-Location $Root
     try {
-        & $PythonInfo.Command @($PythonInfo.Prefix + @("-m", "app.domain.demo_bundle", "status", "--base-dir", $Root))
+        & $PythonInfo.Command @($PythonInfo.Prefix + @("-m", "app.domain.demo_bundle", "status", "--base-dir", $DataRoot))
         if ($LASTEXITCODE -ne 0) {
             return
         }
@@ -507,7 +510,7 @@ function Maybe-RestoreDemoBundle($PythonInfo) {
         }
 
         Write-Step "Installing demo library"
-        & $PythonInfo.Command @($PythonInfo.Prefix + @("-m", "app.domain.demo_bundle", "restore", "--base-dir", $Root, "--zip", $DemoZip))
+        & $PythonInfo.Command @($PythonInfo.Prefix + @("-m", "app.domain.demo_bundle", "restore", "--base-dir", $DataRoot, "--zip", $DemoZip))
         if ($LASTEXITCODE -ne 0) {
             Fail "Failed to restore the demo library"
         }

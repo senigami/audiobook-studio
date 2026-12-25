@@ -6,10 +6,12 @@ import sys
 import tempfile
 from pathlib import Path
 
+from app.core.config import default_db_path
+
 # Use a connection pool or a single connection with a lock
 _db_lock = threading.RLock()
-DB_PATH = Path(os.getenv("DB_PATH", "audiobook_studio.db"))
-STUDIO_DB_PATH = Path(os.getenv("STUDIO_DB_PATH", "studio.db"))
+DB_PATH = Path(os.getenv("DB_PATH", os.fspath(default_db_path("audiobook_studio.db"))))
+STUDIO_DB_PATH = Path(os.getenv("STUDIO_DB_PATH", os.fspath(default_db_path("studio.db"))))
 logger = logging.getLogger(__name__)
 
 
