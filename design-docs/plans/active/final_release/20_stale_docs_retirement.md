@@ -77,6 +77,28 @@ tag is the "expensive if wrong" case, so sequenced, not blind.
 | `plans/proposals/audio_player_scrubbing_waveform_proposal.md` | specs/audio-player.md |
 | `plans/pr-dispatch/08-video-utils-decision.md` (+ the `pr-dispatch/` dir) | specs/video-sample.md |
 
+**B1 status (2026-12-25, #190).** Five of the seven rows are retired: `v2_plugin_sdk.md`,
+`v2_engine_bundle_github_distribution.md`, `v2_voice_tag_taxonomy.md`,
+`audio_player_scrubbing_waveform_proposal.md` and `pr-dispatch/` (with `08-video-utils-decision.md`)
+are deleted. Their citers now point at `wiki/Changelog.md` or the live spec: `audio-player.md` 1.6.13,
+`video-sample.md` 1.0.1, `voice.schema.json` and `voice-taxonomy.json` descriptions,
+`engine-bundle-template/{README.md, engine.py}` (now `plugin-contract.md` and
+`engines-and-plugins.md`), plus the kept plans that named them (`active/v2_huggingface_voice_interface.md`,
+`active/v2_voice_metadata_and_casting.md`, `reference/v2_huggingface_voice_repo_spec.md`,
+`reference/v2_voice_system_interface.md`, `proposals/research_voice_engine_marketplace_ui_prior_art.md`).
+
+Two rows are held for the owner, because neither doc is only history yet:
+
+- `reference/site_experience_north_star.md`: `plans/README.md` records its owner rounds as still
+  binding where `workflows/chapter-editor-modes.md` does not override them, and open issues #428 and
+  #430 cite it as their source. Deleting it needs the owner to say which rounds move into a spec or
+  workflow doc first.
+- `reference/site_redesign_rollout/`: validation items 1 to 18 are open owner checks in epic #195,
+  and `voice-bundles.md` (sources and §11.1) still points at `11_voice_portrait_asset_prompt.md` for
+  the icon prompt text, though the live copy is `frontend/src/pages/VoiceLab/iconPrompt.ts`.
+  Deleting it needs those checks run (or moved into #195) and the `voice-bundles.md` pointer moved
+  to the code.
+
 ### B2 — DEFERRED feature design source → KEEP (do not delete)
 `plans/proposals/localization_interface_*`, `plans/proposals/performance_script_model/`,
 `plans/reference/v2_voice_system_interface.md`, `plans/reference/v2_huggingface_voice_repo_spec.md`,
@@ -89,6 +111,22 @@ tag is the "expensive if wrong" case, so sequenced, not blind.
   `REMAINING_TASKS.md`/`COMPLETED_WORK.md`; keep any with genuinely open code.
 - `plans/master_fix_plan/` (+ `OVERNIGHT_LOG.md`) — the master map + session narrative; retire once
   its remaining pointers are all closed.
+
+**Folders status (2026-12-25, #190).** Deleted: `active/frontend_testability_sweep/` (done in #192,
+cited by nothing but `plans/README.md`) and `active/book_chapter_ia_proposal.md` (superseded, kept
+as history only, cited by no spec). Kept, each for a reason found on disk:
+
+- `active/simplification/`: `REMAINING_TASKS.md` still lists its open items (the `.form-input`
+  fold, which needs an owner-approved visual change, and LF-1 to LF-3, waived to post-2.0).
+- `active/parallel-segment-rendering/`: not citation-free. `specs/glossary.md` (sources),
+  `specs/progress-presentation.md` (sources), `specs/live-events.md` (§ on per-segment dispatch),
+  `frontend/src/components/queue/QueueItem.tsx` and `frontend/src/types/index.ts` cite it, and the
+  W-PAR owner checks in `REMAINING_TASKS.md` link its `10-phase2-render-monitor.md`. It needs its
+  own §B1-style repoint row before it can go.
+- `active/book_view_ia_proposal.md`: `design-docs/workflows/chapter-editor-modes.md` links it as
+  the place its workflows are specified, so it is still a live design source.
+- `master_fix_plan/`: `REMAINING_TASKS.md` links `tasks/011-release-gating.md` as the full detail
+  of the open release-gating checklist.
 
 ## C. Keep — forward-relevant (do not retire)
 

@@ -17,7 +17,7 @@ Every voice is a row in the list with its picture, name, and a line such as "Hum
 
 The toolbar has **My voices** and **Discover**, an import button for a voice bundle, a **...** menu (Export voice, Select voices to export or delete several at once, and the Recording guide), and **New voice**. On a phone the list and the voice take turns, and the voice has a back button.
 
-The **Discover** tab searches Hugging Face for voices tagged `audiobook-studio-voice`. Each result shows its licence before you import it; a restrictive licence gets a warning but doesn't block you.
+The **Discover** tab searches Hugging Face for shared voices (see [Sharing on Hugging Face](#sharing-on-hugging-face) below).
 
 ## Making a voice
 
@@ -31,7 +31,7 @@ The **Discover** tab searches Hugging Face for voices tagged `audiobook-studio-v
 
 ## A voice
 
-The voice you pick (`/voices/<id>`) opens beside the list. At the top are its picture, its name, how many books use it ("Used in 2 books"), and **Play sample** (or **Build voice** if it has no sample yet). Drop an image on the picture to change it. The **...** menu has everything else: build, rename, upload or replace the picture, **Copy icon prompt**, export, publish to Hugging Face, set as the app's default voice, and delete (with Undo).
+The voice you pick (`/voices/<id>`) opens beside the list. At the top are its picture, its name, how many books use it ("Used in 2 books"), and **Play sample** (or **Build voice** if it has no sample yet). Drop an image on the picture to change it. The **...** menu has everything else: build, rename, upload or replace the picture, **Copy icon prompt**, export, publish to Hugging Face (an early version, see below), set as the app's default voice, and delete (with Undo).
 
 Below that:
 
@@ -56,15 +56,22 @@ An engine can offer settings for a single voice, such as a speed multiplier or a
 
 ## Tags and suggestions
 
-Every voice can carry tags from a fixed set of eleven attributes. Three are required for suggestions to work well: **class**, **gender** and **age**. The others (accent, language, style, tone, timbre, pace, use case and quality) are optional. You can also add free tags such as `cowboy` or `grandmother`, and a square picture (Studio offers a crop step).
+Every voice can carry tags from a fixed set of eleven attributes. **Class**, **gender** and **age** are required; the others (accent, language, style, tone, timbre, pace, use case and quality) are optional. You can also add free tags such as `cowboy` or `grandmother`, and a square picture (Studio offers a crop step). Tags are what **Filter** on the Voices page searches.
 
-On a book's **Cast** tab, **Suggest voices** ranks your library against a character using these tags, with a reason for each pick. Untagged voices are still considered, but only on their description, so tagging before you cast pays off.
+A character's **Suggest voices** (in its menu on the book's **Cast** tab) is an early version. Studio doesn't know a character's gender, age or class yet, so it can't really rank your voices for one: it lists up to five, and a voice with a description gets a small nudge. It never assigns a voice without you. Casting suggestions that read the book and match characters to your tagged voices are coming in a later update.
 
 ## Engines per voice
 
 - Voices from every engine sit together on the Voices page.
 - The engine belongs to the voice, not the book, so one chapter can mix engines.
 - A voice on an engine you haven't installed keeps its settings and says the engine isn't installed. Install it from **Engines** and the voice works again.
+
+## Sharing on Hugging Face
+
+Hugging Face sharing is in the app as an early version. It hasn't been fully tested yet, and full support is coming in a later update.
+
+- **Import a voice:** open **Discover** on the Voices page and search. Results are voices tagged `audiobook-studio-voice`. Each one shows its licence before you import it; a restrictive licence gets a warning but doesn't block you.
+- **Publish a voice:** first save a Hugging Face token with write access in **Settings** > **General** (under Publishing). Then pick **Publish to Hugging Face** in the voice's **...** menu and name the repo (`your-username/voice-name`). Studio makes a preview sample if the voice needs one, and uploads the voice as a bundle (below).
 
 ## Voice bundles
 

@@ -47,6 +47,13 @@ this file (see `git log -p` on this path) rather than reproduced here.
 - [x] The layout overflow check passes (replaces the 8 viewport snapshots).
 - [ ] Zero axe `color-contrast` violations in light mode.
 - [ ] Zero axe `color-contrast` violations in dark mode.
-- [ ] `grep -rn "rgba(248, 249, 252\|rgba(255,255,255,.8\|#059669\|#047857\|#b45309\|#15803d" frontend/src --include="*.tsx" --include="*.css"` returns zero results (excluding `tokens.css` and `ColorSwatchPicker.tsx`). The 64-colour character palette lives in `frontend/src/components/forms/colorPalette.ts` (outside the grep's `--include`); the style guide's swatch specimen imports it rather than copying it.
+- [x] `grep -rn "rgba(248, 249, 252\|rgba(255,255,255,.8\|#059669\|#047857\|#b45309\|#15803d" frontend/src --include="*.tsx" --include="*.css"` returns zero results (excluding `tokens.css` and `ColorSwatchPicker.tsx`). The 64-colour character palette lives in `frontend/src/components/forms/colorPalette.ts` (outside the grep's `--include`); the style guide's swatch specimen imports it rather than copying it. Re-run 2026-12-25 on 326387f9: zero hits (#190).
 - [ ] Toggling `data-theme` on `<html>` in DevTools produces visible inversion with no component
       edits needed.
+      Re-check 2026-12-25 (#190): the grep above returns zero hits on 326387f9 (the two demo avatar
+      hits are gone). Flipping `data-theme` on the owner's running build, with transitions off,
+      changes every visible text colour on `/`, `/library` and a `/voices/<id>` page except one:
+      the "Open Engines" button (`VoicesBlockedBanner.tsx:122`) keeps the browser's default black
+      text in dark mode, because `btn-secondary` has no CSS rule anywhere. Five buttons use that
+      class (`FailedLinesBanner.tsx:86,120`, `RenderBlockedBanner.tsx:26`, `VoiceList.tsx:186`,
+      `VoicesBlockedBanner.tsx:122`). Not a one-line token swap, so this box stays open.

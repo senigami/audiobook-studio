@@ -1,6 +1,6 @@
 """Example TTS engine — template for an Audiobook Studio engine bundle.
 
-Implements the StudioTTSEngine contract (see design-docs/plans/reference/v2_plugin_sdk.md and
+Implements the StudioTTSEngine contract (see design-docs/specs/plugin-contract.md and
 design-docs/plans/reference/v2_voice_system_interface.md §11). Five required methods, two optional.
 
 Boundary rules (enforced by the SDK):

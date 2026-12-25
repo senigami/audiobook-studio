@@ -1,13 +1,13 @@
 # Global Audio Player
 
 ```
-spec_version: 1.6.12
+spec_version: 1.6.13
 status: active
 created: 2026-06-13
-updated: 2026-12-23
+updated: 2026-12-25
 sources:
   - design-docs/plans/reference/site_experience_north_star.md
-  - design-docs/plans/proposals/audio_player_scrubbing_waveform_proposal.md
+  - wiki/Changelog.md (2026-07-10 "Audio player completion: waveform tape live", 2026-07-11 tape polish)
   - frontend/src/store/playerBus.ts
   - frontend/src/app/layout/PlayerBar.tsx
   - frontend/src/app/layout/WaveformStrip.tsx
@@ -20,6 +20,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.6.13 | 2026-12-25 | Provenance only: citations of the retired waveform-tape proposal (sources, §5, §7) now point at the wiki changelog's tape entries. No behaviour change. |
 | 1.6.12 | 2026-12-23 | One block definition (§4): `frontend/src/utils/playbackBlocks.ts` is the only place that decides playback blocks (AudioGroup, then the ChunkGroup members outside any AudioGroup, then the segment alone, in chapter order). `useChapterPlayback` navigation and the chapter view's Space shortcut both use it; Space now starts at the first block in chapter order instead of the first AudioGroup, and a ChunkGroup no longer swallows a rendered AudioGroup's segments. The dead `PlaybackControls.tsx` is deleted. `usePeaks` (§5.4) keys decoded peaks to their URL, so a new clip never paints the previous clip's waveform for a frame. The peaks route's per-WAV lock map drops each entry when its last request leaves (#325). |
 | 1.6.11 | 2026-12-23 | The Contents table's per-row play button is named for its chapter ("Play chapter audio: <title>", #501); the deleted legacy `ChapterList.tsx` is dropped from the consumer table. No player behaviour change. |
 | 1.6.10 | 2026-12-19 | The player bar offers a persistent cycling playback speed control. |
@@ -161,7 +162,7 @@ Prior to 1.6.9, "Continue Listening" (Book tab) and the Library hover-play overl
 
 ## 5. Scrubbing-waveform tape (duration-adaptive)
 
-The detail/annotation surface for long audio. Design source: `design-docs/plans/proposals/audio_player_scrubbing_waveform_proposal.md`. Reference implementation: the North-Star mock (`MockWaveTape` + `MockTapeControls`).
+The detail/annotation surface for long audio. Design history: `wiki/Changelog.md` (2026-07-10 and 2026-07-11 waveform tape entries). Reference implementation: the North-Star mock (`MockWaveTape` + `MockTapeControls`).
 
 ### 5.1 Inline scrub vs. tape
 
@@ -217,7 +218,7 @@ Cross-reference: the Review stage contract lives in [site-shell-and-book-pipelin
 
 ## 7. Cross-References
 
-- Design source for the tape: `design-docs/plans/proposals/audio_player_scrubbing_waveform_proposal.md`
+- Design history for the tape: `wiki/Changelog.md` (2026-07-10, 2026-07-11); the original proposal was retired after the tape shipped (doc 20 §B1)
 - Live-port history: `wiki/Changelog.md` (waveform tape shipped live; implementation plan retired after completion)
 - Shell composition / where the bar mounts: [site-shell-and-book-pipeline.md](site-shell-and-book-pipeline.md)
 - Iconography (control→icon map): [design-system.md](design-system.md) §9

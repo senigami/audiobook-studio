@@ -4,8 +4,8 @@
 > voice takes on the **Hugging Face Hub** (the voice host) so it (a) renders well on the HF
 > page — icon, playable sample, description, full tag set — and (b) is read **natively** by
 > Audiobook Studio after download. Tag values come from
-> `design-docs/plans/v2_voice_tag_taxonomy.md`. Engines are hosted separately on GitHub — see
-> `design-docs/plans/v2_engine_bundle_github_distribution.md`. Research sources at the bottom.
+> `design-docs/specs/voice-taxonomy.json`. Engines are hosted separately on GitHub — see
+> `design-docs/specs/engines-and-plugins.md`. Research sources at the bottom.
 > For the implementation-level "how" of pushing this layout to the Hub (concrete
 > `huggingface_hub` API calls, LFS/Xet gotchas, auth UX, and whether `upload_folder` can point
 > straight at the local bundle dir), see
@@ -72,7 +72,7 @@ machine spec can never drift.
 
 ## 5. `voice.json` — canonical, Studio-native spec (v1.0)
 
-Attribute values are governed by `design-docs/plans/v2_voice_tag_taxonomy.md`.
+Attribute values are governed by `design-docs/specs/voice-taxonomy.json`.
 
 ```json
 {

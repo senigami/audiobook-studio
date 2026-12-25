@@ -2,9 +2,9 @@
 
 > **Status (2026-12-19): fast-follow after v2.0.0 (owner ruling), tracked in #115.** Search, inspect, import, export and upload routes exist; the remaining gaps are the consent gate, the provenance record and token disclosure. Earlier status: FINAL DRAFT for review. The browse/import/upload flow for voices on the
 > **Hugging Face Hub**. The concrete on-Hub shape is `design-docs/plans/reference/v2_huggingface_voice_repo_spec.md`;
-> the metadata/tags come from `design-docs/plans/reference/v2_voice_tag_taxonomy.md` and
+> the metadata/tags come from `design-docs/specs/voice-taxonomy.json` and
 > `design-docs/plans/active/v2_voice_metadata_and_casting.md`. **Voices live on Hugging Face; engines live on
-> GitHub** (`design-docs/plans/reference/v2_engine_bundle_github_distribution.md`), this document is voices only.
+> GitHub** (`design-docs/specs/engines-and-plugins.md`), this document is voices only.
 
 The goal is to let users **bring a voice in from Hugging Face** and **publish voices to
 it**, mapping each to a first-class Studio `VoiceProfile` with full metadata, without
@@ -21,7 +21,7 @@ Hugging Face is the **voice host**. This covers three flows, all voice-only:
    `.asvoice.zip` for manual upload.
 
 Engine plugins are **out of scope here** — they are hosted and installed from GitHub; see
-`design-docs/plans/reference/v2_engine_bundle_github_distribution.md`.
+`design-docs/specs/engines-and-plugins.md`.
 
 ## 2. Objectives
 
@@ -42,7 +42,7 @@ Engine plugins are **out of scope here** — they are hosted and installed from 
 - Bundles that follow `design-docs/plans/reference/v2_huggingface_voice_repo_spec.md` are read natively; imported
   voices land in `tts_voices/`.
 - Imported voices get presentation + structured metadata from
-  `design-docs/plans/active/v2_voice_metadata_and_casting.md` + `design-docs/plans/reference/v2_voice_tag_taxonomy.md`, including
+  `design-docs/plans/active/v2_voice_metadata_and_casting.md` + `design-docs/specs/voice-taxonomy.json`, including
   `provenance` set to `imported`.
 - All network access respects the privacy disclosure rules in
   `v2_voice_system_interface.md` §8 (cloud/off-machine activity must be explicit).
@@ -101,7 +101,7 @@ the metadata proposal):
   `export_hf_voice_bundle`/`HFHubClient.upload_files` do today.
 
 > **Engines are not here.** TTS engine plugins are hosted on GitHub and installed/updated
-> through `design-docs/plans/reference/v2_engine_bundle_github_distribution.md`.
+> through `design-docs/specs/engines-and-plugins.md`.
 
 ## 7. Security, licensing, privacy
 
@@ -143,7 +143,7 @@ Still open (minor):
 ## 10. References
 
 - `design-docs/plans/reference/v2_huggingface_voice_repo_spec.md` (the on-Hub bundle shape)
-- `design-docs/plans/reference/v2_voice_tag_taxonomy.md` (tags)
+- `design-docs/specs/voice-taxonomy.json` (tags)
 - `design-docs/plans/active/v2_voice_metadata_and_casting.md` (metadata & casting)
-- `design-docs/plans/reference/v2_engine_bundle_github_distribution.md` (engines, separate host)
+- `design-docs/specs/engines-and-plugins.md` (engines, separate host)
 - `design-docs/plans/reference/v2_voice_system_interface.md`, `design-docs/plans/implementation/voice_engine_impl.md`

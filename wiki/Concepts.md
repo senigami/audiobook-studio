@@ -67,6 +67,13 @@ A chapter can use more than one engine, for example XTTS for the narrator and El
 
 A bar along the bottom plays chapter or segment audio from anywhere in the app. It stays hidden until something is playing.
 
+A short clip shows its waveform right in the bar; a longer one shows a plain progress bar. The waveform button at the far right switches between the two, and on a longer clip it opens the **tape**: a larger waveform above the bar.
+
+- **Scrub:** click or drag on the tape to move through the audio.
+- **Zoom:** the zoom buttons show from 3 seconds to 2 minutes of audio at a time, with a time ruler.
+- **Overview:** a small strip shows the whole clip. Drag it to jump around.
+- **Motion:** by default the playhead sweeps across the tape and the tape turns the page at the edge. The motion button switches to a moving tape that slides past a fixed playhead. With reduced motion turned on in your system settings, the tape always turns pages.
+
 ---
 
 [[Home]] | [[Library and Projects]] | [[Voices and Voice Profiles]]

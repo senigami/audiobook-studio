@@ -30,6 +30,10 @@ A line that is only punctuation (such as "…") isn't sent to the engine. It bec
 
 Assembly encodes each chapter to AAC once (64 kbps mono, plenty for a speaking voice) and joins the encodes into one `.m4b` with chapter markers, title, author and cover. Because the chapter encodes are kept, assembling again after a small fix is quick. Chapters made at different sample rates come out at the right speed and pitch.
 
+## Video samples
+
+**Export Video Sample** in a chapter's menu (on the book's Contents tab) makes a short MP4 to share: the first 30 seconds of the chapter's audio over the book cover, in a 1080 by 1080 square. The whole cover is shown on a dark background, never cropped, and the Studio logo stands in for a book with no cover. It's available once the chapter's audio is rendered, it's made on your computer with FFmpeg, and nothing is uploaded.
+
 ---
 
 [[Home]] | [[Recording Guide]] | [[Concepts]]

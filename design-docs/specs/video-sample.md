@@ -1,13 +1,13 @@
 # Chapter Sample Video Contract
 
 ```
-spec_version: 1.0.0
+spec_version: 1.0.1
 status: active
 sources:
   - app/engines/video_utils.py
   - app/api/routers/chapters_assets.py
   - frontend/src/api/index.ts
-  - design-docs/plans/pr-dispatch/08-video-utils-decision.md
+  - wiki/Changelog.md (2026-07-16 "Chapter sample video export")
 ```
 
 > **TL;DR:** A one-click, per-chapter "Export Video Sample" renders a short, shareable **MP4**
@@ -19,6 +19,7 @@ sources:
 
 | Version | Date | Change |
 |---------|------|--------|
+| 1.0.1 | 2026-12-25 | Provenance only: the retired PR-08 decision brief in `sources:` now points at the wiki changelog entry for the shipped export. No behaviour change. |
 | 1.0.0 | 2026-07-16 | Initial spec. The per-chapter "Export Video Sample" affordance (present since v1) now produces a real MP4 instead of streaming raw audio. New `POST /api/chapters/{id}/export-video` route; `generate_video_sample` reworked to fill any frame (letterbox, no crop), support orientation + duration, and degrade gracefully when ffmpeg is absent. |
 
 ## 1. Purpose

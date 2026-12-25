@@ -25,6 +25,14 @@ Rendering happens in the background, so you can keep editing chapter twelve whil
 - **Clear Completed** and **Clear All Jobs** tidy the history.
 - **Retry:** a failed row can retry all of its segments at once.
 
+## Rendering in parallel
+
+Studio can render several segments of a chapter at once, which finishes the chapter sooner. How many is the **Parallel rendering** setting (Settings > General), and each engine can set its own limit with **Concurrent renders** on the Engines page. Until you choose a number, Studio picks one that fits your computer's memory. See [[Settings]] for how the numbers work.
+
+The queue row looks the same either way: one progress bar and one estimate for the chapter. Lines are still joined in the right order when they finish out of order.
+
+With **Developer mode** on, a running chapter with ten or more segments also shows a strip of blocks under its progress bar, one per batch of lines, filling in as each one finishes. A failed batch is marked with a hatch pattern and can be retried on its own.
+
 ## Time estimates
 
 Studio measures how fast each engine reads (characters per second) and uses it for:

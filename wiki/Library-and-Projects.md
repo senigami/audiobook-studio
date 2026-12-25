@@ -58,7 +58,7 @@ The Cast tab lists the narrator first, then one row per character. Each row show
 - **Inherited:** it uses the narrator's voice.
 - **Temp:** a temporary character made for one chapter.
 
-Click a row to change its voice. The row's menu has **Rename**, **Suggest voices** and **Delete**. Suggest voices ranks voices from your library against the character, with a reason for each pick; it never assigns one without you.
+Click a row to change its voice. The row's menu has **Rename**, **Suggest voices** and **Delete**. Suggest voices is an early version: it can't rank voices for a character yet, and it never assigns one without you (see [[Voices and Voice Profiles]]).
 
 Voice pickers list the voices your cast already uses first, then the rest of your library. Long libraries show 20 voices and a **Show all voices** row. Each voice has a play button.
 
@@ -95,6 +95,12 @@ When you change the text of a chapter that already has audio, a preview lists wh
 ### When lines fail
 
 If lines fail to render, the workspace says how many and why, in plain words (timed out, engine unavailable, the voice can't read the text). From there you can retry only those lines, open the engine's settings, or switch voice. **Show failed lines** lists them, even after a reload.
+
+### Read along
+
+**Open full reader** in the chapter's **...** menu opens the chapter at `/book/<id>/chapter/<chapterId>/reader`, filling the window. Press play and the passage being read sits in the middle, with the one before and the one after shown faintly. The text moves on by itself as the audio plays (there's nothing to scroll), and scrubbing the player moves it too. Click the current passage to jump back to its start. The fullscreen button takes it to the whole screen, and the close button takes you back.
+
+The reader needs the chapter's timing, which Studio saves when it renders. If a chapter says read-along is unavailable, render it again.
 
 ## Publish
 

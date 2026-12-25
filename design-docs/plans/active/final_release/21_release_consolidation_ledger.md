@@ -137,7 +137,22 @@ with "scored recommendations in the Casting stage" as if live — but AI casting
 future** per owner. The wiki documents a feature that isn't really shipped. Soften or gate that
 wording (do-now) — it's the inverse of a gap: a doc describing more than exists.
 
-**User-doc gaps ⚠ (→ do-now):**
+**Overclaim status (2026-12-25, #190):** the "voice suggestion panel" wording is gone from the
+rewritten `Voices` page, but the page and `Library-and-Projects` still said **Suggest voices** ranks
+a character against your tagged voices. It can't: the brief it sends carries only the character's
+name (`frontend/src/utils/voiceCasting.ts:40`). Both pages now call it an early version and say
+casting suggestions are coming later (owner ruling, #429). The second suspected overclaim (Edit
+Metadata modal and icon upload) is not one: metadata is edited inline in About and Details
+(`VoiceAboutForm.tsx`) and the icon upload is real (`VoiceDetailHeader.tsx:188`). Hugging Face
+Discover and Publish are in the app with no gate, so the page describes them as an early version
+with full support coming later (#115).
+
+**User-doc gaps ⚠ (→ do-now):** filled 2026-12-25 (#190). Parallel rendering:
+`wiki/Queue-and-Jobs.md` "Rendering in parallel". Waveform tape: `wiki/Concepts.md` "Player bar".
+Video sample: `wiki/File-Formats-and-Audio-Guidance.md` "Video samples". Read-along reader:
+`wiki/Library-and-Projects.md` "Read along". Hugging Face import and publish:
+`wiki/Voices-and-Voice-Profiles.md` "Sharing on Hugging Face" (as an early version, per the owner's
+fast-follow ruling). The original gap list:
 - **Parallel rendering** — `Queue-and-Jobs.md` has no mention of cap>1 / concurrent segments /
   the render monitor, though it's the shipped default and a user-facing settings lever.
 - **Waveform tape / scrubber** — `Concepts.md` §Player Bar describes the bar but not the waveform
@@ -170,6 +185,12 @@ wording (do-now) — it's the inverse of a gap: a doc describing more than exist
     neither blocking.
   - **`COMPLETED_WORK.md` needs a fuller accuracy audit** — it wrongly listed 3 items as shipped;
     others may overclaim. Don't delete a plan on its word without owner/on-disk confirmation.
+    Audited 2026-12-25 (#190): no further shipped-list overclaims of the July kind. Corrected in
+    place: the render monitor is Developer-mode only, Stage 3's acceptance check is still open,
+    the AI-casting placeholder UI does exist (name-only Suggest voices), HF Discover and Publish
+    are visible but unsigned, and five stale "see Remaining Tasks" pointers now say what happened
+    (resync gap closed in PR #471, `enrich()` in #194, onboarding U4/U13 in PR #464, Voxtral and
+    ElevenLabs extracted in PR #417, input-class fold still partial).
   - Then doc 20 §B1 (repoint + delete shipped-feature provenance) and delete verified source plans.
   - CL spot-check: **done** (Part 1). User-doc spot-check: **done** (Part 1b).
   - **Fill the 5 user-doc gaps** (Part 1b): parallel rendering (`Queue-and-Jobs`), waveform scrubber
