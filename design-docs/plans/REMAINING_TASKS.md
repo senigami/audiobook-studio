@@ -139,9 +139,9 @@ Face (#115) is a fast-follow; the `JobHandlerRegistry` question moves with BE-6 
   - **008 UX/A11y/Perf:** U4 first-run/startup experience; U13 first-run onboarding as a small
     3-step empty-library checklist in 2.0 (a guided tour stays post-2.0)
   - **010 standalone plugin repos:** XTTS and mixed stay bundled (OD-0047); Voxtral and
-    ElevenLabs install from their own repos. Left: E2E acceptance test for the install flow +
-    trust-warning test (5.3); `synthesis_mixed` registration items (doc 05 §4.1 Group 4);
-    state/docs updates (6.1–6.3) + update-flow test (5.2) *(post-v2)*
+    ElevenLabs install from their own repos. Trust-warning test (5.3) and the state and docs
+    updates (6.1 to 6.3, #623, #624) are done. Left: the clean-machine install check (5.1, owner);
+    `synthesis_mixed` registration items (doc 05 §4.1 Group 4); update-flow test (5.2) *(post-v2)*
 - **Chapter editor art-program:** catalog tasks 001 to 018 and 020 shipped in PR #455
   (2026-12-20, run `188-chapter-editor-console`, [plan](active/chapter_editor_catalog_completion/README.md));
   task 015 is partly built. Open from #188: #424, plus #453, #454 (#422, #425, #427 and #431 ship in the editor north-star gaps PR). Task 019
