@@ -314,16 +314,21 @@ def _run_synthesis_loop(
 
             fallback_sw = sw
             if not fallback_sw and vpdir:
-                _, combined_sw = _normalize_speaker_wav_paths(None, vpdir)
-                if combined_sw and "|" in combined_sw:
-                    fallback_sw = combined_sw.split("|")[0]
-                elif combined_sw:
-                    fallback_sw = combined_sw
+                # Use the folder's WAVs, never the cache key: for a folder with
+                # no WAVs the key is the folder path itself, and coqui would try
+                # to decode a directory (#641).
+                profile_wavs, _ = _normalize_speaker_wav_paths(None, vpdir)
+                fallback_sw = profile_wavs
             # Ensure fallback_sw is a single path string (tts.synthesizer.tts expects one)
             if isinstance(fallback_sw, (list, tuple)):
                 fallback_sw = fallback_sw[0] if fallback_sw else None
 
             latents = speaker_latents.get(speaker_key(vpdir, sw))
+            if not latents and not fallback_sw and vpdir:
+                raise ValueError(
+                    f"The voice folder {vpdir} has no reference audio: add WAV "
+                    f"samples to it or pick a variant that has them."
+                )
 
             paragraphs = [p.strip() for p in text.split("\n") if p.strip()]
             all_sentences: list = []

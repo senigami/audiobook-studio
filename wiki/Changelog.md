@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Fixed] - 2026-12-25
 
+- **A voice with no samples says so:** rendering with an XTTS voice variant whose folder has no audio samples now fails with a message naming that folder, instead of an FFmpeg library error. Add samples to the variant, or pick one that has them.
 - **XTTS is ready after a fresh install or an upgrade:** the first time Studio starts, it checks XTTS in the background and turns it on when the check passes, so you can render without visiting the Engines page first. If the check fails, XTTS stays off and the Engines page shows why. If you turn XTTS off yourself, it stays off.
 - **Upgrading a v1 library keeps your voices working:** voices made in v1 that never recorded an engine now come across as XTTS voices (v1 had only XTTS), so they render instead of failing. A voice like "Studio Narrator" keeps its variant name ("Dramatic") instead of becoming "Default". Your voice folders move to the 2.0 layout as the app starts, characters and the book point at the voice names you see in the Voices list, and lines that only carried their character's voice follow the character instead of showing as one-line overrides. Line voices you set yourself are kept.
 - **A cleaner first start:** the launcher no longer prints a stray "restore-needed" or "library-present" line, a brand-new install no longer makes a backup of its empty database, and installing the demo library clears out leftover database files from an earlier install first.
