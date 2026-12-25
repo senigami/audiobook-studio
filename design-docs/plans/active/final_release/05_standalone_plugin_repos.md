@@ -450,7 +450,7 @@ X1-X6/V1-V3, trust-warning e2e §5.3, update-flow §5.2.)*
   Click Update → `git pull` applied → `version` in loaded manifest is `2.0.1`.
   _Acceptance: update badge appears; Update button applies the change; no regression in synthesis. This is not a v2.0 release gate unless explicitly promoted._
 
-- [ ] **5.3** Trust warning test:
+- [x] **5.3** Trust warning test: _Done: `frontend/tests/unit/pages/Engines/PluginTrustConsent.test.tsx`._
   Add a mock community plugin entry to the official registry and install it by registry entry
   and by direct GitHub URL. The engine browser shows "Community" badge, not "Official".
   Install prompts trust/consent dialog.
