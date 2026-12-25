@@ -253,7 +253,7 @@ function Get-CondaBootstrapPython {
         $condaCandidates += $resolvedConda.Source
     }
 
-    $condaCandidates = $condaCandidates | Where-Object { $_ } | Select-Object -Unique
+    $condaCandidates = @($condaCandidates | Where-Object { $_ } | Select-Object -Unique)
     if (-not $condaCandidates) {
         return $null
     }
@@ -503,7 +503,7 @@ function Ensure-FrontendReady() {
         } finally {
             Pop-Location
         }
-        Copy-Item $Lockfile $InstallStamp -Force
+        if (Test-Path $Lockfile) { Copy-Item $Lockfile $InstallStamp -Force }
         $NeedsBuild = $true
     } else {
         Write-Step "Frontend dependencies already up to date"

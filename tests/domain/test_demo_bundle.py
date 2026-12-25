@@ -55,6 +55,29 @@ def test_demo_restore_keeps_a_database_with_settings_when_the_library_is_empty(t
     assert not demo_restore_needed(tmp_path)
 
 
+def test_demo_restore_keeps_a_legacy_database_with_rows_and_no_migrations_table(tmp_path):
+    db = tmp_path / "audiobook_studio.db"
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE projects (id TEXT)")
+    conn.execute("INSERT INTO projects VALUES ('p1')")
+    conn.commit()
+    conn.close()
+    (tmp_path / "projects").mkdir()
+    (tmp_path / "voices").mkdir()
+
+    assert not demo_restore_needed(tmp_path)
+
+
+def test_demo_restore_runs_for_a_database_with_empty_tables_and_no_migrations_table(tmp_path):
+    db = tmp_path / "audiobook_studio.db"
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE projects (id TEXT)")
+    conn.commit()
+    conn.close()
+
+    assert demo_restore_needed(tmp_path)
+
+
 def test_demo_restore_keeps_a_database_sqlite_cannot_read(tmp_path):
     (tmp_path / "audiobook_studio.db").write_bytes(b"not a sqlite file, but not ours to overwrite")
 

@@ -26,7 +26,9 @@ def _database_has_applied_migrations(database_path: Path) -> bool:
 
     A database the app has started against carries rows in ``schema_migrations``,
     along with the user's settings, engines and queue history. A file that is
-    missing or empty, or a database with no such table or no rows, is a first run.
+    missing or empty is a first run. With no such table, the database still counts
+    as present when any table holds a row (an older install that predates the
+    migration runner).
     A file SQLite cannot read counts as present: replacing it would destroy
     whatever it holds, so the restore leaves it alone.
     """
@@ -41,12 +43,25 @@ def _database_has_applied_migrations(database_path: Path) -> bool:
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
         ).fetchone()
         if not has_table:
-            return False
+            return _database_holds_rows(conn)
         return conn.execute("SELECT 1 FROM schema_migrations LIMIT 1").fetchone() is not None
     except sqlite3.Error:
         return True
     finally:
         conn.close()
+
+
+def _database_holds_rows(conn: sqlite3.Connection) -> bool:
+    # Same check as the migration runner's database_holds_rows, written out here
+    # because this module runs under the bare launcher Python without app.db.
+    tables = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+    ).fetchall()
+    for (name,) in tables:
+        quoted = name.replace('"', '""')
+        if conn.execute(f'SELECT 1 FROM "{quoted}" LIMIT 1').fetchone() is not None:
+            return True
+    return False
 
 
 def demo_restore_needed(base_dir: Path) -> bool:
