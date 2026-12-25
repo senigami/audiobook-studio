@@ -451,8 +451,9 @@ def test_v1_voices_speakers_and_line_voices_are_upgraded_at_boot():
     """#343 findings 7 and 8: a v1 library is fully upgraded by startup alone.
 
     Voices move to the v2 layout during startup (not on the first voices-list
-    call), a speaker default that names no profile ("Vlad_1") is repointed, and
-    a line whose voice v1 copied from its character follows the character again.
+    call), a speaker default that names no profile ("Vlad_1") is repointed, voice
+    references take the names the voice list shows, and a line whose voice v1
+    copied from its character follows the character again.
     A line voice that resolves elsewhere, or not at all, is the user's and stays.
     """
     from app.db.characters import create_character
@@ -473,6 +474,7 @@ def test_v1_voices_speakers_and_line_voices_are_upgraded_at_boot():
     line_voices = ["Vlad - Young", "Mira", "Gone - Away", None]
     for segment_id, voice in zip(segment_ids, line_voices):
         _sql("UPDATE chapter_segments SET character_id=?, speaker_profile_name=? WHERE id=?", (character_id, voice, segment_id))
+    _sql("UPDATE projects SET speaker_profile_name='Mira' WHERE id=?", (project_id,))
 
     _run_startup()
 
@@ -485,7 +487,11 @@ def test_v1_voices_speakers_and_line_voices_are_upgraded_at_boot():
         after = dict(conn.execute(
             "SELECT id, speaker_profile_name FROM chapter_segments WHERE chapter_id=?", (chapter_id,)
         ).fetchall())
-    assert [after[sid] for sid in segment_ids[:4]] == [None, "Mira", "Gone - Away", None]
+    # References use the names the voice list shows ("Mira" is listed as "Mira - Calm").
+    assert [after[sid] for sid in segment_ids[:4]] == [None, "Mira - Calm", "Gone - Away", None]
+    with get_connection() as conn:
+        assert conn.execute("SELECT speaker_profile_name FROM characters WHERE id=?", (character_id,)).fetchone()[0] == "Vlad - Young"
+        assert conn.execute("SELECT speaker_profile_name FROM projects WHERE id=?", (project_id,)).fetchone()[0] == "Mira - Calm"
 
 
 def test_speaker_default_that_names_a_real_variant_is_kept():

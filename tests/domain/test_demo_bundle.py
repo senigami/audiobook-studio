@@ -101,3 +101,71 @@ def test_launchers_keep_the_status_word_out_of_the_install_log():
     assert re.search(r"demo_bundle status --base-dir \"\$DATA_ROOT\" >/dev/null", run_sh)
     run_ps1 = (REPO_ROOT / "run.ps1").read_text()
     assert re.search(r'"status", "--base-dir", \$DataRoot\)\) \| Out-Null', run_ps1)
+
+
+def test_shipped_demo_bundle_is_native_2_0_and_xtts_only(tmp_path):
+    """#343: demo/demo.zip restores as a 2.0 library that needs no migration and holds only XTTS voices."""
+    import json
+    import sqlite3
+
+    from app.db.migrations.registry import MIGRATIONS
+    from app.domain.demo_bundle import ALLOWED_TOP_LEVEL
+    from app.domain.projects.manifest import CURRENT_STORAGE_VERSION
+    from app.domain.voices.manifest import CURRENT_VOICE_STORAGE_VERSION
+
+    bundle = REPO_ROOT / "demo" / "demo.zip"
+    with zipfile.ZipFile(bundle) as archive:
+        names = [n for n in archive.namelist() if not n.endswith("/")]
+    assert {name.split("/", 1)[0] for name in names} == ALLOWED_TOP_LEVEL
+    assert not [n for n in names if "/m4b/" in n or "/audio/" in n or "/text/" in n], "v1 or export leftovers"
+
+    restore_demo_bundle(tmp_path, bundle)
+    for path in tmp_path.rglob("*"):
+        if path.is_file() and path.suffix in {".json", ".txt"}:
+            text = path.read_text(encoding="utf-8").lower()
+            assert "voxtral" not in text and "elevenlabs" not in text, path
+
+    for project_json in tmp_path.glob("projects/*/project.json"):
+        assert json.loads(project_json.read_text())["version"] == CURRENT_STORAGE_VERSION
+
+    voice_roots = [p for p in (tmp_path / "voices").iterdir() if p.is_dir()]
+    assert voice_roots
+    for root in voice_roots:
+        assert json.loads((root / "voice.json").read_text())["version"] == CURRENT_VOICE_STORAGE_VERSION
+        variants = [p for p in root.iterdir() if p.is_dir()]
+        assert variants, root
+        for variant in variants:
+            profile = json.loads((variant / "profile.json").read_text())
+            assert profile["engine"] == "xtts", variant
+            assert profile["variant_name"] == variant.name
+            assert (variant / "sample.mp3").is_file() and (variant / "latent.pth").is_file()
+
+    conn = sqlite3.connect(tmp_path / "audiobook_studio.db")
+    try:
+        applied = {row[0] for row in conn.execute("SELECT version FROM schema_migrations")}
+        assert applied == {m.version for m in MIGRATIONS}, "restore must run no schema migration"
+        dump = "\n".join(conn.iterdump()).lower()
+        assert "voxtral" not in dump and "elevenlabs" not in dump
+        project_voice = conn.execute("SELECT speaker_profile_name FROM projects").fetchone()[0]
+        assert project_voice, "the book needs a default voice so narration renders"
+        listed = {
+            root.name if variant.name == "Default" else f"{root.name} - {variant.name}"
+            for root in voice_roots for variant in root.iterdir() if variant.is_dir()
+        }
+        referenced = {
+            row[0] for row in conn.execute(
+                "SELECT speaker_profile_name FROM projects UNION SELECT speaker_profile_name FROM characters "
+                "UNION SELECT speaker_profile_name FROM chapters UNION SELECT speaker_profile_name FROM chapter_segments"
+            ) if row[0]
+        }
+        assert referenced <= listed, f"voice names the voice list does not show: {referenced - listed}"
+        done = conn.execute(
+            "SELECT s.chapter_id, s.audio_file_path FROM chapter_segments s WHERE s.audio_status = 'done'"
+        ).fetchall()
+        assert done, "the rendered chapter's lines ship with their audio"
+        project_dir = next((tmp_path / "projects").iterdir())
+        for chapter_id, filename in done:
+            assert (project_dir / "chapters" / chapter_id / "segments" / filename).is_file(), filename
+        assert conn.execute("SELECT COUNT(*) FROM processing_queue").fetchone()[0] == 0
+    finally:
+        conn.close()

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-25
+
+- **Upgrading a v1 library keeps your voices working:** voices made in v1 that never recorded an engine now come across as XTTS voices (v1 had only XTTS), so they render instead of failing. A voice like "Studio Narrator" keeps its variant name ("Dramatic") instead of becoming "Default". Your voice folders move to the 2.0 layout as the app starts, characters and the book point at the voice names you see in the Voices list, and lines that only carried their character's voice follow the character instead of showing as one-line overrides. Line voices you set yourself are kept.
+- **A cleaner first start:** the launcher no longer prints a stray "restore-needed" or "library-present" line, a brand-new install no longer makes a backup of its empty database, and installing the demo library clears out leftover database files from an earlier install first.
+- **A new demo library for 2.0:** the demo book opens straight away with no upgrade step. It uses only XTTS voices, the book has its narrator voice set, and chapter 2 is rendered with its line audio so you can play it and fix a single line.
+
 ## [Changed] - 2026-12-25
 
 - **Pinokio keeps your library when you Reset:** the Pinokio launcher now stores your projects, voices, engine settings and database in a `data` folder next to the app instead of inside it, and moves an existing library there the first time it starts. Reset still reinstalls the app from scratch but no longer deletes your work. If you install with `run.sh` or `run.ps1` yourself, nothing changes: set `AUDIOBOOK_STUDIO_DATA_DIR` to a folder if you want the same separation (move your existing `projects`, `voices`, `plugin_data` and `.db` files there first, with Studio stopped).
