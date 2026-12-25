@@ -64,7 +64,7 @@ export function useVoiceManagement(
 
             for (const job of jobValues) {
                 if (
-                    job.engine === 'voice_build' &&
+                    job.kind === 'voice_build' &&
                     job.speaker_profile &&
                     (job.status === 'queued' || job.status === 'waiting_for_resources' || job.status === 'preparing' || job.status === 'running')
                 ) {

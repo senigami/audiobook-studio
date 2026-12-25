@@ -1,7 +1,7 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.40.0
+spec_version: 1.40.1
 status: active
 updated: 2026-12-24
 created: 2026-06-10
@@ -18,6 +18,9 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
          tests/orchestration/test_chapter_render_progress_eta.py, tests/core/test_verification_isolation.py,
          tests/orchestration/test_mixed_chapter_dispatch_eta.py,
          frontend/src/components/queue/QueueItem.tsx, frontend/src/store/queueRemovals.ts,
+         frontend/src/components/queue/GlobalQueue.tsx, frontend/src/utils/jobSelection.ts,
+         frontend/src/hooks/useVoiceManagement.ts, frontend/src/hooks/useProjectActions.ts,
+         frontend/src/pages/Book/stages/PublishStage.tsx,
          frontend/src/hooks/useGlobalQueue.ts, frontend/src/app/layout/AppShell.tsx,
          frontend/src/utils/stopRenderConfirm.ts, frontend/src/pages/Book/studio/useStudioChapter.ts,
          app/db/migrations/steps/queue_force_rerender.py,
@@ -41,6 +44,7 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
 
 ## Changelog
 
+| 1.40.1  | 2026-12-24 | **The frontend reads `kind` for what a job does; nothing reads it from `engine` any more (#337).** Six places still checked a kind value on `engine`; each now reads `kind`: segment scoping (`isSegmentScopedJob`, `kind: "voice_build"`), the queue row's segment progress source (`QueueItem`), the building-voice marker (`useVoiceManagement`), Queue Remaining's live-chapter skip (`useProjectActions`, skips `kind: "assembly"`), the Publish assembly card (`PublishStage`) and the "Assembling m4b for:" title (`GlobalQueue` `formatJobTitle`). The backend sends `kind` on every job, queue row, snapshot and `queue.items` frame, so the drawer shows every job the same as before; a job without `kind` is treated as a plain render (the backend's own default), with no engine fallback. No stored data or backend schema changes; the `processing_queue` kind column is still held. Tests: `tests/helpers/jobKindShapes.ts` (every engine/kind pair the backend sends) pinned in `jobSelection`, `QueueItemJobKind`, `GlobalQueue`, `useVoiceManagement`, `useProjectActions` and `PublishStage` tests: green before and after; the kind-over-engine cases were red before (R1). |
 | 1.40.0  | 2026-12-24 | **A job update holds the state lock for less; hot reads stop holding the database lock over disk work; dead code removed (#529, #530, #531).** (1) #529 (§1.1): `update_job` measures a finishing job's audio (ffprobe, `probe_done_audio_before_lock` in `app/db/state_job_audio.py`) before it takes `_STATE_LOCK`; inside the lock it reuses that length when the job still names the same file, else measures as before. It copies only its own job record, and a progress-only change is written to `state.json` on a 0.5 s debounce (data-model.md 1.35.0). The SQLite queue sync, the chapter and queue broadcasts and the job listeners stay inside the lock, in the same order: the listener feeds `ProgressService.enrich` velocity samples and the terminal latch, which depend on updates arriving in commit order, so progress frames, ETA and the queue slide-out are unchanged. `prune_completed_jobs` counts terminal jobs on the shared read and copies the state only when it has more than 50 to keep. (2) #530: `reconcile_project_audio` reads the chapter rows under `_db_lock`, resolves files and runs ffprobe with it released, then writes each change only where `audio_status`, `audio_file_path`, `text_last_modified` and `audio_generated_at` still hold the values it read, so a text edit or a finished render during the scan is never overwritten. The admission pass reads the stored queue order in one query (`list_waiting_job_order`: `created_at`, queued before waiting on a tie, then row order). `get_queue` reads the segment rows of every stopped chapter in one query, not one per chapter. `PUT /api/chapters/{id}` reads its form on the event loop and runs the save, metrics and read-back on a worker thread. (3) #531: the stuck-segment monitor (`SEGMENT_STALL_TIMEOUT_SECONDS`, `stalled_segments`, the per-chapter heartbeat thread) is removed: it only set a flag nothing read, and no progress field came from it. Mixed `render_one_group(persist_done=True)` with a `chapter_id` marks lines done through `write_back_segment_audio_guarded` with fingerprints taken when the render started; a line changed during the render fails the group with "The line changed while it was rendering." The orchestrator's recovery and the generation route take `group_needs_render`, `group_ready_audio_path` and `persist_chapter_render_output` from `app/domain/chapters/render_output.py` and `stitch_segments` from `app/engines/audio_ops.py`, no longer underscore names from the Mixed handler. Tests: `tests/db/test_state_json_update_cost.py`, `tests/db/test_db_reconcile.py`, `tests/db/test_queue_cancel_stop_point.py`, `tests/api/test_api_chapters.py`, `tts_engines/tts_mixed/tests/test_mixed_handler.py`, `tests/domain/test_domain_contracts.py` (R1 revert-checked where a bug was fixed). |
 | 1.39.0  | 2026-12-24 | **Every line records its speed under its own engine; calibration reads each engine's own history; a forced render stays forced after a restart; the chapter cancel stops every active row; a chapter read never holds the database lock while it reads jobs (#609, #591, #592, #573).** (1) #609 (§8.5): a chapter line sent through the bridge to an engine that returns no timing and emits no segment markers (a cloud engine such as ElevenLabs) recorded no sample, so a Mixed chapter's ElevenLabs lines never fed a countdown. `_SyntheticSegmentTask` sets `times_bridge_call_as_render`, and `_dispatch_segment` then records that line's sample from the bridge call's wall time, under the line's engine and the model calibration looks up for it. Engines that report timing (XTTS) record exactly as before. (2) #609 (§8.5): calibration (`_resolve_engine_calibration`, `StudioTask.get_expected_duration`, the engine registry's calibration fields) reads `engine_model_render_history`, the newest 100 rows of that engine and model filtered in SQL, instead of filtering the newest 100 rows of every engine. (3) #591 (§3.7): a recovered forced whole-chapter render reads `force_rerender` from its queue row; a line it already rendered (done since the row's `started_at`) is kept and every other line renders again. (4) #592 (§10.4): `POST /chapters/{id}/cancel` cancels queue rows in `preparing` and `finalizing` as well as `queued`, `waiting_for_resources` and `running`. (5) #573 (§11 I21): `get_chapter_segments` reads the job state with the database lock released, then resets only the lines still `processing`. |
 | 1.38.0  | 2026-12-24 | **A mixed chapter counts down from each line's own engine speed (#597, §8.4).** Since 1.36.1 a mixed chapter showed progress with no countdown, because Mixed has no speed of its own. `_publish_chapter_dispatch_eta` now hands a chapter whose engine declares `delegation_only` to `_publish_delegated_chapter_dispatch_eta`, which costs each line by the engine it resolved to (`group["engine"]`, else the chapter's engine, the same pick `_fan_out_chapter` makes for each child) with that engine's own calibration and model (`_resolve_engine_calibration`): `delegated_chapter_dispatch_eta` sums, per engine with lines left, `calculate_chapter_startup_eta` over that engine's characters and lines still to render plus its cold-load term. If any engine with lines left has no usable history there is no frame and no countdown, as before. The live decay of `_dispatch_eta_seconds` is weighted by expected seconds (each line's characters at its engine's seconds per character, stashed as `_dispatch_eta_seconds_per_char`) instead of characters, so a slow engine's lines count down for as long as they take. Mixed itself still records and reads no sample. Single-engine chapters never take the new branch; their dispatch ETA, decay and frames are unchanged (a frozen copy of the pre-#597 function gives the same frames on the same inputs). Tests: `tests/orchestration/test_mixed_chapter_dispatch_eta.py`, `tests/orchestration/test_chapter_render_progress_eta.py` (a mixed XTTS plus ElevenLabs chapter over several batches counts down from the per-engine sum and covers every segment; one engine with no history shows no ETA; the decay follows each line's engine time), each revert-checked. |
@@ -340,6 +344,8 @@ that write `cancelled` when `cancel()` returns False.
 - `Job.kind` says what a job does and `Job.engine` names the engine (#337, `app/db/job_kind.py`). A task with no pre-created job
   (gateway) gets a stub row with `engine` from the payload `engine_id` (the task type only when the payload names none) and
   `kind` from its task type; its first `queue.items` frame carries both. The History "API" filter keys on `kind: "api_synthesis"`.
+  The frontend reads `kind`, never `engine`, for what a job does (labels, History chips, segment scoping, the assembly title and
+  card, the building-voice marker, Queue Remaining); a job without `kind` is treated as a plain render.
 
 ### 3.5 Terminal reset (rerun)
 
@@ -668,10 +674,12 @@ ever needed) remains a candidate fast-follow, not required by this version.
 ## 4. JobKind Values
 
 ```
-JobKind = Literal["synthesis", "assembly", "voice_build", "voice_test", "mixed", "generic"]
+JobKind = Literal["synthesis", "mixed", "assembly", "voice_build", "voice_test", "voice_ab_test", "api_synthesis"]
 ```
 
-`kind` is optional; absent on jobs where the distinction is not needed.
+`app/db/job_kind.py` holds the runtime copy. `Job.kind` is optional on the dataclass, but every job, queue row, jobs snapshot and
+`queue.items` frame the backend sends carries one (`resolve_job_kind` reads a legacy kind value out of `engine` for rows stored
+without it). The frontend switches on `kind` only (#337).
 
 ---
 

@@ -122,7 +122,8 @@ export function useProjectActions(
   const handleQueueAllUnprocessed = async (chapters: Chapter[], jobs: any, selectedVoice?: string) => {
     const liveQueuedChapterIds = new Set(
         Object.values(jobs)
-            .filter((j: any) => j.engine !== 'audiobook' && (j.status === 'queued' || j.status === 'waiting_for_resources' || j.status === 'running'))
+            // #337: the book assembly is skipped by kind; engine names the engine only.
+            .filter((j: any) => j.kind !== 'assembly' && (j.status === 'queued' || j.status === 'waiting_for_resources' || j.status === 'running'))
             .map((j: any) => {
                 const stem = j.chapter_file.replace('.txt', '');
                 const parts = stem.split('_'); 

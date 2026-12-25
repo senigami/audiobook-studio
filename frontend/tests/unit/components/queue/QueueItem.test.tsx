@@ -138,6 +138,7 @@ describe('QueueItem Stable ETA TDD', () => {
         job={{
           ...defaultProps.job,
           engine: 'voice_build',
+          kind: 'voice_build',
           progress: 0.7,
           eta_seconds: 15,
           eta_updated_at: 3000,
@@ -147,6 +148,7 @@ describe('QueueItem Stable ETA TDD', () => {
           id: 'job-1',
           status: 'running',
           engine: 'voice_build',
+          kind: 'voice_build',
           progress: 0.7,
           active_segment_progress: 0,
           active_segment_id: null,

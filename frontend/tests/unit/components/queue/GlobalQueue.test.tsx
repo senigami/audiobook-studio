@@ -3,6 +3,7 @@ import { GlobalQueue } from '@/components/queue/GlobalQueue'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { api } from '@/api'
 import React from 'react'
+import { BACKEND_JOB_SHAPES } from '../../../helpers/jobKindShapes'
 
 // Mock the API
 vi.mock('@/api', () => ({
@@ -524,4 +525,37 @@ describe('GlobalQueue', () => {
 
         vi.useRealTimers();
     });
+
+    // #337: formatJobTitle names the book assembly by kind. Pinned for every
+    // engine/kind pair the backend sends, in the active list and in History.
+    describe('job titles by kind (#337)', () => {
+        const titleFor = (kind: string) => kind === 'assembly' ? 'Assembling m4b for: Book One' : 'Book One';
+
+        it.each(BACKEND_JOB_SHAPES)('$label keeps its active-row title', async ({ engine, kind }) => {
+            const row = { id: 'job-k', status: 'running', custom_title: 'Book One', project_name: null, chapter_title: null, split_part: 0, progress: 0.5, engine, kind };
+            render(<GlobalQueue queue={[row] as any[]} />)
+            expect(await screen.findByText(titleFor(kind))).toBeTruthy()
+        })
+
+        it.each(BACKEND_JOB_SHAPES)('$label keeps its History title', async ({ engine, kind }) => {
+            const row = { id: 'job-k', status: 'done', custom_title: 'Book One', project_name: null, chapter_title: null, split_part: 0, completed_at: 1710000060, engine, kind };
+            render(<GlobalQueue queue={[row] as any[]} />)
+            fireEvent.click(await screen.findByText(/Completed \/ Failed History/i))
+            expect(await screen.findByText(titleFor(kind))).toBeTruthy()
+        })
+
+        it('reads the kind from the live job when the queue row has none', async () => {
+            const row = { id: 'job-k', status: 'running', custom_title: 'Book One', project_name: null, chapter_title: null, split_part: 0, progress: 0.5 }
+            const jobs = { 'job-k': { id: 'job-k', status: 'running', engine: 'audiobook', kind: 'assembly' } }
+            render(<GlobalQueue queue={[row] as any[]} jobs={jobs as any} />)
+            expect(await screen.findByText('Assembling m4b for: Book One')).toBeTruthy()
+        })
+
+        it('decides on kind, not on an engine id', async () => {
+            const row = { id: 'job-k', status: 'running', custom_title: 'Book One', project_name: null, chapter_title: null, split_part: 0, progress: 0.5, engine: 'audiobook', kind: 'synthesis' }
+            render(<GlobalQueue queue={[row] as any[]} />)
+            expect(await screen.findByText('Book One')).toBeTruthy()
+            expect(screen.queryByText(/Assembling m4b/)).toBeNull()
+        })
+    })
 })

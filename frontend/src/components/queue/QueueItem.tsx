@@ -149,7 +149,8 @@ export const QueueItem: React.FC<QueueItemProps> = ({
         : (job.estimated_end_at ?? liveJob?.estimated_end_at);
     const updatedAt = selectEtaSourceTimestamp(etaSource, job, liveJob);
     const rawUpdatedAt = job.updated_at ?? liveJob?.updated_at;
-    const isVoiceBuildJob = job.engine === 'voice_build' || liveJob?.engine === 'voice_build';
+    // #337: the job kind decides; engine names the engine only.
+    const isVoiceBuildJob = job.kind === 'voice_build' || liveJob?.kind === 'voice_build';
     const isSegmentJob = isVoiceBuildJob || isMainQueueSegmentItem(job) || (liveJob ? isMainQueueSegmentItem(liveJob) : false);
     const activeSegmentId = isSegmentJob ? (liveJob?.active_segment_id ?? job.active_segment_id) : undefined;
     const isGroupedJob = (job.render_group_count ?? 0) > 0 || (liveJob?.render_group_count ?? 0) > 0;

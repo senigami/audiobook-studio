@@ -147,10 +147,11 @@ describe('Global Queue Components', () => {
         it('uses live segment progress for running voice build jobs', () => {
             render(
                 <QueueItem
-                    job={{ ...mockJob, engine: 'voice_build', status: 'running', progress: 0.2 } as any}
+                    job={{ ...mockJob, engine: 'voice_build', kind: 'voice_build', status: 'running', progress: 0.2 } as any}
                     liveJob={{
                         id: 'job-1',
                         engine: 'voice_build',
+                        kind: 'voice_build',
                         status: 'running',
                         progress: 0.4,
                         active_segment_progress: 0.66,
@@ -171,10 +172,11 @@ describe('Global Queue Components', () => {
         it('keeps voice build progress tied to the active segment instead of the overall job lane', () => {
             render(
                 <QueueItem
-                    job={{ ...mockJob, engine: 'voice_build', status: 'running', progress: 0.72 } as any}
+                    job={{ ...mockJob, engine: 'voice_build', kind: 'voice_build', status: 'running', progress: 0.72 } as any}
                     liveJob={{
                         id: 'job-1',
                         engine: 'voice_build',
+                        kind: 'voice_build',
                         status: 'running',
                         progress: 0.4,
                         active_segment_progress: 0.66,

@@ -27,7 +27,8 @@ export function PublishStage() {
   }, [isAssemblyMode]);
 
   const assemblyJobs = useMemo(
-    () => Object.values(jobs).filter((job) => job.engine === 'audiobook' && job.project_id === project?.id),
+    // #337: the book assembly is found by kind; engine names the engine only.
+    () => Object.values(jobs).filter((job) => job.kind === 'assembly' && job.project_id === project?.id),
     [jobs, project?.id],
   );
   const activeAssemblyJob = useMemo(

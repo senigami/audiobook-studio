@@ -8,7 +8,7 @@ type SegmentScopedShape = {
   render_group_count?: number;
   parent_job_id?: string | null;
   classification?: 'job' | 'chapter' | 'segment' | null;
-  engine?: string | null;
+  kind?: string | null;
   has_segment_support?: boolean | null;
   hasSegmentSupport?: boolean | null;
 };
@@ -28,7 +28,8 @@ const STATUS_RANK: Record<string, number> = {
 export function isSegmentScopedJob(job: SegmentScopedShape): boolean {
   if (job.classification === 'segment') return true;
   if (job.classification === 'chapter') return false;
-  if (job.engine === 'voice_build') return true;
+  // #337: a voice build is segment scoped by kind; engine names the engine only.
+  if (job.kind === 'voice_build') return true;
   if ((job.segment_ids?.length ?? 0) > 0) return true;
   if (job.parent_job_id && job.parent_job_id.startsWith('job-')) return true;
   if ((job.render_group_count ?? 0) > 0) return false;
