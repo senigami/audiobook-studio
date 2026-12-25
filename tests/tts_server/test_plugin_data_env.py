@@ -55,3 +55,13 @@ def test_a_real_child_process_sees_the_variable(root):
 def test_ctx_plugin_data_dir_is_the_same_path(root):
     ctx = StudioPluginContext("xtts")
     assert Path(ctx.get_plugin_data_dir()) == root.resolve() / "xtts"
+
+
+def test_a_symlinked_engine_folder_is_followed_not_rejected(root, tmp_path):
+    other_drive = tmp_path / "elsewhere"
+    other_drive.mkdir()
+    root.mkdir()
+    (root / "xtts").symlink_to(other_drive, target_is_directory=True)
+    assert settings_store.plugin_data_dir("xtts") == root / "xtts"
+    env = StudioPluginContext("xtts").subprocess_env({})
+    assert env["STUDIO_PLUGIN_DATA_DIR"] == str(root / "xtts")

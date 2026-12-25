@@ -464,8 +464,8 @@ def serve_loop():
 
     original_stderr = sys.stderr
     try:
-        _patch_xtts_load_audio()
         _prepare_model_home()
+        _patch_xtts_load_audio()
         from TTS.api import TTS  # noqa: E402, PLC0415
         tts = TTS("tts_models/multilingual/multi-dataset/xtts_v2", progress_bar=True).to(device)
         xtts_model = tts.synthesizer.tts_model
@@ -788,8 +788,8 @@ def main():
 
     original_stderr = sys.stderr
     try:
-        _patch_xtts_load_audio()
         _prepare_model_home()
+        _patch_xtts_load_audio()
         from TTS.api import TTS
         tts = TTS("tts_models/multilingual/multi-dataset/xtts_v2", progress_bar=True).to(device)
         xtts_model = tts.synthesizer.tts_model

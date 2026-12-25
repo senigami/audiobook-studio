@@ -13,10 +13,16 @@ Removing the plugin data folder removes the model and the cache with it.
 from __future__ import annotations
 
 import errno
+import contextlib
 import logging
 import os
 import shutil
 import sys
+
+try:
+    import fcntl
+except ImportError:  # Windows: no lock, same behavior as before
+    fcntl = None  # type: ignore[assignment]
 from pathlib import Path
 from typing import Mapping, MutableMapping
 
@@ -25,8 +31,10 @@ logger = logging.getLogger(__name__)
 PLUGIN_DATA_ENV = "STUDIO_PLUGIN_DATA_DIR"
 MODEL_FOLDER_NAME = "tts_models--multilingual--multi-dataset--xtts_v2"
 
-# Files coqui's XTTS loader needs. A folder missing any of them is not a model.
-REQUIRED_MODEL_FILES = ("config.json", "model.pth", "vocab.json", "dvae.pth", "mel_stats.pth")
+# Files coqui 0.27.5 downloads for xtts_v2 (TTS/.models.json) that its loader and
+# download check need; hash.md5 is required because without it coqui downloads
+# again (manage.py). A folder missing any of them is not a model.
+REQUIRED_MODEL_FILES = ("config.json", "model.pth", "vocab.json", "hash.md5")
 
 _TEMP_PREFIX = ".moving-"
 
@@ -57,9 +65,9 @@ def coqui_user_data_dir(environ: Mapping[str, str], platform: str | None = None,
     """
     platform = platform or sys.platform
     home = home or Path.home()
-    if environ.get("TTS_HOME"):
+    if environ.get("TTS_HOME") is not None:  # coqui treats an empty value as set
         root = Path(environ["TTS_HOME"]).expanduser().resolve(strict=False)
-    elif environ.get("XDG_DATA_HOME"):
+    elif environ.get("XDG_DATA_HOME") is not None:
         root = Path(environ["XDG_DATA_HOME"]).expanduser().resolve(strict=False)
     elif platform == "win32":
         root = Path(environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
@@ -92,7 +100,39 @@ def _same_volume_move(src: Path, dest: Path) -> bool:
         raise
 
 
-def migrate_legacy_model(
+@contextlib.contextmanager
+def _move_lock(folder: Path):
+    """Exclusive lock on ``folder/.move.lock`` so a second process waits for the first."""
+    if fcntl is None:
+        yield
+        return
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / ".move.lock", "a+") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def migrate_legacy_model(new_tts_dir: Path, legacy_tts_dir: Path) -> str:
+    """Move the old XTTS model in once; see ``_migrate``. Takes a lock only when there is a move to make.
+
+    A second process (two warm workers starting together) waits for the first,
+    then finds the model present and does nothing, so one process never clears
+    the other's in-progress copy.
+    """
+    if not (legacy_tts_dir / MODEL_FOLDER_NAME).is_dir():
+        return "present" if model_is_valid(new_tts_dir / MODEL_FOLDER_NAME) else "no_legacy"
+    try:
+        with _move_lock(new_tts_dir):
+            return _migrate(new_tts_dir, legacy_tts_dir)
+    except Exception as exc:  # never block startup
+        logger.warning("Could not move the XTTS model into plugin data (%s); coqui will download it.", exc)
+        return "failed"
+
+
+def _migrate(
     new_tts_dir: Path,
     legacy_tts_dir: Path,
 ) -> str:

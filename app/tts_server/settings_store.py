@@ -67,12 +67,16 @@ PLUGIN_DATA_ENV = "STUDIO_PLUGIN_DATA_DIR"
 
 
 def plugin_data_dir(engine_id: str) -> Path:
-    """``<PLUGIN_DATA_DIR>/<engine_id>/``, contained under the plugin-data root (not created)."""
+    """``<PLUGIN_DATA_DIR>/<engine_id>/`` (not created).
+
+    ``validate_engine_id`` allows only a single safe name, so the join cannot
+    leave the root. Symlinks are deliberately not resolved: a user may link
+    ``plugin_data/xtts`` to another drive to hold the model.
+    """
     from app.core.config import PLUGIN_DATA_DIR  # noqa: PLC0415
-    from app.utils.pathing import safe_join  # noqa: PLC0415
 
     validate_engine_id(engine_id)
-    return safe_join(PLUGIN_DATA_DIR, engine_id)
+    return Path(PLUGIN_DATA_DIR) / engine_id
 
 
 def engine_subprocess_env(engine_id: str, base: "dict[str, str] | None" = None) -> dict[str, str]:

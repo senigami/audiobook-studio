@@ -233,3 +233,57 @@ def test_an_interrupted_copy_leaves_no_model_and_the_next_run_recovers(tmp_path,
     assert ps.migrate_legacy_model(new, old) == "moved"
     assert not stale.exists()
     assert ps.model_is_valid(new / ps.MODEL_FOLDER_NAME)
+
+
+# ------------------------------------------------------------ review fixes (#653)
+
+# Hard-coded on purpose: what coqui 0.27.5 actually downloads for xtts_v2
+# (TTS/.models.json plus hash.md5). Do not derive this from the module constant.
+_REAL_XTTS_V2_FILES = ("model.pth", "config.json", "vocab.json", "hash.md5", "speakers_xtts.pth")
+
+
+def test_a_real_coqui_xtts_v2_folder_is_recognised_and_moved(tmp_path):
+    old, new = tmp_path / "old", tmp_path / "new"
+    _make_model(old / ps.MODEL_FOLDER_NAME, files=_REAL_XTTS_V2_FILES)
+    assert ps.migrate_legacy_model(new, old) == "moved"
+    assert (new / ps.MODEL_FOLDER_NAME / "hash.md5").exists()
+
+
+def test_without_hash_md5_the_folder_is_not_a_model(tmp_path):
+    folder = _make_model(tmp_path / ps.MODEL_FOLDER_NAME, files=("model.pth", "config.json", "vocab.json"))
+    assert not ps.model_is_valid(folder)
+
+
+def test_an_empty_tts_home_counts_as_set_like_coqui(tmp_path):
+    assert ps.coqui_user_data_dir({"TTS_HOME": "", "XDG_DATA_HOME": "/x"}, "linux", tmp_path) == Path("").resolve() / "tts"
+
+
+def test_a_second_process_waits_for_the_move_and_does_not_clear_its_temp(tmp_path, monkeypatch):
+    import threading  # noqa: PLC0415
+
+    fcntl = pytest.importorskip("fcntl")
+    assert ps.fcntl is fcntl
+    old, new = tmp_path / "old", tmp_path / "new"
+    _make_model(old / ps.MODEL_FOLDER_NAME, files=_REAL_XTTS_V2_FILES)
+    monkeypatch.setattr(ps, "_same_volume_move", lambda s, d: False)
+    inside, release, results = threading.Event(), threading.Event(), []
+    real_copy = ps.shutil.copytree
+
+    def slow_copy(src, dst, *a, **k):
+        real_copy(src, dst, *a, **k)
+        inside.set()
+        release.wait(5)
+
+    monkeypatch.setattr(ps.shutil, "copytree", slow_copy)
+    first = threading.Thread(target=lambda: results.append(("first", ps.migrate_legacy_model(new, old))))
+    first.start()
+    assert inside.wait(5)
+    second = threading.Thread(target=lambda: results.append(("second", ps.migrate_legacy_model(new, old))))
+    second.start()
+    second.join(0.5)
+    assert second.is_alive()  # blocked on the lock
+    assert list(new.glob(".moving-*"))  # the first copy's temp is intact
+    release.set()
+    first.join(5)
+    second.join(5)
+    assert dict(results) == {"first": "moved", "second": "present"}
