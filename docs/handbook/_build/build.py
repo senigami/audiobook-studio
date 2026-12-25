@@ -671,7 +671,8 @@ page("reference/ui-cheat-sheet",
     ["E", "Revise mode"],
     ["W", "Write mode"],
     ["Escape", "Close the top dialog (focus returns to the button that opened it)"],
-    ["Option+Up / Option+Down", "Move the focused queue row"]]),
+    ["Option+Up / Option+Down", "Move the focused queue row"],
+    ["Option+Q (Alt+Q)", "Open or close the queue panel"]]),
   note("Walkthroughs are in the " + L("../user-guide/project-workspace.html", "User Guide") + "."))
 
 # ============================ USER GUIDE =======================================
@@ -800,7 +801,7 @@ page("user-guide/chapter-editor",
   h2("Saving"),
   p("<strong>The editor saves 1.5 seconds after you stop typing</strong>, and again when you leave the chapter or close the tab. If the chapter changed in another tab or window, it keeps what you typed, tells you, and offers <em>Load server copy</em> instead of overwriting either version."),
   h2("Editing a rendered chapter"),
-  p("<strong>Before your changes apply, a preview lists what they affect:</strong> lines that lose their voice (and which character they had) and lines that need a new render. <em>Apply and render</em> renders only those lines; <em>Apply</em> saves without rendering."),
+  p("<strong>Before your changes apply, a preview lists what they affect:</strong> lines that lose their voice (and which character they had) and lines that need a new render. <em>Commit and Queue</em> saves and queues only those lines; <em>Commit Only</em> saves without rendering."),
   h2("When lines fail"),
   p("<strong>The workspace says how many lines failed and why</strong> (timed out, engine unavailable, the voice can't read the text) and offers the next step: retry only those lines, open the engine's settings, or switch voice. <em>Show failed lines</em> lists them, even after a reload."),
   h2("Pauses"),

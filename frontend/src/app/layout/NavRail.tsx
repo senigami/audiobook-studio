@@ -72,7 +72,7 @@ export function NavRail({ queueCount }: NavRailProps) {
   // `key` on a Mac. A text field keeps the keystroke.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== 'KeyQ' || !event.altKey) return;
+      if (event.isComposing || event.code !== 'KeyQ' || !event.altKey) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.repeat) return;
       if (isEditableTarget(event.target)) return;
       event.preventDefault();
