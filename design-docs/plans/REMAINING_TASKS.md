@@ -165,8 +165,8 @@ Face (#115) is a fast-follow; the `JobHandlerRegistry` question moves with BE-6 
 - [ ] Stage 6: demo/showcase + `v1.html` screenshot refresh; R6-T10 dead-code retirement
       (supervised, full-suite run)
 - [ ] Stage 6: Pinokio PK3 (publish wrapper, owner) · PK7 (demo bundle refresh, needs 007) · PK8
-      (smoke test macOS+Windows) · PK5/PK6/PK9/PK10 (update-flow hardening, deep-reset,
-      version-pinning, bash-only doc)
+      (smoke test macOS+Windows) · PK5/PK6/PK10 (update-flow hardening, deep-reset,
+      bash-only doc); PK9 version pinning done (`requirements.lock`, #323)
 - [ ] Stage 6: SP9 spec-conformance cross-check pass *(gates the tag)*
 - [ ] Stage 6: release notes + install matrix + v2.0.0 tag
 - [ ] Stage 6 cleanup: strip planning scaffolding before squash merge; before deleting any

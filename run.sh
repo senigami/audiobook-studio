@@ -161,6 +161,13 @@ ensure_ffmpeg_ready() {
   fi
 }
 
+requirements_stamp() {
+  cat "$1"
+  if [[ -f "$2" ]]; then
+    cat "$2"
+  fi
+}
+
 sync_python_requirements() {
   local env_dir="$1"
   local requirements_file="$2"
@@ -169,6 +176,12 @@ sync_python_requirements() {
   local stamp_file="$env_dir/.requirements.stamp"
   local python_exe="$env_dir/bin/python"
   local check_script="$(dirname "$requirements_file")/scripts/check_env.py"
+  # The pinned versions (#323 PK9) sit beside each requirements file; refresh them
+  # with scripts/lock_requirements.sh. Installs use them as constraints (-c).
+  local lock_file="$(dirname "$requirements_file")/requirements.lock"
+  if [[ ! -f "$lock_file" ]]; then
+    log "No ${label} lock file at ${lock_file}; installing unpinned versions"
+  fi
 
   if [[ -f "$check_script" ]] && [[ -x "$python_exe" ]]; then
     if "$python_exe" "$check_script" conflicts; then
@@ -182,16 +195,19 @@ sync_python_requirements() {
     "$PYTHON_BIN" -m venv "$env_dir" || return 1
   fi
 
-  if [[ ! -f "$stamp_file" ]] || ! cmp -s "$requirements_file" "$stamp_file"; then
+  # The stamp holds the requirements file followed by its lock, so a change to
+  # either one reinstalls.
+  if [[ ! -f "$stamp_file" ]] || ! requirements_stamp "$requirements_file" "$lock_file" | cmp -s - "$stamp_file"; then
     log "Installing ${label} dependencies"
     "$env_dir/bin/python" -m pip install --upgrade pip || return 1
-    if [[ -n "$extra_pip_args" ]]; then
+    if [[ -f "$lock_file" ]]; then
+      # shellcheck disable=SC2086
+      "$env_dir/bin/python" -m pip install $extra_pip_args -c "$lock_file" -r "$requirements_file" || return 1
+    else
       # shellcheck disable=SC2086
       "$env_dir/bin/python" -m pip install $extra_pip_args -r "$requirements_file" || return 1
-    else
-      "$env_dir/bin/python" -m pip install -r "$requirements_file" || return 1
     fi
-    cp "$requirements_file" "$stamp_file"
+    requirements_stamp "$requirements_file" "$lock_file" > "$stamp_file"
   else
     log "${label} dependencies already up to date"
   fi
