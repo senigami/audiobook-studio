@@ -7,7 +7,7 @@ attrs==26.1.0
 certifi==2026.11.20
 click==8.5.1
 colorama==0.4.6 ; sys_platform == 'win32'
-fastapi==0.168.5
+fastapi==0.168.4
 filelock==4.7.0
 fsspec==2026.9.0
 h11==0.16.0
