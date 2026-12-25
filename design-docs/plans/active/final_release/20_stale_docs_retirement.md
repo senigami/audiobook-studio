@@ -94,8 +94,8 @@ Two rows are held for the owner, because neither doc is only history yet:
   #430 cite it as their source. Deleting it needs the owner to say which rounds move into a spec or
   workflow doc first.
 - `reference/site_redesign_rollout/`: validation items 1 to 18 are open owner checks in epic #195,
-  and `voice-bundles.md` (sources and §11.1) still points at `11_voice_portrait_asset_prompt.md` for
-  the icon prompt text, though the live copy is `frontend/src/pages/VoiceLab/iconPrompt.ts`.
+  `voice-bundles.md` lists `07_phase_r5_platform.md` in its sources, and its §11.1 still points at
+  `11_voice_portrait_asset_prompt.md` for the icon prompt text, though the live copy is `frontend/src/pages/VoiceLab/iconPrompt.ts`.
   Deleting it needs those checks run (or moved into #195) and the `voice-bundles.md` pointer moved
   to the code.
 

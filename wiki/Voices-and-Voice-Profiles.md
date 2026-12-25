@@ -56,7 +56,7 @@ An engine can offer settings for a single voice, such as a speed multiplier or a
 
 ## Tags and suggestions
 
-Every voice can carry tags from a fixed set of eleven attributes. **Class**, **gender** and **age** are required; the others (accent, language, style, tone, timbre, pace, use case and quality) are optional. You can also add free tags such as `cowboy` or `grandmother`, and a square picture (Studio offers a crop step). Tags are what **Filter** on the Voices page searches.
+Every voice can carry tags from a fixed set of eleven attributes. **Class**, **gender** and **age** are required; the others (accent, language, style, tone, timbre, pace, use case and quality) are optional. You can also add free tags such as `cowboy` or `grandmother`, and a square picture (Studio offers a crop step). **Filter** on the Voices page uses them.
 
 A character's **Suggest voices** (in its menu on the book's **Cast** tab) is an early version. Studio doesn't know a character's gender, age or class yet, so it can't really rank your voices for one: it lists up to five, and a voice with a description gets a small nudge. It never assigns a voice without you. Casting suggestions that read the book and match characters to your tagged voices are coming in a later update.
 

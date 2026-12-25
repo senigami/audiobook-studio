@@ -31,7 +31,7 @@ Studio can render several segments of a chapter at once, which finishes the chap
 
 The queue row looks the same either way: one progress bar and one estimate for the chapter. Lines are still joined in the right order when they finish out of order.
 
-With **Developer mode** on, a running chapter with ten or more segments also shows a strip of blocks under its progress bar, one per batch of lines, filling in as each one finishes. A failed batch is marked with a hatch pattern and can be retried on its own.
+With **Developer mode** on, a running chapter with ten or more batches of lines also shows a strip of blocks under its progress bar, one per batch of lines, filling in as each one finishes. A failed batch is marked with a hatch pattern and can be retried on its own.
 
 ## Time estimates
 
