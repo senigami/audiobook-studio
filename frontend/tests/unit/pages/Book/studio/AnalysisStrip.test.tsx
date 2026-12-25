@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { MemoryRouter, matchPath } from 'react-router-dom';
+import { describe, expect, it, vi } from 'vitest';
 import { AnalysisStrip } from '@/pages/Book/studio/AnalysisStrip';
+import { WorkspaceProvider, type WorkspaceBridge } from '@/pages/ChapterEditor/components/DirectorsConsole/WorkspaceContext';
+import { getLastChapterTab } from '@/pages/Book/lib/chapterTab';
 
 const analysis = {
   char_count: 956,
@@ -18,7 +20,7 @@ const analysis = {
 };
 
 describe('AnalysisStrip', () => {
-  it('shows stats, expands long-sentence details, and links to Manuscript edit', async () => {
+  it('shows stats, expands long-sentence details, and links to the chapter in Write', async () => {
     const { container } = render(
       <MemoryRouter>
         <AnalysisStrip
@@ -50,7 +52,37 @@ describe('AnalysisStrip', () => {
     expect(await screen.findByText(/these sentences are still too long after auto-split/i)).toBeInTheDocument();
     expect(screen.getByText('The moon was sailing through the black clouds, and the wolves kept howling without pause.')).toBeInTheDocument();
 
-    const editLink = screen.getByRole('link', { name: /edit in manuscript/i });
-    expect(editLink).toHaveAttribute('href', '/book/book-1/manuscript?chapter=chapter-1');
+    // #618: the link targets a route App.tsx declares (there is no Manuscript stage).
+    const editLink = screen.getByRole('link', { name: 'Edit in Write' });
+    const href = editLink.getAttribute('href') ?? '';
+    expect(href).toBe('/book/book-1/chapter/chapter-1');
+    expect(matchPath('/book/:bookId/chapter/:chapterId', href)?.params).toEqual({ bookId: 'book-1', chapterId: 'chapter-1' });
+
+    // Outside a workspace the chapter opens on Write.
+    window.localStorage.setItem('studio.chapter.chapter-1.lastTab', 'cast');
+    fireEvent.click(editLink);
+    expect(getLastChapterTab('chapter-1')).toBe('write');
+  });
+
+  it('switches the workspace to Write in place when the strip sits in Cast (#618)', async () => {
+    const switchMode = vi.fn();
+    render(
+      <MemoryRouter>
+        <WorkspaceProvider value={{ switchMode } as unknown as WorkspaceBridge}>
+          <AnalysisStrip
+            hideCaption
+            bookId="book-1"
+            chapterId="chapter-1"
+            chapter={null}
+            analysis={analysis}
+            segmentsCount={9}
+          />
+        </WorkspaceProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /action required/i }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Edit in Write' }));
+    expect(switchMode).toHaveBeenCalledWith('write');
   });
 });

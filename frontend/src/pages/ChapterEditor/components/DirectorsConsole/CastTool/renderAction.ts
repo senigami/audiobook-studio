@@ -68,6 +68,22 @@ export const REBUILD_CONFIRM = {
   confirmText: 'Yes, Rebuild It',
 } as const;
 
+/** Characters above which a render asks first (#619); the same in every mode. */
+export const LARGE_CHAPTER_CHAR_THRESHOLD = 50_000;
+
+export function isLargeChapter(charCount: number | null | undefined): boolean {
+  return (charCount ?? 0) > LARGE_CHAPTER_CHAR_THRESHOLD;
+}
+
+/** Cast's Large Chapter Warning; Write, Revise and Listen ask the same (#619). */
+export function largeChapterConfirm(charCount: number) {
+  return {
+    title: 'Large Chapter Warning',
+    message: `Chapter is long (${charCount.toLocaleString()} chars). Queue anyway?`,
+    confirmText: 'Yes, Queue It',
+  } as const;
+}
+
 export interface HostRenderState {
   label: string;
   /** The chapter already has its final render, so rendering means a rebuild that asks first. */

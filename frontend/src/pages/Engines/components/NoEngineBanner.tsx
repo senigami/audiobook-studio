@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { TtsEngine } from '@/types';
 import { summarizeNoEngine } from '@/pages/Engines/components/engineStatus';
+import { MODEL_LOADING_NOTE, verifyLoadsModel } from '@/utils/engineVerification';
 import '@/pages/Settings/components/SettingsComponents.css';
 
 interface NoEngineBannerProps {
@@ -40,6 +41,9 @@ export const NoEngineBanner: React.FC<NoEngineBannerProps> = ({ engines, onTurnO
       <div className="settings-callout__text" role="status">
         <strong id="no-engine-title" className="settings-callout__title">No engine is on</strong>
         <span className="settings-callout__detail">{summary.detail}</span>
+        {busy && verifyFirst && verifyLoadsModel(fix) && (
+          <span className="settings-callout__detail">{MODEL_LOADING_NOTE}</span>
+        )}
       </div>
       {fix && (
         <button type="button" className="settings-row-btn settings-row-btn--primary" onClick={handleFix} disabled={busy}>

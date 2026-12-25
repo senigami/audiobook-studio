@@ -136,6 +136,34 @@ def test_performance_retention_policy(clean_db):
     assert len(history) == 100
 
 
+def test_retention_keeps_an_idle_engines_rows_after_another_engine_renders_more(clean_db):
+    """#612: the newest-100 rule counts per engine and model, as calibration reads it (#609).
+
+    An idle engine's 40 rows (older than 30 days) survive 150 newer rows from
+    another engine; the busy engine is still trimmed to its own newest 100.
+    """
+    now = time.time()
+    for i in range(40):
+        record_render_sample(
+            engine="idle-engine", tts_model="idle-model", chars=100, segment_count=1, duration_seconds=10,
+            cps=10, seconds_per_segment=10, completed_at=now - (60 * 86400) - i, synthesis_duration_seconds=10.0,
+        )
+    for i in range(150):
+        record_render_sample(
+            engine="busy-engine", chars=100, segment_count=1, duration_seconds=10,
+            cps=10, seconds_per_segment=10, completed_at=now - (31 * 86400) - i, synthesis_duration_seconds=10.0,
+        )
+
+    apply_performance_retention_policy()
+
+    idle = get_render_history(limit=200, engine="idle-engine", tts_models=["idle-model"])
+    busy = get_render_history(limit=200, engine="busy-engine", include_null_model=True)
+    assert len(idle) == 40
+    assert len(busy) == 100
+    # The busy engine keeps its own newest rows.
+    assert min(row["completed_at"] for row in busy) == pytest.approx(now - (31 * 86400) - 99)
+
+
 def test_init_db_runs_performance_retention(clean_db, monkeypatch):
     from app.db import core as db_core
 

@@ -151,6 +151,17 @@ def _get_local_behavior() -> dict[str, Any]:
     return _load_local_manifest().get("behavior") or {}
 
 
+def _warm_idle_seconds(settings: dict[str, Any], behavior: dict[str, Any]) -> int:
+    """Idle seconds for the warm worker; 0 (or less) means it never unloads.
+
+    The settings schema describes 0 as "disable the timeout entirely", and
+    ``WarmWorkerManager`` arms no idle timer for 0, so 0 keeps the warm worker
+    rather than cold-loading the model for every render (#622).
+    """
+    raw = settings.get("keep_model_loaded_idle_seconds", behavior.get("keep_model_loaded_idle_seconds", 300))
+    return max(0, int(raw))
+
+
 def xtts_generate(
     text: str,
     out_wav: Path,
@@ -231,27 +242,27 @@ def xtts_generate(
     _disabled_by_env = os.environ.get("XTTS_WARM_WORKER_DISABLED", "") == "1"
     keep_loaded = (not _disabled_by_env) and bool(_settings.get("keep_model_loaded", behavior.get("keep_model_loaded", True)))
     if keep_loaded:
-        idle_secs = int(_settings.get("keep_model_loaded_idle_seconds", behavior.get("keep_model_loaded_idle_seconds", 300)))
-        if idle_secs > 0:
-            job: dict[str, Any] = {
-                "text": text,
-                "language": "en",
-                "repetition_penalty": 2.0,
-                "speed": speed,
-                "out_path": str(out_wav),
-            }
-            if speaker_wav:
-                job["speaker_wav"] = speaker_wav
-            if voice_profile_dir is not None:
-                job["voice_profile_dir"] = str(voice_profile_dir)
-            if task_id:
-                job["task_id"] = task_id
-            manager = _get_warm_worker_manager(idle_secs)
-            rc = manager.run_job(job, on_output, cancel_check)
-            if rc != -1:  # -1 signals fallback to one-shot
-                return rc
-            # Fallback: manager signalled worker crash — fall through to one-shot.
-            emit_diagnostics(on_output, "Warm worker unavailable; falling back to one-shot subprocess.\n")
+        idle_secs = _warm_idle_seconds(_settings, behavior)
+        # 0 means the warm worker never unloads (#622); it never skips the warm worker.
+        job: dict[str, Any] = {
+            "text": text,
+            "language": "en",
+            "repetition_penalty": 2.0,
+            "speed": speed,
+            "out_path": str(out_wav),
+        }
+        if speaker_wav:
+            job["speaker_wav"] = speaker_wav
+        if voice_profile_dir is not None:
+            job["voice_profile_dir"] = str(voice_profile_dir)
+        if task_id:
+            job["task_id"] = task_id
+        manager = _get_warm_worker_manager(idle_secs)
+        rc = manager.run_job(job, on_output, cancel_check)
+        if rc != -1:  # -1 signals fallback to one-shot
+            return rc
+        # Fallback: manager signalled worker crash — fall through to one-shot.
+        emit_diagnostics(on_output, "Warm worker unavailable; falling back to one-shot subprocess.\n")
 
     return run_cmd_stream(cmd, on_output, cancel_check, env=env)
 
@@ -310,24 +321,24 @@ def xtts_generate_script(
     _disabled_by_env2 = os.environ.get("XTTS_WARM_WORKER_DISABLED", "") == "1"
     keep_loaded = (not _disabled_by_env2) and bool(_settings2.get("keep_model_loaded", behavior.get("keep_model_loaded", True)))
     if keep_loaded:
-        idle_secs = int(_settings2.get("keep_model_loaded_idle_seconds", behavior.get("keep_model_loaded_idle_seconds", 300)))
-        if idle_secs > 0:
-            script_job: dict[str, Any] = {
-                "script_json": str(script_json_path),
-                "language": "en",
-                "repetition_penalty": 2.0,
-                "speed": speed,
-                "out_path": str(out_wav),
-            }
-            if voice_profile_dir is not None:
-                script_job["voice_profile_dir"] = str(voice_profile_dir)
-            if task_id:
-                script_job["task_id"] = task_id
-            manager = _get_warm_worker_manager(idle_secs)
-            rc = manager.run_job(script_job, on_output, cancel_check)
-            if rc != -1:
-                return rc
-            emit_diagnostics(on_output, "Warm worker unavailable; falling back to one-shot subprocess.\n")
+        idle_secs = _warm_idle_seconds(_settings2, behavior)
+        # 0 means the warm worker never unloads (#622); it never skips the warm worker.
+        script_job: dict[str, Any] = {
+            "script_json": str(script_json_path),
+            "language": "en",
+            "repetition_penalty": 2.0,
+            "speed": speed,
+            "out_path": str(out_wav),
+        }
+        if voice_profile_dir is not None:
+            script_job["voice_profile_dir"] = str(voice_profile_dir)
+        if task_id:
+            script_job["task_id"] = task_id
+        manager = _get_warm_worker_manager(idle_secs)
+        rc = manager.run_job(script_job, on_output, cancel_check)
+        if rc != -1:
+            return rc
+        emit_diagnostics(on_output, "Warm worker unavailable; falling back to one-shot subprocess.\n")
 
     return run_cmd_stream(cmd, on_output, cancel_check, env=env)
 

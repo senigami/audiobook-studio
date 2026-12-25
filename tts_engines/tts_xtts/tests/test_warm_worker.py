@@ -276,15 +276,39 @@ def test_disabled_setting_uses_legacy_path(tmp_path):
         impl._reset_warm_worker()
 
 
-def test_idle_zero_uses_legacy_path(tmp_path):
-    """keep_model_loaded_idle_seconds=0 must skip the warm worker."""
+def test_idle_zero_keeps_the_warm_worker_with_no_timeout(tmp_path, monkeypatch):
+    """keep_model_loaded_idle_seconds=0 means "never unload" (#622).
+
+    The settings schema says 0 disables the timeout entirely. Before #622 it
+    skipped the warm worker, so every render cold-loaded the model. Now the
+    job goes to the warm pool, created with idle_seconds=0 (no idle timer).
+    Only the pool (a subprocess boundary) and the one-shot subprocess are fakes.
+    """
     from tts_engines.tts_xtts.plugin.core import implementation as impl
 
+    monkeypatch.delenv("XTTS_WARM_WORKER_DISABLED", raising=False)
     impl._reset_warm_worker()
+    created: list[int] = []
+
+    class _FakeManager:
+        def __init__(self) -> None:
+            self.jobs: list[dict] = []
+
+        def run_job(self, job, on_output, cancel_check) -> int:
+            self.jobs.append(job)
+            return 0
+
+    fake = _FakeManager()
+
+    def _fake_get_manager(idle_seconds: int = 300):
+        created.append(idle_seconds)
+        return fake
+
     try:
         with (
             patch("tts_engines.tts_xtts.plugin.core.implementation.XTTS_ENV_ACTIVATE") as mock_activate,
             patch("tts_engines.tts_xtts.plugin.core.implementation.run_cmd_stream", return_value=0) as mock_run,
+            patch("tts_engines.tts_xtts.plugin.core.implementation._get_warm_worker_manager", _fake_get_manager),
         ):
             mock_activate.exists.return_value = True
 
@@ -297,9 +321,18 @@ def test_idle_zero_uses_legacy_path(tmp_path):
                 speaker_wav="spk.wav",
                 engine_settings={"keep_model_loaded": True, "keep_model_loaded_idle_seconds": 0},
             )
+            rc_script = impl.xtts_generate_script(
+                script_json_path=tmp_path / "script.json",
+                out_wav=tmp_path / "out2.wav",
+                on_output=lambda _: None,
+                cancel_check=lambda: False,
+                engine_settings={"keep_model_loaded": True, "keep_model_loaded_idle_seconds": 0},
+            )
 
-        assert rc == 0
-        assert mock_run.called, "run_cmd_stream should have been called (idle=0 → legacy path)"
+        assert rc == 0 and rc_script == 0
+        assert not mock_run.called, "idle 0 must not fall back to a one-shot cold load"
+        assert created == [0, 0], "the warm pool is asked for with no idle timeout"
+        assert len(fake.jobs) == 2
     finally:
         impl._reset_warm_worker()
 

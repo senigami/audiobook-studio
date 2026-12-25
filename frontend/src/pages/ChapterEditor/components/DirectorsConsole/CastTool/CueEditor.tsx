@@ -41,9 +41,14 @@ interface PresetFieldProps {
   onChange: (value: string) => void;
 }
 
-/** Normal, the presets, then Other with a free-text field passed through verbatim. */
+/**
+ * Normal, the presets, then Other with a free-text field passed through
+ * verbatim. The Other value is kept apart from the field's value, so arrowing
+ * through the presets and back to Other restores it instead of wiping it (#620).
+ */
 function PresetField({ label, presets, value, onChange }: PresetFieldProps) {
   const [otherOpen, setOtherOpen] = useState(() => !isPresetValue(value, presets));
+  const [otherValue, setOtherValue] = useState(() => (isPresetValue(value, presets) ? '' : value));
   const selected = otherOpen ? OTHER : (value || NORMAL);
   const inputId = useId();
   return (
@@ -56,7 +61,7 @@ function PresetField({ label, presets, value, onChange }: PresetFieldProps) {
         onChange={(next) => {
           if (next === OTHER) {
             setOtherOpen(true);
-            if (isPresetValue(value, presets)) onChange('');
+            onChange(otherValue);
             return;
           }
           setOtherOpen(false);
@@ -76,7 +81,10 @@ function PresetField({ label, presets, value, onChange }: PresetFieldProps) {
             className="cue-editor__input"
             value={value}
             placeholder="Any value, e.g. 0.9x or +10%"
-            onChange={(event) => onChange(event.target.value)}
+            onChange={(event) => {
+              setOtherValue(event.target.value);
+              onChange(event.target.value);
+            }}
           />
         </>
       )}

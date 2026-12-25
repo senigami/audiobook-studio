@@ -254,7 +254,9 @@ def apply_performance_retention_policy():
     """
     Retention policy:
     - Keep all samples from the last 30 days.
-    - Always keep at least the newest 100 samples if available, even if older than 30 days.
+    - Always keep the newest 100 samples of each engine and model, even if
+      older than 30 days. Calibration reads each engine's own newest 100 rows
+      (#609), so a busy engine must never delete an idle engine's rows (#612).
     - Hard-delete samples older than 180 days no matter what.
     """
     now = time.time()
@@ -270,15 +272,21 @@ def apply_performance_retention_policy():
                 # 1. Hard-delete samples older than 180 days NO MATTER WHAT
                 cursor.execute("DELETE FROM render_performance_samples WHERE completed_at < ?", (day_180_ago,))
 
-                # 2. Identify samples older than 30 days that are NOT among the top 100 newest
-                # We use a subquery to find the 100th newest sample's timestamp
+                # 2. Delete samples older than 30 days that are NOT among the
+                # newest 100 of their own engine and model. A row with no model
+                # is its own partition, as calibration reads it (#609, #612).
                 cursor.execute("""
                     DELETE FROM render_performance_samples
                     WHERE completed_at < ?
                     AND id NOT IN (
-                        SELECT id FROM render_performance_samples
-                        ORDER BY completed_at DESC
-                        LIMIT 100
+                        SELECT id FROM (
+                            SELECT id, ROW_NUMBER() OVER (
+                                PARTITION BY engine, tts_model
+                                ORDER BY completed_at DESC, id DESC
+                            ) AS newest_rank
+                            FROM render_performance_samples
+                        )
+                        WHERE newest_rank <= 100
                     )
                 """, (day_30_ago,))
 

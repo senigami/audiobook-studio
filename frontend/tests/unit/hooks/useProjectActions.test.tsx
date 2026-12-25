@@ -314,4 +314,68 @@ describe('useProjectActions', () => {
       expect(api.addProcessingQueue).not.toHaveBeenCalled();
     });
   });
+
+  // #626: a job from a live update can arrive without chapter_file.
+  describe('Queue Remaining with a job that has no chapter_file (#626)', () => {
+    const queuedIds = () => (api.addProcessingQueue as any).mock.calls.map((call: unknown[]) => call[1]);
+
+    it('queues the remaining chapters instead of throwing on a running job without chapter_file', async () => {
+      (api.addProcessingQueue as any).mockResolvedValue({ status: 'success' });
+      const { result } = renderHook(() => useProjectActions(projectId, onDataRefresh, navigate, vi.fn()));
+      const chapters = [
+        { id: 'c1', audio_status: 'unprocessed' },
+        { id: 'c2', audio_status: 'unprocessed' },
+        { id: 'c3', audio_status: 'unprocessed' },
+      ] as any;
+      const jobs = {
+        // Matched by chapter_id: its chapter is already covered.
+        live: { id: 'live', status: 'running', chapter_id: 'c2' },
+        // Neither field: nothing to match, so it covers no chapter.
+        bare: { id: 'bare', status: 'running' },
+      };
+
+      let res: any;
+      await act(async () => {
+        res = await result.current.handleQueueAllUnprocessed(chapters, jobs);
+      });
+
+      expect(res.success).toBe(true);
+      expect(queuedIds()).toEqual(['c1', 'c3']);
+    });
+
+    it('picks the same chapters as before for jobs in mixed states that have chapter_file', async () => {
+      (api.addProcessingQueue as any).mockResolvedValue({ status: 'success' });
+      const { result } = renderHook(() => useProjectActions(projectId, onDataRefresh, navigate, vi.fn()));
+      const chapters = [
+        { id: 'c1', audio_status: 'unprocessed' },
+        { id: 'c2', audio_status: 'unprocessed' },
+        { id: 'c3', audio_status: 'error' },
+        { id: 'c4', audio_status: 'unprocessed' },
+        { id: 'c5', audio_status: 'done' },
+        { id: 'c6', audio_status: 'unprocessed' },
+        { id: 'c7', audio_status: 'unprocessed' },
+        { id: 'my_chapter', audio_status: 'unprocessed' },
+      ] as any;
+      const jobs = {
+        a: { id: 'a', status: 'queued', chapter_file: 'c1.txt' },
+        b: { id: 'b', status: 'waiting_for_resources', chapter_file: 'c2_3.txt' },
+        c: { id: 'c', status: 'running', chapter_file: 'c3.txt' },
+        d: { id: 'd', status: 'done', chapter_file: 'c4.txt' },
+        e: { id: 'e', status: 'failed', chapter_file: 'c6.txt' },
+        f: { id: 'f', status: 'running', kind: 'assembly', chapter_file: 'c7.txt' },
+        g: { id: 'g', status: 'queued', chapter_file: 'my_chapter_2.txt' },
+        // The #626 shape sits among them and changes nothing for the others.
+        h: { id: 'h', status: 'running' },
+      };
+
+      await act(async () => {
+        await result.current.handleQueueAllUnprocessed(chapters, jobs);
+      });
+
+      // Covered before and after: c1 (queued), c2 (waiting, _3 suffix dropped),
+      // c3 (running), my_chapter (queued, _2 dropped). Not covered: c4 (done
+      // job), c6 (failed job), c7 (assembly). c5 is already rendered.
+      expect(queuedIds()).toEqual(['c4', 'c6', 'c7']);
+    });
+  });
 });
