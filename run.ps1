@@ -289,11 +289,17 @@ function Test-SameFileContent($PathA, $PathB) {
     return (Get-FileHash $PathA).Hash -eq (Get-FileHash $PathB).Hash
 }
 
+# .NET file calls resolve a relative path against the process directory, not
+# PowerShell's current location (a relative XTTS_ENV_DIR), so pass them full paths.
+function Get-FullPath($Path) {
+    return $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+}
+
 # The requirements file followed by its lock, so a change to either one reinstalls.
 function Get-RequirementsStamp($RequirementsFile, $LockFile) {
-    $text = [System.IO.File]::ReadAllText($RequirementsFile)
+    $text = [System.IO.File]::ReadAllText((Get-FullPath $RequirementsFile))
     if (Test-Path $LockFile) {
-        $text += [System.IO.File]::ReadAllText($LockFile)
+        $text += [System.IO.File]::ReadAllText((Get-FullPath $LockFile))
     }
     return $text
 }
@@ -302,7 +308,7 @@ function Test-RequirementsStamp($RequirementsFile, $LockFile, $StampFile) {
     if (-not (Test-Path $StampFile)) {
         return $false
     }
-    return [System.IO.File]::ReadAllText($StampFile) -eq (Get-RequirementsStamp $RequirementsFile $LockFile)
+    return [System.IO.File]::ReadAllText((Get-FullPath $StampFile)) -eq (Get-RequirementsStamp $RequirementsFile $LockFile)
 }
 
 function Test-VenvPythonHealthy($EnvDir) {
@@ -382,7 +388,7 @@ function Sync-PythonRequirements($PythonInfo, $EnvDir, $RequirementsFile, $Label
             if ($NonFatal) { $script:SyncFailed = $true; return }
             Fail "Failed to install $Label dependencies"
         }
-        [System.IO.File]::WriteAllText($StampFile, (Get-RequirementsStamp $RequirementsFile $LockFile))
+        [System.IO.File]::WriteAllText((Get-FullPath $StampFile), (Get-RequirementsStamp $RequirementsFile $LockFile))
     } else {
         Write-Step "$Label dependencies already up to date"
     }

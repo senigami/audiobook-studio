@@ -120,7 +120,7 @@ def _bash_functions(names: list[str]) -> str:
     return "\n".join(parts)
 
 
-def _run_sh_sync(tmp_path: Path, req: Path, log: Path) -> None:
+def _run_sh_sync(tmp_path: Path, req: Path, log: Path, extra_pip_args: str = "") -> None:
     env_dir = tmp_path / "env"
     python = env_dir / "bin" / "python"
     if not python.exists():
@@ -131,7 +131,7 @@ def _run_sh_sync(tmp_path: Path, req: Path, log: Path) -> None:
         [
             "set -euo pipefail",
             _bash_functions(["log", "requirements_stamp", "sync_python_requirements"]),
-            f'sync_python_requirements "{env_dir}" "{req}" "test"',
+            f'sync_python_requirements "{env_dir}" "{req}" "test" "{extra_pip_args}"',
         ]
     )
     subprocess.run(
@@ -166,6 +166,29 @@ def test_run_sh_reinstalls_when_only_the_lock_changes(tmp_path: Path) -> None:
     assert len(_installs(log)) == 2
 
 
+def test_run_sh_puts_the_torch_index_and_the_lock_on_one_install(tmp_path: Path) -> None:
+    # The XTTS call passes the PyTorch index as extra pip args; the lock still applies.
+    req, lock = _fixture_requirements(tmp_path)
+    log = tmp_path / "pip.log"
+
+    _run_sh_sync(tmp_path, req, log, "--extra-index-url https://download.pytorch.org/whl/cpu")
+
+    assert _installs(log) == [
+        f"-m pip install --extra-index-url https://download.pytorch.org/whl/cpu -c {lock} -r {req}"
+    ]
+
+
+def test_run_sh_without_a_lock_installs_unpinned_and_stamps_the_requirements(tmp_path: Path) -> None:
+    req, lock = _fixture_requirements(tmp_path)
+    lock.unlink()
+    log = tmp_path / "pip.log"
+
+    _run_sh_sync(tmp_path, req, log)
+
+    assert _installs(log) == [f"-m pip install -r {req}"]
+    assert (tmp_path / "env" / ".requirements.stamp").read_text(encoding="utf-8") == req.read_text(encoding="utf-8")
+
+
 _PWSH = shutil.which("pwsh")
 # PowerShell runs in CI (GitHub's runners ship pwsh) and on request locally:
 # a local pwsh can stall for minutes on a cold start under machine load, which
@@ -179,7 +202,11 @@ def _run_ps1_three_syncs(tmp_path: Path, req: Path, lock: Path, log: Path) -> li
     One PowerShell process runs all three (its cold start is slow) and the pip
     log is read after each step. Returns the install lines seen after each sync.
     """
+    # The env dir is passed relative to PowerShell's location while the process
+    # directory is elsewhere, as with a relative XTTS_ENV_DIR.
     env_dir = tmp_path / "psenv"
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
     scripts = env_dir / "Scripts"
     scripts.mkdir(parents=True)
     for exe in ("python.exe", "pip.exe"):
@@ -192,19 +219,20 @@ def _run_ps1_three_syncs(tmp_path: Path, req: Path, lock: Path, log: Path) -> li
     command = f"""
 $ErrorActionPreference = 'Stop'
 $ast = [System.Management.Automation.Language.Parser]::ParseFile('{REPO_ROOT / "run.ps1"}', [ref]$null, [ref]$null)
-$wanted = 'Write-Step','Fail','Get-RequirementsStamp','Test-RequirementsStamp','Sync-PythonRequirements'
+$wanted = 'Write-Step','Fail','Get-FullPath','Get-RequirementsStamp','Test-RequirementsStamp','Sync-PythonRequirements'
 foreach ($fn in $ast.FindAll({{ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }}, $true)) {{
     if ($wanted -contains $fn.Name) {{ . ([ScriptBlock]::Create($fn.Extent.Text)) }}
 }}
+Set-Location '{tmp_path}'
 function Snapshot($Path) {{
     if (Test-Path '{log}') {{ Copy-Item '{log}' $Path }} else {{ New-Item -ItemType File $Path | Out-Null }}
 }}
-Sync-PythonRequirements $null '{env_dir}' '{req}' 'test'
+Sync-PythonRequirements $null 'psenv' '{req}' 'test'
 Snapshot '{marks[0]}'
-Sync-PythonRequirements $null '{env_dir}' '{req}' 'test'
+Sync-PythonRequirements $null 'psenv' '{req}' 'test'
 Snapshot '{marks[1]}'
 [System.IO.File]::WriteAllText('{lock}', "fastapi==1.0.1`n")
-Sync-PythonRequirements $null '{env_dir}' '{req}' 'test'
+Sync-PythonRequirements $null 'psenv' '{req}' 'test'
 Snapshot '{marks[2]}'
 """
     script = tmp_path / "sync.ps1"
@@ -214,6 +242,7 @@ Snapshot '{marks[2]}'
         check=True,
         capture_output=True,
         stdin=subprocess.DEVNULL,
+        cwd=elsewhere,
         timeout=50,
         env={**os.environ, "PIP_LOG": str(log)},
     )
@@ -232,3 +261,5 @@ def test_run_ps1_installs_with_the_lock_and_reinstalls_on_a_lock_change(tmp_path
     assert first == [f"-m pip install -c {lock} -r {req}"]
     assert len(unchanged) == 1, "an unchanged requirements file and lock must not reinstall"
     assert len(lock_changed) == 2
+    assert (tmp_path / "psenv" / ".requirements.stamp").is_file()
+    assert not (tmp_path / "elsewhere" / "psenv").exists()
