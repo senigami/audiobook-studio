@@ -39,13 +39,13 @@ describe('EngineCard uninstall data dialog', () => {
     render(<EngineCard engine={baseEngine} onUpdate={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: /xtts v2/i }));
-    fireEvent.click(screen.getByRole('button', { name: /uninstall/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /uninstall/i }));
 
     expect(
-      screen.getByRole('heading', { name: 'Uninstall XTTS v2?' }),
+      await screen.findByRole('heading', { name: 'Uninstall XTTS v2?' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
+      await screen.findByText(
         'Remove XTTS v2 from Audiobook Studio? Deleted models and caches cannot be undone, and will download again if you reinstall.',
       ),
     ).toBeInTheDocument();
@@ -73,13 +73,13 @@ describe('EngineCard uninstall data dialog', () => {
     render(<EngineCard engine={baseEngine} onUpdate={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: /xtts v2/i }));
-    fireEvent.click(screen.getByRole('button', { name: /uninstall/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /uninstall/i }));
 
     expect(
-      screen.getByRole('heading', { name: 'Uninstall XTTS v2?' }),
+      await screen.findByRole('heading', { name: 'Uninstall XTTS v2?' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
+      await screen.findByText(
         'Remove XTTS v2 from Audiobook Studio? Deleted models and caches cannot be undone, and will download again if you reinstall.',
       ),
     ).toBeInTheDocument();
@@ -109,7 +109,7 @@ describe('EngineCard uninstall data dialog', () => {
     render(<EngineCard engine={baseEngine} onUpdate={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: /xtts v2/i }));
-    fireEvent.click(screen.getByRole('button', { name: /uninstall/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /uninstall/i }));
 
     await waitFor(() => {
       expect(api.fetchEngineDataSize).toHaveBeenCalledWith('xtts');
