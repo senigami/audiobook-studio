@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { EngineCard } from '@/pages/Engines/components/EngineCard';
@@ -15,6 +15,7 @@ vi.mock('@/api', () => ({
     installEngineDependencies: vi.fn(),
     fetchEngineRequirements: vi.fn().mockResolvedValue({ ok: true, requirements: ['some-pkg'] }),
     removeEnginePlugin: vi.fn(),
+    fetchEngineDataSize: vi.fn().mockResolvedValue({ bytes: 0 }),
     resetEngineCalibration: vi.fn(),
   },
 }));
@@ -297,7 +298,8 @@ describe('EngineCard dependency installation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
 
     // Click Confirm in modal
-    fireEvent.click(await screen.findByRole('button', { name: 'Uninstall Plugin' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Uninstall' }));
 
     const uninstallBtn = await screen.findByRole('button', { name: 'Uninstalling...' });
     expect(uninstallBtn).toBeInTheDocument();
@@ -311,7 +313,7 @@ describe('EngineCard dependency installation', () => {
     });
 
     expect(screen.queryByText('Uninstalling...')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Uninstall' })).not.toBeDisabled();
+    expect(screen.getAllByRole('button', { name: 'Uninstall' })[0]).not.toBeDisabled();
   });
 
   it('calls resetEngineCalibration when "Reset Calibration" button is clicked', async () => {
