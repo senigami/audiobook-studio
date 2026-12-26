@@ -41,6 +41,15 @@ describe('EngineCard uninstall data dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /xtts v2/i }));
     fireEvent.click(screen.getByRole('button', { name: /uninstall/i }));
 
+    expect(
+      screen.getByRole('heading', { name: 'Uninstall XTTS v2?' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Remove XTTS v2 from Audiobook Studio? Deleted models and caches cannot be undone, and will download again if you reinstall.',
+      ),
+    ).toBeInTheDocument();
+
     const checkbox = await screen.findByRole('checkbox', {
       name: /also delete downloaded models and caches/i,
     });
@@ -66,11 +75,25 @@ describe('EngineCard uninstall data dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /xtts v2/i }));
     fireEvent.click(screen.getByRole('button', { name: /uninstall/i }));
 
+    expect(
+      screen.getByRole('heading', { name: 'Uninstall XTTS v2?' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Remove XTTS v2 from Audiobook Studio? Deleted models and caches cannot be undone, and will download again if you reinstall.',
+      ),
+    ).toBeInTheDocument();
+
     const checkbox = await screen.findByRole('checkbox', {
       name: /also delete downloaded models and caches/i,
     });
     fireEvent.click(checkbox);
     expect(checkbox).not.toBeChecked();
+    expect(
+      screen.getByText(
+        'Remove XTTS v2 from Audiobook Studio? Downloaded models and caches stay on disk so reinstalling will not need a new download.',
+      ),
+    ).toBeInTheDocument();
 
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^uninstall$/i }));
 
@@ -97,5 +120,11 @@ describe('EngineCard uninstall data dialog', () => {
         name: /also delete downloaded models and caches/i,
       }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Remove XTTS v2 from Audiobook Studio?'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/settings and api keys are kept, so reinstalling picks them up/i),
+    ).toBeInTheDocument();
   });
 });

@@ -586,16 +586,18 @@ export const EngineCard: React.FC<{
               setRemoving(false);
             }
           }}
-          title="Uninstall Plugin"
+          title={`Uninstall ${displayEngine.display_name}?`}
           confirmText="Uninstall"
           message={
-            deleteData && dataSizeBytes !== 0
-              ? `Are you sure you want to uninstall the ${displayEngine.display_name} plugin? Its folder, downloaded models, and caches will be deleted.`
-              : `Are you sure you want to uninstall the ${displayEngine.display_name} plugin? Its downloaded models and caches stay on disk so reinstalling needs no new download.`
+            dataSizeBytes === 0
+              ? `Remove ${displayEngine.display_name} from Audiobook Studio?`
+              : dataSizeBytes === null || deleteData
+                ? `Remove ${displayEngine.display_name} from Audiobook Studio? Deleted models and caches cannot be undone, and will download again if you reinstall.`
+                : `Remove ${displayEngine.display_name} from Audiobook Studio? Downloaded models and caches stay on disk so reinstalling will not need a new download.`
           }
         >
-          {dataSizeBytes !== 0 && (
-            <div className="confirm-modal__options">
+          <div className="confirm-modal__options">
+            {dataSizeBytes !== 0 && (
               <label className="uninstall-data-option">
                 <span className="uninstall-data-option__lead">
                   <input
@@ -626,14 +628,14 @@ export const EngineCard: React.FC<{
                   </span>
                 )}
               </label>
-              <p
-                className="confirm-modal__quiet-note"
-                id={`uninstall-note-${displayEngine.engine_id}`}
-              >
-                Settings and API keys are kept, so reinstalling picks them up.
-              </p>
-            </div>
-          )}
+            )}
+            <p
+              className="confirm-modal__quiet-note"
+              id={`uninstall-note-${displayEngine.engine_id}`}
+            >
+              Settings and API keys are kept, so reinstalling picks them up.
+            </p>
+          </div>
         </ConfirmModal>
 
         {/* Plugin Developer Panel */}
