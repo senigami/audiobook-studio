@@ -16,10 +16,31 @@ import warnings  # noqa: E402
 import json  # noqa: E402
 import hashlib  # noqa: E402
 from core.serve_speakers import build_unique_speakers, speaker_key  # noqa: E402
+from core.plugin_storage import latent_cache_dir, prepare_model_home  # noqa: E402
 
 # Suppress common XTTS/Torch warnings that clutter logs
 warnings.filterwarnings("ignore", category=FutureWarning)
 warnings.filterwarnings("ignore", category=UserWarning)
+
+
+def _latent_cache_dir() -> str | None:
+    """``$STUDIO_PLUGIN_DATA_DIR/latent_cache`` (created), or None when unset.
+
+    Unset means no shared speaker cache: latents are recomputed, never written
+    outside plugin data.
+    """
+    path = latent_cache_dir()
+    if path is None:
+        return None
+    os.makedirs(path, exist_ok=True)
+    return str(path)
+
+
+def _prepare_model_home() -> None:
+    """Point coqui's model store at plugin data (and move an old download in) before ``import TTS``."""
+    status = prepare_model_home()
+    if status == "moved":
+        _emit_stderr_line("Moved the XTTS model into the plugin data folder.", flush=True)
 
 
 def _get_torch_modules():
@@ -443,6 +464,7 @@ def serve_loop():
 
     original_stderr = sys.stderr
     try:
+        _prepare_model_home()
         _patch_xtts_load_audio()
         from TTS.api import TTS  # noqa: E402, PLC0415
         tts = TTS("tts_models/multilingual/multi-dataset/xtts_v2", progress_bar=True).to(device)
@@ -537,8 +559,7 @@ def _run_serve_job(job: dict, tts, xtts_model, device) -> int:
     # ---- latent helpers (same logic as main()) -----------------------
     torch, F = _get_torch_modules()
 
-    voice_dir = os.path.expanduser("~/.cache/audiobook-studio/voices")
-    os.makedirs(voice_dir, exist_ok=True)
+    voice_dir = _latent_cache_dir()
 
     def _get_latents(speaker_wav_paths, vpdir=None):
         import hashlib as _hashlib
@@ -576,9 +597,9 @@ def _run_serve_job(job: dict, tts, xtts_model, device) -> int:
         if vpdir:
             latent_file = os.path.join(vpdir, "latent.pth")
         else:
-            latent_file = os.path.join(voice_dir, f"{speaker_id}.pth")
+            latent_file = os.path.join(voice_dir, f"{speaker_id}.pth") if voice_dir else None
 
-        if os.path.exists(latent_file):
+        if latent_file and os.path.exists(latent_file):
             try:
                 latents = torch.load(latent_file, map_location=device, weights_only=True)
                 return latents["gpt_cond_latent"], latents["speaker_embedding"]
@@ -590,7 +611,8 @@ def _run_serve_job(job: dict, tts, xtts_model, device) -> int:
 
         gpt_cond_latent, speaker_embedding = xtts_model.get_conditioning_latents(audio_path=wav_input)
         payload = {"gpt_cond_latent": gpt_cond_latent, "speaker_embedding": speaker_embedding}
-        torch.save(payload, latent_file)
+        if latent_file:
+            torch.save(payload, latent_file)
         return gpt_cond_latent, speaker_embedding
 
     # ---- pre-load latents -------------------------------------------
@@ -669,8 +691,7 @@ def main():
         for c in chunks:
             script.append({"text": c, "speaker_wav": args.speaker_wav})
 
-    voice_dir = os.path.expanduser("~/.cache/audiobook-studio/voices")
-    os.makedirs(voice_dir, exist_ok=True)
+    voice_dir = _latent_cache_dir()
 
     def _profile_fingerprint(voice_profile_dir: str) -> str:
         profile_path = Path(voice_profile_dir)
@@ -717,7 +738,7 @@ def main():
             if not os.path.exists(latent_file):
                 pass
         else:
-            latent_file = os.path.join(voice_dir, f"{speaker_id}.pth")
+            latent_file = os.path.join(voice_dir, f"{speaker_id}.pth") if voice_dir else None
             current_fingerprint = None
 
         # Check if the input is already a pre-computed latent file
@@ -729,7 +750,7 @@ def main():
             except Exception as e:
                 print(f"Warning: Failed to load pre-computed latents from {wav_input}: {e}", file=sys.stderr)
 
-        if os.path.exists(latent_file):
+        if latent_file and os.path.exists(latent_file):
             try:
                 latents = torch.load(latent_file, map_location=device, weights_only=True)
                 if wav_input is None:
@@ -756,7 +777,8 @@ def main():
         }
         if current_fingerprint:
             save_payload["profile_fingerprint"] = current_fingerprint
-        torch.save(save_payload, latent_file)
+        if latent_file:
+            torch.save(save_payload, latent_file)
         return gpt_cond_latent, speaker_embedding
 
     # Load model (quietly)
@@ -766,6 +788,7 @@ def main():
 
     original_stderr = sys.stderr
     try:
+        _prepare_model_home()
         _patch_xtts_load_audio()
         from TTS.api import TTS
         tts = TTS("tts_models/multilingual/multi-dataset/xtts_v2", progress_bar=True).to(device)

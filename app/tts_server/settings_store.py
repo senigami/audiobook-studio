@@ -63,6 +63,37 @@ def _engine_id_from_plugin_dir(plugin_dir: Path) -> str:
     return folder_name
 
 
+PLUGIN_DATA_ENV = "STUDIO_PLUGIN_DATA_DIR"
+
+
+def plugin_data_dir(engine_id: str) -> Path:
+    """``<PLUGIN_DATA_DIR>/<engine_id>/`` (not created).
+
+    ``validate_engine_id`` allows only a single safe name, so the join cannot
+    leave the root. Symlinks are deliberately not resolved: a user may link
+    ``plugin_data/xtts`` to another drive to hold the model.
+    """
+    from app.core.config import PLUGIN_DATA_DIR  # noqa: PLC0415
+
+    validate_engine_id(engine_id)
+    return Path(PLUGIN_DATA_DIR) / engine_id
+
+
+def engine_subprocess_env(engine_id: str, base: "dict[str, str] | None" = None) -> dict[str, str]:
+    """Environment for a subprocess an engine launches, with ``STUDIO_PLUGIN_DATA_DIR`` set.
+
+    The value is the engine's own ``plugin_data/<engine_id>/`` (created), as
+    doc 02 section 4.5 requires. ``base`` defaults to a copy of ``os.environ``.
+    """
+    import os  # noqa: PLC0415
+
+    path = plugin_data_dir(engine_id)
+    path.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ if base is None else base)
+    env[PLUGIN_DATA_ENV] = str(path)
+    return env
+
+
 def _runtime_dir(plugin_dir: Path) -> Path:
     from app.core.config import PLUGIN_DATA_DIR  # noqa: PLC0415
 

@@ -546,6 +546,11 @@ ctx.get_plugin_data_dir(engine_id: str | None = None) -> str
 """Absolute path to plugin_data/<engine_id>/ (defaults to the handler's engine).
 This is the only writable location for plugin runtime artifacts (see §4.5)."""
 
+ctx.subprocess_env(base: dict[str, str] | None = None) -> dict[str, str]
+"""Copy of base (default os.environ) with STUDIO_PLUGIN_DATA_DIR set to this
+engine's plugin_data/<engine_id>/. Pass it as env= to any subprocess the engine
+launches (SDK 1.6)."""
+
 ctx.get_chapter_dir(chapter_id: str, project_id: str | None = None) -> str
 """Absolute path to the chapter's working/output directory.
 Replaces app.core.config.get_chapter_dir, which takes (project_id, chapter_id).
@@ -818,11 +823,16 @@ TTS Server and written to `plugin_data/<engine_id>/settings.json`.
 Plugin source directories must be safe to delete and re-clone without losing
 user configuration.
 
-The TTS Server exports the absolute settings directory to the engine subprocess
-via the `STUDIO_PLUGIN_DATA_DIR` environment variable (set to
-`plugin_data/<engine_id>/`). Engines that need settings before a `TTSRequest`
+Engines run inside the TTS Server process and start their own children, so the
+host provides the environment through the context: `ctx.subprocess_env()` returns
+a copy of the environment with the `STUDIO_PLUGIN_DATA_DIR` variable set to the
+absolute `plugin_data/<engine_id>/` (SDK 1.6). An engine that launches a
+subprocess passes that as `env=`. Engines that need settings before a `TTSRequest`
 exists — e.g. inside `check_env()` — read `STUDIO_PLUGIN_DATA_DIR/settings.json`
-rather than walking relative paths out of the plugin folder. During synthesis,
+rather than walking relative paths out of the plugin folder. Anything big an
+engine downloads (model weights) and any cache it keeps goes under this folder
+too, so deleting `plugin_data/<engine_id>/` removes all of it. Uninstalling a
+plugin deletes the plugin folder only, not its plugin data. During synthesis,
 prefer `TTSRequest.settings`, which the server has already loaded.
 
 ---
