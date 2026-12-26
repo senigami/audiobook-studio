@@ -1,0 +1,342 @@
+/* ==========================================================================
+   Engines domain (ST-3 task 015 — EngineCard.tsx + its split children, see
+   design-docs/plans/active/simplification/styling_separation_execution/
+   01-map.md Part 3). No dedicated Engines-domain file existed in
+   theme/components/*.css, so this is a co-located stylesheet per
+   000-conversion-procedure.md step 2 — imported by EngineCard.tsx,
+   EngineCalibrationSection.tsx, EngineSettingsForm.tsx and
+   EngineTestSample.tsx (all 4 files split from one component on 2026-07-04).
+   ========================================================================== */
+
+/* An installed engine is one row of the "Installed" inset group (M5): a
+   disclosure whose summary is a System Settings row (icon tile, name and
+   subtitle, status capsule, switch, chevron) and whose body holds the
+   engine's settings and actions. */
+.engine-row + .engine-row {
+  border-top: 1px solid var(--hairline);
+}
+
+.engine-row__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3.25rem;
+  padding: var(--space-2) var(--space-4);
+  list-style: none;
+  cursor: pointer;
+}
+
+.engine-row__summary:hover {
+  background: var(--glass-hover);
+}
+
+/* The engine name is the disclosure button; it reads as the row title. */
+.engine-row__toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.engine-row__toggle:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.engine-row:first-child > .engine-row__summary {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.engine-row:last-child:not(.engine-row--open) > .engine-row__summary {
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+
+.engine-row:only-child:not(.engine-row--open) > .engine-row__summary {
+  border-radius: var(--radius-card);
+}
+
+.engine-row__summary .inset-nav-row__text {
+  flex: 1 1 12rem;
+}
+
+/* The tile shows the manifest logo over the engine's first letter. */
+.engine-row__icon {
+  position: relative;
+}
+
+.engine-row__icon img {
+  position: absolute;
+  inset: 0;
+}
+
+.engine-row__title-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.engine-row__title {
+  margin: 0;
+}
+
+.engine-card__dev-badge {
+  font-size: var(--type-micro);
+  font-weight: 700;
+  background: var(--accent-glow);
+  color: var(--action-primary);
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid var(--accent-tint-border);
+  letter-spacing: 0.05em;
+}
+
+.engine-card__body {
+  padding: var(--space-2) var(--space-4) var(--space-4) calc(var(--space-4) + 30px + var(--space-3));
+  color: var(--text-secondary);
+  font-size: var(--type-callout);
+  line-height: 1.55;
+}
+
+/* Apple disclosure convention: the chevron points right at rest and turns
+   to point down when the row is open. */
+.details-chevron {
+  transition: transform var(--dur-fast, 0.15s) var(--ease-standard, ease);
+}
+
+.engine-row--open > .engine-row__summary .details-chevron {
+  transform: rotate(90deg);
+}
+
+/* Per-engine "Concurrent renders" (EngineCapControl). */
+.engine-cap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-light);
+}
+
+.engine-cap__label {
+  display: block;
+  color: var(--text-primary);
+  font-size: var(--type-callout);
+  font-weight: 600;
+}
+
+.engine-cap__description {
+  margin: 0.2rem 0 0 0;
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+  line-height: 1.4;
+}
+
+.engine-card__footer {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+/* Shared shell for the Run Test / Verify / Install Deps / Uninstall buttons
+   — each still layers its own dynamic opacity (and, for Install Deps /
+   Uninstall, static tone colors) via an inline style alongside this class. */
+.engine-icon-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.8rem;
+  border-radius: 10px;
+  font-size: var(--type-caption);
+  font-weight: 800;
+}
+
+.engine-setup-notice {
+  margin-bottom: 1.1rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--warning-tint-border);
+  background: var(--warning-tint-bg);
+  color: var(--warning-text);
+  font-size: var(--type-callout);
+  line-height: 1.55;
+}
+
+.engine-setup-notice__title {
+  font-size: var(--type-callout);
+}
+
+/* Shared between EngineCalibrationSection.tsx's calibration summary panel
+   and EngineSettingsForm.tsx's settings panel — margin/padding still vary
+   per usage and stay inline.
+   Flat, bordered treatment matching sibling sub-cards (concurrency-cap
+   panel, test-sample panel) in this same expanded card body — the
+   tinted/glass gradient this used previously put it in a different visual
+   family from its neighbors. Glass/tint is reserved for floating surfaces
+   (Quiet Studio direction); this is a static, embedded sub-section. */
+.engine-highlight-panel {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface-dim);
+}
+
+/* Shared uppercase micro-label, used by EngineCalibrationSection.tsx and
+   EngineTestSample.tsx section headers. */
+.engine-eyebrow {
+  font-size: var(--type-caption);
+  font-weight: 900;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.engine-calibration-chip__value {
+  font-size: var(--type-micro);
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-tint-bg);
+  color: var(--action-primary);
+  border: 1px solid var(--accent-tint-border);
+}
+
+.engine-calibration-chip__reset {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: var(--type-micro);
+  text-decoration: underline;
+  font-weight: 600;
+}
+
+.engine-test-sample {
+  margin-top: 1.25rem;
+  padding: 1rem;
+  background: var(--surface-dim);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  animation: fade-in 0.3s ease-out;
+}
+
+.engine-test-sample__play-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: var(--type-callout);
+}
+
+@media (max-width: 768px) {
+  .engine-card__body {
+    padding-left: var(--space-4);
+  }
+
+  /* The name is the disclosure button; give it a full touch target. */
+  .engine-row__toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .engine-row__trail {
+    margin-left: auto;
+  }
+}
+
+.confirm-modal__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: -0.25rem;
+}
+
+.uninstall-data-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-button);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color var(--dur-fast) var(--ease-standard), background-color var(--dur-fast) var(--ease-standard);
+}
+
+.uninstall-data-option:hover {
+  border-color: var(--border-muted);
+}
+
+.uninstall-data-option:has(input:focus-visible) {
+  outline: 3px solid var(--action-primary);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--focus-halo);
+}
+
+.uninstall-data-option__lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.uninstall-data-option input[type="checkbox"] {
+  accent-color: var(--action-primary);
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  min-height: 18px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.uninstall-data-option__label {
+  font-size: var(--type-callout);
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.uninstall-data-option__size {
+  flex-shrink: 0;
+  font-size: var(--type-caption);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-round);
+  padding: 2px 8px;
+  line-height: 1.35;
+}
+
+.confirm-modal__quiet-note {
+  margin: 0;
+  padding-inline: 2px;
+  font-size: var(--type-caption);
+  color: var(--text-muted);
+  line-height: 1.45;
+}

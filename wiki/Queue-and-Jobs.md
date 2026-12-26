@@ -1,60 +1,91 @@
 # Queue and Jobs
 
-Audiobook Studio processes audio in the background so you can keep working.
+Rendering happens in the background, so you can keep editing chapter twelve while chapter eleven finds its voice.
 
-## 🚦 Monitoring the Queue
+## Where to watch
 
-The **Global Queue** is usually visible on the right sidebar or via a dedicated icon.
+- **Queue slide-out:** click **Queue** in the sidebar (it shows how many jobs are active) from any page, even inside a book or a chapter. The queue slides in from the right over the page you are on, with every job, its progress bar, its segments, Pause or Resume, and the cancel buttons, so you can stop a render without leaving the book. Press Escape or the close button to go back. On a phone, open the menu and tap **Queue**.
+- **Queue page:** **Show all** at the top of the slide-out, or `/queue`. A full page with the queue, job history and production stats. (This was the Activity page; old Activity links open it.)
 
-- **Queued**: Tasks waiting for their turn.
-- **Running**: The current task being processed by the AI engine. You will see a predictive progress bar here.
-- **Done/Failed**: History of recent work.
-- **Chunk Labels**: Segment jobs now use displayed Performance/Production chunk numbers, so the queue can show titles like `overview: segment #7`.
+## What a row can say
 
-![Global Queue sidebar showing job progress and ETA](images/queue-sidebar.jpg)
+- **Queued:** waiting its turn.
+- **Waiting to start:** held until the queue resumes or the voice server is ready. No estimate or progress yet.
+- **Running:** being rendered, with a progress bar and time estimate.
+- **Done:** finished, with a green label.
+- **Failed:** stopped with an error, with a red label and the reason.
+- **Cancelled:** a grey label and where it stopped, such as "Stopped at 12 of 40 segments". For a rebuild, which renders every line again, the count is only the lines it rendered again before you stopped it.
 
-## ↕️ Reordering Tasks
+## Controls
 
-You can drag and drop items in the **Up Next** section to re-prioritize your work. The system will immediately synchronize the background worker to follow your new order as soon as the current job finishes.
+- **Reorder:** drag rows in Up Next, or focus a row and press Option+Up or Option+Down. The new order decides what renders next.
+- **Pause and resume:** pausing keeps every waiting chapter. Resume starts them again. If the queue was paused when Studio closed, chapters stay parked until you resume.
+- **Cancel a running render:** Studio asks first (**Stop Rendering** or **Keep Rendering**), then stops it right away. There is no Undo. Lines already rendered are kept. The chapter's **Stop All** and **...** > **Stop rendering** work the same way.
+- **Remove a waiting row:** a row that hasn't started hides at once with an **Undo** for 10 seconds.
+- **Clear Completed** and **Clear All Jobs** tidy the history.
+- **Retry:** a failed row can retry all of its segments at once.
 
-## 📊 Performance Metrics
+## Rendering in parallel
 
-The system tracks **Characters Per Second (CPS)** and uses it to provide:
+Studio can render several segments of a chapter at once, which finishes the chapter sooner. How many is the **Parallel rendering** setting (Settings > General), and each engine can set its own limit with **Concurrent renders** on the Engines page. Until you choose a number, Studio picks one that fits your computer's memory. See [[Settings]] for how the numbers work.
 
-- **ETA**: Estimated time remaining for the current job. Now includes a **total queue estimate** at the top of the Global Queue page, summing up all pending and active work in minutes.
-- **Predicted Length**: How long the final audio chapter will likely be based on character count.
+The queue row looks the same either way: one progress bar and one estimate for the chapter. Lines are still joined in the right order when they finish out of order.
 
-### Predictive Progress Behavior
+With **Developer mode** on, a running chapter with ten or more batches of lines also shows a strip of blocks under its progress bar, one per batch of lines, filling in as each one finishes. A failed batch is marked with a hatch pattern and can be retried on its own.
 
-- Queue and project-level chapter bars treat backend progress as an authoritative floor, not a visual snap target.
-- Between websocket updates, the bar keeps moving locally using the current ETA model so long chapter renders do not look frozen.
-- When a new checkpoint arrives, the ETA model changes future pacing and eases toward the new estimate instead of directly teleporting the bar to a new width.
-- Grouped chapter renders use weighted render-group progress, so a short final group contributes less than a much larger earlier group.
+## Time estimates
 
-### New Features & Fixes
-- **Global Queue ETA**: Added an "Approx. X minutes remaining" badge to the processing queue header that tracks cumulative work across all active and queued tasks.
-- **Reliable Queue Reordering**: Fixed a timestamp inversion bug and implemented in-memory synchronization, ensuring the background worker strictly follows the UI priority.
-- **Enhanced Progress Visuals**: Progress bars now blend predictive updates and backend checkpoints without hard-snapping, while keeping active width transitions enabled so larger corrections still feel continuous.
-- **Locked-in Test Suite**: Added 11 regression tests covering ETA calculations, database joins, and in-memory queue synchronization logic.
+Studio measures how fast each engine reads (characters per second) and uses it for:
 
-## 🛠️ Job Types
+- the time left on a running job, and a total for the whole queue
+- the predicted length of a chapter's audio
+- render details on finished rows (time taken, length, characters, segments) when the engine reports enough to work them out
 
-- **XTTS Generation**: Creating audio for a segment.
-- **Voxtral Generation**: Creating preview or render audio through the optional Mistral-backed Voxtral path.
-- **Mixed Generation**: Rendering displayed chunk groups that may contain XTTS or Voxtral sections depending on the assigned voice profiles.
-- **Baking**: Stitching segments into a chapter file.
-- **Assembly**: Creating the final `.m4b` file.
+Progress bars keep moving smoothly between updates and ease toward each new estimate instead of jumping. The clock starts when the engine actually starts speaking, not while it loads its model, so a slow first load doesn't ruin the estimate. A finished job's bar reaches 100% before the row leaves the active list.
 
-## Chunk-Aware Rendering
+## Job types
 
-- Performance and Production views now work from displayed chunk groups instead of fragile sentence-by-sentence queue items.
-- A chapter can mix XTTS and Voxtral as long as the assigned voices resolve cleanly.
-- Queue refresh also repairs certain stuck or orphaned queue states automatically, so a restart is needed less often than before.
+- **Synthesis** (`synthesis`): renders segments with one engine (XTTS, or a cloud engine).
+- **Mixed Generation** (`mixed`): renders a chapter whose voices use more than one engine.
+- **Bake:** not a separate job. A synthesis job with the bake flag joins the chapter's segments into one WAV when it finishes.
+- **Assembly** (`assembly`): builds the final `.m4b`.
+- **Voice Build** (`voice_build`): turns XTTS samples into a speaker profile.
+- **Voice Test** (`voice_test`): renders a test clip of a voice.
 
-## ⏸️ Pausing and Controls
+## Restarts and recovery
 
-- **Global Pause**: You can pause the entire queue if you need to free up system resources.
-- **Cancel**: Stop a specific job. If it's the 'Running' job, it may take a few seconds to terminate the subprocess.
+- A chapter that was rendering when Studio closed picks up again after a restart and keeps the lines already done.
+- Re-rendering a chapter keeps the old audio until the new render is ready. If the new one fails or you cancel it, the old audio is still there.
+- Cancelling a render also stops any retry of the same line.
+- A chapter that fails or is cancelled while waiting doesn't hold up the one behind it.
+
+## Output checks
+
+An engine can check its own audio before a job finishes. If it rejects the result (for example, XTTS audio far too short for the text, which usually means it was cut off), the file is thrown away and the job fails with the engine's reason. It isn't retried on its own; fix the cause and requeue.
+
+## Studio and API jobs together
+
+When your own renders and outside API requests both want an engine, the `api_priority_mode` setting (in `state.json`; there's no control for it in the app) decides the order: `studio_first` (the default) puts your renders first, `equal` is first come, first served, and `api_first` puts API requests first. The order is strict. See [[Settings]] for the API itself.
+
+## For developers: live events
+
+Studio sends live updates over a websocket, split into named topics so each piece of state has one owner. The full contract is in `design-docs/specs/live-events.md`.
+
+| Topic | What it carries |
+|---|---|
+| `jobs.lifecycle` | Job states: `queued`, `preparing`, `running`, `finalizing`, `done`, `failed`, `cancelled`. A job held while the queue is paused (`waiting_for_resources`) appears on `queue.items`; the backend also sends it here, though the type doesn't list it yet. |
+| `queue.items` | Queue rows: creation, status, refresh and pause state. The only authority for rows. |
+| `chapters.lifecycle` | Chapter create, update and delete. |
+| `chapters.progress` | Chapter render progress. |
+| `segments.lifecycle` | Segment create, update and delete. |
+| `segments.progress` | Segment progress, started and saved. |
+| `voice.test` | Voice test progress. |
+| `tts.logs` | Engine logs. Queue rows never take their state from these. |
+| `system.events` | Server health and plugin state. |
+| `projects.lifecycle` | Project refresh events. |
+| `plugins.<id>.<area>` | Events a plugin defines with `build_plugin_event`. |
+
+A render that shows in the queue follows this order: the row appears as `queued` on `queue.items`, then `JOB_PREPARING` and `START_SYNTHESIS` on `jobs.lifecycle`, progress on its own topic, a final state on `jobs.lifecycle`, and a final `queue_item_status` on `queue.items`. Voice tests use the same order but send progress on `voice.test`, with a `jobId` that ties the frame to its row.
 
 ---
 

@@ -1,0 +1,31 @@
+{
+  "registry_version": "1.0",
+  "plugins": [
+    {
+      "id": "tts_elevenlabs",
+      "name": "ElevenLabs",
+      "summary": "Cloud voices from ElevenLabs' stock voice library. Needs an ElevenLabs API key (a free plan works).",
+      "trust_level": "official",
+      "repo_url": "https://github.com/senigami/studio-tts-elevenlabs.git",
+      "commit": "146205d5d4079492e20be48d54ef72c1ba9f79e1",
+      "version": "1.0.1",
+      "homepage": "https://github.com/senigami/studio-tts-elevenlabs",
+      "tags": ["cloud"],
+      "min_studio": "2.0.0",
+      "requirements": ["ElevenLabs API key"]
+    },
+    {
+      "id": "tts_voxtral",
+      "name": "Voxtral (Mistral AI)",
+      "summary": "Cloud voice cloning from Mistral. Needs a Mistral API key with billing set up.",
+      "trust_level": "official",
+      "repo_url": "https://github.com/senigami/studio-tts-voxtral.git",
+      "commit": "a03086dc76b086ca07ac79465045ae223d52bf9a",
+      "version": "1.0.0",
+      "homepage": "https://github.com/senigami/studio-tts-voxtral",
+      "tags": ["cloud"],
+      "min_studio": "2.0.0",
+      "requirements": ["Mistral API key with billing"]
+    }
+  ]
+}

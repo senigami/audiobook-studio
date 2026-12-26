@@ -1,9 +1,18 @@
 {
     "name": "audiobook-studio",
-  "version": "1.8.4",
+    "version": "2.0.13",
     "description": "Audiobook Studio Application",
+    "license": "Apache-2.0",
+    "author": "Steven L. Dunn",
+    "engines": {
+        "node": "^20.19.0 || >=22.12.0"
+    },
     "scripts": {
+        "test": "vitest",
         "update-xtts": "./scripts/update_xtts.sh",
         "dev": "./scripts/dev.sh"
+    },
+    "devDependencies": {
+        "vitest": "^4.1.7"
     }
 }

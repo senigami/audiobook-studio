@@ -1,0 +1,6 @@
+{
+ "title": "Performance &amp; GPU Tuning",
+ "desc": "Getting the most out of local rendering.",
+ "lede": "A few levers make local rendering faster and steadier.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>GPU and memory.</li><li>Parallel segment rendering.</li><li>Speed estimates that tune themselves.</li></ul></div>\n        <h2>GPU and memory</h2>\n        <p><strong>An NVIDIA GPU with CUDA makes XTTS much faster</strong> (on a Mac, Apple Silicon). Each XTTS worker needs a good chunk of memory, which is what limits parallel rendering.</p>\n        <h2>Parallel rendering</h2>\n        <p><strong>Parallel Segment Rendering</strong> in Settings, and <strong>Concurrent Renders</strong> per engine, set how many segments render at once. Studio shows a comfortable number and a most, based on free memory, and won't save a number above the most. <em>Use automatic</em> lets Studio choose.</p>\n        <h2>Estimates</h2>\n        <p><strong>Studio measures each engine's speed</strong> to keep time estimates honest, and you can reset that calibration on the Engines page. Declare an honest resource profile in a plugin's manifest so scheduling can plan around it.</p>"
+}

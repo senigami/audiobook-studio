@@ -1,0 +1,6 @@
+{
+ "title": "License",
+ "desc": "How Audiobook Studio and the things it uses are licensed.",
+ "lede": "Audiobook Studio is open source under the Apache License 2.0. Engines, models and voices carry their own terms.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>Studio's code: Apache License 2.0.</li><li>Engines, models and voices: their own licences.</li><li>The XTTS model is for non-commercial use only.</li></ul></div>\n        <h2>Studio</h2>\n        <p><strong>Studio's code is licensed under the Apache License 2.0.</strong> The terms are in <code>LICENSE.txt</code>, <code>NOTICE.txt</code> and <code>TRADEMARKS.md</code>. Audiobook Studio is published by Bright Oddity Press.</p>\n        <h2>Engines, models and voices</h2>\n        <p><strong>Each engine, model and voice has its own licence</strong>, and Studio doesn't override it. The XTTS model allows non-commercial use only, so audio made with it can't be sold. The Studio Narrator voice has its own Studio Voice Licence. Settings &gt; About has the credits and links.</p>"
+}

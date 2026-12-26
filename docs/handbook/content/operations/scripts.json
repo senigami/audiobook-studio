@@ -1,0 +1,6 @@
+{
+ "title": "Maintenance Scripts",
+ "desc": "The helper scripts in scripts/.",
+ "lede": "A few scripts help with stats, recovery and development.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>Backfill stats.</li><li>Recover books from disk.</li><li>Hooks, dev helper and checks.</li></ul></div>\n        <h2>Data</h2>\n        <ul><li><strong><code>backfill_stats.py</code>:</strong> recompute stats and durations.</li><li><strong><code>recover_projects_from_disk.py</code>:</strong> rebuild book records from the files on disk.</li><li><strong><code>repair_voice_engine_drift.py</code>:</strong> fix voices whose engine setting drifted.</li></ul>\n        <h2>Development</h2>\n        <ul><li><strong><code>install_hooks.sh</code></strong> and <strong><code>dev.sh</code></strong> for local development.</li><li><strong><code>validate_plugin_manifests.py</code></strong> checks plugin manifests the same way the loader does.</li></ul>\n        <p>See <a href=\"#contributing/testing-verification\">Testing &amp; Verification</a>.</p>"
+}

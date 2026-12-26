@@ -3,16 +3,29 @@ set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 APP_VENV="$DIR/venv"
-XTTS_VENV="${XTTS_ENV_DIR:-$HOME/xtts-env}"
+TTS_ENV_DIR="${XTTS_ENV_DIR:-${TTS_ENV_DIR:-$HOME/xtts-env}}"
 FRONTEND_DIR="$DIR/frontend"
 APP_PORT="${AUDIOBOOK_STUDIO_PORT:-8123}"
+APP_HOST="${AUDIOBOOK_STUDIO_HOST:-0.0.0.0}"
 DEMO_ZIP="${AUDIOBOOK_STUDIO_DEMO_ZIP:-$DIR/demo/demo.zip}"
+# Library location: AUDIOBOOK_STUDIO_DATA_DIR when set (the Pinokio launcher keeps it
+# outside the checkout), else the checkout itself, as before. The app reads the same variable.
+# Trimmed like the app does, so a blank value means "not set" in both places.
+DATA_ROOT="${AUDIOBOOK_STUDIO_DATA_DIR:-}"
+DATA_ROOT="${DATA_ROOT#"${DATA_ROOT%%[![:space:]]*}"}"
+DATA_ROOT="${DATA_ROOT%"${DATA_ROOT##*[![:space:]]}"}"
+[[ -n "$DATA_ROOT" ]] || DATA_ROOT="$DIR"
 BOOTSTRAP_PYTHON_ENV="$DIR/.pinokio-python311"
-RELOAD=1
+case "${AUDIOBOOK_STUDIO_RELOAD:-0}" in
+  1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]) RELOAD=1 ;;
+  *) RELOAD=0 ;;
+esac
 SETUP_ONLY=0
 
 log() {
-  printf '\n==> %s\n' "$1"
+  # Write progress to stderr so it never pollutes command substitutions
+  # like XTTS_TORCH_ARGS="$(select_torch_backend)" (which prints args to stdout).
+  printf '\n==> %s\n' "$1" >&2
 }
 
 die() {
@@ -37,12 +50,18 @@ usage() {
 Audiobook Studio bootstrap and startup script
 
 Usage:
-  ./run.sh [--setup-only] [--no-reload] [--port <port>] [--help]
+  ./run.sh [--setup-only] [--reload] [--no-reload] [--port <port>] [--host <host>] [--help]
 
 Options:
   --setup-only   Install/update dependencies and build the frontend, but do not start the server
-  --no-reload    Start uvicorn without --reload
+  --reload       Start uvicorn with --reload (also: AUDIOBOOK_STUDIO_RELOAD=1)
+  --no-reload    Start uvicorn without --reload (the default)
   --port <port>  Override the default port (default: ${APP_PORT})
+  --host <host>  Interface to bind (default: 0.0.0.0 — reachable from other machines on
+                 your network via this Mac's LAN IP, e.g. http://192.168.x.x:${APP_PORT},
+                 while still serving http://127.0.0.1:${APP_PORT} locally). macOS may
+                 prompt to allow incoming network connections the first time. Pass
+                 --host 127.0.0.1 to restrict this machine only.
   --help         Show this help text
 EOF
 }
@@ -53,6 +72,10 @@ while [[ $# -gt 0 ]]; do
       SETUP_ONLY=1
       shift
       ;;
+    --reload)
+      RELOAD=1
+      shift
+      ;;
     --no-reload)
       RELOAD=0
       shift
@@ -60,6 +83,11 @@ while [[ $# -gt 0 ]]; do
     --port)
       [[ $# -ge 2 ]] || die "--port requires a value"
       APP_PORT="$2"
+      shift 2
+      ;;
+    --host)
+      [[ $# -ge 2 ]] || die "--host requires a value"
+      APP_HOST="$2"
       shift 2
       ;;
     --help|-h)
@@ -80,7 +108,7 @@ pick_python() {
     fi
     if "$candidate" - <<'PY'
 import sys
-raise SystemExit(0 if sys.version_info >= (3, 10) else 1)
+raise SystemExit(0 if sys.version_info >= (3, 11) else 1)
 PY
     then
       printf '%s\n' "$candidate"
@@ -88,6 +116,21 @@ PY
     fi
   done
   return 1
+}
+
+# No system Python 3.11: let uv fetch one before reaching for conda (#637).
+# uv ships with Pinokio and needs no solver. Output goes to stderr because the
+# caller reads this function's stdout as the interpreter path.
+bootstrap_uv_python() {
+  command -v uv >/dev/null 2>&1 || return 1
+
+  log "Installing Python 3.11 with uv"
+  uv python install 3.11 >&2 || return 1
+
+  local found
+  found="$(uv python find 3.11 2>/dev/null)" || return 1
+  [[ -n "$found" ]] && [[ -x "$found" ]] || return 1
+  printf '%s\n' "$found"
 }
 
 bootstrap_conda_python() {
@@ -112,9 +155,19 @@ PY
   fi
 
   log "Creating bundled Python 3.11 environment"
-  if ! "$conda_cmd" create -y -p "$BOOTSTRAP_PYTHON_ENV" python=3.11 pip; then
+  # conda's output goes to stderr so only the interpreter path reaches stdout.
+  if ! "$conda_cmd" create -y -p "$BOOTSTRAP_PYTHON_ENV" python=3.11 pip >&2; then
     [[ -d "$BOOTSTRAP_PYTHON_ENV" ]] && rm -rf "$BOOTSTRAP_PYTHON_ENV"
-    return 1
+    # Pinokio's conda can fail to load its default solver (libmamba) on some
+    # Macs; the classic solver still works (#637). mamba has no such flag.
+    if [[ "$conda_cmd" != "conda" ]]; then
+      return 1
+    fi
+    log "Retrying with the classic conda solver"
+    if ! "$conda_cmd" create -y --solver classic -p "$BOOTSTRAP_PYTHON_ENV" python=3.11 pip >&2; then
+      [[ -d "$BOOTSTRAP_PYTHON_ENV" ]] && rm -rf "$BOOTSTRAP_PYTHON_ENV"
+      return 1
+    fi
   fi
   if [[ ! -x "$python_exe" ]]; then
     [[ -d "$BOOTSTRAP_PYTHON_ENV" ]] && rm -rf "$BOOTSTRAP_PYTHON_ENV"
@@ -133,65 +186,92 @@ ensure_ffmpeg_ready() {
   fi
 }
 
-xtts_env_has_conflicts() {
-  local env_dir="$1"
-  local python_exe="$env_dir/bin/python"
-
-  [[ -x "$python_exe" ]] || return 1
-
-  "$python_exe" - <<'PY'
-from importlib import metadata
-
-conflicting_dists = []
-for dist_name in ("coqpit",):
-    try:
-        metadata.distribution(dist_name)
-    except metadata.PackageNotFoundError:
-        continue
-    else:
-        conflicting_dists.append(dist_name)
-
-raise SystemExit(0 if conflicting_dists else 1)
-PY
-  local probe_rc=$?
-  case $probe_rc in
-    0)
-      return 0
-      ;;
-    1)
-      return 1
-      ;;
-    *)
-      log "Warning: XTTS conflict probe failed for $env_dir; leaving environment intact"
-      return 1
-      ;;
-  esac
+requirements_stamp() {
+  cat "$1"
+  if [[ -f "$2" ]]; then
+    cat "$2"
+  fi
 }
 
 sync_python_requirements() {
   local env_dir="$1"
   local requirements_file="$2"
   local label="$3"
+  local extra_pip_args="${4:-}"
   local stamp_file="$env_dir/.requirements.stamp"
+  local python_exe="$env_dir/bin/python"
+  local check_script="$(dirname "$requirements_file")/scripts/check_env.py"
+  # The pinned versions (#323 PK9) sit beside each requirements file; refresh them
+  # with scripts/lock_requirements.sh. Installs use them as constraints (-c).
+  local lock_file="$(dirname "$requirements_file")/requirements.lock"
+  if [[ ! -f "$lock_file" ]]; then
+    log "No ${label} lock file at ${lock_file}; installing unpinned versions"
+  fi
 
-  if [[ "$label" == "XTTS" ]] && xtts_env_has_conflicts "$env_dir"; then
-    log "Resetting XTTS environment to remove stale Coqui packages"
-    rm -rf "$env_dir"
+  if [[ -f "$check_script" ]] && [[ -x "$python_exe" ]]; then
+    if "$python_exe" "$check_script" conflicts; then
+      log "Resetting ${label} environment due to detected conflicts"
+      rm -rf "$env_dir"
+    fi
   fi
 
   if [[ ! -x "$env_dir/bin/python" ]]; then
     log "Creating ${label} environment"
-    "$PYTHON_BIN" -m venv "$env_dir"
+    "$PYTHON_BIN" -m venv "$env_dir" || return 1
   fi
 
-  if [[ ! -f "$stamp_file" ]] || ! cmp -s "$requirements_file" "$stamp_file"; then
+  # The stamp holds the requirements file followed by its lock, so a change to
+  # either one reinstalls.
+  if [[ ! -f "$stamp_file" ]] || ! requirements_stamp "$requirements_file" "$lock_file" | cmp -s - "$stamp_file"; then
     log "Installing ${label} dependencies"
-    "$env_dir/bin/python" -m pip install --upgrade pip
-    "$env_dir/bin/python" -m pip install -r "$requirements_file"
-    cp "$requirements_file" "$stamp_file"
+    "$env_dir/bin/python" -m pip install --upgrade pip || return 1
+    if [[ -f "$lock_file" ]]; then
+      # shellcheck disable=SC2086
+      "$env_dir/bin/python" -m pip install $extra_pip_args -c "$lock_file" -r "$requirements_file" || return 1
+    else
+      # shellcheck disable=SC2086
+      "$env_dir/bin/python" -m pip install $extra_pip_args -r "$requirements_file" || return 1
+    fi
+    requirements_stamp "$requirements_file" "$lock_file" > "$stamp_file"
   else
     log "${label} dependencies already up to date"
   fi
+}
+
+# Detect the appropriate torch backend and return extra pip args for the XTTS install.
+# Override: set TORCH_BACKEND=cuda|mps|cpu to skip detection.
+# The PyTorch index is added beside PyPI, never in place of it: it does not
+# serve coqui-tts or most other requirements.
+select_torch_backend() {
+  local override="${TORCH_BACKEND:-}"
+  if [[ -n "$override" ]]; then
+    log "Torch backend override: ${override}"
+  elif command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
+    override="cuda"
+  elif [[ "$(uname -s)" == "Darwin" ]] && [[ "$(uname -m)" == "arm64" ]]; then
+    override="mps"
+  else
+    override="cpu"
+  fi
+
+  case "$override" in
+    cuda)
+      log "Torch backend: CUDA (nvidia-smi detected) — using https://download.pytorch.org/whl/cu128"
+      printf '%s' "--extra-index-url https://download.pytorch.org/whl/cu128"
+      ;;
+    mps)
+      log "Torch backend: MPS (Darwin arm64) — using default PyPI wheels"
+      printf '%s' ""
+      ;;
+    cpu)
+      log "Torch backend: CPU-only — using https://download.pytorch.org/whl/cpu"
+      printf '%s' "--extra-index-url https://download.pytorch.org/whl/cpu"
+      ;;
+    *)
+      log "Torch backend: unknown override '${override}'; falling back to default PyPI wheels"
+      printf '%s' ""
+      ;;
+  esac
 }
 
 ensure_frontend_ready() {
@@ -216,9 +296,17 @@ ensure_frontend_ready() {
     log "Installing frontend dependencies"
     (
       cd "$FRONTEND_DIR"
-      npm install
+      # npm ci installs exactly what package-lock.json says and never rewrites it,
+      # so the launcher's Update does not see a dirty tree (#639).
+      if [[ -f "$lockfile" ]]; then
+        npm ci
+      else
+        npm install
+      fi
     )
-    cp "$lockfile" "$install_stamp"
+    if [[ -f "$lockfile" ]]; then
+      cp "$lockfile" "$install_stamp"
+    fi
     needs_build=1
   else
     log "Frontend dependencies already up to date"
@@ -255,7 +343,7 @@ maybe_restore_demo_bundle() {
 
   [[ -f "$DEMO_ZIP" ]] || return 0
 
-  if ! ( cd "$DIR" && "$PYTHON_BIN" -m app.demo_bundle status --base-dir "$DIR" ); then
+  if ! ( cd "$DIR" && "$PYTHON_BIN" -m app.domain.demo_bundle status --base-dir "$DATA_ROOT" >/dev/null ); then
     return 0
   fi
 
@@ -281,18 +369,23 @@ maybe_restore_demo_bundle() {
   esac
 
   log "Installing demo library"
-  ( cd "$DIR" && "$PYTHON_BIN" -m app.demo_bundle restore --base-dir "$DIR" --zip "$DEMO_ZIP" )
+  ( cd "$DIR" && "$PYTHON_BIN" -m app.domain.demo_bundle restore --base-dir "$DATA_ROOT" --zip "$DEMO_ZIP" )
 }
 
 require_cmd bash
 
-PYTHON_BIN="$(pick_python || bootstrap_conda_python)"
-[[ -n "$PYTHON_BIN" ]] || die "Python 3.10+ is required. Please install Python 3.10 or newer, or use Pinokio's AI bundle with conda support."
+PYTHON_BIN="$(pick_python || bootstrap_uv_python || bootstrap_conda_python || true)"
+[[ -n "$PYTHON_BIN" ]] || die "Python 3.11+ is required. Please install Python 3.11 or newer, or use Pinokio's AI bundle with conda support."
 
 log "Using Python: $PYTHON_BIN"
 ensure_ffmpeg_ready
 sync_python_requirements "$APP_VENV" "$DIR/requirements.txt" "app"
-sync_python_requirements "$XTTS_VENV" "$DIR/requirements-xtts.txt" "XTTS"
+XTTS_TORCH_ARGS="$(select_torch_backend)"
+if ! sync_python_requirements "$TTS_ENV_DIR" "$DIR/tts_engines/tts_xtts/requirements.txt" "XTTS" "$XTTS_TORCH_ARGS"; then
+  # An unsupported platform or Python (no torch wheel, say) must not fail the
+  # whole install (#639): Studio installs and starts, and XTTS reports as unavailable.
+  printf '\nWarning: XTTS could not be installed on this machine (it needs a platform and Python that PyTorch supports; see the README). XTTS will show as unavailable. Studio will start. An existing XTTS install keeps running on the packages it already has and the update is retried on the next launch; a fresh install reports as needing setup.\n         Fix the error above and rerun ./run.sh to retry.\n' >&2
+fi
 ensure_frontend_ready
 maybe_restore_demo_bundle
 
@@ -301,11 +394,15 @@ if [[ "$SETUP_ONLY" -eq 1 ]]; then
   exit 0
 fi
 
-log "Starting Audiobook Studio on http://127.0.0.1:${APP_PORT}"
+if [[ "$APP_HOST" == "0.0.0.0" ]]; then
+  log "Starting Audiobook Studio on http://127.0.0.1:${APP_PORT} (also reachable via this machine's LAN IP)"
+else
+  log "Starting Audiobook Studio on http://${APP_HOST}:${APP_PORT}"
+fi
 cd "$DIR"
 
 if [[ "$RELOAD" -eq 1 ]]; then
-  exec "$APP_VENV/bin/uvicorn" run:app --reload --port "$APP_PORT"
+  exec "$APP_VENV/bin/uvicorn" run:app --reload --host "$APP_HOST" --port "$APP_PORT"
 else
-  exec "$APP_VENV/bin/uvicorn" run:app --port "$APP_PORT"
+  exec "$APP_VENV/bin/uvicorn" run:app --host "$APP_HOST" --port "$APP_PORT"
 fi

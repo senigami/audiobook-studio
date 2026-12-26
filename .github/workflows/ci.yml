@@ -2,15 +2,251 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, studio-2.0]
   pull_request:
-    branches: [main]
+    branches: [main, studio-2.0]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  # 0. Plugin manifest validation — fast, no heavy deps, runs on every event.
+  validate-plugin-manifests:
+    name: Validate plugin manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate bundled plugin manifests
+        run: python scripts/validate_plugin_manifests.py
+
+      # Each official registry pin must match the manifest its repo holds at that commit.
+      - name: Check official registry pins against their repos
+        run: python scripts/check_registry_pins.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  # 0a. XTTS requirements resolve with the CPU torch index beside PyPI and the
+  # pinned versions from requirements.lock (#323 PK9). Nothing is installed; pip
+  # --dry-run may still download metadata or build sdists. The index and -c
+  # arguments mirror run.sh and must be kept in step by hand.
+  xtts-requirements-resolve:
+    name: XTTS requirements resolve
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Resolve tts_xtts requirements
+        run: |
+          python -m pip install --dry-run --ignore-installed \
+            --extra-index-url https://download.pytorch.org/whl/cpu \
+            -c tts_engines/tts_xtts/requirements.lock \
+            -r tts_engines/tts_xtts/requirements.txt
+
+  # 0a2. Real launcher setup on a clean Linux runner with the CPU torch backend:
+  # builds both Python envs and the frontend, then exits without starting the app.
+  launcher-setup-smoke:
+    name: Launcher setup (Linux, CPU)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Run launcher setup
+        env:
+          TORCH_BACKEND: cpu
+          AUDIOBOOK_STUDIO_INSTALL_DEMO: "0"
+          XTTS_ENV_DIR: ${{ runner.temp }}/xtts-env
+        run: ./run.sh --setup-only
+
+      - name: Check the XTTS env was built
+        run: test -f "$RUNNER_TEMP/xtts-env/.requirements.stamp"
+
+  # 0b. Hardcoded-style regression guard (styling-separation plan, task 018) —
+  # fast, no deps beyond Python stdlib, runs on every event.
+  check-hardcoded-styles:
+    name: Check hardcoded styles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check for hardcoded colors / raw px spacing regressions
+        run: python scripts/check_hardcoded_styles.py
+
+      - name: Check the licence file names and the credit line
+        run: python scripts/check_licence_credit.py
+
+  # Plan-doc status markers carry evidence (#197). Pull requests into studio-2.0 only: the
+  # check diffs the branch from its merge base with studio-2.0, so it needs full history. A
+  # release PR from studio-2.0 into main would diff everything since the v1 split instead.
+  check-plan-status-evidence:
+    name: Check plan status evidence
+    if: github.event_name == 'pull_request' && github.base_ref == 'studio-2.0'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Done markers in changed plan docs carry a PR, commit or path:line
+        run: python scripts/check_plan_status_evidence.py --base origin/studio-2.0 --head HEAD
+
+  # Builds the tour-only demo bundle, then serves it from a subpath and crawls it in
+  # Chrome (broken images, >=400 responses, left nav after Home). A vite build is slow,
+  # so on pull requests it runs only when something under frontend/ or a check changed.
+  demo-build:
+    name: Demo bundle check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect frontend changes
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^(frontend/|scripts/check_demo_build\.py|scripts/demo_subpath_crawl\.mjs|\.github/workflows/ci\.yml)'; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "run=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        if: steps.changes.outputs.run == 'true'
+        run: cd frontend && npm ci
+
+      - name: Build the demo and check the bundle
+        if: steps.changes.outputs.run == 'true'
+        run: python scripts/check_demo_build.py --outdir "$RUNNER_TEMP/demo"
+
+      # The crawl launches the installed Google Chrome (Playwright channel "chrome");
+      # GitHub's Ubuntu image ships it, and this installs it only if it is missing.
+      - name: Make sure Chrome is installed
+        if: steps.changes.outputs.run == 'true'
+        run: command -v google-chrome || (cd frontend && npx playwright install --with-deps chrome)
+
+      - name: Crawl the demo from a subpath
+        if: steps.changes.outputs.run == 'true'
+        run: node scripts/demo_subpath_crawl.mjs "$RUNNER_TEMP/demo"
+
+  # The pre-push hook's own regression suite. It drives the real hook, which runs real
+  # gates (ruff, pytest, eslint, vitest on changed files) several times over, so it runs
+  # only on pull requests into studio-2.0 that touch the hook or this workflow. Pull
+  # requests only: the suite needs a diff against origin/studio-2.0, which a push to
+  # studio-2.0 itself does not have.
+  pre-push-self-test:
+    name: Pre-push hook self-test
+    if: github.event_name == 'pull_request' && github.base_ref == 'studio-2.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect hook changes
+        id: changes
+        run: |
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^(tools/git-hooks/|\.github/workflows/ci\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: requirements*.txt
+
+      - name: Install backend dependencies
+        if: steps.changes.outputs.run == 'true'
+        run: python -m pip install -r requirements-dev.txt -c requirements.lock
+
+      # The pytest gate runs whatever backend tests are in the diff, as backend-full does.
+      - name: Install ffmpeg
+        if: steps.changes.outputs.run == 'true'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Set up Node.js
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        if: steps.changes.outputs.run == 'true'
+        run: cd frontend && npm ci
+
+      # The hook runs ./venv/bin/python, as a local clone has; point it at this runner's Python.
+      - name: Point ./venv at the runner's Python
+        if: steps.changes.outputs.run == 'true'
+        run: mkdir -p venv/bin && ln -s "$(command -v python)" venv/bin/python
+
+      - name: Run the pre-push regression suite
+        if: steps.changes.outputs.run == 'true'
+        env:
+          TMPDIR: ${{ runner.temp }}  # the fixed-/tmp test guard only runs when temp is not /tmp
+        run: bash tools/git-hooks/test-pre-push.sh
+
   # 1. The "Quick" check - only for local/pushes, NOT PRs
   backend-quick:
     name: Backend (Quick)
@@ -27,24 +263,20 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt -c requirements.lock
 
       - name: Lint with ruff
         run: ruff check .
 
       - name: Run quick backend tests
+        env:
+          TMPDIR: ${{ runner.temp }}  # the fixed-/tmp test guard only runs when temp is not /tmp
         run: |
           pytest -q \
-            tests/test_api.py \
-            tests/test_api_generation.py \
-            tests/test_api_projects.py \
-            tests/test_api_projects_extended.py \
-            tests/test_api_queue.py \
-            tests/test_api_utils_extended.py \
-            tests/test_db_chapters.py \
-            tests/test_engines.py \
-            tests/test_incremental_assembly.py \
-            tests/test_xtts_handler.py
+            tests/api \
+            tests/db \
+            tests/engines \
+            tests/orchestration
 
     # 2. The "Full" check - REQUIRED for PRs
   # IMPORTANT: Name must match your Branch Protection exactly
@@ -63,13 +295,21 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt -c requirements.lock
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
       - name: Lint with ruff
         run: ruff check .
 
       - name: Test with pytest
+        env:
+          TMPDIR: ${{ runner.temp }}  # the fixed-/tmp test guard only runs when temp is not /tmp
         run: pytest
+
+      - name: Run the on-demand checks (source scans kept out of the default run)
+        run: pytest -m ondemand --no-cov
 
     # 3. Frontend "Quick"
   frontend-quick:
@@ -119,5 +359,104 @@ jobs:
       - name: Test
         run: cd frontend && npm run test -- --run
 
+      - name: Run the on-demand checks (source scans kept out of the default run)
+        run: cd frontend && npm run test:ondemand
+
       - name: Build
         run: cd frontend && npm run build
+
+  # 5. Axe accessibility scan — serious/critical violations + color-contrast, both themes.
+  # Owner decision 2026-06-11 (doc 07 §4.2): axe now, visual snapshots later.
+  # Blocking since #321: any serious/critical violation fails the build.
+  # Also runs the layout overflow check, which replaced the visual snapshots (#321, 2026-12-24).
+  a11y-axe:
+    name: Accessibility (axe)
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    needs: frontend-full
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: cd frontend && npm ci
+
+      - name: Build frontend
+        run: cd frontend && npm run build
+
+      # tsc -b in the build never sees tests/e2e; this is what would have caught ws.on (#600).
+      - name: Type-check the e2e specs
+        run: cd frontend && npx tsc -p tests/e2e
+
+      - name: Install Playwright Chromium
+        run: cd frontend && npx playwright install chromium --with-deps
+
+      - name: Run axe and layout overflow specs (headless)
+        # vite preview serves the build at :4173, matching playwright.config.ts baseURL.
+        # PLAYWRIGHT_NO_WEB_SERVER=1 because we start vite preview manually so we can
+        # pass --port explicitly and keep it separate from the dev-server command.
+        run: |
+          cd frontend
+          npx vite preview --port 4173 &
+          PREVIEW_PID=$!
+          # Wait for the server to accept connections (up to 30 s)
+          for i in $(seq 1 30); do
+            curl -s http://localhost:4173 > /dev/null && break
+            sleep 1
+          done
+          PLAYWRIGHT_NO_WEB_SERVER=1 npx playwright test tests/e2e/a11y/axe.spec.ts tests/e2e/a11y/mobile_mode_gate.spec.ts \
+            tests/e2e/a11y/layout_overflow.spec.ts tests/e2e/a11y/keyboard_walk.spec.ts --project=chromium --reporter=list
+          kill $PREVIEW_PID || true
+
+  # 6. Real end-to-end: the real backend on a throwaway seeded data dir behind the
+  # Vite dev server, no mocked APIs (issue #78). Config and seed live in
+  # frontend/playwright.seeded.config.ts and frontend/tests/e2e/seeded/.
+  e2e-seeded:
+    name: E2E (seeded backend)
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: requirements*.txt
+
+      - name: Install backend dependencies
+        run: python -m pip install -r requirements-dev.txt -c requirements.lock
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: cd frontend && npm ci
+
+      - name: Install Playwright Chromium
+        run: cd frontend && npx playwright install chromium --with-deps
+
+      - name: Run seeded e2e specs
+        run: cd frontend && E2E_PYTHON=python npx playwright test -c playwright.seeded.config.ts --reporter=list
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-seeded-report
+          path: |
+            frontend/test-results
+            frontend/playwright-report
+          if-no-files-found: ignore

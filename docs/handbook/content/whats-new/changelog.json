@@ -1,0 +1,6 @@
+{
+ "title": "Changelog",
+ "desc": "Where to find the dated record of changes.",
+ "lede": "Every change that affects how Studio behaves is recorded, by date, in the project's changelog.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>Dated entries, newest first.</li><li>Grouped by area: chapter editor, rendering, engines, voices and more.</li><li>Kept in the repository wiki.</li></ul></div>\n        <h2>Where it lives</h2>\n        <p><strong>The changelog is in the project wiki</strong> (<code>wiki/Changelog.md</code> in the repository). Each entry is dated and says what changed in plain words.</p>\n        <div class=\"note\"><b>Note:</b> Releases also carry their own notes on GitHub.</div>"
+}

@@ -1,0 +1,6 @@
+{
+ "title": "Examples",
+ "desc": "curl calls to copy and paste.",
+ "lede": "Calls you can copy, paste, or hand to your own assistant to wire up.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>List engines.</li><li>Render a short line.</li><li>Queue, poll and download a long one.</li></ul></div>\n        <h2>List engines</h2>\n        <pre><code>curl -H &quot;Authorization: Bearer $KEY&quot; \\\n     http://127.0.0.1:8123/api/v1/tts/engines</code></pre>\n        <h2>A short line</h2>\n        <pre><code>curl -X POST http://127.0.0.1:8123/api/v1/tts/synthesize \\\n  -H &quot;Authorization: Bearer $KEY&quot; -H &quot;Content-Type: application/json&quot; \\\n  -d &#x27;{&quot;engine_id&quot;: &quot;xtts&quot;, &quot;text&quot;: &quot;Chapter one.&quot;, &quot;voice_ref&quot;: &quot;Gravel Road&quot;}&#x27; \\\n  -o chapter-one.wav</code></pre>\n        <h2>A long passage</h2>\n        <pre><code># 500+ characters returns {&quot;job_id&quot;: &quot;api_ab12cd34&quot;, &quot;status&quot;: &quot;queued&quot;, &quot;poll_url&quot;: &quot;/api/v1/tts/jobs/api_ab12cd34&quot;}\ncurl -H &quot;Authorization: Bearer $KEY&quot; http://127.0.0.1:8123/api/v1/tts/jobs/api_ab12cd34\ncurl -H &quot;Authorization: Bearer $KEY&quot; -o passage.wav \\\n     http://127.0.0.1:8123/api/v1/tts/jobs/api_ab12cd34/audio</code></pre>"
+}

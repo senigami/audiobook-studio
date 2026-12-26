@@ -1,0 +1,50 @@
+classifier = "jobs-move-and-large-file-splits"
+title = "Move app/jobs and split the three oversized frontend files (post-2.0)"
+
+[[item]]
+id = "jobs-destination-picked"
+text = "#437 The owner picks the destination package and decides the JobHandlerRegistry and engine.check_output question with it"
+done_when = "#437 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 437 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "jobs-blast-radius-remapped"
+text = "#437 The blast radius is re-mapped from today's code before any stage"
+done_when = "#437 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 437 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "jobs-package-gone-boot-clean"
+text = "#437 app/jobs is gone, a grep for app.jobs finds no code hits, and boot logs no job-handler failure"
+done_when = "#437 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 437 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "moved-modules-keep-one-object"
+text = "#437 Each moved submodule keeps one module object during the transition (revert-checked) and the boundary guards fire on a scratch violating import"
+done_when = "#437 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 437 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "render-dispatches-after-move"
+text = "#437 A real render dispatches after the move and the affected specs carry a version bump and changelog row"
+done_when = "#437 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 437 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "oversized-files-split-on-seams"
+text = "#439 useStudioChapter.ts, EngineCard.tsx and PredictiveProgressBar.tsx are split along their seams with the same API, each piece under 600 lines, targeted vitest green"
+done_when = "#439 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 439 --json state -q .state | grep -qx CLOSED"
+settled = true

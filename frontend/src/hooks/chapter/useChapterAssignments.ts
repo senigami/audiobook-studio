@@ -1,0 +1,209 @@
+import { useCallback, useRef, useEffect, useLayoutEffect, useState } from 'react';
+import { api } from '@/api';
+import { resolveDefaultVariantName } from '@/utils/chapterEditorHelpers';
+import type { ChapterEditorState } from '@/hooks/chapter/useChapterEditorState';
+import type { ChapterVisit } from '@/hooks/chapter/useChapterLoader';
+import type { Character, Speaker, SpeakerProfile, ScriptAssignment, ScriptRangeAssignment, ScriptSpan } from '@/types';
+import type { PerformanceData } from '@/types/performanceScript';
+import {
+  MutationCollector,
+  type MutationCollectorCallbacks,
+} from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/MutationCollector';
+
+// Placeholder until the first layout effect hands the collector live callbacks.
+const IDLE_CALLBACKS: MutationCollectorCallbacks = {
+  getRevisionId: () => null,
+  adoptRevision: () => undefined,
+  onFlushSuccess: () => undefined,
+  onConflict: () => undefined,
+  onError: () => undefined,
+};
+
+/** Extra fields a paint can carry beyond the voice. */
+export interface AssignExtras {
+  /** Left undefined, the line keeps its annotation; null clears it. */
+  performanceData?: PerformanceData | null;
+}
+
+function applyEntryOptimistically(span: ScriptSpan, entry: ScriptAssignment): ScriptSpan {
+  const characterId = entry.character_id ?? null;
+  const profileName = entry.speaker_profile_name ?? null;
+  const voiceChanged = span.character_id !== characterId || span.speaker_profile_name !== profileName;
+  const next: ScriptSpan = {
+    ...span,
+    character_id: characterId,
+    speaker_profile_name: profileName,
+    status: (span.status === 'rendered' && voiceChanged) ? 'draft' : span.status,
+  };
+  if ('performance_data' in entry) next.performance_data = entry.performance_data ?? null;
+  return next;
+}
+
+export const useChapterAssignments = (
+  state: ChapterEditorState,
+  chapterId: string,
+  characters: Character[],
+  speakers: Speaker[],
+  speakerProfiles: SpeakerProfile[],
+  loadChapter: (source?: string) => Promise<void>,
+  chapterVisit: ChapterVisit
+) => {
+  const {
+    scriptViewData, setScriptViewData, setSegments,
+  } = state;
+
+  const isCurrent = useCallback(() => chapterVisit.isCurrent(), [chapterVisit]);
+
+  // The latest known base_revision_id, updated synchronously when a response
+  // arrives so the next queued write sends it before React re-renders.
+  const latestRevisionIdRef = useRef<string | null>(scriptViewData?.base_revision_id ?? null);
+
+  // Keep the ref in sync whenever the canonical state changes (e.g. on loadChapter).
+  useEffect(() => {
+    latestRevisionIdRef.current = scriptViewData?.base_revision_id ?? null;
+  }, [scriptViewData?.base_revision_id]);
+
+  // Each paint passes its own conflict handler; the collector reports a
+  // conflict once, for whichever paint was latest.
+  const onConflictRef = useRef<(() => void) | undefined>(undefined);
+
+  const buildCallbacks = (): MutationCollectorCallbacks => ({
+    getRevisionId: () => latestRevisionIdRef.current,
+    adoptRevision: (revisionId) => {
+      latestRevisionIdRef.current = revisionId;
+    },
+    onFlushSuccess: (result, settled) => {
+      if (!settled || !isCurrent()) return;
+      setScriptViewData(result);
+      void api.fetchSegments(chapterId).then((updatedSegs) => {
+        if (isCurrent()) setSegments(updatedSegs);
+      }).catch((e) => console.error('Segment refresh after assignment failed', e));
+    },
+    onConflict: () => onConflictRef.current?.(),
+    onError: (e) => {
+      console.error('Script assignment failed', e);
+      void loadChapter('assignment-error-rollback');
+    },
+  });
+
+  // One collector per hook instance; its queue survives re-renders.
+  const [collector] = useState(() => new MutationCollector(chapterId, IDLE_CALLBACKS));
+  // Fresh closures after every render, before any event handler can run.
+  useLayoutEffect(() => {
+    collector.configure(chapterId, buildCallbacks());
+  });
+  useEffect(() => () => collector.clear(), [collector]);
+
+  const resolveVoice = useCallback((selectedCharacterId: string | null, selectedProfileName: string | null) => {
+    const isClearing = !selectedCharacterId || selectedCharacterId === 'CLEAR_ASSIGNMENT';
+    return {
+      characterId: isClearing ? null : selectedCharacterId,
+      profileName: isClearing ? null : (selectedProfileName || resolveDefaultVariantName(selectedCharacterId, characters, speakers, speakerProfiles)),
+    };
+  }, [characters, speakers, speakerProfiles]);
+
+  /** Paint several entries as one gesture: optimistic now, written in order. */
+  const handleScriptAssignEntries = useCallback(async (
+    entries: ScriptAssignment[],
+    onConflict?: () => void
+  ) => {
+    if (!scriptViewData || !isCurrent() || entries.length === 0) return;
+    onConflictRef.current = onConflict;
+    setScriptViewData(prev => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        spans: prev.spans.map(span => {
+          let next = span;
+          for (const entry of entries) {
+            if (entry.span_ids.includes(span.id)) next = applyEntryOptimistically(next, entry);
+          }
+          return next;
+        }),
+      };
+    });
+    entries.forEach(entry => collector.enqueueAssign(entry));
+    // A click is a whole gesture: flush at its end rather than waiting for the timer.
+    await collector.flush();
+  }, [scriptViewData, isCurrent, setScriptViewData, collector]);
+
+  const handleScriptAssign = useCallback(async (
+    spanIds: string[],
+    selectedCharacterId: string | null,
+    selectedProfileName: string | null,
+    onConflict?: () => void,
+    extras?: AssignExtras
+  ) => {
+    const { characterId, profileName } = resolveVoice(selectedCharacterId, selectedProfileName);
+    const entry: ScriptAssignment = {
+      span_ids: spanIds,
+      character_id: characterId,
+      speaker_profile_name: profileName,
+    };
+    if (extras && 'performanceData' in extras) entry.performance_data = extras.performanceData ?? null;
+    await handleScriptAssignEntries([entry], onConflict);
+  }, [resolveVoice, handleScriptAssignEntries]);
+
+  const handleScriptAssignRange = useCallback(async (
+    range: ScriptRangeAssignment,
+    selectedCharacterId: string | null,
+    selectedProfileName: string | null,
+    onConflict?: () => void,
+    extras?: AssignExtras
+  ) => {
+    if (!scriptViewData || !selectedCharacterId || !isCurrent()) return;
+    const { characterId, profileName } = resolveVoice(selectedCharacterId, selectedProfileName);
+    const entry: ScriptRangeAssignment = {
+      ...range,
+      character_id: characterId,
+      speaker_profile_name: profileName,
+    };
+    if (extras && 'performanceData' in extras) entry.performance_data = extras.performanceData ?? null;
+    onConflictRef.current = onConflict;
+    // No optimistic paint: the server decides where the split lands.
+    collector.enqueueRangeAssign(entry);
+    await collector.flush();
+  }, [scriptViewData, isCurrent, resolveVoice, collector]);
+
+  /** Send anything still queued (gesture end, leaving Cast). */
+  const flushAssignments = useCallback(() => collector.flush(), [collector]);
+
+  const handleParagraphBulkAssign = useCallback(async (
+    segmentIds: string[],
+    selectedCharacterId: string | null,
+    selectedProfileName: string | null
+  ) => {
+    if (!selectedCharacterId || !isCurrent()) return;
+    const isClearing = selectedCharacterId === 'CLEAR_ASSIGNMENT';
+    const characterId = isClearing ? null : selectedCharacterId;
+    const profileName = isClearing ? null : (selectedProfileName || resolveDefaultVariantName(selectedCharacterId, characters, speakers, speakerProfiles));
+    
+    setSegments(prev => prev.map(s => segmentIds.includes(s.id) ? { 
+        ...s, character_id: characterId, speaker_profile_name: profileName, 
+        audio_status: isClearing ? s.audio_status : 'unprocessed'
+    } : s));
+
+    try {
+        await api.updateSegmentsBulk(segmentIds, { 
+            character_id: characterId, speaker_profile_name: profileName,
+            audio_status: isClearing ? undefined : 'unprocessed'
+        });
+    } catch (e) { console.error("Bulk assign failed", e); }
+  }, [characters, speakers, speakerProfiles, isCurrent, setSegments]);
+
+  const handleParagraphBulkReset = useCallback(async (segmentIds: string[]) => {
+    if (!isCurrent()) return;
+    setSegments(prev => prev.map(s => segmentIds.includes(s.id) ? { ...s, character_id: null, speaker_profile_name: null } : s));
+    try { await api.updateSegmentsBulk(segmentIds, { character_id: null, speaker_profile_name: null }); }
+    catch (e) { console.error("Bulk reset failed", e); }
+  }, [isCurrent, setSegments]);
+
+  return {
+    handleScriptAssign,
+    handleScriptAssignRange,
+    handleScriptAssignEntries,
+    flushAssignments,
+    handleParagraphBulkAssign,
+    handleParagraphBulkReset
+  };
+};

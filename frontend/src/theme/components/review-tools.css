@@ -1,0 +1,450 @@
+/* ==========================================================================
+   Booth tool (DirectorsConsole) — main listening/karaoke layout
+   (INV-7: token-only colors). `.book-stage-review` and `.review-chapter-rail*`
+   were the old ReviewStage's outer 2-column shell + left chapter-picker rail;
+   both are dead now that BoothTool (its replacement) has no rendered rail —
+   ChapterWorkspaceHeader is the single chapter switcher. Removed in
+   design-docs/plans/active/directors_console_activation/tasks/007-cleanup-and-green-gate.md.
+   ========================================================================== */
+
+/* ── DirectorsConsole mobile mode switcher: persistent bottom tab bar ────
+   Phone-only alternative to the toolbar's mode switch: Cast, Listen, Revise
+   and Write (M3). A persistent
+   bar, not a modal overlay — no focus trap, unlike MobileNavDrawer.
+   `env(safe-area-inset-bottom)` keeps it clear of the iOS home indicator. */
+.mobile-mode-switcher {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-around;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem calc(0.25rem + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  position: sticky;
+  bottom: 0;
+  flex-shrink: 0;
+}
+
+.mobile-mode-switcher__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.4rem;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--type-micro);
+  font-weight: 700;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-standard),
+              background var(--dur-fast) var(--ease-standard);
+}
+
+.mobile-mode-switcher__item:hover:not(.mobile-mode-switcher__item--active) {
+  background: var(--surface-alt);
+  color: var(--text-primary);
+}
+
+.mobile-mode-switcher__item--active {
+  background: var(--accent-tint-bg, var(--accent-glow));
+  color: var(--action-primary);
+}
+
+.mobile-mode-switcher__label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Listen and Revise: the chapter as reading text ──────────────────────
+   Lines sit in the canvas's serif column; each is underlined in its
+   speaker's color (ADR-0015), the narrator quietly. The gutter at the left
+   edge holds stage, cue, note and pin glyphs. */
+.listen-tool,
+.revise-tool {
+  min-width: 0;
+}
+
+.listen-tool__empty {
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: var(--type-callout);
+}
+
+.chapter-lines {
+  display: flex;
+  flex-direction: column;
+}
+
+.chapter-lines__paragraph {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: calc(-16px - var(--space-2));
+  padding: var(--space-1) 0;
+}
+
+.chapter-lines__gutter {
+  flex-shrink: 0;
+  width: 16px;
+}
+
+.chapter-lines__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.chapter-lines__line {
+  border-radius: var(--radius-compact);
+  padding: 2px 0;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background var(--dur-fast) var(--ease-standard);
+}
+
+/* Only lines that carry a voice colour are underlined, in that colour; the
+   narrator's lines are plain text (M3). */
+.chapter-lines__line--voiced .chapter-lines__text {
+  text-decoration-line: underline;
+  text-decoration-thickness: 0.12em;
+  text-underline-offset: 0.25em;
+  text-decoration-skip-ink: auto;
+  text-decoration-color: var(--line-accent);
+}
+
+.chapter-lines__line--stage {
+  display: block;
+  font-family: var(--font-ui);
+  font-size: var(--type-caption);
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.chapter-lines__line--navigable {
+  cursor: pointer;
+}
+
+.chapter-lines__line--navigable:hover {
+  background: var(--glass-hover);
+}
+
+.chapter-lines__line--navigable:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 2px;
+}
+
+.chapter-lines__line--playing,
+.chapter-lines__line--playing:hover {
+  background: var(--accent-glow);
+}
+
+/* The shared glow token is too faint on the dark canvas to mark the line. */
+[data-theme='dark'] .chapter-lines__line--playing,
+[data-theme='dark'] .chapter-lines__line--playing:hover {
+  background: color-mix(in srgb, var(--action-primary) 28%, transparent);
+}
+
+.chapter-lines__cue {
+  display: inline-block;
+  margin-right: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--glass-hover);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--type-micro);
+  line-height: 1.8;
+  vertical-align: 0.1em;
+}
+
+.chapter-lines__editor {
+  margin: var(--space-1) 0;
+}
+
+/* Revise: the inline editor keeps the reading face so the line looks like
+   itself while it is being fixed. */
+.revise-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.revise-editor__field {
+  width: 100%;
+  border: none;
+  background: var(--surface-reading);
+  color: var(--text-primary);
+  font: inherit;
+  white-space: pre-wrap;
+  resize: vertical;
+}
+
+.revise-editor__field:focus {
+  outline: none;
+}
+
+.revise-editor__note,
+.revise-editor__error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--type-caption);
+  color: var(--warning-text);
+}
+
+.revise-editor__error {
+  color: var(--error-text);
+}
+
+.revise-editor__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  font-family: var(--font-ui);
+}
+
+.revise-long-badge {
+  display: inline-flex;
+  margin-left: var(--space-1);
+  color: var(--warning-text);
+  vertical-align: middle;
+}
+
+/* ── Listen and Revise inspector ─────────────────────────────────────── */
+.listen-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.listen-inspector .workspace-inspector__caption {
+  margin-bottom: 0;
+}
+
+.listen-inspector__hint {
+  margin: 0 var(--space-1);
+  font-size: var(--type-caption);
+  color: var(--text-muted);
+}
+
+.listen-inspector__error {
+  margin: 0 var(--space-1);
+  font-size: var(--type-caption);
+  color: var(--error-text);
+}
+
+.listen-inspector__key {
+  margin-left: auto;
+  font-family: inherit;
+  font-size: var(--type-caption);
+  color: var(--text-muted);
+}
+
+.listen-now {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-button);
+  background: var(--accent-glow);
+}
+
+.listen-now__icon {
+  flex-shrink: 0;
+  color: var(--action-primary);
+}
+
+.listen-now__text,
+.listen-list__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.listen-now__title,
+.listen-list__title {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.listen-now__subtitle,
+.listen-list__subtitle {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listen-list__subtitle--wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.listen-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listen-list__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-radius: var(--radius-button);
+}
+
+.listen-list__row:hover {
+  background: var(--glass-hover);
+}
+
+.listen-list__main {
+  flex: 1;
+  align-items: flex-start;
+  padding: var(--space-1) var(--space-2);
+  border: none;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.listen-list__trailing-btn {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: var(--space-1);
+  border: none;
+  border-radius: var(--radius-compact);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--type-caption);
+  cursor: pointer;
+}
+
+.listen-list__trailing-btn:hover {
+  color: var(--text-primary);
+}
+
+.listen-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.listen-notes__editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.listen-notes__label {
+  margin: 0 var(--space-1);
+  font-size: var(--type-caption);
+  color: var(--text-secondary);
+}
+
+.listen-notes__field {
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--type-caption);
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.listen-notes__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Quiet inspector buttons; the status bar keeps the view's one primary. */
+.inspector-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--type-caption);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.inspector-btn:hover:not(:disabled) {
+  background: var(--glass-hover);
+}
+
+.inspector-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.inspector-btn--plain {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.inspector-btn--accent {
+  border-color: transparent;
+  background: transparent;
+  color: var(--action-primary);
+  font-weight: 600;
+}
+
+.listen-inspector > .inspector-btn {
+  align-self: flex-start;
+}
+
+@media (max-width: 640px) {
+  .chapter-lines__paragraph {
+    margin-left: 0;
+  }
+
+  .inspector-btn,
+  .listen-list__main,
+  .listen-list__trailing-btn {
+    min-height: 44px;
+  }
+}
+
+/* ── Write mode: full source editor (Director's Console) ─────────────────── */
+.write-tool {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  gap: var(--space-2);
+}
+
+.write-tool .chapter-text-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+

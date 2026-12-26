@@ -1,0 +1,329 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from '@/api';
+import { ChapterTextPanel } from '@/pages/Book/components/ChapterTextPanel';
+import type { Chapter } from '@/types';
+
+vi.mock('@/api', () => ({
+  api: {
+    fetchChapter: vi.fn(),
+    updateChapter: vi.fn(),
+    previewSourceTextResync: vi.fn(),
+    addProcessingQueue: vi.fn(),
+  },
+}));
+
+vi.mock('framer-motion', async () => {
+  const actual = await vi.importActual<typeof import('framer-motion')>('framer-motion');
+  return {
+    ...actual,
+    motion: {
+      ...actual.motion,
+      div: ({ children, ...props }: any) => <div {...props}>{children}</div>,
+    },
+  };
+});
+
+const draftChapter: Chapter = {
+  id: 'chapter-draft',
+  project_id: 'book-1',
+  title: 'Draft Chapter',
+  text_content: 'Original draft text',
+  text_revision: 'rev-0',
+  speaker_profile_name: null,
+  sort_order: 0,
+  audio_status: 'unprocessed',
+  audio_file_path: null,
+  text_last_modified: null,
+  audio_generated_at: null,
+  char_count: 19,
+  word_count: 3,
+  sent_count: 1,
+  predicted_audio_length: 3,
+  audio_length_seconds: 0,
+  total_segments_count: 1,
+  done_segments_count: 0,
+};
+
+const producedChapter: Chapter = {
+  ...draftChapter,
+  id: 'chapter-rendered',
+  title: 'Rendered Chapter',
+  audio_status: 'done',
+  has_wav: true,
+  text_content: 'Original rendered text',
+};
+
+describe('ChapterTextPanel', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.fetchChapter).mockImplementation(async (chapterId) => (
+      chapterId === producedChapter.id ? producedChapter : draftChapter
+    ));
+    vi.mocked(api.updateChapter).mockImplementation(async (chapterId, data) => ({
+      status: 'ok',
+      chapter: {
+        ...(chapterId === producedChapter.id ? producedChapter : draftChapter),
+        text_content: data.text_content ?? '',
+      },
+    }));
+    vi.mocked(api.previewSourceTextResync).mockResolvedValue({
+      total_segments_before: 2,
+      total_segments_after: 3,
+      preserved_assignments_count: 1,
+      lost_assignments_count: 0,
+      affected_character_names: [],
+      is_destructive: false,
+    });
+    vi.mocked(api.addProcessingQueue).mockResolvedValue({ status: 'ok' });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('autosaves draft and ready chapter text after the debounce', async () => {
+    vi.useFakeTimers();
+    const onSaved = vi.fn();
+    render(<ChapterTextPanel chapter={draftChapter} onSaved={onSaved} />);
+
+    await act(async () => {});
+    expect(api.fetchChapter).toHaveBeenCalledWith('chapter-draft', 'book-1');
+    expect(screen.getByText('Analysis')).toBeInTheDocument();
+    expect(screen.getByText('Chars')).toBeInTheDocument();
+    expect(screen.getByText('Words')).toBeInTheDocument();
+    expect(screen.getByText('Sentences')).toBeInTheDocument();
+    expect(screen.getByText('Segments')).toBeInTheDocument();
+    expect(screen.getByText('3s')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Chapter manuscript text'), {
+      target: { value: 'Updated draft text' },
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+
+    expect(api.updateChapter).toHaveBeenCalledWith('chapter-draft', {
+      text_content: 'Updated draft text',
+      base_revision: 'rev-0',
+    });
+    expect(onSaved).toHaveBeenCalled();
+    expect(screen.getByText(/autosaved/i)).toBeInTheDocument();
+  });
+
+  it('locks produced chapters until explicitly unlocked and previews resync before commit', async () => {
+    render(<ChapterTextPanel chapter={producedChapter} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Original rendered text')).toBeInTheDocument();
+    });
+    expect(screen.queryByLabelText('Chapter manuscript text')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit text' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Editing re-analyzes this chapter');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit anyway' }));
+    fireEvent.change(await screen.findByLabelText('Chapter manuscript text'), {
+      target: { value: 'Updated rendered text' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Commit changes' }));
+
+    await waitFor(() => {
+      expect(api.previewSourceTextResync).toHaveBeenCalledWith('chapter-rendered', 'Updated rendered text');
+    });
+    expect(await screen.findByRole('dialog', { name: 'Commit These Changes?' })).toBeInTheDocument();
+  });
+
+  it('reports dirty via onDirtyChange while a produced chapter has an uncommitted edit, and clears it on commit', async () => {
+    const onDirtyChange = vi.fn();
+    render(<ChapterTextPanel chapter={producedChapter} onDirtyChange={onDirtyChange} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Original rendered text')).toBeInTheDocument();
+    });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit text' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit anyway' }));
+
+    fireEvent.change(await screen.findByLabelText('Chapter manuscript text'), {
+      target: { value: 'Updated rendered text' },
+    });
+    await waitFor(() => {
+      expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Commit changes' }));
+    await waitFor(() => {
+      expect(api.previewSourceTextResync).toHaveBeenCalled();
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Commit These Changes?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Commit and Queue' }));
+
+    await waitFor(() => {
+      expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    });
+  });
+
+  it('reports dirty while a draft edit is refused as a conflict, so leaving is guarded', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(api.updateChapter).mockRejectedValue(Object.assign(new Error('conflict'), { status: 409 }));
+    const onDirtyChange = vi.fn();
+    render(<ChapterTextPanel chapter={draftChapter} onDirtyChange={onDirtyChange} />);
+    await act(async () => {});
+    fireEvent.change(screen.getByLabelText('Chapter manuscript text'), {
+      target: { value: 'Edit the server refused' },
+    });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(screen.getByText('Not saved: changed elsewhere')).toBeInTheDocument();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+  });
+
+  async function openResyncDialog() {
+    render(<ChapterTextPanel chapter={producedChapter} />);
+    await waitFor(() => {
+      expect(screen.getByText('Original rendered text')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit text' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit anyway' }));
+    fireEvent.change(await screen.findByLabelText('Chapter manuscript text'), {
+      target: { value: 'Updated rendered text' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Commit changes' }));
+    return screen.findByRole('dialog', { name: 'Commit These Changes?' });
+  }
+
+  it('Commit and Queue saves the text, then queues the chapter without force so only changed lines render (#424)', async () => {
+    const dialog = await openResyncDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Commit and Queue' }));
+
+    await waitFor(() => {
+      expect(api.addProcessingQueue).toHaveBeenCalledTimes(1);
+    });
+    expect(api.updateChapter).toHaveBeenCalledWith('chapter-rendered', { text_content: 'Updated rendered text', base_revision: 'rev-0' });
+    expect(api.addProcessingQueue).toHaveBeenCalledWith('book-1', 'chapter-rendered', 0, undefined, false);
+    expect(vi.mocked(api.updateChapter).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(api.addProcessingQueue).mock.invocationCallOrder[0]);
+  });
+
+  it('Commit Only saves the text without queueing a render (#424)', async () => {
+    const dialog = await openResyncDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Commit Only' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Commit These Changes?' })).not.toBeInTheDocument();
+    });
+    expect(api.updateChapter).toHaveBeenCalledWith('chapter-rendered', { text_content: 'Updated rendered text', base_revision: 'rev-0' });
+    expect(api.addProcessingQueue).toHaveBeenCalledTimes(0);
+  });
+
+  it('discards an in-flight produced-chapter edit back to the original text and re-locks', async () => {
+    render(<ChapterTextPanel chapter={producedChapter} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Original rendered text')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit text' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit anyway' }));
+    fireEvent.change(await screen.findByLabelText('Chapter manuscript text'), {
+      target: { value: 'Updated rendered text' },
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+
+    // Discard re-locks the gated variant, matching the pre-edit read-only view.
+    expect(screen.queryByLabelText('Chapter manuscript text')).not.toBeInTheDocument();
+    expect(screen.getByText('Original rendered text')).toBeInTheDocument();
+  });
+
+  it('disables Discard and Commit Changes while there are no uncommitted changes', async () => {
+    render(<ChapterTextPanel chapter={producedChapter} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Original rendered text')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit text' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit anyway' }));
+
+    expect(await screen.findByRole('button', { name: 'Discard' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Commit changes' })).toBeDisabled();
+  });
+
+  it('Write mode (variant="immediate") skips the Edit Text/Edit Anyway click-through for a produced chapter', async () => {
+    render(<ChapterTextPanel chapter={producedChapter} variant="immediate" />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Chapter manuscript text')).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: 'Edit text' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText(/Editing the full source\. Committing re-syncs voice assignments/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Chapter manuscript text'), {
+      target: { value: 'Updated rendered text' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Commit changes' }));
+
+    await waitFor(() => {
+      expect(api.previewSourceTextResync).toHaveBeenCalledWith('chapter-rendered', 'Updated rendered text');
+    });
+  });
+
+  it('never reports dirty for a draft chapter (autosave, not the commit flow, owns those edits)', async () => {
+    vi.useFakeTimers();
+    const onDirtyChange = vi.fn();
+    render(<ChapterTextPanel chapter={draftChapter} onDirtyChange={onDirtyChange} />);
+
+    await act(async () => {});
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    fireEvent.change(screen.getByLabelText('Chapter manuscript text'), {
+      target: { value: 'Updated draft text' },
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  describe('Write mode lock (gated variant)', () => {
+    const readyChapter: Chapter = { ...draftChapter, id: 'chapter-ready', char_count: 19, total_segments_count: 2 };
+    const castChapter: Chapter = { ...draftChapter, id: 'chapter-cast', audio_status: 'processing', done_segments_count: 1, total_segments_count: 2 };
+
+    it.each([
+      ['Draft', draftChapter],
+      ['Ready', readyChapter],
+    ])('%s chapters open editable with no lock', async (_label, chapter) => {
+      vi.mocked(api.fetchChapter).mockResolvedValue(chapter);
+      render(<ChapterTextPanel chapter={chapter} variant="gated" />);
+      expect(await screen.findByLabelText('Chapter manuscript text')).toBeInTheDocument();
+      expect(screen.queryByTestId('write-lock')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['Cast', castChapter],
+      ['Rendered', producedChapter],
+    ])('%s chapters open read-only; Edit Text warns that assignments may be lost before unlocking', async (_label, chapter) => {
+      vi.mocked(api.fetchChapter).mockResolvedValue(chapter);
+      render(<ChapterTextPanel chapter={chapter} variant="gated" />);
+      const lock = await screen.findByTestId('write-lock');
+      expect(screen.queryByLabelText('Chapter manuscript text')).not.toBeInTheDocument();
+
+      fireEvent.click(lock);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Voice assignments are matched best-effort');
+      expect(screen.queryByLabelText('Chapter manuscript text')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Edit anyway' }));
+      expect(await screen.findByLabelText('Chapter manuscript text')).toBeInTheDocument();
+    });
+  });
+});

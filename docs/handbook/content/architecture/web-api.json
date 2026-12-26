@@ -1,0 +1,6 @@
+{
+ "title": "Web &amp; API Layer",
+ "desc": "The FastAPI app, its routers, the live-update socket and the gateway.",
+ "lede": "The web layer is a FastAPI app: routers behind the UI, a websocket for live updates, and the gateway API alongside.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>Domain routers behind the UI.</li><li>A websocket for live updates, split into topics.</li><li>The gateway under <code>/api/v1/tts</code>.</li><li>Requests from other sites are refused.</li></ul></div>\n        <h2>App and routers</h2>\n        <p><strong>FastAPI hosts routers for each area</strong> (projects, chapters, voices, queue, engines and more) plus the external gateway. See <a href=\"#architecture/internal-api\">Internal HTTP API Reference</a> and <a href=\"#api/overview\">TTS Gateway API</a>.</p>\n        <h2>Live updates</h2>\n        <p><strong>A websocket broadcasts progress and state</strong> on named topics, so each piece of state has one owner and the UI never polls for it. The contract is in <code>design-docs/specs/live-events.md</code>.</p>\n        <h2>Who may call</h2>\n        <p><strong>Studio refuses a change a browser says came from another site</strong>, and requests addressed to a host name that isn't this computer. Changes from other devices also need LAN Access.</p>"
+}

@@ -1,0 +1,6 @@
+{
+ "title": "Studio Dev Mode Preview",
+ "desc": "Previewing a plugin inside Studio while you build it.",
+ "lede": "Developer Mode adds a dev panel to engine cards, so you can see and drive a plugin inside Studio while you build it.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>Turn on Developer Mode in Settings.</li><li>Engine cards gain a dev panel.</li><li>Run the plugin's scenario fixtures.</li></ul></div>\n        <h2>Turning it on</h2>\n        <p><strong>Settings &gt; General &gt; Developer Mode.</strong> It also shows the Developer tab and debug copy buttons.</p>\n        <h2>The dev panel</h2>\n        <p><strong>On the Engines page, an engine card shows a dev console</strong> that lists the plugin's scenarios and runs them, so you can check behavior without a full render.</p>"
+}

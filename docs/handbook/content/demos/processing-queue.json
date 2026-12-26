@@ -1,0 +1,9 @@
+{
+ "title": "Watching the queue",
+ "steps": [
+  { "screen": "Queue", "mock": "queue", "caption": "Jobs line up with live progress and a time estimate.", "cursor": [50, 30], "hotspot": [13, 22, 74, 14] },
+  { "screen": "Running", "mock": "queue", "caption": "Each job moves along as its audio renders, updated live.", "cursor": [62, 46], "hotspot": [44, 40, 30, 9] },
+  { "screen": "Controls", "mock": "queue", "caption": "Reorder, pause or resume the queue as needed.", "cursor": [26, 76], "hotspot": [12, 70, 40, 12] },
+  { "screen": "Done", "mock": "queue", "caption": "Finished chapters are ready to assemble.", "cursor": [82, 30], "hotspot": [74, 24, 14, 9] }
+ ]
+}

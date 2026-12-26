@@ -1,0 +1,6 @@
+{
+ "title": "Anatomy of a Plugin",
+ "desc": "The files that make up a plugin folder.",
+ "lede": "A plugin is a small folder (often its own repo) with a predictable layout.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li><code>manifest.json</code> and the engine class.</li><li><code>settings_schema.json</code> for the settings form.</li><li><code>requirements.txt</code> for dependencies.</li><li><code>tests/</code> travels with the plugin.</li></ul></div>\n        <h2>Layout</h2>\n        <pre><code>tts_&lt;engine_id&gt;/\n  manifest.json        # identity, versions, capabilities, behavior\n  interface.py         # the StudioTTSEngine implementation\n  settings_schema.json # JSON Schema for the settings form\n  requirements.txt     # runtime dependencies\n  README.md            # what it is and how to set it up\n  tests/               # plugin tests and fixtures</code></pre>\n        <h2>Why self-contained</h2>\n        <p><strong>Everything an engine needs lives in its folder</strong>, so it can live in its own GitHub repo and install from there. Voxtral and ElevenLabs work this way. See <a href=\"#plugin-sdk/template\">Using the Template</a> to start one.</p>\n        <div class=\"note\"><b>Note:</b> Model weights aren't committed. They download the first time they're needed, which keeps the repo small.</div>"
+}

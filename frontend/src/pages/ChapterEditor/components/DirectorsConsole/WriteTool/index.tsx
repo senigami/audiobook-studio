@@ -1,0 +1,94 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { FileText, Focus } from 'lucide-react';
+import { useParams } from 'react-router-dom';
+import type { DirectorsTool } from '../types';
+import { useBookDataContext } from '@/pages/Book/BookDataContext';
+import { ChapterTextPanel } from '@/pages/Book/components/ChapterTextPanel';
+import { useDirtyGuard } from '../DirtyGuardContext';
+import { CanvasHudContent, InspectorContent, useWorkspaceBridge } from '../WorkspaceContext';
+
+/**
+ * Write mode: the canvas becomes the plain-text chapter editor.
+ *
+ * Uses ChapterTextPanel's gated variant: Draft and Ready chapters edit
+ * freely and autosave; Cast and Rendered chapters open read-only behind
+ * Edit Text, which first warns that voice assignments may be lost. Commits
+ * of a produced chapter still go through the resync preview.
+ *
+ * Focus hides the inspector and collapses the app rail; the workspace
+ * restores both when Focus is turned off or the user leaves Write.
+ */
+const WriteToolBody: React.FC = () => {
+  const { chapters, reload } = useBookDataContext();
+  const { setDirty } = useDirtyGuard();
+  const bridge = useWorkspaceBridge();
+  const [localFocus, setLocalFocus] = useState(false);
+  const focusMode = bridge ? bridge.focusMode : localFocus;
+  const setFocusMode = bridge ? bridge.setFocusMode : setLocalFocus;
+  // The chapter route is the one source (#583): the workspace mounts each
+  // tool per chapter, so there is no ?chapter= read and no first-chapter fallback.
+  const { chapterId: routeChapterId } = useParams<{ chapterId?: string }>();
+  const resolvedChapterId = routeChapterId || null;
+  const selectedChapter = chapters.find((chapter) => chapter.id === resolvedChapterId) || null;
+
+  const handleDirtyChange = useCallback((dirty: boolean) => {
+    setDirty(dirty, dirty ? 'Uncommitted chapter text edit' : undefined);
+  }, [setDirty]);
+
+  // Leaving Write by any route (chapter change, unmount) ends Focus.
+  useEffect(() => () => setFocusMode(false), [setFocusMode]);
+
+  const toggleFocus = () => setFocusMode(!focusMode);
+
+  return (
+    <div className="write-tool" data-testid="write-tool">
+      <ChapterTextPanel
+        chapter={selectedChapter}
+        onSaved={reload}
+        onDirtyChange={handleDirtyChange}
+        variant="gated"
+        showTitle={false}
+      />
+
+      {focusMode ? (
+        <CanvasHudContent>
+          <button
+            type="button"
+            className="painting-hud write-tool__focus-exit"
+            onClick={toggleFocus}
+            aria-pressed="true"
+            data-testid="focus-toggle"
+          >
+            <Focus size={13} aria-hidden="true" />
+            Exit Focus
+          </button>
+        </CanvasHudContent>
+      ) : (
+        <InspectorContent>
+          <p className="workspace-inspector__caption">
+            The whole chapter as plain text. Paragraph breaks become lines.
+          </p>
+          <button
+            type="button"
+            className="btn-ghost write-tool__focus-toggle"
+            onClick={toggleFocus}
+            aria-pressed="false"
+            data-testid="focus-toggle"
+          >
+            <Focus size={14} aria-hidden="true" />
+            Focus
+          </button>
+        </InspectorContent>
+      )}
+    </div>
+  );
+};
+
+export const WriteTool: DirectorsTool = {
+  id: 'write',
+  label: 'Write',
+  description: 'Write: edit the whole chapter as plain text',
+  icon: FileText,
+  component: WriteToolBody,
+  demoPlaceholder: false
+};

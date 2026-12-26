@@ -1,0 +1,6 @@
+{
+ "title": "Mixed-Engine Chapters",
+ "desc": "One chapter, more than one engine.",
+ "lede": "Because each voice has its own engine, one chapter can use several. Studio sends each line to the right engine and joins the results into one chapter.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>Mix engines within one chapter.</li><li>Each line renders on its own voice's engine.</li><li>Shows in the queue as a Mixed Generation job.</li></ul></div>\n        <h2>When it happens</h2>\n        <p><strong>Sometimes the best cast spans engines:</strong> a local narrator and one character from ElevenLabs, for example. You don't turn anything on; it happens when a chapter's voices use different engines.</p>\n        <h2>How it works</h2>\n        <p><strong>Each segment renders on its assigned voice's engine, then the chapter is joined in order.</strong> Because completion is tracked per validated segment, audio from different engines assembles cleanly. Chapters made at different sample rates come out at the right speed and pitch.</p>\n        <div class=\"note\"><b>Note:</b> In the queue this is a <strong>Mixed Generation</strong> job. Cancelling it tells the voice server to stop straight away.</div>"
+}

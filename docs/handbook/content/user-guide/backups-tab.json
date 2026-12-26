@@ -1,0 +1,6 @@
+{
+ "title": "Backups",
+ "desc": "Save ZIP snapshots of a book.",
+ "lede": "A backup is a ZIP snapshot of a book, for safekeeping or moving it elsewhere.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>Save a backup with an optional comment.</li><li>Include the rendered chapter audio, or not.</li><li>Download, edit the comment, or delete with Undo.</li></ul></div>\n        <h2>Saving a backup</h2>\n        <p><strong>Save a snapshot with an optional comment</strong> so you remember why. <em>Include audio</em> (on by default) adds the rendered chapter audio, but not the segment files. Large backups are written straight to disk, and titles in any alphabet work.</p>\n        <h2>Managing backups</h2>\n        <p><strong>Each saved backup can be downloaded, have its comment edited, or be deleted</strong> (with Undo). See <a href=\"#operations/backups-recovery\">Backups &amp; Recovery</a> for the bigger picture.</p>"
+}

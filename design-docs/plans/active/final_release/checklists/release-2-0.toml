@@ -1,0 +1,241 @@
+classifier = "release-2-0"
+title = "Studio 2.0 release: work order"
+source = ".agent/audits/2026-12-09/RELEASE_PLAN.md"
+source_sha256 = "1a3766459b5af6756c0f2240454738e4d2f73fcfa0a34d972480ff4dfd0649f6"
+
+[[group]]
+title = "Already landed"
+kind = "workers"
+depth = "script"
+evidence = "the merged PR numbers"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "wave1-abef"
+text = "Record Wave 0 PRs #347, #349, #350 and Wave 1 A, B, E, F PRs #363, #364, #367, #369, #370 as landed (A except #382)"
+done_when = "all eight merged"
+proof = "run"
+check = "gh pr view 363 --json state -q .state | grep -qx MERGED && gh pr view 364 --json state -q .state | grep -qx MERGED && gh pr view 367 --json state -q .state | grep -qx MERGED && gh pr view 369 --json state -q .state | grep -qx MERGED && gh pr view 370 --json state -q .state | grep -qx MERGED && gh pr view 347 --json state -q .state | grep -qx MERGED && gh pr view 349 --json state -q .state | grep -qx MERGED && gh pr view 350 --json state -q .state | grep -qx MERGED"
+check_once = true
+
+[[group.item]]
+id = "wave2-g"
+text = "Record Wave 2 G legacy removal as landed in #374"
+done_when = "#374 merged"
+proof = "run"
+check = "gh pr view 374 --json state -q .state | grep -qx MERGED"
+check_once = true
+
+[[group]]
+title = "Wave 0 leftovers"
+kind = "workers"
+depth = "script"
+evidence = "PR numbers and merge state"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "pr376"
+text = "Land #376 (licence) after an independent check, close #342, and file its leftovers as their own issue"
+done_when = "#376 merged"
+proof = "run"
+check = "gh pr view 376 --json state -q .state | grep -qx MERGED"
+check_once = true
+
+[[group.item]]
+id = "pr377"
+text = "Land #377 and close #269"
+done_when = "#377 merged"
+proof = "run"
+check = "gh pr view 377 --json state -q .state | grep -qx MERGED"
+check_once = true
+
+[[group.item]]
+id = "s243"
+text = "#243: transformers RCE Dependabot alerts (cluster A leftover)"
+done_when = "fixed and closed, or recorded as accepted risk by the owner"
+
+[[group.item]]
+id = "small-leftovers"
+text = "Land #227 roster pronouns and #353 Voice Lab icon prompt"
+done_when = "#227 and #353 closed"
+proof = "run"
+check = "gh issue view 227 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED && gh issue view 353 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED"
+check_once = true
+
+[[group.item]]
+id = "post-2-0"
+text = "Label every after-2.0 issue (#20, #115, #188, #191, #198, #253, #307, #308, #375, PR #122) so readiness checks skip them"
+done_when = "each carries the post-2.0 marker"
+
+[[group.item]]
+id = "lan-gate"
+text = "Land #382: the LAN restriction covers every mutating route (cluster A leftover, owner decision 2026-12-09)"
+done_when = "#382 closed as completed"
+proof = "run"
+check = "gh issue view 382 --json state,stateReason -q '.state+.stateReason' | grep -qx CLOSEDCOMPLETED"
+check_once = true
+
+[[group.item]]
+id = "plan-tracked"
+text = "Track this plan and the checklists in design-docs/plans/active/final_release/, applying the stale-doc patch in the same PR, and point this checklist's source at the tracked copy"
+done_when = "the plan is on origin/studio-2.0"
+proof = "run"
+check = "git fetch -q origin studio-2.0 && git cat-file -e origin/studio-2.0:design-docs/plans/active/final_release/RELEASE_PLAN.md"
+check_once = true
+
+[[group]]
+title = "Stage 1 baseline"
+kind = "workers"
+depth = "script"
+evidence = "command and result for each suite"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "baseline"
+text = "Run the backend pytest suite, the targeted npm tests and Playwright on studio-2.0; fix or file every failure"
+done_when = "every suite green, or each failure filed and fixed before cd starts"
+
+[[group]]
+title = "Owner decisions before C and D"
+kind = "human"
+depth = "script"
+evidence = "owner quotes"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "decide-cd"
+text = "Owner: #333 wording, #259 behaviour, #241 chapter_admission home, and whether AR-1 auto-throttle (#193) is deferred past 2.0"
+done_when = "owner quote for each"
+
+[[group.item]]
+id = "decide-housekeeping"
+text = "Owner: where the audit's security findings are recorded without exploit detail, whether to file the #347 nits, and run 06 task 010's backlog tickets"
+done_when = "owner quote for each"
+
+[[group]]
+title = "Wave 1: C and D (Stage 1 gate)"
+kind = "child"
+depth = "script"
+evidence = "child run COMPLETE line"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "cd"
+text = "Run the release-cd checklist"
+done_when = "child run complete"
+run = "release-cd.toml"
+
+[[group]]
+title = "Stage 2 gate review"
+kind = "workers"
+depth = "adversarial"
+evidence = "grep output and closeout notes"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "stage2"
+text = "Doc 06 greps pass, no OWNER_CONFIRMED flags left, 2b and the Phase 11 closeout done, doc 01 corrections made"
+done_when = "a different agent recorded verify pass"
+
+[[group]]
+title = "Owner decisions before H"
+kind = "human"
+depth = "script"
+evidence = "owner quotes"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "destructive-steps"
+text = "Owner: confirm the destructive steps flagged in doc 08 Stage 2a"
+done_when = "owner quote"
+
+[[group.item]]
+id = "decide-326"
+text = "Owner: answer every checkbox in #326 (#313, #315, #292, #293, #314, #316 to #319)"
+done_when = "owner quote with every answer"
+
+[[group.item]]
+id = "decide-registry"
+text = "Owner: which repos hold the official XTTS and Voxtral plugins (the registry ships empty until then), the plugin-repo org name, the XTTS licence (AGPL or CPML), and app.* residue in a public repo"
+done_when = "owner quote"
+
+[[group.item]]
+id = "decide-344"
+text = "Owner: is #344 a 2.0 gate or a fast follow; does OD-0041 cover the tour's mock Queue drawer; Intel Mac XTTS (#365)"
+done_when = "owner quote for each"
+
+[[group]]
+title = "Decision follow-up work"
+kind = "workers"
+depth = "script"
+evidence = "issue or checklist per decision that needs work"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "followups"
+text = "For each decision that needs work (#317 split, #318, #319, #292, #293, #314, #241, #344 if a gate, the tour drawer if OD-0041 covers it), file the issue and add it to the right cluster checklist or a new cluster checklist built with author-checklist"
+done_when = "every decision needing work names its issue and checklist"
+
+[[group]]
+title = "Stage 3: H"
+kind = "child"
+depth = "script"
+evidence = "child run COMPLETE line"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "h"
+text = "Run the release-h checklist"
+done_when = "child run complete"
+run = "release-h.toml"
+
+[[group]]
+title = "Stage 4"
+kind = "child"
+depth = "script"
+evidence = "child run COMPLETE line"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "s4"
+text = "Run the release-4 checklist"
+done_when = "child run complete"
+run = "release-4.toml"
+
+[[group]]
+title = "Wave 3: frontend finish (Stage 5)"
+kind = "child"
+depth = "script"
+evidence = "child run COMPLETE lines"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "i"
+text = "Run the release-i checklist"
+done_when = "child run complete"
+run = "release-i.toml"
+
+[[group.item]]
+id = "j"
+text = "Run the release-j checklist"
+done_when = "child run complete"
+run = "release-j.toml"
+
+[[group.item]]
+id = "k"
+text = "Run the release-k checklist"
+done_when = "child run complete"
+run = "release-k.toml"
+
+[[group]]
+title = "Wave 4: ship (Stage 6)"
+kind = "child"
+depth = "script"
+evidence = "child run COMPLETE line"
+failure = "reopen-failed"
+
+[[group.item]]
+id = "ship"
+text = "Run the release-ship checklist"
+done_when = "child run complete"
+run = "release-ship.toml"

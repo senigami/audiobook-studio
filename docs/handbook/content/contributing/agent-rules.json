@@ -1,0 +1,6 @@
+{
+ "title": "Engineering Rules",
+ "desc": "The rules every change follows.",
+ "lede": "The repo writes its conventions down, so every contributor (human or otherwise) works to the same rules.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>Specs in <code>design-docs/specs/</code> are the source of truth.</li><li>Clear module boundaries.</li><li>Work isn't done until it's verified.</li></ul></div>\n        <h2>Where they live</h2>\n        <p><strong>The rules are in <code>design-docs/engineering-rules/</code></strong>; its <code>README.md</code> points each kind of task to the right rule set (backend boundaries, paths, progress, frontend and more). The specs are in <code>design-docs/specs/</code>.</p>\n        <h2>A few that matter most</h2>\n        <ul><li>Engine logic stays behind the engine registry and VoiceBridge; nothing else branches on engine ids.</li><li>Importing a module has no side effects.</li><li>Paths from outside are untrusted and go through the secure-join helpers.</li><li>Completion comes from validated artifacts, never from a file existing.</li><li>Every contract and manifest carries a version that's checked at load.</li></ul>"
+}

@@ -1,0 +1,6 @@
+{
+ "title": "The Production Pipeline",
+ "desc": "The steps a chapter goes through to become an audiobook.",
+ "lede": "Turning a chapter into audio happens in clear steps. Each one has a job, and each reports its progress to one place.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li><strong>Split → Queue → Render → Bake → Assemble.</strong></li><li>Unchanged lines keep their audio.</li><li>Progress is reported, not guessed.</li></ul></div>\n        <h2>The steps</h2>\n        <ol><li><strong>Split:</strong> the chapter is split into segments under the engine's limit.</li><li><strong>Queue:</strong> the orchestrator schedules the work.</li><li><strong>Render:</strong> each segment goes to its voice's engine. Segments already rendered and unchanged are kept.</li><li><strong>Bake:</strong> the segments are checked and joined into one chapter WAV.</li><li><strong>Assemble:</strong> the chapters are encoded and joined into one M4B.</li></ol>\n        <h2>Where progress comes from</h2>\n        <p><strong>One progress service, not a guess per screen.</strong> Each step reports in, and every screen shows the same numbers and time estimate. See <a href=\"#architecture/progress\">Progress Services</a>.</p>"
+}

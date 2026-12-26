@@ -1,0 +1,6 @@
+{
+ "title": "Plugin Context Contract",
+ "desc": "How a plugin reaches Studio's services without importing Studio.",
+ "lede": "A plugin gets what it needs from Studio through a context object, never by importing Studio's internals.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>Plugin code imports <code>studio_plugin_sdk</code>, not <code>app</code>.</li><li>The context offers progress, voice, settings and bridge helpers.</li><li>Storage stays Studio's job.</li></ul></div>\n        <h2>Why</h2>\n        <p><strong>An engine that doesn't import Studio can live in its own repo</strong> and be tested on its own. Shipped plugins have no <code>app.*</code> imports, and a check in CI keeps it that way.</p>\n        <h2>What the context offers</h2>\n        <ul><li>Progress and queue updates (job progress, segment started and saved).</li><li>Voice lookups (a profile's samples, folder and settings).</li><li>Chapter segments and chunk groups.</li><li>A read of one host setting, the book's lexicon, and the plugin's own data folder.</li><li>A way to render through the VoiceBridge.</li><li>A cancel check.</li></ul>\n        <p>The SDK also ships a <strong>fake context</strong>, so handlers can be tested without Studio. See <a href=\"#plugin-sdk/testing\">Testing Your Plugin</a>.</p>"
+}

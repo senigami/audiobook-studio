@@ -1,0 +1,50 @@
+classifier = "isolated-plugin-environments"
+title = "Isolated plugin environments for conflicting dependencies (post-2.0)"
+
+[[item]]
+id = "manifest-accepts-managed-check"
+text = "#436 The plugin-contract spec moves past 1.16.0 and the manifest accepts dependency_check managed with an env.json stamp"
+done_when = "#436 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 436 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "preview-returns-dependency-analysis"
+text = "#436 Preview returns a dependency_analysis block, a pin conflict gives CONFLICT, and an unavailable resolver falls back to the specifier check"
+done_when = "#436 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 436 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "uncertainty-isolates"
+text = "#436 Uncertainty resolves to isolate and the UI never lets a user force shared over CONFLICT"
+done_when = "#436 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 436 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "env-provisioner-builds-venv"
+text = "#436 env_provisioner builds the venv under engine-envs/<engine_id>/ with a completion marker and pip failure tails reach setup_message"
+done_when = "#436 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 436 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "subprocess-worker-runs-managed-plugin"
+text = "#436 studio_plugin_sdk.subprocess_worker runs a synthetic managed plugin end to end"
+done_when = "#436 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 436 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "install-args-allowlisted-orphans-swept"
+text = "#436 install_args are checked against an allowlist of index hosts and orphaned engine-envs/ folders are swept"
+done_when = "#436 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 436 --json state -q .state | grep -qx CLOSED"
+settled = true

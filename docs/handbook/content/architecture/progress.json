@@ -1,0 +1,6 @@
+{
+ "title": "Progress Services",
+ "desc": "Progress math, time estimates and broadcasting in one place.",
+ "lede": "Progress is worked out in one place and broadcast, so every screen shows the same numbers.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>One source for progress math.</li><li>Broadcast only on meaningful change.</li><li>Estimates from measured speed; validated audio wins.</li></ul></div>\n        <h2>One source</h2>\n        <p><strong>Progress is calculated centrally</strong> and broadcast only when it changes meaningfully, to avoid noisy updates.</p>\n        <h2>Estimates and truth</h2>\n        <p><strong>Estimates come from measured characters per second</strong>, starting when the engine starts speaking. When live state and validated audio disagree, the validated audio wins. A finished job can't be put back to running by a late update.</p>"
+}

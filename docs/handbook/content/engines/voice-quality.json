@@ -1,0 +1,6 @@
+{
+ "title": "Voice Cloning Quality",
+ "desc": "Why clones vary, and how to get a good one.",
+ "lede": "A clone sounds like its samples. Feed it a noisy room and it learns the noisy room. A few habits make a big difference.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li><strong>Samples matter most.</strong></li><li>Clean, consistent recordings clone best.</li><li>Try variants and keep the winner.</li></ul></div>\n        <h2>Picking samples</h2>\n        <ul><li>Clear speech with no background noise or music.</li><li>The same tone, pace and microphone distance in each clip.</li><li>Clips of 6 to 15 seconds; 10 to 15 clips in all.</li><li>A handful of good clips beats a pile of noisy ones.</li></ul>\n        <h2>Recording</h2>\n        <p><strong>Room echo, clipping and uneven levels all hurt.</strong> A quiet, soft room and a steady level go a long way. The Voice Lab has a recording guide and can record takes with cue cards.</p>\n        <h2>Variants and versions</h2>\n        <p><strong>Build a variant and compare.</strong> Different samples or settings can sound quite different. Every rebuild keeps the previous version, so you can compare them side by side and promote the one you prefer.</p>"
+}

@@ -1,0 +1,6 @@
+{
+ "title": "Architecture Overview",
+ "desc": "The map of Studio 2.0's subsystems and who owns what.",
+ "lede": "A map of the parts of Studio 2.0, who owns what, and how a request travels.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>The orchestrator owns jobs; the watchdog owns the TTS Server; the VoiceBridge owns engine routing.</li><li>A request goes app → VoiceBridge → TTS Server → engine.</li><li>Importing a module has no side effects.</li></ul></div>\n        <h2>Who owns what</h2>\n        <ul><li><strong>Orchestrator:</strong> schedules, cancels and recovers work.</li><li><strong>Watchdog:</strong> starts, checks and restarts the TTS Server.</li><li><strong>VoiceBridge:</strong> the only route from a request to an engine.</li></ul>\n        <h2>A request's journey</h2>\n        <p><strong>App → VoiceBridge → TTS Server → engine</strong>, with validated audio and progress coming back. See <a href=\"#architecture/voice-bridge\">VoiceBridge</a> and <a href=\"#architecture/tts-server\">TTS Server &amp; Watchdog</a>.</p>\n        <h2>No import-time side effects</h2>\n        <p><strong>Importing a module never starts threads, loads models or touches state.</strong> Startup happens in one place. See <a href=\"#architecture/boot\">Boot Sequence</a>.</p>"
+}

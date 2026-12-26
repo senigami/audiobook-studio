@@ -1,0 +1,6 @@
+{
+ "title": "Backups &amp; Recovery",
+ "desc": "Protecting and restoring book data.",
+ "lede": "Two things protect your work: backups you save, and the checks Studio runs every time it starts.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>Book backups, with or without audio.</li><li>Rebuilding book records from disk.</li><li>Startup reconciliation and render recovery.</li></ul></div>\n        <h2>Backups</h2>\n        <p><strong>Save a ZIP snapshot of a book.</strong> See <a href=\"#user-guide/backups-tab\">Backups</a> for the in-app steps. Restoring a backup is refused while one of its chapters is rendering, and each chapter is either fully restored or left as it was.</p>\n        <h2>Recovery</h2>\n        <p><strong>Studio reconciles its records on startup</strong> and resumes interrupted renders, so a crash doesn't lose validated work. <code>scripts/recover_projects_from_disk.py</code> can rebuild book records from the files. See <a href=\"#concepts/artifacts-recovery\">Artifacts, Reuse &amp; Recovery</a>.</p>"
+}

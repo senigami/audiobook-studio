@@ -1,0 +1,842 @@
+/* ==========================================================================
+   Chapter workspace (DirectorsConsole): toolbar, reading canvas, inspector,
+   status bar. The text is the page; chrome steps back. Tokens only.
+   ========================================================================== */
+
+.workspace {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-height: 100%;
+  background: var(--surface);
+}
+
+/* The chapter editor fills the content column edge to edge (M3). */
+.shell-main--flush {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100%;
+  position: relative;
+}
+
+/* App.tsx wraps routes in plain divs; in the flush editor they pass the
+   height down so the inspector column and status bar reach the bottom. */
+.shell-main--flush div:has(> .route-transition),
+.shell-main--flush .route-transition {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.shell-main--flush .book-layout,
+.shell-main--flush .chapter-workspace {
+  flex: 1 0 auto;
+  gap: 0;
+}
+
+/* ── Toolbar ────────────────────────────────────────────────────────── */
+
+/* The window toolbar holds the editor's toolbar (TopBar's chapter slot). */
+.top-bar--chapter {
+  gap: var(--space-2);
+  padding-inline: var(--space-2) var(--space-3);
+}
+
+.top-bar__chapter {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+}
+
+.workspace-toolbar {
+  /* Flex, not a three-equal-column grid: the chapter title takes the room
+     the trailing icons do not need, and the mode switch centers in what is
+     left (the approved mockup's layout). */
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 48px;
+}
+
+/* Rendered on its own (no shell), it is a bar of its own. */
+.workspace > .workspace-toolbar {
+  padding: var(--space-1) var(--space-3);
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.workspace-toolbar__title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-toolbar__leading {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+
+.workspace-toolbar__rename {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.workspace-toolbar__rename-btn {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  font-size: var(--type-caption);
+}
+
+.workspace-toolbar__rename-input {
+  min-width: 0;
+  width: 16rem;
+  min-height: 32px;
+  padding: var(--space-1);
+  color: var(--text-primary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+}
+
+.workspace-toolbar__center {
+  display: flex;
+  flex: 1 0 auto;
+  justify-content: center;
+}
+
+.workspace-toolbar__leading .chapter-workspace-header {
+  flex: 1 1 auto;
+}
+
+.workspace-toolbar__trailing {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.workspace-toolbar__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-standard),
+              color var(--dur-fast) var(--ease-standard);
+}
+
+.workspace-toolbar__icon-btn svg {
+  flex-shrink: 0;
+}
+
+.workspace-toolbar__icon-btn:hover:not(:disabled),
+.workspace-toolbar__icon-btn[aria-expanded="true"] {
+  background: var(--glass-hover);
+  color: var(--text-primary);
+}
+
+.workspace-toolbar__icon-btn[aria-pressed="true"] {
+  color: var(--action-primary);
+}
+
+.workspace-toolbar__icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Segmented control: Cast · Listen · Revise · Write */
+.workspace-segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--radius-button);
+  background: var(--glass-hover);
+}
+
+.workspace-segmented__item {
+  min-width: 64px;
+  padding: var(--space-1) var(--space-3);
+  border: none;
+  border-radius: var(--radius-compact);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--type-caption);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-standard),
+              color var(--dur-fast) var(--ease-standard);
+}
+
+.workspace-segmented__item:hover:not(.workspace-segmented__item--selected) {
+  color: var(--text-primary);
+}
+
+.workspace-segmented__item--selected {
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+/* ── Pull-down menus (View, More) ───────────────────────────────────── */
+
+.workspace-menu {
+  position: relative;
+}
+
+.workspace-menu__list {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  z-index: var(--z-dropdown);
+  min-width: 220px;
+  padding: var(--space-1);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-lg);
+}
+
+.workspace-menu__list--end {
+  right: 0;
+}
+
+.workspace-menu__list--start {
+  left: 0;
+}
+
+.workspace-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-compact);
+  color: var(--text-primary);
+  font-size: var(--type-callout);
+  cursor: pointer;
+  user-select: none;
+}
+
+.workspace-menu__item:hover:not([aria-disabled="true"]),
+.workspace-menu__item:focus-visible {
+  outline: none;
+  background: var(--action-primary);
+  color: var(--on-action);
+}
+
+.workspace-menu__item[aria-disabled="true"] {
+  color: var(--text-subtle);
+  cursor: default;
+}
+
+.workspace-menu__check {
+  display: inline-flex;
+  width: 16px;
+  flex-shrink: 0;
+}
+
+.workspace-menu__label {
+  flex: 1;
+}
+
+.workspace-menu__shortcut {
+  font-family: inherit;
+  font-size: var(--type-caption);
+  color: inherit;
+  opacity: 0.6;
+}
+
+.workspace-menu__heading {
+  padding: var(--space-1) var(--space-2) 2px;
+  font-size: var(--type-micro);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.workspace-menu__separator {
+  height: 1px;
+  margin: var(--space-1) var(--space-2);
+  background: var(--hairline);
+}
+
+/* ── Body: canvas + inspector ──────────────────────────────────────── */
+
+.workspace__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.workspace-canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-6) var(--space-6) var(--space-8);
+  background: var(--surface-reading);
+}
+
+/* Centered reading column: serif face, comfortable measure and leading. */
+.workspace-canvas__column {
+  max-width: var(--measure-reading);
+  margin: 0 auto;
+  font-family: var(--font-reading);
+  font-size: var(--type-reading);
+  line-height: var(--leading-reading);
+  color: var(--text-primary);
+}
+
+/* Floating capsule slot at the top of the canvas (painting HUD). */
+.workspace-canvas__hud {
+  position: sticky;
+  top: var(--space-6);
+  z-index: var(--z-sticky);
+  display: flex;
+  justify-content: center;
+  height: 0;
+  overflow: visible;
+}
+
+.painting-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  margin-top: calc(var(--space-5) * -1);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-round);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
+  white-space: nowrap;
+}
+
+.painting-hud__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-round);
+  flex-shrink: 0;
+}
+
+/* Full-height column (M3): the grey runs the whole height beside the text,
+   and its content stays in view while the text scrolls. */
+.workspace-inspector {
+  align-self: stretch;
+  width: 300px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--hairline);
+  background: var(--surface-alt);
+  font-size: var(--type-callout);
+}
+
+.workspace-inspector__inner {
+  position: sticky;
+  top: 0;
+  max-height: calc(100dvh - var(--header-height) - 44px);
+  overflow-y: auto;
+  padding: var(--space-3);
+}
+
+.workspace-inspector[hidden],
+.workspace-inspector__slot[hidden] {
+  display: none;
+}
+
+.workspace-inspector__grabber {
+  display: none;
+}
+
+.workspace-inspector__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.workspace-inspector__caption {
+  margin: var(--space-3) var(--space-1) var(--space-1);
+  font-size: var(--type-caption);
+  color: var(--text-muted);
+}
+
+/* ── Status bar ────────────────────────────────────────────────────── */
+
+.workspace-status {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-float);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  border-top: 1px solid var(--hairline);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace-status__spacer {
+  flex: 1;
+}
+
+.workspace-status__save {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.workspace-status__save--unsaved {
+  color: var(--text-secondary);
+}
+
+.workspace-status__save--error {
+  color: var(--error-text);
+}
+
+.workspace-status__render {
+  font-size: var(--type-caption);
+}
+
+/* On Air: ambient render light, visible from every mode. */
+.on-air {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--error-glow);
+  color: var(--text-primary);
+}
+
+.on-air__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-round);
+  background: var(--error);
+  animation: calm-pulse var(--pulse-duration) var(--ease-standard) infinite;
+}
+
+.on-air__label {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: var(--type-micro);
+}
+
+.on-air__detail {
+  color: var(--text-secondary);
+}
+
+/* ── Blocked render: the reason and the fix (M3) ───────────────────── */
+
+.render-blocked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) var(--space-3) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--warning-tint-border);
+  border-radius: var(--radius-card);
+  background: var(--warning-tint-bg);
+  color: var(--text-primary);
+  font-size: var(--type-caption);
+}
+
+.render-blocked__icon {
+  flex: none;
+  color: var(--warning-text);
+}
+
+.render-blocked__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.render-blocked__text strong {
+  font-size: var(--type-callout);
+}
+
+.render-blocked__text span {
+  color: var(--text-secondary);
+}
+
+.render-blocked__fix {
+  flex: none;
+}
+
+/* ── Write: the same reading face as the other modes, no card in card ─ */
+
+.write-tool .chapter-text-panel {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.write-tool .chapter-text-panel__header {
+  padding: 0 0 var(--space-2);
+  border-bottom: 0;
+  font-family: var(--font-ui, inherit);
+}
+
+.write-tool .chapter-text-panel__eyebrow {
+  margin: 0;
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  text-transform: none;
+}
+
+.write-tool .chapter-text-panel__chip {
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-weight: 600;
+}
+
+.write-tool .chapter-text-panel__textarea,
+.write-tool .chapter-text-panel__preview {
+  min-height: 60vh;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-reading);
+  font-size: var(--type-reading);
+  line-height: var(--leading-reading);
+}
+
+.write-tool .chapter-text-panel__analysis {
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--hairline);
+  font-family: var(--font-ui, system-ui, sans-serif);
+}
+
+.write-tool .chapter-text-panel__analysis-label,
+.write-tool .chapter-text-panel__analysis-label-text {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.write-tool .chapter-text-panel__warning,
+.write-tool .chapter-text-panel__info-banner,
+.write-tool .chapter-text-panel__unlock-strip,
+.write-tool .chapter-text-panel__footer {
+  font-family: var(--font-ui, system-ui, sans-serif);
+  border-radius: var(--radius-card);
+}
+
+.write-tool .chapter-text-panel__footer {
+  padding-inline: 0;
+}
+
+.write-tool__focus-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.write-tool__focus-exit {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.workspace--focus .workspace-canvas {
+  padding-top: var(--space-8);
+}
+
+/* A 1024px window with the rail open: give up the Contents label and some
+   padding before anything overlaps. */
+@media (max-width: 1200px) {
+  .workspace-toolbar {
+    gap: var(--space-2);
+  }
+
+  .workspace-segmented__item {
+    min-width: 52px;
+    padding-inline: var(--space-2);
+  }
+}
+
+@media (max-width: 640px) {
+  .workspace-canvas {
+    flex: 1 0 auto;
+    padding: var(--space-4);
+  }
+
+  .workspace-toolbar {
+    gap: var(--space-1);
+  }
+
+  .workspace-toolbar__icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .workspace-toolbar__leading {
+    flex: 1 1 auto;
+  }
+
+  .workspace-toolbar__center {
+    display: none;
+  }
+
+  .top-bar--chapter {
+    padding-inline: var(--space-1);
+  }
+
+  /* Phone (M3): text, then the inspector as a sheet above the mode bar. */
+  .workspace--phone .workspace__body {
+    flex-direction: column;
+  }
+
+  .workspace--phone .render-blocked {
+    flex-wrap: wrap;
+  }
+
+  .workspace-inspector--sheet {
+    position: sticky;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    z-index: var(--z-sheet);
+    width: 100%;
+    border-left: 0;
+    border-radius: 14px 14px 0 0;
+    background: var(--surface);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .workspace-inspector--sheet .workspace-inspector__grabber {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: 28px;
+    padding: var(--space-1) 0 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .workspace-inspector__grabber-bar {
+    width: 36px;
+    height: 5px;
+    border-radius: var(--radius-round);
+    background: var(--border);
+  }
+
+  .workspace-inspector--sheet .workspace-inspector__inner {
+    position: static;
+    max-height: 28vh;
+    padding: var(--space-1) var(--space-3) var(--space-3);
+  }
+
+  .workspace-inspector--sheet.workspace-inspector--expanded .workspace-inspector__inner {
+    max-height: 62vh;
+  }
+
+  .workspace--phone .mobile-mode-switcher {
+    z-index: var(--z-sheet-above);
+  }
+
+  .workspace-phone-status:empty {
+    display: none;
+  }
+
+  .workspace-phone-status {
+    display: flex;
+    justify-content: center;
+    padding: var(--space-1);
+    font-size: var(--type-caption);
+  }
+}
+
+/* Cast on a phone: the collapsed sheet shows the voices as capsules. */
+.cast-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.cast-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-round);
+  background: var(--surface-alt);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--type-caption);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cast-chip__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-round);
+  background: var(--chip-color, var(--text-muted));
+}
+
+.cast-chip--armed {
+  border-color: var(--action-primary);
+  background: var(--accent-glow);
+  color: var(--action-primary);
+}
+
+.cast-chip--add {
+  border-color: transparent;
+  background: var(--accent-tint-bg, var(--accent-glow));
+  color: var(--action-primary);
+}
+
+/* Cast's brush size: a pop-up menu under the cast list (M3). */
+.cast-inspector__brush {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-2) var(--space-1) 0;
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+}
+
+.cast-inspector__brush .workspace-menu__list {
+  bottom: calc(100% + var(--space-1));
+  top: auto;
+}
+
+.cast-inspector__brush-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-compact);
+  background: transparent;
+  color: var(--action-primary);
+  font-family: inherit;
+  font-size: var(--type-caption);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cast-inspector__brush-trigger:hover,
+.cast-inspector__brush-trigger[aria-expanded="true"] {
+  background: var(--glass-hover);
+}
+
+/* Revise: the selected line, quoted. */
+.revise-selected__text {
+  margin: var(--space-2) var(--space-1) 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--hairline);
+  color: var(--text-secondary);
+  font-family: var(--font-reading);
+  font-size: var(--type-callout);
+  line-height: 1.5;
+}
+
+/* Cast: render controls sit under the cast list in the inspector. */
+.cast-tool__render-controls {
+  margin-top: var(--space-4);
+}
+
+/* ── Failed lines (guided recovery) ────────────────────────────────── */
+
+.failed-lines {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--hairline);
+  background: var(--surface-alt);
+  color: var(--text-primary);
+  font-size: var(--type-caption);
+}
+
+.failed-lines__icon {
+  flex: none;
+  color: var(--action-danger);
+}
+
+.failed-lines__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.failed-lines__text span {
+  color: var(--text-muted);
+}
+
+.failed-lines__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.failed-lines {
+  flex-wrap: wrap;
+}
+
+.failed-lines__list {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 10rem;
+  overflow-y: auto;
+}
+
+.failed-lines__row {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.failed-lines__row:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: -2px;
+}

@@ -1,0 +1,42 @@
+classifier = "cloud-engines-with-stock-voices"
+title = "Cloud engines with stock voices: Fish Audio, Polly, Azure, Google (post-2.0)"
+
+[[item]]
+id = "fish-audio-engine"
+text = "#411 Fish Audio installs from the official registry at a pinned commit, verifies with only its key, lists and previews its stock voices, and renders a short chapter"
+done_when = "#411 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 411 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "polly-engine"
+text = "#412 Amazon Polly installs from the registry at a pinned commit, verifies with its access key and region, lists stock voices, and renders a short chapter"
+done_when = "#412 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 412 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "azure-speech-engine"
+text = "#413 Azure AI Speech installs from the registry at a pinned commit, verifies with key and region, lists stock voices, and renders a short chapter"
+done_when = "#413 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 413 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "google-tts-engine"
+text = "#414 Google Cloud TTS installs from the registry at a pinned commit, verifies with its key, lists stock voices, and renders a short chapter"
+done_when = "#414 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 414 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "epic-408-closed"
+text = "#408 The epic body carries a ticked task list for #409 to #414 and is closed"
+done_when = "#408 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 408 --json state -q .state | grep -qx CLOSED"
+settled = true

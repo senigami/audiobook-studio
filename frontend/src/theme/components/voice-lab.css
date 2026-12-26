@@ -1,0 +1,1777 @@
+/* Section label inside the voice editor (Variants). */
+.voice-lab-section-label {
+  font-size: var(--type-caption);
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  display: block;
+  margin-bottom: 6px;
+}
+
+/* Phase stepper — R5-T5 */
+.voice-lab-phase-stepper {
+  display: flex;
+  align-items: center;
+}
+
+.voice-lab-phase-stepper__connector {
+  flex: 1;
+  height: 1px;
+  margin: 0 2px;
+  transition: background 0.2s;
+}
+
+.voice-lab-phase-stepper__step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.voice-lab-phase-stepper__dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-alt);
+  border: 2px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--type-micro);
+  font-weight: 700;
+  color: var(--text-muted);
+  transition: all 0.2s;
+}
+
+.voice-lab-phase-stepper__dot--past {
+  background: var(--accent-tint-bg);
+  border-color: var(--action-primary);
+  color: var(--action-primary);
+}
+
+.voice-lab-phase-stepper__dot--active {
+  background: var(--action-primary);
+  border-color: var(--action-primary);
+  color: var(--text-on-accent);
+}
+
+.voice-lab-phase-stepper__label {
+  font-size: var(--type-micro);
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+
+.voice-lab-phase-stepper__label--past {
+  color: var(--text-secondary);
+}
+
+.voice-lab-phase-stepper__label--active {
+  color: var(--action-primary);
+  font-weight: 700;
+}
+
+/* Voice Lab section common block */
+.voice-lab-section {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.voice-lab-section__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.voice-lab-section__body {
+  padding: 12px 14px;
+}
+
+/* Matches the established compact-ghost-button sizing convention used
+ * elsewhere in this file (e.g. .script-editor-btn-compact) rather than
+ * one-off inline height/padding/font-size values (DC-009). */
+.voice-lab-section__add-variant-btn {
+  height: 28px;
+  padding: 0 var(--space-2);
+  font-size: var(--type-micro);
+  border-radius: var(--radius-round);
+  border: 1px dashed var(--action-primary);
+  color: var(--action-primary);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* ---------------------------------------------------------------------------
+ * ScriptEditor — ST-3 conversion (task 012, see design-docs/plans/active/
+ * simplification/styling_separation_execution/tasks/012-st3-scripteditor.md)
+ * --------------------------------------------------------------------------- */
+
+.voice-field-label {
+  font-size: var(--type-caption);
+  font-weight: 800; /* no matching --type-weight-* token (700/700/600/400/500/600) — token gap */
+  color: var(--text-muted);
+  letter-spacing: 0.05em; /* no matching --tracking-* token (tight -0.01em / wide 0.08em) — token gap */
+}
+
+.script-editor-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px; /* no matching --space-* token (closest: space-1 4px / space-2 8px) — token gap */
+}
+
+.script-editor-select {
+  width: 100%;
+  padding: 10px 14px; /* no matching --space-* token for either value — token gap */
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--type-body);
+}
+
+.script-editor-helper-text {
+  font-size: var(--type-caption);
+  color: var(--text-muted);
+  line-height: var(--leading-normal);
+}
+
+.script-editor-btn-compact {
+  font-size: var(--type-micro);
+  height: 28px; /* no matching --space-* token — token gap */
+  padding: 0 var(--space-2);
+}
+
+.script-editor-icon-sm {
+  width: var(--space-3);
+  height: var(--space-3);
+  flex-shrink: 0;
+}
+
+.script-editor-help-box {
+  padding: var(--space-3);
+  border-radius: 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  margin-bottom: var(--space-5);
+}
+
+/* Stock voice picker (engines declaring the stock_voices feature) */
+.stock-voice-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.stock-voice-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 240px;
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.stock-voice-picker__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-radius: var(--radius-button);
+}
+
+.stock-voice-picker__row--selected {
+  background: var(--surface-alt);
+  box-shadow: 0 0 0 2px var(--accent-glow);
+}
+
+.stock-voice-picker__choice {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+  min-width: 0;
+}
+
+.stock-voice-picker__name {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.stock-voice-picker__labels,
+.stock-voice-picker__note {
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+}
+
+.stock-voice-picker__note--error {
+  color: var(--error-text);
+}
+
+.script-editor-textarea {
+  width: 100%;
+  min-height: 200px;
+  padding: var(--space-4);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--type-body);
+  line-height: 1.6; /* no matching --leading-* token (normal 1.5 / reading 1.7) — token gap */
+  resize: vertical;
+  margin-bottom: var(--space-5);
+}
+
+/* ---------------------------------------------------------------------------
+ * Metadata editor modal + fields — ST-3 conversion (task 014, see
+ * design-docs/plans/active/simplification/styling_separation_execution/)
+ * Shared field-pattern classes below are reused by the voice editor's
+ * metadata/{IconUpload,ManySelect,OneSelect,TagsInput,chip}.tsx fields.
+ * --------------------------------------------------------------------------- */
+
+.metadata-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.metadata-field-label {
+  font-size: var(--type-caption);
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
+.metadata-editor-modal__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--space-6) var(--space-4);
+  overflow-y: auto;
+}
+
+.metadata-editor-modal__backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay-backdrop);
+  backdrop-filter: blur(8px);
+}
+
+.metadata-editor-modal__dialog {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+  background: var(--surface);
+  border-radius: 20px;
+  box-shadow: var(--shadow-xl);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: 0;
+}
+
+.metadata-editor-modal__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.metadata-editor-modal__title {
+  margin: 0;
+  font-size: var(--type-headline);
+  font-weight: 800;
+}
+
+.metadata-editor-modal__subtitle {
+  margin: 2px 0 0;
+  font-size: var(--type-caption);
+  color: var(--text-muted);
+}
+
+.metadata-editor-modal__close-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 10px;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-button);
+}
+
+.metadata-editor-modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: var(--space-5);
+  overflow-y: auto;
+  max-height: calc(100vh - 200px);
+}
+
+.metadata-editor-modal__icon-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 10px var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--error-tint-bg);
+  color: var(--error);
+  font-size: var(--type-caption);
+}
+
+.metadata-editor-modal__divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: var(--space-1) 0;
+}
+
+.metadata-editor-modal__error-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--error-tint-bg);
+  color: var(--error);
+  font-size: var(--type-caption);
+}
+
+.metadata-editor-modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--border);
+}
+
+.metadata-editor-modal__required-warning {
+  font-size: var(--type-caption);
+  color: var(--warning-text);
+  align-self: center;
+  margin-right: auto;
+}
+
+.metadata-editor-modal__action-btn {
+  height: 44px;
+  border-radius: 12px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Sample Manager — ST-3 conversion (task 017)
+ * --------------------------------------------------------------------------- */
+
+.sample-manager__drag-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--accent-rgb), 0.08);
+  backdrop-filter: blur(2px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  z-index: var(--z-sticky);
+  pointer-events: none;
+  border: 2px dashed var(--action-primary);
+  border-radius: 12px;
+}
+
+.sample-manager__drag-label {
+  font-size: var(--type-caption);
+  font-weight: 700;
+  color: var(--action-primary);
+}
+
+.sample-manager__header {
+  width: 100%;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: none;
+  border: none;
+  transition: background 0.2s;
+  user-select: none;
+  gap: var(--space-3);
+}
+
+.sample-manager__toggle-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  flex: 1;
+  height: 100%;
+  padding: var(--space-1) 0;
+  text-align: left;
+}
+
+.sample-manager__title {
+  font-size: var(--type-callout);
+  font-weight: 700;
+}
+
+.sample-manager__icon-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sample-manager__file-input {
+  display: none;
+}
+
+.sample-manager__add-btn {
+  padding: var(--space-1);
+  height: 28px;
+  width: 28px;
+  border-radius: var(--radius-button);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  color: var(--action-primary);
+}
+
+.sample-manager__collapse-btn {
+  padding: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-button);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s;
+}
+
+.sample-manager__body {
+  padding: 0 var(--space-4) var(--space-4);
+  position: relative;
+  min-height: var(--space-7);
+}
+
+.sample-manager__row-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  overflow: hidden;
+}
+
+.sample-manager__new-badge {
+  color: var(--action-primary);
+  font-size: var(--type-micro);
+  font-weight: 700;
+  background: var(--accent-glow);
+  padding: 2px var(--space-1);
+  border-radius: 4px;
+}
+
+.sample-manager__name {
+  color: var(--text-primary);
+  opacity: 0.9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sample-manager__empty {
+  padding: 20px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+}
+
+/* ---------------------------------------------------------------------------
+ * Voice modals (New/Rename/Add Variant/Move Variant) — styling_separation_execution
+ * task 006, shared patterns extracted from VoiceModals.tsx
+ * --------------------------------------------------------------------------- */
+
+.voice-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--overlay-backdrop);
+  backdrop-filter: blur(4px);
+}
+
+.voice-modal-panel {
+  background: var(--surface);
+  border-radius: 24px;
+  padding: var(--space-5);
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border);
+}
+
+.voice-modal-title {
+  font-size: var(--type-headline);
+  font-weight: 800;
+  margin-bottom: var(--space-2);
+}
+
+.voice-modal-subtitle {
+  font-size: var(--type-callout);
+  color: var(--text-muted);
+  margin-bottom: var(--space-5);
+}
+
+.voice-modal-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: var(--space-5);
+}
+
+.voice-modal-field-label {
+  font-size: var(--type-caption);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.voice-modal-button-row {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.voice-modal-btn {
+  flex: 1;
+  height: 44px;
+  border-radius: 12px;
+}
+
+
+
+/* ==========================================================================
+   VariantEditor (ST-3 task 010 — see design-docs/plans/active/simplification/
+   styling_separation_execution/tasks/010-st3-varianteditor.md)
+   ========================================================================== */
+
+.variant-editor__shell {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.variant-editor__header {
+  padding: var(--space-3) 1.25rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: none;
+  transition: border-bottom 0.2s;
+  background: var(--surface-dim);
+}
+
+.variant-editor__controls-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1;
+}
+
+.variant-editor__variant-label {
+  font-size: var(--type-caption);
+  font-weight: 800;
+  color: var(--text-primary);
+  flex-shrink: 0;
+}
+
+.variant-editor__play-btn-wrap {
+  flex-shrink: 0;
+}
+
+.variant-editor__play-btn {
+  width: var(--space-7);
+  height: var(--space-7);
+  padding: 0;
+  border-radius: 12px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.variant-editor__play-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.variant-editor__play-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  opacity: 0.3;
+}
+
+.variant-editor__divider {
+  width: 1px;
+  height: var(--space-5);
+  background: var(--border);
+  opacity: 0.5;
+  margin: 0 var(--space-1);
+}
+
+.variant-editor__speed-btn {
+  padding: var(--space-1) 10px;
+  height: var(--space-6);
+  border-radius: 100px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: var(--type-caption);
+  font-weight: 700;
+  gap: 6px;
+  color: var(--text-primary);
+  min-width: 70px;
+  justify-content: center;
+  display: flex;
+  align-items: center;
+  transition: all 0.2s ease;
+}
+
+.variant-editor__speed-icon {
+  width: var(--space-3);
+  height: var(--space-3);
+  flex-shrink: 0;
+}
+
+.variant-editor__engine-badge {
+  padding: var(--space-1) 10px;
+  height: var(--space-6);
+  border-radius: 100px;
+  font-size: var(--type-caption);
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  letter-spacing: 0.02em;
+}
+
+.variant-editor__script-btn {
+  padding: var(--space-2) var(--space-3);
+  height: 36px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: var(--type-callout);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.variant-editor__toolbar-btn {
+  padding: var(--space-2) var(--space-3);
+  height: 36px;
+  border-radius: var(--radius-card);
+  font-size: var(--type-callout);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  justify-content: center;
+}
+
+.variant-editor__toolbar-btn--rebuild {
+  min-width: 110px;
+}
+
+.variant-editor__toolbar-btn--generate {
+  min-width: 128px;
+}
+
+.variant-editor__cloud-copy {
+  color: var(--text-muted);
+  font-size: var(--type-callout);
+  line-height: 1.5;
+}
+
+.variant-editor__progress-track {
+  height: var(--space-1);
+  background: var(--border-light);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.variant-editor__controls-body {
+  padding: 0 1.25rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.variant-editor__rebuild-banner {
+  padding: var(--space-2) var(--space-3);
+  background: var(--warning-tint-bg);
+  border: 1px solid var(--warning-tint-border);
+  border-radius: var(--radius-button);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: var(--space-1);
+}
+
+.variant-editor__rebuild-icon {
+  color: var(--warning-text);
+}
+
+.variant-editor__rebuild-copy {
+  display: flex;
+  flex-direction: column;
+}
+
+.variant-editor__rebuild-title {
+  font-size: var(--type-caption);
+  font-weight: 800;
+  color: var(--warning-text);
+  line-height: 1.2;
+}
+
+.variant-editor__rebuild-desc {
+  font-size: var(--type-micro);
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.variant-editor__footer {
+  padding: 1.25rem;
+  border-top: 1px solid var(--border-light);
+  background: var(--surface-dim);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: 0 0 16px 16px;
+}
+
+.variant-editor__footer-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.variant-editor__footer-title {
+  font-size: var(--type-caption);
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.variant-editor__footer-desc {
+  font-size: var(--type-micro);
+  color: var(--text-muted);
+}
+
+.variant-editor__footer-actions {
+  display: flex;
+  gap: 10px;
+}
+
+/* Script/engine-config panel + Record-mode capture (task 009: absorbed from
+ * the retired TestTab/ScriptEditor + VariantsTab/VoiceSettingsPanel
+ * composition and SamplesTab's record-mode toggle, all scoped per-variant). */
+.variant-editor__script-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.variant-editor__record-mode {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.variant-editor__footer-btn {
+  gap: 6px;
+  font-size: var(--type-caption);
+  padding: 0 var(--space-3);
+  height: var(--space-6);
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+/* ---------------------------------------------------------------------------
+ * IconUpload (metadata editor) — ST-3 conversion (task 014, 2/6)
+ * --------------------------------------------------------------------------- */
+
+.metadata-field-hint {
+  font-size: var(--type-caption);
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.metadata-icon-upload__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.metadata-icon-upload__preview {
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.metadata-icon-upload__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.metadata-icon-upload__btn {
+  height: 36px;
+  padding: 0 14px;
+  font-size: var(--type-caption);
+  font-weight: 700;
+}
+
+.metadata-icon-upload__prompt-btn {
+  height: 36px;
+  width: 36px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.metadata-icon-upload__copy-error {
+  font-size: var(--type-caption);
+  color: var(--error-text);
+}
+
+/* ---------------------------------------------------------------------------
+ * ManySelect/OneSelect chip row (metadata editor) — ST-3 conversion (task 014, 3/6)
+ * --------------------------------------------------------------------------- */
+
+.metadata-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---------------------------------------------------------------------------
+ * TagsInput (metadata editor) — ST-3 conversion (task 014, 5/6)
+ * --------------------------------------------------------------------------- */
+
+.metadata-tags-input__container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: var(--space-2);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  background: var(--surface-dim);
+  min-height: 44px;
+  align-items: center;
+}
+
+.metadata-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: var(--type-caption);
+  font-weight: 700;
+  background: var(--accent-tint-bg);
+  color: var(--action-primary);
+  border: 1px solid var(--action-primary);
+}
+
+.metadata-tag-pill__remove {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 2px;
+  line-height: 1;
+  font-size: var(--type-callout);
+}
+
+.metadata-tags-input__draft {
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: var(--type-caption);
+  color: var(--text-primary);
+  min-width: 120px;
+}
+
+/* ---------------------------------------------------------------------------
+ * TagAutocompleteInput — plus-trigger + search popover (owner-requested,
+ * 2026-07-16): replaces the always-open pill+textbox row with a compact
+ * label/pills/+ affordance; the search box only exists while the popover
+ * is open.
+ * --------------------------------------------------------------------------- */
+
+.tag-multiselect__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tag-multiselect__control {
+  position: relative;
+  display: inline-flex;
+}
+
+.tag-multiselect__add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: var(--radius-round);
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+
+.tag-multiselect__add-btn:hover {
+  border-color: var(--action-primary);
+  color: var(--action-primary);
+  background: var(--accent-tint-bg);
+}
+
+.tag-multiselect__add-btn[aria-expanded='true'] {
+  border-style: solid;
+  border-color: var(--action-primary);
+  color: var(--action-primary);
+  background: var(--accent-tint-bg);
+}
+
+.tag-multiselect__popover {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 6px;
+  width: 220px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-lg);
+  z-index: var(--z-overlay);
+  overflow: hidden;
+}
+
+.tag-multiselect__search {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-bottom: 1px solid var(--border-light);
+  background: var(--surface-alt);
+  color: var(--text-primary);
+  font-size: var(--type-caption);
+  outline: none;
+}
+
+.tag-multiselect__options {
+  max-height: 200px;
+  overflow-y: auto;
+  padding: var(--space-1);
+  display: flex;
+  flex-direction: column;
+}
+
+.tag-multiselect__option {
+  width: 100%;
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--type-caption);
+  cursor: pointer;
+}
+
+.tag-multiselect__option:hover,
+.tag-multiselect__option[data-highlighted] {
+  background: var(--surface-light);
+}
+
+.tag-multiselect__option--create {
+  color: var(--action-primary);
+  font-weight: 600;
+}
+
+.tag-multiselect__empty {
+  padding: var(--space-3);
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+}
+
+/* ---------------------------------------------------------------------------
+ * chip() helper (metadata editor) — ST-3 conversion (task 014, 6/6)
+ * Dynamic border-color/background/color (active state) stay inline on the
+ * consumer per the conversion procedure's "conditional token switch" rule.
+ * --------------------------------------------------------------------------- */
+
+.metadata-chip {
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  font-size: var(--type-caption);
+  font-weight: 700;
+  border: 1px solid;
+  cursor: pointer;
+  transition: all 0.15s;
+  min-height: var(--space-6);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* ---------------------------------------------------------------------------
+ * Mobile HIG pass (375px / iPhone-width) — Voices + VoiceLab
+ * Targeted a11y/layout fixes only; no visual/theme changes above 768px.
+ * --------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  /* Variant editor controls row: play button + speed pill + engine badge +
+     Script + Rebuild/Generate all sat in one non-wrapping flex row wider
+     than a 375px viewport, clipping the Script and Rebuild/Generate
+     buttons off-screen with no scroll affordance — those controls were
+     completely unreachable on a phone. Wrap instead of clipping. */
+  .variant-editor__controls-row {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * ArchetypePicker/RecordingCueCard (task 007, voice-card-consolidation P7) --
+ * the mode-toggle + record-mode container rules that used to live here
+ * (SamplesTab-scoped) were retired with SamplesTab.tsx (task 009); the
+ * equivalent record-mode container is now `.variant-editor__record-mode`
+ * above.
+ * --------------------------------------------------------------------------- */
+
+.archetype-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.archetype-picker__skip-btn {
+  align-self: flex-start;
+  height: 36px;
+  padding: 0 14px;
+  font-size: var(--type-caption);
+}
+
+.recording-cue-card {
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  background: var(--surface-dim);
+}
+
+.recording-cue-card__prompt {
+  font-size: var(--type-reading);
+  font-weight: 600;
+  margin: 0 0 var(--space-2);
+}
+
+.recording-cue-card__direction {
+  font-size: var(--type-callout);
+  color: var(--text-muted);
+  margin: 0;
+}
+
+/* Clipping is a warning, not a hard block (owner-requested, 2026-07-16) --
+   Keep stays enabled, but the verdict line still needs to read as "pay
+   attention" rather than a plain pass/fail line. */
+.record-controls__verdict--warning {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--warning-text);
+}
+
+.record-controls__verdict-icon {
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Voices M4: list beside editor, as in Contacts. The page
+   fills the content column (AppShell .shell-main--fill) and the list and the
+   editor scroll on their own. Phone width: they take turns.
+   ========================================================================== */
+
+.shell-main--fill {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.shell-main--fill > div,
+.shell-main--fill div:has(> .route-transition),
+.shell-main--fill .route-transition {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.voices-page {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Toolbar (in the window toolbar on desktop, its own row at 1024px and below) */
+.voices-toolbar__segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-button);
+  background: var(--glass-hover);
+}
+
+.voices-toolbar__segment {
+  min-height: 1.75rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-compact);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--type-callout);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.voices-toolbar__segment--selected {
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.voices-toolbar__file-input {
+  display: none;
+}
+
+.voices-toolbar__icon-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.voices-toolbar__icon-btn:hover:not(:disabled) {
+  background: var(--glass-hover);
+  color: var(--text-primary);
+}
+
+.voices-toolbar__icon-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.voices-toolbar__new {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 1.875rem;
+  padding: 0 var(--space-3);
+  font-size: var(--type-callout);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.voices-toolbar__segment:focus-visible,
+.voices-toolbar__icon-btn:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 1px;
+}
+
+/* One banner for voices that can't speak: the reason and the fix */
+.voices-blocked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--warning-tint-border);
+  border-radius: var(--radius-card);
+  background: var(--warning-tint-bg);
+  color: var(--text-primary);
+  font-size: var(--type-caption);
+}
+
+.voices-blocked__icon {
+  flex: none;
+  color: var(--warning-text);
+}
+
+.voices-blocked__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.voices-blocked__text strong {
+  font-size: var(--type-callout);
+}
+
+.voices-blocked__text span {
+  color: var(--text-secondary);
+}
+
+.voices-blocked__fix {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Split view */
+.voices-split {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.voice-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-3);
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+
+/* Positioned, so an absolutely placed child (a live region) scrolls with the
+   column instead of stretching the window's scroller. */
+.voices-split__detail {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.voices-page__discover {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: var(--space-6) var(--space-5);
+  overflow-y: auto;
+}
+
+.voices-page__discover > * {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+/* List: search, Filter, rows */
+.voice-list__search-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.voice-list__search {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+}
+
+.voice-list__search-icon {
+  position: absolute;
+  left: 8px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.voice-list__search input {
+  width: 100%;
+  min-height: 0;
+  height: 2rem;
+  padding: 0 var(--space-2) 0 1.75rem;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--glass-hover);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--type-callout);
+  outline: none;
+}
+
+.voice-list__filter-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: 2rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--glass-hover);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--type-callout);
+  cursor: pointer;
+}
+
+.voice-list__filter-btn[data-active] {
+  background: var(--accent-tint-bg);
+  color: var(--action-primary);
+  font-weight: 600;
+}
+
+.voice-list__search:focus-within,
+.voice-list__filter-btn:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 1px;
+  border-radius: var(--radius-button);
+}
+
+.voice-list__filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.voice-list__filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--type-caption);
+  color: var(--text-secondary);
+}
+
+.voice-list__filter-field select {
+  min-height: 2.25rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  background: var(--surface-light);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--type-callout);
+}
+
+.voice-list__clear {
+  align-self: flex-start;
+}
+
+.voice-list__bulk {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--accent-tint-bg);
+  font-size: var(--type-caption);
+  font-weight: 600;
+}
+
+.voice-list__bulk > span {
+  flex: 1;
+}
+
+.voice-list__bulk button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.voice-list__bulk-delete:not(:disabled) {
+  color: var(--error-text-strong);
+}
+
+.voice-list__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--type-callout);
+  text-align: center;
+}
+
+.voice-list__empty strong {
+  color: var(--text-primary);
+  font-size: var(--type-headline);
+}
+
+.voice-list__empty button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.voice-list__rows {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.voice-list__rows li + li .voice-row {
+  border-top: 1px solid var(--hairline);
+}
+
+.voice-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 3.5rem;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.voice-row:hover {
+  background: var(--glass-hover);
+}
+
+.voice-row--selected,
+.voice-row--selected:hover {
+  background: var(--accent-tint-bg);
+}
+
+.voice-row:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: -2px;
+}
+
+.voice-row__check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.voice-row__check--on {
+  border-color: var(--action-primary);
+  background: var(--action-primary);
+  box-shadow: inset 0 0 0 3px var(--surface);
+}
+
+.voice-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.voice-row__name {
+  overflow: hidden;
+  font-size: var(--type-callout);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.voice-row__sub {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.voice-row__trail {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.voice-row__star {
+  display: inline-flex;
+  color: var(--warning-text);
+}
+
+.voice-avatar {
+  display: inline-grid;
+  flex: none;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-alt);
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.voice-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.voice-avatar--row {
+  width: 34px;
+  height: 34px;
+  font-size: var(--type-callout);
+}
+
+.voice-avatar--header {
+  width: 64px;
+  height: 64px;
+  font-size: var(--type-title);
+}
+
+/* Editor */
+.voice-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 720px;
+  padding: var(--space-5) var(--space-6) var(--space-7);
+}
+
+.voice-detail-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.voice-detail-header__back {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
+
+.voice-detail-header__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.voice-detail-header__avatar {
+  flex: none;
+  border: 2px dashed transparent;
+  border-radius: 50%;
+}
+
+.voice-detail-header__avatar--drop {
+  border-color: var(--action-primary);
+  background: var(--accent-glow);
+}
+
+.voice-detail-header__title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.voice-detail-header__name {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--type-title);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.voice-detail-header__usage {
+  color: var(--text-secondary);
+  font-size: var(--type-callout);
+}
+
+.voice-detail-header__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.voice-detail-header__play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.voice-detail__variants {
+  margin-top: var(--space-4);
+  outline: none;
+  scroll-margin-top: var(--space-4);
+}
+
+.tag-multiselect--inline {
+  width: 100%;
+}
+
+.tag-multiselect__none {
+  color: var(--text-muted);
+}
+
+.voice-about {
+  display: flex;
+  flex-direction: column;
+}
+
+.voice-about__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.voice-about__required {
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
+}
+
+.voice-about__save {
+  min-height: 2.25rem;
+  padding: 0 var(--space-5);
+}
+
+/* At 1024px and below the toolbar is the page's own first row. */
+.voices-page > .page-toolbar {
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) 0;
+}
+
+.voices-page > .page-toolbar .voices-toolbar__new {
+  margin-left: auto;
+}
+
+/* Phone and narrow windows: the list and the editor take turns */
+@media (max-width: 768px) {
+  .voices-blocked__text {
+    flex-basis: calc(100% - 32px);
+  }
+
+  .voices-blocked__fix {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .voices-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .voice-list {
+    border-right: 0;
+  }
+
+  .voices-blocked {
+    flex-wrap: wrap;
+    margin-inline: var(--space-3);
+  }
+
+  .voices-blocked__fix {
+    min-height: 44px;
+  }
+
+  .voice-detail {
+    padding: var(--space-3) var(--space-3) var(--space-6);
+  }
+
+  .voice-detail-header__identity {
+    flex-wrap: wrap;
+  }
+
+  .voice-detail-header__actions {
+    width: 100%;
+  }
+
+  .voice-detail-header__play {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .voice-row,
+  .voices-toolbar__segment,
+  .voices-toolbar__new,
+  .voice-list__search input,
+  .voice-list__filter-btn {
+    min-height: 44px;
+  }
+
+  .voices-toolbar__icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* A phone toolbar has room for the plus sign only, as in iOS. */
+@media (max-width: 480px) {
+  .voices-toolbar__new-label {
+    display: none;
+  }
+
+  .voices-toolbar__new {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+}

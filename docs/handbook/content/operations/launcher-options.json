@@ -1,0 +1,6 @@
+{
+ "title": "Launcher Options",
+ "desc": "Every launcher option.",
+ "lede": "The launchers cover everyday running, plus a few special cases.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li><code>run.sh</code> and <code>run.ps1</code> options.</li><li>Port, host and reload.</li><li>Setup without starting.</li></ul></div>\n        <h2>Options</h2>\n        <ul><li><code>--setup-only</code>: install and build without starting. Stops with an error if setup fails.</li><li><code>--reload</code> / <code>--no-reload</code>: turn auto-reload on (also <code>AUDIOBOOK_STUDIO_RELOAD=1</code>) or leave it off (the default).</li><li><code>--port &lt;n&gt;</code>: the port (default 8123).</li><li><code>--host &lt;address&gt;</code>: the address to listen on. The default is every interface; use <code>127.0.0.1</code> to keep Studio to this computer.</li><li><code>--help</code>: list them.</li></ul>\n        <p>On Windows: <code>-SetupOnly</code>, <code>-Reload</code>, <code>-NoReload</code>, <code>-Port</code>, <code>-BindHost</code>. See <a href=\"#getting-started/launchers\">Launcher Scripts</a>.</p>"
+}

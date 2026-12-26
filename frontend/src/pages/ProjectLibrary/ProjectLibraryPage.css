@@ -1,0 +1,735 @@
+/* ProjectLibraryPage — file-local classes for static/repeated inline-style
+   patterns extracted per design-docs/plans/active/simplification/
+   styling_separation_execution/tasks/005-st3-projectlibrarypage.md.
+   Dynamic values (isDragging-driven border/background/opacity/color) stay
+   inline on the elements below and are not duplicated here. */
+
+.project-library-loading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+}
+
+.project-library-empty-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.project-library-empty-icon {
+  opacity: 0.25;
+  color: var(--text-muted);
+}
+
+.project-library-empty-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.project-library-empty-title {
+  font-size: var(--type-headline);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.project-library-empty-subtitle {
+  font-size: var(--type-callout);
+  color: var(--text-muted);
+}
+
+.project-library-empty-cta {
+  padding: 0.85rem var(--space-7);
+  font-size: var(--type-reading);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.project-library-hidden-input {
+  display: none;
+}
+
+.project-library-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-height: 100%;
+}
+
+.project-library-visually-hidden-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.project-library-no-results {
+  text-align: center;
+  padding: 5rem;
+  color: var(--text-muted);
+}
+
+.project-library-no-results-icon {
+  margin: 0 auto var(--space-4) auto;
+  opacity: 0.3;
+}
+
+.project-library-no-results-title {
+  font-size: var(--type-headline);
+  margin-bottom: var(--space-2);
+}
+
+.project-library-no-results-copy {
+  font-size: var(--type-callout);
+  opacity: 0.7;
+}
+
+.project-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 28px 22px;
+}
+
+.project-library-empty-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6rem var(--space-6);
+  text-align: center;
+  gap: var(--space-5);
+}
+
+.project-library-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--overlay-backdrop);
+  backdrop-filter: blur(4px);
+}
+
+.project-library-modal-panel {
+  width: 100%;
+  max-width: 520px;
+  padding: var(--space-7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  background: var(--surface);
+  border-radius: 24px;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border);
+}
+
+.project-library-modal-heading {
+  font-size: var(--type-headline);
+  font-weight: 600;
+}
+
+.project-library-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.project-library-form-row {
+  display: flex;
+  gap: var(--space-5);
+  align-items: flex-start;
+}
+
+.project-library-cover-dropzone {
+  width: 120px;
+  height: 120px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: hidden;
+  position: relative;
+  transition: all 0.2s ease;
+}
+
+.project-library-cover-preview {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.project-library-cover-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.project-library-cover-drag-overlay {
+  position: absolute;
+  inset: 0;
+  background: var(--accent-glow);
+  opacity: 0.8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.project-library-cover-placeholder {
+  text-align: center;
+  padding: var(--space-2);
+}
+
+.project-library-cover-icon {
+  margin: 0 auto var(--space-1) auto;
+}
+
+.project-library-cover-label {
+  font-size: var(--type-micro);
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.project-library-form-fields {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.project-library-form-input {
+  background: var(--surface-light);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  padding: 0.6rem 0.8rem;
+  border-radius: 6px;
+  font-size: var(--type-callout);
+  width: 100%;
+}
+
+.project-library-form-input--no-outline {
+  outline: none;
+}
+
+.project-library-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.project-library-btn-cancel {
+  padding: 0.6rem 1.25rem;
+}
+
+.project-library-btn-submit {
+  padding: 0.6rem 1.25rem;
+  width: 120px;
+  display: flex;
+  justify-content: center;
+}
+
+/* Section headings (M2, issue 536): sentence case, secondary label colour. */
+.library-section-heading {
+  margin: 0 var(--space-1) var(--space-2);
+  font-size: var(--type-callout);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* "Continue" (task 006): up to two in-progress books as rows on a surface. */
+.library-continue-section__cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.library-continue-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  padding: 14px;
+  background: var(--surface);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+
+.library-continue-card:focus-visible {
+  outline: 3px solid var(--action-primary);
+  outline-offset: 2px;
+}
+
+.library-continue-card__cover {
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-compact);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-alt);
+}
+
+.library-continue-card__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.library-continue-card__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.library-continue-card__title {
+  font-size: var(--type-body);
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-continue-card__subtitle,
+.library-continue-card__status-line {
+  font-size: var(--type-caption);
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-continue-card__progress-track {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--glass-hover);
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+.library-continue-card__progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--action-primary);
+  border-radius: 2px;
+}
+
+.library-continue-card__open {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border-radius: var(--radius-button);
+  background: var(--action-primary);
+  color: var(--text-on-accent);
+  font-size: var(--type-callout);
+  font-weight: 600;
+}
+
+/* Library book (M2, issue 536): the cover is the card. The cover layers keep the
+   studio cover format exactly (same values as the former ProjectCard): a
+   blurred bleed, a glass highlight, a vignette, then the whole cover
+   centred with object-fit contain, so square and portrait covers both
+   show in full. */
+.library-book {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.library-book__cover-wrap {
+  position: relative;
+}
+
+.library-book__cover {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: linear-gradient(135deg, var(--surface-alt) 0%, var(--surface) 100%);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+.library-book--active .library-book__cover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.library-book__cover:focus-visible {
+  outline: 3px solid var(--action-primary);
+  outline-offset: 2px;
+}
+
+.library-book__cover-bleed {
+  position: absolute;
+  width: 120%;
+  height: 120%;
+  object-fit: cover;
+  filter: blur(15px) saturate(2) brightness(1.1) contrast(1.5);
+  opacity: 0.22;
+  z-index: var(--z-base);
+}
+
+.library-book__cover-glass {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.15) 0%, transparent 40%); /* style-guard-allow: cover glass highlight, same in both themes */
+  z-index: var(--z-raised);
+}
+
+.library-book__cover-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, transparent 30%, rgba(0, 0, 0, 0.1) 100%); /* style-guard-allow: cover vignette, same in both themes */
+  z-index: var(--z-raised-2);
+}
+
+.library-book__cover-foreground-shell {
+  position: absolute;
+  inset: 0;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--z-raised-3);
+}
+
+.library-book__cover-foreground {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.2)); /* style-guard-allow: book-cover drop shadow, as publish.css */
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.2); /* style-guard-allow: cover edge, same in both themes */
+}
+
+/* No cover image: a quiet generated cover with the title, as Apple Books. */
+.library-book__cover-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3);
+  background: linear-gradient(135deg, var(--cover-placeholder-from), var(--cover-placeholder-to));
+  color: var(--cover-placeholder-text);
+  font-size: var(--type-body);
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* More menu and play: shown on hover or keyboard focus. */
+.library-book__menu {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: var(--z-float);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+
+.library-book__play-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--z-float-low);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+
+.library-book--active .library-book__menu,
+.library-book--active .library-book__play-layer,
+.library-book:focus-within .library-book__menu,
+.library-book:focus-within .library-book__play-layer {
+  opacity: 1;
+}
+
+.library-book__play {
+  pointer-events: auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: var(--action-primary);
+  color: var(--text-on-accent);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+}
+
+.library-book:not(.library-book--active):not(:focus-within) .library-book__play,
+.library-book:not(.library-book--active):not(:focus-within) .library-book__menu {
+  pointer-events: none;
+}
+
+.library-book__play--disabled {
+  border: 1px solid var(--border);
+  background: var(--surface-glass-white);
+  color: var(--text-muted);
+  box-shadow: none;
+  backdrop-filter: blur(4px);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.library-book__play-icon {
+  transform: translateX(2px);
+}
+
+.library-book__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  margin-top: var(--space-2);
+  min-width: 0;
+  cursor: pointer;
+}
+
+.library-book__title {
+  margin: 0;
+  max-width: 100%;
+  font-size: var(--type-callout);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.library-book__author {
+  margin: 0;
+  max-width: 100%;
+  font-size: var(--type-caption);
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-book__status:not(:empty) {
+  margin-top: var(--space-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .library-book__cover,
+  .library-book__menu,
+  .library-book__play-layer {
+    transition: none;
+  }
+
+  .library-book--active .library-book__cover {
+    transform: none;
+  }
+}
+
+/* Toolbar (M2, issue 536): view, sort, In progress, search, New book. */
+.library-toolbar__segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-button);
+  background: var(--glass-hover);
+}
+
+.library-toolbar__segment {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  min-height: 1.75rem;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-compact);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.library-toolbar__segment--selected {
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.library-toolbar__segment:focus-visible,
+.library-toolbar__filter:focus-visible,
+.library-toolbar__sort:focus-within,
+.library-toolbar__search:focus-within {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 1px;
+}
+
+.library-toolbar__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 1.875rem;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border-radius: var(--radius-button);
+  background: var(--glass-hover);
+  color: var(--text-primary);
+  font-size: var(--type-callout);
+}
+
+.library-toolbar__sort select {
+  min-height: 0;
+  padding: 0 var(--space-1) 0 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+}
+
+.library-toolbar__filter {
+  min-height: 1.875rem;
+  padding: 0 var(--space-3);
+  font-weight: 500;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--glass-hover);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--type-callout);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.library-toolbar__filter[aria-pressed='true'] {
+  background: var(--accent-tint-bg);
+  color: var(--action-primary);
+  font-weight: 600;
+}
+
+.library-toolbar__search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.library-toolbar__search-icon {
+  position: absolute;
+  left: 8px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.library-toolbar__search input {
+  width: 11rem;
+  min-height: 0;
+  height: 1.875rem;
+  padding: 0 var(--space-2) 0 1.75rem;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--glass-hover);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--type-callout);
+  outline: none;
+}
+
+.library-toolbar__new {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 1.875rem;
+  padding: 0 var(--space-3);
+  font-size: var(--type-callout);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Narrower desktop windows: keep the toolbar row on one line. Below 1024px
+   the row moves into the page (ToolbarActions). */
+@media (max-width: 1180px) {
+  .library-toolbar__sort-prefix {
+    display: none;
+  }
+
+  .library-toolbar__search input {
+    width: 7.5rem;
+  }
+}
+
+/* In the page row (1024px and below) the search field takes the slack. */
+main .library-toolbar__search {
+  flex: 1 1 8rem;
+}
+
+main .library-toolbar__search input {
+  width: 100%;
+}
+
+/* Phone width: controls are 44 px touch targets. After the base rules so
+   it wins at equal specificity. */
+@media (max-width: 768px) {
+  .library-toolbar__segment,
+  .library-toolbar__sort,
+  .library-toolbar__filter,
+  .library-toolbar__new {
+    min-height: 44px;
+  }
+
+  .library-toolbar__segment {
+    min-width: 44px;
+  }
+
+  main .library-toolbar__search input {
+    height: 44px;
+  }
+}
+
+/* First-run checklist (inset list, Apple "Finish setting up" pattern). */
+.project-library-checklist { width: 100%; max-width: 460px; text-align: left; }
+.project-library-checklist-title { font-size: var(--type-callout); font-weight: 600; color: var(--text-secondary); margin: 0 0 0.5rem 0.25rem; }
+.project-library-checklist-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.project-library-checklist-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.625rem 0.875rem; min-width: 0; }
+.project-library-checklist-row + .project-library-checklist-row { border-top: 1px solid var(--hairline); }
+.project-library-checklist-step { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: var(--type-caption); font-weight: 600; background: var(--surface-alt); color: var(--text-secondary); }
+.project-library-checklist-step--done { background: var(--success-tint-bg); color: var(--success-on-tint, var(--success-text)); }
+.project-library-checklist-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.project-library-checklist-name { font-size: var(--type-body); font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-library-checklist-sub { font-size: var(--type-callout); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-library-checklist-capsule { flex: 0 0 auto; font-size: var(--type-caption); font-weight: 600; padding: 0.125rem 0.625rem; border-radius: 999px; background: var(--surface-alt); color: var(--text-secondary); }
+.project-library-checklist-capsule--done { background: var(--success-tint-bg); color: var(--success-on-tint, var(--success-text)); }
+.project-library-checklist-action { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 0.5rem; background: none; border: 0; padding: 0; margin: 0; font: inherit; text-align: left; cursor: pointer; color: var(--text-muted); }
+.project-library-checklist-action:focus-visible { outline: 3px solid var(--action-primary); outline-offset: 2px; border-radius: 8px; }

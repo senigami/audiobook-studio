@@ -1,70 +1,57 @@
-![Listen to the Audiobook Studio overview](assets/Promo.png)
+# Audiobook Studio
 
-## Hear It In Action
+**Local-first audiobook production with AI voice cloning. Runs on your machine. No subscription. No per-word bill.**
 
-Listen to the overview demo, explore the interface, and get a better feel for how Audiobook Studio sounds in practice.
+[![Build Status](https://github.com/senigami/audiobook-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/senigami/audiobook-studio/actions)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D18-green.svg)](https://nodejs.org/)
 
-[Open the Live Showcase](https://senigami.github.io/audiobook-studio/)
+**[▶ Try the interactive demo (no install required)](https://senigami.github.io/audiobook-studio/demo/)**
+&nbsp;·&nbsp; [Live showcase with audio samples](https://senigami.github.io/audiobook-studio/) &nbsp;·&nbsp; [Install with Pinokio](https://beta.pinokio.co/apps/github-com-senigami-audiobook-studio-pinokio)
 
-The live showcase also includes the fuller feature and cost comparison with ElevenLabs.
+![Audiobook Studio](assets/Promo.png)
 
-## Choose Your Start
+---
 
-![Choose Your Start](assets/demoproject.png)
+Audiobook Studio is a local production app for turning manuscripts into finished audiobooks. You assign voices to characters, repair individual lines, requeue partial chapters, and assemble a finished book without sending your manuscript or cloned voices to a paid cloud service. A full 600,000-character book costs $99–$330+ per production cycle on hosted tools like ElevenLabs once corrections start. Here, corrections cost nothing extra.
 
-Whether you want to preview the app, install it the easy way, or build from source, start with the path that fits your comfort level:
+## Get started
 
-### Just want to see what it does?
+### Easiest: one click with Pinokio
 
-**[Open the Live Demo / Showcase](https://senigami.github.io/audiobook-studio/)**  
-Listen to real samples, see the interface, and get a quick feel for the workflow before installing anything.
-
-### Want the easiest install?
-
-**[Install Audiobook Studio with Pinokio](https://beta.pinokio.co/apps/github-com-senigami-audiobook-studio-pinokio)**  
-Best for most people. Pinokio handles the setup for you and can optionally install a demo library with sample voices so you can explore the app right away.
+**[Install Audiobook Studio with Pinokio](https://beta.pinokio.co/apps/github-com-senigami-audiobook-studio-pinokio)**
+Pinokio handles the setup and can install a demo library with sample voices so you can explore right away.
 
 ![Pinokio Install](assets/pinokioinstall.png)
 
-### Want manual control or developer setup?
+### From source
 
-**[Install from Source on GitHub](https://github.com/senigami/audiobook-studio)**  
-Best for developers or advanced users who want the full repo, direct scripts, and manual control over the environment.
+**[Clone from GitHub](https://github.com/senigami/audiobook-studio)**
+For developers or anyone who wants direct control over the environment and scripts.
 
-### Need detailed help?
+### Documentation
 
-**[Read the Wiki / Getting Started Guide](https://github.com/senigami/audiobook-studio/wiki)**  
-Step-by-step documentation, concepts, troubleshooting, and workflow guides.
+**[Read the Wiki](https://github.com/senigami/audiobook-studio/wiki)**
+Step-by-step setup, feature walkthroughs, and troubleshooting.
 
-# Audiobook Studio
+**Audiobook Studio** is built for real long-form work, not just one-click text-to-speech. You can assign voices to characters, repair individual segments, requeue partial chapters, build portable voice profiles, and assemble finished books without sending your manuscript or cloned voices to a paid cloud service.
 
-### Local AI audiobook production with voice cloning, chapter repair, and long-form workflow control
-
-[![Build Status](https://github.com/senigami/audiobook-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/senigami/audiobook-studio/actions)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![Node.js](https://img.shields.io/badge/node-%3E%3D18-green.svg)](https://nodejs.org/)
-
-**Audiobook Studio** is a local-first production app for turning manuscripts into polished audiobooks with AI voices you control.
-
-It is built for real long-form work, not just one-click text-to-speech. You can assign voices to characters, repair individual segments, requeue partial chapters, build portable voice profiles, and assemble finished books without sending your manuscript or cloned voices to a paid cloud service.
-
-XTTS remains the private local-default engine. Voxtral is available as an optional cloud voice engine after you add your own Mistral API key in Settings.
+XTTS is the private local-default engine. Voxtral and ElevenLabs are optional cloud voice engines: install either one from the Engines page, then add your own API key.
 
 > [!IMPORTANT]
-> **This is the current recommended release line for new users.**
-> It keeps XTTS as the private local-default path, adds optional Voxtral support behind Settings, and includes the latest patch-line fixes for persisted voice defaults, clearer XTTS startup visibility, and post-1.8.0 workflow stability.
+> **Studio 2.0 is the line to install for new users.**
+> XTTS runs on your machine and is the default engine. Cloud engines (ElevenLabs, Voxtral) are optional plugins: install one from the Engines page and add your own API key. A v1 library upgrades the first time 2.0 starts: voices, books and finished chapter audio move to the 2.0 layout, and the database is backed up first.
 
 <details>
-<summary>What's New In The Current Release</summary>
-## What's New In The Current Release
+<summary>What's new in Studio 2.0</summary>
 
-- **Project and chapter voice choices now persist correctly**: Voice selections now save through the API, survive refreshes, and properly clear back to inherited defaults when you choose the default option again.
-- **Default voice labels are clearer**: Default options now show the actual effective fallback voice in parentheses using the same display-name logic as the rest of the picker.
-- **XTTS first-run setup is easier to understand**: Worker output now surfaces more Hugging Face and model-download progress so long first-run preparation looks like active work instead of a silent stall.
-- **Patch-line stability work continues**: This release keeps the local-first XTTS path and optional Voxtral support while tightening the voice workflow and speeding up PR validation.
+- **Engines are plugins**: XTTS ships with the app; cloud engines install from the Engines page. Engines run in a separate TTS server process that the app watches and restarts if it stops.
+- **A chapter editor built for repair**: write, cast, revise and listen to a chapter line by line, and re-render only the lines you changed.
+- **Voices with variants**: one voice can hold several variants (Calm, Angry, Young), each with its own sample, and every line a character speaks follows that character's voice unless you give the line its own.
+- **A queue you can see**: renders show live progress, can be paused and stopped, and pick up where they left off after a restart.
 
-If you want the earlier patch-release details for chunking, playback, and Windows startup fixes, see the [changelog](https://github.com/senigami/audiobook-studio/wiki/Changelog).
+For the full list of changes, see the [changelog](https://github.com/senigami/audiobook-studio/wiki/Changelog).
 </details>
 
 ## Why People Use It
@@ -166,8 +153,8 @@ If you want the longer written breakdown, see the wiki page: [Comparison and Cos
 | **Voice variants** | Build multiple styles of the same voice, such as `Default`, `Angry`, or `Calm`. |
 | **Production queue** | Queue chapters, watch progress live, and recover cleanly from interruptions. |
 | **Audiobook assembly** | Export finished chapter audio into long-form outputs with ffmpeg-based tooling. |
-| **Optional cloud voices** | Keep XTTS fully local, or unlock Voxtral with your own Mistral API key when you want hosted TTS. |
-| **Local-first privacy** | XTTS stays private by default; Voxtral remains explicit and opt-in. |
+| **Optional cloud voices** | Keep XTTS fully local, or install Voxtral or ElevenLabs from the Engines page and use your own API key when you want hosted TTS. |
+| **Local-first privacy** | XTTS stays private by default; the cloud engines are separate installs you choose to add. |
 
 ## What The Workflow Looks Like
 
@@ -178,7 +165,7 @@ If you want the longer written breakdown, see the wiki page: [Comparison and Cos
 5. Generate chapters, inspect the performance view, and repair only the lines that need work.
 6. Assemble the finished project into audiobook outputs.
 
-If you want a fully local workflow, keep your voices on `XTTS (Local)`. If you want to try Voxtral, add a Mistral API key in Settings first and switch only the voices you want to `Voxtral (Cloud)`.
+If you want a fully local workflow, keep your voices on `XTTS (Local)`. If you want to try Voxtral, install it from the Engines page, add a Mistral API key, and switch only the voices you want to `Voxtral (Cloud)`.
 
 ## Screenshots
 
@@ -193,12 +180,13 @@ If you want a fully local workflow, keep your voices on `XTTS (Local)`. If you w
 ## Quick Start
 
 ### Requirements
-
 - macOS, Linux, or Windows
-- Python `3.10+`
+- Python `3.11+` (the launchers fetch 3.11 with `uv` or `conda` when none is installed)
 - Node.js `18+`
 - `ffmpeg`
 - NVIDIA GPU recommended for faster local synthesis
+
+**XTTS supported platforms:** the bundled XTTS engine runs on Apple Silicon Macs, and on 64-bit Windows and Linux, with Python 3.11. Anywhere else (an Intel Mac, for example, or a Python PyTorch has no wheels for) the install still finishes and Studio starts. XTTS shows as unavailable with a message, and the cloud engines still work.
 
 ## Installation Paths
 
@@ -232,8 +220,8 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1
 The startup scripts will:
 
 - create or update the main `venv`
-- create or update the XTTS environment at `~/xtts-env`
-- automatically recreate the XTTS environment if it detects stale legacy Coqui packages that would break voice builds
+- create or update the engine environments (default: `~/xtts-env`)
+- automatically repair stale environments if legacy package conflicts are detected
 - install frontend dependencies if needed
 - build the frontend if needed
 - start the app on `http://127.0.0.1:8123`
@@ -244,21 +232,21 @@ Useful options:
 
 ```bash
 ./run.sh --setup-only
-./run.sh --no-reload
+./run.sh --reload
 ./run.sh --port 9000
 ```
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run.ps1 -SetupOnly
-powershell -ExecutionPolicy Bypass -File .\run.ps1 -NoReload
+powershell -ExecutionPolicy Bypass -File .\run.ps1 -Reload
 powershell -ExecutionPolicy Bypass -File .\run.ps1 -Port 9000
 ```
 
-###Manual Install
+### Manual Install
 <details>
 <summary>Manual Install Steps</summary>
 
-1. **Clone and Backend Setup**  
+1. **Clone and Backend Setup**
    Create the primary environment for the web server and project management.
    ```bash
    git clone https://github.com/senigami/audiobook-studio.git
@@ -269,15 +257,17 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1 -Port 9000
    pip install -r requirements.txt
    ```
 
-2. **XTTS Inference Setup**  
-   XTTS requires a separate environment to avoid dependency conflicts. The app expects this at `~/xtts-env` by default (configurable in `app/config.py`).
+   Contributors also install the dev tools (pytest, ruff, coverage): `pip install -r requirements-dev.txt`.
+
+2. **Engine Environment Setup**
+   The application expects the primary engine environment at `~/xtts-env` by default (configurable via `XTTS_ENV_DIR` (checked first) or `TTS_ENV_DIR`).
    ```bash
    python3 -m venv ~/xtts-env
    source ~/xtts-env/bin/activate
-   pip install -r requirements-xtts.txt
+   pip install -r tts_engines/tts_xtts/requirements.txt
    ```
 
-3. **Frontend Build**  
+3. **Frontend Build**
    The UI must be built before it can be served by the backend.
    ```bash
    cd frontend
@@ -300,7 +290,9 @@ Then open [http://127.0.0.1:8123](http://127.0.0.1:8123).
 </details>
 
 > [!NOTE]
-> On first run, the application creates the current app roots it needs immediately, including `projects/` and `voices/`. Other folders are created only when those features are used. On fresh installs, loose chapter text now defaults to `chapters/`. Older workspaces that already use `chapters_out/`, `xtts_audio/`, or `audiobooks/` still continue to work.
+> On first run, the application creates the current app roots it needs immediately, including `projects/` and `voices/`. Other folders are created only when those features are used. On fresh installs, loose chapter text now defaults to `chapters/`. Older workspaces that already use `chapters_out/`, `xtts_audio/`, or `audiobooks/` may still contain legacy files, but new work is stored in the `projects/` root. `xtts_audio` and `audiobooks` are now preserved only as legacy import sources for the migration layer.
+>
+> **Git Protection**: These data directories and the local `state.json` file are now categorized and ignored by default in `.gitignore`. This keeps your production workspace, manuscript data, and cloned voice assets private during repository updates. If you have been manually tracking these folders and wish to continue doing so, you can force-track them with `git add --force` or manage exceptions in your local `.git/info/exclude`.
 
 ## Voice Profiles
 
@@ -315,7 +307,7 @@ Audiobook Studio supports reusable voice profiles across more than one engine.
 Voice profiles now carry their own engine assignment:
 
 - `XTTS (Local)` keeps generation on your machine
-- `Voxtral (Cloud)` appears only after you add a Mistral API key in Settings
+- `Voxtral (Cloud)` and `ElevenLabs (Cloud)` appear after you install them from the Engines page and add your own API key
 - mixed-engine chapters can use XTTS and Voxtral voices together when segments call for different profiles
 
 Voice profiles can also now work as lightweight starter assets. A reusable profile can ship with:
@@ -344,7 +336,7 @@ Audiobook Studio is designed for **local-first production**.
 
 Your manuscript, chapter text, voice samples, latent files, and rendered audio stay under your control on your own machine.
 
-If you enable `Voxtral (Cloud)`, preview text, render text, and any selected reference audio for Voxtral requests are sent to Mistral for synthesis. That mode is optional and stays hidden unless you explicitly add your own API key.
+If you install and enable `Voxtral (Cloud)`, preview text, render text, and any selected reference audio for Voxtral requests are sent to Mistral for synthesis. If you install and enable ElevenLabs, the text of each request is sent to ElevenLabs. Both are optional and do nothing until you install them and add your own API key.
 
 ## Release Notes and History
 
@@ -379,9 +371,23 @@ npm -C frontend run lint -- --ext .tsx,.ts
 npm -C frontend run build
 ```
 
+## Credits
+
+Audiobook Studio is made by Steven L. Dunn and published by [Bright Oddity Press](https://brightodditypress.com/).
+
+The Studio Narrator voice files released with Audiobook Studio 2.0 are Steven's own voice. They are free for non-commercial use, as long as you credit them like this:
+
+> AI voice: Studio Narrator, created from the voice of Steven L. Dunn
+
+The full terms are in [`licenses/STUDIO-VOICE-LICENSE.md`](licenses/STUDIO-VOICE-LICENSE.md). For commercial use, [contact Bright Oddity Press](https://brightodditypress.com/contact). The voice is made to run on the XTTS engine, and the XTTS model is itself licensed for non-commercial use only, so audio made with it cannot be sold whatever the voice license says.
+
+The other sample voices in the demo pack came from a free source whose terms are still being checked, so please don't use them commercially for now.
+
+Voice engines (XTTS, Voxtral and the rest) and their models each have their own licenses, separate from Studio's. Check an engine's terms before you sell audio made with it.
+
 ## License
 
-Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more information.
+Audiobook Studio is licensed under the [Apache License 2.0](LICENSE.txt). That license covers everything in this repository except the logo files listed in [`TRADEMARKS.md`](TRADEMARKS.md), the voice files that come with the Studio Voice Licence, and the third-party components, voices and assets listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). See [`NOTICE.txt`](NOTICE.txt) for attribution.
 
 ---
 

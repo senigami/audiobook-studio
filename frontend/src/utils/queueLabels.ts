@@ -1,22 +1,23 @@
-import type { ProcessingQueueItem } from '../types';
+import type { ProcessingQueueItem } from '@/types';
+import { formatVoiceEngineLabel } from '@/utils/voiceProfiles';
 
-export function formatQueueContext(job: ProcessingQueueItem): string {
+export function formatQueueContext(job: ProcessingQueueItem, engines: import('@/types').TtsEngine[] = []): string {
   if (!job.project_name) {
-    switch (job.engine) {
+    const meta = engines.find(e => e.engine_id === job.engine);
+    if (meta) return `${meta.display_name} Synthesis`;
+
+    // #337: the label follows the job kind; engine only names the engine.
+    switch (job.kind) {
       case 'voice_test':
         return 'Voice Preview';
       case 'voice_build':
         return 'Voice Build';
-      case 'audiobook':
+      case 'assembly':
         return 'Audiobook Assembly';
-      case 'voxtral':
-        return 'Voxtral Generation';
       case 'mixed':
-        return 'Mixed Engine Generation';
-      case 'xtts':
-        return 'XTTS Generation';
+        return 'Mixed Engine Synthesis';
       default:
-        return 'Internal Process';
+        return job.engine ? `${formatVoiceEngineLabel(job.engine)} Synthesis` : 'Synthesis';
     }
   }
 

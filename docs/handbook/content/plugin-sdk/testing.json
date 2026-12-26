@@ -1,0 +1,6 @@
+{
+ "title": "Testing Your Plugin",
+ "desc": "Keeping tests and fixtures with the plugin.",
+ "lede": "Tests travel with the plugin, so an engine proves itself wherever it lives.",
+ "body": "<div class=\"at-glance\"><div class=\"at-title\">At a glance</div><ul><li>Tests live in the plugin's <code>tests/</code> folder.</li><li>A contract test checks the required methods.</li><li>A fake context stands in for Studio.</li></ul></div>\n        <h2>Plugin tests</h2>\n        <p><strong>Keep tests in the plugin folder.</strong> pytest picks them up with the app's tests, so the engine is checked in place.</p>\n        <h2>The contract test</h2>\n        <p><strong>A contract test confirms the engine has the required methods</strong> and behaves as the contract says. It's the quickest way to catch a broken plugin.</p>\n        <h2>Without Studio</h2>\n        <p><strong>The SDK's fake context</strong> lets you test handlers that report progress or look up voices, without running Studio.</p>"
+}
