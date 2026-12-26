@@ -636,8 +636,20 @@ def install_dependencies(engine_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=500, detail="Internal engine error.") from exc
 
 
+@app.get("/engines/{engine_id}/data-size")
+def get_engine_data_size(engine_id: str) -> dict[str, int]:
+    """Return the byte size of deletable data under plugin_data/<engine_id>/."""
+    from app.tts_server import settings_store  # noqa: PLC0415
+
+    try:
+        settings_store.validate_engine_id(engine_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"bytes": settings_store.engine_data_size(engine_id)}
+
+
 @app.delete("/engines/{engine_id}")
-def delete_engine(engine_id: str) -> dict[str, Any]:
+def delete_engine(engine_id: str, delete_data: bool = False) -> dict[str, Any]:
     """Uninstall a plugin by shutting it down and deleting its directory."""
     plugin = _plugin_by_id(engine_id)
 
@@ -682,7 +694,25 @@ def delete_engine(engine_id: str) -> dict[str, Any]:
         global _plugins
         _plugins = [p for p in _plugins if p.engine_id != engine_id]
 
-    return {"ok": True, "message": f"Successfully uninstalled plugin {engine_id}"}
+    data_deleted = False
+    data_errors: list[str] = []
+    if delete_data:
+        from app.tts_server import settings_store  # noqa: PLC0415
+
+        try:
+            res = settings_store.delete_engine_data(plugin.engine_id)
+            data_errors = list(res.get("errors") or [])
+            data_deleted = len(data_errors) == 0
+        except Exception as exc:  # pragma: no cover - defensive
+            logger.warning("Data deletion failed for %s: %s", engine_id, exc)
+            data_errors = [str(exc)]
+
+    return {
+        "ok": True,
+        "message": f"Successfully uninstalled plugin {engine_id}",
+        "data_deleted": data_deleted,
+        "data_errors": data_errors,
+    }
 
 
 @app.post("/engines/{engine_id}/verify")

@@ -284,13 +284,30 @@ def get_engine_requirements(engine_id: str):
 
 
 @router.delete("/{engine_id}")
-def remove_engine_plugin(engine_id: str):
+def remove_engine_plugin(engine_id: str, delete_data: bool = False):
     """Remove an engine plugin."""
     from ...engines.behavior import clear_manifest_caches
+    from ...tts_server.settings_store import validate_engine_id
+    try:
+        validate_engine_id(engine_id)
+    except ValueError as exc:
+        return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
     bridge = create_voice_bridge()
-    result = bridge.remove_plugin(engine_id)
+    result = bridge.remove_plugin(engine_id, delete_data=delete_data)
     clear_manifest_caches()
     return result
+
+
+@router.get("/{engine_id}/data-size")
+def get_engine_data_size(engine_id: str):
+    """Return deletable data size in bytes for an engine."""
+    from ...tts_server.settings_store import validate_engine_id
+    try:
+        validate_engine_id(engine_id)
+    except ValueError as exc:
+        return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
+    bridge = create_voice_bridge()
+    return bridge.engine_data_size(engine_id)
 
 
 @router.get("/{engine_id}/logs")

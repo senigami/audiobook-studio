@@ -57,6 +57,28 @@ export const EngineCard: React.FC<{
   const [testResult, setTestResult] = useState(engine.last_test);
   const [removing, setRemoving] = useState(false);
   const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
+  const [deleteData, setDeleteData] = useState(true);
+  const [dataSizeBytes, setDataSizeBytes] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!removeConfirmOpen) return;
+    setDeleteData(true);
+    setDataSizeBytes(null);
+    let cancelled = false;
+    api
+      .fetchEngineDataSize(engine.engine_id)
+      .then((res) => {
+        if (!cancelled && typeof res?.bytes === 'number') {
+          setDataSizeBytes(res.bytes);
+        }
+      })
+      .catch(() => {
+        // Leave dataSizeBytes null so the checkbox row still renders without capsule.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [removeConfirmOpen, engine.engine_id]);
   const [depsModal, setDepsModal] = useState<{ open: boolean; preview: PluginPreviewInfo | null }>({
     open: false,
     preview: null,
@@ -546,7 +568,10 @@ export const EngineCard: React.FC<{
             }
             try {
               setRemoving(true);
-              const res = await api.removeEnginePlugin(displayEngine.engine_id);
+              const shouldDeleteData = dataSizeBytes === 0 ? false : deleteData;
+              const res = await api.removeEnginePlugin(displayEngine.engine_id, {
+                deleteData: shouldDeleteData,
+              });
               if (res.ok) {
                 onShowNotification?.('Plugin uninstalled successfully.');
                 await onUpdate();
@@ -562,10 +587,54 @@ export const EngineCard: React.FC<{
             }
           }}
           title="Uninstall Plugin"
-          message={`Are you sure you want to uninstall the ${displayEngine.display_name} plugin? This will delete its folder and all associated data.`}
-          confirmText="Uninstall Plugin"
-          isDestructive={true}
-        />
+          confirmText="Uninstall"
+          message={
+            deleteData && dataSizeBytes !== 0
+              ? `Are you sure you want to uninstall the ${displayEngine.display_name} plugin? Its folder, downloaded models, and caches will be deleted.`
+              : `Are you sure you want to uninstall the ${displayEngine.display_name} plugin? Its downloaded models and caches stay on disk so reinstalling needs no new download.`
+          }
+        >
+          {dataSizeBytes !== 0 && (
+            <div className="confirm-modal__options">
+              <label className="uninstall-data-option">
+                <span className="uninstall-data-option__lead">
+                  <input
+                    type="checkbox"
+                    checked={deleteData}
+                    onChange={(e) => setDeleteData(e.target.checked)}
+                    aria-describedby={`uninstall-note-${displayEngine.engine_id}`}
+                  />
+                  <span className="uninstall-data-option__label">
+                    Also delete downloaded models and caches
+                  </span>
+                </span>
+                {dataSizeBytes !== null && (
+                  <span className="uninstall-data-option__size">
+                    {(() => {
+                      const units = ['B', 'KB', 'MB', 'GB'];
+                      let val = dataSizeBytes;
+                      let unitIdx = 0;
+                      while (val >= 1024 && unitIdx < units.length - 1) {
+                        val /= 1024;
+                        unitIdx += 1;
+                      }
+                      const formatted = new Intl.NumberFormat(undefined, {
+                        maximumFractionDigits: 1,
+                      }).format(val);
+                      return `${formatted} ${units[unitIdx]}`;
+                    })()}
+                  </span>
+                )}
+              </label>
+              <p
+                className="confirm-modal__quiet-note"
+                id={`uninstall-note-${displayEngine.engine_id}`}
+              >
+                Settings and API keys are kept, so reinstalling picks them up.
+              </p>
+            </div>
+          )}
+        </ConfirmModal>
 
         {/* Plugin Developer Panel */}
         {engine.dev?.enabled && (

@@ -339,9 +339,14 @@ class TtsClient:
             timeout=_INSTALL_TIMEOUT,
         )
 
-    def delete_engine(self, engine_id: str) -> dict[str, Any]:
+    def delete_engine(self, engine_id: str, delete_data: bool = False) -> dict[str, Any]:
         """DELETE /engines/{engine_id} — uninstall a plugin."""
-        return self._delete(f"/engines/{_safe_id(engine_id)}")
+        suffix = "?delete_data=true" if delete_data else ""
+        return self._delete(f"/engines/{_safe_id(engine_id)}{suffix}")
+
+    def engine_data_size(self, engine_id: str) -> dict[str, Any]:
+        """GET /engines/{engine_id}/data-size — return deletable data size in bytes."""
+        return self._get(f"/engines/{_safe_id(engine_id)}/data-size")
 
     def import_plugin(self, file_content: bytes, filename: str) -> dict[str, Any]:
         """POST /plugins/import — upload and install a plugin zip."""

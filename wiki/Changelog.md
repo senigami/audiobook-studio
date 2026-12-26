@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-26
+
+- **Uninstalling an engine can also delete its downloaded models and caches:** the Uninstall Plugin dialog now includes an "Also delete downloaded models and caches" checkbox (ticked by default) with the reclaimable size (for example, `1.7 GB` for XTTS). Your settings and API keys are always kept so reinstalling the engine picks them back up.
+
 ## [Changed] - 2026-12-25
 
 - **XTTS keeps its model and voice cache in its own plugin data folder:** the 2 GB XTTS model and the speaker cache now live in `plugin_data/xtts/` instead of your user folders (`~/Library/Application Support/tts` and `~/.cache/audiobook-studio`). If you already have the model, Studio moves that one model folder across the next time XTTS starts, with no new download; other models in that folder (Bark, for example) are left where they are, and if the move fails nothing is deleted and XTTS downloads as before. Removing the XTTS engine does not delete `plugin_data/xtts/`; delete that folder yourself to reclaim the space.

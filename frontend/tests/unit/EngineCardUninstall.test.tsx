@@ -1,0 +1,101 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { EngineCard } from '@/pages/Engines/components/EngineCard';
+import { api } from '@/api';
+
+vi.mock('@/api', () => ({
+  api: {
+    fetchEngineDataSize: vi.fn(),
+    removeEnginePlugin: vi.fn(),
+    fetchEngineRequirements: vi.fn().mockResolvedValue({ requirements: [] }),
+    fetchEngineSettings: vi.fn().mockResolvedValue({ settings: {}, schema: {} }),
+    fetchEngineLogs: vi.fn().mockResolvedValue({ logs: '' }),
+  },
+}));
+
+const baseEngine: any = {
+  engine_id: 'xtts',
+  display_name: 'XTTS v2',
+  version: '1.0.0',
+  built_in: false,
+  status: 'ready',
+  capabilities: {
+    voice_cloning: true,
+    multi_speaker: false,
+    streaming: false,
+  },
+};
+
+describe('EngineCard uninstall data dialog', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('defaults checkbox to ticked, shows size capsule, and sends deleteData: true', async () => {
+    vi.mocked(api.fetchEngineDataSize).mockResolvedValue({ bytes: 1825361100 }); // ~1.7 GB
+    vi.mocked(api.removeEnginePlugin).mockResolvedValue({ ok: true });
+
+    render(<EngineCard engine={baseEngine} onUpdate={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /xtts v2/i }));
+    fireEvent.click(screen.getByRole('button', { name: /uninstall/i }));
+
+    const checkbox = await screen.findByRole('checkbox', {
+      name: /also delete downloaded models and caches/i,
+    });
+    expect(checkbox).toBeChecked();
+    expect(await screen.findByText('1.7 GB')).toBeInTheDocument();
+    expect(
+      screen.getByText(/settings and api keys are kept, so reinstalling picks them up/i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^uninstall$/i }));
+
+    await waitFor(() => {
+      expect(api.removeEnginePlugin).toHaveBeenCalledWith('xtts', { deleteData: true });
+    });
+  });
+
+  it('sends deleteData: false when checkbox is unticked', async () => {
+    vi.mocked(api.fetchEngineDataSize).mockResolvedValue({ bytes: 1024 * 1024 });
+    vi.mocked(api.removeEnginePlugin).mockResolvedValue({ ok: true });
+
+    render(<EngineCard engine={baseEngine} onUpdate={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /xtts v2/i }));
+    fireEvent.click(screen.getByRole('button', { name: /uninstall/i }));
+
+    const checkbox = await screen.findByRole('checkbox', {
+      name: /also delete downloaded models and caches/i,
+    });
+    fireEvent.click(checkbox);
+    expect(checkbox).not.toBeChecked();
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^uninstall$/i }));
+
+    await waitFor(() => {
+      expect(api.removeEnginePlugin).toHaveBeenCalledWith('xtts', { deleteData: false });
+    });
+  });
+
+  it('hides the checkbox row when deletable size is 0', async () => {
+    vi.mocked(api.fetchEngineDataSize).mockResolvedValue({ bytes: 0 });
+    vi.mocked(api.removeEnginePlugin).mockResolvedValue({ ok: true });
+
+    render(<EngineCard engine={baseEngine} onUpdate={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /xtts v2/i }));
+    fireEvent.click(screen.getByRole('button', { name: /uninstall/i }));
+
+    await waitFor(() => {
+      expect(api.fetchEngineDataSize).toHaveBeenCalledWith('xtts');
+    });
+
+    expect(
+      screen.queryByRole('checkbox', {
+        name: /also delete downloaded models and caches/i,
+      }),
+    ).not.toBeInTheDocument();
+  });
+});

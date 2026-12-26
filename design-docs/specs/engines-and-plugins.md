@@ -1,8 +1,8 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.18.0
-updated: 2026-12-25
+spec_version: 1.19.0
+updated: 2026-12-26
 status: active
 sources:
   - app/tts_server/server.py
@@ -29,6 +29,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.19.0  | 2026-12-26 | **Uninstalling an engine can also delete its downloaded models and caches (#654).** `DELETE /engines/{engine_id}` and `DELETE /api/engines/{engine_id}` accept `delete_data=true|false` (default `false`); `GET /engines/{engine_id}/data-size` and `GET /api/engines/{engine_id}/data-size` return `{"bytes": int}` for deletable data under `plugin_data/<engine_id>/` (skipping `settings.json`, `settings.json.bak`, `state.json`, `state.json.bak`, and symlinks). `delete_engine_data` never follows symlinks and a data-delete failure never fails the uninstall (`data_deleted`, `data_errors`). The Engines page uninstall dialog defaults the checkbox to ticked, shows the formatted size capsule, and hides the row when size is 0. Tests: `tests/tts_server/test_engine_data_delete.py`, `tests/api/test_engines_data_routes.py`, `frontend/tests/unit/EngineCardUninstall.test.tsx`. |
 | 1.18.0  | 2026-12-25 | **XTTS keeps its model and latent cache in `plugin_data/xtts/` (#648); uninstall leaves plugin data alone.** See plugin-contract 1.24.0 for the mechanism (`ctx.subprocess_env`, `TTS_HOME`, the one-time model move). Lifecycle facts this spec now states: `DELETE /engines/{engine_id}` shuts the engine down, deletes the plugin folder and drops `last_test.json`; it does NOT delete the rest of `plugin_data/<engine_id>/` (settings, state, and for XTTS the 2 GB model and the latent cache), on purpose for settings so a reinstall keeps them. A user who wants the model gone deletes `plugin_data/xtts/` by hand. There is no engine reset that clears plugin data. The old per-user coqui model folder and `~/.cache/audiobook-studio/voices/` are no longer written; an existing model moves once on the next XTTS start. |
 | 1.17.1  | 2026-12-25 | **XTTS names a voice folder with no reference audio (#641).** When a request carries no `speaker_wav` and the voice folder has no WAVs and no cached latents, the XTTS worker (`_run_synthesis_loop`, `tts_engines/tts_xtts/plugin/core/xtts_inference.py`) now fails with "The voice folder <path> has no reference audio" before calling coqui. It used to pass the folder path itself as `speaker_wav` (the latent-cache key), and coqui decoding a directory through torchaudio/torchcodec failed with an FFmpeg library error. A folder with WAVs still falls back to its first WAV. Tests: `tts_engines/tts_xtts/tests/test_empty_variant_reference.py` (R1 revert-checked). |
 | 1.17.0  | 2026-12-25 | **XTTS verification uses the saved settings; an idle time of 0 keeps the model loaded (#622).** `XttsPlugin.run_test` takes `settings`, so `verification.verify_plugin` passes the saved settings (`_accepts_settings`) and they reach synthesis: with Keep Model Loaded off, verification no longer starts the warm worker, and the pool verification starts uses the saved idle time, the same as renders. `keep_model_loaded_idle_seconds = 0` now means what the settings schema says (no idle timeout): the warm worker is used and never unloads on idle. It used to skip the warm worker, so every render cold-loaded the model. The Verify now banner and the "No engine is on" callout show the model-loading line too (site-shell-and-book-pipeline.md 1.24.0). Tests: `tts_engines/tts_xtts/tests/test_verify_uses_warm_worker.py::test_verification_takes_the_saved_settings`, `tts_engines/tts_xtts/tests/test_warm_worker.py::test_idle_zero_keeps_the_warm_worker_with_no_timeout`. |
