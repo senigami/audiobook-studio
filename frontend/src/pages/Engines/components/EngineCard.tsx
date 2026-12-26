@@ -68,7 +68,12 @@ export const EngineCard: React.FC<{
     api
       .fetchEngineDataSize(engine.engine_id)
       .then((res) => {
-        if (!cancelled && typeof res?.bytes === 'number') {
+        if (
+          !cancelled &&
+          typeof res?.bytes === 'number' &&
+          Number.isFinite(res.bytes) &&
+          res.bytes >= 0
+        ) {
           setDataSizeBytes(res.bytes);
         }
       })
@@ -573,7 +578,14 @@ export const EngineCard: React.FC<{
                 deleteData: shouldDeleteData,
               });
               if (res.ok) {
-                onShowNotification?.('Plugin uninstalled successfully.');
+                const hasDataErrors =
+                  (typeof res.data_error_count === 'number' && res.data_error_count > 0) ||
+                  (Array.isArray(res.data_errors) && res.data_errors.length > 0);
+                onShowNotification?.(
+                  hasDataErrors
+                    ? 'Uninstalled, but some downloaded files could not be deleted.'
+                    : 'Plugin uninstalled successfully.',
+                );
                 await onUpdate();
               } else {
                 onShowNotification?.(res.message || 'Uninstall failed.');
@@ -610,7 +622,7 @@ export const EngineCard: React.FC<{
                     Also delete downloaded models and caches
                   </span>
                 </span>
-                {dataSizeBytes !== null && (
+                {dataSizeBytes !== null && Number.isFinite(dataSizeBytes) && dataSizeBytes >= 0 && (
                   <span className="uninstall-data-option__size">
                     {(() => {
                       const units = ['B', 'KB', 'MB', 'GB'];

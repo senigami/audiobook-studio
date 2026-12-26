@@ -127,4 +127,57 @@ describe('EngineCard uninstall data dialog', () => {
       screen.getByText(/settings and api keys are kept, so reinstalling picks them up/i),
     ).toBeInTheDocument();
   });
+
+  it('shows partial-delete warning when uninstall reports data errors', async () => {
+    vi.mocked(api.fetchEngineDataSize).mockResolvedValue({ bytes: 1024 * 1024 });
+    vi.mocked(api.removeEnginePlugin).mockResolvedValue({
+      ok: true,
+      data_deleted: false,
+      data_error_count: 1,
+      data_errors: ['Some downloaded files could not be deleted.'],
+    });
+    const onShowNotification = vi.fn();
+
+    render(
+      <EngineCard
+        engine={baseEngine}
+        onUpdate={vi.fn()}
+        onShowNotification={onShowNotification}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /xtts v2/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /uninstall/i }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /^uninstall$/i }),
+    );
+
+    await waitFor(() => {
+      expect(onShowNotification).toHaveBeenCalledWith(
+        'Uninstalled, but some downloaded files could not be deleted.',
+      );
+    });
+  });
+
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])(
+    'treats non-finite or negative data size (%s) as unknown with no size pill',
+    async (badBytes) => {
+      vi.mocked(api.fetchEngineDataSize).mockResolvedValue({ bytes: badBytes });
+
+      render(<EngineCard engine={baseEngine} onUpdate={vi.fn()} />);
+
+      fireEvent.click(screen.getByRole('button', { name: /xtts v2/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /uninstall/i }));
+
+      await waitFor(() => {
+        expect(api.fetchEngineDataSize).toHaveBeenCalledWith('xtts');
+      });
+
+      const checkbox = await screen.findByRole('checkbox', {
+        name: /also delete downloaded models and caches/i,
+      });
+      expect(checkbox).toBeInTheDocument();
+      expect(document.querySelector('.uninstall-data-option__size')).toBeNull();
+    },
+  );
 });

@@ -209,7 +209,10 @@ class VoiceBridge:
 
     def remove_plugin(self, engine_id: str, delete_data: bool = False) -> dict[str, Any]:
         """Uninstall a plugin."""
-        return self.remote.delete_engine(engine_id, delete_data=delete_data)
+        try:
+            return self.remote.delete_engine(engine_id, delete_data=delete_data)
+        finally:
+            self._forget_registry()
 
     def engine_data_size(self, engine_id: str) -> dict[str, Any]:
         """Return deletable data size in bytes for an engine."""

@@ -102,6 +102,22 @@ class TestSettingsStoreEngineData:
         with pytest.raises(ValueError):
             settings_store.delete_engine_data("../evil")
 
+    def test_kept_symlinked_settings_json_is_preserved_and_not_counted(
+        self, plugin_data_root: Path, tmp_path: Path
+    ) -> None:
+        eng = plugin_data_root / "xtts"
+        eng.mkdir(parents=True, exist_ok=True)
+        outside = tmp_path / "shared_settings.json"
+        outside.write_text('{"key": "secret"}', encoding="utf-8")
+        os.symlink(outside, eng / "settings.json")
+        _write_bytes(eng / "models" / "model.pth", 512)
+
+        assert settings_store.engine_data_size("xtts") == 512
+        result = settings_store.delete_engine_data("xtts")
+        assert result == {"deleted_bytes": 512, "errors": []}
+        assert (eng / "settings.json").is_symlink()
+        assert outside.exists()
+
 
 class TestTtsServerEngineDataRoutes:
     @pytest.fixture()
@@ -173,7 +189,9 @@ class TestTtsServerEngineDataRoutes:
         body = resp.json()
         assert body["ok"] is True
         assert body["data_deleted"] is False
-        assert body["data_errors"] == ["permission denied"]
+        assert body["data_error_count"] == 1
+        assert body["data_errors"] == ["Some downloaded files could not be deleted."]
+        assert "permission denied" not in str(body)
 
     def test_get_engine_data_size_returns_bytes(
         self, client, plugin_data_root: Path, tmp_path: Path
@@ -193,3 +211,4 @@ class TestTtsServerEngineDataRoutes:
     def test_get_engine_data_size_rejects_invalid_id(self, client) -> None:
         resp = client.get("/engines/bad!id/data-size")
         assert resp.status_code == 400
+        assert resp.json() == {"detail": "Invalid engine id."}

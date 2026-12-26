@@ -644,7 +644,7 @@ def get_engine_data_size(engine_id: str) -> dict[str, int]:
     try:
         settings_store.validate_engine_id(engine_id)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail="Invalid engine id.") from exc
     return {"bytes": settings_store.engine_data_size(engine_id)}
 
 
@@ -695,22 +695,34 @@ def delete_engine(engine_id: str, delete_data: bool = False) -> dict[str, Any]:
         _plugins = [p for p in _plugins if p.engine_id != engine_id]
 
     data_deleted = False
-    data_errors: list[str] = []
+    raw_errors: list[str] = []
     if delete_data:
         from app.tts_server import settings_store  # noqa: PLC0415
 
         try:
             res = settings_store.delete_engine_data(plugin.engine_id)
-            data_errors = list(res.get("errors") or [])
-            data_deleted = len(data_errors) == 0
+            raw_errors = list(res.get("errors") or [])
+            if raw_errors:
+                logger.warning(
+                    "Data deletion had %d error(s) for %s: %s",
+                    len(raw_errors),
+                    engine_id,
+                    raw_errors,
+                )
+            data_deleted = len(raw_errors) == 0
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("Data deletion failed for %s: %s", engine_id, exc)
-            data_errors = [str(exc)]
+            raw_errors = ["Data deletion failed."]
 
+    data_error_count = len(raw_errors)
+    data_errors = (
+        ["Some downloaded files could not be deleted."] if data_error_count else []
+    )
     return {
         "ok": True,
         "message": f"Successfully uninstalled plugin {engine_id}",
         "data_deleted": data_deleted,
+        "data_error_count": data_error_count,
         "data_errors": data_errors,
     }
 

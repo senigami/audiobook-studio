@@ -342,7 +342,8 @@ class TtsClient:
     def delete_engine(self, engine_id: str, delete_data: bool = False) -> dict[str, Any]:
         """DELETE /engines/{engine_id} — uninstall a plugin."""
         suffix = "?delete_data=true" if delete_data else ""
-        return self._delete(f"/engines/{_safe_id(engine_id)}{suffix}")
+        timeout = _INSTALL_TIMEOUT if delete_data else _CONNECT_TIMEOUT
+        return self._delete(f"/engines/{_safe_id(engine_id)}{suffix}", timeout=timeout)
 
     def engine_data_size(self, engine_id: str) -> dict[str, Any]:
         """GET /engines/{engine_id}/data-size — return deletable data size in bytes."""

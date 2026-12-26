@@ -485,7 +485,7 @@ def _walk_size_no_symlinks(directory: Path, *, skip_kept: bool = False) -> int:
     try:
         with os.scandir(directory) as it:
             for entry in it:
-                if skip_kept and entry.name in KEPT_DATA_FILES and not entry.is_symlink():
+                if skip_kept and entry.name in KEPT_DATA_FILES:
                     continue
                 if entry.is_symlink():
                     continue
@@ -556,7 +556,7 @@ def delete_engine_data(engine_id: str) -> dict[str, Any]:
         return {"deleted_bytes": 0, "errors": [f"{data_dir}: {exc}"]}
 
     for entry in entries:
-        if entry.name in KEPT_DATA_FILES and not entry.is_symlink():
+        if entry.name in KEPT_DATA_FILES:
             continue
         entry_path = Path(entry.path)
         try:

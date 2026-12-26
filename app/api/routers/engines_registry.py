@@ -7,12 +7,18 @@ import logging
 from typing import Any, Optional
 from fastapi import APIRouter, Body
 from fastapi.responses import JSONResponse
+from ...db.state import get_jobs
 from ...engines.bridge import create_voice_bridge
 from ...orchestration.scheduler.cap_limits import collect_limits
+from .engines_plugins import _BUSY_JOB_STATUSES
 from .engines_shared import ConcurrencyUpdateRequest, _check_engine_id
 from . import cap_guard
 
 logger = logging.getLogger(__name__)
+
+_UNINSTALL_BUSY_MESSAGE = (
+    "Finish or cancel the jobs in the queue before uninstalling an engine."
+)
 
 router = APIRouter(prefix="/api/engines", tags=["engines"])
 
@@ -285,29 +291,54 @@ def get_engine_requirements(engine_id: str):
 
 @router.delete("/{engine_id}")
 def remove_engine_plugin(engine_id: str, delete_data: bool = False):
-    """Remove an engine plugin."""
+    """Remove an engine plugin.
+
+    Refused with 409 while any job is active so an uninstall never tears down
+    an engine mid-render.
+    """
     from ...engines.behavior import clear_manifest_caches
+    from ...engines.errors import EngineUnavailableError
+    from ...engines.tts_client import TtsServerResponseError
     from ...tts_server.settings_store import validate_engine_id
     try:
         validate_engine_id(engine_id)
-    except ValueError as exc:
-        return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
+    except ValueError:
+        return JSONResponse({"status": "error", "message": "Unknown engine."}, status_code=400)
+    if any(getattr(job, "status", None) in _BUSY_JOB_STATUSES for job in get_jobs().values()):
+        return JSONResponse({"status": "error", "message": _UNINSTALL_BUSY_MESSAGE}, status_code=409)
     bridge = create_voice_bridge()
-    result = bridge.remove_plugin(engine_id, delete_data=delete_data)
-    clear_manifest_caches()
-    return result
+    try:
+        result = bridge.remove_plugin(engine_id, delete_data=delete_data)
+        clear_manifest_caches()
+        return result
+    except TtsServerResponseError as exc:
+        if exc.status_code == 409:
+            return JSONResponse({"status": "error", "message": _UNINSTALL_BUSY_MESSAGE}, status_code=409)
+        logger.exception("Plugin uninstall failed for %r", engine_id)
+        return JSONResponse({"status": "error", "message": "Failed to uninstall plugin"}, status_code=500)
+    except EngineUnavailableError:
+        logger.warning("TTS Server unavailable while uninstalling %r", engine_id, exc_info=True)
+        return JSONResponse({"status": "error", "message": "TTS Server is unavailable"}, status_code=503)
+    except Exception:
+        logger.exception("Plugin uninstall failed for %r", engine_id)
+        return JSONResponse({"status": "error", "message": "Failed to uninstall plugin"}, status_code=500)
 
 
 @router.get("/{engine_id}/data-size")
 def get_engine_data_size(engine_id: str):
     """Return deletable data size in bytes for an engine."""
+    from ...engines.errors import EngineUnavailableError
     from ...tts_server.settings_store import validate_engine_id
     try:
         validate_engine_id(engine_id)
-    except ValueError as exc:
-        return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
+    except ValueError:
+        return JSONResponse({"status": "error", "message": "Unknown engine."}, status_code=400)
     bridge = create_voice_bridge()
-    return bridge.engine_data_size(engine_id)
+    try:
+        return bridge.engine_data_size(engine_id)
+    except EngineUnavailableError:
+        logger.warning("TTS Server unavailable while fetching data size for %r", engine_id, exc_info=True)
+        return JSONResponse({"status": "error", "message": "TTS Server is unavailable"}, status_code=503)
 
 
 @router.get("/{engine_id}/logs")
