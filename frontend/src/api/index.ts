@@ -529,8 +529,19 @@ export const api = {
     const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/install`, { method: 'POST' });
     return parseApiResponse(res);
   },
-  removeEnginePlugin: async (engineId: string): Promise<any> => {
-    const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}`, { method: 'DELETE' });
+  removeEnginePlugin: async (
+    engineId: string,
+    options?: { deleteData?: boolean },
+  ): Promise<any> => {
+    const deleteData = options?.deleteData ?? false;
+    const res = await fetch(
+      `/api/engines/${encodeURIComponent(engineId)}?delete_data=${deleteData ? 'true' : 'false'}`,
+      { method: 'DELETE' },
+    );
+    return parseApiResponse(res);
+  },
+  fetchEngineDataSize: async (engineId: string): Promise<{ bytes: number }> => {
+    const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/data-size`);
     return parseApiResponse(res);
   },
   fetchEngineLogs: async (engineId: string): Promise<any> => {

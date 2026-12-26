@@ -472,3 +472,104 @@ def _check_type(value: Any, expected: str) -> bool:
     if expected == "number" and isinstance(value, bool):
         return False
     return isinstance(value, expected_types)
+
+
+KEPT_DATA_FILES: frozenset[str] = frozenset(
+    {"settings.json", "settings.json.bak", "state.json", "state.json.bak"}
+)
+
+
+def _walk_size_no_symlinks(directory: Path, *, skip_kept: bool = False) -> int:
+    """Return total byte size of regular files under *directory* without following symlinks."""
+    total = 0
+    try:
+        with os.scandir(directory) as it:
+            for entry in it:
+                if skip_kept and entry.name in KEPT_DATA_FILES:
+                    continue
+                if entry.is_symlink():
+                    continue
+                if entry.is_file(follow_symlinks=False):
+                    try:
+                        total += entry.stat(follow_symlinks=False).st_size
+                    except OSError:
+                        pass
+                elif entry.is_dir(follow_symlinks=False):
+                    total += _walk_size_no_symlinks(Path(entry.path), skip_kept=False)
+    except OSError:
+        return total
+    return total
+
+
+def engine_data_size(engine_id: str) -> int:
+    """Return total bytes of deletable data under ``plugin_data/<engine_id>/``.
+
+    Skips ``KEPT_DATA_FILES`` and never follows symlinks.
+    """
+    data_dir = plugin_data_dir(engine_id)
+    if not data_dir.exists():
+        return 0
+    return _walk_size_no_symlinks(data_dir, skip_kept=True)
+
+
+def _delete_tree_no_symlinks(directory: Path, errors: list[str]) -> int:
+    """Delete *directory* contents without following symlinks; return deleted bytes."""
+    deleted = 0
+    try:
+        entries = list(os.scandir(directory))
+    except OSError as exc:
+        errors.append(f"{directory}: {exc}")
+        return 0
+
+    for entry in entries:
+        entry_path = Path(entry.path)
+        try:
+            if entry.is_symlink():
+                entry_path.unlink()
+            elif entry.is_file(follow_symlinks=False):
+                size = entry.stat(follow_symlinks=False).st_size
+                entry_path.unlink()
+                deleted += size
+            elif entry.is_dir(follow_symlinks=False):
+                deleted += _delete_tree_no_symlinks(entry_path, errors)
+                entry_path.rmdir()
+        except OSError as exc:
+            errors.append(f"{entry_path}: {exc}")
+    return deleted
+
+
+def delete_engine_data(engine_id: str) -> dict[str, Any]:
+    """Delete downloaded models and caches under ``plugin_data/<engine_id>/``.
+
+    Keeps ``KEPT_DATA_FILES`` at the top level and never follows symlinks.
+    Returns ``{"deleted_bytes": int, "errors": list[str]}``.
+    """
+    data_dir = plugin_data_dir(engine_id)
+    if not data_dir.exists():
+        return {"deleted_bytes": 0, "errors": []}
+
+    deleted = 0
+    errors: list[str] = []
+    try:
+        entries = list(os.scandir(data_dir))
+    except OSError as exc:
+        return {"deleted_bytes": 0, "errors": [f"{data_dir}: {exc}"]}
+
+    for entry in entries:
+        if entry.name in KEPT_DATA_FILES:
+            continue
+        entry_path = Path(entry.path)
+        try:
+            if entry.is_symlink():
+                entry_path.unlink()
+            elif entry.is_file(follow_symlinks=False):
+                size = entry.stat(follow_symlinks=False).st_size
+                entry_path.unlink()
+                deleted += size
+            elif entry.is_dir(follow_symlinks=False):
+                deleted += _delete_tree_no_symlinks(entry_path, errors)
+                entry_path.rmdir()
+        except OSError as exc:
+            errors.append(f"{entry_path}: {exc}")
+
+    return {"deleted_bytes": deleted, "errors": errors}

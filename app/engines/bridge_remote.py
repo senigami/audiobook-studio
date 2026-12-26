@@ -155,9 +155,13 @@ class RemoteBridgeHandler:
         """Install dependencies via TTS Server."""
         return self._get_tts_client().install_dependencies(engine_id)
 
-    def delete_engine(self, engine_id: str) -> dict[str, Any]:
+    def delete_engine(self, engine_id: str, delete_data: bool = False) -> dict[str, Any]:
         """Delete/Uninstall engine via TTS Server."""
-        return self._get_tts_client().delete_engine(engine_id)
+        return self._get_tts_client().delete_engine(engine_id, delete_data=delete_data)
+
+    def engine_data_size(self, engine_id: str) -> dict[str, Any]:
+        """Return deletable data size in bytes via TTS Server."""
+        return self._get_tts_client().engine_data_size(engine_id)
 
     def import_plugin(self, file_content: bytes, filename: str) -> dict[str, Any]:
         """Import plugin zip via TTS Server."""

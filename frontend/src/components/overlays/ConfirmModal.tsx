@@ -14,6 +14,7 @@ interface ConfirmModalProps {
     cancelText?: string;
     isDestructive?: boolean;
     isAlert?: boolean;
+    children?: React.ReactNode;
 }
 
 export const ConfirmModal: React.FC<ConfirmModalProps> = ({
@@ -26,7 +27,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     confirmText,
     cancelText = 'Cancel',
     isDestructive = true,
-    isAlert = false
+    isAlert = false,
+    children
 }) => {
     // If it's an alert, default confirm text to 'Close' if not provided
     const finalConfirmText = confirmText || (isAlert ? 'Close' : 'Confirm');
@@ -129,6 +131,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
                                 ) : message}
                             </p>
                         </div>
+
+                        {children}
 
                         <div style={{ display: 'flex', gap: '12px', marginTop: '0.5rem' }}>
                             {!isAlert && (
