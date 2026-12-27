@@ -314,16 +314,17 @@ class OrchestratorPublishMixin:
                 # `skip_registry_dispatch`/`is_chapter_fanout` elsewhere in
                 # this codebase.
                 on_segment_tick = _payload.get("on_segment_tick")
-                if callable(on_segment_tick):
+                # A gated tick has no steadied estimate, so passing it on would
+                # put the raw one back on the map. Terminal ticks always pass.
+                gated = emitted is None and state_status not in {"done", "failed", "cancelled"}
+                if callable(on_segment_tick) and not gated:
                     # The Cast highlight paces itself on this ETA, so it gets the
                     # same steadied estimate as the segment's own frame. The raw
                     # `eta_seconds` extrapolates from the first sentence: a short
                     # opener makes the highlight race to the end and sit there.
-                    segment_eta = (
-                        (emitted or {}).get("active_segment_eta_seconds")
-                        or active_segment_eta_seconds
-                        or eta_seconds
-                    )
+                    segment_eta = (emitted or {}).get("active_segment_eta_seconds")
+                    if segment_eta is None:
+                        segment_eta = eta_seconds
                     try:
                         on_segment_tick(
                             segment_id=active_segment_id,

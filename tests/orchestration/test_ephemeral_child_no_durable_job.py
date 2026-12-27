@@ -559,8 +559,7 @@ def test_parent_job_status_running_before_any_child_completes(tmp_path):
             reset_progress_service()
 
 
-@pytest.mark.parametrize("progress, observed", [(0.0, None), (0.2, 4)])
-def test_live_map_eta_matches_the_segment_frame(progress, observed):
+def test_live_map_eta_follows_the_segment_frame_not_the_raw_estimate():
     """#566: the Cast highlight raced to 99% in 10 s of a 17 s section because
     the map carried the raw first-sentence extrapolation (or nothing at 0%)
     while the segment's own frame carried the steadied estimate.
@@ -575,25 +574,37 @@ def test_live_map_eta_matches_the_segment_frame(progress, observed):
         project_id="proj-1",
         chapter_id="chapter-eta",
         ephemeral=True,
-        payload={
-            "engine_id": "xtts",
-            "on_segment_tick": lambda **kw: ticks.append(kw),
-        },
-    )
-    orc._publish(
-        context=context,
-        status="running",
-        progress=progress,
-        eta_seconds=observed,
-        active_segment_id="seg-0",
-        active_segment_progress=progress,
-        active_segment_eta_seconds=20,
-        active_render_group_weight=450,
-        reason_code="SEGMENT_PROGRESS",
-        started_at=1.0,
+        payload={"engine_id": "xtts", "on_segment_tick": lambda **kw: ticks.append(kw)},
     )
 
-    frames = [f for f in orc.captured_frames if f.get("topic") == "segments.progress"]
-    assert len(frames) == 1 and len(ticks) == 1
-    assert ticks[0]["eta_seconds"] == frames[0]["payload"]["etaSeconds"]
-    assert ticks[0]["eta_seconds"] > 10
+    def _tick(progress: float, raw_eta: int | None, status: str = "running") -> None:
+        orc._publish(
+            context=context,
+            status=status,
+            progress=progress,
+            eta_seconds=raw_eta,
+            active_segment_id="seg-0",
+            active_segment_progress=progress,
+            active_segment_eta_seconds=raw_eta,
+            active_render_group_weight=450,
+            reason_code="SEGMENT_PROGRESS",
+            started_at=1.0,
+        )
+
+    # An engine with render history: the steadied estimate differs from the raw one.
+    with patch("app.db.performance.engine_sample_count", return_value=1000), \
+         patch("app.db.state_performance.seconds_per_char", return_value=0.04):
+        _tick(0.0, None)
+        _tick(0.2, 4)
+        _tick(0.2, 4)  # repeated line: the gate drops the frame
+        _tick(1.0, None, status="failed")
+
+    frames = [
+        f["payload"]["etaSeconds"] for f in orc.captured_frames
+        if f.get("topic") == "segments.progress" and f["payload"].get("status") == "running"
+    ]
+    live = [t["eta_seconds"] for t in ticks if t["status"] == "running"]
+    assert live == frames and len(live) == 2, "a gated tick must not reach the map"
+    assert live[0] == 18, "the baseline (450 chars at 0.04 s) paces the start"
+    assert live[1] > 4, "never the raw extrapolation"
+    assert ticks[-1]["status"] == "failed", "terminal ticks always reach the map"
