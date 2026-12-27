@@ -1,9 +1,9 @@
 # Live Event Stream Contract
 
 ```
-spec_version: 1.10.0
+spec_version: 1.10.1
 status: active
-updated: 2026-12-23
+updated: 2026-12-27
 sources:
   - app/api/ws.py
   - app/api/contracts/events.py
@@ -26,6 +26,7 @@ sources:
 
 | Version | Date       | Change                      |
 |---------|------------|-----------------------------|
+| 1.10.1 | 2026-12-27 | Corrections: the queue snapshot route is `/api/processing_queue`; `studio_job_event` is documented as internal, not a wire frame; the removed `stalled_segments` note is gone. |
 | 1.10.0  | 2026-12-23 | **`queue_item_status` gains `kind`; the first terminal status is final (#337, #336).** (1) Every `queue.items` / `queue_item_status` payload carries `kind` (what the job does: `synthesis`, `mixed`, `assembly`, `voice_build`, `voice_test`, `voice_ab_test`, `api_synthesis`); `engine` is the engine id and is display only. A gateway job's first frame carries its real engine id and `kind: "api_synthesis"` instead of `engine: null`. The frontend files History chips, labels and the finalizing hold by `kind`. Additive field; envelope `version` stays 1. (2) The terminal latch moves into `ProgressService` and is shared with the orchestrated publish path: after a job's first terminal only a re-entry or a repeat of the same terminal passes, so `done`/`failed` after `cancelled` (and `cancelled` after `done`) are dropped on every path; `delete_jobs` no longer clears it. See queue-jobs.md 1.31.0. |
 | 1.9.14  | 2026-12-22 | **`force` no longer lets a frame lift a terminal job out of its terminal state (#249 hardening).** `update_job` drops a forced update for a `done`/`failed`/`cancelled` job unless its status is terminal, a `queued`/`preparing` reset, or absent; the ProgressService emit gate refuses the same forced frames, and treats `completed` (the status `ChapterSynthesisTask` sends straight to the service) as terminal too. Forced status-less and terminal updates, and resets, are unchanged. See queue-jobs.md 1.27.0. |
 | 1.9.13  | 2026-12-22 | **Failed `active_segments_map` entries carry a closed `reason_code` and survive the terminal clear (s322 U6, guided failure recovery).** A `phase: "failed"` entry now includes `reason_code` set to one of `timeout`, `engine_unavailable`, `invalid_request`, `synthesis_failed` (the TTS Server codes, security.md 1.4.4; extracted from the job message by `failure_code_from_message`, anything else is omitted, never free text). The parent's terminal `active_segments_map` write keeps permanently failed entries instead of sending `{}`, so the chapter editor can name the failed lines and offer retry, engine settings or switch voice after the render ends. In-flight entries are still cleared. A failed segment-scoped retry (`api.generateSegments`, `_record_failed_segment_retry` in `orchestrator_helpers.py`) writes the same failed entries for its target segments that are not `done` in the DB (the handler stops at the first failed group, so groups before it rendered). The code is the last `(<code>, ref <id>)` in the message, which may be followed by a `[Engine: ...]` tag. Additive; the frontend contract types gain `'failed'`. |
@@ -322,6 +323,16 @@ interface TtsLogPayload {
 
 ---
 
+## `studio_job_event` is not a wire frame
+
+`ProgressService.publish` (`app/orchestration/progress/service.py`) builds a flat
+snake_case dict with `type: "studio_job_event"` as its internal payload, for the emit
+gate and as its return value. It is never handed to the broadcaster: `publish` broadcasts
+only `studio_event` envelopes built by `app/api/contracts/events.py`. Clients MUST NOT
+expect a `studio_job_event` frame on the socket.
+
+---
+
 ## Topic ownership and broadcast routing
 
 Defined by `update_job` in `app/db/state_jobs.py` (B13 docstring) and
@@ -606,7 +617,7 @@ directly (testing standard R3).
 ### Bootstrap
 
 On mount, `useQueueSync` calls `refreshQueue('bootstrap')`, which hits
-`GET /api/queue` (REST) and stores the result as the canonical snapshot.
+`GET /api/processing_queue` (REST) and stores the result as the canonical snapshot.
 
 `useJobs` bootstraps by sending a `jobs_snapshot_request` WebSocket message, which
 the server responds to with a `jobs_snapshot` frame (not a `studio_event` — this is
@@ -636,7 +647,7 @@ state accumulated during the disconnect.
 ### Fallback polling
 
 When the WebSocket is disconnected, `useQueueSync` falls back to polling
-`GET /api/queue` every 60 seconds. The poll stops as soon as the socket reconnects.
+`GET /api/processing_queue` every 60 seconds. The poll stops as soon as the socket reconnects.
 
 `useJobs` has **no** periodic polling. Snapshot hydration is event-driven only:
 one `jobs_snapshot_request` on (re)connect, plus explicit `refreshJobs()` calls on
@@ -891,7 +902,3 @@ Rules:
    fabricates an inflated bracket, but it does mean a genuinely-parallel
    render (`cap > 1`) with a not-yet-cached pool can still show a collapsed
    single-value ETA for its first segment of that pool.
-   `ChapterSynthesisTask.stalled_segments` (task 005) computes the
-   stalled-child list from the heartbeat monitor and is still unit-tested but
-   not threaded onto any live frame — that half of the original gap note is
-   unchanged and remains explicit follow-up work.

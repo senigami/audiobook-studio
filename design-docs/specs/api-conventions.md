@@ -1,9 +1,9 @@
 # API Conventions
 
 ```
-spec_version: 1.7.0
+spec_version: 1.7.1
 status: active
-updated: 2026-12-23
+updated: 2026-12-27
 sources:
   - app/api/web.py
   - app/api/tts_api.py
@@ -20,6 +20,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.7.1 | 2026-12-27 | Corrections: `artifact.mp3`, path helper behavior, `jobs_snapshot` wire shape, source references. |
 | 1.7.0   | 2026-12-23 | **Every chapter text save carries its base revision (#360 P2-12).** `PUT /api/chapters/{id}` with `text_content` and no (or an empty) `base_revision` is refused with `428 {status: "error", message}` and nothing written; a title or voice save needs none. Reverses the 1.5.0 "no `base_revision` keeps the old unconditional write": what is new is that the Cast editor was found saving text with no base (and re-sending unchanged text on every rename), so "the editor never sends one" could not be left to convention. Restore writes through the db layer and is unaffected. The Cast editor now sends the revision its draft was edited from, sends text only when it changed, and on a 409 keeps the draft, shows "This chapter changed somewhere else" with Load server copy, and pauses its text saves until the server copy has loaded; Save and prev/next refused for that reason shows the same toast again. |
 | 1.6.1   | 2026-12-23 | **Client reading of the envelope (#325).** Every success-path JSON read in `frontend/src/api/index.ts` goes through `parseApiResponse` (the two cap saves included, after their own refusal handling); only the 409 revision-conflict branches read their body directly, to keep the revision fields. A body that is not JSON (a proxy or crash page) no longer surfaces the JSON parser's message: a non-2xx rejects with `Request failed` and the HTTP status, a 2xx rejects with `Unexpected response from the server`. |
 | 1.6.0   | 2026-12-23 | **Manuscript import types (#503).** `POST /api/projects/{id}/chapters` with a `file` reads `.docx`, `.txt` and `.md` (text-processing.md Stage 0) and answers `400 {status: "error", message}` with nothing stored for any other type or an unreadable file (it used to decode every upload as UTF-8 text). New `POST /api/chapters/import-preview` (multipart `file`) reads the file the same way and returns `{status: "ok", word_count}`; it stores nothing and refuses the same files with the same 400. The Add chapters sheet uses it for `.docx` and `.md` rows. |
@@ -63,7 +64,7 @@ All error responses follow a single envelope:
 | `AnalysisError` | `status_code` from exception; body = `{"status": "error", "message": exc.message}` |
 | `HTTPException` | FastAPI default shape |
 
-Error messages MUST NOT include exception class names, stack traces, or internal path fragments. See the security note in `app/api/web.py`.
+Error messages MUST NOT include exception class names, stack traces, or internal path fragments. See `_public_job_message` in `app/api/tts_api.py`.
 
 **Client side.** `frontend/src/api/index.ts` reads every success-path JSON body through `parseApiResponse`, which rejects on a non-2xx status or a `status: "error"` body, with the envelope's `message` (or `detail`) and the HTTP status on the error. A body that is not JSON rejects with `Request failed` (non-2xx) or `Unexpected response from the server` (2xx), never the parser's own text.
 
@@ -133,7 +134,7 @@ The external TTS API has its own OpenAPI docs at `/api/v1/tts/docs` (separate Fa
 
 ## WebSocket (`/ws`)
 
-Single connection per client. All frames are JSON. The `/ws` endpoint and `jobs_snapshot_request` → `jobs_snapshot` handling live in `app/api/web.py:209`; `app/api/ws.py` holds the connection manager and `broadcast_*` helpers only.
+Single connection per client. All frames are JSON. The `/ws` endpoint and `jobs_snapshot_request` → `jobs_snapshot` handling live in `app/api/web.py` (`websocket_endpoint`); `app/api/ws.py` holds the connection manager and `broadcast_*` helpers only.
 
 ### Incoming frames (client → server)
 
@@ -148,7 +149,7 @@ Single connection per client. All frames are JSON. The `/ws` endpoint and `jobs_
 | `jobs_snapshot` | Control frame | `{"type": "jobs_snapshot", "jobs": [...]}` — responds to explicit request |
 | Studio live events | Domain events | See [live-events.md](live-events.md) for envelope shape |
 
-`jobs_snapshot` is a **control frame** (`eventKind: "control"`), not a domain live event. It MUST NOT be processed by domain event handlers. Frontend MUST NOT poll for snapshots on a timer — hydration is event-driven only.
+`jobs_snapshot` is a **control frame**, not a domain live event: it carries no `eventKind` field on the wire. It MUST NOT be processed by domain event handlers. Frontend MUST NOT poll for snapshots on a timer — hydration is event-driven only.
 
 ---
 
@@ -190,7 +191,7 @@ The format value MUST be validated against a constant tuple before use. User-sup
 | Mount | Path pattern | Notes |
 |-------|-------------|-------|
 | React build | `/assets/` | Served from `frontend/dist/assets` |
-| Voice samples | `/out/voices/{path}` | Only `sample.mp3` and `sample.wav` — no traversal |
+| Voice samples | `/out/voices/{path}` | Only `sample.mp3`, `sample.wav` and `artifact.mp3`; no traversal |
 | Project covers | `/projects/{project_id}/cover/{filename}` | Containment-checked |
 | M4B audiobooks | `/projects/{project_id}/m4b/{filename}` | `.m4b`, images, metadata sidecars |
 | SPA catch-all | `/{full_path}` | → `index.html` |
@@ -212,9 +213,9 @@ Any path value derived from request data, DB values, file uploads, or user-edita
 | `secure_join_flat()` | Flat (no subdirectory) join |
 | `find_secure_file()` | Locate a file with strict name validation |
 
-These helpers implement: strict name regex → join → `os.path.normpath` → `startswith(base + os.sep)` check.
+These helpers join and then check `startswith(base + os.sep)`. `contained_path` normalizes with `os.path.normpath`; `safe_join`, `secure_join_flat` and `find_secure_file` use `os.path.abspath(os.path.realpath(...))`.
 
-**MUST NOT** use `Path.resolve()` + `Path.is_relative_to()` as the barrier — this is explicitly disallowed. The `os.path.normpath` + `startswith` pattern is the required implementation.
+**MUST NOT** use `Path.resolve()` + `Path.is_relative_to()` as the barrier — this is explicitly disallowed. One of the two normalize + `startswith` forms above is the required implementation (see `security.md`).
 
 ### Traversal violations
 

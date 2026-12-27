@@ -1,8 +1,8 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.19.0
-updated: 2026-12-26
+spec_version: 1.19.1
+updated: 2026-12-27
 status: active
 sources:
   - app/tts_server/server.py
@@ -29,6 +29,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.19.1 | 2026-12-27 | Corrections: verification state path, `SDK_VERSION` 1.6, which settings writes clear verification. |
 | 1.19.0  | 2026-12-26 | **Uninstalling an engine can also delete its downloaded models and caches (#654).** `DELETE /engines/{engine_id}` and `DELETE /api/engines/{engine_id}` accept `delete_data=true|false` (default `false`); `DELETE /api/engines/{engine_id}` refuses with 409 while any job is active. `GET /engines/{engine_id}/data-size` and `GET /api/engines/{engine_id}/data-size` return `{"bytes": int}` for deletable data under `plugin_data/<engine_id>/` (always keeping `settings.json`, `settings.json.bak`, `state.json`, `state.json.bak`, even when symlinked, and skipping other symlinks). `delete_engine_data` never follows symlinks and a data-delete failure never fails the uninstall (`data_deleted`, `data_error_count`, generic `data_errors`, with paths logged server-side). The Engines page uninstall dialog defaults the checkbox to ticked, shows the formatted size capsule (omitted for non-finite or negative values), hides the row when size is 0, and notifies on partial data-delete failure. Tests: `tests/tts_server/test_engine_data_delete.py`, `tests/api/test_engines_data_routes.py`, `frontend/tests/unit/EngineCardUninstall.test.tsx`. |
 | 1.18.0  | 2026-12-25 | **XTTS keeps its model and latent cache in `plugin_data/xtts/` (#648); uninstall leaves plugin data alone.** See plugin-contract 1.24.0 for the mechanism (`ctx.subprocess_env`, `TTS_HOME`, the one-time model move). Lifecycle facts this spec now states: `DELETE /engines/{engine_id}` shuts the engine down, deletes the plugin folder and drops `last_test.json`; it does NOT delete the rest of `plugin_data/<engine_id>/` (settings, state, and for XTTS the 2 GB model and the latent cache), on purpose for settings so a reinstall keeps them. A user who wants the model gone deletes `plugin_data/xtts/` by hand. There is no engine reset that clears plugin data. The old per-user coqui model folder and `~/.cache/audiobook-studio/voices/` are no longer written; an existing model moves once on the next XTTS start. |
 | 1.17.1  | 2026-12-25 | **XTTS names a voice folder with no reference audio (#641).** When a request carries no `speaker_wav` and the voice folder has no WAVs and no cached latents, the XTTS worker (`_run_synthesis_loop`, `tts_engines/tts_xtts/plugin/core/xtts_inference.py`) now fails with "The voice folder <path> has no reference audio" before calling coqui. It used to pass the folder path itself as `speaker_wav` (the latent-cache key), and coqui decoding a directory through torchaudio/torchcodec failed with an FFmpeg library error. A folder with WAVs still falls back to its first WAV. Tests: `tts_engines/tts_xtts/tests/test_empty_variant_reference.py` (R1 revert-checked). |
@@ -142,7 +143,7 @@ trusts it for production work.
 2. `run_test()` executes a full synthesis round-trip using the engine's bundled
    `test_sample` and `test_text` assets (declared in `manifest.json`).
 3. On success: result metadata and a hash of the plugin state are persisted to
-   `plugin_dir/state.json`. Status advances to `ready`.
+   `PLUGIN_DATA_DIR/<engine_id>/state.json`. Status advances to `ready`.
    `run_test()` reads its reference voice from the plugin's own `assets/` folder, so
    verification never depends on a voice in the user's library. The SDK writes its output
    to `assets/test_output.wav`, which each plugin's `.gitignore` keeps out of git.
@@ -364,7 +365,7 @@ permanent architectural constraint, not a temporary gap.
 ## Plugin SDK and import boundary
 
 `studio_plugin_sdk/` (repo root) is the real top-level SDK package
-(`SDK_VERSION = "1.5"`, ships `py.typed`): `types`, `engine` (StudioTTSEngine),
+(`SDK_VERSION = "1.6"`, ships `py.typed`): `types`, `engine` (StudioTTSEngine),
 `engine_adapter` (VoiceEngineAdapter Protocol + the four request helpers),
 `engine_models`, `engine_errors`, `context`, `plugin_utils`, `errors`, `text`,
 `proc`, `audio`, `_import_utils`.
@@ -418,5 +419,6 @@ Studio's internal session/segment model and MAY import `app.*` freely. Consequen
   `app.db`, etc.). The dependency arrow points one way: Studio → TTS Server.
 - Studio's main process MUST NOT load engine plugin code directly, even for
   inspection. All engine metadata is fetched via the registry.
-- Settings updates MUST NOT leave an engine in `ready` status; verification MUST be
-  invalidated on every settings write.
+- A settings write that changes any setting other than `enabled` MUST NOT leave an
+  engine in `ready` status; verification MUST be invalidated. Writes that change only
+  `enabled` or read-only settings keep verification (see Verification flow).
