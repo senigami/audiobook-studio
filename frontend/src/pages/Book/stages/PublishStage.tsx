@@ -4,9 +4,25 @@ import { BookIdentityStrip } from '@/pages/Book/components/BookIdentityStrip';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import { AssemblyPanel } from '@/pages/ProjectDetail/components/AssemblyPanel';
 import { AssemblyProgress } from '@/pages/ProjectDetail/components/AssemblyProgress';
-import { deriveChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
+import { deriveChapterLifecycle, hasChangedAudio } from '@/pages/Book/lib/chapterLifecycle';
+import { ConfirmModal } from '@/components/overlays/ConfirmModal';
+import type { StaleChapter } from '@/api';
 import { formatFileSize, formatLength, formatRelativeTime } from '@/utils/format';
 import { pickRelevantJob } from '@/utils/jobSelection';
+
+function changedChaptersPrompt(chapters: StaleChapter[]) {
+  if (chapters.length === 1) {
+    return {
+      title: `“${chapters[0].title}” changed after it was rendered.`,
+      message: 'The audiobook would use its old audio.',
+    };
+  }
+  const names = new Intl.ListFormat('en', { type: 'conjunction' }).format(chapters.map((chapter) => `“${chapter.title}”`));
+  return {
+    title: `${chapters.length} chapters changed after they were rendered.`,
+    message: `The audiobook would use the old audio for ${names}.`,
+  };
+}
 
 export function PublishStage() {
   const {
@@ -18,6 +34,10 @@ export function PublishStage() {
   } = useBookDataContext();
   const [isAssemblyMode, setIsAssemblyMode] = useState(false);
   const [selectedChapterIds, setSelectedChapterIds] = useState<Set<string>>(new Set());
+  // Changed chapters the person ticked knowing they use the old audio. One that
+  // changes after it was ticked is not here, so the server asks about it.
+  const [acceptedStaleIds, setAcceptedStaleIds] = useState<Set<string>>(new Set());
+  const [refusedChapters, setRefusedChapters] = useState<StaleChapter[]>([]);
   // When the picker closes, focus goes back to Assemble Project (#610).
   const assembleButtonRef = useRef<HTMLButtonElement>(null);
   const wasAssemblyMode = useRef(false);
@@ -47,13 +67,28 @@ export function PublishStage() {
     [chapters],
   );
 
+  const changedChapterIds = useMemo(
+    () => chapters.filter(hasChangedAudio).map((chapter) => chapter.id),
+    [chapters],
+  );
+
   const startAssemblySelection = () => {
     setSelectedChapterIds(new Set(renderedChapterIds));
+    setAcceptedStaleIds(new Set());
     setIsAssemblyMode(true);
   };
 
   const toggleChapter = (chapterId: string) => {
-    if (!renderedChapterIds.includes(chapterId)) return;
+    const isChanged = changedChapterIds.includes(chapterId);
+    const isSelected = selectedChapterIds.has(chapterId);
+    if (!isSelected && !isChanged && !renderedChapterIds.includes(chapterId)) return;
+    const accepting = isChanged && !isSelected;
+    setAcceptedStaleIds((current) => {
+      const next = new Set(current);
+      if (accepting) next.add(chapterId);
+      else next.delete(chapterId);
+      return next;
+    });
     setSelectedChapterIds((current) => {
       const next = new Set(current);
       if (next.has(chapterId)) {
@@ -66,14 +101,26 @@ export function PublishStage() {
   };
 
   const toggleAllRendered = () => {
-    setSelectedChapterIds((current) => (
-      current.size === renderedChapterIds.length ? new Set() : new Set(renderedChapterIds)
-    ));
+    setSelectedChapterIds((current) => {
+      const next = new Set(current);
+      const allSelected = renderedChapterIds.every((id) => next.has(id));
+      renderedChapterIds.forEach((id) => (allSelected ? next.delete(id) : next.add(id)));
+      return next;
+    });
   };
 
-  const confirmAssembly = () => {
-    void actions.handleAssembleProject(Array.from(selectedChapterIds));
-    setIsAssemblyMode(false);
+  const assemble = async (acceptedIds: Set<string>) => {
+    const chapterIds = Array.from(selectedChapterIds);
+    const result = await actions.handleAssembleProject(chapterIds, chapterIds.filter((id) => acceptedIds.has(id)));
+    if (result.ok) setIsAssemblyMode(false);
+    else if (result.staleChapters) setRefusedChapters(result.staleChapters);
+  };
+
+  const acceptOldAudio = () => {
+    const accepted = new Set([...acceptedStaleIds, ...refusedChapters.map((chapter) => chapter.id)]);
+    setAcceptedStaleIds(accepted);
+    setRefusedChapters([]);
+    void assemble(accepted);
   };
 
   if (!project) {
@@ -101,7 +148,7 @@ export function PublishStage() {
             onToggleChapter={toggleChapter}
             onSelectAllRendered={toggleAllRendered}
             onCancel={() => setIsAssemblyMode(false)}
-            onConfirm={confirmAssembly}
+            onConfirm={() => { void assemble(acceptedStaleIds); }}
           />
         ) : (
           <AssemblyPanel
@@ -120,6 +167,15 @@ export function PublishStage() {
       <aside className="publish-stage__sidebar">
         <BookIdentityStrip project={project} />
       </aside>
+
+      <ConfirmModal
+        isOpen={refusedChapters.length > 0}
+        {...changedChaptersPrompt(refusedChapters)}
+        confirmText="Use Old Audio"
+        isDestructive={false}
+        onConfirm={acceptOldAudio}
+        onCancel={() => setRefusedChapters([])}
+      />
     </section>
   );
 }

@@ -50,8 +50,8 @@ describe('AssemblyChapterPicker', () => {
     const draftCheckbox = screen.getAllByRole('checkbox')[1];
     expect(renderedCheckbox).toBeChecked();
     expect(draftCheckbox).toBeDisabled();
-    expect(screen.getByText('Rendered')).toBeInTheDocument();
-    expect(screen.getByText('Draft')).toBeInTheDocument();
+    expect(screen.queryByText('Rendered')).not.toBeInTheDocument();
+    expect(screen.getByText('Not rendered yet')).toBeInTheDocument();
 
     fireEvent.click(renderedCheckbox);
     expect(onToggleChapter).toHaveBeenCalledWith('rendered');
@@ -59,7 +59,45 @@ describe('AssemblyChapterPicker', () => {
     fireEvent.click(screen.getByRole('button', { name: /Select all rendered/i }));
     expect(onSelectAllRendered).toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Assembly (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Assembly' }));
     expect(onConfirm).toHaveBeenCalled();
+  });
+
+  it('keeps focus on Confirm Assembly while sending, and ignores a second click', () => {
+    const onConfirm = vi.fn();
+    const props = {
+      chapters: [makeChapter({ id: 'a', audio_status: 'done' })], selectedChapterIds: new Set(['a']),
+      onToggleChapter: vi.fn(), onSelectAllRendered: vi.fn(), onCancel: vi.fn(), onConfirm,
+    };
+    const { rerender } = render(<AssemblyChapterPicker {...props} />);
+    const confirm = screen.getByRole('button', { name: 'Confirm Assembly' });
+    confirm.focus();
+    rerender(<AssemblyChapterPicker {...props} submitting />);
+    expect(confirm).toBeEnabled();
+    expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    expect(confirm).toHaveFocus();
+    fireEvent.click(confirm);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('offers a changed chapter that still has audio and says when the old audio is used', () => {
+    const changed = { audio_file_path: 'chapter.wav', audio_generated_at: 10, text_last_modified: 20 };
+    const props = {
+      chapters: [
+        makeChapter({ id: 'changed', title: 'Changed', ...changed }),
+        makeChapter({ id: 'gone', title: 'Changed, audio gone', ...changed, audio_file_path: null }),
+        makeChapter({ id: 'broken', title: 'Broken', audio_status: 'error' }),
+      ],
+      onToggleChapter: vi.fn(), onSelectAllRendered: vi.fn(), onCancel: vi.fn(), onConfirm: vi.fn(),
+    };
+    const { rerender } = render(<AssemblyChapterPicker {...props} selectedChapterIds={new Set()} />);
+    const [first, second, third] = screen.getAllByRole('checkbox');
+    expect(first).toBeEnabled();
+    expect(first).toHaveAccessibleName(/Changed since it was rendered$/);
+    expect(second).toBeDisabled();
+    expect(third).toHaveAccessibleName(/The last render failed/);
+
+    rerender(<AssemblyChapterPicker {...props} selectedChapterIds={new Set(['changed'])} />);
+    expect(screen.getByText('Changed since it was rendered. Uses the old audio.')).toBeInTheDocument();
   });
 });

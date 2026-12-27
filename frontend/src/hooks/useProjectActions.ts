@@ -1,9 +1,15 @@
 import { useState, useRef } from 'react';
 import { clearLastChapterTab } from '@/pages/Book/lib/chapterTab';
 import { usePendingDeletes } from '@/hooks/usePendingDeletes';
-import { api } from '@/api';
+import { api, type AssemblyError, type StaleChapter } from '@/api';
 import { emitToast } from '@/utils/toast';
 import type { Chapter } from '@/types';
+
+export interface AssemblyStart {
+  ok: boolean;
+  /** Changed chapters the server refused because nobody accepted their old audio. */
+  staleChapters?: StaleChapter[];
+}
 
 export function useProjectActions(
   projectId: string,
@@ -168,18 +174,31 @@ export function useProjectActions(
     }
   };
 
-  const handleAssembleProject = async (chapterIds: string[]) => {
+  const handleAssembleProject = async (chapterIds: string[], allowStaleIds: string[] = []): Promise<AssemblyStart> => {
     setSubmitting(true);
     try {
-        await api.assembleProject(projectId, chapterIds);
-        await onDataRefresh();
-        return true;
+        await api.assembleProject(projectId, chapterIds, allowStaleIds);
     } catch (e) {
+        setSubmitting(false);
+        const { staleChapters, message } = e as AssemblyError;
+        if (staleChapters?.length) {
+            // The list on screen predates the change, so bring it up to date.
+            void onDataRefresh().catch((err) => console.error("Refresh after a changed chapter failed", err));
+            return { ok: false, staleChapters };
+        }
         console.error("Assembly failed", e);
-        return false;
+        emitToast(`Couldn’t assemble the book. ${message}`, undefined, { tone: 'error' });
+        return { ok: false };
+    }
+    try {
+        await onDataRefresh();
+    } catch (e) {
+        // The assembly is running; a failed refresh must not read as a refusal.
+        console.error("Refresh after starting the assembly failed", e);
     } finally {
       setSubmitting(false);
     }
+    return { ok: true };
   };
 
   const handleDeleteAudiobook = async (filename: string) => {

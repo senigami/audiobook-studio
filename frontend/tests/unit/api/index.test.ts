@@ -36,6 +36,23 @@ describe('api methods', () => {
         expect(global.fetch).toHaveBeenCalledWith('/api/projects/1/assemble', expect.anything())
     })
 
+    it('assembleProject sends the accepted changed chapters and reads why the server refused', async () => {
+        const answer = (status: number, body: unknown) =>
+            (global.fetch as any).mockResolvedValueOnce(new Response(JSON.stringify(body), { status }))
+
+        answer(409, { error: 'These chapters changed', stale_chapters: ['Salt'], stale_chapter_ids: ['c2'] })
+        await expect(api.assembleProject('1', ['c1', 'c2'], ['c1'])).rejects.toMatchObject({
+            status: 409, staleChapters: [{ id: 'c2', title: 'Salt' }],
+        })
+        const sent = (global.fetch as any).mock.calls.at(-1)[1].body as FormData
+        expect(sent.get('allow_stale_ids')).toBe('["c1"]')
+
+        answer(400, { error: 'The audio file for “Salt” is missing.' })
+        const refusal = await api.assembleProject('1', ['c1']).catch((e) => e)
+        expect(refusal.message).toBe('The audio file for “Salt” is missing.')
+        expect(refusal.staleChapters).toBeUndefined()
+    })
+
     it('chapters', async () => {
         await api.fetchChapters('1')
         expect(global.fetch).toHaveBeenCalledWith('/api/projects/1/chapters')

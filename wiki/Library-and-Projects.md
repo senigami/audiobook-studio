@@ -104,7 +104,7 @@ The reader needs the chapter's timing, which Studio saves when it renders. If a 
 
 ## Publish
 
-Pick which rendered chapters go into the book, then assemble. Studio encodes each chapter once and joins the encodes into one `.m4b`, so later assemblies after a small fix are quick. Past assemblies are listed with their date, length and size, and can be downloaded or deleted (with Undo).
+Pick which chapters go into the book, then assemble. If you changed a chapter after rendering it, you can tick it to use its old audio, or render it again first. Studio encodes each chapter once and joins the encodes into one `.m4b`, so later assemblies after a small fix are quick. Past assemblies are listed with their date, length and size, and can be downloaded or deleted (with Undo).
 
 Cancelling an assembly stops it and cleans up the half-built file. A book appears in the list only when it is complete.
 

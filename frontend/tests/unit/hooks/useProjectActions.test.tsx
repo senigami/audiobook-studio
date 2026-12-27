@@ -280,8 +280,35 @@ describe('useProjectActions', () => {
       success = await result.current.handleAssembleProject(['c1', 'c2']);
     });
 
-    expect(success).toBe(true);
-    expect(api.assembleProject).toHaveBeenCalledWith(projectId, ['c1', 'c2']);
+    expect(success).toEqual({ ok: true });
+    expect(api.assembleProject).toHaveBeenCalledWith(projectId, ['c1', 'c2'], []);
+  });
+
+  it('hands back the changed chapters the server refused, without an error message', async () => {
+    const toastSpy = vi.spyOn(toast, 'emitToast').mockImplementation(() => undefined);
+    const staleChapters = [{ id: 'c2', title: 'Salt and Iron' }];
+    (api.assembleProject as any).mockRejectedValue(Object.assign(new Error('changed'), { status: 409, staleChapters }));
+    const { result } = renderHook(() => useProjectActions(projectId, onDataRefresh, navigate));
+    let outcome;
+    await act(async () => { outcome = await result.current.handleAssembleProject(['c1', 'c2'], ['c1']); });
+    expect(outcome).toEqual({ ok: false, staleChapters });
+    expect(api.assembleProject).toHaveBeenCalledWith(projectId, ['c1', 'c2'], ['c1']);
+    expect(toastSpy).not.toHaveBeenCalled();
+    expect(onDataRefresh).toHaveBeenCalledTimes(1);
+    expect(result.current.submitting).toBe(false);
+  });
+
+  it('shows why the assembly was refused', async () => {
+    const toastSpy = vi.spyOn(toast, 'emitToast').mockImplementation(() => undefined);
+    (api.assembleProject as any).mockRejectedValue(new Error('The audio file for “Salt and Iron” is missing. Render that chapter again.'));
+    const { result } = renderHook(() => useProjectActions(projectId, onDataRefresh, navigate));
+    let outcome;
+    await act(async () => { outcome = await result.current.handleAssembleProject(['c1']); });
+    expect(outcome).toEqual({ ok: false });
+    expect(toastSpy).toHaveBeenCalledWith(
+      'Couldn’t assemble the book. The audio file for “Salt and Iron” is missing. Render that chapter again.',
+      undefined, { tone: 'error' },
+    );
   });
   // #337: Queue Remaining skips chapters a live job already covers, except
   // the book assembly. Pinned for every engine/kind pair the backend sends.

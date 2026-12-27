@@ -115,6 +115,24 @@ def test_orchestrator_dispatch_executes_assembly_task_run(clean_db, monkeypatch,
     assert run.call_args.args[0].task_id == response.json()["job_id"]
 
 
+def test_run_creates_the_books_folder_when_it_is_missing(clean_db):
+    """The demo book is restored without an m4b folder, so its first assembly failed."""
+    pid = create_project("Restored")
+    m4b_dir = get_project_m4b_dir(pid)
+    shutil.rmtree(m4b_dir)
+
+    def encode(*, output_m4b, **_kwargs):
+        Path(output_m4b).write_bytes(b"book")
+        return 0
+
+    with patch("app.engines.audiobook_utils.assemble_audiobook", side_effect=encode):
+        result = AssemblyTask(
+            task_id="restored", output_path=m4b_dir / "book.m4b", project_id=pid, book_title="Restored", chapters=[],
+        ).run()
+
+    assert result.status == "completed", result.message
+
+
 class _FakeEncoder:
     """Stands in for the ffmpeg subprocess: blocks until terminated."""
 

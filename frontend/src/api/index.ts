@@ -67,6 +67,25 @@ const parseApiResponse = async (res: Response) => {
   return data;
 };
 
+export interface StaleChapter { id: string; title: string }
+
+export type AssemblyError = Error & { status?: number; staleChapters?: StaleChapter[] };
+
+// The assemble route answers `error` (not `message`), and names the changed
+// chapters nobody accepted.
+const readAssemblyRefusal = async (res: Response): Promise<AssemblyError> => {
+  const data = await res.json().catch(() => null);
+  const error = new Error(data?.error || data?.message || 'The server did not say why.') as AssemblyError;
+  error.status = res.status;
+  if (res.status === 409 && Array.isArray(data?.stale_chapter_ids)) {
+    error.staleChapters = data.stale_chapter_ids.map((id: string, index: number) => ({
+      id,
+      title: data.stale_chapters?.[index] ?? '',
+    }));
+  }
+  return error;
+};
+
 // parseApiResponse would turn an object `detail` into "[object Object]", so the
 // two cap saves read their own failures.
 const failCapSave = async (res: Response): Promise<never> => {
@@ -139,12 +158,18 @@ export const api = {
     const res = await fetch(`/api/projects/${projectId}`, { method: 'DELETE' });
     return parseApiResponse(res);
   },
-  assembleProject: async (projectId: string, chapterIds?: string[]): Promise<any> => {
+  // allowStaleIds: changed chapters whose old audio the person accepted. The
+  // server refuses any other changed chapter with 409 and names it.
+  assembleProject: async (projectId: string, chapterIds?: string[], allowStaleIds: string[] = []): Promise<any> => {
     const formData = new FormData();
     if (chapterIds) {
         formData.append('chapter_ids', JSON.stringify(chapterIds));
     }
+    if (allowStaleIds.length > 0) {
+        formData.append('allow_stale_ids', JSON.stringify(allowStaleIds));
+    }
     const res = await fetch(`/api/projects/${projectId}/assemble`, { method: 'POST', body: formData });
+    if (!res.ok) throw await readAssemblyRefusal(res);
     return parseApiResponse(res);
   },
   // --- Backups ---

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { PublishStage } from '@/pages/Book/stages/PublishStage';
@@ -82,7 +82,7 @@ const assemblyJob: Job = {
 };
 
 describe('PublishStage', () => {
-  const handleAssembleProject = vi.fn();
+  const handleAssembleProject = vi.fn().mockResolvedValue({ ok: true });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -120,9 +120,84 @@ describe('PublishStage', () => {
     expect(checkboxes[0]).toBeChecked();
     expect(checkboxes[1]).toBeDisabled();
 
-    fireEvent.click(within(picker).getByRole('button', { name: 'Confirm Assembly (1)' }));
+    fireEvent.click(within(picker).getByRole('button', { name: 'Confirm Assembly' }));
 
-    expect(handleAssembleProject).toHaveBeenCalledWith(['rendered']);
+    expect(handleAssembleProject).toHaveBeenCalledWith(['rendered'], []);
+    expect(await screen.findByRole('button', { name: /Assemble Project/i })).toBeInTheDocument();
+  });
+
+  describe('changed chapters (#575)', () => {
+    const changed = { audio_status: 'unprocessed' as const, audio_file_path: 'chapter.wav', audio_generated_at: 10, text_last_modified: 20 };
+    const open = async (chapters: Chapter[]) => {
+      vi.mocked(useBookDataContext).mockReturnValue({ ...vi.mocked(useBookDataContext)(), chapters } as any);
+      const view = render(<PublishStage />);
+      fireEvent.click(screen.getByRole('button', { name: /Assemble Project/i }));
+      const picker = await screen.findByRole('region', { name: 'Assembly chapter selection' });
+      return { picker, confirm: within(picker).getByRole('button', { name: 'Confirm Assembly' }), ...view };
+    };
+    const salt = makeChapter({ id: 'salt', title: 'Salt and Iron', audio_status: 'done' });
+    const road = makeChapter({ id: 'road', title: 'The Long Road', ...changed });
+
+    it('starts a changed chapter unticked and sends it as accepted once ticked', async () => {
+      const { picker, confirm } = await open([salt, road]);
+      const [saltBox, roadBox] = within(picker).getAllByRole('checkbox');
+      expect(saltBox).toBeChecked();
+      expect(roadBox).not.toBeChecked();
+
+      const selectAll = within(picker).getByRole('button', { name: /Select all rendered/i });
+      fireEvent.click(roadBox);
+      // Select all rendered leaves the changed chapter as the person set it.
+      fireEvent.click(selectAll);
+      expect(saltBox).not.toBeChecked();
+      expect(roadBox).toBeChecked();
+      fireEvent.click(selectAll);
+
+      fireEvent.click(confirm);
+      const [ids, accepted] = handleAssembleProject.mock.calls[0];
+      expect([...ids].sort()).toEqual(['road', 'salt']);
+      expect(accepted).toEqual(['road']);
+      await waitFor(() => expect(picker).not.toBeInTheDocument());
+    });
+
+    it('asks about a chapter that changed after the list opened, and never accepts it by itself', async () => {
+      handleAssembleProject.mockResolvedValueOnce({ ok: false, staleChapters: [{ id: 'salt', title: 'Salt and Iron' }] });
+      const { picker, confirm, rerender } = await open([salt, road]);
+      vi.mocked(useBookDataContext).mockReturnValue({
+        ...vi.mocked(useBookDataContext)(), chapters: [{ ...salt, ...changed }, road],
+      } as any);
+      rerender(<PublishStage />);
+
+      fireEvent.click(confirm);
+      expect(handleAssembleProject).toHaveBeenLastCalledWith(['salt'], []);
+      const dialog = await screen.findByRole('dialog', { name: '“Salt and Iron” changed after it was rendered.' });
+      expect(within(dialog).getByText('The audiobook would use its old audio.')).toBeInTheDocument();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Use Old Audio' }));
+      expect(handleAssembleProject).toHaveBeenLastCalledWith(['salt'], ['salt']);
+      await waitFor(() => expect(picker).not.toBeInTheDocument());
+    });
+
+    it('keeps the list and its ticks when the dialog is cancelled, and names several chapters', async () => {
+      handleAssembleProject.mockResolvedValueOnce({
+        ok: false, staleChapters: [{ id: 'salt', title: 'Salt and Iron' }, { id: 'road', title: 'The Long Road' }],
+      });
+      const { picker, confirm } = await open([salt, road]);
+      fireEvent.click(confirm);
+      const dialog = await screen.findByRole('dialog', { name: '2 chapters changed after they were rendered.' });
+      expect(within(dialog).getByText('The audiobook would use the old audio for “Salt and Iron” and “The Long Road”.')).toBeInTheDocument();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      expect(handleAssembleProject).toHaveBeenCalledTimes(1);
+      expect(within(picker).getAllByRole('checkbox')[0]).toBeChecked();
+    });
+
+    it('stays on the list when the assembly is refused for another reason', async () => {
+      handleAssembleProject.mockResolvedValueOnce({ ok: false });
+      const { picker, confirm } = await open([salt]);
+      await act(async () => { fireEvent.click(confirm); });
+      expect(picker).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 
   // #610: focus moves into the picker when it opens and back to the opener when it closes.

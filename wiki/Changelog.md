@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-27
+
+- **You can assemble a book with a changed chapter's old audio:** if you edited a chapter after rendering it, it now appears in the chapter list on **Publish**. Tick it to use the audio you already have. If a chapter changes while the list is open, Studio asks before using its old audio.
+- **Assembling a restored book works the first time:** the demo book used to fail because its output folder was missing, and **Publish** still said it had succeeded. Publish now tells you when an assembly fails.
+- **Studio tells you why a book can't be assembled:** the reason now shows on screen, for example a missing audio file, and your chapter choices stay as they were.
+
 ## [Fixed] - 2026-12-27
 
 - **Text highlighting keeps an even pace while a section renders:** in the chapter editor, the highlight used to race to the end of a long section and then wait there. It now follows the same time estimate as the section's progress bar.
