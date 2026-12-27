@@ -557,3 +557,43 @@ def test_parent_job_status_running_before_any_child_completes(tmp_path):
             release.set()
             run_thread.join(timeout=10)
             reset_progress_service()
+
+
+@pytest.mark.parametrize("progress, observed", [(0.0, None), (0.2, 4)])
+def test_live_map_eta_matches_the_segment_frame(progress, observed):
+    """#566: the Cast highlight raced to 99% in 10 s of a 17 s section because
+    the map carried the raw first-sentence extrapolation (or nothing at 0%)
+    while the segment's own frame carried the steadied estimate.
+    """
+    from app.orchestration.tasks.base import TaskContext  # noqa: PLC0415
+
+    orc = RealPublishOrchestrator(capture_broadcasts=True)
+    ticks: list[dict] = []
+    context = TaskContext(
+        task_id="chap-eta-seg-0",
+        task_type="synthesis",
+        project_id="proj-1",
+        chapter_id="chapter-eta",
+        ephemeral=True,
+        payload={
+            "engine_id": "xtts",
+            "on_segment_tick": lambda **kw: ticks.append(kw),
+        },
+    )
+    orc._publish(
+        context=context,
+        status="running",
+        progress=progress,
+        eta_seconds=observed,
+        active_segment_id="seg-0",
+        active_segment_progress=progress,
+        active_segment_eta_seconds=20,
+        active_render_group_weight=450,
+        reason_code="SEGMENT_PROGRESS",
+        started_at=1.0,
+    )
+
+    frames = [f for f in orc.captured_frames if f.get("topic") == "segments.progress"]
+    assert len(frames) == 1 and len(ticks) == 1
+    assert ticks[0]["eta_seconds"] == frames[0]["payload"]["etaSeconds"]
+    assert ticks[0]["eta_seconds"] > 10
