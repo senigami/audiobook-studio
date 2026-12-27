@@ -268,7 +268,7 @@ Records every job that has ever been submitted. This is the durable history; liv
 | `custom_title` | TEXT | Display title override |
 | `engine` | TEXT | Engine ID used, or a legacy kind value (`voice_test`, `voice_build`, `voice_ab_test`, `audiobook`, `api_synthesis`). Read `kind` for what the job does |
 | `force_rerender` | INTEGER NOT NULL DEFAULT 0 | 1 when the job re-renders every line (rebuild). Written at enqueue; a cancelled forced row counts only lines rewritten since its `started_at`. Added by migration version 4; rows from before it read 0. `get_queue()` returns it as a bool |
-| `kind` | TEXT nullable | What the job does; same vocabulary as `Job.kind` (#337). Written by `upsert_queue_row`. Added by migration version 5, which fills older rows from `engine`. NULL only between `add_to_queue` and the job object being written; `get_queue()` returns such a row as `synthesis` |
+| `kind` | TEXT nullable | What the job does; same vocabulary as `Job.kind` (#337). Written by `upsert_queue_row`. Added by migration version 5, which fills older rows from `engine`. An explicit kind wins, then the stored one, then one derived from `engine`. NULL when a row was written with neither, as `add_to_queue` does until the job object exists; `get_queue()` returns such a row as `synthesis` |
 
 ### characters
 

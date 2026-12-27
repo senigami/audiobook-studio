@@ -122,6 +122,11 @@ def test_new_rows_store_their_kind(db_path):
     # An update that names neither keeps what the row records.
     upsert_queue_row("k-explicit", custom_title="Later title")
     assert _stored(db_path, "k-explicit") == ("xtts", "voice_test")
+    # Naming only the engine never downgrades a kind that was given.
+    upsert_queue_row("k-explicit", engine="xtts")
+    assert _stored(db_path, "k-explicit") == ("xtts", "voice_test")
+    upsert_queue_row("k-derived", engine="xtts", kind="synthesis")
+    assert _stored(db_path, "k-derived") == ("xtts", "synthesis")
     kinds = {r["id"]: r["kind"] for r in get_queue()}
     assert kinds["k-explicit"] == "voice_test", "the stored kind wins over the engine"
 

@@ -3,7 +3,7 @@ import time
 import uuid
 from typing import List, Dict, Any, Optional
 from .core import _db_lock, get_connection
-from .job_kind import resolve_job_kind
+from .job_kind import JOB_KINDS, resolve_job_kind
 from ..utils.render_trace import trace
 
 ACTIVE_QUEUE_STATUSES = ("queued", "waiting_for_resources", "preparing", "running", "finalizing")
@@ -40,9 +40,10 @@ def upsert_queue_row(job_id: str, project_id: str = None, chapter_id: str = None
     Uses an upsert so rows created earlier by add_to_queue() still receive
     their final display metadata once the live job object is created.
     ``force_rerender`` left as None keeps what the row already records
-    (not forced for a new row). ``kind`` left as None is derived from
-    ``engine``; with neither, the row keeps the kind it already records.
+    (not forced for a new row). ``kind`` left as None keeps the kind
+    the row records, or derives one from ``engine`` when it records none.
     """
+    explicit_kind = kind if kind in JOB_KINDS else None
     stored_kind = resolve_job_kind(kind=kind, engine=engine) if (kind or engine) else None
     with _db_lock:
         with get_connection() as conn:
@@ -59,10 +60,10 @@ def upsert_queue_row(job_id: str, project_id: str = None, chapter_id: str = None
                     split_part = COALESCE(excluded.split_part, processing_queue.split_part),
                     custom_title = COALESCE(excluded.custom_title, processing_queue.custom_title),
                     engine = COALESCE(excluded.engine, processing_queue.engine),
-                    kind = COALESCE(excluded.kind, processing_queue.kind),
+                    kind = COALESCE(?, processing_queue.kind, excluded.kind),
                     force_rerender = CASE WHEN ? IS NULL THEN processing_queue.force_rerender ELSE excluded.force_rerender END
             """, (job_id, project_id, chapter_id, encoded_segment_ids, split_part, status, now, custom_title, engine,
-                  int(bool(force_rerender)), stored_kind, force_rerender))
+                  int(bool(force_rerender)), stored_kind, explicit_kind, force_rerender))
             conn.commit()
             trace(
                 "queue.upsert",
