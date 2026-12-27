@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Fixed] - 2026-12-27
 
 - **Text highlighting keeps an even pace while a section renders:** in the chapter editor, the highlight used to race to the end of a long section and then wait there. It now follows the same time estimate as the section's progress bar.
+- **Menus work properly from the keyboard:** the arrow keys no longer stop on a blank line in a "More actions" menu, and closing a dialog you opened from a menu puts you back on that menu's button.
 
 ## [Changed] - 2026-12-26
 
