@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-27
+
+- **Text highlighting keeps an even pace while a section renders:** in the chapter editor, the highlight used to race to the end of a long section and then wait there. It now follows the same time estimate as the section's progress bar.
+
 ## [Changed] - 2026-12-26
 
 - **Uninstalling an engine can also delete its downloaded models and caches:** the Uninstall Plugin dialog now includes an "Also delete downloaded models and caches" checkbox (ticked by default) with the reclaimable size (for example, `1.7 GB` for XTTS). Your settings and API keys are always kept so reinstalling the engine picks them back up.
