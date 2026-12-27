@@ -96,7 +96,7 @@ export function AssemblyChapterPicker({
           // could not return to this button.
           onClick={() => { if (!submitting) onConfirm(); }}
           aria-disabled={submitting || undefined}
-          disabled={selectedChapterIds.size === 0}
+          disabled={!chapters.some((chapter) => selectedChapterIds.has(chapter.id))}
         >
           Confirm Assembly
         </button>

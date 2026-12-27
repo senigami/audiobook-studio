@@ -80,6 +80,14 @@ describe('AssemblyChapterPicker', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
+  it('turns Confirm Assembly off when the only ticked chapter has left the book', () => {
+    render(<AssemblyChapterPicker
+      chapters={[makeChapter({ id: 'a', audio_status: 'done' })]} selectedChapterIds={new Set(['deleted'])}
+      onToggleChapter={vi.fn()} onSelectAllRendered={vi.fn()} onCancel={vi.fn()} onConfirm={vi.fn()}
+    />);
+    expect(screen.getByRole('button', { name: 'Confirm Assembly' })).toBeDisabled();
+  });
+
   it('offers a changed chapter that still has audio and says when the old audio is used', () => {
     const changed = { audio_file_path: 'chapter.wav', audio_generated_at: 10, text_last_modified: 20 };
     const props = {
