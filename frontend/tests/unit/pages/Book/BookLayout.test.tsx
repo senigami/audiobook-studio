@@ -271,6 +271,12 @@ describe('BookLayout', () => {
       </MemoryRouter>,
     );
 
+    /** The button is disabled until the chapter loads, so wait for it to be clickable. */
+    const clickRender = async (name: string) => {
+      await waitFor(() => expect(screen.getByRole('button', { name })).toBeEnabled());
+      fireEvent.click(screen.getByRole('button', { name }));
+    };
+
     beforeEach(() => {
       vi.mocked(api.resetChapter).mockReset().mockResolvedValue({} as any);
       vi.mocked(api.addProcessingQueue).mockReset().mockResolvedValue({} as any);
@@ -280,8 +286,7 @@ describe('BookLayout', () => {
       vi.mocked(api.fetchChapters).mockResolvedValue([renderedChapter()]);
       renderWorkspace();
 
-      const button = await screen.findByRole('button', { name: 'Re-render chapter' });
-      fireEvent.click(button);
+      await clickRender('Re-render chapter');
       const dialog = await screen.findByRole('dialog');
       expect(dialog).toHaveTextContent('Requeue Completed Chapter');
       expect(api.addProcessingQueue).not.toHaveBeenCalled();
@@ -306,7 +311,7 @@ describe('BookLayout', () => {
         </MemoryRouter>,
       );
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Re-render chapter' }));
+      await clickRender('Re-render chapter');
       await screen.findByRole('dialog');
       fireEvent.click(screen.getByRole('button', { name: 'Go to c2' }));
 
@@ -322,7 +327,7 @@ describe('BookLayout', () => {
       })]);
       renderWorkspace();
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Render chapter' }));
+      await clickRender('Render chapter');
       const dialog = await screen.findByRole('dialog');
       expect(dialog).toHaveTextContent('Large Chapter Warning');
       expect(dialog).toHaveTextContent(`Chapter is long (${(60_000).toLocaleString()} chars). Queue anyway?`);
@@ -333,13 +338,29 @@ describe('BookLayout', () => {
       expect(api.resetChapter).not.toHaveBeenCalled();
     });
 
+    it('cannot be clicked until the chapter has loaded, so it never skips the warning', async () => {
+      let loadChapters: (chapters: any[]) => void = () => {};
+      vi.mocked(api.fetchChapters).mockReturnValue(new Promise((resolve) => { loadChapters = resolve; }) as any);
+      renderWorkspace();
+
+      const button = await screen.findByRole('button', { name: 'Render chapter' });
+      expect(button).toBeDisabled();
+
+      loadChapters([renderedChapter({
+        audio_status: 'unprocessed', audio_file_path: null, has_wav: false, done_segments_count: 0, char_count: 60_000,
+      })]);
+      await clickRender('Render chapter');
+      expect(await screen.findByRole('dialog')).toHaveTextContent('Large Chapter Warning');
+      expect(api.addProcessingQueue).not.toHaveBeenCalled();
+    });
+
     it('queues nothing when the Large Chapter Warning is cancelled', async () => {
       vi.mocked(api.fetchChapters).mockResolvedValue([renderedChapter({
         audio_status: 'unprocessed', audio_file_path: null, has_wav: false, done_segments_count: 0, char_count: 60_000,
       })]);
       renderWorkspace();
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Render chapter' }));
+      await clickRender('Render chapter');
       await screen.findByRole('dialog');
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
@@ -353,7 +374,7 @@ describe('BookLayout', () => {
       })]);
       renderWorkspace();
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Render chapter' }));
+      await clickRender('Render chapter');
       await waitFor(() => expect(api.addProcessingQueue).toHaveBeenCalledWith('book-1', 'c1', 0, undefined, false));
       expect(api.resetChapter).not.toHaveBeenCalled();
     });

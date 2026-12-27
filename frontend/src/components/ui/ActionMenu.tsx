@@ -200,15 +200,19 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, onDelete, trigger
                             pointerEvents: 'auto'
                         }}
                     >
-                        {menuItems.map((item, idx) => (
-                            <React.Fragment key={idx}>
-                                {item.isDivider && <div style={{ height: '1px', background: 'var(--border)', margin: '6px 4px', opacity: 0.5 }} />}
+                        {menuItems.map((item, idx) => item.isDivider ? (
+                            <div key={idx} role="separator" style={{ height: '1px', background: 'var(--border)', margin: '6px 4px', opacity: 0.5 }} />
+                        ) : (
                                 <button
+                                    key={idx}
                                     disabled={item.disabled}
                                     onClick={(e) => {
                                         e.stopPropagation();
-                                        if (item.disabled || item.isDivider) return;
+                                        if (item.disabled) return;
                                         setHoveredIndex(null);
+                                        // This button unmounts with the menu. A dialog the action opens
+                                        // returns focus to whatever had it, so hand focus back first.
+                                        triggerRef.current?.focus();
                                         setIsOpen(false);
                                         item.onClick?.();
                                     }}
@@ -236,7 +240,6 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, onDelete, trigger
                                     {item.icon && <item.icon size={14} style={{ opacity: item.disabled ? 0.5 : 1 }} />}
                                     {item.label}
                                 </button>
-                            </React.Fragment>
                         ))}
                     </motion.div>
                 </AnimatePresence>,
