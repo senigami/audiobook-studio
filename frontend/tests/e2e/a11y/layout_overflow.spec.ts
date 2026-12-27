@@ -24,6 +24,9 @@
  *   3. Named cards keep their text inside their own box (the queue page's Engine
  *      calibration card, #606).
  *
+ * A separate small-window check (768x1024) asserts the page fills the window once the
+ * sidebar is hidden: a page that stops short is neither an overflow nor a clip.
+ *
  * Known failures: none.
  *
  * Re-run command (from frontend/, requires a built frontend):
@@ -246,3 +249,17 @@ for (const theme of THEMES) {
     });
   }
 }
+
+test.describe('Small window: 768x1024', () => {
+  test.use({ viewport: { width: 768, height: 1024 } });
+
+  for (const target of TARGETS.filter(t => ['voices', 'queue page'].includes(t.name))) {
+    test(`${target.name} fills the window when the sidebar is hidden`, async ({ page }) => {
+      await mockShell(page);
+      await target.goto(page);
+      await expect(page.getByRole('navigation', { name: 'Primary' })).toBeHidden();
+      const box = await page.locator('.shell-column').boundingBox();
+      expect([box?.x, box?.width]).toEqual([0, 768]);
+    });
+  }
+});

@@ -460,6 +460,9 @@
    ========================================================================== */
 
 .shell-column {
+  /* The hidden sidebar leaves the grid at phone and tablet width; without this the page
+     drops into the sidebar's content-sized column and stops short of the window edge. */
+  grid-column: 2;
   display: flex;
   flex-direction: column;
   min-width: 0;
