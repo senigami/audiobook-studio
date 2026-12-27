@@ -37,3 +37,8 @@ export function deriveChapterLifecycle(chapter: Chapter): ChapterLifecycle {
 
   return 'Draft';
 }
+
+/** The chapter changed after its render, and that older audio is still there. */
+export function hasChangedAudio(chapter: Chapter): boolean {
+  return deriveChapterLifecycle(chapter) === 'Stale' && !!chapter.audio_file_path;
+}

@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.25.2
+spec_version: 1.26.0
 status: active
 created: 2026-06-13
 updated: 2026-12-27
@@ -34,6 +34,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.26.0 | 2026-12-27 | **A changed chapter can go into the audiobook with its old audio (#575).** §3.2: the assembly picker offers it unticked, a dialog asks about a chapter that changed after the list opened, and any other refusal is shown. |
 | 1.25.2 | 2026-12-27 | **Render chapter waits for the chapter (#665).** §3.2: in Write, Revise and Listen the button stays disabled until the chapter has loaded, so a click cannot skip the rebuild confirm or the Large Chapter Warning. |
 | 1.25.1 | 2026-12-27 | Corrections: there is no Review route (Listen mode replaced it); where editor drafts live. |
 | 1.25.0 | 2026-12-25 | **Queue item: shortcut, pressed state, badge cap (#322, owner-approved mockup).** §2.2, §2.4.1: (1) Alt+Q (Option+Q on a Mac) toggles the queue slide-out from anywhere, like clicking the Queue item. The key is matched on `event.code === 'KeyQ'` with `altKey` and no other modifier (Option+Q types a character in `event.key` on a Mac); it does nothing while focus is in an input, textarea, select or contenteditable region, and plain Q and the single-letter mode keys are untouched. The Queue item carries `aria-keyshortcuts="Alt+Q"` and the tooltip "Queue ⌥Q" ("Queue Alt+Q" off a Mac). The handler lives in `NavRail.tsx`. (2) While the slide-out is open the Queue item takes `nav-rail__item--pressed`: `--surface-pressed` fill, `--action-primary` glyph and label, distinct from the tinted route-active row (pressed wins when both apply). (3) The count badge uses tabular figures, caps at "99+" (the accessible name keeps the real count) and carries a 2px ring in the rail colour on the collapsed rail. No new colours. The queue slide-out's contents and behaviour are unchanged. §3.4: the chapter-text commit dialog (`ResyncPreviewModal`) reads "Commit These Changes?" with Cancel, "Commit Only" (saves, no render) and "Commit and Queue" (saves, queues only the changed lines), Title Case per voice-tone.md §2.1; behaviour unchanged. Tests: `NavRail.test.tsx` (R1 revert-checked), `ResyncPreviewModal.test.tsx`, `ChapterTextPanel.test.tsx`. |
@@ -293,6 +294,9 @@ Publish owns the ship-ready book surface:
 - Inline book info editing.
 - Cover display/change.
 - Assembly selection and assembly progress. Assemble Project replaces itself with the chapter picker in place, so focus moves to the picker's first enabled control; Cancel or Confirm returns focus to Assemble Project (#610). An assembly row's Download and Delete icon buttons are named by `aria-label` ("Download TITLE", "Delete TITLE").
+- The assembly picker lists every chapter with its state as a line under the title, no pill (#575). Rendered chapters start ticked. A chapter that changed after its render and still has that audio starts unticked and can be ticked: "Changed since it was rendered", then "Changed since it was rendered. Uses the old audio." Others are disabled ("Not rendered yet", "The last render failed"). **Select all rendered** never touches a changed chapter.
+- When an assembly ends, the latest one decides the message: success shows only for a `done` job. A failed one shows "Couldn’t assemble the book. Open Queue to see why." and a cancelled one shows nothing.
+- Old audio is used only for chapters the person accepted. If one changed after it was ticked, the server refuses and a dialog names it (Cancel, **Use Old Audio**). Cancel keeps the picker and its ticks. Any other refusal is an error message that starts "Couldn’t assemble the book." and gives the server's reason; the picker stays open.
 - Backups and audiobook downloads.
 
 ### 3.3 Stage control and persistence

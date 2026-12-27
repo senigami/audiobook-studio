@@ -4,8 +4,10 @@ accident.
 """
 from __future__ import annotations
 
+import json
 from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.api.web import app
@@ -86,6 +88,7 @@ def test_assemble_refuses_a_stale_chapter_and_names_it():
 
     assert response.status_code == 409
     assert response.json()["stale_chapters"] == ["The Edited One"]
+    assert response.json()["stale_chapter_ids"] == [cid]
     assert "The Edited One" in response.json()["error"]
     orchestrator.return_value.submit.assert_not_called()
 
@@ -100,6 +103,42 @@ def test_assemble_takes_a_stale_chapter_when_asked():
 
     assert response.status_code == 200
     orchestrator.return_value.submit.assert_called_once()
+
+
+def test_assemble_takes_only_the_stale_chapters_that_were_accepted():
+    """#575: a chapter that changed after the list was opened is still refused."""
+    pid, cid, _dir = _rendered_chapter(title="Accepted")
+    update_chapter(cid, text_content="First line, edited. Second line.")
+
+    def assemble(ids):
+        with patch("app.api.routers.projects_assembly.create_orchestrator") as orchestrator:
+            response = client.post(f"/api/projects/{pid}/assemble", data={"allow_stale_ids": json.dumps(ids)})
+        return response, orchestrator.return_value.submit.call_count
+
+    response, submitted = assemble(["some-other-chapter"])
+    assert (response.status_code, submitted) == (409, 0)
+    assert response.json()["stale_chapter_ids"] == [cid]
+
+    response, submitted = assemble([cid])
+    assert (response.status_code, submitted) == (200, 1)
+
+
+@pytest.mark.parametrize("value", ["not json", '"c1"', "[1]", "{}"])
+def test_assemble_rejects_a_malformed_accepted_list(value):
+    pid, _cid, _dir = _rendered_chapter()
+    response = client.post(f"/api/projects/{pid}/assemble", data={"allow_stale_ids": value})
+    assert response.status_code == 400
+
+
+@pytest.mark.parametrize("picked", [[], ["deleted"], ["KEPT", "deleted"]])
+def test_assemble_never_changes_what_was_picked(picked):
+    """An empty pick is not the whole book, and a deleted chapter is not dropped quietly."""
+    pid, cid, _dir = _rendered_chapter(title="Picked")
+    ids = [cid if i == "KEPT" else i for i in picked]
+    with patch("app.api.routers.projects_assembly.create_orchestrator") as orchestrator:
+        response = client.post(f"/api/projects/{pid}/assemble", data={"chapter_ids": json.dumps(ids)})
+    assert response.status_code == 400
+    orchestrator.return_value.submit.assert_not_called()
 
 
 def test_rendering_one_line_does_not_clear_the_chapter_stale_state():

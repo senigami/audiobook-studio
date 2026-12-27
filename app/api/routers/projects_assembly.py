@@ -156,6 +156,7 @@ def assemble_project(
     background_tasks: BackgroundTasks,
     chapter_ids: Optional[str] = Form(None),
     allow_stale: bool = Form(False),
+    allow_stale_ids: Optional[str] = Form(None),
 ):
     import json
     from ...db.reconcile import chapter_audio_is_stale
@@ -176,7 +177,7 @@ def assemble_project(
     if not chapters:
         return JSONResponse({"error": "No chapters found in project"}, status_code=400)
 
-    selected_ids = []
+    selected_ids = None  # omitted means every chapter; an empty list means none
     if chapter_ids:
         try:
             selected_ids = json.loads(chapter_ids)
@@ -185,22 +186,36 @@ def assemble_project(
         if not isinstance(selected_ids, list) or not all(isinstance(i, str) for i in selected_ids):
             return JSONResponse({"error": "chapter_ids must be a JSON list of chapter ids"}, status_code=400)
 
-    if selected_ids:
+    accepted_stale_ids = []
+    if allow_stale_ids:
+        try:
+            accepted_stale_ids = json.loads(allow_stale_ids)
+        except ValueError:
+            accepted_stale_ids = None
+        if not isinstance(accepted_stale_ids, list) or not all(isinstance(i, str) for i in accepted_stale_ids):
+            return JSONResponse({"error": "allow_stale_ids must be a JSON list of chapter ids"}, status_code=400)
+
+    if selected_ids is not None:
         chapters = [c for c in chapters if c['id'] in selected_ids]
+        if len(chapters) < len(set(selected_ids)):
+            return JSONResponse({
+                "error": "A chapter you picked is no longer in this book. Check the list and try again."
+            }, status_code=400)
 
     if not chapters:
         return JSONResponse({"error": "No valid chapters selected for assembly"}, status_code=400)
 
     chapter_list = []
-    stale_titles = []
+    refused_stale = []
     for c in chapters:
         stale = bool(c['audio_file_path']) and chapter_audio_is_stale(
             c.get('text_last_modified'), c.get('audio_generated_at'),
         )
-        if stale and not allow_stale:
+        if stale and not (allow_stale or c['id'] in accepted_stale_ids):
             # The chapter changed after its audio was rendered: its file is
-            # the old audio. Refused unless the caller asks for it (#528).
-            stale_titles.append(c['title'])
+            # the old audio. Refused unless the caller accepts it, so a
+            # chapter that changed a moment ago never slips in unseen.
+            refused_stale.append(c)
             continue
         if (c['audio_status'] == 'done' or stale) and c['audio_file_path']:
             full_path = storage.resolve_chapter_asset_path(project_id, c['id'], 'audio', filename=c['audio_file_path'])
@@ -211,19 +226,20 @@ def assemble_project(
                 })
             else:
                 return JSONResponse({
-                    "error": f"Chapter '{c['title']}' audio file not found"
+                    "error": f"The audio file for “{c['title']}” is missing. Render that chapter again."
                 }, status_code=400)
         else:
             return JSONResponse({
-                "error": f"Chapter '{c['title']}' is not processed yet or audio is missing."
+                "error": f"“{c['title']}” has no finished audio yet. Render that chapter first."
             }, status_code=400)
 
-    if stale_titles:
+    if refused_stale:
         return JSONResponse({
             "error": "These chapters changed after their audio was rendered: "
-                     + ", ".join(f"'{title}'" for title in stale_titles)
+                     + ", ".join(f"“{c['title']}”" for c in refused_stale)
                      + ". Render them again, or assemble with the old audio.",
-            "stale_chapters": stale_titles,
+            "stale_chapters": [c['title'] for c in refused_stale],
+            "stale_chapter_ids": [c['id'] for c in refused_stale],
         }, status_code=409)
 
     book_title = project['name']

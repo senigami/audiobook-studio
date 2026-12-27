@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle } from 'lucide-react';
 import type { Job, Project } from '@/types';
 
 interface AssemblyProgressProps {
@@ -32,7 +32,16 @@ export const AssemblyProgress: React.FC<AssemblyProgressProps> = ({
     );
   }
 
-  if (finishedAssemblyJob) {
+  if (finishedAssemblyJob?.status === 'failed' || finishedAssemblyJob?.status === 'error') {
+    return (
+      <div role="alert" style={{ background: 'var(--surface)', color: 'var(--error-text)', borderRadius: '12px', padding: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', border: '1px solid var(--error)' }}>
+          <AlertTriangle size={20} aria-hidden="true" />
+          <span style={{ fontWeight: 600 }}>Couldn’t assemble the book. Open Queue to see why.</span>
+      </div>
+    );
+  }
+
+  if (finishedAssemblyJob?.status === 'done') {
     return (
       <div style={{ background: 'var(--surface)', color: 'var(--success-text)', borderRadius: '12px', padding: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', border: '1px solid var(--success)' }}>
           <CheckCircle size={20} />

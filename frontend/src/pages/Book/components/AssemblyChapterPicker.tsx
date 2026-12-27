@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { CheckSquare, Square } from 'lucide-react';
 import type { Chapter } from '@/types';
-import { deriveChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
+import { deriveChapterLifecycle, hasChangedAudio } from '@/pages/Book/lib/chapterLifecycle';
 import { formatLength } from '@/utils/format';
 
 interface AssemblyChapterPickerProps {
@@ -39,7 +39,7 @@ export function AssemblyChapterPicker({
       <div className="assembly-picker__header">
         <div>
           <h2>Select chapters for assembly</h2>
-          <p>Only rendered chapters can be included.</p>
+          <p>Choose from the chapters that have audio.</p>
         </div>
         <button type="button" className="btn-ghost" onClick={onSelectAllRendered} disabled={renderedChapters.length === 0}>
           {allRenderedSelected ? <CheckSquare size={16} aria-hidden="true" /> : <Square size={16} aria-hidden="true" />}
@@ -51,6 +51,7 @@ export function AssemblyChapterPicker({
         {chapters.map((chapter, index) => {
           const lifecycle = deriveChapterLifecycle(chapter);
           const isRendered = lifecycle === 'Rendered';
+          const isChanged = hasChangedAudio(chapter);
           const selected = selectedChapterIds.has(chapter.id);
           const checkboxId = `assembly-chapter-${chapter.id}`;
 
@@ -60,12 +61,24 @@ export function AssemblyChapterPicker({
                 id={checkboxId}
                 type="checkbox"
                 checked={selected}
-                disabled={!isRendered}
+                // A ticked chapter that lost its audio can still be unticked.
+                disabled={!isRendered && !isChanged && !selected}
                 onChange={() => onToggleChapter(chapter.id)}
               />
               <span className="assembly-picker__number">{index + 1}</span>
-              <span className="assembly-picker__title">{chapter.title}</span>
-              <span className={`chapter-lifecycle-pill chapter-lifecycle-pill--${lifecycle.toLowerCase()}`}>{lifecycle}</span>
+              <span className="assembly-picker__text">
+                <span className="assembly-picker__title">{chapter.title}</span>
+                {isChanged && (
+                  <span className="assembly-picker__note assembly-picker__note--changed">
+                    {selected ? 'Changed since it was rendered. Uses the old audio.' : 'Changed since it was rendered'}
+                  </span>
+                )}
+                {!isRendered && !isChanged && (
+                  <span className="assembly-picker__note">
+                    {lifecycle === 'Error' ? 'The last render failed' : 'Not rendered yet'}
+                  </span>
+                )}
+              </span>
               <span className="assembly-picker__duration">
                 {chapter.audio_length_seconds ? formatLength(chapter.audio_length_seconds) : ''}
               </span>
@@ -79,10 +92,13 @@ export function AssemblyChapterPicker({
         <button
           type="button"
           className="btn-primary"
-          onClick={onConfirm}
-          disabled={submitting || selectedChapterIds.size === 0}
+          // Not `disabled` while sending: that drops focus, and a refusal's dialog
+          // could not return to this button.
+          onClick={() => { if (!submitting) onConfirm(); }}
+          aria-disabled={submitting || undefined}
+          disabled={!chapters.some((chapter) => selectedChapterIds.has(chapter.id))}
         >
-          Confirm Assembly ({selectedChapterIds.size})
+          Confirm Assembly
         </button>
       </div>
     </section>

@@ -227,6 +227,8 @@ class AssemblyTask(StudioTask):
         try:
             from app.engines.audiobook_utils import assemble_audiobook  # noqa: PLC0415
             input_folder = self.output_path.parent
+            # A restored book (the demo, for one) arrives without this folder.
+            input_folder.mkdir(parents=True, exist_ok=True)
             rc = assemble_audiobook(
                 input_folder=input_folder,
                 book_title=self.book_title or "Untitled",

@@ -715,7 +715,7 @@
 
 .assembly-picker__row {
   display: grid;
-  grid-template-columns: auto 2rem minmax(0, 1fr) auto auto;
+  grid-template-columns: auto 2rem minmax(0, 1fr) auto;
   gap: 0.75rem;
   align-items: center;
   min-height: 3.25rem;
@@ -738,6 +738,22 @@
   color: var(--text-muted);
   font-size: var(--type-caption);
   font-weight: 700;
+}
+
+.assembly-picker__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.assembly-picker__note {
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+  font-weight: 500;
+}
+
+.assembly-picker__note--changed {
+  color: var(--warning-text);
 }
 
 .assembly-picker__title {

@@ -43,7 +43,7 @@ def test_assemble_project_error_not_processed():
 
     response = client.post(f"/api/projects/{pid}/assemble")
     assert response.status_code == 400
-    assert "not processed yet" in response.json()["error"]
+    assert "has no finished audio yet" in response.json()["error"]
 
 
 def test_reorder_chapters_error():
