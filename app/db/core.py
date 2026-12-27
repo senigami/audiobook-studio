@@ -212,6 +212,7 @@ def init_db():
                     completed_at REAL,
                     error TEXT,
                     force_rerender INTEGER NOT NULL DEFAULT 0,
+                    kind TEXT,
                     FOREIGN KEY (project_id) REFERENCES projects (id),
                     FOREIGN KEY (chapter_id) REFERENCES chapters (id)
                 )
@@ -359,7 +360,7 @@ def init_db():
 
             # processing_queue's NOT NULL rebuild lives in the versioned
             # runner (migration 3), not here; so does adding force_rerender
-            # to an existing table (migration 4).
+            # (migration 4) and kind (migration 5) to an existing table.
 
             conn.commit()
         finally:

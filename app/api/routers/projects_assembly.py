@@ -290,6 +290,7 @@ def assemble_project(
         status="queued",
         custom_title=book_title,
         engine="audiobook",
+        kind="assembly",
     )
     update_job(jid, force_broadcast=True, status="queued", project_id=project_id, custom_title=book_title)
 
