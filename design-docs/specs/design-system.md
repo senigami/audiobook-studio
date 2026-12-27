@@ -1,7 +1,7 @@
 # Design System
 
 ```
-spec_version: 1.40.1
+spec_version: 1.40.2
 status: active
 created: 2026-06-13
 updated: 2026-12-27
@@ -42,6 +42,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.40.2 | 2026-12-27 | **Pages fill the window once the rail is hidden (#664).** `.shell-column` is pinned to grid column 2; before, it dropped into the hidden rail's content-sized column at 768px and under. |
 | 1.40.1 | 2026-12-27 | **Action menu focus (#661).** An `ActionMenu` divider is a `role="separator"` line, not a button, and choosing an item returns focus to the trigger first, so a dialog it opens gives focus back there. |
 | 1.40.0 | 2026-12-25 | **Queue item pressed state, badge cap; resync dialog labels (#322).** The sidebar Queue item draws a pressed toggle (`--surface-pressed` fill, `--action-primary` glyph and label, `.nav-rail__item--pressed` in `theme/components/nav.css`) while the queue slide-out is open, distinct from the route-active `--accent-glow` tint. `.nav-rail__badge` gets `font-variant-numeric: tabular-nums`, and on the collapsed rail a 2px ring in `--surface-alt` (`--surface-pressed` when the row is pressed); counts above 99 read "99+". No new tokens. The resync preview modal's words (1.19.0 said Apply and Cancel) are now "Commit These Changes?", Cancel, "Commit Only" and "Commit and Queue" (`.resync-modal-btn` sizes to its words and does not wrap). Contrast of `--action-primary` on `--surface-pressed` was not computed (unverified, §2.4). |
 | 1.39.0 | 2026-12-24 | **Engine calibration rows wrap inside their card (#606); segmented controls select on arrow (#610).** The queue page's Engine calibration rows keep speed and confidence on one line in the wide three-column row; in the stacked layout (stats rail 380px or narrower, or a viewport 480px or narrower) the two halves are `minmax(0, auto)`: each grows to its one-line width while the row has room and shrinks, wrapping its text inside the row, when it does not; a wrapped confidence label starts beside its dot. Before, "confidence unavailable" ran past the card at 390px and 1024px. The layout overflow check (`a11y/layout_overflow.spec.ts`) now also runs at 1024x768 and checks that the calibration card's text stays inside each row. `SegmentedControl` follows the APG radio group pattern: arrow keys, Home and End move and select, wrapping at the ends and stepping over disabled options; Enter and Space still pick. |
@@ -376,7 +377,7 @@ The codebase uses a small set of `max-width` breakpoints across `theme/component
 
 | Breakpoint | Behavior |
 |------------|----------|
-| `max-width: 768px` | **Rail → drawer.** `.nav-rail { display: none }` (`theme/components/nav.css`); the global navigation is served by the mobile drawer instead (cross-ref `site-shell-and-book-pipeline.md` §2.5). Form/layout utilities also stack at this width (`utilities.css`). |
+| `max-width: 768px` | **Rail → drawer.** `.nav-rail { display: none }` (`theme/components/nav.css`); the global navigation is served by the mobile drawer instead (cross-ref `site-shell-and-book-pipeline.md` §2.5). `.shell-column` stays pinned to the grid's second column, so the page fills the window (#664). Form/layout utilities also stack at this width (`utilities.css`). |
 | `max-width: 1450px` | Chapter header collapses to a 2-column grid. |
 | `max-width: 1250px` / `1100px` / `1000px` / `800px` / `640px` | Page-level grid/flex columns collapse to single-column (publish stage, activity page, assembly picker, etc.). |
 

@@ -1,7 +1,7 @@
 # Testing Standards
 
 ```
-spec_version: 1.0.12
+spec_version: 1.0.13
 status: active
 created: 2026-06-10
 updated: 2026-12-27
@@ -17,6 +17,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.0.13 | 2026-12-27 | Layout overflow check adds a 768x1024 case: Voices and the queue page fill the window once the sidebar is hidden (#664). |
 | 1.0.12 | 2026-12-27 | Correction: layout overflow check covers the laptop size and card text containment. |
 | 1.0.11  | 2026-12-24 | Backend: on CPython 3.11 the fixed-/tmp guard also retries `sys.settrace`/`sys.setprofile`, because its Python audit hook let a thread that coverage made install its tracer during another thread's install die before its target ran (#587). E2E: `frontend/tests/e2e/tsconfig.json` type-checks the Playwright specs (`npx tsc -p tests/e2e`, in the `a11y-axe` CI job), and the a11y specs wait for their mocked socket's snapshot reply before scanning (#600) |
 | 1.0.10  | 2026-12-24 | Layout overflow check: `frontend/tests/e2e/a11y/layout_overflow.spec.ts` asserts no sideways scroll and no clipped toolbar on the main pages at 390x844 and 1440x900 in light and dark, in the blocking `a11y-axe` CI job. It replaces the viewport-by-theme screenshot snapshot spec (owner decision, #321); there are no screenshot baselines |
@@ -227,7 +228,7 @@ Frontend unit tests and Playwright specs follow the selector convention in `desi
 
 ## Layout overflow check
 
-`frontend/tests/e2e/a11y/layout_overflow.spec.ts` replaces screenshot snapshots (owner decision 2026-12-24, #321). It loads the main pages (library, a book, the chapter editor, voices, the queue page, settings, engines) with mocked data at phone (390x844), laptop (1024x768) and desktop (1440x900) sizes in light and dark themes, and asserts:
+`frontend/tests/e2e/a11y/layout_overflow.spec.ts` replaces screenshot snapshots (owner decision 2026-12-24, #321). It loads the main pages (library, a book, the chapter editor, voices, the queue page, settings, engines) with mocked data at phone (390x844), laptop (1024x768) and desktop (1440x900) sizes in light and dark themes (plus a 768x1024 check that Voices and the queue page fill the window once the sidebar is hidden, #664), and asserts:
 
 - No sideways scroll: the document, `main` and every ancestor of `main` have `scrollWidth <= clientWidth + 1`. The app shell clips at its root, so the document alone would miss content pushed off the right edge.
 - No clipped toolbar: every visible control in the window toolbar and the Primary navigation sits inside the viewport horizontally and is not cut off by an ancestor that hides its overflow. The check fails if it measured no controls.
