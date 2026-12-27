@@ -220,7 +220,8 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
         failedJob={failedJob}
         onOpenEngineSettings={() => navigate('/engines')}
         chapterAudioUrl={chapterAudioUrl}
-        onRenderChapter={handleRenderChapter}
+        // Until the chapter loads its size and audio are unknown, so a click would skip both confirms.
+        onRenderChapter={chapter ? handleRenderChapter : undefined}
         renderLabel={hostRender.label}
         renderBlockedReason={renderBlockedReason}
         onOpenFullReader={() => navigate(`/book/${bookId}/chapter/${chapterId}/reader`)}
