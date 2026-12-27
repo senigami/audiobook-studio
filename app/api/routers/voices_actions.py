@@ -292,7 +292,7 @@ async def build_speaker_profile(
     )
     state.put_job(j)
     from ...db.queue import upsert_queue_row
-    upsert_queue_row(jid, status="queued", custom_title=j.custom_title, engine="voice_build")
+    upsert_queue_row(jid, status="queued", custom_title=j.custom_title, engine="voice_build", kind="voice_build")
 
     # Submit to orchestrator
     orchestrator = create_orchestrator()
