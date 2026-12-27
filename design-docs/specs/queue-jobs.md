@@ -1,9 +1,9 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.41.0
+spec_version: 1.41.1
 status: active
-updated: 2026-12-25
+updated: 2026-12-27
 created: 2026-06-10
 sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/state_job_guards.py, app/db/state_job_audio.py, app/db/queue.py, app/db/reconcile.py,
          app/domain/chapters/render_output.py,
@@ -44,6 +44,7 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
 
 ## Changelog
 
+| 1.41.1 | 2026-12-27 | Corrections: `ResourceClaim.manifest_max` and factories, recovery helper locations, Voxtral bake location, line citations replaced by names. |
 | 1.41.0  | 2026-12-25 | **The speed-history cleanup keeps each engine's own newest 100 rows; Queue Remaining never throws on a job without `chapter_file` (#612, #626).** (1) #612 (§8.5): `apply_performance_retention_policy` (`app/db/performance.py`) keeps rows older than 30 days when they are among the newest 100 of their own `(engine, tts_model)` (a row with no model is its own group), not the newest 100 across all engines. Calibration reads each engine's own newest 100 (1.39.0), so a busy engine can no longer delete an idle engine's history after a month. The 180-day hard purge and the 30-day keep are unchanged. Test: `tests/db/test_performance_metrics_storage.py::test_retention_keeps_an_idle_engines_rows_after_another_engine_renders_more`. (2) #626 (§3.4): Queue Remaining (`useProjectActions.handleQueueAllUnprocessed`) matches a live job to its chapter by `chapter_file` as before; a job with no `chapter_file` (one from a live update) matches by `chapter_id`, and one with neither covers no chapter. It used to throw and queue nothing. Jobs with `chapter_file` pick exactly the same chapters as before. Tests: `frontend/tests/unit/hooks/useProjectActions.test.tsx` (Queue Remaining with a job that has no chapter_file). |
 | 1.40.1  | 2026-12-24 | **The frontend reads `kind` for what a job does; nothing reads it from `engine` any more (#337).** Six places still checked a kind value on `engine`; each now reads `kind`: segment scoping (`isSegmentScopedJob`, `kind: "voice_build"`), the queue row's segment progress source (`QueueItem`), the building-voice marker (`useVoiceManagement`), Queue Remaining's live-chapter skip (`useProjectActions`, skips `kind: "assembly"`), the Publish assembly card (`PublishStage`) and the "Assembling m4b for:" title (`GlobalQueue` `formatJobTitle`). The backend sends `kind` on every job, queue row, snapshot and `queue.items` frame, so the drawer shows every job the same as before; a job without `kind` is treated as a plain render (the backend's own default), with no engine fallback. No stored data or backend schema changes; the `processing_queue` kind column is still held. Tests: `tests/helpers/jobKindShapes.ts` (every engine/kind pair the backend sends) pinned in `jobSelection`, `QueueItemJobKind`, `GlobalQueue`, `useVoiceManagement`, `useProjectActions` and `PublishStage` tests: green before and after; the kind-over-engine cases were red before (R1). |
 | 1.40.0  | 2026-12-24 | **A job update holds the state lock for less; hot reads stop holding the database lock over disk work; dead code removed (#529, #530, #531).** (1) #529 (§1.1): `update_job` measures a finishing job's audio (ffprobe, `probe_done_audio_before_lock` in `app/db/state_job_audio.py`) before it takes `_STATE_LOCK`; inside the lock it reuses that length when the job still names the same file, else measures as before. It copies only its own job record, and a progress-only change is written to `state.json` on a 0.5 s debounce (data-model.md 1.35.0). The SQLite queue sync, the chapter and queue broadcasts and the job listeners stay inside the lock, in the same order: the listener feeds `ProgressService.enrich` velocity samples and the terminal latch, which depend on updates arriving in commit order, so progress frames, ETA and the queue slide-out are unchanged. `prune_completed_jobs` counts terminal jobs on the shared read and copies the state only when it has more than 50 to keep. (2) #530: `reconcile_project_audio` reads the chapter rows under `_db_lock`, resolves files and runs ffprobe with it released, then writes each change only where `audio_status`, `audio_file_path`, `text_last_modified` and `audio_generated_at` still hold the values it read, so a text edit or a finished render during the scan is never overwritten. The admission pass reads the stored queue order in one query (`list_waiting_job_order`: `created_at`, queued before waiting on a tie, then row order). `get_queue` reads the segment rows of every stopped chapter in one query, not one per chapter. `PUT /api/chapters/{id}` reads its form on the event loop and runs the save, metrics and read-back on a worker thread. (3) #531: the stuck-segment monitor (`SEGMENT_STALL_TIMEOUT_SECONDS`, `stalled_segments`, the per-chapter heartbeat thread) is removed: it only set a flag nothing read, and no progress field came from it. Mixed `render_one_group(persist_done=True)` with a `chapter_id` marks lines done through `write_back_segment_audio_guarded` with fingerprints taken when the render started; a line changed during the render fails the group with "The line changed while it was rendering." The orchestrator's recovery and the generation route take `group_needs_render`, `group_ready_audio_path` and `persist_chapter_render_output` from `app/domain/chapters/render_output.py` and `stitch_segments` from `app/engines/audio_ops.py`, no longer underscore names from the Mixed handler. Tests: `tests/db/test_state_json_update_cost.py`, `tests/db/test_db_reconcile.py`, `tests/db/test_queue_cancel_stop_point.py`, `tests/api/test_api_chapters.py`, `tts_engines/tts_mixed/tests/test_mixed_handler.py`, `tests/domain/test_domain_contracts.py` (R1 revert-checked where a bug was fixed). |
@@ -272,7 +273,7 @@ Priority ordering enforced by `update_job`:
 
 Both `put_job` and `update_job` silently remap `status="finalizing"` to
 `status="running"` before writing.  `finalizing` never appears in `state.json`.
-(Source: `put_job` ~line 74-75, `update_job` ~line 188-189, in `app/db/state_jobs.py`.)
+(Source: `put_job` and `update_job` in `app/db/state_jobs.py`.)
 
 ### 3.3 Normal forward path
 
@@ -442,7 +443,7 @@ reused even if a stray WAV survived.
 The flag guards reuse in **all three render paths** — xtts standard
 (`tts_engines/tts_xtts/plugin/studio/standard_handler.py`), xtts bake
 (`tts_engines/tts_xtts/plugin/studio/bake.py`), and voxtral bake
-(`tts_engines/tts_voxtral/plugin/studio/bake.py`) — so rebuild behaves identically
+(in the engine's own `senigami/studio-tts-voxtral` repo) — so rebuild behaves identically
 regardless of engine. See invariant I18.
 
 **After a restart (#591).** A recovered whole-chapter fan-out
@@ -617,8 +618,8 @@ cap=1) per-segment event sequences for an identical single-group chapter.
 (orchestrator.py) reconstructs a `ChapterSynthesisTask` from a bare recovered
 `TaskContext` for `task_type == "synthesis"` when the recovered job's engine
 uses segment orchestration — `needs_render_fn`/`resolve_existing_output_fn`
-wire `tts_engines/tts_mixed/handler.py`'s `_group_needs_render`/
-`_group_ready_audio_path` (INV-8) so only the N-K unfinished segments are
+wire `group_needs_render`/`group_ready_audio_path` from
+`app/domain/chapters/render_output.py` (INV-8) so only the N-K unfinished segments are
 resubmitted, and the K already-valid segments' known-good paths still reach
 the stitch barrier.
 
@@ -1102,8 +1103,9 @@ makes it an enforced contract.
 | `cpu_heavy` | bool | false | Sustained heavy CPU |
 | `exclusive` | bool | false | Legacy single-flight flag |
 | `engine_class` | str | `""` | Semaphore key; derived from manifest resource block |
-| `cap` | int | 1 | Semaphore capacity; from `resolve_effective_cap(engine_id, manifest_max)` (§7.3b) |
+| `cap` | int | 1 | Structural semaphore ceiling: the manifest's `max_concurrent_workers`. The live limit is resolved at admission (§7.3c) |
 | `engine_id` | str | `""` | Task 007: opts the claim into the per-engine-id ceiling (§7.4a); dict key only, no behavioral branch (INV-5) |
+| `manifest_max` | int | 1 | The manifest's declared ceiling; `reserve_task_resources` resolves the live limit from it (§7.3c) |
 
 ### 7.6 `ResourceClaim` factories
 
@@ -1112,12 +1114,14 @@ makes it an enforced contract.
 | `ResourceClaim.none()` | false | `""` | CPU-only tasks; no semaphore |
 | `ResourceClaim.exclusive_claim()` | false | `"exclusive"` | Single-flight (cap=1); rejects growth above 1 (§7.4a) |
 | `ResourceClaim.gpu_heavy(vram_mb=4000)` | true | `"gpu"` | Default VRAM 4000 MB |
-| `ResourceClaim.from_engine_manifest(manifest)` | from manifest | from manifest | |
+| `ResourceClaim.chapter_admission()` | false | `"chapter_admission"` | Chapter-level admission pool, separate from the per-engine segment pools; exempt from the global cap backstop |
+| `ResourceClaim.from_engine_manifest(manifest)` | from manifest | `""` | Copies `gpu`, `vram_mb`, `cpu_heavy` and `exclusive`; sets no engine class |
 
 `SynthesisTask.__init__` calls `_manifest_resource_claim(engine_id)` which
-reads the engine manifest, resolves the engine class via
-`resolve_effective_cap` (§7.3b), and returns a `ResourceClaim` with
-`engine_class` and `engine_id` set. No `if engine_id == "mixed"` branch
+reads the engine manifest, picks the engine class from its resource block
+(`gpu`, `cpu_heavy`, else `cloud`), and returns a `ResourceClaim` with
+`engine_class` and `engine_id` set and `cap` and `manifest_max` both at the
+manifest ceiling. No `if engine_id == "mixed"` branch
 remains (INV-5, W5 closed).
 
 ---

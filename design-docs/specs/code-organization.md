@@ -1,10 +1,10 @@
 # SP10 — Code Organization Spec
 
 ```
-spec_version: 1.5.5
+spec_version: 1.5.6
 status: active
 created: 2026-06-10
-updated: 2026-12-24
+updated: 2026-12-27
 sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
          app/core/boot.py, app/core/config.py, app/core/security.py,
          app/db/state.py, app/engines/bridge.py, app/engines/registry.py,
@@ -20,6 +20,7 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 
 | Version | Date       | Summary                                                     |
 |---------|------------|-------------------------------------------------------------|
+| 1.5.6 | 2026-12-27 | Corrections: repository and frontend trees match the folders on disk. |
 | 1.5.5   | 2026-12-24 | **Three small modules split out (#529, #531).** `app/db/state_job_audio.py` (finished-audio lookup and the ffprobe run before the state lock) and `app/db/state_job_maintenance.py` (bulk job delete, clear, per-chapter purge) come out of `state_jobs.py`, which stays under the size limit; `app/domain/chapters/render_output.py` holds the engine-agnostic chapter render helpers the orchestrator and generation route used to import from the Mixed handler. |
 | 1.5.4   | 2026-12-22 | **`app/jobs/` described as it is.** Section 3.8 no longer calls it a legacy worker loop: it is the job-handler registry plus `worker_voice.handle_voice_job`, which stays only as the target the SDK wraps for the `tts_xtts` `voice_adapter`. The registry no longer registers `handle_voice_job` as a host handler for the `voice_build`, `voice_test`, `sample_build` and `sample_test` kinds: no task produces the `voice_*` kinds, and for an engine without its own `worker_logic` (ElevenLabs) the `sample_*` registrations intercepted `SampleBuildTask`/`SampleTestTask` before their own `run()`, then skipped synthesis whenever a sample file already existed. Corrects the 1.5.2 note. |
 | 1.5.3   | 2026-12-17 | **Installed engines land in `tts_engines/` but are not tracked.** Voxtral and ElevenLabs left the checkout (they install from their own repos, see engines-and-plugins.md 1.8.0); `.gitignore` ignores `tts_engines/*` except `__init__.py`, `tts_xtts` and `tts_mixed`, and §4 lists only those two as shipped. |
@@ -57,9 +58,9 @@ audiobook-factory/
   tts_engines/           # Self-contained engine plugins
   frontend/              # React + TypeScript UI
   tests/                 # Backend pytest suite (mirrors app/ layout)
-  docs/
-    specs/               # Canonical specs (this directory)
-    decisions/           # Architecture Decision Records
+  docs/                  # Public GitHub Pages site (landing page, demo, handbook)
+  design-docs/specs/     # Canonical specs (this directory)
+  design-docs/decisions/ # Architecture Decision Records
   design-docs/plans/active/final_release/   # Release execution plan (doc 08 = execution order)
   wiki/                  # End-user documentation + Changelog
   run.py                 # App entry point (exposes `app` from app/api/web.py)
@@ -130,7 +131,7 @@ is documented in [queue-jobs.md](queue-jobs.md).
 | Path | Responsibility |
 |---|---|
 | `tasks/base.py` | `StudioTask`, `TaskContext`, `TaskResult` base classes |
-| `tasks/<type>.py` | One module per task type (`synthesis`, `api_synthesis`, `assembly`, `bake`, `export`, `sample_build`, `sample_test`) |
+| `tasks/<type>.py` | One module per task type (`synthesis`, `api_synthesis`, `assembly`, `segment_synthesis`, `sample_build`, `sample_test`) |
 | `scheduler/orchestrator.py` | Job execution lifecycle: `submit`, `cancel`, `recover`, `dispatch` |
 | `scheduler/policies.py` | Queue ordering and fairness (priority modes) |
 | `scheduler/resources.py` | Resource gates (GPU, exclusive) and pause state |
@@ -218,23 +219,20 @@ frontend/
     components/       # Cross-page shared UI components
     hooks/            # Custom React hooks
     api/
-      client.ts       # Base fetch client
       index.ts        # Consolidated fetch functions for all domains
       types.ts        # Shared API TypeScript types
       contracts/      # TypeScript types for API payloads and live-event frames
-      queries/        # React Query / data-fetching hooks
       hydration/      # Response hydration utilities
     store/            # Global stores (socket bus, live jobs, audit)
     theme/            # CSS variables, design tokens, base styles
       tokens.css      # Token source of truth (hex/rgb values live here only)
       index.css       # @import entry point; wires components/ in cascade order
-      components/     # Domain-scoped component CSS (core, nav, book, book-tabs,
+      components/     # Domain-scoped component CSS (core, nav, book, book-tabs, cast-inspector, inset, workspace,
                        #   publish, activity, shared, player, voice-lab,
                        #   review-tools, misc) — split from the former
                        #   components.css monolith; import order is load-bearing
     config/           # App-level configuration constants
     constants/        # Shared constant values
-    shared/           # Cross-cutting utilities shared across layers (use only for code that is truly cross-feature; feature-specific code must NOT migrate here)
     demo/             # Demo-mode build (separate Vite config; public build is tour-only, see 5.1)
     types/            # TypeScript domain types
     utils/            # Pure helpers (jobEventAdapters, jobSelection, etc.)
@@ -286,7 +284,6 @@ tests/
   db/                   # State, queue, and DB layer tests
   orchestration/        # Scheduler, task, recovery tests
   engines/              # Bridge and watchdog tests
-  conftest.py           # Session fixtures: temp storage, PLUGINS_DIR, APP_TEST_MODE
 ```
 
 `conftest.py` at the repo root redirects storage paths to a session temp dir,

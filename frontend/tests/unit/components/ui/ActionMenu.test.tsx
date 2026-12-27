@@ -34,6 +34,34 @@ describe('ActionMenu', () => {
         expect(screen.getByText('Item B')).toBeTruthy()
     })
 
+    it('draws a divider as a separator, never as a button the arrow keys can land on', async () => {
+        render(<ActionMenu entityLabel="A" items={[
+            { label: 'First', onClick: vi.fn() },
+            { isDivider: true },
+            { label: 'Last', onClick: vi.fn() },
+        ]} />)
+        fireEvent.click(screen.getByRole('button', { name: 'More actions for A' }))
+        const first = await screen.findByRole('button', { name: 'First' })
+        const last = await screen.findByRole('button', { name: 'Last' })
+        expect(await screen.findAllByRole('separator')).toHaveLength(1)
+        first.focus()
+        fireEvent.keyDown(first, { key: 'ArrowDown' })
+        expect(document.activeElement).toBe(last)
+    })
+
+    it('gives focus back to the trigger before running an item, so a dialog can return it there', async () => {
+        const focusedWhenRun: (Element | null)[] = []
+        render(<ActionMenu entityLabel="A" items={[
+            { label: 'Reset', onClick: () => focusedWhenRun.push(document.activeElement) },
+        ]} />)
+        const trigger = screen.getByRole('button', { name: 'More actions for A' })
+        fireEvent.click(trigger)
+        const item = await screen.findByRole('button', { name: 'Reset' })
+        item.focus()
+        fireEvent.click(item)
+        expect(focusedWhenRun).toEqual([trigger])
+    })
+
     it('renders and toggle menu', async () => {
         render(<ActionMenu onDelete={vi.fn()} />)
         
