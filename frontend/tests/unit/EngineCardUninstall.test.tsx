@@ -115,11 +115,14 @@ describe('EngineCard uninstall data dialog', () => {
       expect(api.fetchEngineDataSize).toHaveBeenCalledWith('xtts');
     });
 
-    expect(
-      screen.queryByRole('checkbox', {
-        name: /also delete downloaded models and caches/i,
-      }),
-    ).not.toBeInTheDocument();
+    // The row shows until the size arrives, so wait for the answer, not just the request.
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('checkbox', {
+          name: /also delete downloaded models and caches/i,
+        }),
+      ).not.toBeInTheDocument();
+    });
     expect(
       screen.getByText('Remove XTTS v2 from Audiobook Studio?'),
     ).toBeInTheDocument();
