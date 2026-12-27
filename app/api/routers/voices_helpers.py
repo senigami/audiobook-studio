@@ -378,7 +378,7 @@ def submit_sample_test_job(name: str, background_tasks) -> dict:
         custom_title=_voice_job_title(name),
     )
     state.put_job(j)
-    upsert_queue_row(jid, status="queued", custom_title=j.custom_title, engine="voice_test")
+    upsert_queue_row(jid, status="queued", custom_title=j.custom_title, engine="voice_test", kind="voice_test")
 
     orchestrator = create_orchestrator()
     task = SampleTestTask(

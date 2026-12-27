@@ -33,23 +33,25 @@ def _decode_segment_ids(raw_value: Any) -> Optional[List[str]]:
 def upsert_queue_row(job_id: str, project_id: str = None, chapter_id: str = None,
                      split_part: int = 0, status: str = 'queued', custom_title: str = None,
                      engine: str = None, segment_ids: Optional[List[str]] = None,
-                     force_rerender: Optional[bool] = None):
+                     force_rerender: Optional[bool] = None, kind: Optional[str] = None):
     """
     Insert or update a processing_queue row for any job type.
     Called by enqueue() so EVERY job appears in the global queue.
     Uses an upsert so rows created earlier by add_to_queue() still receive
     their final display metadata once the live job object is created.
     ``force_rerender`` left as None keeps what the row already records
-    (not forced for a new row).
+    (not forced for a new row). ``kind`` left as None is derived from
+    ``engine``; with neither, the row keeps the kind it already records.
     """
+    stored_kind = resolve_job_kind(kind=kind, engine=engine) if (kind or engine) else None
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()
             now = time.time()
             encoded_segment_ids = _encode_segment_ids(segment_ids)
             cursor.execute("""
-                INSERT INTO processing_queue (id, project_id, chapter_id, segment_ids, split_part, status, created_at, custom_title, engine, force_rerender)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO processing_queue (id, project_id, chapter_id, segment_ids, split_part, status, created_at, custom_title, engine, force_rerender, kind)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     project_id = COALESCE(excluded.project_id, processing_queue.project_id),
                     chapter_id = COALESCE(excluded.chapter_id, processing_queue.chapter_id),
@@ -57,9 +59,10 @@ def upsert_queue_row(job_id: str, project_id: str = None, chapter_id: str = None
                     split_part = COALESCE(excluded.split_part, processing_queue.split_part),
                     custom_title = COALESCE(excluded.custom_title, processing_queue.custom_title),
                     engine = COALESCE(excluded.engine, processing_queue.engine),
+                    kind = COALESCE(excluded.kind, processing_queue.kind),
                     force_rerender = CASE WHEN ? IS NULL THEN processing_queue.force_rerender ELSE excluded.force_rerender END
             """, (job_id, project_id, chapter_id, encoded_segment_ids, split_part, status, now, custom_title, engine,
-                  int(bool(force_rerender)), force_rerender))
+                  int(bool(force_rerender)), stored_kind, force_rerender))
             conn.commit()
             trace(
                 "queue.upsert",
@@ -186,9 +189,8 @@ def get_queue() -> List[Dict[str, Any]]:
                     item.pop("segment_ids", None)
                 else:
                     item["segment_ids"] = decoded_segment_ids
-                # #337: processing_queue has no kind column yet; read the
-                # legacy kind value out of engine (compatibility adapter).
-                item["kind"] = resolve_job_kind(engine=item.get("engine"))
+                # A row whose job object is not written yet has no kind stored.
+                item["kind"] = resolve_job_kind(kind=item.get("kind"), engine=item.get("engine"))
                 item["force_rerender"] = bool(item.get("force_rerender"))
                 queue_rows.append(item)
             _attach_cancel_stop_points(cursor, queue_rows)
@@ -469,7 +471,7 @@ def list_jobs_by_status(status: str) -> list[dict]:
     Keys returned match the processing_queue schema: ``id``, ``project_id``,
     ``chapter_id``, ``segment_ids``, ``split_part``, ``status``,
     ``created_at``, ``started_at``, ``completed_at``, ``custom_title``,
-    ``engine``, ``error``, ``force_rerender``.
+    ``engine``, ``error``, ``force_rerender``, ``kind``.
 
     Used by the scheduler recovery module to load interrupted tasks after
     a restart.  An empty list is returned when no rows match.

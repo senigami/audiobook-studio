@@ -1,7 +1,7 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.41.1
+spec_version: 1.42.0
 status: active
 updated: 2026-12-27
 created: 2026-06-10
@@ -23,7 +23,7 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
          frontend/src/pages/Book/stages/PublishStage.tsx,
          frontend/src/hooks/useGlobalQueue.ts, frontend/src/app/layout/AppShell.tsx,
          frontend/src/utils/stopRenderConfirm.ts, frontend/src/pages/Book/studio/useStudioChapter.ts,
-         app/db/migrations/steps/queue_force_rerender.py,
+         app/db/migrations/steps/queue_force_rerender.py, app/db/migrations/steps/queue_kind.py,
          tests/db/test_state_rules.py, test_state_job_guards.py, test_state_jobs_broadcast.py, test_db_reconcile.py,
          tests/orchestration/test_submit.py, tests/orchestration/test_queue_admission.py,
          tests/orchestration/test_recovery_db_integration.py,
@@ -44,6 +44,7 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
 
 ## Changelog
 
+| 1.42.0  | 2026-12-27 | **Queue rows store their `kind` (#337).** `processing_queue` has a `kind` column (migration version 5; see `data-model.md`). `get_queue()` returns the stored kind and falls back to `engine` only for a row whose job object is not written yet. What the queue shows is unchanged. |
 | 1.41.1 | 2026-12-27 | Corrections: `ResourceClaim.manifest_max` and factories, recovery helper locations, Voxtral bake location, line citations replaced by names. |
 | 1.41.0  | 2026-12-25 | **The speed-history cleanup keeps each engine's own newest 100 rows; Queue Remaining never throws on a job without `chapter_file` (#612, #626).** (1) #612 (§8.5): `apply_performance_retention_policy` (`app/db/performance.py`) keeps rows older than 30 days when they are among the newest 100 of their own `(engine, tts_model)` (a row with no model is its own group), not the newest 100 across all engines. Calibration reads each engine's own newest 100 (1.39.0), so a busy engine can no longer delete an idle engine's history after a month. The 180-day hard purge and the 30-day keep are unchanged. Test: `tests/db/test_performance_metrics_storage.py::test_retention_keeps_an_idle_engines_rows_after_another_engine_renders_more`. (2) #626 (§3.4): Queue Remaining (`useProjectActions.handleQueueAllUnprocessed`) matches a live job to its chapter by `chapter_file` as before; a job with no `chapter_file` (one from a live update) matches by `chapter_id`, and one with neither covers no chapter. It used to throw and queue nothing. Jobs with `chapter_file` pick exactly the same chapters as before. Tests: `frontend/tests/unit/hooks/useProjectActions.test.tsx` (Queue Remaining with a job that has no chapter_file). |
 | 1.40.1  | 2026-12-24 | **The frontend reads `kind` for what a job does; nothing reads it from `engine` any more (#337).** Six places still checked a kind value on `engine`; each now reads `kind`: segment scoping (`isSegmentScopedJob`, `kind: "voice_build"`), the queue row's segment progress source (`QueueItem`), the building-voice marker (`useVoiceManagement`), Queue Remaining's live-chapter skip (`useProjectActions`, skips `kind: "assembly"`), the Publish assembly card (`PublishStage`) and the "Assembling m4b for:" title (`GlobalQueue` `formatJobTitle`). The backend sends `kind` on every job, queue row, snapshot and `queue.items` frame, so the drawer shows every job the same as before; a job without `kind` is treated as a plain render (the backend's own default), with no engine fallback. No stored data or backend schema changes; the `processing_queue` kind column is still held. Tests: `tests/helpers/jobKindShapes.ts` (every engine/kind pair the backend sends) pinned in `jobSelection`, `QueueItemJobKind`, `GlobalQueue`, `useVoiceManagement`, `useProjectActions` and `PublishStage` tests: green before and after; the kind-over-engine cases were red before (R1). |
@@ -681,8 +682,8 @@ JobKind = Literal["synthesis", "mixed", "assembly", "voice_build", "voice_test",
 ```
 
 `app/db/job_kind.py` holds the runtime copy. `Job.kind` is optional on the dataclass, but every job, queue row, jobs snapshot and
-`queue.items` frame the backend sends carries one (`resolve_job_kind` reads a legacy kind value out of `engine` for rows stored
-without it). The frontend switches on `kind` only (#337).
+`queue.items` frame the backend sends carries one (queue rows store it in their own column; `resolve_job_kind` reads a legacy kind value out of `engine`
+for a job or row stored without it). The frontend switches on `kind` only (#337).
 
 ---
 

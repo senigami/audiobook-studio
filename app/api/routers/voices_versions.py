@@ -166,7 +166,7 @@ async def ab_test_speaker_versions(name: str, request: Request, background_tasks
             custom_title=f"A/B render ({slot.upper()}) for {name}",
         )
         state.put_job(j)
-        upsert_queue_row(jid, status="queued", custom_title=j.custom_title, engine="voice_ab_test")
+        upsert_queue_row(jid, status="queued", custom_title=j.custom_title, engine="voice_ab_test", kind="voice_ab_test")
 
         orchestrator = create_orchestrator()
         task = SampleTestTask(

@@ -6,11 +6,10 @@ it, so the UI switched on ``engine`` to label and filter rows. ``kind`` now
 carries that meaning and ``engine`` is free to carry the real engine id (a
 gateway job is ``kind="api_synthesis"``, ``engine="xtts"``).
 
-The ``processing_queue`` table has no ``kind`` column yet (adding one is a
-schema migration, held for the owner), so rows written before or without a
-kind still hold the kind value in ``engine``. ``resolve_job_kind`` is the one
-explicit, removable compatibility adapter that reads it back; nothing else may
-map engine values to kinds.
+Queue rows store ``kind`` in their own column (migration 5). Jobs in the state
+file written without one, and callers that pass only an engine, still name the
+kind through ``engine``: ``resolve_job_kind`` is the one place that reads it
+back; nothing else may map engine values to kinds.
 """
 
 from __future__ import annotations
@@ -39,9 +38,8 @@ _TASK_TYPE_KINDS: dict[str, str] = {
     "voice_test": "voice_test",
 }
 
-# Compatibility adapter: kind values stored in the ``engine`` column of rows
-# written before ``kind`` existed. Remove with the processing_queue kind
-# migration.
+# Compatibility adapter: kind values that jobs carry in ``engine``. Remove once
+# the voice and assembly routes stop writing a kind there.
 _LEGACY_ENGINE_KINDS: dict[str, str] = {
     "audiobook": "assembly",
     "voice_build": "voice_build",
