@@ -130,6 +130,17 @@ def test_assemble_rejects_a_malformed_accepted_list(value):
     assert response.status_code == 400
 
 
+@pytest.mark.parametrize("picked", [[], ["deleted"], ["KEPT", "deleted"]])
+def test_assemble_never_changes_what_was_picked(picked):
+    """An empty pick is not the whole book, and a deleted chapter is not dropped quietly."""
+    pid, cid, _dir = _rendered_chapter(title="Picked")
+    ids = [cid if i == "KEPT" else i for i in picked]
+    with patch("app.api.routers.projects_assembly.create_orchestrator") as orchestrator:
+        response = client.post(f"/api/projects/{pid}/assemble", data={"chapter_ids": json.dumps(ids)})
+    assert response.status_code == 400
+    orchestrator.return_value.submit.assert_not_called()
+
+
 def test_rendering_one_line_does_not_clear_the_chapter_stale_state():
     """#528, R1: a line write moved chapters.audio_generated_at, so the
     chapter looked current again though chapter.wav was never re-stitched."""

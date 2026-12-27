@@ -181,11 +181,9 @@ export function useProjectActions(
     } catch (e) {
         setSubmitting(false);
         const { staleChapters, message } = e as AssemblyError;
-        if (staleChapters?.length) {
-            // The list on screen predates the change, so bring it up to date.
-            void onDataRefresh().catch((err) => console.error("Refresh after a changed chapter failed", err));
-            return { ok: false, staleChapters };
-        }
+        // The list on screen may predate the refusal, so bring it up to date.
+        void onDataRefresh().catch((err) => console.error("Refresh after a refused assembly failed", err));
+        if (staleChapters?.length) return { ok: false, staleChapters };
         console.error("Assembly failed", e);
         emitToast(`Couldn’t assemble the book. ${message}`, undefined, { tone: 'error' });
         return { ok: false };

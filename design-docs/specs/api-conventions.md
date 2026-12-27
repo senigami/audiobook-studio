@@ -106,7 +106,7 @@ Rule: a hard reload (which bypasses the HTTP cache) and a soft navigation MUST y
 | `/api/system` | Settings, stats reset, TTS server restart |
 | `/api/migration` | Legacy data import |
 
-`POST /api/projects/{id}/assemble` (form fields): `chapter_ids` (JSON list, omitted means all chapters), `allow_stale_ids` (JSON list of changed chapters whose old audio is accepted) and `allow_stale` (`true` accepts every changed chapter). A changed chapter that was not accepted is refused with `409 {"error", "stale_chapters": [title], "stale_chapter_ids": [id]}`, both lists in the same order. Other refusals are `400 {"error"}` with text meant for the reader (#575).
+`POST /api/projects/{id}/assemble` (form fields): `chapter_ids` (JSON list; omitted means all chapters; an empty list or an id that is not in the book is a `400`), `allow_stale_ids` (JSON list of changed chapters whose old audio is accepted) and `allow_stale` (`true` accepts every changed chapter). A changed chapter that was not accepted is refused with `409 {"error", "stale_chapters": [title], "stale_chapter_ids": [id]}`, both lists in the same order. Other refusals are `400 {"error"}` with text meant for the reader (#575).
 
 ---
 

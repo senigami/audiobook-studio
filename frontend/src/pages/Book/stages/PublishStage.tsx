@@ -38,6 +38,10 @@ export function PublishStage() {
   // changes after it was ticked is not here, so the server asks about it.
   const [acceptedStaleIds, setAcceptedStaleIds] = useState<Set<string>>(new Set());
   const [refusedChapters, setRefusedChapters] = useState<StaleChapter[]>([]);
+  // What the open dialog is about: a retry sends this, not a later selection.
+  const submittedIds = useRef<string[]>([]);
+  // Leaving the picker makes a late answer to an earlier attempt irrelevant.
+  const attempt = useRef(0);
   // When the picker closes, focus goes back to Assemble Project (#610).
   const assembleButtonRef = useRef<HTMLButtonElement>(null);
   const wasAssemblyMode = useRef(false);
@@ -55,8 +59,11 @@ export function PublishStage() {
     () => pickRelevantJob(assemblyJobs, false),
     [assemblyJobs],
   );
+  // The latest one, whatever its result: an older success must not hide a newer failure.
   const finishedAssemblyJob = useMemo(
-    () => pickRelevantJob(assemblyJobs, true),
+    () => assemblyJobs
+      .filter((job) => ['done', 'failed', 'error', 'cancelled'].includes(job.status))
+      .sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0))[0],
     [assemblyJobs],
   );
 
@@ -109,9 +116,16 @@ export function PublishStage() {
     });
   };
 
-  const assemble = async (acceptedIds: Set<string>) => {
-    const chapterIds = Array.from(selectedChapterIds);
+  const cancelSelection = () => {
+    attempt.current += 1;
+    setIsAssemblyMode(false);
+  };
+
+  const assemble = async (chapterIds: string[], acceptedIds: Set<string>) => {
+    const thisAttempt = ++attempt.current;
+    submittedIds.current = chapterIds;
     const result = await actions.handleAssembleProject(chapterIds, chapterIds.filter((id) => acceptedIds.has(id)));
+    if (thisAttempt !== attempt.current) return;
     if (result.ok) setIsAssemblyMode(false);
     else if (result.staleChapters) setRefusedChapters(result.staleChapters);
   };
@@ -120,7 +134,13 @@ export function PublishStage() {
     const accepted = new Set([...acceptedStaleIds, ...refusedChapters.map((chapter) => chapter.id)]);
     setAcceptedStaleIds(accepted);
     setRefusedChapters([]);
-    void assemble(accepted);
+    void assemble(submittedIds.current, accepted);
+  };
+
+  // A ticked chapter that was deleted is off the list, so it cannot be unticked there.
+  const confirmSelection = () => {
+    const chapterIds = chapters.map((chapter) => chapter.id).filter((id) => selectedChapterIds.has(id));
+    void assemble(chapterIds, acceptedStaleIds);
   };
 
   if (!project) {
@@ -147,8 +167,8 @@ export function PublishStage() {
             submitting={actions.submitting}
             onToggleChapter={toggleChapter}
             onSelectAllRendered={toggleAllRendered}
-            onCancel={() => setIsAssemblyMode(false)}
-            onConfirm={() => { void assemble(acceptedStaleIds); }}
+            onCancel={cancelSelection}
+            onConfirm={confirmSelection}
           />
         ) : (
           <AssemblyPanel

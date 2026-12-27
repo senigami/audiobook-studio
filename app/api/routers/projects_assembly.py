@@ -177,7 +177,7 @@ def assemble_project(
     if not chapters:
         return JSONResponse({"error": "No chapters found in project"}, status_code=400)
 
-    selected_ids = []
+    selected_ids = None  # omitted means every chapter; an empty list means none
     if chapter_ids:
         try:
             selected_ids = json.loads(chapter_ids)
@@ -195,8 +195,12 @@ def assemble_project(
         if not isinstance(accepted_stale_ids, list) or not all(isinstance(i, str) for i in accepted_stale_ids):
             return JSONResponse({"error": "allow_stale_ids must be a JSON list of chapter ids"}, status_code=400)
 
-    if selected_ids:
+    if selected_ids is not None:
         chapters = [c for c in chapters if c['id'] in selected_ids]
+        if len(chapters) < len(set(selected_ids)):
+            return JSONResponse({
+                "error": "A chapter you picked is no longer in this book. Check the list and try again."
+            }, status_code=400)
 
     if not chapters:
         return JSONResponse({"error": "No valid chapters selected for assembly"}, status_code=400)

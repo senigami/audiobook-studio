@@ -295,7 +295,7 @@ Publish owns the ship-ready book surface:
 - Cover display/change.
 - Assembly selection and assembly progress. Assemble Project replaces itself with the chapter picker in place, so focus moves to the picker's first enabled control; Cancel or Confirm returns focus to Assemble Project (#610). An assembly row's Download and Delete icon buttons are named by `aria-label` ("Download TITLE", "Delete TITLE").
 - The assembly picker lists every chapter with its state as a line under the title, no pill (#575). Rendered chapters start ticked. A chapter that changed after its render and still has that audio starts unticked and can be ticked: "Changed since it was rendered", then "Changed since it was rendered. Uses the old audio." Others are disabled ("Not rendered yet", "The last render failed"). **Select all rendered** never touches a changed chapter.
-- When an assembly ends, the success message shows only for a `done` job. A failed one shows "Couldn’t assemble the book. Open Queue to see why." and a cancelled one shows nothing.
+- When an assembly ends, the latest one decides the message: success shows only for a `done` job. A failed one shows "Couldn’t assemble the book. Open Queue to see why." and a cancelled one shows nothing.
 - Old audio is used only for chapters the person accepted. If one changed after it was ticked, the server refuses and a dialog names it (Cancel, **Use Old Audio**). Cancel keeps the picker and its ticks. Any other refusal is an error message that starts "Couldn’t assemble the book." and gives the server's reason; the picker stays open.
 - Backups and audiobook downloads.
 

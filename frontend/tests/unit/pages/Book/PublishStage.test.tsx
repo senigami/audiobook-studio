@@ -191,6 +191,30 @@ describe('PublishStage', () => {
       expect(within(picker).getAllByRole('checkbox')[0]).toBeChecked();
     });
 
+    it('ignores a late refusal once the list was cancelled and opened again', async () => {
+      let refuse!: (value: unknown) => void;
+      handleAssembleProject.mockReturnValueOnce(new Promise((resolve) => { refuse = resolve; }));
+      const { picker, confirm } = await open([salt, road]);
+      const cancel = within(picker).getByRole('button', { name: 'Cancel' });
+      fireEvent.click(confirm);
+      fireEvent.click(cancel);
+      fireEvent.click(await screen.findByRole('button', { name: /Assemble Project/i }));
+      await screen.findByRole('region', { name: 'Assembly chapter selection' });
+
+      await act(async () => { refuse({ ok: false, staleChapters: [{ id: 'salt', title: 'Salt and Iron' }] }); });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Assembly chapter selection' })).toBeInTheDocument();
+    });
+
+    it('leaves out a ticked chapter that is no longer in the book', async () => {
+      const { confirm, rerender } = await open([salt, makeChapter({ id: 'gone', title: 'Gone', audio_status: 'done' })]);
+      vi.mocked(useBookDataContext).mockReturnValue({ ...vi.mocked(useBookDataContext)(), chapters: [salt] } as any);
+      rerender(<PublishStage />);
+      fireEvent.click(confirm);
+      expect(handleAssembleProject).toHaveBeenCalledWith(['salt'], []);
+      await screen.findByRole('button', { name: /Assemble Project/i });
+    });
+
     it('stays on the list when the assembly is refused for another reason', async () => {
       handleAssembleProject.mockResolvedValueOnce({ ok: false });
       const { picker, confirm } = await open([salt]);
@@ -237,6 +261,20 @@ describe('PublishStage', () => {
       } else {
         expect(screen.queryByText('Assembling Book One...')).toBeNull();
       }
+    });
+
+    it.each([
+      ['failed', /Couldn’t assemble the book/, true],
+      ['cancelled', /assembled successfully/, false],
+    ] as const)('shows the latest assembly when it %s after an earlier success', (status, text, shown) => {
+      const done: Job = { ...assemblyJob, id: 'old', status: 'done', created_at: 1 };
+      vi.mocked(useBookDataContext).mockReturnValue({
+        ...vi.mocked(useBookDataContext)(),
+        jobs: { old: done, latest: { ...assemblyJob, id: 'latest', status, created_at: 2 } },
+      } as any);
+      render(<PublishStage />);
+      expect(screen.queryAllByText(text)).toHaveLength(shown ? 1 : 0);
+      expect(screen.queryByText(/assembled successfully/)).toBeNull();
     });
 
     it('decides on kind, not on an engine id', () => {
