@@ -1,10 +1,10 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.25.0
+spec_version: 1.25.2
 status: active
 created: 2026-06-13
-updated: 2026-12-25
+updated: 2026-12-27
 sources:
   - frontend/src/app/App.tsx
   - frontend/src/app/layout/AppShell.tsx
@@ -34,6 +34,8 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.25.2 | 2026-12-27 | **Render chapter waits for the chapter (#665).** §3.2: in Write, Revise and Listen the button stays disabled until the chapter has loaded, so a click cannot skip the rebuild confirm or the Large Chapter Warning. |
+| 1.25.1 | 2026-12-27 | Corrections: there is no Review route (Listen mode replaced it); where editor drafts live. |
 | 1.25.0 | 2026-12-25 | **Queue item: shortcut, pressed state, badge cap (#322, owner-approved mockup).** §2.2, §2.4.1: (1) Alt+Q (Option+Q on a Mac) toggles the queue slide-out from anywhere, like clicking the Queue item. The key is matched on `event.code === 'KeyQ'` with `altKey` and no other modifier (Option+Q types a character in `event.key` on a Mac); it does nothing while focus is in an input, textarea, select or contenteditable region, and plain Q and the single-letter mode keys are untouched. The Queue item carries `aria-keyshortcuts="Alt+Q"` and the tooltip "Queue ⌥Q" ("Queue Alt+Q" off a Mac). The handler lives in `NavRail.tsx`. (2) While the slide-out is open the Queue item takes `nav-rail__item--pressed`: `--surface-pressed` fill, `--action-primary` glyph and label, distinct from the tinted route-active row (pressed wins when both apply). (3) The count badge uses tabular figures, caps at "99+" (the accessible name keeps the real count) and carries a 2px ring in the rail colour on the collapsed rail. No new colours. The queue slide-out's contents and behaviour are unchanged. §3.4: the chapter-text commit dialog (`ResyncPreviewModal`) reads "Commit These Changes?" with Cancel, "Commit Only" (saves, no render) and "Commit and Queue" (saves, queues only the changed lines), Title Case per voice-tone.md §2.1; behaviour unchanged. Tests: `NavRail.test.tsx` (R1 revert-checked), `ResyncPreviewModal.test.tsx`, `ChapterTextPanel.test.tsx`. |
 | 1.24.0 | 2026-12-25 | **Large Chapter Warning in every mode, a long-sentence link that lands, a kept Other cue value, the model-loading line on every verify (#618, #619, #620, #622).** §3.4: (1) #619: Render chapter in Write, Revise and Listen asks Cast's "Large Chapter Warning" ("Chapter is long (N chars). Queue anyway?", "Yes, Queue It") before it queues a chapter over 50,000 characters; a chapter with its final render asks the Re-render confirm instead, as in Cast. One copy and threshold (`LARGE_CHAPTER_CHAR_THRESHOLD`, `largeChapterConfirm` in `CastTool/renderAction.ts`) serve both. (2) #618: the analysis strip's long-sentence link reads "Edit in Write" and targets the chapter's own route (`/book/:bookId/chapter/:chapterId`; there is no Manuscript stage). Inside the workspace it switches to Write in place through the workspace bridge's `switchMode` (the mode switch's own unsaved-changes guard); elsewhere it records Write as the chapter's tab. (3) #620: in the cue editor, Pace, Pitch and Volume keep the value typed under Other while the arrow keys (or a click) move through the presets, and choosing Other again restores it. §2.6: (4) #622: the Verify now banner and the "No engine is on" callout add the engine row's line "Loading the voice model, this can take about a minute." while they verify an engine whose `model_warm` is false (from the engine list they already hold). Tests: `BookLayout.test.tsx`, `AnalysisStrip.test.tsx`, `DirectorsConsole.test.tsx`, `CueEditor.test.tsx`, `EngineVerifyBanner.test.tsx`, `NoEngineBanner.test.tsx`. |
 | 1.23.0 | 2026-12-24 | **Verify says when the model is loading (#586).** §2.6: while a row verifies an engine whose `model_warm` is false, its verify state reads "Loading the voice model, this can take about a minute." under "Verifying… Ns". The row reads `model_warm` again from `/api/engines` as the verification starts. Engines that report true, null or nothing show no extra line. The Verify all banner and the "No engine is on" callout are unchanged. |
@@ -245,7 +247,7 @@ Studio is the chapter editing and per-line voice assignment workspace.
 - More holds Export WAV and MP3, Save and previous/next, Commit text changes, Complete render and Stop rendering when the mode offers them, a View section (Book, Screenplay, Stage; Safe text; Section numbers), Open full reader and Pronunciation (the pronunciation panel, shown in the inspector). The placeholder tools (Casting Call, Script Supervisor, Plugin) appear in More only in developer mode (`useDevMode()`).
 - The text sits in a centered serif canvas with the active mode's inspector in a full-height column on the right. Only lines that carry a voice colour are underlined, in that colour; narrator lines are plain. Stage renders each spoken line in BBC stage-play format with the uppercase speaker name and colon in the left column, any non-default variation label beneath it, reading serif text on the right, NARRATOR for narrator lines, UNASSIGNED for missing characters, and parenthesized italic stage directions indented to the text column.
 - The status bar shows words, lines, "N by Narrator", save state, On Air while the chapter renders, and one primary Render chapter button. An armed brush shows a floating painting indicator.
-- In modes that report no render of their own (Write, Revise, Listen), the button reads like Cast's, from the chapter's render state (`hostRenderState`): "Render chapter" with nothing rendered, "Complete render" with some lines rendered, "Re-render chapter" when the chapter has its final render. Re-render asks first with the same confirm as Cast ("Requeue Completed Chapter") and then queues a full rebuild; it never queues a render that does nothing (#608). Any other render of a chapter over 50,000 characters asks Cast's "Large Chapter Warning" first (#619).
+- In modes that report no render of their own (Write, Revise, Listen), the button reads like Cast's, from the chapter's render state (`hostRenderState`): "Render chapter" with nothing rendered, "Complete render" with some lines rendered, "Re-render chapter" when the chapter has its final render. Re-render asks first with the same confirm as Cast ("Requeue Completed Chapter") and then queues a full rebuild; it never queues a render that does nothing (#608). Any other render of a chapter over 50,000 characters asks Cast's "Large Chapter Warning" first (#619). The button stays disabled until the chapter has loaded, so a click cannot skip either question (#665).
 - When the chapter cannot render (no voice engine is on and ready, or the engine of the voice the chapter renders with, its own voice else the book voice, is off), in every mode the button keeps the label "Render chapter" and is disabled, and a banner above the text says "Can't render yet" with the reason and an Open Engines button. The button never reads "Disabled" or "Unavailable". At phone width More lists Complete render once. The View section of More appears only in Cast, the mode that reads it, and collapsing the phone sheet while Pronunciation holds it open closes Pronunciation.
 - Cast offers Select, Voice, Stage and Cue tools (one segmented control), Match Voice and a variant switch; brush size (Word, Sentence, Paragraph) is a pop-up menu under the cast list. The cast list starts with Narrator. In the Stage view Cast does not repeat the voices list; the inspector is the list. Add voice opens a sheet with book characters, chapter-only characters from other chapters, library voices and engine stock voices. Picking another chapter's chapter-only character promotes it to the book, with an undo toast.
 - Stage directions and cues use `performance_data` as defined in [performance-script-format.md](performance-script-format.md). Stage directions are not spoken. The annotation gutter marks directions and cues beside their lines.
@@ -272,9 +274,9 @@ A character without a saved color receives a stable color derived from its ident
 
 Review is the follow-along player workspace.
 
-**Current (shipping):** Review is a routed stage that MAY render a placeholder until the workspace is implemented. The route itself MUST exist now so the pipeline is complete.
+**Current (shipping):** there is no Review stage or route. Listen mode in the chapter editor (§3.2 Studio) replaced it.
 
-**Target (binding once built — tracking phase R4, `design-docs/plans/reference/site_redesign_rollout/06_phase_r4_player_review.md`):**
+**Not built (kept as the intended review contract, binding if built — tracking phase R4, `design-docs/plans/reference/site_redesign_rollout/06_phase_r4_player_review.md`):**
 
 - **Follow-along text panel.** The text panel highlights the currently-playing sentence/section; past sections are dimmed; the current section auto-scrolls into view; tapping a section seeks playback to it ("play from here").
 - **Transport row** with replay and skip-back controls, scoped to the chapter being reviewed.
@@ -282,7 +284,7 @@ Review is the follow-along player workspace.
 - **Re-render-section in place is the primary gesture.** It reuses the existing single-segment rebuild action; while a section re-renders, the re-render highlight follows progress exactly like the Studio build view.
 - **Playback mechanism ownership:** the audio playback mechanism itself (the single global player and its position bus) is owned by the **[audio-player.md](audio-player.md)** spec. The player bus position drives the follow-along highlight; Review does not own a second `<audio>` element. Cross-reference that spec for the player contract.
 
-> **Timing limitation (R4):** there is no per-segment timestamp/offset data into the assembled chapter WAV, so v1 highlights by the currently-playing **section/segment scope**, not by intra-section position. Per-WAV timing is future backend work. The contract above is binding once Review is built; the placeholder behavior above governs until then.
+> **Timing note (R4):** chapter renders now write a timing sidecar (`audio-player.md` §6); the contract above has not been revisited for it.
 
 #### Publish
 
@@ -344,7 +346,7 @@ This section formalizes `design-docs/engineering-rules/frontend-state.md` for th
 - **Canonical entity data comes from API hydration.** Projects, chapters, blocks/segments, voices, characters, and settings are loaded through API-backed loading hooks. These hooks are the source of truth for entity data; pages MUST read canonical state from them, not from the store.
 - **The frontend store owns ONLY**: live overlays (queue/progress that arrive over the socket), reconnect state, notifications, and the local editor session / drafts. The store MUST NOT become a second database — do not mirror canonical entities into it or infer canonical completion state from local UI assumptions or stale props.
 - **Queue-row authority.** `queue.items` frames are the **sole authority** for which rows exist and their canonical fields. Other socket topics MUST only update overlay fields (e.g. live progress) on rows that already exist — they MUST NOT create, remove, or re-key rows. See [live-events.md](live-events.md) for the exact `QUEUE_OVERLAY_FIELDS` set that other topics are permitted to touch.
-- **Local editor drafts** live in `frontend/src/store/editor-session.ts`. They are session/local state and MUST NOT blindly overwrite canonical server state — when canonical data re-hydrates, drafts reconcile against it rather than clobbering it.
+- **Local editor drafts** live in the chapter editor's hooks (`useChapterEditor`), scoped to the visit (§3.4). They are session/local state and MUST NOT blindly overwrite canonical server state — when canonical data re-hydrates, drafts reconcile against it rather than clobbering it.
 
 ---
 

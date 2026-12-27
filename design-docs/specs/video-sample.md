@@ -1,7 +1,7 @@
 # Chapter Sample Video Contract
 
 ```
-spec_version: 1.0.1
+spec_version: 1.0.2
 status: active
 sources:
   - app/engines/video_utils.py
@@ -19,6 +19,7 @@ sources:
 
 | Version | Date | Change |
 |---------|------|--------|
+| 1.0.2 | 2026-12-27 | Corrections: duration clamp and menu item location. |
 | 1.0.1 | 2026-12-25 | Provenance only: the retired PR-08 decision brief in `sources:` now points at the wiki changelog entry for the shipped export. No behaviour change. |
 | 1.0.0 | 2026-07-16 | Initial spec. The per-chapter "Export Video Sample" affordance (present since v1) now produces a real MP4 instead of streaming raw audio. New `POST /api/chapters/{id}/export-video` route; `generate_video_sample` reworked to fill any frame (letterbox, no crop), support orientation + duration, and degrade gracefully when ffmpeg is absent. |
 
@@ -45,7 +46,7 @@ artifacts, regenerated on demand.
 | `chapter_id` | path | — | Canonicalized (UUID); 404 if unknown. |
 | `project_id` | query | chapter's project | Resolves cover + storage context. |
 | `orientation` | query | `square` | `square` (1080×1080) or `portrait` (1080×1920); unknown → default. |
-| `duration` | query | `30` | Seconds of audio; clamped to `[1, 120]`. |
+| `duration` | query | `30` | Seconds of audio; capped at `120` (a value below `1` falls back to `30`). |
 
 **Responses:**
 - `200` — `video/mp4` file body (`Content-Disposition` attachment).
@@ -75,8 +76,8 @@ artifacts, regenerated on demand.
 
 ## 3. Frontend
 
-The existing per-chapter "Export Video Sample" menu item (Book Contents/Manuscript stages and the
-Project Detail chapter list) is enabled only when `audio_status === 'done'`. It calls
+The existing per-chapter "Export Video Sample" menu item (the Book Contents chapter table:
+`ContentsStage` / `ChapterTable`) is enabled only when `audio_status === 'done'`. It calls
 `api.exportChapterVideo`, then downloads the returned blob via `downloadBlob`. Current defaults are
 one-click (square, 30s); per-export orientation/length selection and a waveform-based clip picker
 are planned follow-ups — the route already accepts the parameters.

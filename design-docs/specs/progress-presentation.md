@@ -1,7 +1,7 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.16.2
+spec_version: 1.16.3
 updated: 2026-12-27
 status: active
 sources:
@@ -29,7 +29,7 @@ sources:
   - app/orchestration/progress/service.py
   - app/orchestration/progress/enrich.py
   - app/orchestration/progress/eta.py
-  - app/orchestration/progress/events.py
+  - app/api/contracts/events.py
   - app/orchestration/scheduler/orchestrator_helpers.py
   - app/orchestration/scheduler/eta.py
   - app/orchestration/scheduler/orchestrator_eta.py
@@ -38,12 +38,13 @@ sources:
   - design-docs/plans/active/parallel-segment-rendering/10-phase2-render-monitor.md
 ```
 
-> **TL;DR:** `PredictiveProgressBar` renders server-authoritative progress augmented by a client-side ETA confidence model; every prop that gates backward motion or floors the bar MUST be passed explicitly by callers. **As of 1.4.2, the §4A contract is fully shipped:** confidence is ONE backend-authoritative numeric `eta_confidence ∈ [0,1]` computed by `ProgressService.enrich()` (the single RLock-guarded kernel) with a three-term formula (§4A.2), composed share-weighted from segment and chapter ETAs (§4A.3), crossfaded from calculated to observed (§4A.8), bounded by a mechanical ceiling (§4A.4), and emitted on every progress frame from both producers. `compute_progress_confidence` echo is deleted. §2.6 documents the LOADING_MODEL indeterminate window. §2.5 clarifies the two-layer monotonic floor (server enrich + client `progressMemory`).
+> **TL;DR:** `PredictiveProgressBar` renders server-authoritative progress augmented by a client-side ETA confidence model; every prop that gates backward motion or floors the bar MUST be passed explicitly by callers. **As of 1.4.2, the §4A backend contract is shipped (open items are listed in the §4A status note):** confidence is ONE backend-authoritative numeric `eta_confidence ∈ [0,1]` computed by `ProgressService.enrich()` (the single RLock-guarded kernel) with a three-term formula (§4A.2), composed share-weighted from segment and chapter ETAs (§4A.3), crossfaded from calculated to observed (§4A.8), bounded by a mechanical ceiling (§4A.4), and emitted on every progress frame from both producers. `compute_progress_confidence` echo is deleted. §2.6 documents the LOADING_MODEL indeterminate window. §2.5 clarifies the two-layer monotonic floor (server enrich + client `progressMemory`).
 
 ## Changelog
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.16.3 | 2026-12-27 | Corrections: §4A status states what is not wired; `studio_job_event` is not on the wire; render monitor status; source path. |
 | 1.16.2  | 2026-12-27 | **The Cast highlight uses the segment's steadied ETA (#566, amends §7 H5).** A live `active_segments_map` entry carried the raw observed ETA (blank at 0%, then extrapolated from the first sentence), so the text fill raced to 99% and sat there. It now carries the §4A.10 value the segment's own `segments.progress` frame shows. The chapter bar, chapter ETA and wire shape are unchanged. |
 | 1.16.1  | 2026-12-24 | **Source move only (#194, LF-6).** The §4A kernel, `ProgressService.enrich()` with its per-segment baseline-confidence helper and the pool-cap lookup, moved verbatim from `progress/service.py` to `progress/enrich.py` and is mixed into `ProgressService` as `EnrichMixin`. Callers still call `enrich()` on the service; no math, lock or output changed. |
 | 1.16.0  | 2026-12-24 | **A mixed chapter shows a countdown again, from each line's own engine speed (#597).** The fan-out dispatch ETA (§2.6 note) for a chapter whose engine declares `delegation_only` sums each engine's own estimate over its lines still to render (`queue-jobs.md` §8.4); one engine with lines left and no history means no countdown. The frame, the queue bar's determinate fill and the countdown display are the ones single-engine chapters use; only the number's source differs, and its live decay follows each line's engine time. Single-engine chapters are unchanged. |
@@ -320,10 +321,13 @@ These constants are defined in `ETA_CONFIDENCE` in `predictiveProgressBarHelpers
 
 ## 4A. Numeric ETA Confidence, Composition & Convergence (v1.4.0 — authoritative)
 
-> **Status:** This section is the binding contract. As of 1.4.2 the implementation is in
-> conformance: the §4A kernel (`enrich`) is shipped; §4A.2/§4A.3/§4A.4/§4A.5/§4A.8 are
-> active in production. §4A.6 items 1–4 have been resolved (numeric confidence, both
-> transports enriched, echo deleted). §4A.7 empirical evidence is retained for history.
+> **Status:** This section is the binding contract. The §4A kernel (`enrich`) is shipped;
+> §4A.2/§4A.3/§4A.4/§4A.5/§4A.8 are active in production. Of §4A.6: the backend emits numeric
+> confidence, the string echo is deleted, and item 4 is met by sending progress only through
+> the `studio_event` envelope (`studio_job_event` is not a wire frame, see `live-events.md`).
+> **Not wired yet:** `PredictiveProgressBar` has no confidence prop and `useEtaConfidence` does
+> not seed its `base` term from the backend number (§4A.1, I9), and the envelope builders do not
+> carry `eta_basis` or `estimated_end_at` (item 3). §4A.7 empirical evidence is retained for history.
 >
 > **Why this exists.** Three unrelated "confidence" quantities had accreted: a backend
 > status-derived string `eta_confidence` (emitted, gated on, but **never read** by the
@@ -668,7 +672,7 @@ A chapter that renders its segments in parallel (W-PAR) earns an **additive** pe
 
 **Granularity (owner ruling, 2026-08-26 — `glossary.md` 1.1.0, invariant M6).** The render batch — several consecutive same-speaker spans merged into one synthesis call — is the finest granularity this UI may ever show, in both the block field and the accessible table. A per-sentence row or block ("sentences should not have any part of this") is a defect, not a finer level of detail; it also exposes an internal DB row count nobody outside the codebase should ever see. `frontend/src/hooks/useSegmentInventory.ts` is the one place this aggregation happens — `SegmentRenderMonitor`, `SegmentBlockRow`, and `SegmentPeekStrip` all stay generic over whatever `segments` array they are handed, so a caller that fed them per-span data would reintroduce the defect without this file changing at all.
 
-**Status.** Target contract for the Phase-2 render monitor (not yet in the real app). The interim Phase-1 surface is the existing per-segment bars lighting up in parallel (W-PAR task 006). A demo **reference implementation** — `frontend/src/demo/stages/siteMockup/SegmentRenderStrip.tsx`, on the Activity queue screen — validates the encoding, the aggregate-derivation rule, the fail→retry state, and reduced-motion gating.
+**Status.** `SegmentRenderMonitor` is wired into `frontend/src/components/queue/QueueItem.tsx` behind `useDevMode()`; this section is its binding contract. The interim Phase-1 surface is the existing per-segment bars lighting up in parallel (W-PAR task 006). A demo **reference implementation** — `frontend/src/demo/stages/siteMockup/SegmentRenderStrip.tsx`, on the Activity queue screen — validates the encoding, the aggregate-derivation rule, the fail→retry state, and reduced-motion gating.
 
 ### Block encoding
 
@@ -756,9 +760,7 @@ The following invariants are binding on all callers and on the bar implementatio
 | Progress broadcast topic/fields    | `design-docs/specs/live-events.md` §progress |
 | ETA field ownership in job store   | `design-docs/specs/queue-jobs.md` §ETA       |
 
-> **Open cross-spec action (1.4.0).** `live-events.md` currently documents only the
-> `studio_event` envelope, but progress/ETA/confidence ride a second, **flat
-> `studio_job_event`** frame that is undocumented. Per §4A.6/B5, `live-events.md` MUST be
-> updated to document that frame (fields, casing) — or the backend MUST route progress through
-> the envelope. `queue-jobs.md` MUST also bump `eta_confidence` from a string to the numeric
-> `[0,1]` float. Both are tracked as part of the 1.4.0 implementation.
+> **Cross-spec note.** Progress, ETA and confidence reach the client only through the
+> `studio_event` envelope. The flat `studio_job_event` dict is internal to
+> `ProgressService.publish` and is not broadcast (`live-events.md`). `queue-jobs.md` MUST also
+> bump `eta_confidence` from a string to the numeric `[0,1]` float.

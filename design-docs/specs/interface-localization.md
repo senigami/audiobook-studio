@@ -1,9 +1,9 @@
 # Interface Localization
 
 ```
-spec_version: 1.0.4
+spec_version: 1.0.5
 status: active
-updated: 2026-06-16
+updated: 2026-12-27
 created: 2026-06-14
 sources:
   - frontend/src/app/layout/AppShell.tsx
@@ -25,10 +25,14 @@ sources:
 > preference exists, and `Settings > General` for later changes. Locale-aware formatting is
 > required for numbers, dates, times, durations, plurals, and unit labels.
 
+> **Status:** this is a target contract. Only a scaffold ships today (`frontend/src/i18n`),
+> which no screen uses; wiring is #451, after 2.0.
+
 ## Changelog
 
 | Version | Date | Change |
 |---------|------|--------|
+| 1.0.5 | 2026-12-27 | Status note: target contract, scaffold only; wiring is #451. |
 | 1.0.4 | 2026-06-16 | Corrected `sources` path: `frontend/src/pages/Library/` → `frontend/src/pages/ProjectLibrary/` (`ProjectLibraryPage.tsx`). |
 | 1.0.3 | 2026-06-14 | Set locale release policy: AI may seed complete draft translations, but only complete reviewed locales are user-selectable; partial locales are preview/review artifacts only. |
 | 1.0.2 | 2026-06-14 | Clarified file structure: locale directories contain namespace files, BCP-47 folders are required, manifests carry locale records and fallback chains, and generated bundles are not the source of truth. |

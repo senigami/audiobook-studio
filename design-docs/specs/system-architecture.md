@@ -1,10 +1,10 @@
 # SP9 — System Architecture Spec
 
 ```
-spec_version: 1.13.1
+spec_version: 1.13.2
 status: active
 created: 2026-06-10
-updated: 2026-12-23
+updated: 2026-12-27
 sources: run.py, tts_server.py, app/api/web.py, app/core/boot.py, app/core/log_file.py,
          app/engines/watchdog.py, app/engines/bridge.py,
          app/engines/bridge_remote.py, app/engines/tts_client.py,
@@ -21,6 +21,7 @@ sources: run.py, tts_server.py, app/api/web.py, app/core/boot.py, app/core/log_f
 ## Changelog
 
 | Version | Date       | Summary                                                    |
+| 1.13.2 | 2026-12-27 | Corrections: live cap clamp, boot steps, router list, warm-worker polling. |
 | 1.13.1  | 2026-12-23 | API priority is the `api_priority_mode` setting alone; the `TTS_API_PRIORITY` env fallback was removed (#519). |
 | 1.13.0  | 2026-12-23 | **§3.1: the XTTS warm-worker pool shrinks when the Studio cap is lowered (#250).** The pool is sized by the manifest ceiling, so a cap lowered mid-render (say 3 to 1) left the extra workers, each holding a loaded model, alive until the render ended: the FIFO free-list rotated one-at-a-time jobs through every worker, so none went unused and the whole-pool idle timer (restarted after each job) never fired. The free-list is now LIFO, so one-at-a-time work reuses the same worker, and a pooled worker unused for `surplus_idle_seconds` (default 60) while another worker exists is retired when the next job finishes. The last worker still waits for the whole-pool idle timeout. The orchestrator-side live limit already gated admission without a restart; this frees the memory too. |
 | 1.12.1  | 2026-12-22 | I12 wording: `app.jobs` is the handler registry plus two helper modules, not a worker loop; the ban covers every `app.jobs` module except `registry` (matches code-organization.md 1.5.4). |
@@ -76,7 +77,7 @@ use the Studio main-process API.
 - Mounting static file roots (built React bundle from `frontend/dist`).
 - Registering `startup_event` and `shutdown_event` lifecycle handlers.
 - Including all domain routers from `app/api/routers/` (`projects`, `chapters`,
-  `voices`, `queue`, `settings`, `generation`, `system`, `analysis`,
+  `voices`, `queue`, `settings`, `generation`, `system`, `analysis`, `projects_lexicon`,
   `migration`, `engines`).
 - Mounting the external TTS gateway sub-app at `/api/v1/tts`
   (see `app/api/tts_api.py`).
@@ -167,9 +168,8 @@ orchestrator-side per-engine semaphore (task 001,
 **dispatch** (how many segments are sent to the server concurrently); the
 server throttles **inference** (how many the server actually runs at once).
 
-**Residual (task 005):** `WarmWorkerManager._acquire_worker`'s blocking
-`free_q.get()` can hang if all pooled workers die while an acquirer waits.
-This is dormant at cap=1 (single-flight) and is owned by task 005's
+`WarmWorkerManager._acquire_worker` waits for a free worker by polling every 0.5 s
+(`_ACQUIRE_POLL_INTERVAL_SECONDS`), so an emptied pool cannot hang an acquirer.
 stuck-segment / cancel invariants.
 
 Pool/semaphore sizing is driven entirely by `manifest.behavior.max_concurrent_workers`
@@ -223,9 +223,10 @@ throttled anything already queued — either change required a process restart.
   `limit` parameter — the **live limit**. When passed, the admission
   threshold for that one call is `min(self._cap, limit)`; the semaphore's own
   `_cap` is never mutated. `reserve_task_resources` resolves this value fresh,
-  on every single call, via `cap_settings.resolve_effective_cap(engine_id,
-  manifest_max)` — i.e. the exact same current-settings read §3.1a already
-  used, just no longer cached in the claim.
+  on every single call, via `cap_default.resolve_live_effective_cap(engine_id,
+  manifest_max)`: the same current-settings read §3.1a already used, just no
+  longer cached in the claim. A saved cap above 1 is also clamped to the
+  engine's hard limit here (#286); env caps are not clamped.
 - `release_task_resources` is unchanged — releases were already unconditional
   (never consulted `cap`), so shrinking the live limit never evicts an
   in-flight task; it only blocks the *next* admission attempt until the
@@ -256,7 +257,7 @@ engine's override; `set_engine_cap` merges just the one key.
 
 ### 3.1c Save-time safe maximum and hard limit (#251, #285)
 
-Refusing a parallel-render cap above the hard limit is a save-time check owned by the API layer, not the orchestrator. `app/api/routers/cap_guard.py` gathers the inputs (every known engine's manifest claim, from plugin manifests on disk unioned with the registry, and one memory sample from `app/engines/system_resources.py`) and calls the pure functions in `app/orchestration/scheduler/cap_safety.py`, which do all the deciding and perform no I/O. The safe maximum is the guide and the default; the hard limit (the same formula with the reserve at zero) is the only thing a save is refused above. `POST /api/settings` and `PUT /api/engines/{engine_id}/concurrency` call it before they write. It does not touch admission for a saved cap: `resolve_effective_cap` and the semaphores behave as in §3.1a and §3.1b, with no clamp to the hard limit and no re-check after save. Only an unset cap is resolved live, by `app/orchestration/scheduler/cap_default.py`.
+Refusing a parallel-render cap above the hard limit is a save-time check owned by the API layer, not the orchestrator. `app/api/routers/cap_guard.py` gathers the inputs (every known engine's manifest claim, from plugin manifests on disk unioned with the registry, and one memory sample from `app/engines/system_resources.py`) and calls the pure functions in `app/orchestration/scheduler/cap_safety.py`, which do all the deciding and perform no I/O. The safe maximum is the guide and the default; the hard limit (the same formula with the reserve at zero) is the only thing a save is refused above. `POST /api/settings` and `PUT /api/engines/{engine_id}/concurrency` call it before they write. At admission, `resolve_live_effective_cap` (`app/orchestration/scheduler/cap_default.py`) also clamps a saved cap above 1 to the engine's hard limit (#286) and leaves env caps as set; an unset cap is resolved live there too.
 
 The split exists so that the hint on `GET /api/engines/concurrency` and the refusal cannot disagree: both call the same functions. That endpoint builds its engine list and additionally returns per-engine `safe_max` and `hard_max`, top-level `global_cap`, `global_cap_is_auto`, `global_safe_max`, `global_hard_max` and `memory_measurable` from the same enumeration as the guard (manifests on disk unioned with the registry, so it agrees with the refusal even when the server is down). The PUT route's out-of-range 422 body changed from `{status, message, manifest_max}` to `{detail: {code: "cap_out_of_range", message, correlation_id, manifest_max}}`. Formula, rule and refusal body: `queue-jobs.md` §7.3d.
 
@@ -264,7 +265,7 @@ The split exists so that the hint on `GET /api/engines/concurrency` and the refu
 
 ## 4. Boot Sequence
 
-**`app/api/web.py:startup_event`** orchestrates the full startup sequence (steps 1–9 below) and then delegates service startup to **`app/core/boot.py:boot_studio()`** in a background thread (step 10).  `app/core/boot.py` is the *intent* boundary for startup side effects — no module import may start threads, register listeners, or reconcile state — but the sequence itself is driven by `startup_event`.
+**`app/api/web.py:startup_event`** runs steps 0 to 6 below synchronously, then runs steps 7 to 9 (**`app/core/boot.py:boot_studio()`**, `boot_tts_server()`, `run_startup_recovery`) in a background thread.  `app/core/boot.py` is the *intent* boundary for startup side effects — no module import may start threads, register listeners, or reconcile state — but the sequence itself is driven by `startup_event`.
 
 The steps are deterministic and MUST execute in this order:
 
@@ -272,11 +273,13 @@ The steps are deterministic and MUST execute in this order:
 |---|---|---|
 | 0 | `boot_logging()` — attach the rotating `studio.log` file handler (idempotent; failure never blocks boot) | `app/api/web.py:startup_event` → `app/core/boot.py` → `app/core/log_file.py` |
 | 1a | `init_db()` — create SQLite tables if not present | `app/api/web.py:startup_event` → `app/db/__init__.py` |
+| 1a-i | `run_schema_migrations()`: versioned schema migrations; a failure aborts startup | `app/api/web.py:startup_event` → `app/core/boot.py` |
+| 1a-ii | `run_voice_layout_migration()`: move v1 flat voice folders into the v2 layout | `app/api/web.py:startup_event` → `app/core/boot.py` |
 | 1b | Migrate voice profiles to V2 storage format | `app/api/web.py:startup_event` → `app/db/migration.py` |
 | 1c | Migrate legacy project covers to project-local storage | `app/api/web.py:startup_event` → `app/db/migration.py` |
 | 1d | `run_project_layout_migration()` — move v1 flat-layout projects to the v2 chapter folders (blocks serving until done; runs only here, not in `boot_studio()`) | `app/api/web.py:startup_event` → `app/core/boot.py` → `app/domain/projects/migration.py` |
 | 2 | **Snapshot** recoverable task contexts (BEFORE clearing stuck jobs) | `app/api/web.py:startup_event` → `app/orchestration/scheduler/recovery.py` |
-| 3 | Clear stuck in-memory jobs (`queued`/`running`/`preparing`/`finalizing`) from `state.json` | `app/api/web.py:startup_event` → `app/db/state_jobs.py` |
+| 3 | Clear stuck in-memory jobs (`queued`/`waiting_for_resources`/`running`/`preparing`/`finalizing`) from `state.json` | `app/api/web.py:startup_event` → `app/db/state_jobs.py` |
 | 4 | Reconcile chapter statuses and SQLite `processing_queue` rows vs live `state.json` | `app/api/web.py:startup_event` → `app/db/reconcile.py`, `app/db/queue.py` |
 | 5 | Register job listeners for WebSocket broadcast | `app/api/web.py:startup_event` → `app/api/ws.py` |
 | 6 | Restore pause state from settings | `app/api/web.py:startup_event` → `app/orchestration/scheduler/resources.py` |
@@ -446,7 +449,7 @@ accidental ordering dependencies between imports.
 
 - I1. The TTS Server MUST be started only from `boot_tts_server()` via the watchdog.
 - I2. Synthesis requests from Studio MUST route through `VoiceBridge` → `bridge_remote.py` → `tts_client.py`; no code path MUST bypass this chain.
-- I3. The boot sequence MUST snapshot recoverable task contexts (step 4) before clearing stuck jobs (step 5).
+- I3. The boot sequence MUST snapshot recoverable task contexts (step 2) before clearing stuck jobs (step 3).
 - I4. `app/db/__init__.py` MUST only run migrations when called explicitly; auto-migration on import is forbidden.
 - I5. Plugin manifests MUST declare an explicit `studio_tts_manifest` version (currently `"1.0"`) that is validated at load time.
 - I6. Plugin IDs MUST match `^tts_[a-z][a-z0-9]{1,14}$`.

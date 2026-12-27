@@ -1,6 +1,6 @@
 # SP6 — Text Processing Spec
 
-**spec_version:** 1.5.0  
+**spec_version:** 1.5.1  
 **status:** active  
 **owner:** Studio 2.0
 
@@ -10,6 +10,7 @@
 
 | Version | Date       | Author      | Notes                         |
 |---------|------------|-------------|-------------------------------|
+| 1.5.1 | 2026-12-27 | Studio team | Corrections: segment sync and render groups describe the shipped render-block behavior; bundled engine limits; route prefix. |
 | 1.5.0   | 2026-12-24 | Studio team | Chapter stitch keeps every segment at its own speed when a chapter mixes sample rates (#607). `audio_ops.stitch_segments` reads each segment's channels, sample width and rate (WAV header; ffprobe for a header `wave` cannot read). One shared format: the concat stream-copies as before (`-c copy`, same command). Otherwise the chapter stitches at one target (the most common rate among spoken segments, ties to the higher; the shared channel count, else mono only when every segment is mono; the shared width, else 16-bit), each segment that differs is resampled to it into a temporary file (the source is never touched), and the concat then copies. Silent pauses are rewritten to that target, not to the first spoken segment (`conform_silent_segments` now returns the target). Re-encoding the concat output is not enough: the concat demuxer stamps every packet with the first file's rate. Before, a Mixed chapter's 22050 Hz ElevenLabs lines were copied into a 24000 Hz file and played about 9% fast. New subsection "Chapter stitch" under Stage 6 and invariant I-12. Tests: `tests/engines/test_silent_pause_stitch.py` (revert-checked) |
 | 1.4.0   | 2026-12-23 | Studio team | Stage 0 added: manuscript import (#503). A chapter file upload is read by `app/utils/text/manuscript_import.py`: `.txt` decoded as UTF-8 (unchanged), `.md` reduced to plain text (heading, emphasis, link, image, quote, bullet, rule, inline-HTML and fence marks dropped; words and paragraph breaks kept), `.docx` read with the standard library (`zipfile` plus `xml.etree`; one paragraph per block, blank line between). Any other type is refused with a plain message. Tests: `tests/api/test_api_chapter_manuscript_import.py` (R1 revert-checked). |
 | 1.3.0   | 2026-12-23 | Studio team | `;` pause markers survive to the engine and pause again (#486). (1) The `terminal` step set aside a trailing run of `;` as soft punctuation and turned its last one into `.`, so `Chapter 1: The King of Nothing.;;` reached XTTS as `...Nothing;.`. It now sets the run aside, gives the text before it its full stop, and puts the markers back (`Title;;` becomes `Title.;;`). A trailing `,` or `:` is still promoted to `.`. (2) XTTS turns every `;` into a 400 ms pause (`_pause_plan`): a leading or trailing run pauses before or after the speech, a sentence of bare markers (the splitter breaks `Title.;;` into `Title.` and `;;`) is silence instead of being dropped, and markers inside a sentence split it only when every spoken part has at least three words, as before. Tests: `tests/utils/test_sanitize_categories.py::test_sanitize_keeps_trailing_pause_markers`, `tts_engines/tts_xtts/tests/test_pause_markers.py` (R1 revert-checked). |
@@ -240,8 +241,9 @@ manifest, falling back to `DEFAULT_ENGINE_TEXT_CHUNK_LIMIT = 500`.
 | Engine    | `text_chunk_limit` | `text_split_target` |
 |-----------|--------------------|---------------------|
 | `xtts`    | 500                | 450                 |
-| `voxtral` | 500                | 450                 |
 | (default) | 500                | 450                 |
+
+Only `xtts` and `mixed` are bundled. Voxtral and ElevenLabs live in their own `senigami/studio-tts-*` repos and declare their limits in their own manifests.
 
 `text_split_target` is the target used by `safe_split_long_sentences` at analysis time
 (surfaced via `get_text_split_target(engine_id)`).
@@ -254,22 +256,25 @@ manifest, falling back to `DEFAULT_ENGINE_TEXT_CHUNK_LIMIT = 500`.
 **Module:** `app/db/nlp.py` — `split_into_sentences`
 
 **Input:** `chapter_id`, `text_content` (chapter body as stored)  
-**Output:** `chapter_segments` table updated; returns `True`
+**Output:** `chapter_segments` table updated; returns `{"success": True, "lost_assignments_count": int}`, plus `"pending_cleanup": dict` when the caller passes `conn`
 
 **Contract:**
 - `split_into_sentences` delegates to `split_sentences(text, preserve_gap=True)`,
   yielding one segment per sentence/gap-included unit.
-- **Preservation rule:** for index `i`, if the existing segment at position `i` has
-  `text_content.strip() == new_sentence.strip()`, the existing row's `id`, `character_id`,
-  `speaker_profile_name`, `audio_status`, and `audio_file_path` are preserved.
-  - The comparison uses `.strip()` on both sides — leading/trailing whitespace differences
-    do not cause a segment to be considered changed.
-- Segments that were not preserved (text changed or disappeared) are deleted; their
-  audio files are cleaned up via `cleanup_chapter_audio_files`.
-- If a preserved segment's `audio_file_path` appears in the set of invalidated paths
-  (paths belonging to removed segments), that segment's audio is reset to `unprocessed`.
-- The full row set is replaced with a `DELETE` + `INSERT` pattern; ordering is
-  `segment_order ASC` (0-indexed per sentence).
+- **Preservation rule:** `align_render_blocks` (`app/db/segment_alignment.py`) matches
+  existing rows to the new sentences by content, at render-block grain. A row that is
+  unchanged or moved keeps its `id`, `character_id`, `speaker_profile_name`,
+  `audio_status` and `audio_file_path`. A row that is split keeps its cast on every piece,
+  and every piece is reset to `unprocessed`.
+- **New rows:** sentences no row claims are grouped with `build_chunk_groups` when the
+  chapter already has rows; a chapter's first import gets one row per sentence.
+- Rows that are not carried forward are deleted; their audio files are cleaned up via
+  `cleanup_chapter_audio_files`.
+- If a preserved row's `audio_file_path` appears in the set of invalidated paths
+  (paths belonging to removed rows), that row's audio is reset to `unprocessed`.
+- Only the needed writes are made: `DELETE` for removed rows, `UPDATE` for changed
+  preserved rows (offsets parked on negative sentinels first), `INSERT` for new rows.
+  `segment_order` is 0-indexed by position.
 - Transaction ownership: if `conn` is provided by the caller, this function does not
   commit; the caller owns the transaction.
   It also does not delete removed-segment audio: it returns a `pending_cleanup` payload
@@ -305,10 +310,11 @@ manifest, falling back to `DEFAULT_ENGINE_TEXT_CHUNK_LIMIT = 500`.
 
 ### Canonical exposure (read-only)
 
-`GET /projects/{project_id}/chapters/{chapter_id}/render_groups`
+`GET /api/projects/{project_id}/chapters/{chapter_id}/render_groups`
 (`app/api/routers/chapters.py`) returns the Stage 6 grouping for a chapter as
 `{count, groups: [{index, segment_ids, engine, char_count}]}`, computed by
-`build_chunk_groups(load_chunk_segments(chapter_id), default_profile)` where
+`rows_as_groups(load_chunk_segments(chapter_id), default_profile)` (each engine-spoken
+row is already one render group) where
 `default_profile` is the chapter's `speaker_profile_name` falling back to the
 settings `default_speaker_profile` — the same resolution queue submissions use.
 
@@ -317,7 +323,7 @@ settings `default_speaker_profile` — the same resolution queue submissions use
   Cast palette counts, the script-view Numbers toggle) MUST derive from this
   computation, never from sentence-row counts (`chapter_segments` cardinality). The
   surface list is illustrative, not exhaustive — the binding contract is that the count
-  comes from `build_chunk_groups`, regardless of where it is shown. (The site redesign
+  comes from `rows_as_groups`, regardless of where it is shown. (The site redesign
   removes Studio's in-page character sidebar; casting moves to a right-hand Cast palette,
   so the count formerly attributed to the sidebar now lives on that palette.)
 - The endpoint is read-only and MUST NOT mutate segments or trigger grouping
@@ -386,7 +392,7 @@ orchestrator's stitch and recovered-chapter stitch, the route fallback in
 | I-3  | `clean_text_for_tts` MUST NOT introduce polynomial-time regex backtracking. All four bounded-quantifier regexes MUST complete on 50,000-character adversarial inputs within 2 seconds. |
 | I-4  | `join_group_text` MUST join with exactly one space and MUST NOT produce double spaces. |
 | I-5  | The grouper's `combined_len` budget MUST use the same separator (`" ".join` of existing texts) as `join_group_text` so length predictions are accurate. |
-| I-6  | `sync_chapter_segments` MUST use `.strip()` comparison on both sides when deciding whether to preserve an existing segment ID. |
+| I-6  | `sync_chapter_segments` MUST preserve rows by content alignment (`align_render_blocks`), not by position, and write only rows that are removed, changed or new. |
 | I-7  | The `limit` passed to `pack_text_to_limit` MUST be sourced from `manifest.behavior.text_chunk_limit` via `get_text_chunk_limit(engine_id)`, not hardcoded. |
 | I-11 | The grouping budget in Stage 6 (`fits_limit` check) MUST be sourced from `get_text_chunk_limit(engine_id)` so that pack limit and group limit are always consistent. |
 | I-8  | `sanitize_text` MUST append `"."` if the output would otherwise lack terminal punctuation; a trailing run of `;` pause markers stays after that `"."` and is never rewritten. |
