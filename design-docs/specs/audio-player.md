@@ -1,10 +1,10 @@
 # Global Audio Player
 
 ```
-spec_version: 1.6.13
+spec_version: 1.6.14
 status: active
 created: 2026-06-13
-updated: 2026-12-25
+updated: 2026-12-27
 sources:
   - design-docs/plans/reference/site_experience_north_star.md
   - wiki/Changelog.md (2026-07-10 "Audio player completion: waveform tape live", 2026-07-11 tape polish)
@@ -20,6 +20,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.6.14 | 2026-12-27 | Corrections: playback speed and autoplay, tape state across tracks, zoom presets, timing sidecar, removed panel. |
 | 1.6.13 | 2026-12-25 | Provenance only: citations of the retired waveform-tape proposal (sources, §5, §7) now point at the wiki changelog's tape entries. No behaviour change. |
 | 1.6.12 | 2026-12-23 | One block definition (§4): `frontend/src/utils/playbackBlocks.ts` is the only place that decides playback blocks (AudioGroup, then the ChunkGroup members outside any AudioGroup, then the segment alone, in chapter order). `useChapterPlayback` navigation and the chapter view's Space shortcut both use it; Space now starts at the first block in chapter order instead of the first AudioGroup, and a ChunkGroup no longer swallows a rendered AudioGroup's segments. The dead `PlaybackControls.tsx` is deleted. `usePeaks` (§5.4) keys decoded peaks to their URL, so a new clip never paints the previous clip's waveform for a frame. The peaks route's per-WAV lock map drops each entry when its last request leaves (#325). |
 | 1.6.11 | 2026-12-23 | The Contents table's per-row play button is named for its chapter ("Play chapter audio: <title>", #501); the deleted legacy `ChapterList.tsx` is dropped from the consumer table. No player behaviour change. |
@@ -75,13 +76,15 @@ There MUST be exactly **one** owner of audio playback state for the whole app: t
 | `queue` | `{ hasPrev: boolean; hasNext: boolean }` | Whether prev/next are available within the current sequence |
 | `requestId` | `number` | Monotonic load token so the PlayerBar element can ignore stale loads |
 | `seekRequestId` | `number` | Monotonic seek token so the seek effect fires without conflicting with `timeupdate` reporting |
+| `playbackRate` | `number` | Listening speed; kept across loads and `stop()` |
 
 The `altScope` field and the `switchScope()` toggle of earlier versions are **removed** (1.6.0): the player no longer offers switching between a segment and chapter rendering of the same content. A surface that wants chapter-level playback simply loads chapter audio; one that wants a segment loads the segment.
 
 ### 2.2 Bus API
 
-- `loadAndPlay({ scope, title, subtitle?, audioUrl, onEnded?, onPrev?, onNext?, onError?, hasPrev?, hasNext?, initialDuration?, bookId? })` — load a new source and begin playback. `initialDuration` (1.6.9) seeds `duration` up front instead of the default `0`, letting a caller that already knows the real duration (e.g. a multi-hour assembled audiobook) skip the "unknown duration" bootstrap window §3 describes (which otherwise treats `duration <= 0` as "show the waveform," risking a full browser decode attempt on a huge file before real `<audio>` metadata arrives). `bookId` (1.6.9) tags the load as part of a book's continuous queue — see §4.2.
+- `loadAndPlay({ scope, title, subtitle?, audioUrl, onEnded?, onPrev?, onNext?, onError?, hasPrev?, hasNext?, initialDuration?, bookId?, autoplay? })` — load a new source and begin playback. `initialDuration` (1.6.9) seeds `duration` up front instead of the default `0`, letting a caller that already knows the real duration (e.g. a multi-hour assembled audiobook) skip the "unknown duration" bootstrap window §3 describes (which otherwise treats `duration <= 0` as "show the waveform," risking a full browser decode attempt on a huge file before real `<audio>` metadata arrives). `bookId` (1.6.9) tags the load as part of a book's continuous queue — see §4.2.
 - `play()` / `pause()` — transport.
+- `setPlaybackRate(rate)` sets the listening speed (clamped and saved as a preference). `autoplay` on `loadAndPlay` defaults to `true`.
 - `seek(seconds)` — move the playhead; increments `seekRequestId`.
 - `skip(deltaSeconds)` — `seek(clamp(position + delta, 0, duration))`; skim-back/forward.
 - `stop()` — clear state (`audioUrl → null`); the bar hides.
@@ -108,7 +111,7 @@ The `PlayerBar` (`frontend/src/app/layout/PlayerBar.tsx`) is rendered **once** i
 - **Scrub representation is DURATION-driven (scope-agnostic):**
   - **Short clip** → the scrub track *is* an inline waveform (the seek surface). "Short" is decided by fit — the whole clip renders legibly at the current bar width (legibility floor ≈ 3 px/sec; bootstrap threshold ≈ a clip that fits, ~≤ 30 s before bar width is known).
   - **Long clip** → a *plain seek slider*; the `AudioLines` toggle opens the expandable tape (§5).
-  - A far-right **`AudioLines` toggle** overrides representation: in waveform mode it flips to a plain bar; in bar mode it opens/closes the **tape**. The override (`forceWave` / tape-open state) is session-only and resets to the duration default on each new source (`requestId`).
+  - A far-right **`AudioLines` toggle** overrides representation: in waveform mode it flips to a plain bar; in bar mode it opens/closes the **tape**. Both overrides are session-only. Only `forceWave` resets to the duration default on each new source (`requestId`); the tape's open state persists across tracks (§5.2).
 - **Time** (`m:ss / m:ss`) is the loaded clip's `position / duration` — scope-agnostic (no segment-relative special-casing).
 - **Visibility keys SOLELY on playback state, never on the route/screen.** Shown iff `audioUrl !== null`; when nothing is loaded it renders no chrome and removes the content inset (owner Q6). It MUST NOT be shown/hidden based on which page is active.
 - **Persists across all navigation.** Mounted **once** in the global `AppShell` (`frontend/src/app/layout/AppShell.tsx`), outside the router outlet, so moving between *any* pages keeps audio playing. It collapses only once `stop()` clears the bus.
@@ -125,7 +128,6 @@ Every existing player converts into a thin **bus client**. The audio element and
 | Studio VCR (`useChapterPlayback.ts`; the old `PlaybackControls.tsx` is deleted) | `new Audio()` per segment; owns sequencing, wav→mp3 fallback, `onended`→next, skim, space-to-play | Keeps sequencing/fallback/skim/highlight; calls `loadAndPlay({ scope:'segment', … })`, drives advance from the bus `onEnded`. The in-page VCR is removed; the PlayerBar is the transport. Public hook shape preserved. |
 | Inline chapter player (`ChapterHeader.tsx`, `ChapterTable.tsx`) | Native `<audio>` on the row/header | A play button that calls `loadAndPlay({ scope:'chapter', audioUrl, title:'Ch N · Title' })`, reflecting play/pause from `usePlayerBus()`. |
 | Voice preview/sample (`VariantEditor.tsx`, Voices callsites) | `<audio>` per preview | `loadAndPlay({ scope:'preview', … })`. Recording capture stays as-is. |
-| Review follow-along panel (`FollowAlongPanel.tsx`) | Owned its own transport | Text-tracking + re-render surface only; transport is the global `PlayerBar`. Keeps the chapter label, segment indicator, "Regenerate Segment" + states, a **play** affordance (§4.1), and tap-to-seek. |
 
 **Capability parity is binding:** no playback capability may vanish. VCR transport, playing-segment highlight, space-bar play, chapter-row playback, and preview/sample playback all survive — re-homed, not removed.
 
@@ -174,7 +176,7 @@ The detail/annotation surface for long audio. Design history: `wiki/Changelog.md
 - **Motion — paged by default, moving optional.** *Paged*: the playhead sweeps the window and the window advances one page at the edge (no continuous scroll). *Moving* (opt-in via a footer toggle): the playhead is **fixed at center** and the waveform slides past it. **`prefers-reduced-motion` forces paged** (the moving mode is suppressed) — paged has no continuous motion to violate the setting.
 - **Click-to-jump** anywhere on the tape → `seek()`. **Drag-to-scrub** — drag the waveform under the playhead.
 - **Minimap** — a thin full-clip strip with a translucent draggable window rectangle whose width reflects the current zoom span. Because the tape never shows the whole clip, the minimap is the whole-clip navigation surface; dragging it is coarse navigation.
-- **Zoom — bounded discrete presets** styled as the Library cover-size slider (track + tick dots + accent thumb, **no second-labels**): seconds-of-audio across the viewport `8 / 15 / 30 / 60 / 120` (default 30). Pinch/scroll-wheel-over-tape snaps through presets; the slider is the explicit control. **Zoom-in caps at the available peak resolution** (never fabricate detail); **zoom-out caps before a featureless blob** and never the whole clip (the minimap owns that). **Zoom level, motion mode, and tape open/closed state are session-scoped and persist across a track change** (1.6.6) — they carry over from whatever the user last set for the lifetime of the `PlayerBar` (in-memory, not `localStorage`/`sessionStorage`; does not survive a full page reload). Only the **view position** (`viewStart`) is track-relative and is recomputed fresh from the new track's playhead — it is never meaningful to carry an absolute position across tracks of different length. The scope-blind representation override (`forceWave`, waveform↔bar) still resets per track, since it exists to re-fit the *current* clip's duration.
+- **Zoom — bounded discrete presets** styled as the Library cover-size slider (track + tick dots + accent thumb, **no second-labels**): seconds-of-audio across the viewport `3 / 5 / 8 / 15 / 30 / 60 / 120` (default 30). Pinch/scroll-wheel-over-tape snaps through presets; the slider is the explicit control. **Zoom-in caps at the available peak resolution** (never fabricate detail); **zoom-out caps before a featureless blob** and never the whole clip (the minimap owns that). **Zoom level, motion mode, and tape open/closed state are session-scoped and persist across a track change** (1.6.6) — they carry over from whatever the user last set for the lifetime of the `PlayerBar` (in-memory, not `localStorage`/`sessionStorage`; does not survive a full page reload). Only the **view position** (`viewStart`) is track-relative and is recomputed fresh from the new track's playhead — it is never meaningful to carry an absolute position across tracks of different length. The scope-blind representation override (`forceWave`, waveform↔bar) still resets per track, since it exists to re-fit the *current* clip's duration.
 - **Time ruler** — a row under the tape with `m:ss` tick markers at an **interval chosen intelligently from the zoom level** (≈3 ticks across the viewport: e.g. 2 s ticks at 8 s zoom, 30 s ticks at 120 s zoom), labelling where the user is currently viewing.
 - **Contrast on glass** — the playhead line and minimap rectangle use a solid accent, never glass-on-glass tint. Hit/scrub targets are generous.
 
@@ -208,9 +210,7 @@ Marking edit points on the tape is **out of scope for V2**. An *actionable* chap
 
 The bus position drives **Review's follow-along highlight**: the text panel highlights the currently-playing **section (§N)**, dims past sections, and auto-scrolls.
 
-Binding timing constraint: there is **no per-segment timestamp/offset into the assembled chapter WAV**. Follow-along therefore highlights by the **currently-loaded segment** (Review plays via segment-sequenced playback), so the highlight = the playing segment's section. Intra-section highlight and timestamp-anchored annotation are impossible until per-WAV timing data exists on the backend; re-render annotations attach to sections (§N), never timestamps. **Future backend work**, not a player concern.
-
-The `FollowAlongPanel` is a pure text-tracking + re-render surface; transport is the global `PlayerBar`'s responsibility.
+Timing data: chapter finalization writes `<chapter_wav_stem>.timing.json`, served at `GET /api/projects/{project_id}/chapters/{chapter_id}/timing` and read by `frontend/src/hooks/useChapterTiming.ts`. A chapter without a sidecar highlights by the **currently-loaded segment** (segment-sequenced playback). Re-render annotations attach to sections (§N), never timestamps.
 
 Cross-reference: the Review stage contract lives in [site-shell-and-book-pipeline.md](site-shell-and-book-pipeline.md) §3.2.
 

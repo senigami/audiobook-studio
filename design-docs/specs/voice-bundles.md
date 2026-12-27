@@ -1,7 +1,7 @@
 # Voice Bundle & Voice Directory Contract
 
 ```
-spec_version: 1.16.0
+spec_version: 1.16.1
 status: active
 sources:
   - app/domain/voices/manifest.py
@@ -23,6 +23,7 @@ sources:
 
 ## Changelog
 
+| 1.16.1 | 2026-12-27 | Correction: import checks versions; strict schema validation runs on export. |
 | 1.16.0  | 2026-12-23 | §11 rewritten for the Voices redesign (M4, #547 #548). The catalog grid and the separate Voice Lab page are one page: a voice list beside the voice editor, routed at `/voices/:id?` (`/voices` opens the first voice on a wide window; at phone width the list and the editor take turns). The list shows every voice under "All": a voice whose engine is off stays listed with an "Engine off" capsule, and one banner names the cause and offers the fix ("Turn on <engine>" when one engine would fix them, else Open Engines). Filters (engine, class, gender, age, tags) sit in one Filter menu. The editor header holds the name, "Used in N books" (new `GET /api/voices/usage`, §11.4) and Play sample; everything else is in one More menu. Below it: Sound rows (engine and its state, samples, variants), then About and Details as inset grouped label-value rows, Language as a menu of language names that still stores BCP-47 tags, and an empty many-value field reads "None". Deleting a voice from the editor keeps the page mounted, so the Undo window is the same as the list's. No bundle, data-shape or taxonomy change. |
 | 1.15.0  | 2026-12-17 | §11.3: for an engine that declares the `stock_voices` feature (plugin-contract.md 1.14.0), the variant's engine-config panel replaces the free-text REMOTE VOICE ASSET ID box with a searchable voice picker (list from `GET /api/engines/{id}/voices`, search by name or label, a play/pause button per voice with a preview, still a field to paste an id). The choice saves to the same `voice_asset_id` setting and reaches synthesis unchanged. Engines without the flag keep the plain id box. |
 | 1.14.0  | 2026-12-14 | §11.1: the copied icon prompt is now the owner's avatar style prompt (vector portrait, charcoal background, studio light from the upper left), kept verbatim in `iconPrompt.ts`, with the voice's description on its `Character:` line (archetype, composed and name-only paths; a placeholder when there is no voice). The prompt text's tracked home is `design-docs/plans/reference/site_redesign_rollout/11_voice_portrait_asset_prompt.md` (#353). |
@@ -211,7 +212,7 @@ Numbered WAV reference samples are included only when the export API is called w
 **MAY** include numbered `.wav` reference samples per variant when exported with `include_source_wavs=True`; these are not required for a valid bundle.
 **MUST NOT** include render output (chapter/book WAV files) in the bundle.
 **MUST NOT** require `latent.pth`; engines regenerate it from reference samples if missing.
-**MUST** validate `voice.json` against `design-docs/specs/voice.schema.json` on import (requires `spec`, `spec_version`, `id`, `name`, `image`, `samples`, `languages`, `attributes` fields; `"version"` is a runtime-only field that is stripped from exports and never present in bundle `voice.json`).
+**MUST** validate versions on import (`_validate_bundle_versions`): `voice.json` carries a `spec_version` with major 1, or the legacy `version: 2`; `bundle.json`, when present, carries `schema_version: 1`. Strict validation against `design-docs/specs/voice.schema.json` runs on export, not on import.
 
 ### 6.4 Import and export
 
