@@ -1,11 +1,12 @@
 ---
 title: Local-First & Privacy
-summary: Your manuscript, voice samples and finished audio stay on your computer. They only leave it if you use a cloud engine or publish a voice to Hugging Face.
+summary: Your manuscript, voice samples and finished audio stay on your computer. Studio sends them to an outside service only if you use a cloud engine or publish a voice to Hugging Face.
 ---
 
 > At a glance
 > - The **default engine is local**: text and audio stay on your computer.
 > - Cloud engines are **optional installs** and need your own API key.
+> - Other devices on your network can open Studio and look, unless you limit it to this computer.
 > - No account, and no usage cost to run locally.
 
 ## What stays local

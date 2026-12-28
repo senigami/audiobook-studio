@@ -96,3 +96,14 @@ for (const theme of ['light', 'dark']) {
     );
   });
 }
+
+test('at phone width, opening a topic from search moves the focus to its heading', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'user-guide/voice-lab');
+  await expect(page.locator('header').getByText('Help', { exact: true })).toBeVisible();
+  await page.getByText('Topics', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Search Help' }).fill('backups');
+  await page.keyboard.press('Enter');
+  await expect(title(page)).toHaveText('Backups');
+  await expect(title(page)).toBeFocused();
+});

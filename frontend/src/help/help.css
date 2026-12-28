@@ -160,3 +160,6 @@
   .help-open,
   .help-group summary { min-height: 44px; }
 }
+
+/* Focused only by script, so a screen reader starts at the topic. */
+.help-topic h1:focus { outline: none; }

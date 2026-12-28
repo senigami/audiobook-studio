@@ -25,6 +25,9 @@ export const HelpReader: React.FC<HelpReaderProps> = ({ page, onOpen, onOpenScre
   const [listOpen, setListOpen] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const shown = useRef(id);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The narrow list closes around the row or field that had the focus.
+  const focusHeading = useRef(false);
 
   const name = topic?.title ?? "That topic isn't here";
   useEffect(() => {
@@ -38,10 +41,14 @@ export const HelpReader: React.FC<HelpReaderProps> = ({ page, onOpen, onOpenScre
     shown.current = id;
     setListOpen(false);
     top.current?.scrollIntoView?.({ block: 'start' });
+    if (focusHeading.current) heading.current?.focus({ preventScroll: true });
+    focusHeading.current = false;
   }, [id]);
 
   const openFromList = (next: string) => {
     setListOpen(false);
+    if (narrow && next === id) heading.current?.focus();
+    else focusHeading.current = narrow;
     onOpen(next);
   };
 
@@ -95,13 +102,13 @@ export const HelpReader: React.FC<HelpReaderProps> = ({ page, onOpen, onOpenScre
                 </button>
               )}
             </div>
-            <h1>{topic.title}</h1>
+            <h1 ref={heading} tabIndex={-1}>{topic.title}</h1>
             <p className="help-summary"><InlineMarkdown nodes={topic.summary} onOpen={onOpen} /></p>
             <Markdown blocks={topic.blocks} onOpen={onOpen} />
           </>
         ) : (
           <>
-            <h1>That topic isn't here</h1>
+            <h1 ref={heading} tabIndex={-1}>That topic isn't here</h1>
             <p>Pick another from the list, or search for it.</p>
           </>
         )}

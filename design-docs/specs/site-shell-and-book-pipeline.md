@@ -109,7 +109,7 @@ Global navigation MUST NOT be duplicated per page. Page components may render pa
 
 The window toolbar (`TopBar`) MUST provide:
 
-- Outside a book: the page title (Library, Voices, Queue; for a settings pane its name: General, Engines, Outside apps, About, Developer; none on the Welcome splash). There is no breadcrumb.
+- Outside a book: the page title (Library, Voices, Queue; for a settings pane its name: General, Engines, Outside apps, About, Developer; Help; none on the Welcome splash). There is no breadcrumb.
 - Inside `/book/:bookId/*`: the book toolbar (`BookToolbar`), described below, except in the chapter editor (`/book/:bookId/chapter/:chapterId`), where the whole toolbar is a slot (`data-testid="chapter-toolbar-slot"`) that the editor's own toolbar portals into (§3.2 Studio). There the content column has no padding or width cap, so the editor runs edge to edge.
 - A connection status derived from shell hydration state, with `role="status"`. When the connection is ready it is announced to screen readers only; otherwise it shows a dot with a word (Connecting, Reconnecting, Recovering, Refreshing, Not connected). A bare unlabelled dot is not allowed.
 - At phone width only (≤768px): the navigation button that opens the mobile drawer, and the brand (home) link, which the hidden rail holds on desktop.
