@@ -11,7 +11,7 @@ Checks (see tasks/006 in the plan for the table):
   R3 a few files contain required strings.
   R4 every line with "AI voice:" carries the exact credit line.
   R5 known variants of the credit, the licence names and paths, and the contact URL fail.
-  R6 no MIT claim about the project in the README and handbook sources.
+  R6 no MIT claim about the project in the README and the Help pages.
   R7 every tracked .pth/.mp3/.wav/.zip path is listed in THIRD_PARTY_NOTICES.md.
   R8 package.json, frontend/package.json and pyproject.toml say Apache-2.0.
 
@@ -69,13 +69,8 @@ VARIANTS = [
 ]
 
 MIT_CLAIM = re.compile(r"MIT[- ]licen[cs]ed|MIT License|License: MIT|License-MIT|licensed under (the )?MIT", re.IGNORECASE)
-MIT_CHECKED = [
-    "README.md",
-    "docs/handbook/_build/build.py",
-    "docs/handbook/OUTLINE.md",
-    "docs/handbook/content/contributing/license.json",
-    "docs/handbook/content/search-index.json",
-]
+MIT_CHECKED_FILE = "README.md"
+MIT_CHECKED_PREFIX = "frontend/src/help/pages/"
 
 PROVENANCE_SUFFIXES = (".pth", ".mp3", ".wav", ".zip")
 BINARY_SUFFIXES = {
@@ -151,7 +146,7 @@ def check(root: Path, files: list[str] | None = None, apache_sha256: str = APACH
                 if pattern.search(line):
                     errors.append(f"{rel}:{number}: {why}")
 
-    for rel in MIT_CHECKED:
+    for rel in [MIT_CHECKED_FILE, *(path for path in tracked if path.startswith(MIT_CHECKED_PREFIX))]:
         text = _read(root / rel)
         if text is None:
             continue

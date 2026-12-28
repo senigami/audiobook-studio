@@ -132,3 +132,11 @@ def test_missing_license_field_fails(tmp_path):
     _write(tmp_path, "package.json", json.dumps({"name": "x"}))
     errors = _errors(tmp_path, files, sha)
     assert any(e.startswith("package.json:") for e in errors)
+
+
+def test_mit_claim_in_a_help_page_fails(tmp_path):
+    files, sha = _good_tree(tmp_path)
+    page = "frontend/src/help/pages/contributing/license.md"
+    _write(tmp_path, page, "---\ntitle: License\n---\nThe project is MIT licensed.\n")
+    errors = _errors(tmp_path, [*files, page], sha)
+    assert any(e.startswith(f"{page}:4: MIT claim") for e in errors)
