@@ -384,8 +384,7 @@
   pointer-events: none;
 }
 
-/* --- Cover-size slider (ported from src/demo/stages/siteMockup/mockup.css,
-   reused as-is so WaveformTapeZoom.tsx matches the Library cover-size look) --- */
+/* --- Cover-size slider (shared, so WaveformTapeZoom.tsx matches the Library cover-size look) --- */
 .ns-size-control {
   display: inline-flex;
   align-items: center;

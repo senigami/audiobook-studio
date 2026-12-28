@@ -1,0 +1,645 @@
+{
+ "answers": {
+  "/api/projects": [
+   {
+    "author": "L. Varga",
+    "chapter_count": 1,
+    "chapters_rendered_count": 0,
+    "cover_image_path": "demo-covers/silver-thread.jpg",
+    "created_at": 1798420074.9265149,
+    "description": null,
+    "id": "book-thread",
+    "name": "The Silver Thread",
+    "series": null,
+    "series_position": null,
+    "speaker_profile_name": null,
+    "status": "casting",
+    "updated_at": 1798420074.9265149
+   },
+   {
+    "author": "T. Okafor",
+    "chapter_count": 1,
+    "chapters_rendered_count": 0,
+    "cover_image_path": "demo-covers/iron-meridian.jpg",
+    "created_at": 1798420074.9245708,
+    "description": null,
+    "id": "book-meridian",
+    "name": "Iron Meridian",
+    "series": null,
+    "series_position": null,
+    "speaker_profile_name": null,
+    "status": "casting",
+    "updated_at": 1798420074.9245708
+   },
+   {
+    "author": "J. Marlow",
+    "chapter_count": 2,
+    "chapters_rendered_count": 0,
+    "cover_image_path": "demo-covers/echoes-of-ember.jpg",
+    "created_at": 1798420074.921489,
+    "description": null,
+    "id": "book-ember",
+    "name": "Echoes of Ember",
+    "series": null,
+    "series_position": null,
+    "speaker_profile_name": null,
+    "status": "casting",
+    "updated_at": 1798420074.921489
+   },
+   {
+    "author": "R. Ashby",
+    "chapter_count": 4,
+    "chapters_rendered_count": 1,
+    "cover_image_path": "demo-covers/whispering-vale.jpg",
+    "created_at": 1798420074.859659,
+    "description": null,
+    "id": "book-vale",
+    "name": "The Whispering Vale",
+    "series": null,
+    "series_position": null,
+    "speaker_profile_name": null,
+    "status": "casting",
+    "updated_at": 1798420074.859659
+   }
+  ],
+  "/api/projects/book-thread": {
+   "author": "L. Varga",
+   "cover_image_path": "demo-covers/silver-thread.jpg",
+   "created_at": 1798420074.9265149,
+   "description": null,
+   "id": "book-thread",
+   "name": "The Silver Thread",
+   "series": null,
+   "series_position": null,
+   "speaker_profile_name": null,
+   "updated_at": 1798420074.9265149
+  },
+  "/api/projects/book-thread/audiobooks": [],
+  "/api/projects/book-thread/backups": [],
+  "/api/projects/book-thread/chapters": [
+   {
+    "audio_file_path": null,
+    "audio_generated_at": null,
+    "audio_length_seconds": null,
+    "audio_status": "unprocessed",
+    "char_count": 46,
+    "done_segments_count": 0,
+    "has_m4a": false,
+    "has_mp3": false,
+    "has_wav": false,
+    "id": "ch-thread-1",
+    "predicted_audio_length": 3.07,
+    "project_id": "book-thread",
+    "render_epoch": 1,
+    "sort_order": 0,
+    "speaker_profile_name": null,
+    "text_content": "Her grandmother kept the spindle in a tin box.",
+    "text_last_modified": 1798420074.927637,
+    "title": "The Spindle",
+    "total_segments_count": 1,
+    "word_count": 9
+   }
+  ],
+  "/api/projects/book-thread/chapters/ch-thread-1/render_groups": {
+   "count": 1,
+   "groups": [
+    {
+     "char_count": 46,
+     "engine": "xtts",
+     "index": 0,
+     "segment_ids": [
+      "seg-thread-1-01"
+     ]
+    }
+   ]
+  },
+  "/api/projects/book-thread/characters": {
+   "characters": [],
+   "status": "ok"
+  },
+  "/api/projects/book-thread/characters/rollup": {
+   "characters": [],
+   "narrator": {
+    "line_count": 1,
+    "overridden_line_count": 0,
+    "voice_source": "default",
+    "word_count": 9
+   },
+   "status": "ok"
+  },
+  "/api/projects/book-thread/lexicon": {
+   "entries": [],
+   "status": "ok"
+  },
+  "/api/projects/book-ember": {
+   "author": "J. Marlow",
+   "cover_image_path": "demo-covers/echoes-of-ember.jpg",
+   "created_at": 1798420074.921489,
+   "description": null,
+   "id": "book-ember",
+   "name": "Echoes of Ember",
+   "series": null,
+   "series_position": null,
+   "speaker_profile_name": null,
+   "updated_at": 1798420074.921489
+  },
+  "/api/projects/book-ember/audiobooks": [],
+  "/api/projects/book-ember/backups": [],
+  "/api/projects/book-ember/chapters": [
+   {
+    "audio_file_path": null,
+    "audio_generated_at": null,
+    "audio_length_seconds": null,
+    "audio_status": "unprocessed",
+    "char_count": 36,
+    "done_segments_count": 0,
+    "has_m4a": false,
+    "has_mp3": false,
+    "has_wav": false,
+    "id": "ch-ember-1",
+    "predicted_audio_length": 2.4,
+    "project_id": "book-ember",
+    "render_epoch": 1,
+    "sort_order": 0,
+    "speaker_profile_name": null,
+    "text_content": "The harbour smelled of ash and salt.",
+    "text_last_modified": 1798420074.922673,
+    "title": "Ash and Salt",
+    "total_segments_count": 1,
+    "word_count": 7
+   },
+   {
+    "audio_file_path": null,
+    "audio_generated_at": null,
+    "audio_length_seconds": null,
+    "audio_status": "unprocessed",
+    "char_count": 40,
+    "done_segments_count": 0,
+    "has_m4a": false,
+    "has_mp3": false,
+    "has_wav": false,
+    "id": "ch-ember-2",
+    "predicted_audio_length": 2.67,
+    "project_id": "book-ember",
+    "render_epoch": 1,
+    "sort_order": 1,
+    "speaker_profile_name": null,
+    "text_content": "Nobody remembered who had hung the bell.",
+    "text_last_modified": 1798420074.923698,
+    "title": "The Bell",
+    "total_segments_count": 1,
+    "word_count": 7
+   }
+  ],
+  "/api/projects/book-ember/chapters/ch-ember-1/render_groups": {
+   "count": 1,
+   "groups": [
+    {
+     "char_count": 36,
+     "engine": "xtts",
+     "index": 0,
+     "segment_ids": [
+      "seg-ember-1-01"
+     ]
+    }
+   ]
+  },
+  "/api/projects/book-ember/chapters/ch-ember-2/render_groups": {
+   "count": 1,
+   "groups": [
+    {
+     "char_count": 40,
+     "engine": "xtts",
+     "index": 0,
+     "segment_ids": [
+      "seg-ember-2-01"
+     ]
+    }
+   ]
+  },
+  "/api/projects/book-ember/characters": {
+   "characters": [],
+   "status": "ok"
+  },
+  "/api/projects/book-ember/characters/rollup": {
+   "characters": [],
+   "narrator": {
+    "line_count": 2,
+    "overridden_line_count": 0,
+    "voice_source": "default",
+    "word_count": 14
+   },
+   "status": "ok"
+  },
+  "/api/projects/book-ember/lexicon": {
+   "entries": [],
+   "status": "ok"
+  },
+  "/api/projects/book-meridian": {
+   "author": "T. Okafor",
+   "cover_image_path": "demo-covers/iron-meridian.jpg",
+   "created_at": 1798420074.9245708,
+   "description": null,
+   "id": "book-meridian",
+   "name": "Iron Meridian",
+   "series": null,
+   "series_position": null,
+   "speaker_profile_name": null,
+   "updated_at": 1798420074.9245708
+  },
+  "/api/projects/book-meridian/audiobooks": [],
+  "/api/projects/book-meridian/backups": [],
+  "/api/projects/book-meridian/chapters": [
+   {
+    "audio_file_path": null,
+    "audio_generated_at": null,
+    "audio_length_seconds": null,
+    "audio_status": "unprocessed",
+    "char_count": 51,
+    "done_segments_count": 0,
+    "has_m4a": false,
+    "has_mp3": false,
+    "has_wav": false,
+    "id": "ch-meridian-1",
+    "predicted_audio_length": 3.4,
+    "project_id": "book-meridian",
+    "render_epoch": 1,
+    "sort_order": 0,
+    "speaker_profile_name": null,
+    "text_content": "The survey ship left the dock without any ceremony.",
+    "text_last_modified": 1798420074.925666,
+    "title": "Departure",
+    "total_segments_count": 1,
+    "word_count": 9
+   }
+  ],
+  "/api/projects/book-meridian/chapters/ch-meridian-1/render_groups": {
+   "count": 1,
+   "groups": [
+    {
+     "char_count": 51,
+     "engine": "xtts",
+     "index": 0,
+     "segment_ids": [
+      "seg-meridian-1-01"
+     ]
+    }
+   ]
+  },
+  "/api/projects/book-meridian/characters": {
+   "characters": [],
+   "status": "ok"
+  },
+  "/api/projects/book-meridian/characters/rollup": {
+   "characters": [],
+   "narrator": {
+    "line_count": 1,
+    "overridden_line_count": 0,
+    "voice_source": "default",
+    "word_count": 9
+   },
+   "status": "ok"
+  },
+  "/api/projects/book-meridian/lexicon": {
+   "entries": [],
+   "status": "ok"
+  },
+  "/api/projects/book-vale": {
+   "author": "R. Ashby",
+   "cover_image_path": "demo-covers/whispering-vale.jpg",
+   "created_at": 1798420074.859659,
+   "description": null,
+   "id": "book-vale",
+   "name": "The Whispering Vale",
+   "series": null,
+   "series_position": null,
+   "speaker_profile_name": null,
+   "updated_at": 1798420074.859659
+  },
+  "/api/projects/book-vale/audiobooks": [
+   {
+    "cover_url": null,
+    "created_at": 1798420074.9410934,
+    "download_filename": "The Whispering Vale.m4b",
+    "filename": "The Whispering Vale.m4b",
+    "size_bytes": 6,
+    "title": "The Whispering Vale.m4b",
+    "url": "/projects/book-vale/m4b/The%20Whispering%20Vale.m4b"
+   }
+  ],
+  "/api/projects/book-vale/backups": [],
+  "/api/projects/book-vale/chapters": [
+   {
+    "audio_file_path": "chapter.wav",
+    "audio_generated_at": 1798420075.859327,
+    "audio_length_seconds": 9.0,
+    "audio_status": "done",
+    "char_count": 110,
+    "done_segments_count": 4,
+    "has_m4a": false,
+    "has_mp3": false,
+    "has_wav": true,
+    "id": "ch-vale-1",
+    "predicted_audio_length": 7.33,
+    "project_id": "book-vale",
+    "render_epoch": 1,
+    "sort_order": 0,
+    "speaker_profile_name": null,
+    "text_content": "The gate stood open. A thin light lay across the path. \"You came back,\" said Mara. \"I said I would,\" said Tom.",
+    "text_last_modified": 1798420074.8615491,
+    "title": "The Gate in the Hedge",
+    "total_segments_count": 4,
+    "word_count": 22
+   },
+   {
+    "audio_file_path": null,
+    "audio_generated_at": null,
+    "audio_length_seconds": null,
+    "audio_status": "unprocessed",
+    "char_count": 130,
+    "done_segments_count": 0,
+    "has_m4a": false,
+    "has_mp3": false,
+    "has_wav": false,
+    "id": "ch-vale-2",
+    "predicted_audio_length": 8.67,
+    "project_id": "book-vale",
+    "render_epoch": 1,
+    "sort_order": 1,
+    "speaker_profile_name": null,
+    "text_content": "Tom set the lantern on the wall. \"Do you hear that?\" Mara asked. \"Only the wind,\" he said. Below them the whole valley was waking.",
+    "text_last_modified": 1798420074.918566,
+    "title": "Lantern Light",
+    "total_segments_count": 5,
+    "word_count": 25
+   },
+   {
+    "audio_file_path": null,
+    "audio_generated_at": null,
+    "audio_length_seconds": null,
+    "audio_status": "unprocessed",
+    "char_count": 101,
+    "done_segments_count": 0,
+    "has_m4a": false,
+    "has_mp3": false,
+    "has_wav": false,
+    "id": "ch-vale-3",
+    "predicted_audio_length": 6.73,
+    "project_id": "book-vale",
+    "render_epoch": 1,
+    "sort_order": 2,
+    "speaker_profile_name": null,
+    "text_content": "The stair went down further than either of them had guessed. Each step was worn hollow in the middle.",
+    "text_last_modified": 1798420074.919646,
+    "title": "The Long Stair",
+    "total_segments_count": 2,
+    "word_count": 19
+   },
+   {
+    "audio_file_path": null,
+    "audio_generated_at": null,
+    "audio_length_seconds": null,
+    "audio_status": "error",
+    "char_count": 90,
+    "done_segments_count": 0,
+    "has_m4a": false,
+    "has_mp3": false,
+    "has_wav": false,
+    "id": "ch-vale-4",
+    "predicted_audio_length": 6.0,
+    "project_id": "book-vale",
+    "render_epoch": 1,
+    "sort_order": 3,
+    "speaker_profile_name": null,
+    "text_content": "Rain came over the hill before noon. \"We should wait,\" said Tom. Mara was already walking.",
+    "text_last_modified": 1798420074.920528,
+    "title": "Rain on the Hill",
+    "total_segments_count": 3,
+    "word_count": 16
+   }
+  ],
+  "/api/projects/book-vale/chapters/ch-vale-1/render_groups": {
+   "count": 4,
+   "groups": [
+    {
+     "char_count": 20,
+     "engine": "xtts",
+     "index": 0,
+     "segment_ids": [
+      "seg-vale-1-01"
+     ]
+    },
+    {
+     "char_count": 33,
+     "engine": "xtts",
+     "index": 1,
+     "segment_ids": [
+      "seg-vale-1-02"
+     ]
+    },
+    {
+     "char_count": 27,
+     "engine": "xtts",
+     "index": 2,
+     "segment_ids": [
+      "seg-vale-1-03"
+     ]
+    },
+    {
+     "char_count": 27,
+     "engine": "xtts",
+     "index": 3,
+     "segment_ids": [
+      "seg-vale-1-04"
+     ]
+    }
+   ]
+  },
+  "/api/projects/book-vale/chapters/ch-vale-2/render_groups": {
+   "count": 5,
+   "groups": [
+    {
+     "char_count": 32,
+     "engine": "xtts",
+     "index": 0,
+     "segment_ids": [
+      "seg-vale-2-01"
+     ]
+    },
+    {
+     "char_count": 19,
+     "engine": "xtts",
+     "index": 1,
+     "segment_ids": [
+      "seg-vale-2-02"
+     ]
+    },
+    {
+     "char_count": 11,
+     "engine": "xtts",
+     "index": 2,
+     "segment_ids": [
+      "seg-vale-2-03"
+     ]
+    },
+    {
+     "char_count": 25,
+     "engine": "xtts",
+     "index": 3,
+     "segment_ids": [
+      "seg-vale-2-04"
+     ]
+    },
+    {
+     "char_count": 39,
+     "engine": "xtts",
+     "index": 4,
+     "segment_ids": [
+      "seg-vale-2-05"
+     ]
+    }
+   ]
+  },
+  "/api/projects/book-vale/chapters/ch-vale-3/render_groups": {
+   "count": 2,
+   "groups": [
+    {
+     "char_count": 60,
+     "engine": "xtts",
+     "index": 0,
+     "segment_ids": [
+      "seg-vale-3-01"
+     ]
+    },
+    {
+     "char_count": 40,
+     "engine": "xtts",
+     "index": 1,
+     "segment_ids": [
+      "seg-vale-3-02"
+     ]
+    }
+   ]
+  },
+  "/api/projects/book-vale/chapters/ch-vale-4/render_groups": {
+   "count": 3,
+   "groups": [
+    {
+     "char_count": 36,
+     "engine": "xtts",
+     "index": 0,
+     "segment_ids": [
+      "seg-vale-4-01"
+     ]
+    },
+    {
+     "char_count": 27,
+     "engine": "xtts",
+     "index": 1,
+     "segment_ids": [
+      "seg-vale-4-02"
+     ]
+    },
+    {
+     "char_count": 25,
+     "engine": "xtts",
+     "index": 2,
+     "segment_ids": [
+      "seg-vale-4-03"
+     ]
+    }
+   ]
+  },
+  "/api/projects/book-vale/characters": {
+   "characters": [
+    {
+     "ai_suggested": 0,
+     "aliases": null,
+     "chapter_id": null,
+     "character_type": null,
+     "color": "#c02a55",
+     "default_emotion": "Neutral",
+     "display_name": null,
+     "id": "char-mara",
+     "locked": 0,
+     "name": "Mara",
+     "needs_review": 0,
+     "project_id": "book-vale",
+     "review_reasons": null,
+     "role": null,
+     "source_presence": null,
+     "source_profile": null,
+     "speaker_profile_name": "Mara Bright",
+     "voice_guidance": null
+    },
+    {
+     "ai_suggested": 0,
+     "aliases": null,
+     "chapter_id": null,
+     "character_type": null,
+     "color": "#1e4fd8",
+     "default_emotion": "Neutral",
+     "display_name": null,
+     "id": "char-tom",
+     "locked": 0,
+     "name": "Tom",
+     "needs_review": 0,
+     "project_id": "book-vale",
+     "review_reasons": null,
+     "role": null,
+     "source_presence": null,
+     "source_profile": null,
+     "speaker_profile_name": "Old Tom",
+     "voice_guidance": null
+    }
+   ],
+   "status": "ok"
+  },
+  "/api/projects/book-vale/characters/rollup": {
+   "characters": [
+    {
+     "chapters": [
+      1
+     ],
+     "character_id": "char-mara",
+     "line_count": 1,
+     "overridden_line_count": 0,
+     "voice_source": "character",
+     "word_count": 5
+    },
+    {
+     "chapters": [
+      1,
+      4
+     ],
+     "character_id": "char-tom",
+     "line_count": 2,
+     "overridden_line_count": 0,
+     "voice_source": "character",
+     "word_count": 11
+    }
+   ],
+   "narrator": {
+    "line_count": 11,
+    "overridden_line_count": 0,
+    "voice_source": "default",
+    "word_count": 66
+   },
+   "status": "ok"
+  },
+  "/api/projects/book-vale/lexicon": {
+   "entries": [
+    {
+     "created_at": 1798420074.929065,
+     "id": "lex-ashby",
+     "project_id": "book-vale",
+     "replacement": "Ash-bee",
+     "word": "Ashby"
+    }
+   ],
+   "status": "ok"
+  }
+ },
+ "recordedAt": 1798420076,
+ "version": 1
+}

@@ -1,0 +1,60 @@
+{
+ "answers": {
+  "/api/processing_queue": [
+   {
+    "audio_length_seconds": null,
+    "chapter_audio_file_path": null,
+    "chapter_audio_status": "error",
+    "chapter_id": "ch-vale-4",
+    "chapter_title": "Rain on the Hill",
+    "char_count": 90,
+    "completed_at": 1798420074.930351,
+    "created_at": 1798420074.930111,
+    "custom_title": null,
+    "engine": null,
+    "error": "The voice engine stopped while reading a line.",
+    "force_rerender": false,
+    "id": "job-vale-4",
+    "kind": "synthesis",
+    "predicted_audio_length": 6.0,
+    "produced_audio_length": null,
+    "produced_chars": null,
+    "produced_segment_count": null,
+    "produced_word_count": null,
+    "project_id": "book-vale",
+    "project_name": "The Whispering Vale",
+    "split_part": 0,
+    "started_at": null,
+    "status": "failed"
+   },
+   {
+    "audio_length_seconds": 9.0,
+    "chapter_audio_file_path": "chapter.wav",
+    "chapter_audio_status": "done",
+    "chapter_id": "ch-vale-1",
+    "chapter_title": "The Gate in the Hedge",
+    "char_count": 110,
+    "completed_at": 1798420074.929796,
+    "created_at": 1798420074.929533,
+    "custom_title": null,
+    "engine": null,
+    "error": null,
+    "force_rerender": false,
+    "id": "job-vale-1",
+    "kind": "synthesis",
+    "predicted_audio_length": 7.33,
+    "produced_audio_length": null,
+    "produced_chars": null,
+    "produced_segment_count": null,
+    "produced_word_count": null,
+    "project_id": "book-vale",
+    "project_name": "The Whispering Vale",
+    "split_part": 0,
+    "started_at": null,
+    "status": "done"
+   }
+  ]
+ },
+ "recordedAt": 1798420076,
+ "version": 1
+}

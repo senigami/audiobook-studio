@@ -4,11 +4,8 @@
  * WaveformTape.tsx
  *
  * The expandable zoomed "tape" view for the global PlayerBar (audio-player.md
- * 1.6.0 §5). Ported from the North-Star mock's `MockWaveTape`
- * (frontend/src/demo/stages/siteMockup/shared.tsx:616-770) — same
- * rendering/interaction logic, fed by a real browser-decoded peak array
- * instead of the mock's synthetic `speechPeakAt`, and bound to the live
- * `playerBus` (`seek`) instead of local mock state.
+ * 1.6.0 §5), fed by a browser-decoded peak array and bound to `playerBus`
+ * (`seek`).
  *
  * Fixed-grid sampling (spec §5.3, binding): bars are sampled on an absolute
  * time grid (`gridSec = windowSec / barCount`) and the row is translated by

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Builds the tour-only demo into a temp dir and checks the output.
+"""Builds the public demo into a temp dir and checks the output.
 
-Fails when the bundle contains code from the other demo stages, a root-absolute
+Fails when the bundle contains code from the internal demo stages, a root-absolute
 asset path (breaks under a subpath), or a file outside the public allowlist.
 Usage: python scripts/check_demo_build.py [--outdir DIR] [--no-build]
 """
@@ -17,14 +17,15 @@ ROOT = Path(__file__).resolve().parents[1]
 ALLOWLIST_FILE = ROOT / "frontend" / "demo-public-allowlist.json"
 
 OTHER_STAGE_MARKERS = (
-    "live-output",
-    "voice-lab",
+    "Watch the real-time event stream as the demo timeline",
+    "Voice previews are silent placeholders",
     "Queue fill",
     "Design Spec Sheet",
     "#/styleguide",
     "Choose a demo stage",
 )
-ROOT_ABSOLUTE = re.compile(r"""["'`(]/(demo-|textures|logo)""")
+# /logo.png is left out: the app's own markup uses it and the demo rewrites it.
+ROOT_ABSOLUTE = re.compile(r"""["'`(]/(demo-|textures)""")
 # Emitted by the build itself: the page and the bundled third-party licence notices.
 ALWAYS_EMITTED = {"index.html", "THIRD-PARTY-LICENSES.txt"}
 TEXT_SUFFIXES = {".js", ".css", ".html"}
@@ -50,7 +51,7 @@ def scan_build(outdir: Path, allowlist: list[str]) -> list[str]:
         if path.suffix == ".js":
             for marker in OTHER_STAGE_MARKERS:
                 if marker in text:
-                    problems.append(f"{rel}: contains other-stage marker {marker!r}")
+                    problems.append(f"{rel}: contains internal-stage marker {marker!r}")
         for match in ROOT_ABSOLUTE.finditer(text):
             start = max(0, match.start() - 20)
             problems.append(f"{rel}: root-absolute asset path near {text[start:match.end() + 20]!r}")

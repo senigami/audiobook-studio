@@ -10,10 +10,6 @@
  * License is always shown before import and never blocks it — restrictive
  * licenses are flagged with a warning badge only ("warn, don't block", per
  * design-docs/plans/active/v2_huggingface_voice_interface.md §7).
- *
- * UX loosely inspired by the demo mockup
- * (frontend/src/demo/stages/siteMockup/panes/huggingFaceDiscover.tsx) but
- * that file is fixture-driven and is NOT source-of-truth code.
  */
 import React, { useCallback, useRef, useState } from 'react';
 import { motion } from 'framer-motion';

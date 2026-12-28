@@ -1,0 +1,89 @@
+{
+ "answers": {
+  "/api/voices/": [
+   {
+    "attributes": {
+     "age": "young-adult",
+     "class": "human",
+     "gender": "feminine",
+     "tone": [
+      "cheerful"
+     ]
+    },
+    "default_variant": "Default",
+    "description": "Quick and bright, for a young traveller.",
+    "id": "spk-mara-bright",
+    "image": "icon.png",
+    "languages": [
+     "en-US"
+    ],
+    "name": "Mara Bright",
+    "tags": [
+     "dialogue"
+    ],
+    "untagged": false,
+    "version": 2
+   },
+   {
+    "attributes": {
+     "age": "senior",
+     "class": "human",
+     "gender": "masculine",
+     "tone": [
+      "wise"
+     ]
+    },
+    "default_variant": "Default",
+    "description": "Slow, low and kind.",
+    "id": "spk-old-tom",
+    "image": "icon.png",
+    "languages": [
+     "en-US"
+    ],
+    "name": "Old Tom",
+    "tags": [
+     "dialogue"
+    ],
+    "untagged": false,
+    "version": 2
+   },
+   {
+    "attributes": {
+     "age": "adult",
+     "class": "human",
+     "gender": "feminine",
+     "tone": [
+      "warm",
+      "calm"
+     ]
+    },
+    "default_variant": "Default",
+    "description": "A calm, warm storyteller for long chapters.",
+    "id": "spk-warm-narrator",
+    "image": "icon.png",
+    "languages": [
+     "en-US"
+    ],
+    "name": "Warm Narrator",
+    "tags": [
+     "narration"
+    ],
+    "untagged": false,
+    "version": 2
+   }
+  ],
+  "/api/voices/usage": {
+   "profiles": {
+    "Mara Bright": [
+     "book-vale"
+    ],
+    "Old Tom": [
+     "book-vale"
+    ]
+   },
+   "version": 1
+  }
+ },
+ "recordedAt": 1798420076,
+ "version": 1
+}

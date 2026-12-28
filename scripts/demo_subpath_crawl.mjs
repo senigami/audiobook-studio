@@ -25,8 +25,6 @@ if (!dist || !fs.existsSync(path.join(dist, 'index.html'))) {
 }
 
 const BASE = `http://127.0.0.1:${port}/x/y/`;
-const BOOKS = ['The Whispering Vale', 'Echoes of Ember', 'Iron Meridian', 'The Silver Thread', 'Starfall Compact', 'Hollow Crown'];
-const RAIL = ['Library', 'Voices', 'Activity', 'Engines', 'Integrations', 'Settings'];
 const findings = [];
 const fail = msg => { findings.push(msg); console.error('FINDING:', msg); };
 
@@ -49,6 +47,7 @@ async function waitForServer() {
 let browser;
 let responses = 0;
 let imagesChecked = 0;
+let screens = 0;
 const seenImages = new Set();
 const coverUrls = new Set();
 try {
@@ -86,55 +85,49 @@ try {
     }
     imagesChecked += imgs.length;
   };
-  const railStageCount = () => page.locator('.ns-book-rail-stage').count();
-  const waitHash = h => page.waitForFunction(x => location.hash === x, h, { timeout: 5000 }).catch(() => fail(`hash did not become ${h}`));
+  page.on('console', m => { if (m.type() === 'error') fail(`console error: ${m.text()}`); });
+  page.on('request', r => { if (r.url().startsWith('http') && !r.url().startsWith(BASE)) fail(`outside request ${r.url()}`); });
 
-  // 1. Redirects land on the tour.
-  await page.goto(BASE);
-  await waitHash('#/stage/site-mockup');
-  for (const start of ['#/styleguide', '#/stage/queue', '#/']) {
-    await page.evaluate(h => { location.hash = h; }, start);
-    await waitHash('#/stage/site-mockup');
-  }
-
-  // 2. No transport bar on the tour.
-  if (await page.getByRole('button', { name: 'Restart' }).count()) fail('transport bar is visible on the tour');
-  await settle();
-  await checkImages('splash');
-
-  // 3. Every sidebar item (Voices carries the voice raster and silhouettes).
-  await page.getByRole('button', { name: 'Enter Library' }).click();
-  for (const item of RAIL) {
-    await page.locator(`button[aria-label="${item}"]`).click();
+  // Each screen is named by words only it shows.
+  const screen = async (label, words) => {
+    await page.getByText(words).first().waitFor({ timeout: 10000 }).catch(() => fail(`${label}: "${words}" never showed`));
     await settle();
-    await checkImages(`rail ${item}`);
-  }
+    await checkImages(label);
+    const misses = await page.evaluate(() => window.__demoMisses);
+    if (!misses || misses.length) fail(`${label}: unanswered requests ${JSON.stringify(misses)}`);
+    screens++;
+  };
+  const side = name => page.locator('button, a').filter({ hasText: new RegExp(`^${name}\\d*$`) }).first().click();
+  const tab = name => page.getByText(name, { exact: true }).first().click();
 
-  // 4. Every book: open it, visit each book tab, then Home and Library must be clean.
-  for (const title of BOOKS) {
-    await page.locator('button[aria-label="Library"]').click();
-    await page.getByText(title, { exact: true }).first().click();
-    await settle();
-    await checkImages(`book ${title}`);
-    const tabs = await railStageCount();
-    if (tabs === 0) fail(`no book tree in the rail after opening ${title}`);
-    for (let i = 0; i < tabs; i++) {
-      await page.locator('.ns-book-rail-stage').nth(i).click();
-      await settle();
-      await checkImages(`book ${title} tab ${i}`);
-    }
-    await page.getByRole('button', { name: 'Home' }).click();
-    if ((await railStageCount()) !== 0) fail(`left nav still shows the book after Home (${title})`);
-    await page.getByRole('button', { name: 'Enter Library' }).click();
-    if ((await railStageCount()) !== 0) fail(`left nav shows the book after Home then Enter Library (${title})`);
-    await page.locator('button[aria-label="Library"]').click();
-    if ((await railStageCount()) !== 0) fail(`left nav shows the book after Home then Library (${title})`);
-    if (!(await page.getByText(BOOKS[1], { exact: true }).first().isVisible())) fail(`Library list not shown after Home (${title})`);
-    await settle();
-    await checkImages(`library after ${title}`);
-  }
+  // An address from the retired tour opens the demo like any other.
+  await page.goto(`${BASE}#/stage/site-mockup`);
+  await screen('Home', 'Enter Library');
+  await side('Library');
+  await screen('Library', 'The Whispering Vale');
+  await page.getByText('The Whispering Vale', { exact: true }).first().click();
+  await tab('Contents');
+  await screen('Contents', 'Rain on the Hill');
+  await tab('Cast');
+  await screen('Cast', 'Characters & Voices');
+  await tab('Publish');
+  await screen('Publish', 'Project Assemblies');
+  await tab('Contents');
+  await page.getByText('Ready', { exact: true }).first().click();
+  await screen('Chapter editor', 'Render chapter');
+  await side('Voices');
+  await screen('Voices', 'Old Tom');
+  await side('Queue');
+  await page.getByText('Show all').first().click();
+  await screen('Queue', /history/i);
+  await side('Engines');
+  await screen('Engines', 'XTTS (Local)');
+  await side('General');
+  await screen('Settings', /appearance|theme/i);
+  await side('About');
+  await screen('About', /version/i);
 
-  console.log(`crawled ${responses} responses, ${imagesChecked} image checks (${seenImages.size} distinct), ${coverUrls.size} cover files reached under ${BASE}`);
+  console.log(`crawled ${screens} screens, ${responses} responses, ${imagesChecked} image checks (${seenImages.size} distinct), ${coverUrls.size} cover files reached under ${BASE}`);
   if (coverUrls.size === 0) fail('no demo-covers image was requested');
 } catch (e) {
   fail(`crawl aborted: ${e.message}`);
@@ -144,4 +137,4 @@ try {
 }
 
 if (findings.length) { console.error(`FAIL: ${findings.length} finding(s)`); process.exit(1); }
-console.log('OK: no >=400 responses, no broken images, left nav clean after Home');
+console.log('OK: every screen loads, nothing unanswered, no error, no outside request, no broken image');

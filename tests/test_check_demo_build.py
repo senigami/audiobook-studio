@@ -41,13 +41,13 @@ def test_clean_tree_has_no_problems(tmp_path):
 
 
 def test_other_stage_code_is_flagged(tmp_path):
-    for word in ("live-output", "voice-lab", "Queue fill", "Design Spec Sheet", "#/styleguide", "Choose a demo stage"):
+    for word in ("Watch the real-time event stream as the demo timeline", "Voice previews are silent placeholders", "Queue fill", "Design Spec Sheet", "#/styleguide", "Choose a demo stage"):
         problems = _load().scan_build(_tree(tmp_path, js=f"x='{word}'"), ALLOW)
         assert any(word in p for p in problems), word
 
 
 def test_root_absolute_asset_paths_are_flagged(tmp_path):
-    for body in ('x="/demo-covers/a.jpg"', 'x="/textures/p.jpg"', 'x="/logo.png"'):
+    for body in ('x="/demo-covers/a.jpg"', 'x="/textures/p.jpg"'):
         problems = _load().scan_build(_tree(tmp_path, js=body), ALLOW)
         assert problems, body
     css = _tree(tmp_path, extra={"assets/app.css": "a{background:url(/textures/p.jpg)}"})

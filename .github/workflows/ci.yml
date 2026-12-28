@@ -183,6 +183,10 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         run: node scripts/demo_subpath_crawl.mjs "$RUNNER_TEMP/demo"
 
+      - name: Play every demo scene
+        if: steps.changes.outputs.run == 'true'
+        run: cd frontend && DEMO_DIST="$RUNNER_TEMP/demo" npx playwright test -c playwright.scenes.config.ts
+
   # The pre-push hook's own regression suite. It drives the real hook, which runs real
   # gates (ruff, pytest, eslint, vitest on changed files) several times over, so it runs
   # only on pull requests into studio-2.0 that touch the hook or this workflow. Pull

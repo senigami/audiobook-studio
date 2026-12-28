@@ -1,13 +1,11 @@
 /**
- * Demo entry point — installs the REST shim then renders DemoApp.
- *
- * Global CSS mirrors frontend/src/main.tsx: theme tokens + base + components.
+ * Demo entry point: puts the sample server in place, then renders DemoApp.
+ * Global CSS mirrors frontend/src/main.tsx.
  */
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-// Self-hosted fonts — mirrors frontend/src/main.tsx so the demo renders the same
-// typefaces (the reader-preferences picker in the Director's Console needs these).
+// Self-hosted fonts, as in frontend/src/main.tsx.
 import '@fontsource-variable/inter';
 import '@fontsource-variable/geist';
 import '@fontsource/geist-mono/400.css';
@@ -21,14 +19,17 @@ import '@fontsource/space-grotesk/400.css';
 import '@fontsource/space-grotesk/600.css';
 import '@fontsource/space-grotesk/700.css';
 import '@/theme/index.css';
-import { installDemoApiShim } from './demoApiShim';
-import { demoRestFixtures } from './fixtures/restFixtures';
+import { applyTheme, loadThemePref } from '@/utils/theme';
+import { createSampleServer } from './sampleServer/server';
+import { installSampleServer } from './sampleServer/install';
 import { DemoApp } from './DemoApp';
 
-installDemoApiShim(demoRestFixtures);
+const server = createSampleServer();
+installSampleServer(server);
+applyTheme(loadThemePref());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <DemoApp />
+    <DemoApp server={server} />
   </StrictMode>,
 );

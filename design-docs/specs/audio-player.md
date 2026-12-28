@@ -1,7 +1,7 @@
 # Global Audio Player
 
 ```
-spec_version: 1.6.14
+spec_version: 1.6.15
 status: active
 created: 2026-06-13
 updated: 2026-12-27
@@ -11,7 +11,6 @@ sources:
   - frontend/src/store/playerBus.ts
   - frontend/src/app/layout/PlayerBar.tsx
   - frontend/src/app/layout/WaveformStrip.tsx
-  - frontend/src/demo/stages/siteMockup/   (reference implementation of the tape)
 ```
 
 > **TL;DR:** Audio has exactly one owner — a `playerBus` store with a single `<audio>` element in a full-window bottom `PlayerBar`. Every other surface is a client that loads the bus and reads its state; nothing else creates audio. The bar is hidden unless audio is loaded, mounted once in the global shell, and persists across every route (§3). The player is **scope-agnostic**: there is no segment/chapter toggle — the scrub representation is decided by **clip duration**. A short clip shows an inline waveform; a long one shows a plain seek bar, and the far-right `AudioLines` toggle then opens an **expandable zoomed "tape"** (§5): a paged-or-moving, click/drag-scrubbable detail view with bounded zoom presets, a minimap, and a `m:ss` time ruler. Playback is *started* by content-owned play affordances (§4.1); the bar is transport for an already-loaded source.
@@ -20,6 +19,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.6.15 | 2026-12-27 | Provenance only: references to the deleted site mockup removed. |
 | 1.6.14 | 2026-12-27 | Corrections: playback speed and autoplay, tape state across tracks, zoom presets, timing sidecar, removed panel. |
 | 1.6.13 | 2026-12-25 | Provenance only: citations of the retired waveform-tape proposal (sources, §5, §7) now point at the wiki changelog's tape entries. No behaviour change. |
 | 1.6.12 | 2026-12-23 | One block definition (§4): `frontend/src/utils/playbackBlocks.ts` is the only place that decides playback blocks (AudioGroup, then the ChunkGroup members outside any AudioGroup, then the segment alone, in chapter order). `useChapterPlayback` navigation and the chapter view's Space shortcut both use it; Space now starts at the first block in chapter order instead of the first AudioGroup, and a ChunkGroup no longer swallows a rendered AudioGroup's segments. The dead `PlaybackControls.tsx` is deleted. `usePeaks` (§5.4) keys decoded peaks to their URL, so a new clip never paints the previous clip's waveform for a frame. The peaks route's per-WAV lock map drops each entry when its last request leaves (#325). |
@@ -47,7 +47,7 @@ sources:
 
 This spec is the **binding contract** for the global audio player: a single `playerBus` store, a single `<audio>` element inside a global `PlayerBar`, and the conversion of every ad-hoc player into a bus client.
 
-**Implementation status.** The single-owner model, transport, collapse-when-empty, global persistence, Review delegation, content-owned play affordances, the scope-agnostic representation, and the expandable tape (§3, §5 — including the duration-cap-gated peaks sidecar, §5.4) are all **shipped live**, ported from the North-Star mock reference implementation (`frontend/src/demo/stages/siteMockup/`) — see `wiki/Changelog.md` for the port's history — and completed by `design-docs/plans/active/audio_player_completion_004/` (remaining W2 port + W3 peaks sidecar + the segment/block-navigation fix, §6 excepted). Segment-aware **intra-section** follow-along timing (§6) remains explicitly future backend work — see §6.
+**Implementation status.** The single-owner model, transport, collapse-when-empty, global persistence, Review delegation, content-owned play affordances, the scope-agnostic representation, and the expandable tape (§3, §5 — including the duration-cap-gated peaks sidecar, §5.4) are all **shipped live**, see `wiki/Changelog.md` for the port's history, and completed by `design-docs/plans/active/audio_player_completion_004/` (remaining W2 port + W3 peaks sidecar + the segment/block-navigation fix, §6 excepted). Segment-aware **intra-section** follow-along timing (§6) remains explicitly future backend work — see §6.
 
 Specs and code are jointly authoritative. If they disagree, resolve the drift explicitly by changing one or the other, and note it in the changelog.
 

@@ -4,11 +4,8 @@
  * WaveformTapeMinimap.tsx
  *
  * Whole-clip minimap strip + draggable window rectangle + playhead for the
- * WaveformTape (audio-player.md 1.6.0 §5.2). Ported from the North-Star
- * mock's `TapeMinimapStrip`
- * (frontend/src/demo/stages/siteMockup/MockTapeControls.tsx:103-223),
- * replacing the mock's synthetic `speechPeakAt` samples with the real peak
- * array from task 006's `usePeaks`.
+ * WaveformTape (audio-player.md 1.6.0 §5.2), drawn from the peak array
+ * `usePeaks` returns.
  *
  * Single-owner note: this component never touches an `<audio>` element or
  * calls `bus.seek` directly — all navigation is delegated upward through the

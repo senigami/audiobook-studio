@@ -1,0 +1,26 @@
+.demo-root { min-height: 100vh; background: var(--bg); color: var(--text-primary); }
+.demo-strip {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+}
+/* The app fills the window; make room for the strip above it. */
+.demo-framed .app-container > div:first-child { height: calc(100dvh - 28px) !important; }
+.demo-toast {
+  position: fixed;
+  top: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10000;
+  max-width: calc(100vw - 32px);
+  padding: 10px 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}

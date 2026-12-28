@@ -1,0 +1,13 @@
+{
+ "answers": {
+  "/api/settings/tts-api": {
+   "enabled": false,
+   "has_key": false
+  },
+  "/api/settings/tts-api-key": {
+   "key": ""
+  }
+ },
+ "recordedAt": 1798420076,
+ "version": 1
+}

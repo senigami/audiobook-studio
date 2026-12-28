@@ -8,6 +8,6 @@ import { liveOutputStage } from './stages/liveOutputStage';
 import { queueStage } from './stages/queueStageDescriptor';
 import { progressStage } from './stages/progressStageDescriptor';
 import { voiceLabStage } from './stages/voiceLabStageDescriptor';
-import { siteMockupStage } from './stages/siteMockupStageDescriptor';
 
-export const demoStages = [siteMockupStage, liveOutputStage, queueStage, progressStage, voiceLabStage];
+
+export const demoStages = [liveOutputStage, queueStage, progressStage, voiceLabStage];

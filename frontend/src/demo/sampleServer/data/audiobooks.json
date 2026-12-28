@@ -1,0 +1,17 @@
+{
+ "answers": {
+  "/api/audiobooks": [
+   {
+    "created_at": 1798420074.9410934,
+    "download_filename": "The Whispering Vale.m4b",
+    "duration_seconds": 0.0,
+    "filename": "The Whispering Vale.m4b",
+    "size_bytes": 6,
+    "title": "The Whispering Vale.m4b",
+    "url": "/projects/book-vale/m4b/The Whispering Vale.m4b"
+   }
+  ]
+ },
+ "recordedAt": 1798420076,
+ "version": 1
+}
