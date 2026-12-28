@@ -219,7 +219,7 @@ export function ContentsStage() {
           onSelectChapter={setSelectedChapterId}
           onReorder={actions.handleReorderChapters}
           onRenameChapter={handleRenameChapter}
-          onQueueChapter={(chapter) => void actions.handleQueueChapter(chapter.id)}
+          onQueueChapter={(chapter, options) => void actions.handleQueueChapter(chapter.id, undefined, options?.rebuild)}
           onResetAudio={(chapterId) => void actions.handleResetChapterAudio(chapterId)}
           onDeleteChapter={(chapterId) => void actions.handleDeleteChapter(chapterId, chapters.find((c) => c.id === chapterId)?.title)}
           onExportSample={handleExportSample}

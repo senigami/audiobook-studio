@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, lazy, Suspense } from 'react';
+import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { AppShell } from '@/app/layout/AppShell';
 import { ProjectLibrary } from '@/pages/ProjectLibrary/ProjectLibraryPage';
@@ -7,6 +7,7 @@ import { useJobs } from '@/hooks/useJobs';
 import { useQueueSync } from '@/hooks/useQueueSync';
 import { useStudioSocketTransport } from '@/hooks/useStudioSocketTransport';
 import { useInitialData } from '@/hooks/useInitialData';
+import { setProgressPaused } from '@/components/progress/progressClock';
 import { useChapterRedirect } from '@/hooks/useChapterRedirect';
 import { createStudioShellState } from '@/app/layout/StudioShell';
 import type { Chapter } from '@/types';
@@ -171,7 +172,13 @@ function App() {
     setQueueRefreshTrigger(prev => prev + 1);
   }, [refetchHome]);
 
-  const handlePauseUpdate = useCallback(() => {
+  // Progress bars and countdowns hold while the queue is paused.
+  useEffect(() => {
+    if (initialData) setProgressPaused(!!initialData.paused);
+  }, [initialData]);
+
+  const handlePauseUpdate = useCallback((paused: boolean) => {
+    setProgressPaused(paused);
     refetchHome();
   }, [refetchHome]);
 

@@ -32,6 +32,7 @@ from .generation_shared import (
     _ensure_engines_enabled,
     _engines_for_profiles,
     _build_chapter_synthesis_task,
+    chapter_queue_engine,
 )
 
 router = APIRouter(tags=["generation"])
@@ -167,7 +168,7 @@ def api_add_to_queue(
             if engine_error:
                 _drop_unstarted_queue_row(qid)
                 return engine_error
-            queue_engine = "mixed" if mixed_engines else resolved_engine
+            queue_engine = chapter_queue_engine(resolved_engine, mixed_engines)
 
             j = Job(
                 id=qid,
@@ -314,9 +315,11 @@ def api_bake_chapter(chapter_id: str, background_tasks: BackgroundTasks):
     if engine_error:
         return engine_error
 
-    # Force mixed engine if the resolved engine doesn't support bake natively,
-    # or if we actually have mixed voices.
-    queue_engine = "mixed" if mixed_engines or not supports_bake_rendering(resolved_engine) else resolved_engine
+    # An engine that cannot bake natively also goes through mixed.
+    queue_engine = (
+        chapter_queue_engine(resolved_engine, mixed_engines)
+        if supports_bake_rendering(resolved_engine) else "mixed"
+    )
 
     # Name the bake's files through the shared helper, the same way the
     # chapter enqueue and a recovered bake row do (#462).

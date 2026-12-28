@@ -25,6 +25,9 @@ vi.mock('@/pages/Book/components/ChapterTable', () => ({
       <button type="button" onClick={() => props.onExportSample(props.chapters[0])}>
         Export sample
       </button>
+      <button type="button" onClick={() => props.onQueueChapter(props.chapters[0], { rebuild: true })}>
+        Confirm rebuild
+      </button>
     </section>
   ),
 }));
@@ -286,6 +289,25 @@ describe('ContentsStage publish-readiness control', () => {
     await waitFor(() => {
       expect(toastSpy).toHaveBeenCalledWith("Couldn't export the video. Please try again.");
     });
+  });
+});
+
+describe('ContentsStage rebuild', () => {
+  it('passes a confirmed rebuild on to the queue action', () => {
+    const handleQueueChapter = vi.fn();
+    vi.mocked(useBookDataContext).mockReturnValue({
+      actions: { submitting: false, handleQueueChapter },
+      chapters: [makeChapter('ch-1', 'done')],
+      jobs: {},
+      projectVoiceStatus: { enabled: true },
+      effectiveProjectVoice: 'Studio Voice',
+      reload: vi.fn(),
+    } as any);
+
+    renderInRouter(<ContentsStage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm rebuild' }));
+
+    expect(handleQueueChapter).toHaveBeenCalledWith('ch-1', undefined, true);
   });
 });
 

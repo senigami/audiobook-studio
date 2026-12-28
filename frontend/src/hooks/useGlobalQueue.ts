@@ -5,6 +5,7 @@ import { emitToast } from '@/utils/toast';
 import { ACTIVE_STATUSES, isPendingJobStatus, isRunningJobStatus } from '@/utils/jobStatus';
 import { stopRenderConfirmCopy } from '@/utils/stopRenderConfirm';
 import type { ProcessingQueueItem } from '@/types';
+import { setProgressPaused } from '@/components/progress/progressClock';
 import { releasePendingQueueRemoval, setPendingQueueRemovals } from '@/store/queueRemovals';
 
 /**
@@ -90,12 +91,14 @@ export const useGlobalQueue = (
     const handlePauseToggle = useCallback(async () => {
         const targetState = !localPaused;
         setLocalPaused(targetState);
+        setProgressPaused(targetState);
         try {
             await api.toggleQueuePause(targetState);
             if (onRefresh) onRefresh();
         } catch (e) {
             console.error('Failed to toggle pause', e);
             setLocalPaused(!targetState);
+            setProgressPaused(!targetState);
         }
     }, [localPaused, onRefresh]);
 

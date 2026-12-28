@@ -1,7 +1,7 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.42.0
+spec_version: 1.43.0
 status: active
 updated: 2026-12-27
 created: 2026-06-10
@@ -44,6 +44,7 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
 
 ## Changelog
 
+| 1.43.0  | 2026-12-27 | **A chapter on an engine without segment orchestration renders line by line; paused time is left out of the observed ETA (#670, #672).** `chapter_queue_engine` queues it as `mixed` (§3.10). Pause and resume now broadcast `queue_paused` (§7.1). §8.1 subtracts paused time from `elapsed`. |
 | 1.42.0  | 2026-12-27 | **Queue rows store their `kind` (#337).** `processing_queue` has a `kind` column (migration version 5; see `data-model.md`). `get_queue()` returns the stored kind and falls back to `engine` only for a row whose job object is not written yet. What the queue shows is unchanged. |
 | 1.41.1 | 2026-12-27 | Corrections: `ResourceClaim.manifest_max` and factories, recovery helper locations, Voxtral bake location, line citations replaced by names. |
 | 1.41.0  | 2026-12-25 | **The speed-history cleanup keeps each engine's own newest 100 rows; Queue Remaining never throws on a job without `chapter_file` (#612, #626).** (1) #612 (§8.5): `apply_performance_retention_policy` (`app/db/performance.py`) keeps rows older than 30 days when they are among the newest 100 of their own `(engine, tts_model)` (a row with no model is its own group), not the newest 100 across all engines. Calibration reads each engine's own newest 100 (1.39.0), so a busy engine can no longer delete an idle engine's history after a month. The 180-day hard purge and the 30-day keep are unchanged. Test: `tests/db/test_performance_metrics_storage.py::test_retention_keeps_an_idle_engines_rows_after_another_engine_renders_more`. (2) #626 (§3.4): Queue Remaining (`useProjectActions.handleQueueAllUnprocessed`) matches a live job to its chapter by `chapter_file` as before; a job with no `chapter_file` (one from a live update) matches by `chapter_id`, and one with neither covers no chapter. It used to throw and queue nothing. Jobs with `chapter_file` pick exactly the same chapters as before. Tests: `frontend/tests/unit/hooks/useProjectActions.test.tsx` (Queue Remaining with a job that has no chapter_file). |
@@ -571,9 +572,12 @@ exposes two methods:
 `SegmentSynthesisTask` (an ephemeral child, never persisted). As of 008,
 `app/api/routers/generation.py`'s chapter-render submission
 (`_build_chapter_synthesis_task`) constructs a `ChapterSynthesisTask` instead
-of the sequential `SynthesisTask` for any engine using segment orchestration
-(`uses_segment_orchestration(engine_id)`), for both the normal chapter-render
-and bake queue endpoints. `ChapterSynthesisTask.is_chapter_fanout = True` is
+for every chapter, for both the normal chapter-render and bake queue
+endpoints. Both take the job's engine from `chapter_queue_engine`: a chapter
+with mixed voices, or whose engine does not declare `segment_orchestration`,
+is queued as `mixed`, so each line reaches its own engine with its own voice
+and recovery rebuilds the same fan-out from the queue row. Bake also queues as
+`mixed` when the engine does not declare `bake_rendering`. `ChapterSynthesisTask.is_chapter_fanout = True` is
 checked by `orchestrator_helpers._dispatch`: a chapter fan-out coordinator
 renders nothing itself, so `_dispatch` calls `task.run()` directly and
 bypasses `_dispatch_segment` for the PARENT (avoids an idle log_listener
@@ -820,7 +824,11 @@ paused, the task receives `admitted=False` with
 in the waiting registry: it is neither dropped nor re-queued. Resume
 (`POST /generation/resume`) clears the flag and calls
 `TaskOrchestrator.resume_parked()`, which wakes admission so every parked task
-is admitted in stored queue order and runs to completion.
+is admitted in stored queue order and runs to completion. Both endpoints
+broadcast `queue_paused` so every open tab hears it.
+
+A pause stops a chapter fan-out between lines; a line already in flight
+finishes. `resources.paused_seconds_between` keeps the pause history for §8.1.
 
 `submit()` returns once the task is registered as waiting. Admission runs on one
 orchestrator thread and each admitted task on its own `task-run-<id>` thread, so
@@ -1157,7 +1165,8 @@ the following hold:
 - `elapsed > 1` second
 
 …then `eta_seconds` is computed as
-`ceil(elapsed × (1 − progress) / progress)`, with an EMA blend at
+`ceil(elapsed × (1 − progress) / progress)`, where `elapsed` is the time since
+`started_at` minus the time the queue was paused within it, with an EMA blend at
 `progress < 0.15` (alpha = `progress / 0.15` applied between extrapolated and
 previous ETA).  Values outside `[1, 86400]` are discarded.
 

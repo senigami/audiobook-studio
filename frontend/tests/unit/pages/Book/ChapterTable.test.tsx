@@ -436,7 +436,8 @@ describe('ChapterTable', () => {
 
     // Confirm → prop fires.
     fireEvent.click(within(dialog).getByRole('button', { name: 'Rebuild' }));
-    expect(onQueueChapter).toHaveBeenCalledWith(chapters[1]);
+    // The confirm promises to overwrite the render, so it must ask for a rebuild.
+    expect(onQueueChapter).toHaveBeenCalledWith(chapters[1], { rebuild: true });
   });
 
   it('RST-4: queuing a large chapter opens a size-warning confirm before firing', async () => {

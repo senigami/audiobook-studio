@@ -9,6 +9,7 @@ import {
   setPendingQueueRemovals,
   withoutPendingRemovals,
 } from '@/store/queueRemovals';
+import { progressNow, resetProgressClockForTests, setProgressPaused } from '@/components/progress/progressClock';
 
 vi.mock('@/api', () => ({
   api: {
@@ -45,6 +46,26 @@ describe('useGlobalQueue', () => {
     { id: 'job1', status: 'queued', chapter_title: 'Chapter 1' } as any,
     { id: 'job2', status: 'queued', chapter_title: 'Chapter 2' } as any,
   ];
+
+  it('stops the progress clock on pause, and restarts it if the request fails', async () => {
+    vi.useFakeTimers();
+    resetProgressClockForTests();
+    setProgressPaused(false);
+    const { result } = renderHook(() => useGlobalQueue(EMPTY_QUEUE, false));
+
+    await act(async () => { await result.current.handlePauseToggle(); });
+    const held = progressNow();
+    vi.advanceTimersByTime(10_000);
+    expect(progressNow()).toBe(held);
+
+    vi.mocked(api.toggleQueuePause).mockRejectedValueOnce(new Error('offline'));
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    await act(async () => { await result.current.handlePauseToggle(); });
+    // The resume failed, so the queue is still paused.
+    vi.advanceTimersByTime(10_000);
+    expect(progressNow()).toBe(held);
+    resetProgressClockForTests();
+  });
 
   it('syncs with initialQueue updates when not dragging', () => {
     const { result, rerender } = renderHook(({ q }) => useGlobalQueue(q, false), {
