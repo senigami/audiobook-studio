@@ -37,6 +37,7 @@ export const addAudiobook = (store: Store, row: any) => {
 export const createRenderer = (store: () => Store, emit: (frame: unknown) => void) => {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let held = false;
+  let stepMs = STEP_MS;
 
   const stop = () => {
     if (timer) clearTimeout(timer);
@@ -102,7 +103,7 @@ export const createRenderer = (store: () => Store, emit: (frame: unknown) => voi
         line.audio_file_path = `${line.id}.wav`;
         row.made = made + 1;
         row.progress = Math.round((row.made / lines.length) * 100) / 100;
-        row.eta = Math.ceil((lines.length - row.made) * (STEP_MS / 1000));
+        row.eta = Math.ceil((lines.length - row.made) * (stepMs / 1000));
         emit(segmentProgress({
           ...ids, segmentId: line.id, status: 'done', progress: 1, reasonCode: 'SEGMENT_SAVED',
           segmentIndex: made, segmentCount: lines.length,
@@ -115,7 +116,7 @@ export const createRenderer = (store: () => Store, emit: (frame: unknown) => voi
   };
 
   const start = () => {
-    if (!timer && !held && !store().paused && queueRows(store()).some(isActive)) timer = setTimeout(step, STEP_MS);
+    if (!timer && !held && !store().paused && queueRows(store()).some(isActive)) timer = setTimeout(step, stepMs);
   };
 
   /** Freezes renders with the scene, so the next step still finds what it points at. */
@@ -126,7 +127,10 @@ export const createRenderer = (store: () => Store, emit: (frame: unknown) => voi
     else start();
   };
 
-  return { start, stop, hold, finish, publish };
+  /** For a scene that has to act while a render is still going. */
+  const setPace = (ms: number) => { stepMs = ms; };
+
+  return { start, stop, hold, setPace, finish, publish };
 };
 
 export type Renderer = ReturnType<typeof createRenderer>;

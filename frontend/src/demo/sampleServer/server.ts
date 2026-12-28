@@ -82,6 +82,7 @@ export const createSampleServer = () => {
       window.__demoMisses = [];
     },
     hold: renderer.hold,
+    setRenderPace: renderer.setPace,
     /** For scenes that start part way through a render. */
     hasQueued: () => queueRows(store).length > 0,
   };

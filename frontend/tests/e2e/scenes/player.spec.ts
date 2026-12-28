@@ -21,10 +21,11 @@ test('Pause holds the step and Play carries on from it', async ({ page }) => {
 });
 
 // Each hold is far longer than what is left of the render, which must stand still too.
-for (const [id, held] of [['render-chapter', 2], ['queue-control', 5]] as const) {
-  test(`${id} plays on after a pause in the middle of a render`, async ({ page }) => {
+for (const [id, held, into] of [['render-chapter', 2, 0], ['queue-control', 5, 0], ['queue-control', 5, 1_200]] as const) {
+  test(`${id} plays on after a pause ${into} ms into step ${held}, in the middle of a render`, async ({ page }) => {
     await open(page, id);
     await expect(player(page)).toHaveAttribute('data-scene-step', String(held), { timeout: 30_000 });
+    await page.waitForTimeout(into);
     await page.getByRole('button', { name: 'Pause' }).click();
     await expect(player(page)).toHaveAttribute('data-scene-state', 'paused');
     await page.waitForTimeout(8_000);
