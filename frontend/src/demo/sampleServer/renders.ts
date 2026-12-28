@@ -38,10 +38,14 @@ export const createRenderer = (store: () => Store, emit: (frame: unknown) => voi
   let timer: ReturnType<typeof setTimeout> | null = null;
   let held = false;
   let stepMs = STEP_MS;
+  let stepEnds = 0;
+  /** What was left of the step a hold cut short. */
+  let left: number | null = null;
 
   const stop = () => {
     if (timer) clearTimeout(timer);
     timer = null;
+    left = null;
   };
 
   const publish = (row: any, message: string | null = null) => {
@@ -117,15 +121,21 @@ export const createRenderer = (store: () => Store, emit: (frame: unknown) => voi
   };
 
   const start = () => {
-    if (!timer && !held && !store().paused && queueRows(store()).some(isActive)) timer = setTimeout(step, stepMs);
+    if (timer || held || store().paused || !queueRows(store()).some(isActive)) return;
+    const wait = left ?? stepMs;
+    left = null;
+    stepEnds = Date.now() + wait;
+    timer = setTimeout(step, wait);
   };
 
   /** Freezes renders with the scene, so the next step still finds what it points at. */
   const hold = (next: boolean) => {
     if (next === held) return;
     held = next;
-    if (held) stop();
-    else start();
+    if (!held) return start();
+    const rest = timer ? Math.max(0, stepEnds - Date.now()) : left;
+    stop();
+    left = rest;
   };
 
   /** For a scene that has to act while a render is still going. */

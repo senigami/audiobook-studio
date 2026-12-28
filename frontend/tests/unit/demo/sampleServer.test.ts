@@ -34,4 +34,23 @@ describe('sample server', () => {
     expect([status(later), status(earlier)]).toEqual(['preparing', 'queued']);
     vi.useRealTimers();
   });
+
+  it('takes no longer to render however often the scene is paused', () => {
+    vi.useFakeTimers();
+    const server = createSampleServer();
+    const id = server.handle('POST', '/api/processing_queue', { project_id: 'book-vale', chapter_id: 'ch-vale-2' }).body.queue_id;
+    const status = () => server.handle('GET', '/api/processing_queue').body.find((row: any) => row.id === id).status;
+
+    for (let i = 0; i < 4; i++) {
+      vi.advanceTimersByTime(STEP_MS / 4 - 1);
+      server.hold(true);
+      vi.advanceTimersByTime(STEP_MS * 5);
+      server.hold(false);
+    }
+    expect(status()).toBe('queued');
+    vi.advanceTimersByTime(4);
+
+    expect(status()).toBe('preparing');
+    vi.useRealTimers();
+  });
 });
