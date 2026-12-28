@@ -20,7 +20,7 @@ If the XTTS setup fails, the launcher prints a warning and starts Studio anyway.
 
 ## Options
 
-- `--setup-only`: install and build without starting (stops with an error if setup fails).
+- `--setup-only`: install and build without starting (stops with an error if setup fails; an XTTS failure only warns).
 - `--reload`: auto-reload for development (off by default; also `AUDIOBOOK_STUDIO_RELOAD=1`).
 - `--port <n>`: use another port (default 8123).
 - `--host <address>`: the address to listen on.

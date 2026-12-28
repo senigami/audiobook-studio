@@ -5,7 +5,7 @@
 [![Build Status](https://github.com/senigami/audiobook-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/senigami/audiobook-studio/actions)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![Node.js](https://img.shields.io/badge/node-%3E%3D18-green.svg)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D20.19-green.svg)](https://nodejs.org/)
 
 **[▶ Try the interactive demo (no install required)](https://senigami.github.io/audiobook-studio/demo/)**
 &nbsp;·&nbsp; [Live showcase with audio samples](https://senigami.github.io/audiobook-studio/) &nbsp;·&nbsp; [Install with Pinokio](https://beta.pinokio.co/apps/github-com-senigami-audiobook-studio-pinokio)
@@ -182,7 +182,7 @@ If you want a fully local workflow, keep your voices on `XTTS (Local)`. If you w
 ### Requirements
 - macOS, Linux, or Windows
 - Python `3.11+` (the launchers fetch 3.11 with `uv` or `conda` when none is installed)
-- Node.js `18+`
+- Node.js `20.19+` or `22.12+`
 - `ffmpeg`
 - NVIDIA GPU recommended for faster local synthesis
 

@@ -14,7 +14,7 @@ summary: A few levers make local rendering faster and steadier.
 
 ## Parallel rendering
 
-**Parallel Segment Rendering** in Settings, and **Concurrent Renders** per engine, set how many segments render at once. Studio shows a comfortable number and a most, based on free memory, and won't save a number above the most. *Use automatic* lets Studio choose.
+**Parallel rendering** in Settings, and **Concurrent Renders** per engine, set how many segments render at once. Studio shows a comfortable number and a most, based on free memory, and won't save a number above the most. *Use automatic* lets Studio choose.
 
 ## Estimates
 

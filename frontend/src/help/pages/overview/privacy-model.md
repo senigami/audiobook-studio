@@ -1,6 +1,6 @@
 ---
 title: Local-First & Privacy
-summary: Your manuscript, voice samples and finished audio stay on your computer. Only a cloud engine sends anything out, and only if you install one and use it.
+summary: Your manuscript, voice samples and finished audio stay on your computer. They only leave it if you use a cloud engine or publish a voice to Hugging Face.
 ---
 
 > At a glance
@@ -20,6 +20,10 @@ summary: Your manuscript, voice samples and finished audio stay on your computer
 > using a cloud engine means some data leaves your computer. Check the provider's terms before you use it.
 
 The [Cloud Engines](engines/voxtral) page covers each one.
+
+## Publishing a voice
+
+**Publishing a voice to Hugging Face uploads its sample audio and details.** It only happens when you choose it for that voice.
 
 ## No silent fallback
 

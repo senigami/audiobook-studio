@@ -17,7 +17,7 @@ summary: A plugin gets what it needs from Studio through a context object, never
 - Progress and queue updates (job progress, segment started and saved).
 - Voice lookups (a profile's samples, folder and settings).
 - Chapter segments and chunk groups.
-- A read of one host setting, the book's lexicon, and the plugin's own data folder.
+- A read of the plugin's own settings, the book's lexicon, and the plugin's own data folder.
 - A way to render through the VoiceBridge.
 - A cancel check.
 

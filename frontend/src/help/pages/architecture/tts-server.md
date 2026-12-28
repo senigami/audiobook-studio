@@ -15,4 +15,4 @@ summary: Engines run in a separate, supervised process. If it falls over, the wa
 
 ## The watchdog
 
-**Studio starts the server and keeps an eye on it.** It checks health, restarts the server when it stops answering, and uses a circuit breaker so a broken engine doesn't restart forever. *Restart server* on the Engines page brings it back on demand, and closing Studio stops it and every worker it started.
+**Studio starts the server and keeps an eye on it.** It checks health, restarts the server when it stops answering, and uses a circuit breaker so a broken engine doesn't restart forever. *Restart engine server* on the Engines page brings it back on demand, and closing Studio stops it and every worker it started.

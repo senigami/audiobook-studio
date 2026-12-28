@@ -7,14 +7,14 @@ screen: /voices
 ![Make a voice from samples](scene:voice-from-samples)
 
 > At a glance
-> - Create a voice on any installed engine.
+> - Create a voice on any engine that is turned on.
 > - Samples, recordings or an engine's ready-made voices.
 > - Build, test, and keep every version.
 > - Export a bundle or publish to Hugging Face.
 
 ## Making a voice
 
-1. On the Voices page, press **New Voice**, name it and pick an engine.
+1. On the Voices page, press **New voice**, name it and pick an engine.
 2. Give it something to sound like: samples or in-app recordings for XTTS, a ready-made voice for ElevenLabs, or reference audio for Voxtral.
 3. **Build** it, then **Test** it on a passage.
 4. Add variants for other moods or styles.
@@ -23,7 +23,7 @@ screen: /voices
 
 - Rename the voice, change its picture, edit its tags.
 - Add, rename, star (default) and delete variants.
-- Add, reorder and remove samples, or record takes with cue cards.
+- Add and remove samples, or record takes with cue cards.
 - Change the test passage, or let *Suggest from voice qualities* offer one.
 - Per-voice engine settings, when the engine has them.
 - Set it as the app's default voice.

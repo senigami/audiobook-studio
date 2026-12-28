@@ -14,4 +14,4 @@ summary: XTTS lives in its own Python environment. Now and then you'll update or
 
 ## Updating and rebuilding
 
-**The launcher updates it each time it runs**, with package versions capped at the ones tested together. `scripts/update_xtts.sh` does the same on its own. If it gets into a bad state, delete the folder and run the launcher to rebuild it without touching the app.
+**The launcher updates it when the packages Studio needs change**, with versions capped at the ones tested together. If it gets into a bad state, delete the folder and run the launcher to rebuild it without touching the app.

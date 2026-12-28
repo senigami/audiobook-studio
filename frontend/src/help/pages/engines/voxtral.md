@@ -7,14 +7,14 @@ screen: /engines
 ![Use a cloud voice](scene:cloud-voice)
 
 > At a glance
-> - Installed from the **Plugin Registry** on the Engines page.
+> - Installed from **Available to add** on the Engines page.
 > - Each needs **your own API key**.
 > - The text you render (and any reference audio) goes to the provider.
 > - Installs are pinned to a version the project has checked.
 
 ## Installing one
 
-**Open Engines, find it in the Plugin Registry, and press Install.** Studio installs the exact version the project has checked. Then expand its card, add your key, and press **Verify**. Keys are masked and never shown in messages.
+**Open Engines, find it under Available to add, press Get, then Install Plugin.** Studio installs the exact version the project has checked. Then expand its card, add your key, and press **Verify**. Keys are masked and never shown in messages.
 
 ## Voxtral
 

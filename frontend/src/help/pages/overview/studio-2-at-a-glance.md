@@ -23,7 +23,7 @@ summary: Studio 2.0 is built around a few big pieces: a supervised **TTS Server*
 
 ## Installable engines and shareable voices
 
-**XTTS comes with Studio.** Voxtral and ElevenLabs install from the Engines page with one click, and a community engine installs from a GitHub link or a zip. Voices export as bundles, and the Voices page can find and import voices on Hugging Face.
+**XTTS comes with Studio.** Voxtral and ElevenLabs install from the Engines page, and a community engine installs from a GitHub link or a zip. Voices export as bundles, and the Voices page can find and import voices on Hugging Face.
 
 ## The chapter workspace
 

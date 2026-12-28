@@ -23,7 +23,7 @@ screen: book/contents
 - **Gold:** also encoded for the audiobook.
 - **Orange warning:** the text or a voice changed, or a render was interrupted; it needs a rebuild.
 
-Click an orb (when the chapter isn't rendering) for quick actions such as queueing the rest of its segments.
+Rest the pointer on an orb to see what it means.
 
 ## Reorder and manage
 

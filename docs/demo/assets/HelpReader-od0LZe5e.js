@@ -1,4 +1,4 @@
-import{r as v,j as t,R as L,$ as W}from"./index-BvLx66tS.js";const V=`---
+import{r as v,j as t,R as L,$ as W}from"./index-Ds6BScFX.js";const V=`---
 title: Authentication & Rate Limiting
 summary: Every gateway route needs the key, and every caller is rate-limited.
 ---
@@ -23,7 +23,7 @@ curl -H "Authorization: Bearer $STUDIO_API_KEY" \\
 
 ## From other machines
 
-**Studio listens on your network by default**, so other machines can reach the gateway with the key. Consider a reverse proxy with TLS for anything beyond your own network. See [Headless & LAN Exposure](operations/headless-lan).
+**Other machines can reach the gateway only with LAN Access on** (Settings > General), and they still need the key. Consider a reverse proxy with TLS for anything beyond your own network. See [Headless & LAN Exposure](operations/headless-lan).
 `,q="---\ntitle: Endpoints Reference\nsummary: The gateway is small. These are the routes.\n---\n\n> At a glance\n> - List engines.\n> - Synthesize and preview.\n> - Poll a job and fetch its audio.\n\n## Routes\n\n| Method and path | Purpose |\n|---|---|\n| `GET /api/v1/tts/engines` | List installed engines. |\n| `GET /api/v1/tts/engines/{id}` | Details for one engine. |\n| `POST /api/v1/tts/synthesize` | Render text (inline or queued). |\n| `POST /api/v1/tts/preview` | A quick preview; always inline, under 500 characters. |\n| `GET /api/v1/tts/jobs/{id}` | A queued job's status and progress. |\n| `GET /api/v1/tts/jobs/{id}/audio` | Download a finished job's audio. |\n\n## Synthesize body\n\n| Field | Meaning |\n|---|---|\n| `engine_id` | Required. Which engine, such as `xtts`. |\n| `text` | Required. Up to 100,000 characters. |\n| `voice_ref` | A voice profile name (or reference audio). |\n| `language` | Defaults to `en`. |\n| `output_format` | `wav` (default), `mp3`, `ogg` or `flac`. |\n| `settings` | Engine-specific overrides. |\n\nSee [Inline vs Queued + Polling](api/sync-vs-queued) and [Examples](api/examples).\n",D=`---
 title: Examples
 summary: Calls you can copy, paste, or hand to your own assistant to wire up.
@@ -133,12 +133,12 @@ summary: Startup is deliberate, repeatable, and the only place side effects live
 
 > At a glance
 > - \`boot_studio()\` and \`boot_tts_server()\` in \`app/core/boot.py\`.
-> - Migrations, then recovery, then the watchdog.
+> - Migrations, then the watchdog, then recovery.
 > - Safe to run more than once.
 
 ## Explicit startup
 
-**The boot functions own every startup side effect.** Schema migrations and the 1.x layout move run first, then task recovery, then the watchdog brings up the TTS Server. Importing a module never triggers any of it.
+**The boot functions own every startup side effect.** Schema migrations and the 1.x layout move run first, then the watchdog brings up the TTS Server, then interrupted tasks are recovered. Importing a module never triggers any of it.
 
 ## Repeatable
 
@@ -287,7 +287,7 @@ summary: Engines run in a separate, supervised process. If it falls over, the wa
 
 ## The watchdog
 
-**Studio starts the server and keeps an eye on it.** It checks health, restarts the server when it stops answering, and uses a circuit breaker so a broken engine doesn't restart forever. *Restart server* on the Engines page brings it back on demand, and closing Studio stops it and every worker it started.
+**Studio starts the server and keeps an eye on it.** It checks health, restarts the server when it stops answering, and uses a circuit breaker so a broken engine doesn't restart forever. *Restart engine server* on the Engines page brings it back on demand, and closing Studio stops it and every worker it started.
 `,Y=`---
 title: VoiceBridge
 summary: Every render goes through one place, the VoiceBridge. That keeps engine details out of the rest of the app.
@@ -305,7 +305,7 @@ summary: Every render goes through one place, the VoiceBridge. That keeps engine
 ## Remote client
 
 **A client in the bridge speaks to the TTS Server over HTTP.** Studio caches engine information from the server instead of importing engine code. See [Plugin Architecture](plugin-sdk/overview).
-`,J=`---
+`,Z=`---
 title: Web & API Layer
 summary: The web layer is a FastAPI app: routers behind the UI, a websocket for live updates, and the gateway API alongside.
 ---
@@ -327,7 +327,7 @@ summary: The web layer is a FastAPI app: routers behind the UI, a websocket for 
 ## Who may call
 
 **Studio refuses a change a browser says came from another site**, and requests addressed to a host name that isn't this computer. Changes from other devices also need LAN Access.
-`,Z=`---
+`,J=`---
 title: Artifacts, Reuse & Recovery
 summary: Studio decides what's finished by checking validated audio records, not by whether a file is sitting on disk. That's what makes reuse and recovery dependable.
 ---
@@ -573,7 +573,6 @@ summary: Because each voice has its own engine, one chapter can use several. Stu
 > At a glance
 > - Mix engines within one chapter.
 > - Each line renders on its own voice's engine.
-> - Shows in the queue as a Mixed Generation job.
 
 ## When it happens
 
@@ -584,7 +583,7 @@ summary: Because each voice has its own engine, one chapter can use several. Stu
 **Each segment renders on its assigned voice's engine, then the chapter is joined in order.** Because completion is tracked per validated segment, audio from different engines assembles cleanly. Chapters made at different sample rates come out at the right speed and pitch.
 
 > Note
-> In the queue this is a **Mixed Generation** job. Cancelling it tells the voice server to stop straight away.
+> In the queue it looks like any other chapter. Cancelling it tells the voice server to stop straight away.
 `,he=`---
 title: Engine Settings & Verification
 summary: Each engine brings its own settings and a self-check, so you can set it up and prove it works before you queue a book.
@@ -644,14 +643,14 @@ screen: /engines
 ![Use a cloud voice](scene:cloud-voice)
 
 > At a glance
-> - Installed from the **Plugin Registry** on the Engines page.
+> - Installed from **Available to add** on the Engines page.
 > - Each needs **your own API key**.
 > - The text you render (and any reference audio) goes to the provider.
 > - Installs are pinned to a version the project has checked.
 
 ## Installing one
 
-**Open Engines, find it in the Plugin Registry, and press Install.** Studio installs the exact version the project has checked. Then expand its card, add your key, and press **Verify**. Keys are masked and never shown in messages.
+**Open Engines, find it under Available to add, press Get, then Install Plugin.** Studio installs the exact version the project has checked. Then expand its card, add your key, and press **Verify**. Keys are masked and never shown in messages.
 
 ## Voxtral
 
@@ -822,7 +821,7 @@ If the XTTS setup fails, the launcher prints a warning and starts Studio anyway.
 
 ## Options
 
-- \`--setup-only\`: install and build without starting (stops with an error if setup fails).
+- \`--setup-only\`: install and build without starting (stops with an error if setup fails; an XTTS failure only warns).
 - \`--reload\`: auto-reload for development (off by default; also \`AUDIOBOOK_STUDIO_RELOAD=1\`).
 - \`--port <n>\`: use another port (default 8123).
 - \`--host <address>\`: the address to listen on.
@@ -894,7 +893,7 @@ summary: A few basics before you install. The local engine likes a GPU, but you 
 
 > At a glance
 > - Runs on **macOS, Linux and Windows**.
-> - **Python 3.11+**, Node 18+ and FFmpeg.
+> - **Python 3.11+**, Node 20.19+ or 22.12+, and FFmpeg.
 > - An NVIDIA GPU makes local rendering much faster.
 > - Room on disk for models and audio.
 
@@ -905,7 +904,7 @@ summary: A few basics before you install. The local engine likes a GPU, but you 
 ## Software
 
 - **Python 3.11 or newer:** for the app and the engine environment.
-- **Node 18 or newer:** to build the frontend.
+- **Node 20.19 or newer (22.12 or newer if you use 22):** to build the frontend.
 - **FFmpeg:** for assembly and format conversion.
 
 > Note
@@ -960,7 +959,7 @@ summary: You can run Studio on one machine and use it from another. It lets othe
 ## The gateway
 
 **The API always needs its key and is rate-limited.** Put a reverse proxy with TLS in front for anything beyond your own network. See [Authentication & Rate Limiting](api/auth).
-`,xe="---\ntitle: Launcher Options\nsummary: The launchers cover everyday running, plus a few special cases.\n---\n\n> At a glance\n> - `run.sh` and `run.ps1` options.\n> - Port, host and reload.\n> - Setup without starting.\n\n## Options\n\n- `--setup-only`: install and build without starting. Stops with an error if setup fails.\n- `--reload` / `--no-reload`: turn auto-reload on (also `AUDIOBOOK_STUDIO_RELOAD=1`) or leave it off (the default).\n- `--port <n>`: the port (default 8123).\n- `--host <address>`: the address to listen on. The default is every interface; use `127.0.0.1` to keep Studio to this computer.\n- `--help`: list them.\n\nOn Windows: `-SetupOnly`, `-Reload`, `-NoReload`, `-Port`, `-BindHost`. See [Launcher Scripts](getting-started/launchers).\n",Ee=`---
+`,xe="---\ntitle: Launcher Options\nsummary: The launchers cover everyday running, plus a few special cases.\n---\n\n> At a glance\n> - `run.sh` and `run.ps1` options.\n> - Port, host and reload.\n> - Setup without starting.\n\n## Options\n\n- `--setup-only`: install and build without starting. Stops with an error if setup fails, except that an XTTS failure only warns.\n- `--reload` / `--no-reload`: turn auto-reload on (also `AUDIOBOOK_STUDIO_RELOAD=1`) or leave it off (the default).\n- `--port <n>`: the port (default 8123).\n- `--host <address>`: the address to listen on. The default is every interface; use `127.0.0.1` to keep Studio to this computer.\n- `--help`: list them.\n\nOn Windows: `-SetupOnly`, `-Reload`, `-NoReload`, `-Port`, `-BindHost`. See [Launcher Scripts](getting-started/launchers).\n",Ee=`---
 title: Performance & GPU Tuning
 summary: A few levers make local rendering faster and steadier.
 ---
@@ -976,7 +975,7 @@ summary: A few levers make local rendering faster and steadier.
 
 ## Parallel rendering
 
-**Parallel Segment Rendering** in Settings, and **Concurrent Renders** per engine, set how many segments render at once. Studio shows a comfortable number and a most, based on free memory, and won't save a number above the most. *Use automatic* lets Studio choose.
+**Parallel rendering** in Settings, and **Concurrent Renders** per engine, set how many segments render at once. Studio shows a comfortable number and a most, based on free memory, and won't save a number above the most. *Use automatic* lets Studio choose.
 
 ## Estimates
 
@@ -1049,7 +1048,7 @@ summary: XTTS lives in its own Python environment. Now and then you'll update or
 
 ## Updating and rebuilding
 
-**The launcher updates it each time it runs**, with package versions capped at the ones tested together. \`scripts/update_xtts.sh\` does the same on its own. If it gets into a bad state, delete the folder and run the launcher to rebuild it without touching the app.
+**The launcher updates it when the packages Studio needs change**, with versions capped at the ones tested together. If it gets into a bad state, delete the folder and run the launcher to rebuild it without touching the app.
 `,Ce=`---
 title: Feature Highlights
 summary: A quick tour. Each item has its own page later in the handbook.
@@ -1091,7 +1090,7 @@ summary: A quick tour. Each item has its own page later in the handbook.
 Ready to install? Go to [Getting Started](getting-started/requirements). Want the ideas first? Start with [Core Concepts](concepts/content-hierarchy).
 `,je=`---
 title: Local-First & Privacy
-summary: Your manuscript, voice samples and finished audio stay on your computer. Only a cloud engine sends anything out, and only if you install one and use it.
+summary: Your manuscript, voice samples and finished audio stay on your computer. They only leave it if you use a cloud engine or publish a voice to Hugging Face.
 ---
 
 > At a glance
@@ -1111,6 +1110,10 @@ summary: Your manuscript, voice samples and finished audio stay on your computer
 > using a cloud engine means some data leaves your computer. Check the provider's terms before you use it.
 
 The [Cloud Engines](engines/voxtral) page covers each one.
+
+## Publishing a voice
+
+**Publishing a voice to Hugging Face uploads its sample audio and details.** It only happens when you choose it for that voice.
 
 ## No silent fallback
 
@@ -1150,7 +1153,7 @@ summary: Studio 2.0 is built around a few big pieces: a supervised **TTS Server*
 
 ## Installable engines and shareable voices
 
-**XTTS comes with Studio.** Voxtral and ElevenLabs install from the Engines page with one click, and a community engine installs from a GitHub link or a zip. Voices export as bundles, and the Voices page can find and import voices on Hugging Face.
+**XTTS comes with Studio.** Voxtral and ElevenLabs install from the Engines page, and a community engine installs from a GitHub link or a zip. Voices export as bundles, and the Voices page can find and import voices on Hugging Face.
 
 ## The chapter workspace
 
@@ -1311,17 +1314,19 @@ summary: Studio checks a plugin's versions and method signatures when it loads, 
 **At load, and before install.** A zip or GitHub install is checked the same way before anything is unpacked into place.
 `,Be=`---
 title: Studio Dev Mode Preview
-summary: Developer Mode adds a dev panel to engine cards, so you can see and drive a plugin inside Studio while you build it.
+summary: A plugin can show a dev panel on its engine card, so you can see and drive it inside Studio while you build it.
 ---
 
 > At a glance
-> - Turn on Developer Mode in Settings.
-> - Engine cards gain a dev panel.
+> - Turn it on in the plugin's manifest.
+> - Its engine card gains a dev panel.
 > - Run the plugin's scenario fixtures.
 
 ## Turning it on
 
-**Settings > General > Developer Mode.** It also shows the Developer tab and debug copy buttons.
+**Put \`"dev": {"enabled": true}\` in the plugin's \`manifest.json\`** and refresh the Engines page. Turn it off before you share the plugin.
+
+Developer mode in Settings > General is separate: it shows the Developer tab and debug copy buttons.
 
 ## The dev panel
 
@@ -1433,7 +1438,7 @@ summary: A plugin gets what it needs from Studio through a context object, never
 - Progress and queue updates (job progress, segment started and saved).
 - Voice lookups (a profile's samples, folder and settings).
 - Chapter segments and chunk groups.
-- A read of one host setting, the book's lexicon, and the plugin's own data folder.
+- A read of the plugin's own settings, the book's lexicon, and the plugin's own data folder.
 - A way to render through the VoiceBridge.
 - A cancel check.
 
@@ -1518,7 +1523,8 @@ summary: What goes in and what comes out, on one page.
 | Chapter text in | \`.docx\`, \`.txt\` (UTF-8), \`.md\`, or pasted text |
 | Voice samples in | \`.wav\` |
 | Chapter audio | WAV |
-| Voice previews and bundles | MP3 |
+| Voice previews | MP3 |
+| Voice bundles | ZIP, with an MP3 preview |
 | Finished audiobook | \`.m4b\` (AAC, mono, 64 kbps) |
 | Book backup | ZIP |
 
@@ -1548,7 +1554,7 @@ summary: Short definitions for the words you'll meet in Studio.
 - **Variant:** one performance of a voice, with its own engine.
 - **Sample:** audio a cloned variant is built from.
 - **Engine:** the plugin that turns text into speech.
-- **Bundle:** a portable folder for sharing a voice.
+- **Bundle:** a portable ZIP file for sharing a voice.
 
 ## Chapter workspace
 
@@ -1599,7 +1605,7 @@ summary: Where things live, and the keys that save you a click.
 
 > Note
 > For steps, start with the [5-Minute Workflow Tour](getting-started/quick-tour).
-`,Je=`---
+`,Ze=`---
 title: Publish & Export
 summary: Publish is the finish line: turn your rendered chapters into one audiobook file.
 screen: book/publish
@@ -1623,7 +1629,7 @@ screen: book/publish
 ## Cancelling and failures
 
 **Cancelling stops the encoder and cleans up** the unfinished file. A book appears in the list only when it's complete, and a failed build says why.
-`,Ze=`---
+`,Je=`---
 title: Audio Guidance & Formats
 summary: What goes in, what comes out, and a few habits that keep the audio clean.
 ---
@@ -1735,7 +1741,7 @@ screen: book/contents
 - **Gold:** also encoded for the audiobook.
 - **Orange warning:** the text or a voice changed, or a render was interrupted; it needs a rebuild.
 
-Click an orb (when the chapter isn't rendering) for quick actions such as queueing the rest of its segments.
+Rest the pointer on an orb to see what it means.
 
 ## Reorder and manage
 
@@ -1783,7 +1789,7 @@ screen: /queue
 > At a glance
 > - The queue panel from any page, and the full Queue page.
 > - Live progress and time estimates.
-> - Reorder, pause, cancel, retry, remove with Undo.
+> - Reorder, pause, cancel, remove with Undo.
 > - Recovers after a restart.
 
 ## Where to look
@@ -1800,7 +1806,8 @@ screen: /queue
 
 - Drag rows to reorder, or focus one and press Option+Up or Option+Down.
 - Pause keeps every waiting chapter; Resume starts them again.
-- Cancel a job, retry a failed one, or remove a row (with Undo).
+- Cancel a job, or remove a row (with Undo).
+- Retry failed lines from the running job, or from the chapter afterwards.
 - Clear completed jobs or the whole history.
 
 ## Progress
@@ -1833,7 +1840,7 @@ screen: /library
 
 ## Opening, details, deleting
 
-**Open a book to reach its tabs** ([Book Tabs](user-guide/project-workspace)). *Details* opens the book's Book tab. Deleting a book hides it at once and shows an Undo.
+**Open a book to reach its tabs** ([Book Tabs](user-guide/project-workspace)). *Book details* opens the book's Book tab. Deleting a book hides it at once and shows an Undo.
 
 ## An empty library
 
@@ -1942,7 +1949,7 @@ summary: Something acting possessed? Start here.
 
 ## No Voxtral or ElevenLabs
 
-**Install it from the Plugin Registry on the Engines page, then add your key.** Voices already set to it keep their settings and work again once it's installed. See [Cloud Engines](engines/voxtral).
+**Get it under Available to add on the Engines page, then add your key.** Voices already set to it keep their settings and work again once it's installed. See [Cloud Engines](engines/voxtral).
 
 ## A phone can look but not change anything
 
@@ -1960,14 +1967,14 @@ screen: /voices
 ![Make a voice from samples](scene:voice-from-samples)
 
 > At a glance
-> - Create a voice on any installed engine.
+> - Create a voice on any engine that is turned on.
 > - Samples, recordings or an engine's ready-made voices.
 > - Build, test, and keep every version.
 > - Export a bundle or publish to Hugging Face.
 
 ## Making a voice
 
-1. On the Voices page, press **New Voice**, name it and pick an engine.
+1. On the Voices page, press **New voice**, name it and pick an engine.
 2. Give it something to sound like: samples or in-app recordings for XTTS, a ready-made voice for ElevenLabs, or reference audio for Voxtral.
 3. **Build** it, then **Test** it on a passage.
 4. Add variants for other moods or styles.
@@ -1976,7 +1983,7 @@ screen: /voices
 
 - Rename the voice, change its picture, edit its tags.
 - Add, rename, star (default) and delete variants.
-- Add, reorder and remove samples, or record takes with cue cards.
+- Add and remove samples, or record takes with cue cards.
 - Change the test passage, or let *Suggest from voice qualities* offer one.
 - Per-voice engine settings, when the engine has them.
 - Set it as the app's default voice.
@@ -2065,7 +2072,7 @@ summary: Studio moves a 1.x workspace into the 2.0 layout by itself the first ti
 `,b={glance:"At a glance",tip:"Tip",note:"Note",warning:"Heads up"},k=/[A-Za-z0-9]/,gn=/^(https:\/\/[^\s()]+|[a-z0-9-]+\/[a-z0-9-]+)$/,I=(i,o)=>{let s=0;const e=a=>{const n=[];let h="";const p=()=>{h&&n.push(h),h=""};for(;s<i.length;){const d=i[s],r=i[s+1]??"";if(d==="\\"&&r&&!k.test(r)&&r!==" ")h+=r,s+=2;else{if(a&&i.startsWith(a,s)&&!(a==="*"&&r==="*"&&i[s+2]!=="*"))return s+=a.length,p(),n.length||o("empty emphasis or link"),n;if(d==="`"){const u=i.indexOf("`",s+1);u<0&&o("unclosed `"),p(),n.push({type:"code",text:i.slice(s+1,u)}),s=u+1}else if(d==="*"){const u=r==="*"?"**":"*";s+=u.length,(!i[s]||i[s]===" ")&&o(`a lone ${u} needs a backslash`),p();const l=e(u);n.push(u==="**"?{type:"strong",children:l}:{type:"em",children:l})}else if(d==="["){s+=1,p();const u=e("]"),l=/^\(([^)]*)\)/.exec(i.slice(s));l||o("[text] without (address)"),gn.test(l[1])||o(`link address "${l[1]}" is neither section/page nor https`),s+=l[0].length,n.push({type:"link",href:l[1],children:u})}else{const u=i[s-1]??"";d==="<"&&/[A-Za-z/!]/.test(r)&&o("raw HTML is not allowed"),d==="!"&&r==="["&&o("an image must be a scene on its own line"),d==="~"&&r==="~"&&o("strikethrough is not supported"),d==="_"&&k.test(u)!==k.test(r)&&u!=="_"&&r!=="_"&&o("use * for emphasis, or \\_ for an underscore"),h+=d,s+=1}}}return a&&o(`unclosed ${a==="]"?"[":a}`),p(),n};return e(null)},x=(i,o)=>{i.endsWith("|")||o("a table row must end with |");const s=[];let e="",a=!1;for(let n=1;n<i.length;n++){const h=i[n];if(h==="\\"&&!a){e+=h+(i[++n]??"");continue}h==="`"&&(a=!a),h==="|"&&!a?(s.push(e.trim()),e=""):e+=h}return s},mn=/^!\[([^\]]+)\]\(scene:([a-z0-9-]+)\)$/,fn=/^> (At a glance|Tip|Note|Heads up)$/,E=/^- /,_=/^\d+\. /,vn=/^(```|#|>|!\[|\||- |\d+\. )/,O=(i,o,s,e)=>{const a=[];let n=0;const h=r=>u=>{throw new Error(`${s}:${o+r}: ${u}`)},p=(r,u)=>I(r,h(u)),d=(r,u)=>{/^\s/.test(r)&&h(u)("indented and nested blocks are not supported"),/^([*+] |-{3,}|={3,}|\*{3,}|_{3,})/.test(r)&&h(u)("unsupported list marker or rule")};for(;n<i.length;){const r=i[n],u=h(n);if(!r.trim()){n+=1;continue}if(d(r,n),e&&/^(```|#|>|!\[|\|)/.test(r)&&u("a callout holds only paragraphs and lists"),r.startsWith("```")){const l=i.indexOf("```",n+1);l<0&&u("unclosed code fence"),a.push({type:"code",text:i.slice(n+1,l).join(`
 `)}),n=l+1}else if(r.startsWith("#")){const l=/^(#{2,3}) (.+)$/.exec(r);l||u("only ## and ### headings are supported"),a.push({type:"heading",level:l[1].length,children:p(l[2],n)}),n+=1}else if(r.startsWith("![")){const l=mn.exec(r);l||u("an image must be ![title](scene:id)"),a.push({type:"scene",title:l[1],id:l[2]}),n+=1}else if(r.startsWith(">")){const l=fn.exec(r)?.[1];l||u("a quote must start with At a glance, Tip, Note or Heads up");let m=n+1;for(;i[m]?.startsWith(">");)m+=1;const c=i.slice(n+1,m).map(f=>f.replace(/^> ?/,"")),g=Object.keys(b).find(f=>b[f]===l);a.push({type:"callout",kind:g,blocks:O(c,o+n+1,s,!0)}),n=m}else if(E.test(r)||_.test(r)){const l=_.test(r),m=l?_:E,c=[];for(;m.test(i[n]??"");)c.push(p(i[n].replace(m,""),n)),n+=1;a.push({type:"list",ordered:l,items:c})}else if(r.startsWith("|")){const l=x(r,u);/^\|( ?:?-+:? ?\|)+$/.test(i[n+1]??"")||h(n+1)("a table needs a |---| line");const m=(f,w)=>x(f,h(w)).map(R=>p(R,w)),c=[],g=l.map(f=>p(f,n));for(n+=2;i[n]?.startsWith("|");)c.push(m(i[n],n)),c[c.length-1].length!==l.length&&h(n)("this row has a different number of cells"),n+=1;a.push({type:"table",head:g,rows:c})}else{const l=n,m=[r];for(n+=1;i[n]?.trim()&&!vn.test(i[n]);)d(i[n],n),m.push(i[n]),n+=1;a.push({type:"paragraph",children:p(m.join(" "),l)})}}return a},yn=(i,o)=>{const s=i.replace(/\r\n/g,`
 `).split(`
-`),e=(d,r)=>{throw new Error(`${o}:${d+1}: ${r}`)};s[0]!=="---"&&e(0,"a page starts with front matter");const a=s.indexOf("---",1);a<0&&e(0,"unclosed front matter");const n=new Map;for(let d=1;d<a;d++){const r=/^(title|summary|screen): (.+)$/.exec(s[d]);r?n.set(r[1],{value:r[2],index:d}):e(d,"front matter holds only title, summary and screen")}const h=n.get("title"),p=n.get("summary");return!h||!p?e(0,"title and summary are required"):{title:h.value,summary:I(p.value,d=>e(p.index,d)),screen:n.get("screen")?.value??null,blocks:O(s.slice(a+1),a+2,o,!1)}},y=i=>i.map(o=>typeof o=="string"?o:o.type==="code"?o.text:y(o.children)).join(""),C=i=>i.flatMap(o=>{switch(o.type){case"heading":case"paragraph":return[y(o.children)];case"list":return o.items.map(y);case"code":return[o.text];case"table":return[o.head,...o.rows].flat().map(y);case"callout":return[b[o.kind],...C(o.blocks)];case"scene":return[]}}),T=[{title:"Your book",pages:["user-guide/project-library","user-guide/chapters-tab","user-guide/characters-tab","user-guide/chapter-editor","user-guide/processing-queue","user-guide/assemblies-tab","user-guide/project-workspace","user-guide/backups-tab"]},{title:"Voices",pages:["user-guide/voice-lab","user-guide/voice-tags-icons","user-guide/audio-formats","concepts/voices","concepts/characters-narrators","engines/voxtral","engines/voice-quality"]},{title:"If something breaks",pages:["user-guide/troubleshooting","concepts/artifacts-recovery","operations/backups-recovery"]},{title:"Getting started",closed:!0,pages:["overview/what-is-audiobook-studio","overview/studio-2-at-a-glance","overview/use-cases","overview/privacy-model","overview/feature-highlights","getting-started/quick-tour","getting-started/requirements","getting-started/installation","getting-started/launchers","getting-started/environments","getting-started/first-run","getting-started/demo-library","getting-started/platform-validation"]},{title:"More about Studio",closed:!0,pages:["concepts/content-hierarchy","concepts/engines-overview","concepts/production-pipeline","user-guide/settings","engines/xtts","engines/composite","engines/engine-settings","whats-new/migration","whats-new/changelog","reference/glossary","reference/file-formats","reference/ui-cheat-sheet"]},{title:"For developers",closed:!0,pages:["plugin-sdk/overview","plugin-sdk/anatomy","plugin-sdk/manifest","plugin-sdk/engine-contract","plugin-sdk/behavior-metadata","plugin-sdk/compatibility","plugin-sdk/plugin-context","plugin-sdk/standalone-repos","plugin-sdk/dev-mode","plugin-sdk/install-import","plugin-sdk/template","plugin-sdk/testing","plugin-sdk/submission","api/overview","api/auth","api/endpoints","api/sync-vs-queued","api/priority","api/examples","architecture/overview","architecture/tts-server","architecture/voice-bridge","architecture/orchestration","architecture/progress","architecture/boot","architecture/state","architecture/web-api","architecture/paths-security","architecture/frontend","architecture/internal-api","operations/launcher-options","operations/env-vars","operations/storage-layout","operations/xtts-env","operations/scripts","operations/headless-lan","operations/performance","contributing/workflow","contributing/agent-rules","contributing/testing-verification","contributing/security","contributing/license"]}],wn=Object.assign({"./pages/api/auth.md":V,"./pages/api/endpoints.md":q,"./pages/api/examples.md":D,"./pages/api/overview.md":B,"./pages/api/priority.md":N,"./pages/api/sync-vs-queued.md":U,"./pages/architecture/boot.md":M,"./pages/architecture/frontend.md":H,"./pages/architecture/internal-api.md":F,"./pages/architecture/orchestration.md":G,"./pages/architecture/overview.md":X,"./pages/architecture/paths-security.md":K,"./pages/architecture/progress.md":Q,"./pages/architecture/state.md":z,"./pages/architecture/tts-server.md":$,"./pages/architecture/voice-bridge.md":Y,"./pages/architecture/web-api.md":J,"./pages/concepts/artifacts-recovery.md":Z,"./pages/concepts/characters-narrators.md":ee,"./pages/concepts/content-hierarchy.md":ne,"./pages/concepts/engines-overview.md":te,"./pages/concepts/production-pipeline.md":se,"./pages/concepts/voices.md":ae,"./pages/contributing/agent-rules.md":oe,"./pages/contributing/license.md":ie,"./pages/contributing/security.md":re,"./pages/contributing/testing-verification.md":de,"./pages/contributing/workflow.md":le,"./pages/engines/composite.md":ce,"./pages/engines/engine-settings.md":he,"./pages/engines/voice-quality.md":ue,"./pages/engines/voxtral.md":pe,"./pages/engines/xtts.md":ge,"./pages/getting-started/demo-library.md":me,"./pages/getting-started/environments.md":fe,"./pages/getting-started/first-run.md":ve,"./pages/getting-started/installation.md":ye,"./pages/getting-started/launchers.md":we,"./pages/getting-started/platform-validation.md":be,"./pages/getting-started/quick-tour.md":ke,"./pages/getting-started/requirements.md":_e,"./pages/operations/backups-recovery.md":Se,"./pages/operations/env-vars.md":Te,"./pages/operations/headless-lan.md":Ae,"./pages/operations/launcher-options.md":xe,"./pages/operations/performance.md":Ee,"./pages/operations/scripts.md":Pe,"./pages/operations/storage-layout.md":Ie,"./pages/operations/xtts-env.md":Oe,"./pages/overview/feature-highlights.md":Ce,"./pages/overview/privacy-model.md":je,"./pages/overview/studio-2-at-a-glance.md":Re,"./pages/overview/use-cases.md":Le,"./pages/overview/what-is-audiobook-studio.md":We,"./pages/plugin-sdk/anatomy.md":Ve,"./pages/plugin-sdk/behavior-metadata.md":qe,"./pages/plugin-sdk/compatibility.md":De,"./pages/plugin-sdk/dev-mode.md":Be,"./pages/plugin-sdk/engine-contract.md":Ne,"./pages/plugin-sdk/install-import.md":Ue,"./pages/plugin-sdk/manifest.md":Me,"./pages/plugin-sdk/overview.md":He,"./pages/plugin-sdk/plugin-context.md":Fe,"./pages/plugin-sdk/standalone-repos.md":Ge,"./pages/plugin-sdk/submission.md":Xe,"./pages/plugin-sdk/template.md":Ke,"./pages/plugin-sdk/testing.md":Qe,"./pages/reference/file-formats.md":ze,"./pages/reference/glossary.md":$e,"./pages/reference/ui-cheat-sheet.md":Ye,"./pages/user-guide/assemblies-tab.md":Je,"./pages/user-guide/audio-formats.md":Ze,"./pages/user-guide/backups-tab.md":en,"./pages/user-guide/chapter-editor.md":nn,"./pages/user-guide/chapters-tab.md":tn,"./pages/user-guide/characters-tab.md":sn,"./pages/user-guide/processing-queue.md":an,"./pages/user-guide/project-library.md":on,"./pages/user-guide/project-workspace.md":rn,"./pages/user-guide/settings.md":dn,"./pages/user-guide/troubleshooting.md":ln,"./pages/user-guide/voice-lab.md":cn,"./pages/user-guide/voice-tags-icons.md":hn,"./pages/whats-new/changelog.md":un,"./pages/whats-new/migration.md":pn}),S=new Map(T.flatMap(i=>i.pages.map(o=>{const s=yn(wn[`./pages/${o}.md`],`${o}.md`);return[o,{...s,id:o,group:i.title,summaryText:y(s.summary),headings:s.blocks.flatMap(e=>e.type==="heading"?[y(e.children)]:[]),text:C(s.blocks).join(`
+`),e=(d,r)=>{throw new Error(`${o}:${d+1}: ${r}`)};s[0]!=="---"&&e(0,"a page starts with front matter");const a=s.indexOf("---",1);a<0&&e(0,"unclosed front matter");const n=new Map;for(let d=1;d<a;d++){const r=/^(title|summary|screen): (.+)$/.exec(s[d]);r?n.set(r[1],{value:r[2],index:d}):e(d,"front matter holds only title, summary and screen")}const h=n.get("title"),p=n.get("summary");return!h||!p?e(0,"title and summary are required"):{title:h.value,summary:I(p.value,d=>e(p.index,d)),screen:n.get("screen")?.value??null,blocks:O(s.slice(a+1),a+2,o,!1)}},y=i=>i.map(o=>typeof o=="string"?o:o.type==="code"?o.text:y(o.children)).join(""),C=i=>i.flatMap(o=>{switch(o.type){case"heading":case"paragraph":return[y(o.children)];case"list":return o.items.map(y);case"code":return[o.text];case"table":return[o.head,...o.rows].flat().map(y);case"callout":return[b[o.kind],...C(o.blocks)];case"scene":return[]}}),T=[{title:"Your book",pages:["user-guide/project-library","user-guide/chapters-tab","user-guide/characters-tab","user-guide/chapter-editor","user-guide/processing-queue","user-guide/assemblies-tab","user-guide/project-workspace","user-guide/backups-tab"]},{title:"Voices",pages:["user-guide/voice-lab","user-guide/voice-tags-icons","user-guide/audio-formats","concepts/voices","concepts/characters-narrators","engines/voxtral","engines/voice-quality"]},{title:"If something breaks",pages:["user-guide/troubleshooting","concepts/artifacts-recovery","operations/backups-recovery"]},{title:"Getting started",closed:!0,pages:["overview/what-is-audiobook-studio","overview/studio-2-at-a-glance","overview/use-cases","overview/privacy-model","overview/feature-highlights","getting-started/quick-tour","getting-started/requirements","getting-started/installation","getting-started/launchers","getting-started/environments","getting-started/first-run","getting-started/demo-library","getting-started/platform-validation"]},{title:"More about Studio",closed:!0,pages:["concepts/content-hierarchy","concepts/engines-overview","concepts/production-pipeline","user-guide/settings","engines/xtts","engines/composite","engines/engine-settings","whats-new/migration","whats-new/changelog","reference/glossary","reference/file-formats","reference/ui-cheat-sheet"]},{title:"For developers",closed:!0,pages:["plugin-sdk/overview","plugin-sdk/anatomy","plugin-sdk/manifest","plugin-sdk/engine-contract","plugin-sdk/behavior-metadata","plugin-sdk/compatibility","plugin-sdk/plugin-context","plugin-sdk/standalone-repos","plugin-sdk/dev-mode","plugin-sdk/install-import","plugin-sdk/template","plugin-sdk/testing","plugin-sdk/submission","api/overview","api/auth","api/endpoints","api/sync-vs-queued","api/priority","api/examples","architecture/overview","architecture/tts-server","architecture/voice-bridge","architecture/orchestration","architecture/progress","architecture/boot","architecture/state","architecture/web-api","architecture/paths-security","architecture/frontend","architecture/internal-api","operations/launcher-options","operations/env-vars","operations/storage-layout","operations/xtts-env","operations/scripts","operations/headless-lan","operations/performance","contributing/workflow","contributing/agent-rules","contributing/testing-verification","contributing/security","contributing/license"]}],wn=Object.assign({"./pages/api/auth.md":V,"./pages/api/endpoints.md":q,"./pages/api/examples.md":D,"./pages/api/overview.md":B,"./pages/api/priority.md":N,"./pages/api/sync-vs-queued.md":U,"./pages/architecture/boot.md":M,"./pages/architecture/frontend.md":H,"./pages/architecture/internal-api.md":F,"./pages/architecture/orchestration.md":G,"./pages/architecture/overview.md":X,"./pages/architecture/paths-security.md":K,"./pages/architecture/progress.md":Q,"./pages/architecture/state.md":z,"./pages/architecture/tts-server.md":$,"./pages/architecture/voice-bridge.md":Y,"./pages/architecture/web-api.md":Z,"./pages/concepts/artifacts-recovery.md":J,"./pages/concepts/characters-narrators.md":ee,"./pages/concepts/content-hierarchy.md":ne,"./pages/concepts/engines-overview.md":te,"./pages/concepts/production-pipeline.md":se,"./pages/concepts/voices.md":ae,"./pages/contributing/agent-rules.md":oe,"./pages/contributing/license.md":ie,"./pages/contributing/security.md":re,"./pages/contributing/testing-verification.md":de,"./pages/contributing/workflow.md":le,"./pages/engines/composite.md":ce,"./pages/engines/engine-settings.md":he,"./pages/engines/voice-quality.md":ue,"./pages/engines/voxtral.md":pe,"./pages/engines/xtts.md":ge,"./pages/getting-started/demo-library.md":me,"./pages/getting-started/environments.md":fe,"./pages/getting-started/first-run.md":ve,"./pages/getting-started/installation.md":ye,"./pages/getting-started/launchers.md":we,"./pages/getting-started/platform-validation.md":be,"./pages/getting-started/quick-tour.md":ke,"./pages/getting-started/requirements.md":_e,"./pages/operations/backups-recovery.md":Se,"./pages/operations/env-vars.md":Te,"./pages/operations/headless-lan.md":Ae,"./pages/operations/launcher-options.md":xe,"./pages/operations/performance.md":Ee,"./pages/operations/scripts.md":Pe,"./pages/operations/storage-layout.md":Ie,"./pages/operations/xtts-env.md":Oe,"./pages/overview/feature-highlights.md":Ce,"./pages/overview/privacy-model.md":je,"./pages/overview/studio-2-at-a-glance.md":Re,"./pages/overview/use-cases.md":Le,"./pages/overview/what-is-audiobook-studio.md":We,"./pages/plugin-sdk/anatomy.md":Ve,"./pages/plugin-sdk/behavior-metadata.md":qe,"./pages/plugin-sdk/compatibility.md":De,"./pages/plugin-sdk/dev-mode.md":Be,"./pages/plugin-sdk/engine-contract.md":Ne,"./pages/plugin-sdk/install-import.md":Ue,"./pages/plugin-sdk/manifest.md":Me,"./pages/plugin-sdk/overview.md":He,"./pages/plugin-sdk/plugin-context.md":Fe,"./pages/plugin-sdk/standalone-repos.md":Ge,"./pages/plugin-sdk/submission.md":Xe,"./pages/plugin-sdk/template.md":Ke,"./pages/plugin-sdk/testing.md":Qe,"./pages/reference/file-formats.md":ze,"./pages/reference/glossary.md":$e,"./pages/reference/ui-cheat-sheet.md":Ye,"./pages/user-guide/assemblies-tab.md":Ze,"./pages/user-guide/audio-formats.md":Je,"./pages/user-guide/backups-tab.md":en,"./pages/user-guide/chapter-editor.md":nn,"./pages/user-guide/chapters-tab.md":tn,"./pages/user-guide/characters-tab.md":sn,"./pages/user-guide/processing-queue.md":an,"./pages/user-guide/project-library.md":on,"./pages/user-guide/project-workspace.md":rn,"./pages/user-guide/settings.md":dn,"./pages/user-guide/troubleshooting.md":ln,"./pages/user-guide/voice-lab.md":cn,"./pages/user-guide/voice-tags-icons.md":hn,"./pages/whats-new/changelog.md":un,"./pages/whats-new/migration.md":pn}),S=new Map(T.flatMap(i=>i.pages.map(o=>{const s=yn(wn[`./pages/${o}.md`],`${o}.md`);return[o,{...s,id:o,group:i.title,summaryText:y(s.summary),headings:s.blocks.flatMap(e=>e.type==="heading"?[y(e.children)]:[]),text:C(s.blocks).join(`
 `)}]}))),bn=T[0].pages[0],kn=i=>{const o=i.toLowerCase().split(/\s+/).filter(Boolean);if(!o.length)return[];const s=e=>o.every(a=>e.toLowerCase().includes(a));return[...S.values()].flatMap(e=>{const a=[e.title,e.summaryText,...e.headings].join(`
 `),n=s(e.title)?0:s(a)?1:s(`${a}
 ${e.text}`)?2:null;return n===null?[]:[{topic:e,rank:n}]}).sort((e,a)=>e.rank-a.rank).map(e=>e.topic)},_n=({onOpen:i,children:o})=>{const[s,e]=v.useState(""),[a,n]=v.useState(0),h=v.useId(),p=s.trim()!=="",d=p?kn(s):[],r=c=>`${h}-${c}`,u=c=>{e(""),i(c)},l=c=>{n(c),document.getElementById(r(c))?.scrollIntoView?.({block:"nearest"})},m=c=>{c.key==="Escape"?(c.preventDefault(),e("")):d.length&&(c.key==="ArrowDown"||c.key==="ArrowUp")?(c.preventDefault(),l((a+(c.key==="ArrowDown"?1:d.length-1))%d.length)):d[a]&&c.key==="Enter"&&(c.preventDefault(),u(d[a].id))};return t.jsxs(t.Fragment,{children:[t.jsx("input",{type:"search",className:"form-input help-search",role:"combobox","aria-label":"Search Help",placeholder:"Search Help","aria-expanded":d.length>0,"aria-controls":h,"aria-activedescendant":d.length?r(a):void 0,"aria-autocomplete":"list",value:s,onChange:c=>{e(c.target.value),n(0)},onKeyDown:m}),t.jsx("ul",{id:h,role:"listbox","aria-label":"Search results",className:"help-results",hidden:!d.length,children:d.map((c,g)=>t.jsxs("li",{id:r(g),role:"option","aria-selected":g===a,className:"help-row help-result",onClick:()=>u(c.id),children:[t.jsx("span",{children:c.title}),t.jsx("span",{className:"help-result__group",children:c.group})]},c.id))}),p&&!d.length&&t.jsx("p",{role:"status",className:"help-none",children:"No topics match."}),!p&&o]})},Sn="./?scene-figure",P=()=>document.documentElement.getAttribute("data-theme")==="dark"?"dark":"light",Tn=({id:i,title:o})=>{const s=v.useRef(null),[e]=v.useState(()=>`${Sn}#/scene/${i}?embed=1&theme=${P()}`),a=()=>s.current?.contentWindow?.postMessage({type:"studio-scene",theme:P()},window.location.origin);return v.useEffect(()=>{const n=new MutationObserver(a);return n.observe(document.documentElement,{attributes:!0,attributeFilter:["data-theme"]}),()=>n.disconnect()},[]),t.jsx("figure",{className:"help-scene",children:t.jsx("iframe",{ref:s,title:o,src:e,loading:"lazy",onLoad:a})})},A=({nodes:i,onOpen:o})=>t.jsx(t.Fragment,{children:i.map((s,e)=>{if(typeof s=="string")return t.jsx(L.Fragment,{children:s},e);if(s.type==="code")return t.jsx("code",{children:s.text},e);const a=t.jsx(A,{nodes:s.children,onOpen:o});return s.type==="strong"?t.jsx("strong",{children:a},e):s.type==="em"?t.jsx("em",{children:a},e):s.href.startsWith("https://")?t.jsx("a",{href:s.href,target:"_blank",rel:"noopener noreferrer",children:a},e):t.jsx("a",{href:`#${s.href}`,onClick:n=>{n.preventDefault(),o(s.href)},children:a},e)})}),j=({blocks:i,onOpen:o})=>{const s=e=>t.jsx(A,{nodes:e,onOpen:o});return t.jsx(t.Fragment,{children:i.map((e,a)=>{switch(e.type){case"heading":return e.level===2?t.jsx("h2",{children:s(e.children)},a):t.jsx("h3",{children:s(e.children)},a);case"paragraph":return t.jsx("p",{children:s(e.children)},a);case"list":{const n=e.ordered?"ol":"ul";return t.jsx(n,{children:e.items.map((h,p)=>t.jsx("li",{children:s(h)},p))},a)}case"code":return t.jsx("pre",{tabIndex:0,children:t.jsx("code",{children:e.text})},a);case"table":return t.jsx("div",{className:"help-table",tabIndex:0,children:t.jsxs("table",{children:[t.jsx("thead",{children:t.jsx("tr",{children:e.head.map((n,h)=>t.jsx("th",{scope:"col",children:s(n)},h))})}),t.jsx("tbody",{children:e.rows.map((n,h)=>t.jsx("tr",{children:n.map((p,d)=>t.jsx("td",{children:s(p)},d))},h))})]})},a);case"callout":return t.jsxs("div",{className:`help-callout help-callout--${e.kind}`,children:[t.jsx("p",{className:"help-callout__label",children:b[e.kind]}),t.jsx(j,{blocks:e.blocks,onOpen:o})]},a);case"scene":return t.jsx(Tn,{id:e.id,title:e.title},e.id)}})})},xn=({page:i,onOpen:o,onOpenScreen:s})=>{const e=i??bn,a=S.get(e),n=W("(max-width: 860px)"),[h,p]=v.useState(!1),d=v.useRef(null),r=v.useRef(e),u=a?.title??"That topic isn't here";v.useEffect(()=>{const g=document.title;return document.title=`${u} | Audiobook Studio Help`,()=>{document.title=g}},[u]),v.useEffect(()=>{r.current!==e&&(r.current=e,p(!1),d.current?.scrollIntoView?.({block:"start"}))},[e]);const l=g=>{p(!1),o(g)},m=g=>t.jsx("ul",{children:g.map(f=>t.jsx("li",{children:t.jsx("a",{className:"help-row",href:`#${f}`,"aria-current":f===e?"page":void 0,onClick:w=>{w.preventDefault(),l(f)},children:S.get(f).title})},f))}),c=t.jsx(_n,{onOpen:l,children:T.map(g=>g.closed?t.jsxs("details",{className:"help-group",open:g.pages.includes(e)||void 0,children:[t.jsx("summary",{children:t.jsx("h2",{children:g.title})}),m(g.pages)]},g.title):t.jsxs("div",{className:"help-group",children:[t.jsx("h2",{children:g.title}),m(g.pages)]},g.title))});return t.jsxs("div",{className:"help",ref:d,children:[t.jsx("nav",{className:"help-list","aria-label":"Help topics",children:n?t.jsxs("details",{open:h,onToggle:g=>p(g.currentTarget.open),children:[t.jsx("summary",{className:"help-row help-list__toggle",children:"Topics"}),c]}):c}),t.jsx("article",{className:"help-topic",children:a?t.jsxs(t.Fragment,{children:[t.jsxs("div",{className:"help-topic__top",children:[t.jsx("span",{children:a.group}),a.screen&&s&&t.jsx("button",{type:"button",className:"btn-ghost help-open",onClick:()=>s(a.screen),children:"Open this screen"})]}),t.jsx("h1",{children:a.title}),t.jsx("p",{className:"help-summary",children:t.jsx(A,{nodes:a.summary,onOpen:o})}),t.jsx(j,{blocks:a.blocks,onOpen:o})]}):t.jsxs(t.Fragment,{children:[t.jsx("h1",{children:"That topic isn't here"}),t.jsx("p",{children:"Pick another from the list, or search for it."})]})},e)]})};export{xn as HelpReader};

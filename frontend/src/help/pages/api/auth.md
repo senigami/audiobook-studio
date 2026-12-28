@@ -23,4 +23,4 @@ curl -H "Authorization: Bearer $STUDIO_API_KEY" \
 
 ## From other machines
 
-**Studio listens on your network by default**, so other machines can reach the gateway with the key. Consider a reverse proxy with TLS for anything beyond your own network. See [Headless & LAN Exposure](operations/headless-lan).
+**Other machines can reach the gateway only with LAN Access on** (Settings > General), and they still need the key. Consider a reverse proxy with TLS for anything beyond your own network. See [Headless & LAN Exposure](operations/headless-lan).

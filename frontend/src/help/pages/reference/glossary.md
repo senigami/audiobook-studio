@@ -23,7 +23,7 @@ summary: Short definitions for the words you'll meet in Studio.
 - **Variant:** one performance of a voice, with its own engine.
 - **Sample:** audio a cloned variant is built from.
 - **Engine:** the plugin that turns text into speech.
-- **Bundle:** a portable folder for sharing a voice.
+- **Bundle:** a portable ZIP file for sharing a voice.
 
 ## Chapter workspace
 

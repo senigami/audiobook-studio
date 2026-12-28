@@ -21,7 +21,7 @@ screen: /library
 
 ## Opening, details, deleting
 
-**Open a book to reach its tabs** ([Book Tabs](user-guide/project-workspace)). *Details* opens the book's Book tab. Deleting a book hides it at once and shows an Undo.
+**Open a book to reach its tabs** ([Book Tabs](user-guide/project-workspace)). *Book details* opens the book's Book tab. Deleting a book hides it at once and shows an Undo.
 
 ## An empty library
 

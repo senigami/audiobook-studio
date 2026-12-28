@@ -13,7 +13,8 @@ summary: What goes in and what comes out, on one page.
 | Chapter text in | `.docx`, `.txt` (UTF-8), `.md`, or pasted text |
 | Voice samples in | `.wav` |
 | Chapter audio | WAV |
-| Voice previews and bundles | MP3 |
+| Voice previews | MP3 |
+| Voice bundles | ZIP, with an MP3 preview |
 | Finished audiobook | `.m4b` (AAC, mono, 64 kbps) |
 | Book backup | ZIP |
 

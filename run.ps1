@@ -49,7 +49,7 @@ function Fail($Message) {
 }
 
 function Get-NodeInstallHelp() {
-    $lines = @("Node.js 18+ and npm are required on a fresh clone because the frontend must be built.", "")
+    $lines = @("Node.js 20.19+ (or 22.12+) and npm are required on a fresh clone because the frontend must be built.", "")
 
     if (Get-Command "winget" -ErrorAction SilentlyContinue) {
         $lines += "Install it with:"

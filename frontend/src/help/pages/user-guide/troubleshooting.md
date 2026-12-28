@@ -21,7 +21,7 @@ summary: Something acting possessed? Start here.
 
 ## No Voxtral or ElevenLabs
 
-**Install it from the Plugin Registry on the Engines page, then add your key.** Voices already set to it keep their settings and work again once it's installed. See [Cloud Engines](engines/voxtral).
+**Get it under Available to add on the Engines page, then add your key.** Voices already set to it keep their settings and work again once it's installed. See [Cloud Engines](engines/voxtral).
 
 ## A phone can look but not change anything
 

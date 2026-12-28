@@ -6,7 +6,6 @@ summary: Because each voice has its own engine, one chapter can use several. Stu
 > At a glance
 > - Mix engines within one chapter.
 > - Each line renders on its own voice's engine.
-> - Shows in the queue as a Mixed Generation job.
 
 ## When it happens
 
@@ -17,4 +16,4 @@ summary: Because each voice has its own engine, one chapter can use several. Stu
 **Each segment renders on its assigned voice's engine, then the chapter is joined in order.** Because completion is tracked per validated segment, audio from different engines assembles cleanly. Chapters made at different sample rates come out at the right speed and pitch.
 
 > Note
-> In the queue this is a **Mixed Generation** job. Cancelling it tells the voice server to stop straight away.
+> In the queue it looks like any other chapter. Cancelling it tells the voice server to stop straight away.

@@ -9,7 +9,7 @@ screen: /queue
 > At a glance
 > - The queue panel from any page, and the full Queue page.
 > - Live progress and time estimates.
-> - Reorder, pause, cancel, retry, remove with Undo.
+> - Reorder, pause, cancel, remove with Undo.
 > - Recovers after a restart.
 
 ## Where to look
@@ -26,7 +26,8 @@ screen: /queue
 
 - Drag rows to reorder, or focus one and press Option+Up or Option+Down.
 - Pause keeps every waiting chapter; Resume starts them again.
-- Cancel a job, retry a failed one, or remove a row (with Undo).
+- Cancel a job, or remove a row (with Undo).
+- Retry failed lines from the running job, or from the chapter afterwards.
 - Clear completed jobs or the whole history.
 
 ## Progress

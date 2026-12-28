@@ -5,7 +5,7 @@ summary: A few basics before you install. The local engine likes a GPU, but you 
 
 > At a glance
 > - Runs on **macOS, Linux and Windows**.
-> - **Python 3.11+**, Node 18+ and FFmpeg.
+> - **Python 3.11+**, Node 20.19+ or 22.12+, and FFmpeg.
 > - An NVIDIA GPU makes local rendering much faster.
 > - Room on disk for models and audio.
 
@@ -16,7 +16,7 @@ summary: A few basics before you install. The local engine likes a GPU, but you 
 ## Software
 
 - **Python 3.11 or newer:** for the app and the engine environment.
-- **Node 18 or newer:** to build the frontend.
+- **Node 20.19 or newer (22.12 or newer if you use 22):** to build the frontend.
 - **FFmpeg:** for assembly and format conversion.
 
 > Note
