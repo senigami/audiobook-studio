@@ -19,7 +19,7 @@ const offset = (view: number, stage: number, point: number) =>
 
 export const ScenePlayer: React.FC<{ scene: Scene; embed: boolean }> = ({ scene, embed }) => {
   const [state, setState] = useState<SceneState | null>(null);
-  const [run, setRun] = useState({ count: 0, play: false });
+  const [run, setRun] = useState(0);
   const [view, setView] = useState({ width: STAGE.width, height: STAGE.height });
   const [focus, setFocus] = useState({ x: 0, y: 0 });
   const viewRef = useRef<HTMLDivElement>(null);
@@ -62,21 +62,13 @@ export const ScenePlayer: React.FC<{ scene: Scene; embed: boolean }> = ({ scene,
     if (state?.status !== 'done') return;
     const timer = setTimeout(() => {
       setState(null);
-      setRun(last => ({ count: last.count + 1, play: last.play }));
+      setRun(last => last + 1);
     }, LOOP_PAUSE_MS);
     return () => clearTimeout(timer);
   }, [state?.status]);
 
   const status = state?.status ?? 'playing';
-  const toggle = () => {
-    // With reduced motion nothing has played yet: start the scene from the top.
-    if (status === 'paused' && !run.play && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setState(null);
-      setRun(last => ({ count: last.count + 1, play: true }));
-    } else {
-      send({ type: SCENE_COMMAND, command: status === 'paused' ? 'play' : 'pause' });
-    }
-  };
+  const toggle = () => send({ type: SCENE_COMMAND, command: status === 'paused' ? 'play' : 'pause' });
 
   const scale = Math.max(MIN_SCALE, Math.min(1, view.width / STAGE.width, view.height / STAGE.height));
   const x = offset(view.width, STAGE.width * scale, focus.x * scale);
@@ -87,19 +79,19 @@ export const ScenePlayer: React.FC<{ scene: Scene; embed: boolean }> = ({ scene,
       data-scene-state={status} data-scene-step={state?.step ?? 0}>
       <div className="scene-view" ref={viewRef}>
         <iframe
-          key={run.count}
+          key={run}
           ref={frame}
           title="Scene"
           aria-hidden="true"
           tabIndex={-1}
           {...{ inert: true }}
-          src={`${window.location.pathname}#/scene/${scene.id}?embed=1&stage=1${run.play ? '&play=1' : ''}`}
+          src={`${window.location.pathname}#/scene/${scene.id}?embed=1&stage=1`}
           style={{ ...STAGE, transform: `translate(${x}px, ${y}px) scale(${scale})` }}
         />
       </div>
       <div className="scene-bar">
         <p aria-live="polite" data-testid="scene-caption">
-          {state?.error ?? state?.caption ?? scene.title}
+          {state?.error || state?.caption || scene.title}
         </p>
         <button type="button" className="btn-glass" onClick={toggle} disabled={status === 'error' || status === 'done'}>
           {status === 'paused' ? 'Play' : 'Pause'}

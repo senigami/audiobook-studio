@@ -10,6 +10,7 @@ export const voiceFromSamples = defineScene({
     { caption: 'Choose the engine that will learn it.', target: '[role="dialog"] select', act: 'type', text: 'xtts' },
     { caption: 'Add a recording of the voice.', target: '[role="dialog"] .voice-dropzone', to: '#voice-upload-input', act: 'type', text: 'sample' },
     { caption: 'Create it.', target: 'button:text("Create Voice")', act: 'click', waitFor: 'button[aria-label^="Ferry Keeper,"]' },
-    { caption: 'The new voice is in your list, with its recording.', target: 'button[aria-label^="Ferry Keeper,"]', act: 'click', waitFor: 'button[aria-label="Samples, 1 recording"]' },
+    { caption: 'The new voice is in your list.', target: 'button[aria-label^="Ferry Keeper,"]', act: 'click', waitFor: 'button[aria-label="Samples, 1 recording"]' },
+    { caption: 'Its recording is saved with it.', target: 'button[aria-label="Samples, 1 recording"]' },
   ],
 });

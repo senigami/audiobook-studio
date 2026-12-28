@@ -14,23 +14,20 @@ import './scene.css';
 export const SCENE_STATE = 'studio-scene-state';
 export const SCENE_COMMAND = 'studio-scene-command';
 
-const hashQuery = () => new URLSearchParams(window.location.hash.split('?')[1] ?? '');
-
 export const SceneStage: React.FC<{ scene: Scene; server: SampleServer }> = ({ scene, server }) => {
   // Set the sample library up before the app first asks for it.
   useState(() => scene.setup?.(server));
   const [state, setState] = useState<SceneState | null>(null);
 
   useEffect(() => {
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches && hashQuery().get('play') !== '1';
+    document.body.classList.add('scene-stage');
     const report = (next: SceneState) => {
       setState(next);
       window.parent.postMessage({ type: SCENE_STATE, state: next }, window.location.origin);
     };
     const player = playScene(scene, {
-      instant: still,
-      // Run through unseen, then rest on the last frame until Play is pressed.
-      onState: next => report(still && next.status !== 'error' ? { ...next, status: 'paused', pointer: null } : next),
+      paused: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      onState: report,
     });
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== window.parent) return;

@@ -50,5 +50,9 @@
 .scene-bar p { flex: 1; margin: 0; font-size: var(--type-body); }
 .scene-bar button { min-width: 80px; height: 44px; }
 @media (prefers-reduced-motion: reduce) {
-  .scene-view iframe { transition: none; }
+  .scene-view iframe,
+  .scene-pointer { transition: none; }
+  .scene-tap { animation: none; }
+  /* The theme's .01ms transitions make a moved element measure at its old place, which breaks the queue's drag. */
+  .scene-stage [data-testid^="queue-item-"] { transition-duration: 0s !important; }
 }

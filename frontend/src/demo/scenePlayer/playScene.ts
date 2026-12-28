@@ -104,12 +104,12 @@ const enter = (element: HTMLElement, text: string) => {
 
 export interface PlayOptions {
   onState: (state: SceneState) => void;
-  /** Run through without pauses or pointer travel, for reduced motion. */
-  instant?: boolean;
+  /** Wait at the start until play() is called, for reduced motion. */
+  paused?: boolean;
 }
 
-export const playScene = (scene: Scene, { onState, instant = false }: PlayOptions) => {
-  let state: SceneState = { status: 'playing', step: 0, caption: '', pointer: null, taps: 0, error: null };
+export const playScene = (scene: Scene, { onState, paused = false }: PlayOptions) => {
+  let state: SceneState = { status: paused ? 'paused' : 'playing', step: 0, caption: '', pointer: null, taps: 0, error: null };
   let stopped = false;
   let resume: (() => void) | null = null;
 
@@ -125,7 +125,7 @@ export const playScene = (scene: Scene, { onState, instant = false }: PlayOption
 
   /** A wait that stands still while the scene is paused. */
   const wait = async (ms: number) => {
-    let left = instant ? 0 : ms;
+    let left = ms;
     do {
       await running();
       await tick(Math.min(left, POLL_MS));
@@ -155,41 +155,52 @@ export const playScene = (scene: Scene, { onState, instant = false }: PlayOption
     throw new Error(`${selector} is off the stage, covered or invisible`);
   };
 
+  /** Points at the control until it stays under the pointer: a page can still be settling. */
+  const pointAt = async (selector: string) => {
+    for (let tries = 0; tries < 5 && !stopped; tries++) {
+      const aim = centre(await reveal(selector));
+      set({ pointer: aim });
+      await wait(MOVE_MS);
+      const target = await reveal(selector);
+      const box = target.getBoundingClientRect();
+      if (aim.x >= box.left && aim.x <= box.right && aim.y >= box.top && aim.y <= box.bottom) return target;
+    }
+    throw new Error(`${selector} keeps moving`);
+  };
+
   const run = async () => {
+    await running();
     for (const [index, step] of scene.steps.entries()) {
       if (stopped) return;
       try {
         set({ step: index + 1, caption: step.caption });
-        set({ pointer: centre(await reveal(step.target)) });
-        await wait(MOVE_MS);
+        const target = await pointAt(step.target);
         const act = step.act ?? 'show';
         if (act !== 'show') set({ taps: state.taps + 1 });
-        if (act === 'click') click(await reveal(step.target));
-        if (act === 'type') enter(await find(step.to ?? step.target), step.text ?? '');
+        if (act === 'click') click(target);
+        if (act === 'type') enter(step.to ? await find(step.to) : target, step.text ?? '');
         if (act === 'enter') {
-          const field = await find(step.target);
           for (const type of ['keydown', 'keyup']) {
-            field.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+            target.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
           }
         }
         if (act === 'drag') {
-          const from = await find(step.target);
-          const start = centre(from);
+          const start = centre(target);
           const end = centre(await find(step.to!));
-          pointerEvent(from, 'pointerdown', start, 1);
+          pointerEvent(target, 'pointerdown', start, 1);
           for (let i = 1; i <= 12; i++) {
             const at = { x: start.x + ((end.x - start.x) * i) / 12, y: start.y + ((end.y - start.y) * i) / 12 };
-            pointerEvent(from, 'pointermove', at, 1);
+            pointerEvent(target, 'pointermove', at, 1);
             set({ pointer: at });
             await wait(POLL_MS);
           }
-          pointerEvent(from, 'pointerup', end, 0);
+          pointerEvent(target, 'pointerup', end, 0);
         }
         if (step.waitFor) await find(step.waitFor);
         await wait(step.holdMs ?? HOLD_MS);
       } catch (error) {
         const reason = (error as Error).message;
-        const problem = reason.endsWith('invisible') ? reason : `nothing matches ${reason}`;
+        const problem = /invisible$|moving$/.test(reason) ? reason : `nothing matches ${reason}`;
         set({ status: 'error', error: `Scene ${scene.id}, step ${index + 1}: ${problem}` });
         console.error(state.error);
         return;
@@ -198,6 +209,7 @@ export const playScene = (scene: Scene, { onState, instant = false }: PlayOption
     set({ status: 'done' });
   };
 
+  set({});
   void run();
 
   return {

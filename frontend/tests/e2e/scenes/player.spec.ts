@@ -52,6 +52,29 @@ test('a covered control ends the scene, naming the step', async ({ page }) => {
     .toHaveText('Scene add-book, step 1: button:text("New book") is off the stage, covered or invisible');
 });
 
+test('the pointer follows a control that moves after it was aimed at', async ({ page }) => {
+  await page.addInitScript(() => {
+    const log = { inside: [] as boolean[] };
+    (window as any).__clicks = log;
+    const button = () => Array.from(document.querySelectorAll('button')).find(b => b.textContent?.trim() === 'New book');
+    const timer = setInterval(() => {
+      // The first aim has happened once the pointer is drawn.
+      if (!button() || !document.querySelector('[data-testid="scene-pointer"]')) return;
+      button()!.style.transform = 'translateX(-200px)';
+      clearInterval(timer);
+    }, 20);
+    document.addEventListener('click', () => {
+      const at = new DOMMatrix(getComputedStyle(document.querySelector('[data-testid="scene-pointer"]')!).transform);
+      const box = button()!.getBoundingClientRect();
+      log.inside.push(at.e >= box.left && at.e <= box.right && at.f >= box.top && at.f <= box.bottom);
+    }, { capture: true, once: true });
+  });
+  await open(page, 'add-book');
+  await expect(player(page)).toHaveAttribute('data-scene-step', '2', { timeout: 30_000 });
+  const frame = page.frames().find(item => item.url().includes('stage=1'))!;
+  expect(await frame.evaluate(() => (window as any).__clicks.inside)).toEqual([true]);
+});
+
 test('on a phone the stage stays large and follows the pointer', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 760 });
   await open(page, 'add-book');
@@ -83,13 +106,13 @@ test('a scene page has no serious accessibility problem', async ({ page }) => {
 
 test('with reduced motion nothing plays until Play', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await open(page, 'add-book');
+  await open(page, 'queue-control');
   await expect(player(page)).toHaveAttribute('data-scene-state', 'paused');
-  await expect(player(page)).toHaveAttribute('data-scene-step', '8', { timeout: 30_000 });
+  await expect(player(page)).toHaveAttribute('data-scene-step', '0');
+  await expect(stage(page).getByRole('button', { name: 'Resume Processing' })).toBeAttached();
   await expect(stage(page).locator('[data-testid="scene-pointer"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Play' }).click();
-  await expect(player(page)).toHaveAttribute('data-scene-state', 'playing');
-  await expect(player(page)).toHaveAttribute('data-scene-step', '2', { timeout: 30_000 });
+  await expect(player(page)).toHaveAttribute('data-scene-state', 'done', { timeout: 60_000 });
 });
 
 // Writes pictures for a person to read; skipped unless a folder is named.
