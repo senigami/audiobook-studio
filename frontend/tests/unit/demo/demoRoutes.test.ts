@@ -13,6 +13,13 @@ describe('demo addresses', () => {
     expect(parseHash('#/scene/no-such-scene')).toEqual({ page: 'app' });
   });
 
+  it('opens the handbook on its topic, or on none', () => {
+    expect(parseHash('#/handbook/user-guide/voice-lab')).toEqual({ page: 'handbook', topic: 'user-guide/voice-lab' });
+    expect(parseHash('#/handbook')).toEqual({ page: 'handbook', topic: null });
+    expect(parseHash('#/handbook/')).toEqual({ page: 'handbook', topic: null });
+    expect(parseHash('#/handbook/no/such')).toEqual({ page: 'handbook', topic: 'no/such' });
+  });
+
   it('ships no internal page in the public build', () => {
     expect(demoStages).toEqual([]);
     expect(StageIndex).toBeNull();

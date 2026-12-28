@@ -11,6 +11,14 @@
 }
 /* The app fills the window; make room for the strip above it. */
 .demo-framed .app-container > div:first-child { height: calc(100dvh - 28px) !important; }
+.demo-handbook {
+  box-sizing: border-box;
+  height: 100dvh;
+  overflow-y: auto;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) 0;
+}
 .demo-toast {
   position: fixed;
   top: 40px;

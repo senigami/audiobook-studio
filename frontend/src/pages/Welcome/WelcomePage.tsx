@@ -5,14 +5,14 @@
  * shell). This component renders only the centered splash content column.
  */
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   Mic,
   Volume2,
   FileText,
   Puzzle,
-  ExternalLink,
+  ChevronRight,
 } from 'lucide-react';
 
 import '@/pages/Welcome/WelcomePage.css';
@@ -75,19 +75,12 @@ const StepCard: React.FC<{
 // ---------------------------------------------------------------------------
 // DocCard — muted link-style card
 //
-// The handbook (design-docs cross-ref: docs/handbook/) is a static GitHub
-// Pages site, not served by the local app server (app/api/web.py only mounts
-// /assets, /demo, /api/v1/tts) — so these are real external links, opened in
-// a new tab, not in-app routes.
-
-const HANDBOOK_BASE = 'https://senigami.github.io/audiobook-studio/handbook/';
-
-const DocCard: React.FC<{ icon: React.ReactNode; label: string; href: string }> = ({ icon, label, href }) => (
-  <a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="welcome-doc-card">
+const DocCard: React.FC<{ icon: React.ReactNode; label: string; to: string }> = ({ icon, label, to }) => (
+  <Link to={to} aria-label={label} className="welcome-doc-card">
     <span className="welcome-doc-card__icon">{icon}</span>
     <span className="welcome-doc-card__label">{label}</span>
-    <ExternalLink size={11} strokeWidth={1.8} className="welcome-doc-card__external-icon" />
-  </a>
+    <ChevronRight size={14} strokeWidth={1.8} className="welcome-doc-card__chevron" />
+  </Link>
 );
 
 // ---------------------------------------------------------------------------
@@ -135,14 +128,9 @@ export const WelcomePage: React.FC = () => {
             Enter Library
             <span className="welcome-cta-primary__arrow">→</span>
           </button>
-          <a
-            href={HANDBOOK_BASE}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="welcome-cta-secondary"
-          >
+          <Link to="/help" className="welcome-cta-secondary">
             View Documentation
-          </a>
+          </Link>
         </div>
 
         {/* ── Getting started ── */}
@@ -177,22 +165,22 @@ export const WelcomePage: React.FC = () => {
             <DocCard
               icon={<FileText size={14} strokeWidth={1.8} />}
               label="Getting Started Guide"
-              href={`${HANDBOOK_BASE}#getting-started/quick-tour`}
+              to="/help/getting-started/quick-tour"
             />
             <DocCard
               icon={<Mic size={14} strokeWidth={1.8} />}
               label="How voice cloning works"
-              href={`${HANDBOOK_BASE}#concepts/voices`}
+              to="/help/concepts/voices"
             />
             <DocCard
               icon={<Puzzle size={14} strokeWidth={1.8} />}
               label="Plugins and engines"
-              href={`${HANDBOOK_BASE}#plugin-sdk/overview`}
+              to="/help/plugin-sdk/overview"
             />
             <DocCard
               icon={<BookOpen size={14} strokeWidth={1.8} />}
               label="Read the docs"
-              href={HANDBOOK_BASE}
+              to="/help"
             />
           </div>
         </div>

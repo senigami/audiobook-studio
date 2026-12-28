@@ -3,13 +3,14 @@
  *
  *   #/            the app
  *   #/scene/<id>  one self-playing scene
+ *   #/handbook/<section>/<page>  Help on its own, the public handbook
  *   #/stage/<id>, #/stages, #/styleguide   internal pages, full build only
  *
  * The hash is read once: the app runs in a MemoryRouter, so the bundle works
  * from any folder. ?embed=1 hides the demo's own strip.
  */
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import App from '@/app/App';
 import { demoStages, demoTimeline, StageIndex, StyleguidePage } from '@/demo/demoExtras';
@@ -20,6 +21,8 @@ import { parseHash } from './route';
 import { scenes } from './scenes/library';
 import type { SampleServer } from './sampleServer/server';
 import './demo.css';
+
+const HelpReader = lazy(() => import('@/help/HelpReader').then(m => ({ default: m.HelpReader })));
 
 const isEmbedded = () =>
   new URLSearchParams(window.location.search).get('embed') === '1'
@@ -49,7 +52,8 @@ const useToast = () => {
 export const DemoApp: React.FC<{ server: SampleServer }> = ({ server }) => {
   const [route, setRoute] = useState(() => parseHash(window.location.hash));
   const toast = useToast();
-  const embed = isEmbedded();
+  // The handbook is a page of the site, not a showing of the app.
+  const embed = isEmbedded() || route.page === 'handbook';
 
   useEffect(() => {
     const onHash = () => {
@@ -73,6 +77,13 @@ export const DemoApp: React.FC<{ server: SampleServer }> = ({ server }) => {
             <App />
           </Suspense>
         </MemoryRouter>
+      )}
+      {route.page === 'handbook' && (
+        <main className="demo-handbook">
+          <Suspense fallback={null}>
+            <HelpReader page={route.topic} onOpen={topic => { window.location.hash = `/handbook/${topic}`; }} />
+          </Suspense>
+        </main>
       )}
       {route.page === 'scene' && (isStage()
         ? <SceneStage scene={scenes.find(item => item.id === route.id)!} server={server} />

@@ -13,6 +13,7 @@ describe('navData', () => {
       ['Engines', '/engines'],
       ['Outside apps', '/integrations'],
       ['About', '/settings/about'],
+      ['Help', '/help'],
     ]);
     // No "Activity" destination: the Queue page took its place.
     const labels = [...model.top, ...model.bottom].flatMap((group) => group.items.map((item) => item.label));
@@ -28,7 +29,7 @@ describe('navData', () => {
     expect(buildNavModel(false).bottom.map((group) => group.id)).toEqual(['settings']);
     expect(buildNavModel(true).bottom.map((group) => group.id)).toEqual(['developer', 'settings']);
     const devSettings = buildNavModel(true).bottom[1].items.map((item) => item.label);
-    expect(devSettings).toEqual(['General', 'Engines', 'Outside apps', 'About', 'Developer']);
+    expect(devSettings).toEqual(['General', 'Engines', 'Outside apps', 'About', 'Developer', 'Help']);
     expect(buildNavModel(false).bottom[0].items.map((item) => item.label)).not.toContain('Developer');
   });
 
@@ -50,6 +51,8 @@ describe('navData', () => {
     ['/settings/general', 'general'],
     ['/settings/about', 'about'],
     ['/settings/developer', 'developer-settings'],
+    ['/help', 'help'],
+    ['/help/user-guide/voice-lab', 'help'],
     ['/progress-test', 'progress-test'],
     ['/event-stream', 'event-stream'],
     ['/unknown', 'library'],

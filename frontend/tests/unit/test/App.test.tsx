@@ -634,7 +634,7 @@ describe('App', () => {
 
     expect(screen.getByRole('link', { name: /Developer guide/ })).toHaveAttribute(
       'href',
-      'https://senigami.github.io/audiobook-studio/handbook/#api/overview'
+      '/help/api/overview'
     )
   })
 

@@ -35,6 +35,7 @@ export default defineConfig(({ command, mode }) => {
     resolve: {
       // Order matters: the specific seam aliases must come before the '@' prefix alias.
       alias: [
+        { find: '@/help/sceneBase', replacement: path.resolve(__dirname, 'src/help/sceneBase.demo.ts') },
         ...(tourOnly
           ? [
               { find: '@/demo/demoExtras', replacement: path.resolve(__dirname, 'src/demo/demoExtras.tour.ts') },

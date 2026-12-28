@@ -1,5 +1,6 @@
 import React from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ChevronRight, ExternalLink } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { ExternalApiCard } from '@/pages/Integrations/components/ExternalApiCard';
 import { SettingsGroup } from '@/pages/Settings/components/SettingsComponents';
 import '@/pages/Settings/components/SettingsComponents.css';
@@ -8,9 +9,6 @@ interface IntegrationsPageProps {
   onShowNotification?: (message: string) => void;
 }
 
-// The gateway guide is public documentation, so it lives on the docs site
-// (M5): the pane keeps the switch, the key, the status and these links.
-const DEVELOPER_GUIDE_URL = 'https://senigami.github.io/audiobook-studio/handbook/#api/overview';
 const API_REFERENCE_PATH = '/api/v1/tts/docs';
 
 /** The Outside apps settings pane (`/integrations`). */
@@ -25,14 +23,13 @@ export const IntegrationsPage: React.FC<IntegrationsPageProps> = ({ onShowNotifi
       title="Documentation"
       footnote="The API reference needs the access key too."
     >
-      <a className="inset-nav-row" href={DEVELOPER_GUIDE_URL} target="_blank" rel="noopener noreferrer">
+      <Link className="inset-nav-row" to="/help/api/overview">
         <span className="inset-nav-row__text">
           <span className="inset-nav-row__title">Developer guide</span>
-          <span className="inset-nav-row__sub">Endpoints, security and examples, on the docs site</span>
+          <span className="inset-nav-row__sub">Endpoints, security and examples, in Help</span>
         </span>
-        <ExternalLink size={14} aria-hidden="true" className="inset-nav-row__chevron" />
-        <span className="sr-only">(opens in a new tab)</span>
-      </a>
+        <ChevronRight size={14} aria-hidden="true" className="inset-nav-row__chevron" />
+      </Link>
       <a className="inset-nav-row" href={API_REFERENCE_PATH} target="_blank" rel="noopener noreferrer">
         <span className="inset-nav-row__text">
           <span className="inset-nav-row__title">API reference</span>
