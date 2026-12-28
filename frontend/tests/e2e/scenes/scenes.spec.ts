@@ -23,7 +23,7 @@ const RESULT: Record<string, (stage: FrameLocator) => Promise<void>> = {
   'render-chapter': stage => expect(stage.locator('body')).toContainText('2 of 4 chapters rendered'),
   'queue-control': async (stage) => {
     await expect(stage.locator('[data-testid="queue-item-job-new-1"]')).toHaveCount(0);
-    await expect(stage.locator('body')).toContainText('The Long Stair');
+    await expect(stage.getByRole('status').filter({ hasText: 'The Long Stair completed.' })).toBeAttached();
   },
   'fix-line': stage => expect(stage.locator('[data-testid="line-seg-vale-1-02"]')).toContainText('A pale light'),
   'failed-line': stage => expect(stage.locator('[data-testid="failed-lines-banner"]')).toHaveCount(0),
