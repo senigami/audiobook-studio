@@ -1,7 +1,7 @@
 # SP10 — Code Organization Spec
 
 ```
-spec_version: 1.6.0
+spec_version: 1.6.1
 status: active
 created: 2026-06-10
 updated: 2026-12-27
@@ -20,6 +20,7 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 
 | Version | Date       | Summary                                                     |
 |---------|------------|-------------------------------------------------------------|
+| 1.6.1 | 2026-12-27 | §5.1: a scene page is a stage frame plus a caption bar at every width, and a step's target must be visible. |
 | 1.6.0 | 2026-12-27 | **The public demo is the real app on sample data (#675).** §5.1 rewritten: `demo/sampleServer/`, self-playing scenes, `demo/scenePlayer/`; the site-mockup tour stage, its redirect and `demoAsset()` are deleted. |
 | 1.5.6 | 2026-12-27 | Corrections: repository and frontend trees match the folders on disk. |
 | 1.5.5   | 2026-12-24 | **Three small modules split out (#529, #531).** `app/db/state_job_audio.py` (finished-audio lookup and the ffprobe run before the state lock) and `app/db/state_job_maintenance.py` (bulk job delete, clear, per-chapter purge) come out of `state_jobs.py`, which stays under the size limit; `app/domain/chapters/render_output.py` holds the engine-agnostic chapter render helpers the orchestrator and generation route used to import from the Mixed handler. |
@@ -275,7 +276,7 @@ Live-event test frames MUST use types from
 - `demo/sampleServer/` answers every request the app makes, from recorded answers in `data/*.json` over one in-memory store, and drives renders through a fake socket. An unknown write is refused with the demo toast; an unknown read is listed on `window.__demoMisses`.
 - `data/*.json` is written only by `frontend/tests/e2e/seeded/record_demo_data.py` (a real app on throwaway data). `tests/test_demo_sample_data.py` fails when a recorded route or field is gone.
 - The demo MUST work from any folder: the app runs in a `MemoryRouter` and server paths are rewritten before they reach the DOM. It MUST NOT request anything but its own files.
-- Scenes live in `demo/scenes/` and are played by `demo/scenePlayer/`. A step targets a control by CSS selector (optionally `:text("Label")`), never by coordinates. A missing control ends the scene in `error`, naming scene, step and selector. Under 900 px wide a scene plays in a scaled frame at desktop width.
+- Scenes live in `demo/scenes/` and are played by `demo/scenePlayer/`. A step targets a control by CSS selector (optionally `:text("Label")`), never by coordinates. A control that is missing, off the stage, covered or invisible ends the scene in `error`, naming scene, step and selector. At every width a scene page is two parts: a same-origin stage frame (1100 by 700, inert and `aria-hidden`) that runs the steps and draws the pointer, and a caption bar with Pause in the outer page. The stage is scaled to fit, never below 0.8, and pans to keep the control in use in sight; the two talk by `postMessage`.
 - The public build copies only the files listed in `frontend/demo-public-allowlist.json`.
 - Checks: `python scripts/check_demo_build.py`, `node scripts/demo_subpath_crawl.mjs <dist>`, and `DEMO_DIST=<dist> npx playwright test -c playwright.scenes.config.ts`.
 

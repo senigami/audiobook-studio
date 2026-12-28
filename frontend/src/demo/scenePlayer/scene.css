@@ -23,15 +23,22 @@
   from { opacity: 1; transform: scale(0.4); }
   to { opacity: 0; transform: scale(1.4); }
 }
-.scene-bar {
-  position: fixed;
+.scene { display: flex; flex-direction: column; height: calc(100dvh - 28px); }
+.scene--embed { height: 100dvh; }
+/* Clip, not hidden: a scrollIntoView inside the frame would scroll a hidden box and undo the pan. */
+.scene-view { position: relative; flex: 1; min-height: 0; overflow: clip; }
+.scene-view iframe {
+  position: absolute;
+  top: 0;
   left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 2147483000;
+  border: 0;
+  transform-origin: top left;
+  transition: transform 0.6s ease;
+}
+.scene-bar {
   box-sizing: border-box;
-  height: 72px;
-  zoom: var(--scene-zoom, 1);
+  flex: none;
+  min-height: 72px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -42,5 +49,6 @@
 }
 .scene-bar p { flex: 1; margin: 0; font-size: var(--type-body); }
 .scene-bar button { min-width: 80px; height: 44px; }
-.scene-page .demo-root .app-container > div:first-child { height: calc(100dvh - 72px * var(--scene-zoom, 1)) !important; }
-.scene-page .demo-framed .app-container > div:first-child { height: calc(100dvh - 72px * var(--scene-zoom, 1) - 28px) !important; }
+@media (prefers-reduced-motion: reduce) {
+  .scene-view iframe { transition: none; }
+}

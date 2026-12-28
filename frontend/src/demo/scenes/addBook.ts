@@ -7,8 +7,7 @@ export const addBook = defineScene({
   steps: [
     { caption: 'Start a new book from the Library.', target: 'button:text("New book")', act: 'click', waitFor: 'input[placeholder="Book title"]' },
     { caption: 'Give it a title.', target: 'input[placeholder="Book title"]', act: 'type', text: 'The Ferry House' },
-    { caption: 'Create the book. It opens ready for chapters.', target: 'button[type="submit"]', act: 'click', waitFor: '[role="tab"]:text("Contents")' },
-    { caption: 'Open Contents to add its chapters.', target: '[role="tab"]:text("Contents")', act: 'click' },
+    { caption: 'Create the book. It opens on its Contents.', target: 'button[type="submit"]', act: 'click', waitFor: 'button:text("+ New chapter")' },
     { caption: 'Add the first chapter.', target: 'button:text("+ New chapter")', act: 'click', waitFor: '#add-chapter-title-input' },
     { caption: 'Name it.', target: '#add-chapter-title-input', act: 'type', text: 'The Last Crossing' },
     { caption: 'Create it. It opens ready for your text.', target: 'button[type="submit"]', act: 'click', waitFor: '[data-testid="mode-switch"]' },

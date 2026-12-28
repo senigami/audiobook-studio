@@ -342,7 +342,7 @@
      "chapter_count": 1,
      "chapters_rendered_count": 0,
      "cover_image_path": "demo-covers/silver-thread.jpg",
-     "created_at": 1798420074.9265149,
+     "created_at": 1798424919.553011,
      "description": null,
      "id": "book-thread",
      "name": "The Silver Thread",
@@ -350,14 +350,14 @@
      "series_position": null,
      "speaker_profile_name": null,
      "status": "casting",
-     "updated_at": 1798420074.9265149
+     "updated_at": 1798424919.553011
     },
     {
      "author": "T. Okafor",
      "chapter_count": 1,
      "chapters_rendered_count": 0,
      "cover_image_path": "demo-covers/iron-meridian.jpg",
-     "created_at": 1798420074.9245708,
+     "created_at": 1798424919.551341,
      "description": null,
      "id": "book-meridian",
      "name": "Iron Meridian",
@@ -365,14 +365,14 @@
      "series_position": null,
      "speaker_profile_name": null,
      "status": "casting",
-     "updated_at": 1798420074.9245708
+     "updated_at": 1798424919.551341
     },
     {
      "author": "J. Marlow",
      "chapter_count": 2,
      "chapters_rendered_count": 0,
      "cover_image_path": "demo-covers/echoes-of-ember.jpg",
-     "created_at": 1798420074.921489,
+     "created_at": 1798424919.548823,
      "description": null,
      "id": "book-ember",
      "name": "Echoes of Ember",
@@ -380,14 +380,14 @@
      "series_position": null,
      "speaker_profile_name": null,
      "status": "casting",
-     "updated_at": 1798420074.921489
+     "updated_at": 1798424919.548823
     },
     {
      "author": "R. Ashby",
      "chapter_count": 4,
      "chapters_rendered_count": 1,
      "cover_image_path": "demo-covers/whispering-vale.jpg",
-     "created_at": 1798420074.859659,
+     "created_at": 1798424919.495911,
      "description": null,
      "id": "book-vale",
      "name": "The Whispering Vale",
@@ -395,7 +395,7 @@
      "series_position": null,
      "speaker_profile_name": null,
      "status": "casting",
-     "updated_at": 1798420074.859659
+     "updated_at": 1798424919.495911
     }
    ],
    "render_stats": {
@@ -406,8 +406,8 @@
     "render_duration_seconds": 0.0,
     "render_hours_spent": 0.0,
     "sample_count": 0,
-    "since_date": "2026-12-28T01:07:55.732336+00:00",
-    "since_timestamp": 1798420075.732336,
+    "since_date": "2026-12-28T02:28:40.137439+00:00",
+    "since_timestamp": 1798424920.137439,
     "word_count": 0
    },
    "runtime_services": [
@@ -600,25 +600,25 @@
    ],
    "speakers": [
     {
-     "created_at": 1798420075.5496562,
+     "created_at": 1798424920.0328,
      "default_profile_name": "Mara Bright",
      "id": "spk-mara-bright",
      "name": "Mara Bright",
-     "updated_at": 1798420075.5496562
+     "updated_at": 1798424920.0328
     },
     {
-     "created_at": 1798420075.548384,
+     "created_at": 1798424920.032264,
      "default_profile_name": "Old Tom",
      "id": "spk-old-tom",
      "name": "Old Tom",
-     "updated_at": 1798420075.548384
+     "updated_at": 1798424920.032264
     },
     {
-     "created_at": 1798420075.546586,
+     "created_at": 1798424920.0316842,
      "default_profile_name": "Warm Narrator",
      "id": "spk-warm-narrator",
      "name": "Warm Narrator",
-     "updated_at": 1798420075.546586
+     "updated_at": 1798424920.0316842
     }
    ],
    "system_info": {
@@ -635,6 +635,6 @@
    "version": "2.0.0"
   }
  },
- "recordedAt": 1798420076,
+ "recordedAt": 1798424920,
  "version": 1
 }

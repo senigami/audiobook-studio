@@ -11,7 +11,7 @@ export interface Step {
   act?: 'click' | 'type' | 'enter' | 'drag' | 'show';
   /** What `type` enters; for a file input, the file's contents. */
   text?: string;
-  /** Where `drag` lets go. */
+  /** Where `drag` lets go, or the hidden file field that `type` fills for the visible `target`. */
   to?: string;
   waitFor?: string;
   holdMs?: number;
@@ -42,6 +42,7 @@ export const FIND_TIMEOUT_MS = 5000;
 const MOVE_MS = 800;
 const HOLD_MS = 1500;
 const POLL_MS = 50;
+const WIDE_TARGET_X = 120;
 
 const TEXT_SUFFIX = /^(.*?):text\("(.*)"\)$/;
 
@@ -54,9 +55,19 @@ export const findTarget = (selector: string, root: ParentNode = document): HTMLE
     visible(element) && (label === undefined || element.textContent?.trim() === label)) ?? null;
 };
 
+/** Whether a person looking at the stage could see the control and press it. */
+const onStage = (element: HTMLElement) => {
+  const { x, y } = centre(element);
+  if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return false;
+  if (element.checkVisibility && !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+  const hit = document.elementFromPoint(x, y);
+  return !!hit && element.contains(hit);
+};
+
 const centre = (element: Element) => {
   const box = element.getBoundingClientRect();
-  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  // Words sit at the left of a wide row, and a narrow view follows this point.
+  return { x: box.left + Math.min(box.width / 2, WIDE_TARGET_X), y: box.top + box.height / 2 };
 };
 
 const pointerEvent = (element: Element, type: string, at: { x: number; y: number }, buttons: number) => {
@@ -132,19 +143,29 @@ export const playScene = (scene: Scene, { onState, instant = false }: PlayOption
     throw new Error(selector);
   };
 
+  const reveal = async (selector: string) => {
+    for (let waited = 0; waited <= FIND_TIMEOUT_MS && !stopped; waited += POLL_MS) {
+      const found = await find(selector);
+      found.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      // "Nearest" leaves a control where a pinned bar covers it; the middle does not.
+      if (!onStage(found)) found.scrollIntoView({ block: 'center', inline: 'nearest' });
+      if (onStage(found)) return found;
+      await tick(POLL_MS);
+    }
+    throw new Error(`${selector} is off the stage, covered or invisible`);
+  };
+
   const run = async () => {
     for (const [index, step] of scene.steps.entries()) {
       if (stopped) return;
       try {
         set({ step: index + 1, caption: step.caption });
-        const target = await find(step.target);
-        target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        set({ pointer: centre(target) });
+        set({ pointer: centre(await reveal(step.target)) });
         await wait(MOVE_MS);
         const act = step.act ?? 'show';
         if (act !== 'show') set({ taps: state.taps + 1 });
-        if (act === 'click') click(await find(step.target));
-        if (act === 'type') enter(await find(step.target), step.text ?? '');
+        if (act === 'click') click(await reveal(step.target));
+        if (act === 'type') enter(await find(step.to ?? step.target), step.text ?? '');
         if (act === 'enter') {
           const field = await find(step.target);
           for (const type of ['keydown', 'keyup']) {
@@ -167,8 +188,9 @@ export const playScene = (scene: Scene, { onState, instant = false }: PlayOption
         if (step.waitFor) await find(step.waitFor);
         await wait(step.holdMs ?? HOLD_MS);
       } catch (error) {
-        const selector = (error as Error).message;
-        set({ status: 'error', error: `Scene ${scene.id}, step ${index + 1}: nothing matches ${selector}` });
+        const reason = (error as Error).message;
+        const problem = reason.endsWith('invisible') ? reason : `nothing matches ${reason}`;
+        set({ status: 'error', error: `Scene ${scene.id}, step ${index + 1}: ${problem}` });
         console.error(state.error);
         return;
       }

@@ -1,9 +1,8 @@
 /** The writes the demo can carry out. Anything not listed here is refused. */
 
 import {
-  chapterIdOfLine, chapterOf, charactersOf, newId, patchChapter, patchLine, segmentsOf, type Store,
+  chapterIdOfLine, chapterOf, charactersOf, newId, patchChapter, patchLine, type Store,
 } from './store';
-import { segmentsLifecycle } from '../scenes/frameBuilders';
 import { addAudiobook, isActive, queueChanged, queueRows, type Renderer } from './renders';
 
 export interface WriteContext {
@@ -102,17 +101,21 @@ const updateLines = ({ store }: WriteContext, ids: string[], fields: Record<stri
   return ok();
 };
 
-const renderLines: Handler = ({ store, emit, body }) => {
+const renderLines: Handler = ({ store, emit, renderer, body }) => {
   const ids = String(body.segment_ids ?? '').split(',').filter(Boolean);
-  for (const id of ids) {
-    const chapterId = chapterIdOfLine(store, id);
-    if (!chapterId) return missing;
-    patchLine(store, chapterId, id, { audio_status: 'done' });
-    const line = segmentsOf(store, chapterId).find(item => item.id === id);
-    line.audio_file_path = `${id}.wav`;
-    emit(segmentsLifecycle({ chapterId }));
-  }
-  return ok();
+  const chapterId = ids[0] && chapterIdOfLine(store, ids[0]);
+  if (!chapterId) return missing;
+  const chapter = chapterOf(store, chapterId);
+  const id = newId(store, 'job');
+  const row = {
+    id, project_id: chapter.project_id, chapter_id: chapterId, chapter_title: chapter.title,
+    kind: 'synthesis', status: 'queued', progress: 0, created_at: Date.now() / 1000, segment_ids: ids,
+  };
+  queueRows(store).splice(queueRows(store).filter(isActive).length, 0, row);
+  emit(queueChanged());
+  renderer.publish(row);
+  renderer.start();
+  return ok({ status: 'ok', job_id: id });
 };
 
 const addCharacter: Handler = ({ store, params, body }) => {
@@ -202,6 +205,25 @@ const previewEngine: Handler = ({ store, body }) => {
   });
 };
 
+const KEY_SCHEMA = {
+  type: 'object',
+  description: 'ElevenLabs needs your API key before it can speak.',
+  properties: {
+    elevenlabs_api_key: { type: 'string', title: 'ElevenLabs API Key', format: 'password', secret: true, default: '' },
+  },
+};
+
+const saveEngineSettings: Handler = ({ store, params, body }) => {
+  for (const engines of [store.answers['/api/engines'], store.answers['/api/home'].engines]) {
+    const engine = engines.find((item: any) => item.engine_id === params[0]);
+    if (!engine) return missing;
+    if (body.elevenlabs_api_key) {
+      Object.assign(engine, { status: 'ready', verified: true, enabled: true, can_enable: true, setup_message: null });
+    }
+  }
+  return ok();
+};
+
 const confirmEngine: Handler = ({ store, params }) => {
   const listed = store.answers['/api/engines/registry'].find((item: any) => item.id === params[0]);
   if (!listed) return missing;
@@ -211,7 +233,13 @@ const confirmEngine: Handler = ({ store, params }) => {
     const like = engines.find((item: any) => item.engine_id === 'xtts');
     engines.push({
       ...structuredClone(like), engine_id: engineId, display_name: listed.name, version: listed.version,
-      local: false, cloud: true, network: true, built_in: false, settings_schema: {}, current_settings: {},
+      local: false, cloud: true, network: true, built_in: false, current_settings: { elevenlabs_api_key: '' },
+      // Not the engine this entry was copied from: its own maker and none of that one's local needs.
+      author: 'ElevenLabs', homepage: listed.homepage ?? null, logo_url: null, resource: null,
+      capabilities: ['synthesis', 'preview'], test_sample: null,
+      // As the real engine arrives: off until it has its key.
+      status: 'needs_setup', verified: false, enabled: false, can_enable: false,
+      setup_message: 'Add your ElevenLabs API key.', settings_schema: KEY_SCHEMA,
       behavior: { features: ['stock_voices'] },
     });
   }
@@ -230,7 +258,7 @@ const addVoice: Handler = ({ store, body }) => {
   const like = store.answers['/api/speaker-profiles'][0];
   store.answers['/api/speaker-profiles'].push({
     ...structuredClone(like), name, speaker_id: id, engine: 'xtts', preview_url: null, samples: [],
-    samples_detailed: [], sample_count: 0, is_default: false, asset_base_url: '/out/voices/Default',
+    samples_detailed: [], sample_count: 0, wav_count: 0, is_default: false, asset_base_url: '/out/voices/Default',
     settings: { ...like.settings, speaker_id: id },
   });
   store.answers[`/api/speaker-profiles/${name}/versions`] = { versions: [] };
@@ -301,6 +329,7 @@ export const WRITES: [method: string, route: RegExp, handler: Handler][] = [
     profile.samples = [...profile.samples, name];
     profile.samples_detailed = [...profile.samples_detailed, { name, is_new: true }];
     profile.sample_count = profile.samples.length;
+    profile.wav_count = profile.samples.length;
   })],
   ['POST', /^\/api\/speaker-profiles\/([^/]+)\/(?:test|build)$/, testVoice],
   ['PATCH', /^\/api\/voices\/([^/]+)\/metadata$/, saveMetadata],
@@ -310,6 +339,7 @@ export const WRITES: [method: string, route: RegExp, handler: Handler][] = [
   ['POST', /^\/api\/projects\/([^/]+)\/chapters$/, addChapter],
   ['POST', /^\/api\/engines\/preview_github$/, previewEngine],
   ['POST', /^\/api\/engines\/confirm\/([^/]+)$/, confirmEngine],
+  ['PUT', /^\/api\/engines\/([^/]+)\/settings$/, saveEngineSettings],
   ['POST', /^\/api\/processing_queue$/, addToQueue],
   ['PUT', /^\/api\/processing_queue\/reorder$/, reorder],
   ['DELETE', /^\/api\/processing_queue\/([^/]+)$/, removeFromQueue],

@@ -3,12 +3,10 @@ import { defineScene } from '../scenePlayer/playScene';
 export const failedLine = defineScene({
   id: 'failed-line',
   title: 'When a line fails',
-  startAt: '/book/book-vale/contents',
+  startAt: '/book/book-vale/chapter/ch-vale-4',
   steps: [
-    { caption: 'A red mark shows the chapter that failed.', target: 'button[aria-label="Open Rain on the Hill"]', act: 'click', waitFor: '[data-testid="render-chapter"]' },
-    { caption: 'This chapter is marked with a render error.', target: '[data-testid="directors-console"]' },
-    { caption: 'Render the chapter again.', target: '[data-testid="render-chapter"]', act: 'click', holdMs: 6500 },
-    { caption: 'Go back to Contents.', target: 'button[aria-label="Back to Contents"]', act: 'click' },
-    { caption: 'The chapter is rendered now.', target: '[data-testid="chapter-table-play-btn-ch-vale-4"]' },
+    { caption: 'The editor says how many lines failed, and why.', target: '[data-testid="failed-lines-banner"] strong' },
+    { caption: 'Retry renders only the failed line.', target: '[data-testid="failed-lines-retry"]', act: 'click', waitFor: 'body:not(:has([data-testid="failed-lines-banner"]))' },
+    { caption: 'The line is rendered, and the failed-line notice is gone.', target: '[data-testid="status-bar"]' },
   ],
 });

@@ -124,6 +124,8 @@ try {
   await screen('Engines', 'XTTS (Local)');
   await side('General');
   await screen('Settings', /appearance|theme/i);
+  await side('Outside apps');
+  await screen('Outside apps', 'Off · 403');
   await side('About');
   await screen('About', /version/i);
 

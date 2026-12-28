@@ -185,7 +185,7 @@ def _routes(client) -> list:
         "/api/engines", "/api/engines/registry", "/api/engines/concurrency",
         "/api/settings/tts-api", "/api/settings/tts-api-key",
         "/api/voices/", "/api/voices/usage", "/api/speakers", "/api/speaker-profiles",
-        "/api/system/resources", "/api/system/hardware",
+        "/api/system/resources", "/api/system/hardware", "/api/v1/tts/engines",
     ]
     routes += [f"/api/speaker-profiles/{name}/versions" for name, *_ in VOICES]
     for project in client.get("/api/projects").json():
@@ -215,7 +215,7 @@ def _fix(body: dict, **values) -> None:
 
 
 def _fix_machine_facts(path: str, body):
-    """Replace what describes this computer with fixed sample values."""
+    """Replace what describes this computer or a stub file with fixed sample values."""
     if path == "/api/engines":
         for engine in body:
             _ready_engine(engine)
@@ -223,6 +223,9 @@ def _fix_machine_facts(path: str, body):
         _fix(body, cpu_pct=12.0, ram_used_gb=8.2, ram_total_gb=24.0, ram_available_gb=15.8)
     elif path == "/api/system/hardware":
         _fix(body, system="Darwin", machine="arm64", has_nvidia_gpu=False, notice=None)
+    elif path.endswith("/audiobooks"):
+        for book in body:
+            _fix(book, size_bytes=48_000_000)
     elif path == "/api/home":
         for engine in body["engines"]:
             _ready_engine(engine)
@@ -261,7 +264,8 @@ def record(out: Path) -> None:
         # A chapter that was never rendered has no timing: that is the real answer.
         if response.status_code == 404 and route.endswith("/timing"):
             continue
-        if response.status_code != 200:
+        # The outside apps screen asks this with no key; off is the answer it expects.
+        if response.status_code != (403 if route == "/api/v1/tts/engines" else 200):
             sys.exit(f"record_demo_data: GET {route} answered {response.status_code}: {response.text[:200]}")
         answers[route] = _fix_machine_facts(route, response.json())
 

@@ -1,71 +1,58 @@
 /**
- * One scene: the real app, a pointer and tap ring over it, and a caption bar.
- * The app is inert: the scene drives it, the person watching cannot.
+ * A scene page: the app in a frame of fixed desktop size, with a caption bar
+ * below it. The frame is inert: the scene drives it, the person watching cannot.
+ * On a small screen the frame stops shrinking and the view follows the pointer.
  */
-import React, { Suspense, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { MemoryRouter } from 'react-router-dom';
-import App from '@/app/App';
+import React, { useEffect, useRef, useState } from 'react';
 import { saveThemePref } from '@/utils/theme';
-import type { SampleServer } from '../sampleServer/server';
-import { playScene, type Scene, type SceneState } from './playScene';
+import type { Scene, SceneState } from './playScene';
+import { SCENE_COMMAND, SCENE_STATE } from './SceneStage';
 import './scene.css';
 
+const STAGE = { width: 1100, height: 700 };
+const MIN_SCALE = 0.8;
 const LOOP_PAUSE_MS = 4000;
 
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const askedToPlay = () => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('play') === '1';
+/** Centred while the stage fits; otherwise the point is brought to the middle, never past an edge. */
+const offset = (view: number, stage: number, point: number) =>
+  stage <= view ? (view - stage) / 2 : Math.min(0, Math.max(view - stage, view / 2 - point));
 
-/** Keeps everything but the caption layer out of reach, dialogs added to the body included. */
-const useInertPage = (layer: HTMLElement) => {
-  useEffect(() => {
-    const lock = () => {
-      for (const child of Array.from(document.body.children)) {
-        if (child === layer || child.tagName === 'SCRIPT' || child.hasAttribute('inert')) continue;
-        child.setAttribute('inert', '');
-        child.setAttribute('aria-hidden', 'true');
-      }
-    };
-    lock();
-    const observer = new MutationObserver(lock);
-    observer.observe(document.body, { childList: true });
-    return () => observer.disconnect();
-  }, [layer]);
-};
-
-export const ScenePlayer: React.FC<{ scene: Scene; server: SampleServer }> = ({ scene, server }) => {
-  // Set the sample library up before the app first asks for it.
-  useState(() => scene.setup?.(server));
-  const [layer] = useState(() => {
-    const element = document.createElement('div');
-    element.className = 'scene-layer';
-    return document.body.appendChild(element);
-  });
+export const ScenePlayer: React.FC<{ scene: Scene; embed: boolean }> = ({ scene, embed }) => {
   const [state, setState] = useState<SceneState | null>(null);
-  const player = useRef<ReturnType<typeof playScene> | null>(null);
-  const still = reducedMotion() && !askedToPlay();
-  useInertPage(layer);
+  const [run, setRun] = useState({ count: 0, play: false });
+  const [view, setView] = useState({ width: STAGE.width, height: STAGE.height });
+  const [focus, setFocus] = useState({ x: 0, y: 0 });
+  const viewRef = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const theme = useRef<string | null>(null);
+
+  const send = (message: object) => frame.current?.contentWindow?.postMessage(message, window.location.origin);
 
   useEffect(() => {
-    document.body.classList.add('scene-page');
-    const framed = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('framed');
-    if (framed) document.body.style.setProperty('--scene-zoom', String(1 / Number(framed)));
-    const running = playScene(scene, {
-      instant: still,
-      // Run through unseen, then rest on the last frame until Play is pressed.
-      onState: next => setState(still && next.status !== 'error'
-        ? { ...next, status: 'paused', pointer: null }
-        : next),
-    });
-    player.current = running;
-    return () => running.stop();
-  }, [scene, still]);
+    const measure = () => {
+      const element = viewRef.current;
+      if (element) setView({ width: element.clientWidth, height: element.clientHeight });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      const { type, theme } = (event.data ?? {}) as { type?: string; theme?: string };
-      if (event.origin !== window.location.origin || type !== 'studio-scene') return;
-      if (theme === 'light' || theme === 'dark') saveThemePref(theme);
+      if (event.origin !== window.location.origin) return;
+      const data = (event.data ?? {}) as { type?: string; theme?: string; state?: SceneState };
+      if (event.source === frame.current?.contentWindow) {
+        if (data.type !== SCENE_STATE || !data.state) return;
+        setState(data.state);
+        if (data.state.pointer) setFocus(data.state.pointer);
+        // A new frame starts in the stored theme, so it is told again.
+        if (theme.current && data.state.step <= 1) send({ type: 'studio-scene', theme: theme.current });
+      } else if (data.type === 'studio-scene' && (data.theme === 'light' || data.theme === 'dark')) {
+        theme.current = data.theme;
+        saveThemePref(data.theme);
+        send(data);
+      }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
@@ -73,51 +60,51 @@ export const ScenePlayer: React.FC<{ scene: Scene; server: SampleServer }> = ({ 
 
   useEffect(() => {
     if (state?.status !== 'done') return;
-    const timer = setTimeout(() => window.location.reload(), LOOP_PAUSE_MS);
+    const timer = setTimeout(() => {
+      setState(null);
+      setRun(last => ({ count: last.count + 1, play: last.play }));
+    }, LOOP_PAUSE_MS);
     return () => clearTimeout(timer);
   }, [state?.status]);
 
+  const status = state?.status ?? 'playing';
   const toggle = () => {
-    if (still) {
-      const [path] = window.location.hash.split('?');
-      const query = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
-      query.set('play', '1');
-      window.history.replaceState(null, '', `${path}?${query}`);
-      window.location.reload();
-    } else if (state?.status === 'paused') player.current?.play();
-    else player.current?.pause();
+    // With reduced motion nothing has played yet: start the scene from the top.
+    if (status === 'paused' && !run.play && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setState(null);
+      setRun(last => ({ count: last.count + 1, play: true }));
+    } else {
+      send({ type: SCENE_COMMAND, command: status === 'paused' ? 'play' : 'pause' });
+    }
   };
 
-  const status = state?.status ?? 'playing';
+  const scale = Math.max(MIN_SCALE, Math.min(1, view.width / STAGE.width, view.height / STAGE.height));
+  const x = offset(view.width, STAGE.width * scale, focus.x * scale);
+  const y = offset(view.height, STAGE.height * scale, focus.y * scale);
+
   return (
-    <>
-      <MemoryRouter initialEntries={[scene.startAt]}>
-        <Suspense fallback={null}>
-          <App />
-        </Suspense>
-      </MemoryRouter>
-      {createPortal(
-        <div data-testid="scene" data-scene-id={scene.id} data-scene-state={status} data-scene-step={state?.step ?? 0}>
-          {state?.pointer && (
-            <div aria-hidden="true" className="scene-pointer" data-testid="scene-pointer"
-              style={{ transform: `translate(${state.pointer.x}px, ${state.pointer.y}px)` }}>
-              {state.taps > 0 && <span key={state.taps} className="scene-tap" data-testid="scene-tap" />}
-              <svg viewBox="0 0 24 24" width="26" height="26">
-                <path d="M5 2l14 11-7 1-4 7z" fill="#1c2b4a" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" />
-              </svg>
-            </div>
-          )}
-          <div className="scene-bar">
-            <p aria-live="polite" data-testid="scene-caption">
-              {state?.error ?? state?.caption ?? scene.title}
-            </p>
-            <button type="button" className="btn-secondary" onClick={toggle} disabled={status === 'error' || status === 'done'}>
-              {status === 'paused' ? 'Play' : 'Pause'}
-            </button>
-          </div>
-        </div>,
-        layer,
-      )}
-    </>
+    <div className={embed ? 'scene scene--embed' : 'scene'} data-testid="scene" data-scene-id={scene.id}
+      data-scene-state={status} data-scene-step={state?.step ?? 0}>
+      <div className="scene-view" ref={viewRef}>
+        <iframe
+          key={run.count}
+          ref={frame}
+          title="Scene"
+          aria-hidden="true"
+          tabIndex={-1}
+          {...{ inert: true }}
+          src={`${window.location.pathname}#/scene/${scene.id}?embed=1&stage=1${run.play ? '&play=1' : ''}`}
+          style={{ ...STAGE, transform: `translate(${x}px, ${y}px) scale(${scale})` }}
+        />
+      </div>
+      <div className="scene-bar">
+        <p aria-live="polite" data-testid="scene-caption">
+          {state?.error ?? state?.caption ?? scene.title}
+        </p>
+        <button type="button" className="btn-glass" onClick={toggle} disabled={status === 'error' || status === 'done'}>
+          {status === 'paused' ? 'Play' : 'Pause'}
+        </button>
+      </div>
+    </div>
   );
 };

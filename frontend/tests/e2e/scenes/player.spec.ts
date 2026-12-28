@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const player = (page: Page) => page.locator('[data-testid="scene"]');
 const step = async (page: Page) => Number(await player(page).getAttribute('data-scene-step'));
+const stage = (page: Page) => page.frameLocator('iframe[title="Scene"]');
 const open = (page: Page, id: string) => page.goto(`/index.html#/scene/${id}`);
 
 test('Pause holds the step and Play carries on from it', async ({ page }) => {
@@ -21,15 +22,54 @@ test('Pause holds the step and Play carries on from it', async ({ page }) => {
 
 test('the stage cannot be clicked or tabbed into', async ({ page }) => {
   await open(page, 'add-book');
+  await expect(player(page)).toHaveAttribute('data-scene-step', '1');
   await page.getByRole('button', { name: 'Pause' }).click();
-  await expect(player(page)).toHaveAttribute('data-scene-state', 'paused');
-  const before = await page.locator('#root').innerHTML();
-  const voices = await page.locator('#root').getByText('Voices', { exact: true }).first().boundingBox();
+  const app = stage(page).locator('#root');
+  const voices = await app.getByText('Voices', { exact: true }).first().boundingBox();
+  const before = await app.innerHTML();
   await page.mouse.click(voices!.x + 4, voices!.y + 4);
-  expect(await page.locator('#root').innerHTML()).toBe(before);
+  expect(await app.innerHTML()).toBe(before);
   for (let i = 0; i < 8; i++) {
     await page.keyboard.press('Tab');
-    expect(await page.evaluate(() => !!document.activeElement?.closest('#root'))).toBe(false);
+    expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('IFRAME');
+  }
+});
+
+test('a covered control ends the scene, naming the step', async ({ page }) => {
+  await page.addInitScript(() => {
+    const cover = document.createElement('div');
+    setInterval(() => {
+      const button = Array.from(document.querySelectorAll('button')).find(b => b.textContent?.trim() === 'New book');
+      if (!button) return;
+      const box = button.getBoundingClientRect();
+      cover.style.cssText = `position:fixed;z-index:99999;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
+      document.body.appendChild(cover);
+    }, 20);
+  });
+  await open(page, 'add-book');
+  await expect(player(page)).toHaveAttribute('data-scene-state', 'error', { timeout: 30_000 });
+  await expect(page.locator('[data-testid="scene-caption"]'))
+    .toHaveText('Scene add-book, step 1: button:text("New book") is off the stage, covered or invisible');
+});
+
+test('on a phone the stage stays large and follows the pointer', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await open(page, 'add-book');
+  const frame = page.locator('iframe[title="Scene"]');
+  for (let step = 1; step <= 6; step++) {
+    await expect(player(page)).toHaveAttribute('data-scene-step', String(step), { timeout: 20_000 });
+    expect(await frame.evaluate(element => element.getBoundingClientRect().width / (element as HTMLElement).offsetWidth))
+      .toBeGreaterThanOrEqual(0.8);
+    // Only the pan moves the view; a scrolled box would leave the pointer off centre.
+    expect(await frame.evaluate(element => [element.parentElement!.scrollLeft, element.parentElement!.scrollTop, window.scrollY]))
+      .toEqual([0, 0, 0]);
+    // Polled until the pointer and the view have both finished moving.
+    await expect(async () => {
+      const tip = await stage(page).locator('[data-testid="scene-pointer"]').boundingBox();
+      expect(tip!.x).toBeGreaterThan(0);
+      expect(tip!.x).toBeLessThan(390);
+      expect(tip!.y).toBeLessThan(760 - 72);
+    }).toPass({ timeout: 2_000 });
   }
 });
 
@@ -45,8 +85,8 @@ test('with reduced motion nothing plays until Play', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, 'add-book');
   await expect(player(page)).toHaveAttribute('data-scene-state', 'paused');
-  await expect(player(page)).toHaveAttribute('data-scene-step', '9', { timeout: 30_000 });
-  await expect(page.locator('[data-testid="scene-pointer"]')).toHaveCount(0);
+  await expect(player(page)).toHaveAttribute('data-scene-step', '8', { timeout: 30_000 });
+  await expect(stage(page).locator('[data-testid="scene-pointer"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Play' }).click();
   await expect(player(page)).toHaveAttribute('data-scene-state', 'playing');
   await expect(player(page)).toHaveAttribute('data-scene-step', '2', { timeout: 30_000 });
@@ -62,10 +102,9 @@ test('screenshots', async ({ page }) => {
       // A blank page first: going from one hash to the next would not load afresh.
       await page.goto('about:blank');
       await open(page, id);
-      const stage = width === 390 ? page.frameLocator('iframe[title="Scene"]').locator('[data-testid="scene"]') : player(page);
-      await expect(stage).toBeAttached();
+      await expect(player(page)).toHaveAttribute('data-scene-step', '1');
       await page.evaluate(t => window.postMessage({ type: 'studio-scene', theme: t }, window.location.origin), theme);
-      await expect(stage).toHaveAttribute('data-scene-state', 'done', { timeout: 60_000 });
+      await expect(player(page)).toHaveAttribute('data-scene-state', 'done', { timeout: 60_000 });
       await page.screenshot({ path: `${process.env.SHOTS_DIR}/${id}-${name}.png` });
     }
   }

@@ -14,8 +14,8 @@ import { MemoryRouter } from 'react-router-dom';
 import App from '@/app/App';
 import { demoStages, demoTimeline, StageIndex, StyleguidePage } from '@/demo/demoExtras';
 import { DemoStage } from './DemoStage';
-import { NarrowScene, SCENE_MIN_WIDTH } from './scenePlayer/NarrowScene';
 import { ScenePlayer } from './scenePlayer/ScenePlayer';
+import { SceneStage } from './scenePlayer/SceneStage';
 import { parseHash } from './route';
 import { scenes } from './scenes/library';
 import type { SampleServer } from './sampleServer/server';
@@ -25,8 +25,8 @@ const isEmbedded = () =>
   new URLSearchParams(window.location.search).get('embed') === '1'
   || new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('embed') === '1';
 
-const isNarrow = () => window.innerWidth < SCENE_MIN_WIDTH
-  && !new URLSearchParams(window.location.hash.split('?')[1] ?? '').has('framed');
+/** Set on the address of the frame a scene page holds. */
+const isStage = () => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('stage') === '1';
 
 const useToast = () => {
   const [toast, setToast] = useState<string | null>(null);
@@ -74,10 +74,9 @@ export const DemoApp: React.FC<{ server: SampleServer }> = ({ server }) => {
           </Suspense>
         </MemoryRouter>
       )}
-      {route.page === 'scene' && isNarrow() && <NarrowScene id={route.id} embed={embed} />}
-      {route.page === 'scene' && !isNarrow() && (
-        <ScenePlayer scene={scenes.find(item => item.id === route.id)!} server={server} />
-      )}
+      {route.page === 'scene' && (isStage()
+        ? <SceneStage scene={scenes.find(item => item.id === route.id)!} server={server} />
+        : <ScenePlayer scene={scenes.find(item => item.id === route.id)!} embed={embed} />)}
       {stage && (
         <DemoStage timeline={demoTimeline} title={stage.title} autoPlay>{stage.element}</DemoStage>
       )}

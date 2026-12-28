@@ -6,6 +6,7 @@ export const cloudVoice = defineScene({
   startAt: '/voices',
   setup: (server) => {
     server.handle('POST', '/api/engines/confirm/tts_elevenlabs');
+    server.handle('PUT', '/api/engines/elevenlabs/settings', { elevenlabs_api_key: 'sample-key-not-real' });
   },
   steps: [
     { caption: 'With a cloud engine installed, start a new voice.', target: 'button:text("New voice")', act: 'click', waitFor: '[role="dialog"] select' },

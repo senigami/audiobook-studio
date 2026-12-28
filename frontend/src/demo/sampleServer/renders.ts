@@ -1,7 +1,7 @@
 /** Plays a render the way the backend reports one: queue rows, then socket frames. */
 
 import {
-  chapterProgress, jobLifecycle, jobsSnapshot, queueItemStatus, segmentProgress, segmentsLifecycle,
+  chapterLifecycle, chapterProgress, jobLifecycle, jobsSnapshot, queueItemStatus, segmentProgress, segmentsLifecycle,
 } from '../scenes/frameBuilders';
 import { chapterOf, patchChapter, patchLine, segmentsOf, type Store } from './store';
 
@@ -16,9 +16,10 @@ const jobOf = (row: any) => ({
   chapter_file: '', status: row.status, progress: row.progress ?? 0, created_at: row.created_at,
   started_at: row.started_at, completed_at: row.completed_at, safe_mode: true, make_mp3: false,
   warning_count: 0, custom_title: row.custom_title ?? row.chapter_title,
+  error: row.error ?? null, segment_ids: row.segment_ids,
 });
 
-export const snapshot = (store: Store) => jobsSnapshot(queueRows(store).filter(isActive).map(jobOf));
+export const snapshot = (store: Store) => jobsSnapshot(queueRows(store).map(jobOf));
 
 export const queueChanged = () => ({
   type: 'studio_event', version: 1, topic: 'queue.items', eventKind: 'queue_item_invalidated',
@@ -59,7 +60,8 @@ export const createRenderer = (store: () => Store, emit: (frame: unknown) => voi
       const profile = store().answers['/api/speaker-profiles'].find((item: any) => item.name === row.voice);
       if (profile) profile.preview_url = `/out/voices/${row.voice}/sample.mp3`;
     }
-    if (row.chapter_id) patchChapter(store(), row.chapter_id, done
+    // A render of chosen lines leaves the chapter's own status alone.
+    if (row.chapter_id && !row.segment_ids) patchChapter(store(), row.chapter_id, done
       ? {
         audio_status: 'done', audio_file_path: 'chapter.wav', has_wav: true, audio_length_seconds: 9,
         audio_generated_at: row.completed_at, done_segments_count: segmentsOf(store(), row.chapter_id).length,
@@ -70,6 +72,8 @@ export const createRenderer = (store: () => Store, emit: (frame: unknown) => voi
     const ids = { jobId: row.id, projectId: row.project_id, chapterId: row.chapter_id };
     emit(jobLifecycle({ ...ids, status, updatedAt: row.completed_at }));
     emit(segmentsLifecycle(ids));
+    // The server says a chapter changed when its job ends; the book reloads on this.
+    if (row.chapter_id) emit(chapterLifecycle(ids));
     emit(queueChanged());
   };
 
@@ -78,7 +82,8 @@ export const createRenderer = (store: () => Store, emit: (frame: unknown) => voi
     timer = null;
     const row = queueRows(store()).filter(isActive).sort((a, b) => a.created_at - b.created_at)[0];
     if (!row || store().paused) return;
-    const lines = row.chapter_id ? segmentsOf(store(), row.chapter_id) : [];
+    const all = row.chapter_id ? segmentsOf(store(), row.chapter_id) : [];
+    const lines = row.segment_ids ? all.filter(line => row.segment_ids.includes(line.id)) : all;
     const ids = { jobId: row.id, projectId: row.project_id, chapterId: row.chapter_id };
     if (row.status === 'queued') {
       row.status = 'preparing';

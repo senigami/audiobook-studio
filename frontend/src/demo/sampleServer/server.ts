@@ -42,6 +42,8 @@ export const createSampleServer = () => {
     if (path === '/api/engines/elevenlabs/voices') {
       return { status: 200, body: { voices: STOCK_VOICES } };
     }
+    // Recorded as the real server answers while outside access is off.
+    if (path === '/api/v1/tts/engines') return { status: 403, body: answers[path] };
     if (path in answers) return { status: 200, body: answers[path] };
     // A chapter never rendered has no timing, on the real server too.
     if (path.endsWith('/timing')) return { status: 404, body: { detail: 'Timing unavailable' } };
