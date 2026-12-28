@@ -118,6 +118,21 @@ test('a scene page has no serious accessibility problem', async ({ page }) => {
     .map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).slice(0, 3).join(', ')}`)).toEqual([]);
 });
 
+test('the queue scene ends on the finished render however often it is paused', async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page, 'queue-control');
+  // Each pause lands late in a render step, where starting that step over costs the most.
+  for (const [step, into] of [['4', 2_000], ['6', 2_000], ['6', 1_300], ['6', 1_300]] as const) {
+    await expect(player(page)).toHaveAttribute('data-scene-step', step, { timeout: 30_000 });
+    await page.waitForTimeout(into);
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await page.waitForTimeout(1_000);
+    await page.getByRole('button', { name: 'Play' }).click();
+  }
+  await expect(player(page)).toHaveAttribute('data-scene-state', 'done', { timeout: 30_000 });
+  await expect(stage(page).getByRole('status').filter({ hasText: 'The Long Stair completed.' })).toBeAttached({ timeout: 1 });
+});
+
 test('with reduced motion nothing plays until Play', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, 'queue-control');
