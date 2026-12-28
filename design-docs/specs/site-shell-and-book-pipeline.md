@@ -1,10 +1,10 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.26.1
+spec_version: 1.27.0
 status: active
 created: 2026-06-13
-updated: 2026-12-27
+updated: 2026-12-28
 sources:
   - frontend/src/app/App.tsx
   - frontend/src/app/layout/AppShell.tsx
@@ -20,6 +20,8 @@ sources:
   - frontend/src/pages/Engines/EnginesPage.tsx
   - frontend/src/pages/Integrations/IntegrationsPage.tsx
   - frontend/src/app/layout/recentBooks.ts
+  - frontend/src/help/
+  - frontend/src/pages/Help/
   - frontend/src/components/layout/Layout.tsx
   - frontend/src/pages/Book/
   - design-docs/plans/reference/site_redesign_rollout/
@@ -32,6 +34,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.27.0 | 2026-12-28 | **Help (#675).** Help is the last row of the sidebar's Settings group (rail and drawer) and has the routes `/help/:section?/:page?`. See §2.7. Welcome and Outside apps link to it instead of the online handbook. |
 | 1.26.1 | 2026-12-27 | Sources: the deleted demo site mockup files are removed. |
 | 1.26.0 | 2026-12-27 | **A changed chapter can go into the audiobook with its old audio (#575).** §3.2: the assembly picker offers it unticked, a dialog asks about a chapter that changed after the list opened, and any other refusal is shown. |
 | 1.25.2 | 2026-12-27 | **Render chapter waits for the chapter (#665).** §3.2: in Write, Revise and Listen the button stays disabled until the chapter has loaded, so a click cannot skip the rebuild confirm or the Large Chapter Warning. |
@@ -125,7 +128,7 @@ The rail holds destinations only, in this order:
 - The brand (home link to the Welcome splash) at the top.
 - **Studio**: Library, Voices, Queue. Queue shows the live queue count as a badge (its accessible name says "Queue, N active") and opens the queue slide-out (§2.4.1) instead of navigating; it is `aria-haspopup="dialog"` with `aria-expanded`.
 - **Recent books**: up to five recently opened books, newest first, each with a small cover; the open book's row is the selection (Library is not also selected inside a book). The list is kept in `localStorage` (`studio.recentBooks.v1`), recorded when a book's project loads and cleared of a book when it is deleted from the Library. It is a convenience list, never canonical data; the group is hidden when empty.
-- Pinned at the bottom, **Settings**: General, Engines, Outside apps, About, and Developer (the developer settings pane) only in developer mode; with the **Developer** group (Progress test, Event stream) above it only in developer mode.
+- Pinned at the bottom, **Settings**: General, Engines, Outside apps, About, Developer (the developer settings pane) only in developer mode, and Help last; with the **Developer** group (Progress test, Event stream) above it only in developer mode.
 - The collapse control alone in the bottom row. There is no theme toggle in the rail; theme is a setting in General (§2.6).
 
 Group headings are sentence case. The selected row is a rounded tint (accent text on `--accent-glow`), not a side bar. The rail MUST NOT list a book's stages or chapters.
@@ -187,6 +190,17 @@ The Library (`/library`) is a cover-first grid, as Apple Books (M2, #536; the 1.
 - **Empty library.** "No books yet", a New book button and the Get started checklist. The create sheet is titled "New book".
 
 ---
+
+### 2.7 Help
+
+`/help/:section?/:page?` shows the topic list (search, then groups) beside one topic: group name, "Open this screen", title, summary, scene, text. The pages and the reader are described in code-organization.md §5.1.
+
+- The sidebar row opens the topic for the screen you are on (`help/topicForScreen.ts`), and the first topic of Your book from any other screen.
+- "Open this screen" goes to the page's `screen`. A book screen opens the most recently opened book (Library when there is none); `chapter` opens that book's last chapter, or its Contents.
+- An address that names no page shows "That topic isn't here"; the list still works.
+- Search covers title, summary, headings and text, ranks a title match first, and works by keyboard (arrows, Return, Escape).
+- At 860 px and below the list is a closed "Topics" disclosure above the topic. The last three groups are closed unless the open topic is inside one.
+- `/help` and its pages load in their own chunk, and request nothing outside Studio.
 
 ## 3. Book Pipeline
 

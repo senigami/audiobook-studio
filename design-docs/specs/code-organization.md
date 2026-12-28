@@ -1,7 +1,7 @@
 # SP10 — Code Organization Spec
 
 ```
-spec_version: 1.6.2
+spec_version: 1.7.0
 status: active
 created: 2026-06-10
 updated: 2026-12-28
@@ -11,7 +11,8 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
          app/orchestration/tasks/base.py, app/utils/pathing.py,
          frontend/src/app/, frontend/src/pages/, frontend/src/components/,
          frontend/src/theme/, frontend/tests/, scripts/check_hardcoded_styles.py,
-         frontend/vite.demo.config.ts, frontend/src/demo/, scripts/check_demo_build.py
+         frontend/vite.demo.config.ts, frontend/src/demo/, frontend/src/help/,
+         scripts/check_demo_build.py
 ```
 
 > **TL;DR:** Every file has exactly one home; new code goes in the narrowest matching bucket, and modules that cross bucket boundaries are bugs.
@@ -20,6 +21,7 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 
 | Version | Date       | Summary                                                     |
 |---------|------------|-------------------------------------------------------------|
+| 1.7.0 | 2026-12-28 | **Help in the app, and the handbook is the same pages (#675).** `frontend/src/help/` holds the pages (Markdown), their order and the one reader; §5.1 gains `#/handbook` and how a scene figure is addressed. The jQuery handbook, its JSON content and its build script are deleted; `docs/handbook/index.html` only forwards. |
 | 1.6.2 | 2026-12-28 | §5.1: the public build also aliases out the dev routes and developer mode; a scene page takes `theme=` in its address. |
 | 1.6.1 | 2026-12-27 | §5.1: a scene page is a stage frame plus a caption bar at every width, and a step's target must be visible. |
 | 1.6.0 | 2026-12-27 | **The public demo is the real app on sample data (#675).** §5.1 rewritten: `demo/sampleServer/`, self-playing scenes, `demo/scenePlayer/`; the site-mockup tour stage, its redirect and `demoAsset()` are deleted. |
@@ -237,6 +239,7 @@ frontend/
     config/           # App-level configuration constants
     constants/        # Shared constant values
     demo/             # Demo-mode build (separate Vite config; public build is the real app on sample data, see 5.1)
+    help/             # Help pages (Markdown), their order and the one reader, see 5.1
     types/            # TypeScript domain types
     utils/            # Pure helpers (jobEventAdapters, jobSelection, etc.)
   tests/
@@ -279,7 +282,9 @@ Live-event test frames MUST use types from
 - The demo MUST work from any folder: the app runs in a `MemoryRouter` and server paths are rewritten before they reach the DOM. It MUST NOT request anything but its own files.
 - Scenes live in `demo/scenes/` and are played by `demo/scenePlayer/`. A step targets a control by CSS selector (optionally `:text("Label")`), never by coordinates. A control that is missing, off the stage, covered or invisible ends the scene in `error`, naming scene, step and selector. At every width a scene page is two parts: a same-origin stage frame (1100 by 700, inert and `aria-hidden`) that runs the steps and draws the pointer, and a caption bar with Pause in the outer page. The stage is scaled to fit, never below 0.8, and pans to keep the control in use in sight; the two talk by `postMessage`. An embedding page sets the first theme with `theme=light|dark` in the scene's address and later changes with a `studio-scene` message.
 - The public build copies only the files listed in `frontend/demo-public-allowlist.json`.
-- Checks: `python scripts/check_demo_build.py`, `node scripts/demo_subpath_crawl.mjs <dist>`, and `DEMO_DIST=<dist> npx playwright test -c playwright.scenes.config.ts`.
+- Help lives in `frontend/src/help/`: one Markdown file per page under `pages/`, their order in `toc.ts`, a small parser that refuses anything outside its subset (`parseMarkdown.ts`), and `HelpReader`, which has no router. The app shows it at `/help/:section?/:page?` (`pages/Help/`, its own chunk); the public build shows it alone at `#/handbook/<section>/<page>`, with no "Open this screen". `docs/handbook/index.html` forwards old `#section/page` addresses there. How to add a page: `frontend/src/help/README.md`.
+- A Help page shows a scene as a lazy frame at `<sceneBase>#/scene/<id>?embed=1&theme=light|dark`. `@/help/sceneBase` is `/demo/` in the app (served by `app/api/web.py`; the Vite dev server proxies it) and, in the public build, `./?scene-figure`: a browser refuses a frame whose address matches two of the pages around it, so the figure's address has to differ from the page's. Inside a stage `scrollIntoView` moves only the stage's own scrollers (`scenePlayer/keepScrollingInside.ts`), so a playing scene never scrolls the page that shows it. `tests/test_help_scenes_in_demo_build.py` fails when a page names a scene the committed build lacks.
+- Checks: `python scripts/check_demo_build.py`, `node scripts/demo_subpath_crawl.mjs <dist>`, and `DEMO_DIST=<dist> npx playwright test -c playwright.scenes.config.ts`; for Help, after `npm run build` and `npm run build:demo`, `npx playwright test -c playwright.help.config.ts`.
 
 ## 6. Test Layout (`tests/`)
 

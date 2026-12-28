@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-28
+
+- **Help is inside Studio:** it is the last row under **Settings** and works with no internet. It opens on the topic for the screen you were on, you can search it, and many topics show a short scene doing the task. **Open this screen** takes you there.
+- **The online handbook shows the same pages:** old links to it still land on the right topic.
+
 ## [Changed] - 2026-12-27
 
 - **The online demo is now Studio itself:** it opens the real screens with a small sample library. Cast lines, render chapters and use the queue; nothing is saved. Fourteen short scenes play common tasks for you.
