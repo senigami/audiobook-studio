@@ -17,7 +17,7 @@ screen: /library
 
 ## Creating a book
 
-**Press *New Project* and give it a title, an author, a series if it has one, and a cover.** These become the audiobook's details when you assemble it. The Series field suggests series you already have, and the next number in each, so you don't have to remember how you spelled book three.
+**Press *New book* and give it a title, an author, a series if it has one, and a cover.** These become the audiobook's details when you assemble it. The Series field suggests series you already have, and the next number in each, so you don't have to remember how you spelled book three.
 
 ## Opening, details, deleting
 

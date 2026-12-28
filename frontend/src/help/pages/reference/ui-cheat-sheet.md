@@ -14,11 +14,11 @@ summary: Where things live, and the keys that save you a click.
 |---|---|
 | Studio | Library, Voices, Queue |
 | Recent books | The books you opened last |
-| Settings | General, Engines, Outside apps, About |
+| Settings | General, Engines, Outside apps, About, Help |
 
 ## Inside a book
 
-- **Tabs:** Book, Contents, Cast, Lexicon, Publish, Backups.
+- **Tabs:** Book, Contents, Cast, Pronunciation, Publish. Backups is in the More menu.
 - **Chapter modes:** Write, Cast, Revise, Listen, plus Stage view.
 
 ## Keys
@@ -34,4 +34,4 @@ summary: Where things live, and the keys that save you a click.
 | Option+Q (Alt+Q) | Open or close the queue panel |
 
 > Note
-> Walkthroughs are in the [User Guide](user-guide/project-workspace).
+> For steps, start with the [5-Minute Workflow Tour](getting-started/quick-tour).

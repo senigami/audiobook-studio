@@ -13,7 +13,7 @@ summary: The whole workflow in one pass, from an empty book to a finished audiob
 
 ## 1\. Create a book and add a chapter
 
-**In Library, press *New Project*** and give the book a title, an author and a series if it has one. On its **Contents** tab, add a chapter: start blank, upload `.docx`, `.txt` or `.md` files, or paste text.
+**In Library, press *New book*** and give the book a title, an author and a series if it has one. On its **Contents** tab, add a chapter: start blank, upload `.docx`, `.txt` or `.md` files, or paste text.
 
 ## 2\. Cast it
 

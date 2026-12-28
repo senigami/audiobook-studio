@@ -7,14 +7,14 @@ screen: /queue
 ![Pause, cancel and reorder](scene:queue-control)
 
 > At a glance
-> - The queue drawer from any page, and the Activity page.
+> - The queue panel from any page, and the full Queue page.
 > - Live progress and time estimates.
 > - Reorder, pause, cancel, retry, remove with Undo.
 > - Recovers after a restart.
 
 ## Where to look
 
-**The queue button in the top bar opens the drawer** from any page: what's processing now, what's up next, and recent history. **Activity** in the left rail is the full page, with stats.
+**Queue in the sidebar opens a panel** over any page: what's processing now, what's up next, and recent history. Option+Q (Alt+Q on Windows) does the same. *Show all* in the panel opens the full Queue page.
 
 ## What rows say
 

@@ -15,7 +15,7 @@ summary: Short definitions for the words you'll meet in Studio.
 - **Segment:** one sentence or short passage, the unit Studio renders and you re-render.
 - **Narrator:** the voice for every line no character claims.
 - **Character:** a speaker with its own voice. A temp character belongs to one chapter.
-- **Lexicon:** a book's list of pronunciation fixes.
+- **Pronunciation:** a book's list of pronunciation fixes.
 
 ## Voices
 

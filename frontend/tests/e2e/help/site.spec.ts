@@ -44,4 +44,6 @@ test('the public page is the reader alone, and its scene plays', async ({ page }
   await page.goBack();
   await expect(title(page)).toHaveText('Voice Lab');
   expect(errors).toEqual([]);
+  await page.getByRole('link', { name: 'Audiobook Studio', exact: true }).click();
+  await expect(page).toHaveURL(/\/docs\/index\.html$/);
 });

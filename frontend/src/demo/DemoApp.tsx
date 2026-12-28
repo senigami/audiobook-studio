@@ -79,11 +79,20 @@ export const DemoApp: React.FC<{ server: SampleServer }> = ({ server }) => {
         </MemoryRouter>
       )}
       {route.page === 'handbook' && (
-        <main className="demo-handbook">
-          <Suspense fallback={null}>
-            <HelpReader page={route.topic} onOpen={topic => { window.location.hash = `/handbook/${topic}`; }} />
-          </Suspense>
-        </main>
+        <div className="demo-handbook">
+          <header className="demo-handbook__bar">
+            <a href="../index.html">Audiobook Studio</a>
+            <a href="https://github.com/senigami/audiobook-studio">GitHub</a>
+          </header>
+          <main>
+            <Suspense fallback={null}>
+              <HelpReader page={route.topic} onOpen={topic => { window.location.hash = `/handbook/${topic}`; }} />
+            </Suspense>
+          </main>
+          <footer className="demo-handbook__foot">
+            Published by <a href="https://brightodditypress.com/">Bright Oddity Press</a>
+          </footer>
+        </div>
       )}
       {route.page === 'scene' && (isStage()
         ? <SceneStage scene={scenes.find(item => item.id === route.id)!} server={server} />
