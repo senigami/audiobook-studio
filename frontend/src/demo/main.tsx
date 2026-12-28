@@ -19,13 +19,16 @@ import '@fontsource/space-grotesk/400.css';
 import '@fontsource/space-grotesk/600.css';
 import '@fontsource/space-grotesk/700.css';
 import '@/theme/index.css';
-import { applyTheme, loadThemePref } from '@/utils/theme';
+import { applyTheme, loadThemePref, saveThemePref } from '@/utils/theme';
 import { createSampleServer } from './sampleServer/server';
 import { installSampleServer } from './sampleServer/install';
 import { DemoApp } from './DemoApp';
+import { themeFromHash } from './route';
 
 const server = createSampleServer();
 installSampleServer(server);
+const theme = themeFromHash(window.location.hash);
+if (theme) saveThemePref(theme);
 applyTheme(loadThemePref());
 
 createRoot(document.getElementById('root')!).render(

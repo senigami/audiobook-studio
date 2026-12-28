@@ -129,6 +129,32 @@ test('with reduced motion nothing plays until Play', async ({ page }) => {
   await expect(player(page)).toHaveAttribute('data-scene-state', 'done', { timeout: 60_000 });
 });
 
+test('the button stays usable at the end, and stops the next run', async ({ page }) => {
+  await open(page, 'import-manuscript');
+  await page.getByRole('button', { name: 'Pause' }).focus();
+  await expect(player(page)).toHaveAttribute('data-scene-state', 'done', { timeout: 40_000 });
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeFocused();
+  // The next run would start after 4 s.
+  await expect(page.waitForFunction(
+    () => document.querySelector('[data-testid="scene"]')?.getAttribute('data-scene-state') !== 'done',
+    null, { timeout: 5_000 })).rejects.toThrow();
+  await page.keyboard.press('Space');
+  await expect(player(page)).toHaveAttribute('data-scene-state', 'playing');
+  await expect(player(page)).toHaveAttribute('data-scene-step', '1', { timeout: 15_000 });
+});
+
+test('an embedded scene opens in the theme its address names', async ({ page }) => {
+  for (const theme of ['dark', 'light']) {
+    await page.goto('about:blank');
+    await page.goto(`/index.html#/scene/add-book?embed=1&theme=${theme}`);
+    await expect(player(page)).toHaveAttribute('data-scene-step', '1');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(stage(page).locator('html')).toHaveAttribute('data-theme', theme);
+  }
+});
+
 // Writes pictures for a person to read; skipped unless a folder is named.
 test('screenshots', async ({ page }) => {
   test.skip(!process.env.SHOTS_DIR, 'SHOTS_DIR not set');

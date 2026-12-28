@@ -33,10 +33,14 @@ export default defineConfig(({ command, mode }) => {
   return {
     plugins: [react(), ...(command === 'build' && tourOnly ? [demoPublicAllowlist()] : [])],
     resolve: {
-      // Order matters: the specific seam alias must come before the '@' prefix alias.
+      // Order matters: the specific seam aliases must come before the '@' prefix alias.
       alias: [
         ...(tourOnly
-          ? [{ find: '@/demo/demoExtras', replacement: path.resolve(__dirname, 'src/demo/demoExtras.tour.ts') }]
+          ? [
+              { find: '@/demo/demoExtras', replacement: path.resolve(__dirname, 'src/demo/demoExtras.tour.ts') },
+              { find: '@/app/runtimeDebug', replacement: path.resolve(__dirname, 'src/demo/noDevRoutes.ts') },
+              { find: '@/utils/devMode', replacement: path.resolve(__dirname, 'src/demo/noDevMode.ts') },
+            ]
           : []),
         { find: '@tests', replacement: path.resolve(__dirname, './tests') },
         { find: '@', replacement: path.resolve(__dirname, './src') },

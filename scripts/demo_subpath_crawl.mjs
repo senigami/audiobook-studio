@@ -106,6 +106,10 @@ try {
   await side('Library');
   await screen('Library', 'The Whispering Vale');
   await page.getByText('The Whispering Vale', { exact: true }).first().click();
+  await tab('Book');
+  await screen('Book', /author|description/i);
+  await tab('Pronunciation');
+  await screen('Pronunciation', 'Add entry');
   await tab('Contents');
   await screen('Contents', 'Rain on the Hill');
   await tab('Cast');
@@ -117,6 +121,13 @@ try {
   await screen('Chapter editor', 'Render chapter');
   await side('Voices');
   await screen('Voices', 'Old Tom');
+  await page.getByRole('button', { name: 'More actions', exact: true }).click();
+  await page.getByText('Export voice…').click();
+  await page.getByRole('button', { name: /^(Export|Download)/ }).last().click();
+  await screen('Voice export', 'This is a demo, so that is switched off.');
+  if (page.context().pages().length > 1) fail('Voice export: opened another tab');
+  await tab('Discover');
+  await screen('Discover', '0 voices found');
   await side('Queue');
   await page.getByText('Show all').first().click();
   await screen('Queue', /history/i);

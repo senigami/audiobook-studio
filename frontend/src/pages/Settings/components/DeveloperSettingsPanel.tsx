@@ -77,7 +77,7 @@ export const DeveloperSettingsPanel: React.FC = () => {
       <DevLinkCard
         icon={Palette}
         title="Interactive Demo"
-        description="A guided tour of the Studio UI, hosted on GitHub Pages."
+        description="Studio on sample data, hosted on GitHub Pages."
         href="https://senigami.github.io/audiobook-studio/demo/#/"
         external
       />

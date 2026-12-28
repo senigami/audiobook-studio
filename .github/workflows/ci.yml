@@ -127,8 +127,8 @@ jobs:
       - name: Done markers in changed plan docs carry a PR, commit or path:line
         run: python scripts/check_plan_status_evidence.py --base origin/studio-2.0 --head HEAD
 
-  # Builds the tour-only demo bundle, then serves it from a subpath and crawls it in
-  # Chrome (broken images, >=400 responses, left nav after Home). A vite build is slow,
+  # Builds the public demo, then serves it from a subpath, crawls it and plays every scene in
+  # Chrome (broken images, page errors, >=400 responses, outside requests). A vite build is slow,
   # so on pull requests it runs only when something under frontend/ or a check changed.
   demo-build:
     name: Demo bundle check

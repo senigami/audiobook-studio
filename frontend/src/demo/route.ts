@@ -8,6 +8,12 @@ export type Route =
   | { page: 'stages' }
   | { page: 'styleguide' };
 
+/** `theme=light|dark` in the address, for a page that embeds a scene. */
+export const themeFromHash = (hash: string): 'light' | 'dark' | null => {
+  const theme = new URLSearchParams(hash.split('?')[1] ?? '').get('theme');
+  return theme === 'light' || theme === 'dark' ? theme : null;
+};
+
 /** Addresses the public build does not know, old ones included, open the app. */
 export const parseHash = (hash: string): Route => {
   const path = hash.replace(/^#/, '').split('?')[0];

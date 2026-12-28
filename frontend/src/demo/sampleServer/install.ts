@@ -72,6 +72,16 @@ const installSocket = (server: SampleServer) => {
   window.WebSocket = SampleSocket as unknown as typeof WebSocket;
 };
 
+/** A download or a server page opens a tab of its own, which would leave the demo. */
+const installWindowOpen = () => {
+  const original = window.open.bind(window);
+  window.open = (url, ...rest) => {
+    if (!isServerPath(String(url ?? ''))) return original(url, ...rest);
+    window.dispatchEvent(new CustomEvent('demo-blocked-action'));
+    return null;
+  };
+};
+
 const installAddresses = () => {
   const rewrite = (value: string) => (isServerPath(value) ? sampleAsset(value) : value);
   const setAttribute = Element.prototype.setAttribute;
@@ -102,7 +112,12 @@ const installAddresses = () => {
  * otherwise write into the real app's storage.
  */
 const installStorage = () => {
-  const theme = window.localStorage.getItem('studio-theme');
+  let theme: string | null = null;
+  try {
+    theme = window.localStorage.getItem('studio-theme');
+  } catch {
+    // Storage can be switched off in the browser; the demo's own is used either way.
+  }
   for (const name of ['localStorage', 'sessionStorage'] as const) {
     const items = new Map<string, string>();
     const memory: Storage = {
@@ -122,5 +137,6 @@ export const installSampleServer = (server: SampleServer) => {
   installStorage();
   installFetch(server);
   installSocket(server);
+  installWindowOpen();
   installAddresses();
 };

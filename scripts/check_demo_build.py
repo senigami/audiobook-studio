@@ -24,6 +24,8 @@ OTHER_STAGE_MARKERS = (
     "#/styleguide",
     "Choose a demo stage",
 )
+# Named after the page each chunk holds.
+INTERNAL_PAGE_FILES = ("DevProgressBarPage", "LiveOutputPage")
 # /logo.png is left out: the app's own markup uses it and the demo rewrites it.
 ROOT_ABSOLUTE = re.compile(r"""["'`(]/(demo-|textures)""")
 # Emitted by the build itself: the page and the bundled third-party licence notices.
@@ -37,6 +39,8 @@ def scan_build(outdir: Path, allowlist: list[str]) -> list[str]:
     allowed = set(allowlist)
 
     for rel in sorted(emitted):
+        if any(name in rel for name in INTERNAL_PAGE_FILES):
+            problems.append(f"{rel}: internal page in the public build")
         if rel in ALWAYS_EMITTED or rel.startswith("assets/") or rel in allowed:
             continue
         problems.append(f"unexpected file in the build: {rel}")

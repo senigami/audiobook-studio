@@ -1,10 +1,10 @@
 # SP10 — Code Organization Spec
 
 ```
-spec_version: 1.6.1
+spec_version: 1.6.2
 status: active
 created: 2026-06-10
-updated: 2026-12-27
+updated: 2026-12-28
 sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
          app/core/boot.py, app/core/config.py, app/core/security.py,
          app/db/state.py, app/engines/bridge.py, app/engines/registry.py,
@@ -20,6 +20,7 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 
 | Version | Date       | Summary                                                     |
 |---------|------------|-------------------------------------------------------------|
+| 1.6.2 | 2026-12-28 | §5.1: the public build also aliases out the dev routes and developer mode; a scene page takes `theme=` in its address. |
 | 1.6.1 | 2026-12-27 | §5.1: a scene page is a stage frame plus a caption bar at every width, and a step's target must be visible. |
 | 1.6.0 | 2026-12-27 | **The public demo is the real app on sample data (#675).** §5.1 rewritten: `demo/sampleServer/`, self-playing scenes, `demo/scenePlayer/`; the site-mockup tour stage, its redirect and `demoAsset()` are deleted. |
 | 1.5.6 | 2026-12-27 | Corrections: repository and frontend trees match the folders on disk. |
@@ -272,11 +273,11 @@ Live-event test frames MUST use types from
 ### 5.1 Public demo build
 
 - `frontend/vite.demo.config.ts` builds `frontend/src/demo/` into `docs/demo/` for GitHub Pages. The public build is the real `App` with no server: `#/` is the app, `#/scene/<id>` is one self-playing scene. `--mode full` (`npm run build:demo:full`, also `dev:demo`) adds the internal stages, the stage index (`#/stages`) and the styleguide.
-- Internal pages sit behind the `@/demo/demoExtras` seam, aliased to `demoExtras.tour.ts` in the public build. New code that needs them MUST go through the seam, never a direct static import from `DemoApp.tsx`.
+- Internal pages sit behind the `@/demo/demoExtras` seam, aliased to `demoExtras.tour.ts` in the public build, as are `@/app/runtimeDebug` (dev routes) and `@/utils/devMode` (always off). New code that needs them MUST go through the seam, never a direct static import from `DemoApp.tsx`.
 - `demo/sampleServer/` answers every request the app makes, from recorded answers in `data/*.json` over one in-memory store, and drives renders through a fake socket. An unknown write is refused with the demo toast; an unknown read is listed on `window.__demoMisses`.
 - `data/*.json` is written only by `frontend/tests/e2e/seeded/record_demo_data.py` (a real app on throwaway data). `tests/test_demo_sample_data.py` fails when a recorded route or field is gone.
 - The demo MUST work from any folder: the app runs in a `MemoryRouter` and server paths are rewritten before they reach the DOM. It MUST NOT request anything but its own files.
-- Scenes live in `demo/scenes/` and are played by `demo/scenePlayer/`. A step targets a control by CSS selector (optionally `:text("Label")`), never by coordinates. A control that is missing, off the stage, covered or invisible ends the scene in `error`, naming scene, step and selector. At every width a scene page is two parts: a same-origin stage frame (1100 by 700, inert and `aria-hidden`) that runs the steps and draws the pointer, and a caption bar with Pause in the outer page. The stage is scaled to fit, never below 0.8, and pans to keep the control in use in sight; the two talk by `postMessage`.
+- Scenes live in `demo/scenes/` and are played by `demo/scenePlayer/`. A step targets a control by CSS selector (optionally `:text("Label")`), never by coordinates. A control that is missing, off the stage, covered or invisible ends the scene in `error`, naming scene, step and selector. At every width a scene page is two parts: a same-origin stage frame (1100 by 700, inert and `aria-hidden`) that runs the steps and draws the pointer, and a caption bar with Pause in the outer page. The stage is scaled to fit, never below 0.8, and pans to keep the control in use in sight; the two talk by `postMessage`. An embedding page sets the first theme with `theme=light|dark` in the scene's address and later changes with a `studio-scene` message.
 - The public build copies only the files listed in `frontend/demo-public-allowlist.json`.
 - Checks: `python scripts/check_demo_build.py`, `node scripts/demo_subpath_crawl.mjs <dist>`, and `DEMO_DIST=<dist> npx playwright test -c playwright.scenes.config.ts`.
 

@@ -6,6 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { saveThemePref } from '@/utils/theme';
 import type { Scene, SceneState } from './playScene';
+import { themeFromHash } from '../route';
 import { SCENE_COMMAND, SCENE_STATE } from './SceneStage';
 import './scene.css';
 
@@ -20,11 +21,12 @@ const offset = (view: number, stage: number, point: number) =>
 export const ScenePlayer: React.FC<{ scene: Scene; embed: boolean }> = ({ scene, embed }) => {
   const [state, setState] = useState<SceneState | null>(null);
   const [run, setRun] = useState(0);
+  const [resting, setResting] = useState(false);
   const [view, setView] = useState({ width: STAGE.width, height: STAGE.height });
   const [focus, setFocus] = useState({ x: 0, y: 0 });
   const viewRef = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
-  const theme = useRef<string | null>(null);
+  const theme = useRef<string | null>(themeFromHash(window.location.hash));
 
   const send = (message: object) => frame.current?.contentWindow?.postMessage(message, window.location.origin);
 
@@ -58,17 +60,26 @@ export const ScenePlayer: React.FC<{ scene: Scene; embed: boolean }> = ({ scene,
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
+  const restart = () => {
+    setState(null);
+    setResting(false);
+    setRun(last => last + 1);
+  };
+
   useEffect(() => {
-    if (state?.status !== 'done') return;
-    const timer = setTimeout(() => {
-      setState(null);
-      setRun(last => last + 1);
-    }, LOOP_PAUSE_MS);
+    if (state?.status !== 'done' || resting) return;
+    const timer = setTimeout(restart, LOOP_PAUSE_MS);
     return () => clearTimeout(timer);
-  }, [state?.status]);
+  }, [state?.status, resting]);
 
   const status = state?.status ?? 'playing';
-  const toggle = () => send({ type: SCENE_COMMAND, command: status === 'paused' ? 'play' : 'pause' });
+  const waiting = status === 'paused' || resting;
+  const toggle = () => {
+    if (status !== 'done') send({ type: SCENE_COMMAND, command: waiting ? 'play' : 'pause' });
+    // At the end there is nothing to pause but the next run.
+    else if (resting) restart();
+    else setResting(true);
+  };
 
   const scale = Math.max(MIN_SCALE, Math.min(1, view.width / STAGE.width, view.height / STAGE.height));
   const x = offset(view.width, STAGE.width * scale, focus.x * scale);
@@ -93,8 +104,8 @@ export const ScenePlayer: React.FC<{ scene: Scene; embed: boolean }> = ({ scene,
         <p aria-live="polite" data-testid="scene-caption">
           {state?.error || state?.caption || scene.title}
         </p>
-        <button type="button" className="btn-glass" onClick={toggle} disabled={status === 'error' || status === 'done'}>
-          {status === 'paused' ? 'Play' : 'Pause'}
+        <button type="button" className="btn-glass" onClick={toggle} disabled={status === 'error'}>
+          {waiting ? 'Play' : 'Pause'}
         </button>
       </div>
     </div>

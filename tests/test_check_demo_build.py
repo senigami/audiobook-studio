@@ -46,6 +46,12 @@ def test_other_stage_code_is_flagged(tmp_path):
         assert any(word in p for p in problems), word
 
 
+def test_internal_page_files_are_flagged(tmp_path):
+    for name in ("DevProgressBarPage-a1.js", "LiveOutputPage-b2.js"):
+        problems = _load().scan_build(_tree(tmp_path, extra={f"assets/{name}": "x"}), ALLOW)
+        assert any(name in p for p in problems), name
+
+
 def test_root_absolute_asset_paths_are_flagged(tmp_path):
     for body in ('x="/demo-covers/a.jpg"', 'x="/textures/p.jpg"'):
         problems = _load().scan_build(_tree(tmp_path, js=body), ALLOW)

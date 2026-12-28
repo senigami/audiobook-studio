@@ -1,6 +1,6 @@
 /** An in-memory stand-in for the backend: routes over one store, and a socket. */
 
-import { createRenderer, queueRows, snapshot } from './renders';
+import { createRenderer, snapshot } from './renders';
 import { createStore, type Store } from './store';
 import { WRITES, type Reply } from './writes';
 
@@ -18,7 +18,7 @@ const STOCK_VOICES = [
 ];
 
 export const createSampleServer = () => {
-  let store: Store = createStore();
+  const store: Store = createStore();
   const listeners = new Set<(frame: unknown) => void>();
   const emit = (frame: unknown) => listeners.forEach(listener => listener(structuredClone(frame)));
   const renderer = createRenderer(() => store, emit);
@@ -37,7 +37,7 @@ export const createSampleServer = () => {
       };
     }
     // The demo has no way out to Hugging Face, so a search finds nothing.
-    if (path === '/api/voices/huggingface/search') return { status: 200, body: { results: [] } };
+    if (path === '/api/voices/huggingface/search') return { status: 200, body: [] };
     // A cloud engine's own voices come from its service, so these are made up here.
     if (path === '/api/engines/elevenlabs/voices') {
       return { status: 200, body: { voices: STOCK_VOICES } };
@@ -76,15 +76,8 @@ export const createSampleServer = () => {
     },
     /** What the real server sends a new socket. */
     hello: () => snapshot(store),
-    reset() {
-      renderer.stop();
-      store = createStore();
-      window.__demoMisses = [];
-    },
     hold: renderer.hold,
     setRenderPace: renderer.setPace,
-    /** For scenes that start part way through a render. */
-    hasQueued: () => queueRows(store).length > 0,
   };
 };
 
