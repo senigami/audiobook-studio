@@ -7,7 +7,7 @@ export function HelpPage() {
   const navigate = useNavigate();
   return (
     <HelpReader
-      page={page || null}
+      page={page?.replace(/\/+$/, '') || null}
       hrefFor={next => `/help/${next}`}
       onOpen={next => navigate(`/help/${next}`)}
       onOpenScreen={screen => navigate(screenPath(screen))}

@@ -73,6 +73,11 @@ describe('HelpReader', () => {
     expect(heading()).toHaveFocus();
   });
 
+  it('opens a topic whose address ends in a slash', () => {
+    app('/help/user-guide/voice-lab/');
+    expect(heading()).toHaveTextContent('Voice Lab');
+  });
+
   it('says a deeper address is not a topic', () => {
     app('/help/a/b/c');
     expect(heading()).toHaveTextContent("That topic isn't here");

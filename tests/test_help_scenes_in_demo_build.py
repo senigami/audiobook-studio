@@ -26,14 +26,22 @@ def test_built_demo_has_every_scene_the_help_pages_show():
     assert missing == [], "rebuild docs/demo: npm -C frontend run build:demo"
 
 
-def _letters(text: str) -> str:
-    text = re.sub(r"\\u([0-9a-fA-F]{4})", lambda match: chr(int(match[1], 16)), text)
-    return re.sub(r"[^a-zA-Z0-9]+", "", text.replace("\\n", " "))
+def _unescaped(js: str) -> str:
+    """The text of the bundle's string literals, with the escapes undone."""
+    def plain(match: re.Match) -> str:
+        code = match[1]
+        return chr(int(code[1:], 16)) if len(code) > 1 else {"n": "\n", "r": "\r", "t": "\t"}.get(code, code)
+
+    return re.sub(r"\\(u[0-9a-fA-F]{4}|.)", plain, js)
+
+
+def _one_line(text: str) -> str:
+    return " ".join(text.split())
 
 
 def test_built_demo_has_the_text_of_every_help_page():
-    built = _letters("".join(path.read_text(encoding="utf-8") for path in BUNDLE.glob("*.js")))
+    built = _one_line(_unescaped("".join(path.read_text(encoding="utf-8") for path in BUNDLE.glob("*.js"))))
     pages = sorted(PAGES.glob("*/*.md"))
     assert pages
-    stale = [str(page.relative_to(PAGES)) for page in pages if _letters(page.read_text(encoding="utf-8")) not in built]
+    stale = [str(page.relative_to(PAGES)) for page in pages if _one_line(page.read_text(encoding="utf-8")) not in built]
     assert stale == [], "rebuild docs/demo: npm -C frontend run build:demo"
