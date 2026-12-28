@@ -30,7 +30,7 @@ import {
 } from '../WorkspaceContext';
 import { PaintingHud } from '../PaintingHud';
 import { ACTIVE_STATUSES } from '@/utils/jobStatus';
-import { changedSpanIds, snapshotAssignments, type AssignmentSnapshot } from './modeExitRender';
+import { changedSpanIds, markSent, trackCast, type CastTracker } from './modeExitRender';
 import { castRenderAction } from './renderAction';
 import { CueEditor } from './CueEditor';
 import type { LineAnchor } from '@/pages/ChapterEditor/components/ScriptView';
@@ -145,6 +145,7 @@ const CastToolBody: React.FC = () => {
     segments,
     characters,
     handleGenerateWithFallback,
+    renderAfterLeaving,
     firstSpanGroupNumber,
     handleScriptAssign,
     handleScriptAssignRange,
@@ -235,23 +236,56 @@ const CastToolBody: React.FC = () => {
   };
 
   // Leaving Cast queues a render of exactly the lines whose voice changed
-  // since Cast opened on this chapter. The switch does not wait for it.
-  const assignmentSnapshotRef = useRef<AssignmentSnapshot | null>(null);
+  // since Cast opened on this chapter, or since the last render sent from it.
+  // The switch does not wait for it.
+  const trackerRef = useRef<CastTracker | null>(null);
+  const latestSpansRef = useRef(scriptViewData?.spans);
+  useLayoutEffect(() => {
+    latestSpansRef.current = scriptViewData?.spans;
+  });
   useEffect(() => {
     if (!scriptViewData || !activeChapterId) return;
-    if (assignmentSnapshotRef.current?.chapterId === activeChapterId) return;
-    assignmentSnapshotRef.current = snapshotAssignments(activeChapterId, scriptViewData.spans);
+    if (trackerRef.current?.chapterId === activeChapterId) return;
+    trackerRef.current = trackCast(activeChapterId, scriptViewData.spans);
   }, [scriptViewData, activeChapterId]);
 
+  // Without this, leaving Cast renders the same lines a second time, which
+  // throws away the chapter audio the first render just finished.
+  const renderChapter = () => {
+    const tracker = trackerRef.current;
+    const atClick = scriptViewData?.spans;
+    handleQueue((accepted) => {
+      if (tracker && atClick) markSent(tracker, accepted.then((ok) => (ok ? atClick : [])));
+    });
+  };
+  // Committing text can give lines new ids. The render promise settles after
+  // the reload that brings them in, so read the lines then.
+  const commitTextAndRender = () => {
+    const tracker = trackerRef.current;
+    void handleConfirmResync(true, (accepted) => {
+      const atSend = new Map((latestSpansRef.current ?? []).map((span) => [span.id, span]));
+      // A line painted while the render was being sent keeps its earlier voice here, so it still counts as changed.
+      const covered = () => (latestSpansRef.current ?? []).map((span) => atSend.get(span.id) ?? span);
+      if (tracker) markSent(tracker, accepted.then((ok) => (ok ? covered() : [])));
+    });
+  };
+  const renderLines = (spanIds: string[]) => {
+    const tracker = trackerRef.current;
+    const atClick = scriptViewData?.spans ?? [];
+    const taken = handleGenerateWithFallback(spanIds);
+    if (tracker) markSent(tracker, taken.then((ids) => atClick.filter((span) => ids.includes(span.id))));
+  };
+
   useModeExit(() => {
-    const snapshot = assignmentSnapshotRef.current;
-    assignmentSnapshotRef.current = null;
-    if (!snapshot || !scriptViewData || snapshot.chapterId !== activeChapterId) return;
+    const tracker = trackerRef.current;
+    trackerRef.current = null;
+    if (!tracker || !scriptViewData || tracker.chapterId !== activeChapterId) return;
     // The server decides the new span IDs for a word paint. Wait for the
-    // collector before comparing, including when the visible script is unchanged.
-    void (flushAssignments?.() ?? Promise.resolve(undefined)).then((settled) => {
-      const changed = changedSpanIds(snapshot, settled?.spans ?? scriptViewData.spans);
-      if (changed.length > 0) void handleGenerateWithFallback(changed);
+    // collector before comparing, including when the visible script is unchanged,
+    // and for any render still being sent.
+    void Promise.all([flushAssignments?.(), tracker.sending]).then(([settled]) => {
+      const changed = changedSpanIds(tracker, settled?.spans ?? scriptViewData.spans);
+      if (changed.length > 0) void renderAfterLeaving(changed);
     });
   });
 
@@ -276,8 +310,8 @@ const CastToolBody: React.FC = () => {
     onSaveAndPrev: previousChapterId ? () => void navigateToChapter(previousChapterId) : undefined,
     onSaveAndNext: nextChapterId ? () => void navigateToChapter(nextChapterId) : undefined,
     onCommitText: hasUnsavedChanges ? handleRequestResyncPreview : undefined,
-    onRender: handleQueue,
-    onComplete: queueButtonLabel === 'Complete' ? handleQueue : undefined,
+    onRender: renderChapter,
+    onComplete: queueButtonLabel === 'Complete' ? renderChapter : undefined,
     renderLabel: renderAction.label,
     renderDisabled: submitting || saving || Boolean(renderAction.blockedReason),
     renderBlockedReason: renderAction.blockedReason,
@@ -616,7 +650,7 @@ const CastToolBody: React.FC = () => {
               engines={engines}
               speakerProfiles={speakerProfiles}
               fallbackVoiceName={chapter?.speaker_profile_name || effectiveProjectVoice || null}
-              onGenerateBatch={(spanIds) => void handleGenerateWithFallback(spanIds)}
+              onGenerateBatch={renderLines}
               groupNumberForSpan={firstSpanGroupNumber}
               pendingSpanIds={chapterRenderPendingSegmentIds}
               renderingSpanIds={chapterRenderRenderingSegmentIds}
@@ -701,7 +735,7 @@ const CastToolBody: React.FC = () => {
           submitting={submitting}
           queueLabel={queueButtonLabel}
           queueTitle={queueButtonTitle}
-          onQueue={handleQueue}
+          onQueue={renderChapter}
           onStopAll={handleStopAll}
           onCopyDebugState={handleCopyDebugState}
           onCommitSourceText={handleRequestResyncPreview}
@@ -752,7 +786,7 @@ const CastToolBody: React.FC = () => {
         isOpen={isPreviewingResync}
         data={resyncPreviewData}
         loading={isResyncing || (isPreviewingResync && !resyncPreviewData)}
-        onConfirm={() => void handleConfirmResync(true)}
+        onConfirm={commitTextAndRender}
         onApply={() => void handleConfirmResync(false)}
         onCancel={() => setIsPreviewingResync(false)}
       />

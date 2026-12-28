@@ -131,7 +131,8 @@ def api_add_to_queue(
             existing = [item for item in get_queue() if item['chapter_id'] == chapter_id and item['status'] not in ('done', 'failed', 'cancelled')]
             if existing:
                 broadcast_queue_update()
-                return JSONResponse({"status": "ok", "queue_id": existing[0]['id']})
+                # Nothing new was queued, and the job already there may cover other lines.
+                return JSONResponse({"status": "ok", "queue_id": existing[0]['id'], "already_queued": True})
             return JSONResponse({"status": "error", "message": "Chapter already in queue"}, status_code=400)
 
         # Sync with job database

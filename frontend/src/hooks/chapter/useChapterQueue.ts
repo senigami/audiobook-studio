@@ -30,12 +30,13 @@ export const useChapterQueue = (
 
   const isCurrent = useCallback(() => chapterVisit.isCurrent(), [chapterVisit]);
 
+  /** Resolves to the lines the server took; empty when it was refused. */
   const handleGenerate = useCallback(async (
     sids: string[], 
     effectiveSelectedVoice: string,
     onBlocked: (msg: string) => void
-  ) => {
-    if (!isCurrent()) return;
+  ): Promise<string[]> => {
+    if (!isCurrent()) return [];
     const uniqueIds = Array.from(new Set(sids));
     const freshIds = uniqueIds.filter(id => {
         const seg = segments.find(s => s.id === id);
@@ -45,7 +46,7 @@ export const useChapterQueue = (
             && !pendingGenerationIdsRef.current.has(id);
     });
 
-    if (freshIds.length === 0) return;
+    if (freshIds.length === 0) return [];
 
     const requiredVoiceNames = Array.from(new Set(
       freshIds
@@ -61,7 +62,7 @@ export const useChapterQueue = (
       
     if (blockedVoice) {
       onBlocked(blockedVoice.message || 'This voice is unavailable.');
-      return;
+      return [];
     }
 
     const now = Date.now();
@@ -85,33 +86,37 @@ export const useChapterQueue = (
             ms: Math.round(performance.now() - requestStartedAt),
           });
         }
+        return freshIds;
     } catch (e) {
         console.error(e);
         freshIds.forEach(id => {
             pendingGenerationIdsRef.current.delete(id);
             pendingGenerationTimesRef.current.delete(id);
         });
-        if (!isCurrent()) return;
+        if (!isCurrent()) return [];
         onBlocked(e instanceof Error ? e.message : 'This segment could not be queued.');
         setGeneratingSegmentIds(prev => {
             const next = new Set(prev);
             freshIds.forEach(id => next.delete(id));
             return next;
         });
+        return [];
     }
   }, [segments, speakerProfiles, engines, isCurrent, setGeneratingSegmentIds, pendingGenerationIdsRef, pendingGenerationTimesRef]);
 
+  /** Resolves true once the server has taken the render, false when it was refused
+   *  or the chapter already had a job, which may cover other lines. */
   const executeQueue = useCallback(async (
     effectiveSelectedVoice: string,
     onBlocked: (msg: string) => void,
     onSuccess: (msg: string) => void,
     force: boolean = false
-  ) => {
-    if (!isCurrent()) return;
+  ): Promise<boolean> => {
+    if (!isCurrent()) return false;
     const queueVoiceStatus = resolveVoiceEngineStatus(effectiveSelectedVoice || getDefaultVoiceProfileName(speakerProfiles || []), engines, speakerProfiles);
     if (!queueVoiceStatus.enabled) {
       onBlocked(queueVoiceStatus.message || 'The selected voice is unavailable.');
-      return;
+      return false;
     }
     if (queueSyncTimerRef.current) {
       clearTimeout(queueSyncTimerRef.current);
@@ -119,9 +124,11 @@ export const useChapterQueue = (
     }
     setSubmitting(true);
     const queueStartedAt = performance.now();
+    let accepted = false;
     try {
         onSuccess('Queued. Keep this page open to watch progress.');
-        await api.addProcessingQueue(projectId, chapterId, 0, effectiveSelectedVoice || undefined, force);
+        const queued = await api.addProcessingQueue(projectId, chapterId, 0, effectiveSelectedVoice || undefined, force);
+        accepted = !queued?.already_queued;
         if (shouldLogLoadTimings) {
           recordStudioDebugSnapshot('queue:chapter submitted', {
             projectId,
@@ -130,7 +137,7 @@ export const useChapterQueue = (
           });
         }
         await loadChapter('queue-submit');
-        if (!isCurrent()) return;
+        if (!isCurrent()) return accepted;
         queueSyncTimerRef.current = setTimeout(async () => {
           queueSyncTimerRef.current = null;
           try { await loadChapter('queue-sync-delay'); } 
@@ -139,6 +146,7 @@ export const useChapterQueue = (
     } catch (e) {
         onBlocked(e instanceof Error ? e.message : 'Failed to queue chapter.');
     } finally { setSubmitting(false); }
+    return accepted;
   }, [chapterId, projectId, speakerProfiles, engines, loadChapter, isCurrent, queueSyncTimerRef, setSubmitting]);
 
   const generatingSegmentJob = useMemo(() => {

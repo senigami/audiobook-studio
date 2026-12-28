@@ -1,9 +1,9 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.43.0
+spec_version: 1.44.0
 status: active
-updated: 2026-12-27
+updated: 2026-12-28
 created: 2026-06-10
 sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/state_job_guards.py, app/db/state_job_audio.py, app/db/queue.py, app/db/reconcile.py,
          app/domain/chapters/render_output.py,
@@ -44,6 +44,7 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
 
 ## Changelog
 
+| 1.44.0  | 2026-12-28 | **Queueing a chapter that already has a job says so (#688).** `POST /api/processing_queue` still answers `ok` with the existing `queue_id`, and now adds `already_queued: true`. Nothing new was queued, and that job may cover other lines, so a caller must not read it as its render being accepted. |
 | 1.43.0  | 2026-12-27 | **A chapter on an engine without segment orchestration renders line by line; paused time is left out of the observed ETA (#670, #672).** `chapter_queue_engine` queues it as `mixed` (§3.10). Pause and resume now broadcast `queue_paused` (§7.1). §8.1 subtracts paused time from `elapsed`. A rebuild is one request that checks everything before it deletes audio, and recovery uses the live default-voice chain and engine rule (§3.7). |
 | 1.42.0  | 2026-12-27 | **Queue rows store their `kind` (#337).** `processing_queue` has a `kind` column (migration version 5; see `data-model.md`). `get_queue()` returns the stored kind and falls back to `engine` only for a row whose job object is not written yet. What the queue shows is unchanged. |
 | 1.41.1 | 2026-12-27 | Corrections: `ResourceClaim.manifest_max` and factories, recovery helper locations, Voxtral bake location, line citations replaced by names. |

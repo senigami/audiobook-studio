@@ -10,7 +10,7 @@ export function useChapterPlayback(
   segments: ChapterSegment[],
   chunkGroups: ChunkGroup[],
   generatingSegmentIds: Set<string>,
-  onGenerate: (sids: string[]) => Promise<void>,
+  onGenerate: (sids: string[]) => Promise<unknown>,
   audioGroups: AudioGroup[] = []
 ) {
   const [playingSegmentId, setPlayingSegmentId] = useState<string | null>(null);

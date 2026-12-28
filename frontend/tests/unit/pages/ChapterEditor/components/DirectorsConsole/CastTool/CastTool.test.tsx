@@ -117,7 +117,7 @@ vi.mock('@/pages/ChapterEditor/components/QueueNotice', () => ({
 }));
 
 vi.mock('@/pages/ChapterEditor/components/ScriptView', () => ({
-  ScriptView: ({ viewMode, showSafeText, showNumbers, activeCharacterId, onAssign, onPaintTarget, paintArmed, brushSize, onMatchVoice, onOpenCue, data }: any) => (
+  ScriptView: ({ viewMode, showSafeText, showNumbers, activeCharacterId, onAssign, onPaintTarget, paintArmed, brushSize, onMatchVoice, onOpenCue, onGenerateBatch, data }: any) => (
     <div
       data-testid="script-view"
       data-view-mode={viewMode}
@@ -135,6 +135,7 @@ vi.mock('@/pages/ChapterEditor/components/ScriptView', () => ({
           <button type="button" data-testid={`paint-${span.id}`} onClick={() => onPaintTarget?.({ kind: 'spans', spanIds: [span.id], anchorSpanId: span.id }, null)}>paint</button>
           <button type="button" data-testid={`match-${span.id}`} onClick={() => onMatchVoice?.(span)}>match</button>
           <button type="button" data-testid={`glyph-${span.id}`} onClick={() => onOpenCue?.(span.id, null)}>cue</button>
+          <button type="button" data-testid={`render-${span.id}`} onClick={() => onGenerateBatch?.([span.id])}>render</button>
         </span>
       ))}
     </div>
@@ -217,6 +218,7 @@ function mockStudioChapter(chapterId: string, overrides: Record<string, unknown>
     characters: [],
     handleGenerate: vi.fn(),
     handleGenerateWithFallback: vi.fn(),
+    renderAfterLeaving: vi.fn(),
     handleScriptAssign: vi.fn(),
     handleScriptAssignRange: vi.fn(),
     handleScriptAssignEntries: vi.fn(),
@@ -472,8 +474,8 @@ describe('CastTool', () => {
 
       act(() => shell.exit?.());
       expect(latestStudioChapterState.flushAssignments).toHaveBeenCalledTimes(1);
-      await waitFor(() => expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledTimes(1));
-      expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledWith(['b', 'c2']);
+      await waitFor(() => expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledTimes(1));
+      expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledWith(['b', 'c2']);
     });
 
     it('renders a word paint that settles after leaving Cast', async () => {
@@ -485,7 +487,103 @@ describe('CastTool', () => {
       act(() => shell.exit?.());
       expect(flushAssignments).toHaveBeenCalled();
       await act(async () => settle(scriptData([span('a', null), span('a2', 'marcus')])));
-      expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledWith(['a2']);
+      expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledWith(['a2']);
+    });
+
+    describe('after a chapter render sent from Cast', () => {
+      const tree = () => (
+        <MemoryRouter initialEntries={['/book/book-1/chapter/c1?chapter=c1']}>
+          <WorkspaceHarness>
+            <Routes>
+              <Route path="/book/:bookId/chapter/:chapterId" element={<CastToolBody />} />
+            </Routes>
+          </WorkspaceHarness>
+        </MemoryRouter>
+      );
+      const castThenRender = async (accepted: boolean) => {
+        mockBookDataContext();
+        const handleQueue = vi.fn((onSubmit?: (sent: Promise<boolean>) => void) => onSubmit?.(Promise.resolve(accepted)));
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null), span('b', null)]), handleQueue });
+        const view = renderCast();
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a', 'marcus'), span('b', null)]), handleQueue });
+        view.rerender(tree());
+        await act(async () => { shell.actions?.onRender?.(); });
+        return { ...view, handleQueue };
+      };
+      const leave = () => act(async () => { shell.exit?.(); });
+
+      it('does not render the cast lines again on leaving', async () => {
+        await castThenRender(true);
+        await leave();
+        expect(latestStudioChapterState.flushAssignments).toHaveBeenCalledTimes(1);
+        expect(latestStudioChapterState.renderAfterLeaving).not.toHaveBeenCalled();
+      });
+
+      it('renders only a line cast after that render', async () => {
+        const { rerender, handleQueue } = await castThenRender(true);
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a', 'marcus'), span('b', 'dov')]), handleQueue });
+        rerender(tree());
+        await leave();
+        expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledWith(['b']);
+      });
+
+      it.each([
+        ['does not render committed text again when its lines came back with new ids', true, null],
+        ['still renders committed text whose render was refused after the reload', false, ['a-new', 'b-new']],
+      ])('%s', async (_name, accepted, onLeave) => {
+        mockBookDataContext();
+        let answer!: (ok: boolean) => void;
+        const handleConfirmResync = vi.fn(async (_render: boolean, onSubmit?: (sent: Promise<boolean>) => void) => {
+          onSubmit?.(new Promise((resolve) => { answer = resolve; }));
+        });
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null)]), handleConfirmResync });
+        const { rerender } = renderCast();
+        await act(async () => { screen.getByText('preview-confirm').click(); });
+        // The reload lands before the answer, as it does in the app.
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a-new', null), span('b-new', null)]), handleConfirmResync });
+        rerender(tree());
+        await act(async () => { answer(accepted); });
+        await leave();
+        expect(latestStudioChapterState.flushAssignments).toHaveBeenCalledTimes(1);
+        if (onLeave) expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledWith(onLeave);
+        else expect(latestStudioChapterState.renderAfterLeaving).not.toHaveBeenCalled();
+      });
+
+      it('waits for a render still being sent when leaving', async () => {
+        mockBookDataContext();
+        let answer!: (ok: boolean) => void;
+        const handleQueue = vi.fn((onSubmit?: (sent: Promise<boolean>) => void) => onSubmit?.(new Promise((resolve) => { answer = resolve; })));
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null)]), handleQueue });
+        const { rerender } = renderCast();
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a', 'marcus')]), handleQueue });
+        rerender(tree());
+        act(() => shell.actions?.onRender?.());
+        await leave();
+        await act(async () => { answer(true); });
+        expect(latestStudioChapterState.flushAssignments).toHaveBeenCalledTimes(1);
+        expect(latestStudioChapterState.renderAfterLeaving).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['leaves out a line already rendered from the script view', ['a'], ['b']],
+        ['still renders a line whose own render was refused', [], ['a', 'b']],
+      ])('%s', async (_name, taken, onLeave) => {
+        mockBookDataContext();
+        const handleGenerateWithFallback = vi.fn().mockResolvedValue(taken);
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null), span('b', null)]), handleGenerateWithFallback });
+        const { rerender } = renderCast();
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a', 'marcus'), span('b', 'dov')]), handleGenerateWithFallback });
+        rerender(tree());
+        await act(async () => { screen.getByTestId('render-a').click(); });
+        await leave();
+        expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledWith(onLeave);
+      });
+
+      it('still renders the cast lines when the render was refused', async () => {
+        await castThenRender(false);
+        await leave();
+        expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledWith(['a']);
+      });
     });
 
     it('queues nothing when no voice changed', () => {
@@ -493,7 +591,7 @@ describe('CastTool', () => {
       mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null), span('b', 'marcus')]) });
       renderCast();
       act(() => shell.exit?.());
-      expect(latestStudioChapterState.handleGenerateWithFallback).not.toHaveBeenCalled();
+      expect(latestStudioChapterState.renderAfterLeaving).not.toHaveBeenCalled();
     });
   });
 

@@ -443,7 +443,7 @@ export function useStudioChapter({
 
   const handleGenerateWithFallback = useCallback(
     async (segmentIds: string[]) => {
-      await handleGenerate(segmentIds, effectiveSelectedVoice, (msg) => {
+      return handleGenerate(segmentIds, effectiveSelectedVoice, (msg) => {
         setConfirmConfig({
           title: 'Generation Blocked',
           message: msg,
@@ -454,6 +454,20 @@ export function useStudioChapter({
     },
     [effectiveSelectedVoice, handleGenerate],
   );
+
+  // For lines sent as the editor closes. It runs after unmount, when
+  // `handleGenerate` drops its calls, so it keeps no editor state.
+  const renderAfterLeaving = useCallback(async (segmentIds: string[]) => {
+    try {
+      await api.generateSegments(segmentIds, effectiveSelectedVoice || undefined);
+    } catch (error) {
+      console.error('Render after leaving failed', error);
+      emitToast("Couldn't render the changed lines", undefined, {
+        tone: 'error',
+        detail: error instanceof Error ? error.message : 'Use Complete render to try again.',
+      });
+    }
+  }, [effectiveSelectedVoice]);
 
   const {
     playingSegmentId,
@@ -593,7 +607,10 @@ export function useStudioChapter({
     }
   }, [chapter?.text_content, chapterId, text]);
 
-  const handleConfirmResync = useCallback(async (render: boolean = true) => {
+  const handleConfirmResync = useCallback(async (
+    render: boolean = true,
+    onSubmit?: (accepted: Promise<boolean>) => void,
+  ) => {
     setIsResyncing(true);
     try {
       const success = await handleSave(title, text);
@@ -609,7 +626,9 @@ export function useStudioChapter({
           confirmText: 'OK',
         });
         const onSuccess = (msg: string) => setQueueNotice(msg);
-        await executeQueue(effectiveSelectedVoice, onBlocked, onSuccess, false);
+        const accepted = executeQueue(effectiveSelectedVoice, onBlocked, onSuccess, false);
+        onSubmit?.(accepted);
+        await accepted;
       }
     } finally {
       setIsResyncing(false);
@@ -717,7 +736,14 @@ export function useStudioChapter({
     });
   }, [renderRunning, chapter?.title, stopRenderNow]);
 
-  const handleQueue = useCallback(() => {
+  // `onSubmit` runs when the render is sent, after any confirmation, with a
+  // promise of whether it was accepted.
+  const handleQueue = useCallback((onSubmit?: (accepted: Promise<boolean>) => void) => {
+    const submit = async (force: boolean) => {
+      const accepted = executeQueue(effectiveSelectedVoice, onBlocked, onSuccess, force);
+      onSubmit?.(accepted);
+      await accepted;
+    };
     const onBlocked = (msg: string) => setConfirmConfig({
       title: 'Queue Blocked',
       message: msg,
@@ -732,7 +758,7 @@ export function useStudioChapter({
         message: REBUILD_CONFIRM.message,
         onConfirm: async () => {
           setConfirmConfig(null);
-          await executeQueue(effectiveSelectedVoice, onBlocked, onSuccess, true);
+          await submit(true);
         },
         confirmText: REBUILD_CONFIRM.confirmText,
         isDestructive: true,
@@ -742,12 +768,12 @@ export function useStudioChapter({
         ...largeChapterConfirm(chapter.char_count),
         onConfirm: async () => {
           setConfirmConfig(null);
-          await executeQueue(effectiveSelectedVoice, onBlocked, onSuccess);
+          await submit(false);
         },
         isDestructive: false,
       });
     } else {
-      executeQueue(effectiveSelectedVoice, onBlocked, onSuccess);
+      void submit(false);
     }
   }, [chapter?.char_count, chapterId, executeQueue, effectiveSelectedVoice, shouldWarnBeforeRequeue]);
 
@@ -1043,6 +1069,7 @@ export function useStudioChapter({
     playbackBlockStartIds,
     handleRequestResyncPreview,
     handleConfirmResync,
+    renderAfterLeaving,
     handleExportAudio,
     hasRenderedSegments,
     hasPartialSegmentProgress,
