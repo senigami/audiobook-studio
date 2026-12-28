@@ -53,4 +53,21 @@ describe('sample server', () => {
     expect(status()).toBe('preparing');
     vi.useRealTimers();
   });
+
+  it('gives a new job a whole step after the one that was held is cancelled', () => {
+    vi.useFakeTimers();
+    const server = createSampleServer();
+    const queue = (chapter: string) => server.handle('POST', '/api/processing_queue', { project_id: 'book-vale', chapter_id: chapter }).body.queue_id;
+    const cancelled = queue('ch-vale-2');
+    vi.advanceTimersByTime(STEP_MS - 10);
+    server.hold(true);
+    server.handle('DELETE', `/api/processing_queue/${cancelled}`);
+    server.hold(false);
+
+    const next = queue('ch-vale-3');
+    vi.advanceTimersByTime(STEP_MS - 10);
+
+    expect(server.handle('GET', '/api/processing_queue').body.find((row: any) => row.id === next).status).toBe('queued');
+    vi.useRealTimers();
+  });
 });

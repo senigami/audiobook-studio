@@ -121,7 +121,11 @@ export const createRenderer = (store: () => Store, emit: (frame: unknown) => voi
   };
 
   const start = () => {
-    if (timer || held || store().paused || !queueRows(store()).some(isActive)) return;
+    if (timer || held || store().paused) return;
+    if (!queueRows(store()).some(isActive)) {
+      left = null;
+      return;
+    }
     const wait = left ?? stepMs;
     left = null;
     stepEnds = Date.now() + wait;
