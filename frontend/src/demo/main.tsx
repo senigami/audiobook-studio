@@ -23,11 +23,11 @@ import { applyTheme, loadThemePref, saveThemePref } from '@/utils/theme';
 import { createSampleServer } from './sampleServer/server';
 import { installSampleServer } from './sampleServer/install';
 import { DemoApp } from './DemoApp';
-import { themeFromHash } from './route';
+import { themeFromAddress } from './route';
 
 const server = createSampleServer();
 installSampleServer(server);
-const theme = themeFromHash(window.location.hash);
+const theme = themeFromAddress(window.location);
 if (theme) saveThemePref(theme);
 applyTheme(loadThemePref());
 

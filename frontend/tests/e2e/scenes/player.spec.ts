@@ -127,6 +127,10 @@ test('with reduced motion nothing plays until Play', async ({ page }) => {
   await expect(stage(page).locator('[data-testid="scene-pointer"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Play' }).click();
   await expect(player(page)).toHaveAttribute('data-scene-state', 'done', { timeout: 60_000 });
+  // Resting at the end and playing again takes one press.
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect(player(page)).toHaveAttribute('data-scene-step', '1', { timeout: 15_000 });
 });
 
 test('the button stays usable at the end, and stops the next run', async ({ page }) => {
@@ -146,9 +150,13 @@ test('the button stays usable at the end, and stops the next run', async ({ page
 });
 
 test('an embedded scene opens in the theme its address names', async ({ page }) => {
-  for (const theme of ['dark', 'light']) {
+  for (const [theme, address] of [
+    ['dark', '#/scene/add-book?embed=1&theme=dark'],
+    ['light', '#/scene/add-book?embed=1&theme=light'],
+    ['dark', '?embed=1&theme=dark#/scene/add-book'],
+  ]) {
     await page.goto('about:blank');
-    await page.goto(`/index.html#/scene/add-book?embed=1&theme=${theme}`);
+    await page.goto(`/index.html${address}`);
     await expect(player(page)).toHaveAttribute('data-scene-step', '1');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(stage(page).locator('html')).toHaveAttribute('data-theme', theme);

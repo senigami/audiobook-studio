@@ -8,9 +8,9 @@ export type Route =
   | { page: 'stages' }
   | { page: 'styleguide' };
 
-/** `theme=light|dark` in the address, for a page that embeds a scene. */
-export const themeFromHash = (hash: string): 'light' | 'dark' | null => {
-  const theme = new URLSearchParams(hash.split('?')[1] ?? '').get('theme');
+/** `theme=light|dark` in the address, before or after the `#`, for a page that embeds a scene. */
+export const themeFromAddress = ({ search, hash }: { search: string; hash: string }): 'light' | 'dark' | null => {
+  const theme = new URLSearchParams(hash.split('?')[1] ?? '').get('theme') ?? new URLSearchParams(search).get('theme');
   return theme === 'light' || theme === 'dark' ? theme : null;
 };
 

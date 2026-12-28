@@ -6,7 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { saveThemePref } from '@/utils/theme';
 import type { Scene, SceneState } from './playScene';
-import { themeFromHash } from '../route';
+import { themeFromAddress } from '../route';
 import { SCENE_COMMAND, SCENE_STATE } from './SceneStage';
 import './scene.css';
 
@@ -20,13 +20,16 @@ const offset = (view: number, stage: number, point: number) =>
 
 export const ScenePlayer: React.FC<{ scene: Scene; embed: boolean }> = ({ scene, embed }) => {
   const [state, setState] = useState<SceneState | null>(null);
-  const [run, setRun] = useState(0);
   const [resting, setResting] = useState(false);
   const [view, setView] = useState({ width: STAGE.width, height: STAGE.height });
   const [focus, setFocus] = useState({ x: 0, y: 0 });
   const viewRef = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
-  const theme = useRef<string | null>(themeFromHash(window.location.hash));
+  const theme = useRef<string | null>(themeFromAddress(window.location));
+  const address = (shown: string | null, play: boolean) =>
+    `${window.location.pathname}#/scene/${scene.id}?embed=1&stage=1${shown ? `&theme=${shown}` : ''}${play ? '&play=1' : ''}`;
+  // The address is fixed for a run: a new one would reload the frame.
+  const [run, setRun] = useState(() => ({ count: 0, src: address(themeFromAddress(window.location), false) }));
 
   const send = (message: object) => frame.current?.contentWindow?.postMessage(message, window.location.origin);
 
@@ -48,7 +51,7 @@ export const ScenePlayer: React.FC<{ scene: Scene; embed: boolean }> = ({ scene,
         if (data.type !== SCENE_STATE || !data.state) return;
         setState(data.state);
         if (data.state.pointer) setFocus(data.state.pointer);
-        // A new frame starts in the stored theme, so it is told again.
+        // The theme may have changed while the frame was loading.
         if (theme.current && data.state.step <= 1) send({ type: 'studio-scene', theme: theme.current });
       } else if (data.type === 'studio-scene' && (data.theme === 'light' || data.theme === 'dark')) {
         theme.current = data.theme;
@@ -60,15 +63,15 @@ export const ScenePlayer: React.FC<{ scene: Scene; embed: boolean }> = ({ scene,
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  const restart = () => {
+  const restart = (play: boolean) => {
     setState(null);
     setResting(false);
-    setRun(last => last + 1);
+    setRun(last => ({ count: last.count + 1, src: address(theme.current, play) }));
   };
 
   useEffect(() => {
     if (state?.status !== 'done' || resting) return;
-    const timer = setTimeout(restart, LOOP_PAUSE_MS);
+    const timer = setTimeout(() => restart(false), LOOP_PAUSE_MS);
     return () => clearTimeout(timer);
   }, [state?.status, resting]);
 
@@ -77,7 +80,7 @@ export const ScenePlayer: React.FC<{ scene: Scene; embed: boolean }> = ({ scene,
   const toggle = () => {
     if (status !== 'done') send({ type: SCENE_COMMAND, command: waiting ? 'play' : 'pause' });
     // At the end there is nothing to pause but the next run.
-    else if (resting) restart();
+    else if (resting) restart(true);
     else setResting(true);
   };
 
@@ -90,13 +93,13 @@ export const ScenePlayer: React.FC<{ scene: Scene; embed: boolean }> = ({ scene,
       data-scene-state={status} data-scene-step={state?.step ?? 0}>
       <div className="scene-view" ref={viewRef}>
         <iframe
-          key={run}
+          key={run.count}
           ref={frame}
           title="Scene"
           aria-hidden="true"
           tabIndex={-1}
           {...{ inert: true }}
-          src={`${window.location.pathname}#/scene/${scene.id}?embed=1&stage=1`}
+          src={run.src}
           style={{ ...STAGE, transform: `translate(${x}px, ${y}px) scale(${scale})` }}
         />
       </div>

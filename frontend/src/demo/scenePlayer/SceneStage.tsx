@@ -27,7 +27,8 @@ export const SceneStage: React.FC<{ scene: Scene; server: SampleServer }> = ({ s
       window.parent.postMessage({ type: SCENE_STATE, state: next }, window.location.origin);
     };
     const player = playScene(scene, {
-      paused: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      // Reduced motion waits for Play, unless Play is what loaded this stage.
+      paused: window.matchMedia('(prefers-reduced-motion: reduce)').matches && !/[?&]play=1/.test(window.location.hash),
       onState: report,
     });
     const onMessage = (event: MessageEvent) => {

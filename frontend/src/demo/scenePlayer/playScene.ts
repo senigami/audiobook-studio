@@ -206,7 +206,9 @@ export const playScene = (scene: Scene, { onState, paused = false }: PlayOptions
         return;
       }
     }
-    set({ status: 'done' });
+    // A pause in the last moments holds here.
+    await running();
+    if (!stopped) set({ status: 'done' });
   };
 
   set({});
