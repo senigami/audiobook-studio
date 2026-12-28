@@ -1,10 +1,10 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.26.1
+spec_version: 1.26.2
 status: active
 created: 2026-06-13
-updated: 2026-12-27
+updated: 2026-12-28
 sources:
   - frontend/src/app/App.tsx
   - frontend/src/app/layout/AppShell.tsx
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.26.2 | 2026-12-28 | **Leaving Cast renders only what the last render missed (#688).** §3.2: a render sent from Cast, or a text commit that renders, resets what counts as changed. Before, leaving Cast rendered the same lines again and dropped the finished chapter audio. |
 | 1.26.1 | 2026-12-27 | Sources: the deleted demo site mockup files are removed. |
 | 1.26.0 | 2026-12-27 | **A changed chapter can go into the audiobook with its old audio (#575).** §3.2: the assembly picker offers it unticked, a dialog asks about a chapter that changed after the list opened, and any other refusal is shown. |
 | 1.25.2 | 2026-12-27 | **Render chapter waits for the chapter (#665).** §3.2: in Write, Revise and Listen the button stays disabled until the chapter has loaded, so a click cannot skip the rebuild confirm or the Large Chapter Warning. |
@@ -250,6 +251,7 @@ Studio is the chapter editing and per-line voice assignment workspace.
 - In modes that report no render of their own (Write, Revise, Listen), the button reads like Cast's, from the chapter's render state (`hostRenderState`): "Render chapter" with nothing rendered, "Complete render" with some lines rendered, "Re-render chapter" when the chapter has its final render. Re-render asks first with the same confirm as Cast ("Requeue Completed Chapter") and then queues a full rebuild; it never queues a render that does nothing (#608). Any other render of a chapter over 50,000 characters asks Cast's "Large Chapter Warning" first (#619). The button stays disabled until the chapter has loaded, so a click cannot skip either question (#665).
 - When the chapter cannot render (no voice engine is on and ready, or the engine of the voice the chapter renders with, its own voice else the book voice, is off), in every mode the button keeps the label "Render chapter" and is disabled, and a banner above the text says "Can't render yet" with the reason and an Open Engines button. The button never reads "Disabled" or "Unavailable". At phone width More lists Complete render once. The View section of More appears only in Cast, the mode that reads it, and collapsing the phone sheet while Pronunciation holds it open closes Pronunciation.
 - Cast offers Select, Voice, Stage and Cue tools (one segmented control), Match Voice and a variant switch; brush size (Word, Sentence, Paragraph) is a pop-up menu under the cast list. The cast list starts with Narrator. In the Stage view Cast does not repeat the voices list; the inspector is the list. Add voice opens a sheet with book characters, chapter-only characters from other chapters, library voices and engine stock voices. Picking another chapter's chapter-only character promotes it to the book, with an undo toast.
+- Leaving Cast renders the lines whose character, voice or performance changed, or that a word brush split, since Cast opened or since the last render sent from Cast, whichever is later. A chapter render, a line render from the script view and a text commit that renders all count; a refused one does not. A chapter that was rendered in Cast and not changed since MUST NOT render again on leaving.
 - Stage directions and cues use `performance_data` as defined in [performance-script-format.md](performance-script-format.md). Stage directions are not spoken. The annotation gutter marks directions and cues beside their lines.
 - Listen highlights the playing line in the canvas and clicking a line seeks to it. The inspector offers session-only pins and notes in one list. F pins the current line and N focuses its note. Rendered lines play in order when there is no stitched chapter audio.
 - Revise opens an inline editor with Done and Cancel. Long segments can be split. The inspector quotes the selected line.

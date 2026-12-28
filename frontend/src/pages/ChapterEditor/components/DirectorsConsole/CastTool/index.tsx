@@ -30,7 +30,7 @@ import {
 } from '../WorkspaceContext';
 import { PaintingHud } from '../PaintingHud';
 import { ACTIVE_STATUSES } from '@/utils/jobStatus';
-import { changedSpanIds, snapshotAssignments, type AssignmentSnapshot } from './modeExitRender';
+import { changedSpanIds, snapshotAssignments, withRenderedSpans, type AssignmentSnapshot } from './modeExitRender';
 import { castRenderAction } from './renderAction';
 import { CueEditor } from './CueEditor';
 import type { LineAnchor } from '@/pages/ChapterEditor/components/ScriptView';
@@ -235,13 +235,40 @@ const CastToolBody: React.FC = () => {
   };
 
   // Leaving Cast queues a render of exactly the lines whose voice changed
-  // since Cast opened on this chapter. The switch does not wait for it.
+  // since Cast opened on this chapter, or since the last render sent from it.
+  // The switch does not wait for it.
   const assignmentSnapshotRef = useRef<AssignmentSnapshot | null>(null);
   useEffect(() => {
     if (!scriptViewData || !activeChapterId) return;
     if (assignmentSnapshotRef.current?.chapterId === activeChapterId) return;
     assignmentSnapshotRef.current = snapshotAssignments(activeChapterId, scriptViewData.spans);
   }, [scriptViewData, activeChapterId]);
+
+  // Without this, leaving Cast renders the same lines a second time, which
+  // throws away the chapter audio the first render just finished.
+  const markSent = (accepted: Promise<boolean>, sent: AssignmentSnapshot | null) => {
+    const before = assignmentSnapshotRef.current;
+    if (!before || before.chapterId !== activeChapterId) return;
+    assignmentSnapshotRef.current = sent;
+    void accepted.then((ok) => {
+      if (!ok && assignmentSnapshotRef.current === sent) assignmentSnapshotRef.current = before;
+    });
+  };
+  const renderChapter = () => handleQueue((accepted) => markSent(
+    accepted,
+    activeChapterId && scriptViewData ? snapshotAssignments(activeChapterId, scriptViewData.spans) : null,
+  ));
+  // Committing text can give lines new ids that only the reload knows, so the
+  // effect above takes the snapshot when they arrive.
+  const commitTextAndRender = () => void handleConfirmResync(true, (accepted) => markSent(accepted, null));
+
+  const renderLines = (spanIds: string[]) => {
+    const before = assignmentSnapshotRef.current;
+    if (before && scriptViewData && before.chapterId === activeChapterId) {
+      assignmentSnapshotRef.current = withRenderedSpans(before, scriptViewData.spans, spanIds);
+    }
+    void handleGenerateWithFallback(spanIds);
+  };
 
   useModeExit(() => {
     const snapshot = assignmentSnapshotRef.current;
@@ -276,8 +303,8 @@ const CastToolBody: React.FC = () => {
     onSaveAndPrev: previousChapterId ? () => void navigateToChapter(previousChapterId) : undefined,
     onSaveAndNext: nextChapterId ? () => void navigateToChapter(nextChapterId) : undefined,
     onCommitText: hasUnsavedChanges ? handleRequestResyncPreview : undefined,
-    onRender: handleQueue,
-    onComplete: queueButtonLabel === 'Complete' ? handleQueue : undefined,
+    onRender: renderChapter,
+    onComplete: queueButtonLabel === 'Complete' ? renderChapter : undefined,
     renderLabel: renderAction.label,
     renderDisabled: submitting || saving || Boolean(renderAction.blockedReason),
     renderBlockedReason: renderAction.blockedReason,
@@ -616,7 +643,7 @@ const CastToolBody: React.FC = () => {
               engines={engines}
               speakerProfiles={speakerProfiles}
               fallbackVoiceName={chapter?.speaker_profile_name || effectiveProjectVoice || null}
-              onGenerateBatch={(spanIds) => void handleGenerateWithFallback(spanIds)}
+              onGenerateBatch={renderLines}
               groupNumberForSpan={firstSpanGroupNumber}
               pendingSpanIds={chapterRenderPendingSegmentIds}
               renderingSpanIds={chapterRenderRenderingSegmentIds}
@@ -701,7 +728,7 @@ const CastToolBody: React.FC = () => {
           submitting={submitting}
           queueLabel={queueButtonLabel}
           queueTitle={queueButtonTitle}
-          onQueue={handleQueue}
+          onQueue={renderChapter}
           onStopAll={handleStopAll}
           onCopyDebugState={handleCopyDebugState}
           onCommitSourceText={handleRequestResyncPreview}
@@ -752,7 +779,7 @@ const CastToolBody: React.FC = () => {
         isOpen={isPreviewingResync}
         data={resyncPreviewData}
         loading={isResyncing || (isPreviewingResync && !resyncPreviewData)}
-        onConfirm={() => void handleConfirmResync(true)}
+        onConfirm={commitTextAndRender}
         onApply={() => void handleConfirmResync(false)}
         onCancel={() => setIsPreviewingResync(false)}
       />

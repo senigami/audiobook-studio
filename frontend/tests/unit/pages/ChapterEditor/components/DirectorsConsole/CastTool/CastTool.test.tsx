@@ -488,6 +488,63 @@ describe('CastTool', () => {
       expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledWith(['a2']);
     });
 
+    describe('after a chapter render sent from Cast', () => {
+      const tree = () => (
+        <MemoryRouter initialEntries={['/book/book-1/chapter/c1?chapter=c1']}>
+          <WorkspaceHarness>
+            <Routes>
+              <Route path="/book/:bookId/chapter/:chapterId" element={<CastToolBody />} />
+            </Routes>
+          </WorkspaceHarness>
+        </MemoryRouter>
+      );
+      const castThenRender = async (accepted: boolean) => {
+        mockBookDataContext();
+        const handleQueue = vi.fn((onSubmit?: (sent: Promise<boolean>) => void) => onSubmit?.(Promise.resolve(accepted)));
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null), span('b', null)]), handleQueue });
+        const view = renderCast();
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a', 'marcus'), span('b', null)]), handleQueue });
+        view.rerender(tree());
+        await act(async () => { shell.actions?.onRender?.(); });
+        return { ...view, handleQueue };
+      };
+      const leave = () => act(async () => { shell.exit?.(); });
+
+      it('does not render the cast lines again on leaving', async () => {
+        await castThenRender(true);
+        await leave();
+        expect(latestStudioChapterState.flushAssignments).toHaveBeenCalledTimes(1);
+        expect(latestStudioChapterState.handleGenerateWithFallback).not.toHaveBeenCalled();
+      });
+
+      it('renders only a line cast after that render', async () => {
+        const { rerender, handleQueue } = await castThenRender(true);
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a', 'marcus'), span('b', 'dov')]), handleQueue });
+        rerender(tree());
+        await leave();
+        expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledWith(['b']);
+      });
+
+      it('does not render committed text again when its lines came back with new ids', async () => {
+        mockBookDataContext();
+        const handleConfirmResync = vi.fn(async (_render: boolean, onSubmit?: (sent: Promise<boolean>) => void) => onSubmit?.(Promise.resolve(true)));
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null)]), handleConfirmResync });
+        const { rerender } = renderCast();
+        await act(async () => { screen.getByText('preview-confirm').click(); });
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a-new', null), span('b-new', null)]), handleConfirmResync });
+        rerender(tree());
+        await leave();
+        expect(latestStudioChapterState.flushAssignments).toHaveBeenCalledTimes(1);
+        expect(latestStudioChapterState.handleGenerateWithFallback).not.toHaveBeenCalled();
+      });
+
+      it('still renders the cast lines when the render was refused', async () => {
+        await castThenRender(false);
+        await leave();
+        expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledWith(['a']);
+      });
+    });
+
     it('queues nothing when no voice changed', () => {
       mockBookDataContext();
       mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null), span('b', 'marcus')]) });

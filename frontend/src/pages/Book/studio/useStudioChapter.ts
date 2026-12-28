@@ -593,7 +593,10 @@ export function useStudioChapter({
     }
   }, [chapter?.text_content, chapterId, text]);
 
-  const handleConfirmResync = useCallback(async (render: boolean = true) => {
+  const handleConfirmResync = useCallback(async (
+    render: boolean = true,
+    onSubmit?: (accepted: Promise<boolean>) => void,
+  ) => {
     setIsResyncing(true);
     try {
       const success = await handleSave(title, text);
@@ -609,7 +612,9 @@ export function useStudioChapter({
           confirmText: 'OK',
         });
         const onSuccess = (msg: string) => setQueueNotice(msg);
-        await executeQueue(effectiveSelectedVoice, onBlocked, onSuccess, false);
+        const accepted = executeQueue(effectiveSelectedVoice, onBlocked, onSuccess, false);
+        onSubmit?.(accepted);
+        await accepted;
       }
     } finally {
       setIsResyncing(false);
@@ -717,7 +722,14 @@ export function useStudioChapter({
     });
   }, [renderRunning, chapter?.title, stopRenderNow]);
 
-  const handleQueue = useCallback(() => {
+  // `onSubmit` runs when the render is sent, after any confirmation, with a
+  // promise of whether it was accepted.
+  const handleQueue = useCallback((onSubmit?: (accepted: Promise<boolean>) => void) => {
+    const submit = async (force: boolean) => {
+      const accepted = executeQueue(effectiveSelectedVoice, onBlocked, onSuccess, force);
+      onSubmit?.(accepted);
+      await accepted;
+    };
     const onBlocked = (msg: string) => setConfirmConfig({
       title: 'Queue Blocked',
       message: msg,
@@ -732,7 +744,7 @@ export function useStudioChapter({
         message: REBUILD_CONFIRM.message,
         onConfirm: async () => {
           setConfirmConfig(null);
-          await executeQueue(effectiveSelectedVoice, onBlocked, onSuccess, true);
+          await submit(true);
         },
         confirmText: REBUILD_CONFIRM.confirmText,
         isDestructive: true,
@@ -742,12 +754,12 @@ export function useStudioChapter({
         ...largeChapterConfirm(chapter.char_count),
         onConfirm: async () => {
           setConfirmConfig(null);
-          await executeQueue(effectiveSelectedVoice, onBlocked, onSuccess);
+          await submit(false);
         },
         isDestructive: false,
       });
     } else {
-      executeQueue(effectiveSelectedVoice, onBlocked, onSuccess);
+      void submit(false);
     }
   }, [chapter?.char_count, chapterId, executeQueue, effectiveSelectedVoice, shouldWarnBeforeRequeue]);
 

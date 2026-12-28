@@ -101,17 +101,18 @@ export const useChapterQueue = (
     }
   }, [segments, speakerProfiles, engines, isCurrent, setGeneratingSegmentIds, pendingGenerationIdsRef, pendingGenerationTimesRef]);
 
+  /** Resolves true once the server has taken the render, false when it was refused. */
   const executeQueue = useCallback(async (
     effectiveSelectedVoice: string,
     onBlocked: (msg: string) => void,
     onSuccess: (msg: string) => void,
     force: boolean = false
-  ) => {
-    if (!isCurrent()) return;
+  ): Promise<boolean> => {
+    if (!isCurrent()) return false;
     const queueVoiceStatus = resolveVoiceEngineStatus(effectiveSelectedVoice || getDefaultVoiceProfileName(speakerProfiles || []), engines, speakerProfiles);
     if (!queueVoiceStatus.enabled) {
       onBlocked(queueVoiceStatus.message || 'The selected voice is unavailable.');
-      return;
+      return false;
     }
     if (queueSyncTimerRef.current) {
       clearTimeout(queueSyncTimerRef.current);
@@ -119,9 +120,11 @@ export const useChapterQueue = (
     }
     setSubmitting(true);
     const queueStartedAt = performance.now();
+    let accepted = false;
     try {
         onSuccess('Queued. Keep this page open to watch progress.');
         await api.addProcessingQueue(projectId, chapterId, 0, effectiveSelectedVoice || undefined, force);
+        accepted = true;
         if (shouldLogLoadTimings) {
           recordStudioDebugSnapshot('queue:chapter submitted', {
             projectId,
@@ -130,7 +133,7 @@ export const useChapterQueue = (
           });
         }
         await loadChapter('queue-submit');
-        if (!isCurrent()) return;
+        if (!isCurrent()) return accepted;
         queueSyncTimerRef.current = setTimeout(async () => {
           queueSyncTimerRef.current = null;
           try { await loadChapter('queue-sync-delay'); } 
@@ -139,6 +142,7 @@ export const useChapterQueue = (
     } catch (e) {
         onBlocked(e instanceof Error ? e.message : 'Failed to queue chapter.');
     } finally { setSubmitting(false); }
+    return accepted;
   }, [chapterId, projectId, speakerProfiles, engines, loadChapter, isCurrent, queueSyncTimerRef, setSubmitting]);
 
   const generatingSegmentJob = useMemo(() => {

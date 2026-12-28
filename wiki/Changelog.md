@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-28
+
+- **Leaving Cast keeps your finished chapter:** if you cast lines, rendered the chapter and then left **Cast**, Studio rendered those lines again and the chapter lost its finished audio. It now renders only lines you changed after that render.
+
 ## [Changed] - 2026-12-27
 
 - **The online demo is now Studio itself:** it opens the real screens with a small sample library. Cast lines, render chapters and use the queue; nothing is saved. Fourteen short scenes play common tasks for you.
