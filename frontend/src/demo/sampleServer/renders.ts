@@ -79,10 +79,11 @@ export const createRenderer = (store: () => Store, emit: (frame: unknown) => voi
     emit(queueChanged());
   };
 
-  /** One step of the oldest active job; a second job waits, as with one engine. */
+  /** One step of the job under way, else of the first in the queue; others wait, as with one engine. */
   const step = () => {
     timer = null;
-    const row = queueRows(store()).filter(isActive).sort((a, b) => a.created_at - b.created_at)[0];
+    const active = queueRows(store()).filter(isActive);
+    const row = active.find(item => item.status !== 'queued') ?? active[0];
     if (!row || store().paused) return;
     const all = row.chapter_id ? segmentsOf(store(), row.chapter_id) : [];
     const lines = row.segment_ids ? all.filter(line => row.segment_ids.includes(line.id)) : all;
