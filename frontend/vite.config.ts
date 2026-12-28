@@ -57,6 +57,11 @@ export default defineConfig({
         ws: true,
         changeOrigin: true,
       },
+      // The scene pages Help shows. Anchored, so it leaves /demo-covers alone.
+      '^/demo(/|$)': {
+        target: backendTarget,
+        changeOrigin: true,
+      },
       '/out': {
         target: backendTarget,
         changeOrigin: true,

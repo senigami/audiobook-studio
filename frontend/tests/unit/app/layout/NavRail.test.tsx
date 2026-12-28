@@ -47,7 +47,41 @@ describe('NavRail', () => {
 
     const settings = screen.getByRole('group', { name: 'Settings' });
     const names = Array.from(settings.querySelectorAll('button')).map((button) => button.getAttribute('aria-label') ?? button.textContent);
-    expect(names).toEqual(['General', 'Engines', 'Outside apps', 'About']);
+    expect(names).toEqual(['General', 'Engines', 'Outside apps', 'About', 'Help']);
+  });
+
+  it.each([false, true])('keeps Help as a marked row in the rail, collapsed: %s', (collapsed) => {
+    if (collapsed) localStorage.setItem(RAIL_STORAGE_KEY, 'true');
+    render(
+      <MemoryRouter initialEntries={['/help/user-guide/voice-lab']}>
+        <NavRail />
+      </MemoryRouter>,
+    );
+
+    const rows = within(screen.getByRole('group', { name: 'Settings' })).getAllByRole('button');
+    expect(rows[rows.length - 1]).toHaveAccessibleName('Help');
+    expect(rows[rows.length - 1]).toHaveAttribute('aria-current', 'page');
+  });
+
+  it.each([
+    ['/voices', '/help/user-guide/voice-lab'],
+    ['/queue', '/help/user-guide/processing-queue'],
+    ['/engines', '/help/engines/engine-settings'],
+    ['/book/b1/cast', '/help/user-guide/characters-tab'],
+    ['/book/b1/chapter/c1', '/help/user-guide/chapter-editor'],
+    ['/', '/help'],
+    ['/help/concepts/voices', '/help/concepts/voices'],
+  ])('opens Help from %s on %s', async (from, to) => {
+    render(
+      <MemoryRouter initialEntries={[from]}>
+        <LocationProbe />
+        <NavRail />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }));
+
+    await waitFor(() => expect(screen.getByTestId('pathname').textContent).toBe(to));
   });
 
   it('navigates to Voices when clicked', async () => {

@@ -26,6 +26,7 @@ const ReaderPage = lazy(() => import('@/pages/Book').then(m => ({ default: m.Rea
 const EnginesPage = lazy(() => import('@/pages/Engines').then(m => ({ default: m.EnginesPage })));
 const IntegrationsPage = lazy(() => import('@/pages/Integrations').then(m => ({ default: m.IntegrationsPage })));
 const QueuePage = lazy(() => import('@/pages/Activity/ActivityPage'));
+const HelpPage = lazy(() => import('@/pages/Help/HelpPage').then(m => ({ default: m.HelpPage })));
 const SettingsRoute = lazy(() => import('@/pages/Settings').then(m => ({ default: m.SettingsRoute })));
 
 function RouteFallback() {
@@ -360,6 +361,7 @@ function App() {
                   onShowNotification={notifications.showToast}
                 />
               } />
+              <Route path="/help/*" element={<HelpPage />} />
               {devRoutes.map((route) => (
                 <Route key={route.path} path={route.path} element={route.element} />
               ))}

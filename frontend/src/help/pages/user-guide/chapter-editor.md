@@ -1,0 +1,44 @@
+---
+title: Chapter Workspace
+summary: The chapter workspace is where a chapter comes together. Four modes share one toolbar, and each chapter remembers the one you used last.
+screen: chapter
+---
+
+![Cast a chapter](scene:cast-chapter)
+
+> At a glance
+> - Write, Cast, Revise, Listen (keys W, V, E, R).
+> - Stage view reads the chapter as a play script.
+> - Autosave that never overwrites newer text.
+> - Failed lines say what broke and what to do.
+
+## The four modes
+
+| Mode | What it does |
+|---|---|
+| **Write** (W) | Edit the chapter's text. In a chapter that is already cast or rendered, Write asks before it unlocks. |
+| **Cast** (V) | Pick a voice and paint it onto words, sentences or paragraphs. Add stage directions and performance cues. |
+| **Revise** (E) | Fix one line: edit it, split it in two, or render it again. The rest keeps its audio. |
+| **Listen** (R) | Play the chapter and follow along in the text. Add notes and session pins, and change the speed. |
+
+## Stage view
+
+**The chapter as a play script:** speaker names in capitals, variant names when a line isn't using the default, and stage directions in parentheses. It opens with a list of the chapter's voices, each with a play button.
+
+## Saving
+
+**The editor saves 1.5 seconds after you stop typing**, and again when you leave the chapter or close the tab. If the chapter changed in another tab or window, it keeps what you typed, tells you, and offers *Load server copy* instead of overwriting either version.
+
+## Editing a rendered chapter
+
+![Listen and fix a line](scene:fix-line)
+
+**Before your changes apply, a preview lists what they affect:** lines that lose their voice (and which character they had) and lines that need a new render. *Commit and Queue* saves and queues only those lines; *Commit Only* saves without rendering.
+
+## When lines fail
+
+**The workspace says how many lines failed and why** (timed out, engine unavailable, the voice can't read the text) and offers the next step: retry only those lines, open the engine's settings, or switch voice. *Show failed lines* lists them, even after a reload.
+
+## Pauses
+
+A `;` at the start or end of a line adds a short pause with XTTS (about 0.4 seconds each), so a title ending in `;;` gets a breath after it. A line that is only punctuation becomes a short silence instead of going to the engine.

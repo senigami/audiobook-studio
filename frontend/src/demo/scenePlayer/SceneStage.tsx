@@ -9,6 +9,7 @@ import App from '@/app/App';
 import { saveThemePref } from '@/utils/theme';
 import type { SampleServer } from '../sampleServer/server';
 import { playScene, type Scene, type SceneState } from './playScene';
+import { keepToStage } from './keepToStage';
 import './scene.css';
 
 export const SCENE_STATE = 'studio-scene-state';
@@ -17,6 +18,8 @@ export const SCENE_COMMAND = 'studio-scene-command';
 export const SceneStage: React.FC<{ scene: Scene; server: SampleServer }> = ({ scene, server }) => {
   // Set the sample library up before the app first asks for it.
   useState(() => scene.setup?.(server));
+  // Before the app draws: its own screens scroll, focus and play things too.
+  useState(keepToStage);
   const [state, setState] = useState<SceneState | null>(null);
 
   useEffect(() => {

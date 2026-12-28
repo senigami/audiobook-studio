@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MobileNavDrawer } from '@/app/layout/MobileNavDrawer';
@@ -32,6 +32,30 @@ describe('MobileNavDrawer', () => {
 
     const nav = screen.getByRole('dialog', { name: 'Mobile navigation' });
     expect(nav).toHaveAttribute('aria-modal', 'true');
+  });
+
+  it('puts Help last in Settings, marked, and opens the topic for the screen you are on', async () => {
+    render(
+      <MemoryRouter initialEntries={['/help']}>
+        <MobileNavDrawer open={true} onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+    const rows = within(screen.getByRole('group', { name: 'Settings' })).getAllByRole('button');
+    expect(rows[rows.length - 1]).toHaveAccessibleName('Help');
+    expect(rows[rows.length - 1]).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('opens Help from Voices on the voice topic', async () => {
+    render(
+      <MemoryRouter initialEntries={['/voices']}>
+        <LocationProbe />
+        <MobileNavDrawer open={true} onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }));
+
+    await waitFor(() => expect(screen.getByTestId('pathname').textContent).toBe('/help/user-guide/voice-lab'));
   });
 
   it('navigates and closes when a nav item is clicked', async () => {

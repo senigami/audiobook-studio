@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '@/components/layout/BrandLogo';
-import { buildNavModel, getActiveBookId, getActiveNavId, type NavGroup, type NavItem } from '@/app/layout/navData';
+import { buildNavModel, getActiveBookId, getActiveNavId, getNavTarget, type NavGroup, type NavItem } from '@/app/layout/navData';
 import { getRecentBooks, subscribeRecentBooks } from '@/app/layout/recentBooks';
 import { getQueueDrawerOpen, subscribeQueueDrawer, toggleQueueDrawer } from '@/app/queueDrawerStore';
 import {
@@ -225,7 +225,7 @@ export function NavRail({ queueCount }: NavRailProps) {
         aria-current={isActive ? 'page' : undefined}
         aria-label={item.label}
         title={compact ? item.label : undefined}
-        onClick={() => navigate(item.path)}
+        onClick={() => navigate(getNavTarget(item, location.pathname))}
       >
         <item.icon aria-hidden="true" size={18} strokeWidth={isActive ? 2.4 : 2} />
         {showLabels ? <span className="nav-rail__label">{item.label}</span> : null}

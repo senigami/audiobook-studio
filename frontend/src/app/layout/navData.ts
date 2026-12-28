@@ -1,5 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
+import { topicForScreen } from '@/help/topicForScreen';
 import {
+  CircleHelp,
   Code2,
   FlaskConical,
   Info,
@@ -59,6 +61,8 @@ const SETTINGS_ITEMS: NavItem[] = [
   { id: 'about', label: 'About', path: '/settings/about', icon: Info },
 ];
 
+const HELP_ITEM: NavItem = { id: 'help', label: 'Help', path: '/help', icon: CircleHelp };
+
 const DEVELOPER_SETTINGS_ITEM: NavItem = {
   id: 'developer-settings',
   label: 'Developer',
@@ -79,7 +83,7 @@ export function buildNavModel(devMode: boolean): NavModel {
   const settings: NavGroup = {
     id: 'settings',
     label: 'Settings',
-    items: devMode ? [...SETTINGS_ITEMS, DEVELOPER_SETTINGS_ITEM] : SETTINGS_ITEMS,
+    items: [...SETTINGS_ITEMS, ...(devMode ? [DEVELOPER_SETTINGS_ITEM] : []), HELP_ITEM],
   };
   return {
     top: [STUDIO_GROUP],
@@ -132,6 +136,10 @@ export function getActiveNavId(pathname: string): string {
     return 'general';
   }
 
+  if (path === '/help' || path.startsWith('/help/')) {
+    return 'help';
+  }
+
   if (path === '/progress-test') {
     return 'progress-test';
   }
@@ -141,6 +149,14 @@ export function getActiveNavId(pathname: string): string {
   }
 
   return 'library';
+}
+
+/** Where a row goes. Help opens on the topic for the screen you are leaving. */
+export function getNavTarget(item: NavItem, pathname: string): string {
+  if (item.id !== 'help') return item.path;
+  if (pathname === '/help' || pathname.startsWith('/help/')) return pathname;
+  const topic = topicForScreen(pathname);
+  return topic ? `${item.path}/${topic}` : item.path;
 }
 
 /** The book id when the route is inside a book (`/book/:bookId/...`), else null. */

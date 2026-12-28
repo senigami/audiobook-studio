@@ -104,7 +104,8 @@ export const ScenePlayer: React.FC<{ scene: Scene; embed: boolean }> = ({ scene,
         />
       </div>
       <div className="scene-bar">
-        <p aria-live="polite" data-testid="scene-caption">
+        {/* A scene in a page loops beside the text: announcing it would talk over the reader. */}
+        <p aria-live={embed ? 'off' : 'polite'} data-testid="scene-caption">
           {state?.error || state?.caption || scene.title}
         </p>
         <button type="button" className="btn-glass" onClick={toggle} disabled={status === 'error'}>
