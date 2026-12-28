@@ -30,7 +30,7 @@ import {
 } from '../WorkspaceContext';
 import { PaintingHud } from '../PaintingHud';
 import { ACTIVE_STATUSES } from '@/utils/jobStatus';
-import { changedSpanIds, snapshotAssignments, withRenderedSpans, type AssignmentSnapshot } from './modeExitRender';
+import { changedSpanIds, markSent, trackCast, type CastTracker } from './modeExitRender';
 import { castRenderAction } from './renderAction';
 import { CueEditor } from './CueEditor';
 import type { LineAnchor } from '@/pages/ChapterEditor/components/ScriptView';
@@ -237,46 +237,50 @@ const CastToolBody: React.FC = () => {
   // Leaving Cast queues a render of exactly the lines whose voice changed
   // since Cast opened on this chapter, or since the last render sent from it.
   // The switch does not wait for it.
-  const assignmentSnapshotRef = useRef<AssignmentSnapshot | null>(null);
+  const trackerRef = useRef<CastTracker | null>(null);
+  const latestSpansRef = useRef(scriptViewData?.spans);
+  useLayoutEffect(() => {
+    latestSpansRef.current = scriptViewData?.spans;
+  });
   useEffect(() => {
     if (!scriptViewData || !activeChapterId) return;
-    if (assignmentSnapshotRef.current?.chapterId === activeChapterId) return;
-    assignmentSnapshotRef.current = snapshotAssignments(activeChapterId, scriptViewData.spans);
+    if (trackerRef.current?.chapterId === activeChapterId) return;
+    trackerRef.current = trackCast(activeChapterId, scriptViewData.spans);
   }, [scriptViewData, activeChapterId]);
 
   // Without this, leaving Cast renders the same lines a second time, which
   // throws away the chapter audio the first render just finished.
-  const markSent = (accepted: Promise<boolean>, sent: AssignmentSnapshot | null) => {
-    const before = assignmentSnapshotRef.current;
-    if (!before || before.chapterId !== activeChapterId) return;
-    assignmentSnapshotRef.current = sent;
-    void accepted.then((ok) => {
-      if (!ok && assignmentSnapshotRef.current === sent) assignmentSnapshotRef.current = before;
+  const renderChapter = () => {
+    const tracker = trackerRef.current;
+    const atClick = scriptViewData?.spans;
+    handleQueue((accepted) => {
+      if (tracker && atClick) markSent(tracker, accepted.then((ok) => (ok ? atClick : [])));
     });
   };
-  const renderChapter = () => handleQueue((accepted) => markSent(
-    accepted,
-    activeChapterId && scriptViewData ? snapshotAssignments(activeChapterId, scriptViewData.spans) : null,
-  ));
-  // Committing text can give lines new ids that only the reload knows, so the
-  // effect above takes the snapshot when they arrive.
-  const commitTextAndRender = () => void handleConfirmResync(true, (accepted) => markSent(accepted, null));
-
-  const renderLines = async (spanIds: string[]) => {
-    const taken = await handleGenerateWithFallback(spanIds);
-    const snapshot = assignmentSnapshotRef.current;
-    if (!snapshot || !scriptViewData || snapshot.chapterId !== activeChapterId) return;
-    assignmentSnapshotRef.current = withRenderedSpans(snapshot, scriptViewData.spans, taken);
+  // Committing text can give lines new ids. The render promise settles after
+  // the reload that brings them in, so read the lines then.
+  const commitTextAndRender = () => {
+    const tracker = trackerRef.current;
+    void handleConfirmResync(true, (accepted) => {
+      if (tracker) markSent(tracker, accepted.then((ok) => (ok ? latestSpansRef.current ?? [] : [])));
+    });
+  };
+  const renderLines = (spanIds: string[]) => {
+    const tracker = trackerRef.current;
+    const atClick = scriptViewData?.spans ?? [];
+    const taken = handleGenerateWithFallback(spanIds);
+    if (tracker) markSent(tracker, taken.then((ids) => atClick.filter((span) => ids.includes(span.id))));
   };
 
   useModeExit(() => {
-    const snapshot = assignmentSnapshotRef.current;
-    assignmentSnapshotRef.current = null;
-    if (!snapshot || !scriptViewData || snapshot.chapterId !== activeChapterId) return;
+    const tracker = trackerRef.current;
+    trackerRef.current = null;
+    if (!tracker || !scriptViewData || tracker.chapterId !== activeChapterId) return;
     // The server decides the new span IDs for a word paint. Wait for the
-    // collector before comparing, including when the visible script is unchanged.
-    void (flushAssignments?.() ?? Promise.resolve(undefined)).then((settled) => {
-      const changed = changedSpanIds(snapshot, settled?.spans ?? scriptViewData.spans);
+    // collector before comparing, including when the visible script is unchanged,
+    // and for any render still being sent.
+    void Promise.all([flushAssignments?.(), tracker.sending]).then(([settled]) => {
+      const changed = changedSpanIds(tracker, settled?.spans ?? scriptViewData.spans);
       if (changed.length > 0) void handleGenerateWithFallback(changed);
     });
   });
@@ -642,7 +646,7 @@ const CastToolBody: React.FC = () => {
               engines={engines}
               speakerProfiles={speakerProfiles}
               fallbackVoiceName={chapter?.speaker_profile_name || effectiveProjectVoice || null}
-              onGenerateBatch={(spanIds) => void renderLines(spanIds)}
+              onGenerateBatch={renderLines}
               groupNumberForSpan={firstSpanGroupNumber}
               pendingSpanIds={chapterRenderPendingSegmentIds}
               renderingSpanIds={chapterRenderRenderingSegmentIds}

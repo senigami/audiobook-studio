@@ -526,15 +526,39 @@ describe('CastTool', () => {
         expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledWith(['b']);
       });
 
-      it('does not render committed text again when its lines came back with new ids', async () => {
+      it.each([
+        ['does not render committed text again when its lines came back with new ids', true, null],
+        ['still renders committed text whose render was refused after the reload', false, ['a-new', 'b-new']],
+      ])('%s', async (_name, accepted, onLeave) => {
         mockBookDataContext();
-        const handleConfirmResync = vi.fn(async (_render: boolean, onSubmit?: (sent: Promise<boolean>) => void) => onSubmit?.(Promise.resolve(true)));
+        let answer!: (ok: boolean) => void;
+        const handleConfirmResync = vi.fn(async (_render: boolean, onSubmit?: (sent: Promise<boolean>) => void) => {
+          onSubmit?.(new Promise((resolve) => { answer = resolve; }));
+        });
         mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null)]), handleConfirmResync });
         const { rerender } = renderCast();
         await act(async () => { screen.getByText('preview-confirm').click(); });
+        // The reload lands before the answer, as it does in the app.
         mockStudioChapter('c1', { scriptViewData: scriptData([span('a-new', null), span('b-new', null)]), handleConfirmResync });
         rerender(tree());
+        await act(async () => { answer(accepted); });
         await leave();
+        expect(latestStudioChapterState.flushAssignments).toHaveBeenCalledTimes(1);
+        if (onLeave) expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledWith(onLeave);
+        else expect(latestStudioChapterState.handleGenerateWithFallback).not.toHaveBeenCalled();
+      });
+
+      it('waits for a render still being sent when leaving', async () => {
+        mockBookDataContext();
+        let answer!: (ok: boolean) => void;
+        const handleQueue = vi.fn((onSubmit?: (sent: Promise<boolean>) => void) => onSubmit?.(new Promise((resolve) => { answer = resolve; })));
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null)]), handleQueue });
+        const { rerender } = renderCast();
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a', 'marcus')]), handleQueue });
+        rerender(tree());
+        act(() => shell.actions?.onRender?.());
+        await leave();
+        await act(async () => { answer(true); });
         expect(latestStudioChapterState.flushAssignments).toHaveBeenCalledTimes(1);
         expect(latestStudioChapterState.handleGenerateWithFallback).not.toHaveBeenCalled();
       });
