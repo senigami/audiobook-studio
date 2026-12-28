@@ -133,6 +133,7 @@ function App() {
   useStudioSocketTransport();
   const { chapterIdFromRoute, chapterRouteData, chapterRouteLoading } = useChapterRedirect();
   const [queueRefreshTrigger, setQueueRefreshTrigger] = useState(0);
+  const { data: initialData, loading: initialLoading, error: initialError, refetch: refetchHome } = useInitialData();
   const {
     queue: mergedQueue,
     queueCount,
@@ -141,7 +142,7 @@ function App() {
     isReconnecting,
     activeSource,
     refreshQueue: originalRefreshQueue
-  } = useQueueSync();
+  } = useQueueSync(refetchHome);
 
   const [refreshingSource, setRefreshingSource] = useState<'bootstrap' | 'terminal' | 'reconnect' | 'refresh' | undefined>(undefined);
 
@@ -158,7 +159,6 @@ function App() {
   const [chapterUpdate, setChapterUpdate] = useState<{ chapterId: string; tick: number }>({ chapterId: '', tick: 0 });
 
   const [segmentUpdate, setSegmentUpdate] = useState<{ chapterId: string; tick: number }>({ chapterId: '', tick: 0 });
-  const { data: initialData, loading: initialLoading, error: initialError, refetch: refetchHome } = useInitialData();
   // Topic ownership for queue refresh:
   //   - useQueueSync owns queue-visible live overlays from jobs.lifecycle,
   //     queue.items, chapters.lifecycle, chapters.progress, and voice.test.

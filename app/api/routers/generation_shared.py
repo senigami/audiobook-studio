@@ -18,7 +18,6 @@ from ...orchestration.tasks.segment_synthesis import (
 )
 from ...engines.voice_engines import resolve_profile_engine
 from ...engines.bridge import create_voice_bridge
-from ...engines.behavior import uses_segment_orchestration
 from ...domain.chunk_groups import rows_as_groups, build_script_entry_for_group
 from ...core.config import get_chapter_dir
 from ...utils.render_trace import trace
@@ -155,17 +154,6 @@ def _validate_generation_engines(
                 )
 
     return None
-
-
-def chapter_queue_engine(resolved_engine: str, mixed_engines: bool) -> str:
-    """The engine a chapter job is queued under.
-
-    An engine without segment orchestration would get the whole chapter as one
-    request with no per-line voice, so it renders through the mixed fan-out.
-    """
-    if mixed_engines or not uses_segment_orchestration(resolved_engine):
-        return "mixed"
-    return resolved_engine
 
 
 def _build_script_for_chapter(chapter_id: str, project_id: str, default_profile: str, safe_mode: bool = True) -> list[dict[str, Any]]:

@@ -12,6 +12,8 @@ All notable changes to this project will be documented in this file.
 
 - **Chapters that use only a cloud engine render again:** a chapter whose voices all came from an engine such as ElevenLabs failed. It now renders line by line, each line in its own voice.
 - **Rebuild on the Contents page makes new audio:** confirming the rebuild used to reuse the old audio. It now renders every line again.
+- **A refused rebuild keeps your audio:** if an engine is off or a voice is missing, the rebuild is refused and nothing is deleted.
+- **Renders resumed after a restart keep their voices:** lines that rely on the book or global default voice now resume with it.
 - **Progress holds while the queue is paused:** the progress bar, countdown and text highlight no longer run on while nothing is rendering, and they carry on from where they stopped when you resume.
 - **The handbook loads:** the online handbook stayed on "Loading".
 - **Text highlighting keeps an even pace while a section renders:** in the chapter editor, the highlight used to race to the end of a long section and then wait there. It now follows the same time estimate as the section's progress bar.

@@ -220,4 +220,24 @@ describe('useInitialData', () => {
     await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(result.current.data).toEqual({ speakers: [{ id: 'new' }] }));
   });
+
+  it('ignores a response older than the newest request', async () => {
+    const pending: Array<(paused: boolean) => void> = [];
+    (global.fetch as any).mockImplementation(() => new Promise((resolve) => {
+      pending.push((paused) => resolve({ ok: true, json: () => Promise.resolve({ paused }) }));
+    }));
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useInitialData());
+
+    await act(async () => {
+      result.current.refetch();
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(pending).toHaveLength(2);
+
+    await act(async () => { pending[1](true); });
+    await act(async () => { pending[0](false); });
+
+    expect(result.current.data).toEqual({ paused: true });
+  });
 });

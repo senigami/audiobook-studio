@@ -251,7 +251,7 @@ The floor outlives the bar (1.15.0). It lives in `progressMemory.ts`, keyed by `
 
 ### 3.6 Paused queue (the progress clock)
 
-All prediction reads `progressClock.ts`: wall time minus time spent paused. With no pause it is the wall clock. `PredictiveProgressBar`, `useAnimatedSegmentProgress` and the queue total countdown (`QueueStats`) use it, and server anchors (`updatedAt`, `startedAt`, `estimatedEndAt`) are mapped onto it. `estimatedEndAt` is shifted by the offset in force at `updatedAt`. The clock is told the pause state by the Pause button (`useGlobalQueue`), the `queue_paused` event and `/api/home`.
+All prediction reads `progressClock.ts`: wall time minus time spent paused. With no pause it is the wall clock. `PredictiveProgressBar`, `useAnimatedSegmentProgress` and the queue total countdown (`QueueStats`) use it, and server anchors (`updatedAt`, `startedAt`, `estimatedEndAt`) are mapped onto it. `estimatedEndAt` is shifted by the offset in force at `updatedAt`. The clock is told the pause state by the Pause button (`useGlobalQueue`), the `queue_paused` event and `/api/home`, which is refetched after a websocket reconnect. A `/api/home` response older than the newest request is ignored.
 
 - While paused, bar, countdown and highlight hold. On resume they continue from the same values.
 - A server update during a pause (the line in flight finishing) shows at once, never lower than what is on screen.

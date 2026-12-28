@@ -16,6 +16,7 @@ export const useInitialData = () => {
   const retryTimerRef = useRef<number | null>(null);
   const cancelledRef = useRef(false);
   const debounceTimerRef = useRef<number | null>(null);
+  const latestRequestRef = useRef(0);
 
   const clearRetryTimer = useCallback(() => {
     if (retryTimerRef.current !== null) {
@@ -25,12 +26,15 @@ export const useInitialData = () => {
   }, []);
 
   const fetchHome = useCallback(async () => {
+    // An older response arriving late must not overwrite a newer one.
+    const request = ++latestRequestRef.current;
     try {
       const res = await fetch('/api/home', { cache: 'no-store' });
       if (!res.ok) {
         throw new Error(`Failed to load application data (HTTP ${res.status})`);
       }
       const json = await res.json();
+      if (request !== latestRequestRef.current) return false;
       setData(json);
       setError(null);
       const ready = isStartupReady(json);
@@ -38,6 +42,7 @@ export const useInitialData = () => {
       return ready;
     } catch (e) {
       console.error('Failed to fetch home data', e);
+      if (request !== latestRequestRef.current) return false;
       setError(e instanceof Error ? e.message : 'Failed to load application data');
       setLoading(true);
       return false;

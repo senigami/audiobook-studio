@@ -314,6 +314,22 @@ def build_chunk_groups(
     return groups
 
 
+def default_voice_profile(
+    explicit: Optional[str], chapter_row: dict, project_row: dict, settings: dict
+) -> Optional[str]:
+    """The voice for lines that have none: explicit pick, chapter, book, global."""
+    for candidate in (
+        explicit,
+        chapter_row.get("speaker_profile_name"),
+        project_row.get("speaker_profile_name"),
+        settings.get("default_speaker_profile"),
+    ):
+        name = (candidate or "").strip()
+        if name:
+            return name
+    return None
+
+
 def segment_row_as_group(
     segment: dict,
     default_profile: str | None,

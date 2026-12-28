@@ -137,8 +137,9 @@ def set_paused(value: bool) -> None:
 def paused_seconds_between(start: float, end: float) -> float:
     """Seconds of ``[start, end]`` the queue spent paused; never more than the window."""
     intervals = list(_pause_intervals)
-    if _pause_started_at is not None:
-        intervals.append((_pause_started_at, end))
+    open_since = _pause_started_at
+    if open_since is not None:
+        intervals.append((open_since, end))
     return sum(max(0.0, min(end, stop) - max(start, begin)) for begin, stop in intervals)
 
 

@@ -6,6 +6,7 @@ import { useEffect } from 'react'
 import { publishStudioSocketMessage } from '@/store/studioSocketBus'
 import { resetLiveEventAuditForTests } from '@/store/liveEventAuditStore'
 import { setDevModeEnabled } from '@/utils/devMode'
+import { progressNow, resetProgressClockForTests } from '@/components/progress/progressClock'
 import { MotionGlobalConfig } from 'framer-motion'
 
 // #470: these tests used to wait on real time. Every route App lazy-loads
@@ -160,6 +161,85 @@ describe('App', () => {
       }
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
     }) as any
+  })
+
+  describe('progress clock wiring', () => {
+    let serverPaused = false
+
+    beforeEach(() => {
+      serverPaused = false
+      wsConnected = true
+      resetProgressClockForTests()
+      const answer = global.fetch
+      global.fetch = vi.fn((url, init) => url === '/api/home'
+        ? Promise.resolve({ ok: true, json: () => Promise.resolve({ projects: [], speaker_profiles: [], paused: serverPaused }) })
+        : answer(url, init)) as any
+    })
+
+    afterEach(() => {
+      wsConnected = true
+      resetProgressClockForTests()
+    })
+
+    const clockHeld = () => {
+      const now = Date.now()
+      const spy = vi.spyOn(Date, 'now').mockReturnValue(now + 60_000)
+      const first = progressNow()
+      spy.mockReturnValue(now + 120_000)
+      const second = progressNow()
+      spy.mockRestore()
+      return first === second
+    }
+
+    const app = () => (
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>
+    )
+
+    const ready = () => waitFor(() => {
+      expect(screen.getByTestId('layout-root')).toHaveAttribute('data-shell-hydration', 'ready')
+    })
+
+    it('holds the clock when the app loads paused', async () => {
+      serverPaused = true
+      render(app())
+      await waitFor(() => expect(clockHeld()).toBe(true))
+    })
+
+    it('holds the clock on a queue_paused event', async () => {
+      render(app())
+      await ready()
+      expect(clockHeld()).toBe(false)
+
+      serverPaused = true
+      act(() => {
+        publishStudioSocketMessage({
+          type: 'studio_event',
+          version: 1,
+          topic: 'queue.items',
+          eventKind: 'queue_paused',
+          ids: {},
+          payload: { paused: true },
+        })
+      })
+
+      expect(clockHeld()).toBe(true)
+    })
+
+    it('picks up a pause it missed while the socket was down', async () => {
+      const { rerender } = render(app())
+      await ready()
+
+      wsConnected = false
+      rerender(app())
+      serverPaused = true
+      expect(clockHeld()).toBe(false)
+      wsConnected = true
+      rerender(app())
+
+      await waitFor(() => expect(clockHeld()).toBe(true))
+    })
   })
 
   // Guards this file's setup, not the app: if the lazy preload stops working,

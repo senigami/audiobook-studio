@@ -285,6 +285,17 @@ def uses_segment_orchestration(engine_id: str) -> bool:
 
 
 
+def chapter_queue_engine(resolved_engine: str, mixed_engines: bool) -> str:
+    """The engine a chapter job is queued under.
+
+    An engine without segment orchestration would get the whole chapter as one
+    request with no per-line voice, so it renders through the mixed fan-out.
+    """
+    if mixed_engines or not uses_segment_orchestration(resolved_engine):
+        return "mixed"
+    return resolved_engine
+
+
 def get_sanitize_categories(
     engine_id: str,
     *,

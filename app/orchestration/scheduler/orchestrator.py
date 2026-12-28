@@ -926,7 +926,13 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
             elif task_type == "synthesis":
                 payload = context.payload or {}
                 engine_id = payload.get("engine_id") or payload.get("engine") or ""
-                from app.engines.behavior import uses_segment_orchestration
+                from app.engines.behavior import chapter_queue_engine, uses_segment_orchestration
+                if context.chapter_id and engine_id and not payload.get("segment_ids"):
+                    # A whole-chapter row from before the upgrade may name an
+                    # engine that needs the mixed fan-out.
+                    engine_id = chapter_queue_engine(engine_id, False)
+                    payload = {**payload, "engine_id": engine_id}
+                    context = replace(context, payload=payload)
                 if context.chapter_id and uses_segment_orchestration(engine_id):
                     chapter_task = self._reconstruct_chapter_task_from_context(context)
                     if chapter_task is not None:
@@ -988,6 +994,9 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         try:
             from app.core.config import get_chapter_dir
             from app.db.chapters import get_chapter
+            from app.db.projects import get_project
+            from app.db.state import get_settings
+            from app.domain.chunk_groups import default_voice_profile
             from app.db.segments import get_chapter_segments
             from app.orchestration.tasks.segment_synthesis import (
                 ChapterSynthesisTask,
@@ -996,7 +1005,9 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
             from app.domain.chapters.render_output import group_needs_render, group_ready_audio_path
 
             chapter_row = get_chapter(chapter_id) or {}
-            voice_profile_id = payload.get("voice_profile_id") or chapter_row.get("speaker_profile_name")
+            voice_profile_id = default_voice_profile(
+                payload.get("voice_profile_id"), chapter_row, get_project(project_id) or {}, get_settings(),
+            )
             chapter_dir = get_chapter_dir(project_id, chapter_id)
             segments = get_chapter_segments(chapter_id)
 

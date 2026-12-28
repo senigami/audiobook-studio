@@ -44,7 +44,7 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
 
 ## Changelog
 
-| 1.43.0  | 2026-12-27 | **A chapter on an engine without segment orchestration renders line by line; paused time is left out of the observed ETA (#670, #672).** `chapter_queue_engine` queues it as `mixed` (§3.10). Pause and resume now broadcast `queue_paused` (§7.1). §8.1 subtracts paused time from `elapsed`. |
+| 1.43.0  | 2026-12-27 | **A chapter on an engine without segment orchestration renders line by line; paused time is left out of the observed ETA (#670, #672).** `chapter_queue_engine` queues it as `mixed` (§3.10). Pause and resume now broadcast `queue_paused` (§7.1). §8.1 subtracts paused time from `elapsed`. A rebuild is one request that checks everything before it deletes audio, and recovery uses the live default-voice chain and engine rule (§3.7). |
 | 1.42.0  | 2026-12-27 | **Queue rows store their `kind` (#337).** `processing_queue` has a `kind` column (migration version 5; see `data-model.md`). `get_queue()` returns the stored kind and falls back to `engine` only for a row whose job object is not written yet. What the queue shows is unchanged. |
 | 1.41.1 | 2026-12-27 | Corrections: `ResourceClaim.manifest_max` and factories, recovery helper locations, Voxtral bake location, line citations replaced by names. |
 | 1.41.0  | 2026-12-25 | **The speed-history cleanup keeps each engine's own newest 100 rows; Queue Remaining never throws on a job without `chapter_file` (#612, #626).** (1) #612 (§8.5): `apply_performance_retention_policy` (`app/db/performance.py`) keeps rows older than 30 days when they are among the newest 100 of their own `(engine, tts_model)` (a row with no model is its own group), not the newest 100 across all engines. Calibration reads each engine's own newest 100 (1.39.0), so a busy engine can no longer delete an idle engine's history after a month. The 180-day hard purge and the 30-day keep are unchanged. Test: `tests/db/test_performance_metrics_storage.py::test_retention_keeps_an_idle_engines_rows_after_another_engine_renders_more`. (2) #626 (§3.4): Queue Remaining (`useProjectActions.handleQueueAllUnprocessed`) matches a live job to its chapter by `chapter_file` as before; a job with no `chapter_file` (one from a live update) matches by `chapter_id`, and one with neither covers no chapter. It used to throw and queue nothing. Jobs with `chapter_file` pick exactly the same chapters as before. Tests: `frontend/tests/unit/hooks/useProjectActions.test.tsx` (Queue Remaining with a job that has no chapter_file). |
@@ -432,11 +432,15 @@ while the new render runs. The old chapter-level outputs are removed only when
 the whole chapter task completes and its new output is validated (a non-empty
 file written during that dispatch); a failed or cancelled render leaves them.
 
-**Rebuild (destructive).** `POST /chapters/{id}/reset`
-(`app/api/routers/chapters.py`) followed by a queue submission with
-`force_rerender=True`. The reset physically deletes all of the chapter's
-segment WAVs (`reset_chapter_audio` → `cleanup_chapter_audio_files`,
-`app/db/chapters.py`) and resets every segment `audio_status` to
+**Rebuild (destructive).** One request: `POST /processing_queue` with
+`force_rerender=True`. The route runs every voice and engine check first, and
+that the chapter belongs to the project. A refused request (400 or 404) leaves
+all audio and line states in place. Only then does it call the reset route's
+own function (`api_reset_chapter_audio_route`, also served as
+`POST /chapters/{id}/reset`): it cancels the chapter's active jobs, deletes all
+of the chapter's segment WAVs (`reset_chapter_audio` →
+`cleanup_chapter_audio_files`, `app/db/chapters.py`), resets every segment
+`audio_status` to
 `unprocessed`. `force_rerender=True` then makes the handlers re-synthesize
 every group unconditionally (it short-circuits `_group_is_done` /
 `ctx.group_needs_render(..., force_rerender=True)` to "render"), so nothing is
@@ -454,6 +458,13 @@ row. When set, a line it already rendered (every segment `done` with
 `audio_generated_at` at or after the row's `started_at`) is kept, and every
 other line renders again even if its audio is valid. Without the flag only
 lines whose audio fails validation render.
+
+The rebuilt task finds the voice for unassigned lines through the same chain as
+a live render (`default_voice_profile`: chapter, book, global). A one-off voice
+picked at queue time is not on the queue row, so it is not recovered. A
+whole-chapter row (no `segment_ids`) takes its engine through
+`chapter_queue_engine`, so a row queued under an engine without
+`segment_orchestration` recovers line by line.
 
 **Resync (#424).** Committing an edited chapter text is neither of the two
 above. It saves, then queues with `force_rerender=False`. The sync gave every
