@@ -262,12 +262,11 @@ const CastToolBody: React.FC = () => {
   // effect above takes the snapshot when they arrive.
   const commitTextAndRender = () => void handleConfirmResync(true, (accepted) => markSent(accepted, null));
 
-  const renderLines = (spanIds: string[]) => {
-    const before = assignmentSnapshotRef.current;
-    if (before && scriptViewData && before.chapterId === activeChapterId) {
-      assignmentSnapshotRef.current = withRenderedSpans(before, scriptViewData.spans, spanIds);
-    }
-    void handleGenerateWithFallback(spanIds);
+  const renderLines = async (spanIds: string[]) => {
+    const taken = await handleGenerateWithFallback(spanIds);
+    const snapshot = assignmentSnapshotRef.current;
+    if (!snapshot || !scriptViewData || snapshot.chapterId !== activeChapterId) return;
+    assignmentSnapshotRef.current = withRenderedSpans(snapshot, scriptViewData.spans, taken);
   };
 
   useModeExit(() => {
@@ -643,7 +642,7 @@ const CastToolBody: React.FC = () => {
               engines={engines}
               speakerProfiles={speakerProfiles}
               fallbackVoiceName={chapter?.speaker_profile_name || effectiveProjectVoice || null}
-              onGenerateBatch={renderLines}
+              onGenerateBatch={(spanIds) => void renderLines(spanIds)}
               groupNumberForSpan={firstSpanGroupNumber}
               pendingSpanIds={chapterRenderPendingSegmentIds}
               renderingSpanIds={chapterRenderRenderingSegmentIds}

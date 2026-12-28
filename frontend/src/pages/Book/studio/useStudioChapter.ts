@@ -443,7 +443,7 @@ export function useStudioChapter({
 
   const handleGenerateWithFallback = useCallback(
     async (segmentIds: string[]) => {
-      await handleGenerate(segmentIds, effectiveSelectedVoice, (msg) => {
+      return handleGenerate(segmentIds, effectiveSelectedVoice, (msg) => {
         setConfirmConfig({
           title: 'Generation Blocked',
           message: msg,

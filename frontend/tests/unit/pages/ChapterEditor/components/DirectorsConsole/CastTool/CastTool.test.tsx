@@ -117,7 +117,7 @@ vi.mock('@/pages/ChapterEditor/components/QueueNotice', () => ({
 }));
 
 vi.mock('@/pages/ChapterEditor/components/ScriptView', () => ({
-  ScriptView: ({ viewMode, showSafeText, showNumbers, activeCharacterId, onAssign, onPaintTarget, paintArmed, brushSize, onMatchVoice, onOpenCue, data }: any) => (
+  ScriptView: ({ viewMode, showSafeText, showNumbers, activeCharacterId, onAssign, onPaintTarget, paintArmed, brushSize, onMatchVoice, onOpenCue, onGenerateBatch, data }: any) => (
     <div
       data-testid="script-view"
       data-view-mode={viewMode}
@@ -135,6 +135,7 @@ vi.mock('@/pages/ChapterEditor/components/ScriptView', () => ({
           <button type="button" data-testid={`paint-${span.id}`} onClick={() => onPaintTarget?.({ kind: 'spans', spanIds: [span.id], anchorSpanId: span.id }, null)}>paint</button>
           <button type="button" data-testid={`match-${span.id}`} onClick={() => onMatchVoice?.(span)}>match</button>
           <button type="button" data-testid={`glyph-${span.id}`} onClick={() => onOpenCue?.(span.id, null)}>cue</button>
+          <button type="button" data-testid={`render-${span.id}`} onClick={() => onGenerateBatch?.([span.id])}>render</button>
         </span>
       ))}
     </div>
@@ -536,6 +537,21 @@ describe('CastTool', () => {
         await leave();
         expect(latestStudioChapterState.flushAssignments).toHaveBeenCalledTimes(1);
         expect(latestStudioChapterState.handleGenerateWithFallback).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['leaves out a line already rendered from the script view', ['a'], ['b']],
+        ['still renders a line whose own render was refused', [], ['a', 'b']],
+      ])('%s', async (_name, taken, onLeave) => {
+        mockBookDataContext();
+        const handleGenerateWithFallback = vi.fn().mockResolvedValueOnce(taken).mockResolvedValue([]);
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null), span('b', null)]), handleGenerateWithFallback });
+        const { rerender } = renderCast();
+        mockStudioChapter('c1', { scriptViewData: scriptData([span('a', 'marcus'), span('b', 'dov')]), handleGenerateWithFallback });
+        rerender(tree());
+        await act(async () => { screen.getByTestId('render-a').click(); });
+        await leave();
+        expect(handleGenerateWithFallback).toHaveBeenLastCalledWith(onLeave);
       });
 
       it('still renders the cast lines when the render was refused', async () => {

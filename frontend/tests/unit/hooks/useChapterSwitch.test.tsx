@@ -311,6 +311,19 @@ describe('chapter editor chapter switching', () => {
     expect(api.updateChapter).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['a new job', { status: 'ok', queue_id: 'q1' }, true],
+    ['a job that was already there', { status: 'ok', queue_id: 'q0', already_queued: true }, false],
+  ])('executeQueue tells %s apart', async (_name, response, accepted) => {
+    (api.fetchChapter as any).mockImplementation(async (id: string) => chapterFixture(id, 'Ch 1'));
+    (api.addProcessingQueue as any).mockResolvedValue(response);
+    const { result } = renderHook(() => useChapterEditor('A', 'proj-1', [], []));
+    await waitFor(() => expect(result.current.title).toBe('Ch 1'));
+    let sent: boolean | undefined;
+    await act(async () => { sent = await result.current.executeQueue('', vi.fn(), vi.fn()); });
+    expect(sent).toBe(accepted);
+  });
+
   it('cancels the delayed queue sync when the chapter switches before it fires', async () => {
     vi.useFakeTimers();
     try {

@@ -186,6 +186,27 @@ def test_processing_queue_keeps_old_done_voxtral_row_done_when_new_run_is_alread
     assert rows["job-new"]["status"] == "queued"
 
 
+def test_queueing_a_chapter_that_already_has_a_job_says_nothing_new_was_queued(clean_db, client):
+    from app.db.projects import create_project
+    from app.db.chapters import create_chapter
+    from app.db.segments import sync_chapter_segments
+
+    pid = create_project("P1")
+    cid = create_chapter(pid, "C1", "T1")
+    sync_chapter_segments(cid, "T1")
+    form = {"project_id": pid, "chapter_id": cid, "speaker_profile": "Any"}
+
+    with patch("app.orchestration.scheduler.orchestrator.TaskOrchestrator.submit"), \
+         patch("app.api.routers.generation_chapters._validate_generation_engines", return_value=None), \
+         patch("app.api.routers.generation_chapters._ensure_engines_enabled", return_value=None):
+        first = client.post("/api/processing_queue", data=form)
+        second = client.post("/api/processing_queue", data=form)
+
+    assert first.status_code == 200, first.text
+    assert "already_queued" not in first.json()
+    assert second.json() == {"status": "ok", "queue_id": first.json()["queue_id"], "already_queued": True}
+
+
 def test_segment_scoped_queue_updates_do_not_mutate_chapter_audio_state(clean_db):
     from app.db.projects import create_project
     from app.db.chapters import create_chapter, get_chapter
