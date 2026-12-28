@@ -20,6 +20,19 @@ test('Pause holds the step and Play carries on from it', async ({ page }) => {
   await expect(player(page)).toHaveAttribute('data-scene-step', String(held + 1), { timeout: 15_000 });
 });
 
+// Each hold is far longer than what is left of the render, which must stand still too.
+for (const [id, held] of [['render-chapter', 2], ['queue-control', 5]] as const) {
+  test(`${id} plays on after a pause in the middle of a render`, async ({ page }) => {
+    await open(page, id);
+    await expect(player(page)).toHaveAttribute('data-scene-step', String(held), { timeout: 30_000 });
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await expect(player(page)).toHaveAttribute('data-scene-state', 'paused');
+    await page.waitForTimeout(8_000);
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(player(page)).toHaveAttribute('data-scene-state', 'done', { timeout: 30_000 });
+  });
+}
+
 test('the stage cannot be clicked or tabbed into', async ({ page }) => {
   await open(page, 'add-book');
   await expect(player(page)).toHaveAttribute('data-scene-step', '1');

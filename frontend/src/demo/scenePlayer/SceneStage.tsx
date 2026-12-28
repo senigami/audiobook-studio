@@ -22,6 +22,7 @@ export const SceneStage: React.FC<{ scene: Scene; server: SampleServer }> = ({ s
   useEffect(() => {
     document.body.classList.add('scene-stage');
     const report = (next: SceneState) => {
+      server.hold(next.status === 'paused');
       setState(next);
       window.parent.postMessage({ type: SCENE_STATE, state: next }, window.location.origin);
     };
@@ -41,7 +42,7 @@ export const SceneStage: React.FC<{ scene: Scene; server: SampleServer }> = ({ s
       window.removeEventListener('message', onMessage);
       player.stop();
     };
-  }, [scene]);
+  }, [scene, server]);
 
   return (
     <>

@@ -36,6 +36,7 @@ export const addAudiobook = (store: Store, row: any) => {
 
 export const createRenderer = (store: () => Store, emit: (frame: unknown) => void) => {
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let held = false;
 
   const stop = () => {
     if (timer) clearTimeout(timer);
@@ -114,10 +115,18 @@ export const createRenderer = (store: () => Store, emit: (frame: unknown) => voi
   };
 
   const start = () => {
-    if (!timer && !store().paused && queueRows(store()).some(isActive)) timer = setTimeout(step, STEP_MS);
+    if (!timer && !held && !store().paused && queueRows(store()).some(isActive)) timer = setTimeout(step, STEP_MS);
   };
 
-  return { start, stop, finish, publish };
+  /** Freezes renders with the scene, so the next step still finds what it points at. */
+  const hold = (next: boolean) => {
+    if (next === held) return;
+    held = next;
+    if (held) stop();
+    else start();
+  };
+
+  return { start, stop, hold, finish, publish };
 };
 
 export type Renderer = ReturnType<typeof createRenderer>;

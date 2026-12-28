@@ -14,7 +14,8 @@ export const queueControl = defineScene({
     { caption: 'Two chapters are waiting. The queue is paused.', target: 'button:text("Resume Processing")' },
     { caption: 'Drag a chapter up to render it first.', target: '[aria-label="Drag to reorder The Long Stair"]', act: 'drag', to: '[aria-label="Drag to reorder Lantern Light"]', waitFor: '[data-testid="queue-item-job-new-2"] ~ [data-testid="queue-item-job-new-1"]' },
     { caption: 'Cancel one you do not need.', target: 'button[aria-label="Remove Lantern Light from queue"]', act: 'click', waitFor: 'body:not(:has([data-testid="queue-item-job-new-1"]))' },
-    { caption: 'Start the queue again.', target: 'button:text("Resume Processing")', act: 'click', waitFor: 'button:text("Pause All Jobs")' },
+    // A short hold: the next step has to press Pause before this small render ends.
+    { caption: 'Start the queue again.', target: 'button:text("Resume Processing")', act: 'click', waitFor: 'button:text("Pause All Jobs")', holdMs: 600 },
     { caption: 'Pause holds the queue at any time.', target: 'button:text("Pause All Jobs")', act: 'click', waitFor: 'button:text("Resume Processing")' },
     { caption: 'Resume to finish.', target: 'button:text("Resume Processing")', act: 'click' },
   ],
