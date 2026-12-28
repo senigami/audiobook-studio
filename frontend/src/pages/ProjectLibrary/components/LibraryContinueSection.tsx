@@ -14,11 +14,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 /**
- * Library "Continue" section (task 006, north_star_screen_parity).
- *
- * Deliberately a SCOPED-DOWN version of the demo's card
- * (`frontend/src/demo/stages/siteMockup/panes/library.tsx:296-364`), per the
- * task's Step 1.3 allowance:
+ * Library "Continue" section, deliberately small:
  *
  * - Selection: the ≤2 most-recently-updated projects whose derived `status`
  *   is `'casting'` (some chapters rendered, not all — i.e. genuinely

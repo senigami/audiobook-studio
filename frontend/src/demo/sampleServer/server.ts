@@ -1,0 +1,84 @@
+/** An in-memory stand-in for the backend: routes over one store, and a socket. */
+
+import { createRenderer, snapshot } from './renders';
+import { createStore, type Store } from './store';
+import { WRITES, type Reply } from './writes';
+
+export type { Reply };
+
+declare global {
+  interface Window {
+    __demoMisses?: string[];
+  }
+}
+
+const STOCK_VOICES = [
+  { voice_id: 'rowan', id: 'rowan', name: 'Rowan', category: 'premade', labels: { gender: 'male' }, preview_url: null },
+  { voice_id: 'wren', id: 'wren', name: 'Wren', category: 'premade', labels: { gender: 'female' }, preview_url: null },
+];
+
+export const createSampleServer = () => {
+  const store: Store = createStore();
+  const listeners = new Set<(frame: unknown) => void>();
+  const emit = (frame: unknown) => listeners.forEach(listener => listener(structuredClone(frame)));
+  const renderer = createRenderer(() => store, emit);
+  window.__demoMisses = [];
+
+  const read = (path: string): Reply => {
+    const { answers } = store;
+    // Home repeats other answers; keep it in step with what has been changed.
+    if (path === '/api/home') {
+      return {
+        status: 200,
+        body: {
+          ...answers[path], paused: store.paused, projects: answers['/api/projects'],
+          speakers: answers['/api/speakers'], speaker_profiles: answers['/api/speaker-profiles'],
+        },
+      };
+    }
+    // The demo has no way out to Hugging Face, so a search finds nothing.
+    if (path === '/api/voices/huggingface/search') return { status: 200, body: [] };
+    // A cloud engine's own voices come from its service, so these are made up here.
+    if (path === '/api/engines/elevenlabs/voices') {
+      return { status: 200, body: { voices: STOCK_VOICES } };
+    }
+    // Recorded as the real server answers while outside access is off.
+    if (path === '/api/v1/tts/engines') return { status: 403, body: answers[path] };
+    if (path in answers) return { status: 200, body: answers[path] };
+    // A chapter never rendered has no timing, on the real server too.
+    if (path.endsWith('/timing')) return { status: 404, body: { detail: 'Timing unavailable' } };
+    window.__demoMisses!.push(path);
+    return { status: 404, body: { detail: 'Not in the sample library' } };
+  };
+
+  const handle = (method: string, path: string, body: Record<string, any> = {}): Reply => {
+    const route = decodeURIComponent(path.split('?')[0]);
+    const verb = method.toUpperCase();
+    if (verb === 'GET' || verb === 'HEAD') {
+      const reply = read(route);
+      return { ...reply, body: structuredClone(reply.body) };
+    }
+    for (const [writeMethod, pattern, handler] of WRITES) {
+      const match = writeMethod === verb ? pattern.exec(route) : null;
+      if (!match) continue;
+      const reply = handler({ store, emit, renderer, body, params: match.slice(1) });
+      return { ...reply, body: structuredClone(reply.body) };
+    }
+    window.dispatchEvent(new CustomEvent('demo-blocked-action', { detail: { path: route, method: verb } }));
+    return { status: 403, body: { status: 'error', message: 'This is a demo, so that is switched off.' } };
+  };
+
+  return {
+    handle,
+    subscribe(listener: (frame: unknown) => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    /** What the real server sends a new socket. */
+    hello: () => snapshot(store),
+    hold: renderer.hold,
+    setRenderPace: renderer.setPace,
+  };
+};
+
+export type SampleServer = ReturnType<typeof createSampleServer>;

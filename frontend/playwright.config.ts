@@ -2,8 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/e2e',
-  // Real-backend specs run under playwright.seeded.config.ts.
-  testIgnore: '**/seeded/**',
+  // Seeded and scene specs have their own configs.
+  testIgnore: ['**/seeded/**', '**/scenes/**'],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

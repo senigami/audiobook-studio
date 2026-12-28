@@ -1,0 +1,29 @@
+{
+ "answers": {
+  "/api/speakers": [
+   {
+    "created_at": 1798424920.0328,
+    "default_profile_name": "Mara Bright",
+    "id": "spk-mara-bright",
+    "name": "Mara Bright",
+    "updated_at": 1798424920.0328
+   },
+   {
+    "created_at": 1798424920.032264,
+    "default_profile_name": "Old Tom",
+    "id": "spk-old-tom",
+    "name": "Old Tom",
+    "updated_at": 1798424920.032264
+   },
+   {
+    "created_at": 1798424920.0316842,
+    "default_profile_name": "Warm Narrator",
+    "id": "spk-warm-narrator",
+    "name": "Warm Narrator",
+    "updated_at": 1798424920.0316842
+   }
+  ]
+ },
+ "recordedAt": 1798424920,
+ "version": 1
+}

@@ -202,6 +202,17 @@ export const segmentsLifecycle = (p: SegmentsLifecycleParams) =>
     },
   );
 
+export const chapterLifecycle = (p: SegmentsLifecycleParams) =>
+  studioEvent(
+    'chapters.lifecycle',
+    'chapter_lifecycle',
+    { chapterId: p.chapterId, jobId: p.jobId ?? null, projectId: p.projectId ?? null },
+    {
+      reasonCode: 'job_terminal_status',
+      changedFields: ['status'],
+    },
+  );
+
 // ---------------------------------------------------------------------------
 // ttsLog
 // ---------------------------------------------------------------------------

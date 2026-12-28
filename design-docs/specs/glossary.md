@@ -1,7 +1,7 @@
 # SP18 — Terminology Glossary
 
 ```
-spec_version: 1.1.1
+spec_version: 1.1.2
 status: active
 updated: 2026-12-27
 created: 2026-08-26
@@ -11,7 +11,6 @@ sources:
   - design-docs/plans/active/parallel-segment-rendering/00-overview.md
   - app/domain/chunk_groups.py
   - frontend/src/pages/ChapterEditor/components/ScriptView.tsx
-  - frontend/src/demo/stages/siteMockup/panes/studio.tsx
 ```
 
 > **TL;DR:** "segment" is used in this codebase for two different things at two different
@@ -24,6 +23,7 @@ sources:
 
 | Version | Date       | Summary |
 |---------|------------|---------|
+| 1.1.2 | 2026-12-27 | Provenance only: references to the deleted site mockup removed. |
 | 1.1.1 | 2026-12-27 | Correction: a `chapter_segments` row is now a render unit. |
 | 1.1.0   | 2026-08-26 | **Owner ruling, authoritative.** "Segment" is decided: it means the render block (what code currently calls "render group"/"chunk group"/"batch" — those three were the owner's own workaround words, adopted specifically because every time he said "segment" out loud, the system kept interpreting it as "sentence"). Separately, a new concept is named: **span** — a selection (start/end) assigned to a speaker. A span is sentence-granularity today, but is explicitly designed to become word-level later; it is not a synonym for "sentence," it is the casting/assignment unit, which currently happens to align to sentence boundaries. This supersedes 1.0.0's "not yet decided" framing below — the rename direction is now decided; execution is not yet scoped (see note at the bottom). |
 | 1.0.0   | 2026-08-26 | Initial glossary. Written after a live investigation traced a progress-display bug back to exactly this naming collision — the fix (real batch counts, not sentence-row counts) is issue-tracked separately; this doc exists so the next confusion doesn't have to be independently re-discovered. |
@@ -47,7 +47,7 @@ sources:
 
 | Term | Definition | Currently implemented as |
 |---|---|---|
-| **Word** | The smallest selectable unit — a single token. Prototyped in the demo mock (`frontend/src/demo/stages/siteMockup/panes/studio.tsx`, `ClickableWords`, keyed `${chunkId}:${wordIndex}`) for click-to-edit pronunciation overrides. **Not yet wired into the production data model** — no backend support for word-level selection/assignment today. |
+| **Word** | The smallest selectable unit — a single token. **Not yet wired into the production data model** — no backend support for word-level selection/assignment today. |
 | **Sentence** | A grammatical unit made of words. Not itself a selection or an assignment target — a span (below) is what gets cast to a speaker, and a span currently happens to align 1:1 with a sentence. |
 | **Span** | **A selection: a start and an end, assigned to a speaker.** Today, spans are sentence-granularity (one span = one sentence) — that's a current limitation, not the definition. The design intent is for a span to become word-level: "it defines the start and end of a selection that can then be [assigned] to a speaker." `chapter_segments` rows are now render units by construction (#232, `rows_as_groups`), so a row is a span only while it holds a single sentence. `SegmentSynthesisTask` works on one render group. | `chapter_segments` table (to be renamed), `ScriptView.tsx`'s existing `spanIds`/`onPlaySpan` (already uses the right word) |
 | **Paragraph** | A manuscript structural unit (blank-line-separated). Distinct from a segment: a segment can span multiple paragraphs (same speaker across a paragraph break) and a paragraph can contain multiple segments (a speaker change within it). Segment and paragraph boundaries are unrelated. | `normalize_newlines` (Stage 1) |

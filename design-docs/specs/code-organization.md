@@ -1,10 +1,10 @@
 # SP10 — Code Organization Spec
 
 ```
-spec_version: 1.5.6
+spec_version: 1.6.2
 status: active
 created: 2026-06-10
-updated: 2026-12-27
+updated: 2026-12-28
 sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
          app/core/boot.py, app/core/config.py, app/core/security.py,
          app/db/state.py, app/engines/bridge.py, app/engines/registry.py,
@@ -20,6 +20,9 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 
 | Version | Date       | Summary                                                     |
 |---------|------------|-------------------------------------------------------------|
+| 1.6.2 | 2026-12-28 | §5.1: the public build also aliases out the dev routes and developer mode; a scene page takes `theme=` in its address. |
+| 1.6.1 | 2026-12-27 | §5.1: a scene page is a stage frame plus a caption bar at every width, and a step's target must be visible. |
+| 1.6.0 | 2026-12-27 | **The public demo is the real app on sample data (#675).** §5.1 rewritten: `demo/sampleServer/`, self-playing scenes, `demo/scenePlayer/`; the site-mockup tour stage, its redirect and `demoAsset()` are deleted. |
 | 1.5.6 | 2026-12-27 | Corrections: repository and frontend trees match the folders on disk. |
 | 1.5.5   | 2026-12-24 | **Three small modules split out (#529, #531).** `app/db/state_job_audio.py` (finished-audio lookup and the ffprobe run before the state lock) and `app/db/state_job_maintenance.py` (bulk job delete, clear, per-chapter purge) come out of `state_jobs.py`, which stays under the size limit; `app/domain/chapters/render_output.py` holds the engine-agnostic chapter render helpers the orchestrator and generation route used to import from the Mixed handler. |
 | 1.5.4   | 2026-12-22 | **`app/jobs/` described as it is.** Section 3.8 no longer calls it a legacy worker loop: it is the job-handler registry plus `worker_voice.handle_voice_job`, which stays only as the target the SDK wraps for the `tts_xtts` `voice_adapter`. The registry no longer registers `handle_voice_job` as a host handler for the `voice_build`, `voice_test`, `sample_build` and `sample_test` kinds: no task produces the `voice_*` kinds, and for an engine without its own `worker_logic` (ElevenLabs) the `sample_*` registrations intercepted `SampleBuildTask`/`SampleTestTask` before their own `run()`, then skipped synthesis whenever a sample file already existed. Corrects the 1.5.2 note. |
@@ -233,7 +236,7 @@ frontend/
                        #   components.css monolith; import order is load-bearing
     config/           # App-level configuration constants
     constants/        # Shared constant values
-    demo/             # Demo-mode build (separate Vite config; public build is tour-only, see 5.1)
+    demo/             # Demo-mode build (separate Vite config; public build is the real app on sample data, see 5.1)
     types/            # TypeScript domain types
     utils/            # Pure helpers (jobEventAdapters, jobSelection, etc.)
   tests/
@@ -269,12 +272,14 @@ Live-event test frames MUST use types from
 
 ### 5.1 Public demo build
 
-- `frontend/vite.demo.config.ts` builds `frontend/src/demo/` into `docs/demo/` for GitHub Pages. The default mode is tour-only; `--mode full` (`npm run build:demo:full`, also used by `dev:demo`) keeps all five stages and the styleguide for internal use.
-- Tour-only works by aliasing the seam module `@/demo/demoExtras` to `demoExtras.tour.ts`. New code that needs the other stages, the scenes timeline, the stage index or the styleguide MUST go through `demoExtras.ts`, never a direct static import from `DemoApp.tsx`, or the public bundle grows back.
-- Every demo asset URL MUST resolve through `demoAsset()` (`frontend/src/demo/assetUrl.ts`) or `import.meta.env.BASE_URL`. A literal root-absolute path (`"/demo-covers/..."`) breaks under a subpath and is rejected by `frontend/tests/unit/demo/demoAssetUrls.test.ts`.
-- The tour-only build copies only the files listed in `frontend/demo-public-allowlist.json` (not all of `frontend/public`); the allowlist applies to the tour build only, and `build:demo:full` uses all of `frontend/public`. Adding a new image to the tour means adding it to that list; `demoPublicAllowlist.test.ts` fails if the source and the list disagree.
-- The tour stage (`site-mockup`) renders without the transport bar; the other stages keep it (`DemoStage` prop `showTransport`).
-- Checks: `python scripts/check_demo_build.py` (builds tour-only to a temp dir, asserts no other-stage code, no root-absolute asset paths, no file outside the allowlist) and `node scripts/demo_subpath_crawl.mjs <dist>` (serves the build from `/x/y/` in Chrome, fails on any response >= 400 or broken image).
+- `frontend/vite.demo.config.ts` builds `frontend/src/demo/` into `docs/demo/` for GitHub Pages. The public build is the real `App` with no server: `#/` is the app, `#/scene/<id>` is one self-playing scene. `--mode full` (`npm run build:demo:full`, also `dev:demo`) adds the internal stages, the stage index (`#/stages`) and the styleguide.
+- Internal pages sit behind the `@/demo/demoExtras` seam, aliased to `demoExtras.tour.ts` in the public build, as are `@/app/runtimeDebug` (dev routes) and `@/utils/devMode` (always off). New code that needs them MUST go through the seam, never a direct static import from `DemoApp.tsx`.
+- `demo/sampleServer/` answers every request the app makes, from recorded answers in `data/*.json` over one in-memory store, and drives renders through a fake socket. An unknown write is refused with the demo toast; an unknown read is listed on `window.__demoMisses`.
+- `data/*.json` is written only by `frontend/tests/e2e/seeded/record_demo_data.py` (a real app on throwaway data). `tests/test_demo_sample_data.py` fails when a recorded route or field is gone.
+- The demo MUST work from any folder: the app runs in a `MemoryRouter` and server paths are rewritten before they reach the DOM. It MUST NOT request anything but its own files.
+- Scenes live in `demo/scenes/` and are played by `demo/scenePlayer/`. A step targets a control by CSS selector (optionally `:text("Label")`), never by coordinates. A control that is missing, off the stage, covered or invisible ends the scene in `error`, naming scene, step and selector. At every width a scene page is two parts: a same-origin stage frame (1100 by 700, inert and `aria-hidden`) that runs the steps and draws the pointer, and a caption bar with Pause in the outer page. The stage is scaled to fit, never below 0.8, and pans to keep the control in use in sight; the two talk by `postMessage`. An embedding page sets the first theme with `theme=light|dark` in the scene's address and later changes with a `studio-scene` message.
+- The public build copies only the files listed in `frontend/demo-public-allowlist.json`.
+- Checks: `python scripts/check_demo_build.py`, `node scripts/demo_subpath_crawl.mjs <dist>`, and `DEMO_DIST=<dist> npx playwright test -c playwright.scenes.config.ts`.
 
 ## 6. Test Layout (`tests/`)
 

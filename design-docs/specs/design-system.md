@@ -1,13 +1,12 @@
 # Design System
 
 ```
-spec_version: 1.40.2
+spec_version: 1.40.3
 status: active
 created: 2026-06-13
 updated: 2026-12-27
 sources:
   - frontend/src/theme/tokens.css
-  - frontend/src/demo/stages/siteMockup/
   - frontend/src/theme/base.css
   - frontend/src/theme/components/
   - frontend/src/theme/utilities.css
@@ -42,6 +41,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.40.3 | 2026-12-27 | Provenance only: references to the deleted site mockup removed. |
 | 1.40.2 | 2026-12-27 | **Pages fill the window once the rail is hidden (#664).** `.shell-column` is pinned to grid column 2; before, it dropped into the hidden rail's content-sized column at 768px and under. |
 | 1.40.1 | 2026-12-27 | **Action menu focus (#661).** An `ActionMenu` divider is a `role="separator"` line, not a button, and choosing an item returns focus to the trigger first, so a dialog it opens gives focus back there. |
 | 1.40.0 | 2026-12-25 | **Queue item pressed state, badge cap; resync dialog labels (#322).** The sidebar Queue item draws a pressed toggle (`--surface-pressed` fill, `--action-primary` glyph and label, `.nav-rail__item--pressed` in `theme/components/nav.css`) while the queue slide-out is open, distinct from the route-active `--accent-glow` tint. `.nav-rail__badge` gets `font-variant-numeric: tabular-nums`, and on the collapsed rail a 2px ring in `--surface-alt` (`--surface-pressed` when the row is pressed); counts above 99 read "99+". No new tokens. The resync preview modal's words (1.19.0 said Apply and Cancel) are now "Commit These Changes?", Cancel, "Commit Only" and "Commit and Queue" (`.resync-modal-btn` sizes to its words and does not wrap). Contrast of `--action-primary` on `--surface-pressed` was not computed (unverified, §2.4). |
@@ -137,7 +137,7 @@ Token categories (current):
 | Brand | `--as-ink`, `--as-muted`, `--as-blue`, `--as-amber`, `--as-amber-tint-bg`, `--as-amber-tint-border`, `--as-info-tint` (see §10) |
 | Progress visual states | `--progress-track`, `--progress-finalizing-fill`, `--progress-preparing-fill`, `--progress-queued-fill`, `--progress-done-fill`, `--progress-failed-fill`, `--progress-badge-*`, and the barber-pole overlay family `--progress-stripe-{sheen,pending,finalizing,…}` (see `progress-presentation.md`) |
 
-An 8pt **spacing scale** (`--space-1` = 4px, `--space-2` = 8px, … `--space-8` = 48px) is now defined in `tokens.css` and is the preferred way to express gaps and padding. Adoption is **in progress**: the North-Star mock (`frontend/src/demo/stages/siteMockup/`) uses `--space-*` throughout; some legacy real-app pages still apply literal `rem`/`px` values and should migrate onto the scale when next touched.
+An 8pt **spacing scale** (`--space-1` = 4px, `--space-2` = 8px, … `--space-8` = 48px) is now defined in `tokens.css` and is the preferred way to express gaps and padding. Adoption is **in progress**: some legacy real-app pages still apply literal `rem`/`px` values and should migrate onto the scale when next touched.
 
 ### 2.2 Token usage rule (binding)
 
@@ -321,7 +321,7 @@ Adoption is **complete on real pages** (recounted 2026-12-24): real pages (outsi
 
 This section governs the **presentation** of voice-attribute pills only. The attribute *values/vocabulary* (class, gender, age, language, accent, style, etc.) are owned by `voice-bundles.md` §8 and `design-docs/specs/voice-taxonomy.json` — do not duplicate them here.
 
-**Status: current.** The `--pill-*` tint tokens (class / gender / age / extended / tag, each with `-bg` / `-border` / `-text`, and light + dark values) are defined in `tokens.css`. The owner-approved styling (`design-docs/plans/reference/site_experience_north_star.md` §12) originated in the `VoiceAttrPill` primitive in the site mockup demo stage (`frontend/src/demo/stages/siteMockup`) and is now also **wired into the real Voices page**: `VoicePillRow` / `voicePillsFromMetadata` (`frontend/src/pages/Voices/components/VoicePills.tsx`) consume the same tokens and are rendered by `VoiceCatalogCard` (catalog grid) and the Voice Lab header/pill row.
+**Status: current.** The `--pill-*` tint tokens (class / gender / age / extended / tag, each with `-bg` / `-border` / `-text`, and light + dark values) are defined in `tokens.css`. The owner-approved styling (`design-docs/plans/reference/site_experience_north_star.md` §12) is **wired into the Voices page**: `VoicePillRow` / `voicePillsFromMetadata` (`frontend/src/pages/Voices/components/VoicePills.tsx`) consume the same tokens and are rendered by `VoiceCatalogCard` (catalog grid) and the Voice Lab header/pill row.
 
 Approved presentation rules:
 
@@ -465,7 +465,7 @@ component draws the queue slide-out.
 
 `lucide-react` (pinned in `frontend/package.json`) is the **single** icon system for the app. Every functional or decorative *icon* MUST be rendered as a lucide component. Unicode media/arrow/caret glyphs (`▶ ⏸ ⏮ ⏭ ⏪ ⏩ ■ ▾ ▲ ▼ › ‹ ← → ✓ ✗`) and emoji (`🌙 ☀️`) MUST NOT be used to render an icon: glyphs do not inherit `currentColor`, stroke weight, or optical sizing, and they drift visually between platforms and fonts. lucide gives one coherent, `currentColor`-driven, stroke-consistent set that themes for free.
 
-This rule is binding for the real app and the North-Star mock (`frontend/src/demo/stages/siteMockup/`) alike. The live `PlayerBar` already complied; the mock was standardized onto lucide on 2026-06-16, and the **remaining real-app glyph-as-icon usages were migrated on 2026-06-19** (the 8 sites formerly tracked in §9.5). The real app is now glyph-clean; the intent of recording the rule here is to prevent regressions back to glyphs.
+This rule is binding. The live `PlayerBar` already complied, and the **remaining real-app glyph-as-icon usages were migrated on 2026-06-19** (the 8 sites formerly tracked in §9.5). The real app is now glyph-clean; the intent of recording the rule here is to prevent regressions back to glyphs.
 
 ### 9.2 Canonical control → icon mapping (binding)
 

@@ -1,7 +1,7 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.17.0
+spec_version: 1.17.1
 updated: 2026-12-27
 status: active
 sources:
@@ -24,7 +24,6 @@ sources:
   - frontend/src/hooks/useSegmentHandoffQueue.ts
   - frontend/src/store/live-jobs.ts
   - frontend/src/api/contracts/liveEvents.ts
-  - frontend/src/demo/stages/siteMockup/SegmentRenderStrip.tsx
   - frontend/src/hooks/useSegmentInventory.ts
   - frontend/src/components/progress/SegmentRenderMonitor/SegmentRenderMonitor.tsx
   - app/orchestration/progress/service.py
@@ -45,6 +44,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.17.1 | 2026-12-27 | The demo's site mockup is deleted: it is no longer a source, and §7A no longer points to it as a reference implementation. |
 | 1.17.0 | 2026-12-27 | **Bars, countdowns and highlights hold while the queue is paused (#672).** New §3.6. With no pause nothing changes. |
 | 1.16.3 | 2026-12-27 | Corrections: §4A status states what is not wired; `studio_job_event` is not on the wire; render monitor status; source path. |
 | 1.16.2  | 2026-12-27 | **The Cast highlight uses the segment's steadied ETA (#566, amends §7 H5).** A live `active_segments_map` entry carried the raw observed ETA (blank at 0%, then extrapolated from the first sentence), so the text fill raced to 99% and sat there. It now carries the §4A.10 value the segment's own `segments.progress` frame shows. The chapter bar, chapter ETA and wire shape are unchanged. |
@@ -685,7 +685,7 @@ A chapter that renders its segments in parallel (W-PAR) earns an **additive** pe
 
 **Granularity (owner ruling, 2026-08-26 — `glossary.md` 1.1.0, invariant M6).** The render batch — several consecutive same-speaker spans merged into one synthesis call — is the finest granularity this UI may ever show, in both the block field and the accessible table. A per-sentence row or block ("sentences should not have any part of this") is a defect, not a finer level of detail; it also exposes an internal DB row count nobody outside the codebase should ever see. `frontend/src/hooks/useSegmentInventory.ts` is the one place this aggregation happens — `SegmentRenderMonitor`, `SegmentBlockRow`, and `SegmentPeekStrip` all stay generic over whatever `segments` array they are handed, so a caller that fed them per-span data would reintroduce the defect without this file changing at all.
 
-**Status.** `SegmentRenderMonitor` is wired into `frontend/src/components/queue/QueueItem.tsx` behind `useDevMode()`; this section is its binding contract. The interim Phase-1 surface is the existing per-segment bars lighting up in parallel (W-PAR task 006). A demo **reference implementation** — `frontend/src/demo/stages/siteMockup/SegmentRenderStrip.tsx`, on the Activity queue screen — validates the encoding, the aggregate-derivation rule, the fail→retry state, and reduced-motion gating.
+**Status.** `SegmentRenderMonitor` is wired into `frontend/src/components/queue/QueueItem.tsx` behind `useDevMode()`; this section is its binding contract. The interim Phase-1 surface is the existing per-segment bars lighting up in parallel (W-PAR task 006).
 
 ### Block encoding
 

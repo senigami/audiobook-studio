@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.26.0
+spec_version: 1.26.1
 status: active
 created: 2026-06-13
 updated: 2026-12-27
@@ -22,8 +22,6 @@ sources:
   - frontend/src/app/layout/recentBooks.ts
   - frontend/src/components/layout/Layout.tsx
   - frontend/src/pages/Book/
-  - frontend/src/demo/stages/siteMockup/panes/directorsConsole.tsx
-  - frontend/src/demo/stages/siteMockup/rail.tsx
   - design-docs/plans/reference/site_redesign_rollout/
   - design-docs/plans/reference/site_experience_north_star.md
 ```
@@ -34,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.26.1 | 2026-12-27 | Sources: the deleted demo site mockup files are removed. |
 | 1.26.0 | 2026-12-27 | **A changed chapter can go into the audiobook with its old audio (#575).** §3.2: the assembly picker offers it unticked, a dialog asks about a chapter that changed after the list opened, and any other refusal is shown. |
 | 1.25.2 | 2026-12-27 | **Render chapter waits for the chapter (#665).** §3.2: in Write, Revise and Listen the button stays disabled until the chapter has loaded, so a click cannot skip the rebuild confirm or the Large Chapter Warning. |
 | 1.25.1 | 2026-12-27 | Corrections: there is no Review route (Listen mode replaced it); where editor drafts live. |

@@ -4,9 +4,7 @@
  * WaveformTapeZoom.tsx
  *
  * Cover-slider zoom preset control for the WaveformTape (audio-player.md
- * 1.6.0 §5.2). Ported from the North-Star mock's `ZoomPresetControl`
- * (frontend/src/demo/stages/siteMockup/MockTapeControls.tsx:34-132), reusing
- * the same Library cover-size slider CSS classes (`ns-size-*`) so the zoom
+ * 1.6.0 §5.2). Reuses the Library cover-size slider CSS classes (`ns-size-*`) so the zoom
  * control matches that look without any new CSS for the slider chrome.
  *
  * Bounded discrete presets (spec §5.2, 00-audit-report.md §F decision 4):

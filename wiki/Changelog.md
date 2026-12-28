@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Changed] - 2026-12-27
 
+- **The online demo is now Studio itself:** it opens the real screens with a small sample library. Cast lines, render chapters and use the queue; nothing is saved. Fourteen short scenes play common tasks for you.
 - **You can assemble a book with a changed chapter's old audio:** if you edited a chapter after rendering it, it now appears in the chapter list on **Publish**. Tick it to use the audio you already have. If a chapter changes while the list is open, Studio asks before using its old audio.
 - **Assembling a restored book works the first time:** the demo book used to fail because its output folder was missing, and **Publish** still said it had succeeded. Publish now tells you when an assembly fails.
 - **Studio tells you why a book can't be assembled:** the reason now shows on screen, for example a missing audio file, and your chapter choices stay as they were.

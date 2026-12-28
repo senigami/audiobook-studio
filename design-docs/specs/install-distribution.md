@@ -1,7 +1,7 @@
 # Install & Distribution
 
 ```
-spec_version: 1.9.1
+spec_version: 1.9.2
 status: active
 updated: 2026-12-27
 sources:
@@ -31,6 +31,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.9.2 | 2026-12-27 | The public web demo is now the real app on sample data with self-playing scenes (code-organization.md §5.1). No change to install or distribution behavior |
 | 1.9.1 | 2026-12-27 | Correction: GitHub preview returns `official`. |
 | 1.9.0   | 2026-12-25 | Install path (#637, #638, #639): with no system Python 3.11 the launchers try `uv python install 3.11` before conda, and retry a failed `conda create` once with `--solver classic` (not for mamba). The demo restore (`demo_restore_needed`) now needs a true first run: empty `projects/` and `voices/` AND a database that is missing, empty, or has no applied row in `schema_migrations`; a database with settings is never replaced, and a file SQLite cannot read is left alone. Launchers use `npm ci` when `frontend/package-lock.json` exists (`npm install` only without one). A failed XTTS environment install is a warning in every mode, `--setup-only` included: setup finishes and XTTS reports as unavailable. Dev tools (pytest, pytest-cov, ruff) moved from `requirements.txt` to `requirements-dev.txt` (which includes `requirements.txt`); `requirements.lock` is regenerated without them; CI installs the dev file. XTTS supported platforms declared (README, wiki). |
 | 1.8.0   | 2026-12-25 | Pinned installs (#323 PK9): `requirements.lock` (app venv) and `tts_engines/tts_xtts/requirements.lock` (XTTS env) pin every package from one universal resolve for Python 3.11; `run.sh`/`run.ps1` install each `requirements.txt` with `-c` and the lock beside it, and the env stamp holds the requirements file plus its lock, so a lock change alone reinstalls. The XTTS lock leaves the CUDA runtime wheels (`nvidia-*`, `cuda-*`, `triton`) to the PyTorch index. `scripts/lock_requirements.sh` refreshes both. CI's XTTS resolve uses the XTTS lock. Tests: `tests/core/test_requirements_lock.py` (R1 revert-checked) |
