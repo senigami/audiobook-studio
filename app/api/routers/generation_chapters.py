@@ -4,6 +4,7 @@ Split out of the former monolithic ``generation.py`` (Task 003 — API router
 split).
 """
 from __future__ import annotations
+import threading
 import time
 import uuid
 import logging
@@ -38,6 +39,10 @@ from .generation_shared import (
 router = APIRouter(tags=["generation"])
 logger = logging.getLogger(__name__)
 
+# One enqueue at a time: a rebuild resets the chapter's rows, and doing that
+# while another request is still writing its own queues the chapter twice.
+_ENQUEUE_LOCK = threading.Lock()
+
 
 def _drop_unstarted_queue_row(queue_id: str) -> None:
     """Undo the queue row (and any job entry) of a request that is answered 400.
@@ -63,6 +68,7 @@ def api_add_to_queue(
     qid: Optional[str] = None
     pending_id: Optional[str] = None
     handed_to_orchestrator = False
+    _ENQUEUE_LOCK.acquire()
     try:
         settings = get_settings()
         # Resolve a working voice. Priority chain:
@@ -270,6 +276,9 @@ def api_add_to_queue(
         elif pending_id and not qid:
             delete_jobs([pending_id])
         return JSONResponse({"status": "error", "message": "Failed to queue chapter"}, status_code=400)
+    finally:
+        _ENQUEUE_LOCK.release()
+
 
 @router.post("/generation/bake/{chapter_id}")
 def api_bake_chapter(chapter_id: str, background_tasks: BackgroundTasks):

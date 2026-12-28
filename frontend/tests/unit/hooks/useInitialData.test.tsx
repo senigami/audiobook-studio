@@ -240,4 +240,34 @@ describe('useInitialData', () => {
 
     expect(result.current.data).toEqual({ paused: true });
   });
+
+  it.each([
+    ['still starting', { ok: true, json: () => Promise.resolve({ system_info: { startup_ready: false } }) }, false],
+    ['failing', { ok: false, status: 503, json: () => Promise.resolve({}) }, true],
+  ])('recovers by itself when a restarted server is %s', async (_name, busy, covered) => {
+    vi.useFakeTimers();
+    const ready = (paused: boolean) => ({
+      ok: true, json: () => Promise.resolve({ paused, system_info: { startup_ready: true } }),
+    });
+    (global.fetch as any)
+      .mockResolvedValueOnce(ready(false))
+      .mockResolvedValueOnce(busy)
+      .mockResolvedValue(ready(true));
+    const { result } = renderHook(() => useInitialData());
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(result.current.loading).toBe(false);
+
+    act(() => result.current.refetch());
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(result.current.loading).toBe(covered);
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.data?.paused).toBe(true);
+    expect(result.current.error).toBeNull();
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(global.fetch).toHaveBeenCalledTimes(3);
+  });
 });

@@ -446,6 +446,9 @@ every group unconditionally (it short-circuits `_group_is_done` /
 `ctx.group_needs_render(..., force_rerender=True)` to "render"), so nothing is
 reused even if a stray WAV survived.
 
+Chapter enqueue requests run one at a time, so two overlapping rebuilds leave
+one queue row.
+
 The flag guards reuse in **all three render paths** — xtts standard
 (`tts_engines/tts_xtts/plugin/studio/standard_handler.py`), xtts bake
 (`tts_engines/tts_xtts/plugin/studio/bake.py`), and voxtral bake

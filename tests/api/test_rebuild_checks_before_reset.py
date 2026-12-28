@@ -5,6 +5,9 @@ queue request left the chapter with no audio at all.
 """
 from __future__ import annotations
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -14,6 +17,7 @@ from app.api.web import app
 from app.core.config import get_chapter_dir
 from app.db.chapters import create_chapter
 from app.db.projects import create_project
+from app.db.queue import get_queue, upsert_queue_row
 from app.db.segments import get_chapter_segments, sync_chapter_segments, update_segment
 from app.db.state import get_jobs, put_job, update_settings
 from app.db.models import Job
@@ -38,7 +42,8 @@ def rendered_chapter():
     return pid, cid, wav
 
 
-def _rebuild(pid, cid, *, engine_enabled: bool):
+@contextmanager
+def _fake_engines(engine_enabled: bool):
     bridge = MagicMock()
     bridge.describe_registry.return_value = []
     bridge.is_engine_enabled.return_value = engine_enabled
@@ -51,10 +56,18 @@ def _rebuild(pid, cid, *, engine_enabled: bool):
          patch(f"{ROUTE}._build_chapter_synthesis_task", return_value=MagicMock(script=[])), \
          patch(f"{ROUTE}.create_orchestrator", return_value=orchestrator), \
          patch("app.orchestration.scheduler.orchestrator.create_orchestrator", return_value=orchestrator):
-        response = client.post(
-            "/api/processing_queue", data={"project_id": pid, "chapter_id": cid, "force_rerender": "true"},
-        )
-    return response, orchestrator
+        yield orchestrator
+
+
+def _post_rebuild(pid, cid):
+    return client.post(
+        "/api/processing_queue", data={"project_id": pid, "chapter_id": cid, "force_rerender": "true"},
+    )
+
+
+def _rebuild(pid, cid, *, engine_enabled: bool):
+    with _fake_engines(engine_enabled) as orchestrator:
+        return _post_rebuild(pid, cid), orchestrator
 
 
 def test_refused_rebuild_leaves_the_audio_and_line_states(rendered_chapter):
@@ -81,3 +94,27 @@ def test_accepted_rebuild_cancels_the_active_job_and_clears_audio(rendered_chapt
     assert not wav.exists()
     assert get_chapter_segments(cid)[0]["audio_status"] == "unprocessed"
     assert get_jobs()[response.json()["queue_id"]].status == "queued"
+
+
+def test_overlapping_rebuilds_leave_one_queue_row(rendered_chapter):
+    """The second rebuild's reset must not land while the first is writing its row."""
+    pid, cid, _ = rendered_chapter
+    first_is_writing, second_is_done = threading.Event(), threading.Event()
+
+    def upsert(*args, **kwargs):
+        if not first_is_writing.is_set():
+            first_is_writing.set()
+            # Without the lock the whole second request fits in here.
+            second_is_done.wait(timeout=1)
+        return upsert_queue_row(*args, **kwargs)
+
+    with _fake_engines(True), \
+         patch(f"{ROUTE}.upsert_queue_row", side_effect=upsert), \
+         ThreadPoolExecutor(2) as pool:
+        first = pool.submit(_post_rebuild, pid, cid)
+        assert first_is_writing.wait(timeout=10)
+        second = pool.submit(_post_rebuild, pid, cid)
+        second.add_done_callback(lambda _: second_is_done.set())
+        assert [first.result().status_code, second.result().status_code] == [200, 200]
+
+    assert len([row for row in get_queue() if row["chapter_id"] == cid]) == 1
