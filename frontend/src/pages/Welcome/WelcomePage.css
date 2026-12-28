@@ -101,7 +101,7 @@
   overflow-wrap: break-word;
 }
 
-.welcome-doc-card__external-icon {
+.welcome-doc-card__chevron {
   color: var(--text-muted);
   flex-shrink: 0;
   margin-left: auto;

@@ -5,7 +5,7 @@ From nothing to a narrated chapter. The first launch does most of the heavy lift
 ## Requirements
 
 - **Python 3.11+** (if none is installed, the launcher fetches 3.11 with `uv`, then `conda`)
-- **Node.js 18+**
+- **Node.js 20.19+ or 22.12+**
 - **FFmpeg**
 - macOS, Linux or Windows. The local XTTS engine runs on Apple Silicon Macs and on 64-bit Windows and Linux with Python 3.11. On any other platform (an Intel Mac, for example), setup still finishes and Studio starts, with XTTS shown as unavailable; the cloud engines still work.
 - An NVIDIA GPU makes local synthesis much faster. It isn't required.

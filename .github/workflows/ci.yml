@@ -461,6 +461,10 @@ jobs:
       - name: Run seeded e2e specs
         run: cd frontend && E2E_PYTHON=python npx playwright test -c playwright.seeded.config.ts --reporter=list
 
+      # The demo is built afresh, so scenes in Help and the public handbook match this change.
+      - name: Open Help in the app and the public handbook
+        run: cd frontend && npm run build && npm run build:demo && E2E_PYTHON=python npx playwright test -c playwright.help.config.ts
+
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v4

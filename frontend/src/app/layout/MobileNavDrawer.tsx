@@ -1,7 +1,7 @@
 import { useMemo, useRef, useSyncExternalStore } from 'react';
 import { BookOpen } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { buildNavModel, getActiveBookId, getActiveNavId, type NavGroup } from '@/app/layout/navData';
+import { buildNavModel, getActiveBookId, getActiveNavId, getNavTarget, type NavGroup } from '@/app/layout/navData';
 import { getRecentBooks, subscribeRecentBooks } from '@/app/layout/recentBooks';
 import { useDevMode } from '@/utils/devMode';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
@@ -56,7 +56,7 @@ export function MobileNavDrawer({ open, onClose, queueCount }: MobileNavDrawerPr
                   openQueueDrawer();
                   return;
                 }
-                handleItemClick(item.path);
+                handleItemClick(getNavTarget(item, location.pathname));
               }}
             >
               <item.icon aria-hidden="true" size={18} strokeWidth={isActive ? 2.4 : 2} />

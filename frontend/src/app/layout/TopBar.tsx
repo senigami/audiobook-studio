@@ -29,6 +29,7 @@ const PAGE_TITLES: Record<string, string> = {
   integrations: 'Outside apps',
   about: 'About',
   'developer-settings': 'Developer',
+  help: 'Help',
 };
 
 // Undefined (rather than a guessed fallback) when the route has no known

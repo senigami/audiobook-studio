@@ -135,8 +135,30 @@ if FRONTEND_DIST.exists():
 # Built via `npm run build:demo` into docs/demo; html=True serves index.html for
 # the directory and its hashed assets + logo. Mounted before the SPA catch-all.
 DEMO_DIST = FRONTEND_DIST.parent.parent / "docs" / "demo"
-if DEMO_DIST.exists():
-    app.mount("/demo", StaticFiles(directory=str(DEMO_DIST), html=True), name="demo")
+
+
+class _DemoFiles(StaticFiles):
+    """The demo's page is never cached, so an update shows its new scenes."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if path in (".", "index.html"):
+            response.headers.update(_NO_CACHE_HEADERS)
+        return response
+
+
+def _mount_demo(target: FastAPI, directory: Path) -> None:
+    if directory.exists():
+        target.mount("/demo", _DemoFiles(directory=str(directory), html=True), name="demo")
+        return
+
+    # Without this the catch-all would show the real app inside a Help scene.
+    @target.get("/demo/{path:path}")
+    def _demo_missing(path: str):
+        raise HTTPException(status_code=404, detail="The demo is not part of this install.")
+
+
+_mount_demo(app, DEMO_DIST)
 
 
 # The StaticFiles mount only matches "/demo/..."; a bare "/demo" (no trailing
