@@ -361,7 +361,7 @@ function App() {
                   onShowNotification={notifications.showToast}
                 />
               } />
-              <Route path="/help/:section?/:page?" element={<HelpPage />} />
+              <Route path="/help/*" element={<HelpPage />} />
               {devRoutes.map((route) => (
                 <Route key={route.path} path={route.path} element={route.element} />
               ))}

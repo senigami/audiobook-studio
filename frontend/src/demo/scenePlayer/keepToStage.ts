@@ -1,4 +1,8 @@
 /**
+ * A scene drives the real app inside a frame, and must not touch the page that
+ * shows it. An inert frame does not stop this: its own focus() and select()
+ * still take the keyboard from the reader and scroll them to the frame.
+ *
  * The browser's scrollIntoView also scrolls every page framing this one, so a
  * scene shown in Help would drag the reader to itself. Inside a stage it moves
  * only the stage's own scrollers.
@@ -31,6 +35,18 @@ function scrollWithinStage(this: Element, options?: boolean | ScrollIntoViewOpti
   }
 }
 
-export const keepScrollingInside = () => {
+const ignore = () => undefined;
+
+export const keepToStage = () => {
   Element.prototype.scrollIntoView = scrollWithinStage;
+  HTMLElement.prototype.focus = ignore;
+  SVGElement.prototype.focus = ignore;
+  HTMLInputElement.prototype.select = ignore;
+  HTMLTextAreaElement.prototype.select = ignore;
+  // The reader may be listening to their own book.
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function playMuted(this: HTMLMediaElement) {
+    this.muted = true;
+    return play.call(this);
+  };
 };

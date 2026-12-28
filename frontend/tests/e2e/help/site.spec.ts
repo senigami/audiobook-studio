@@ -47,3 +47,10 @@ test('the public page is the reader alone, and its scene plays', async ({ page }
   await page.getByRole('link', { name: 'Audiobook Studio', exact: true }).click();
   await expect(page).toHaveURL(/\/docs\/index\.html$/);
 });
+
+test('a topic opened in a new tab is that topic', async ({ page, context }) => {
+  await page.goto('/docs/demo/#/handbook/user-guide/voice-lab');
+  const opened = context.waitForEvent('page');
+  await page.getByRole('navigation', { name: 'Help topics' }).getByRole('link', { name: 'Backups', exact: true }).click({ button: 'middle' });
+  await expect(title(await opened)).toHaveText('Backups');
+});

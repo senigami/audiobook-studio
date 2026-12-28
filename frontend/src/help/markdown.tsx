@@ -1,29 +1,26 @@
 import React from 'react';
+import { HelpLink, type HelpLinks } from './HelpLink';
 import { SceneFigure } from './SceneFigure';
 import { CALLOUT_LABELS, type Block, type Inline } from './parseMarkdown';
 
-export const InlineMarkdown: React.FC<{ nodes: Inline[]; onOpen: (page: string) => void }> = ({ nodes, onOpen }) => (
+export const InlineMarkdown: React.FC<{ nodes: Inline[]; links: HelpLinks }> = ({ nodes, links }) => (
   <>
     {nodes.map((node, i) => {
       if (typeof node === 'string') return <React.Fragment key={i}>{node}</React.Fragment>;
       if (node.type === 'code') return <code key={i}>{node.text}</code>;
-      const children = <InlineMarkdown nodes={node.children} onOpen={onOpen} />;
+      const children = <InlineMarkdown nodes={node.children} links={links} />;
       if (node.type === 'strong') return <strong key={i}>{children}</strong>;
       if (node.type === 'em') return <em key={i}>{children}</em>;
       if (node.href.startsWith('https://')) {
         return <a key={i} href={node.href} target="_blank" rel="noopener noreferrer">{children}</a>;
       }
-      return (
-        <a key={i} href={`#${node.href}`} onClick={event => { event.preventDefault(); onOpen(node.href); }}>
-          {children}
-        </a>
-      );
+      return <HelpLink key={i} page={node.href} links={links}>{children}</HelpLink>;
     })}
   </>
 );
 
-export const Markdown: React.FC<{ blocks: Block[]; onOpen: (page: string) => void }> = ({ blocks, onOpen }) => {
-  const text = (nodes: Inline[]) => <InlineMarkdown nodes={nodes} onOpen={onOpen} />;
+export const Markdown: React.FC<{ blocks: Block[]; links: HelpLinks }> = ({ blocks, links }) => {
+  const text = (nodes: Inline[]) => <InlineMarkdown nodes={nodes} links={links} />;
   return (
     <>
       {blocks.map((block, i) => {
@@ -54,7 +51,7 @@ export const Markdown: React.FC<{ blocks: Block[]; onOpen: (page: string) => voi
             return (
               <div key={i} className={`help-callout help-callout--${block.kind}`}>
                 <p className="help-callout__label">{CALLOUT_LABELS[block.kind]}</p>
-                <Markdown blocks={block.blocks} onOpen={onOpen} />
+                <Markdown blocks={block.blocks} links={links} />
               </div>
             );
           case 'scene':

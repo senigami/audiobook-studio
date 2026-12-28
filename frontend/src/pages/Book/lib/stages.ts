@@ -83,6 +83,16 @@ export function getLastChapter(bookId: string): string | null {
   }
 }
 
+/** Forget a deleted chapter, so nothing reopens it. */
+export function clearLastChapter(bookId: string, chapterId: string): void {
+  if (getLastChapter(bookId) !== chapterId) return;
+  try {
+    window.localStorage.removeItem(getLastChapterStorageKey(bookId));
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 export function setLastChapter(bookId: string, chapterId: string): void {
   if (typeof window === 'undefined') {
     return;

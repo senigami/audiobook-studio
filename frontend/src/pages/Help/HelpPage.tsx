@@ -3,11 +3,12 @@ import { HelpReader } from '@/help/HelpReader';
 import { screenPath } from '@/help/openScreen';
 
 export function HelpPage() {
-  const { section, page } = useParams<{ section?: string; page?: string }>();
+  const { '*': page } = useParams();
   const navigate = useNavigate();
   return (
     <HelpReader
-      page={section ? [section, page].filter(Boolean).join('/') : null}
+      page={page || null}
+      hrefFor={next => `/help/${next}`}
       onOpen={next => navigate(`/help/${next}`)}
       onOpenScreen={screen => navigate(screenPath(screen))}
     />

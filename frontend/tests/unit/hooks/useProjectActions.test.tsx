@@ -84,6 +84,7 @@ describe('useProjectActions', () => {
   });
 
   it('handles deleteChapter — defers the actual delete behind an undo toast', async () => {
+    localStorage.setItem('studio.book.proj1.lastChapter', 'chap1');
     (api.deleteChapter as any).mockResolvedValue({ status: 'success' });
     const toastSpy = vi.spyOn(toast, 'emitToast').mockImplementation(() => undefined);
     const { result } = renderHook(() => useProjectActions(projectId, onDataRefresh, navigate));
@@ -111,6 +112,7 @@ describe('useProjectActions', () => {
     });
 
     expect(api.deleteChapter).toHaveBeenCalledWith('chap1');
+    expect(localStorage.getItem('studio.book.proj1.lastChapter')).toBeNull();
     expect(onDataRefresh).toHaveBeenCalled();
   });
 

@@ -13,7 +13,7 @@ const app = (path: string) => render(
   <MemoryRouter initialEntries={[path]}>
     <Probe />
     <Routes>
-      <Route path="/help/:section?/:page?" element={<HelpPage />} />
+      <Route path="/help/*" element={<HelpPage />} />
       <Route path="*" element={null} />
     </Routes>
   </MemoryRouter>,
@@ -22,6 +22,8 @@ const app = (path: string) => render(
 const heading = () => screen.getByRole('heading', { level: 1 });
 const field = () => screen.getByRole('combobox', { name: 'Search Help' });
 
+const hrefFor = (page: string) => `/help/${page}`;
+
 describe('HelpReader', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -29,7 +31,7 @@ describe('HelpReader', () => {
   });
 
   it('shows the first topic of Your book, with its group, summary, scene and page title', () => {
-    render(<HelpReader page={null} onOpen={vi.fn()} />);
+    render(<HelpReader hrefFor={hrefFor} page={null} onOpen={vi.fn()} />);
     expect(heading()).toHaveTextContent('Library');
     const article = screen.getByRole('article');
     expect(within(article).getByText('Your book')).toBeInTheDocument();
@@ -40,21 +42,51 @@ describe('HelpReader', () => {
 
   it.each(['no/such', 'user-guide', '__proto__', '../user-guide/voice-lab'])('says %s is not a topic and keeps the list working', (page) => {
     const onOpen = vi.fn();
-    render(<HelpReader page={page} onOpen={onOpen} />);
+    render(<HelpReader hrefFor={hrefFor} page={page} onOpen={onOpen} />);
     expect(heading()).toHaveTextContent("That topic isn't here");
     fireEvent.click(screen.getByRole('link', { name: 'Voice Lab' }));
     expect(onOpen).toHaveBeenCalledWith('user-guide/voice-lab');
   });
 
+  it('gives every topic link its own address, and leaves a modified click to the browser', () => {
+    const onOpen = vi.fn();
+    render(<HelpReader hrefFor={hrefFor} page="user-guide/project-library" onOpen={onOpen} />);
+    const row = screen.getByRole('link', { name: 'Voice Lab' });
+    const inText = within(screen.getByRole('article')).getByRole('link', { name: 'Book Tabs' });
+    expect(row).toHaveAttribute('href', '/help/user-guide/voice-lab');
+    expect(inText).toHaveAttribute('href', '/help/user-guide/project-workspace');
+    for (const link of [row, inText]) {
+      // jsdom cannot navigate, so stop the default after the reader has had its say.
+      let prevented: boolean | undefined;
+      const watch = (event: Event) => { prevented = event.defaultPrevented; event.preventDefault(); };
+      window.addEventListener('click', watch, { once: true });
+      fireEvent.click(link, { metaKey: true });
+      expect(prevented).toBe(false);
+    }
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('moves the focus to the new topic when a link in the text opens it', async () => {
+    app('/help/user-guide/project-library');
+    fireEvent.click(within(screen.getByRole('article')).getByRole('link', { name: 'Book Tabs' }));
+    await waitFor(() => expect(heading()).toHaveTextContent('Book Tabs'));
+    expect(heading()).toHaveFocus();
+  });
+
+  it('says a deeper address is not a topic', () => {
+    app('/help/a/b/c');
+    expect(heading()).toHaveTextContent("That topic isn't here");
+  });
+
   it('opens the closed group that holds the open topic, and only that one', () => {
-    render(<HelpReader page="api/auth" onOpen={vi.fn()} />);
+    render(<HelpReader hrefFor={hrefFor} page="api/auth" onOpen={vi.fn()} />);
     const group = (name: string) => screen.getByRole('heading', { name, level: 2, hidden: true }).closest('details');
     expect(group('For developers')).toHaveAttribute('open');
     expect(group('Getting started')).not.toHaveAttribute('open');
   });
 
   it('posts a theme change to the scene without changing its address', async () => {
-    render(<HelpReader page="user-guide/voice-lab" onOpen={vi.fn()} />);
+    render(<HelpReader hrefFor={hrefFor} page="user-guide/voice-lab" onOpen={vi.fn()} />);
     const frame = screen.getByTitle('Make a voice from samples') as HTMLIFrameElement;
     const src = frame.getAttribute('src');
     const post = vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation(() => {});
@@ -76,7 +108,7 @@ describe('HelpReader', () => {
 
   it('searches, moves and opens by keyboard alone, and Escape clears', async () => {
     const onOpen = vi.fn();
-    render(<HelpReader page={null} onOpen={onOpen} />);
+    render(<HelpReader hrefFor={hrefFor} page={null} onOpen={onOpen} />);
     fireEvent.change(field(), { target: { value: 'queue' } });
     const options = await screen.findAllByRole('option');
     fireEvent.keyDown(field(), { key: 'ArrowDown' });

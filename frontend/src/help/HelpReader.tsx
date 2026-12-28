@@ -4,6 +4,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { HelpLink } from './HelpLink';
 import { HelpSearch } from './HelpSearch';
 import { InlineMarkdown, Markdown } from './markdown';
 import { firstTopic, topics } from './pages';
@@ -14,11 +15,13 @@ export interface HelpReaderProps {
   /** "section/name", or null for the first topic. */
   page: string | null;
   onOpen: (page: string) => void;
+  /** The address of a topic. */
+  hrefFor: (page: string) => string;
   /** Without it there is no "Open this screen" button. */
   onOpenScreen?: (path: string) => void;
 }
 
-export const HelpReader: React.FC<HelpReaderProps> = ({ page, onOpen, onOpenScreen }) => {
+export const HelpReader: React.FC<HelpReaderProps> = ({ page, onOpen, hrefFor, onOpenScreen }) => {
   const id = page ?? firstTopic;
   const topic = topics.get(id);
   const narrow = useMediaQuery('(max-width: 860px)');
@@ -26,7 +29,6 @@ export const HelpReader: React.FC<HelpReaderProps> = ({ page, onOpen, onOpenScre
   const top = useRef<HTMLDivElement>(null);
   const shown = useRef(id);
   const heading = useRef<HTMLHeadingElement>(null);
-  // The narrow list closes around the row or field that had the focus.
   const focusHeading = useRef(false);
 
   const name = topic?.title ?? "That topic isn't here";
@@ -45,28 +47,31 @@ export const HelpReader: React.FC<HelpReaderProps> = ({ page, onOpen, onOpenScre
     focusHeading.current = false;
   }, [id]);
 
-  const openFromList = (next: string) => {
+  const open = (next: string, moveFocus: boolean) => {
     setListOpen(false);
-    if (narrow && next === id) heading.current?.focus();
-    else focusHeading.current = narrow;
+    if (moveFocus && next === id) heading.current?.focus();
+    else focusHeading.current = moveFocus;
     onOpen(next);
   };
+  // The narrow list closes around the row or field that had the focus.
+  const fromList = { href: hrefFor, open: (next: string) => open(next, narrow) };
+  // A link in the text goes away with its topic.
+  const fromText = { href: hrefFor, open: (next: string) => open(next, true) };
 
   const rows = (pages: string[]) => (
     <ul>
       {pages.map(pageId => (
         <li key={pageId}>
-          <a className="help-row" href={`#${pageId}`} aria-current={pageId === id ? 'page' : undefined}
-            onClick={event => { event.preventDefault(); openFromList(pageId); }}>
+          <HelpLink className="help-row" page={pageId} links={fromList} aria-current={pageId === id ? 'page' : undefined}>
             {topics.get(pageId)!.title}
-          </a>
+          </HelpLink>
         </li>
       ))}
     </ul>
   );
 
   const list = (
-    <HelpSearch onOpen={openFromList}>
+    <HelpSearch onOpen={fromList.open}>
       {toc.map(group => (group.closed ? (
         <details key={group.title} className="help-group" open={group.pages.includes(id) || undefined}>
           <summary><h2>{group.title}</h2></summary>
@@ -103,8 +108,8 @@ export const HelpReader: React.FC<HelpReaderProps> = ({ page, onOpen, onOpenScre
               )}
             </div>
             <h1 ref={heading} tabIndex={-1}>{topic.title}</h1>
-            <p className="help-summary"><InlineMarkdown nodes={topic.summary} onOpen={onOpen} /></p>
-            <Markdown blocks={topic.blocks} onOpen={onOpen} />
+            <p className="help-summary"><InlineMarkdown nodes={topic.summary} links={fromText} /></p>
+            <Markdown blocks={topic.blocks} links={fromText} />
           </>
         ) : (
           <>

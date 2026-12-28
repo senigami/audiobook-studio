@@ -86,7 +86,11 @@ export const DemoApp: React.FC<{ server: SampleServer }> = ({ server }) => {
           </header>
           <main>
             <Suspense fallback={null}>
-              <HelpReader page={route.topic} onOpen={topic => { window.location.hash = `/handbook/${topic}`; }} />
+              <HelpReader
+                page={route.topic}
+                hrefFor={topic => `#/handbook/${topic}`}
+                onOpen={topic => { window.location.hash = `/handbook/${topic}`; }}
+              />
             </Suspense>
           </main>
           <footer className="demo-handbook__foot">

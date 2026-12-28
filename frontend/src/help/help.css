@@ -83,7 +83,8 @@
   font-size: var(--type-callout);
 }
 
-.help-open { color: var(--action-primary); font-weight: 600; }
+/* The padding is pushed back out, so the words end at the figure's edge. */
+.help-open { padding-inline: var(--space-2); margin-right: calc(-1 * var(--space-2)); color: var(--action-primary); font-weight: 600; }
 
 .help-topic h1 { margin: var(--space-2) 0; font-size: var(--type-large-title); font-weight: 700; line-height: 1.15; }
 .help-topic h2 { margin: var(--space-6) 0 var(--space-2); font-size: var(--type-headline); font-weight: var(--type-weight-headline); }

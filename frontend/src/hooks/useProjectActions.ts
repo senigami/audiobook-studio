@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import { clearLastChapterTab } from '@/pages/Book/lib/chapterTab';
+import { clearLastChapter } from '@/pages/Book/lib/stages';
 import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 import { api, type AssemblyError, type StaleChapter } from '@/api';
 import { emitToast } from '@/utils/toast';
@@ -74,6 +75,7 @@ export function useProjectActions(
       run: async () => {
         await api.deleteChapter(chapterId);
         clearLastChapterTab(chapterId);
+        clearLastChapter(projectId, chapterId);
         await onDataRefresh();
       },
     });

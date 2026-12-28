@@ -48,16 +48,28 @@ test('the scene plays, pauses, and changes theme without starting again', async 
   await expect(scene(page)).toHaveAttribute('data-scene-step', String(Number(held) + 1), { timeout: 20_000 });
 });
 
-// A short window: the scene's controls sit below it, so a scene that scrolled to its
-// own target would take the page with it.
-for (const topic of ['voice-lab', 'chapter-editor']) {
-  test(`a playing scene leaves the reader of ${topic} where they are`, async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 420 });
+// The app inside a scene focuses fields and scrolls to them. None of that may reach the reader,
+// who is typing here with the later scenes below the window.
+for (const topic of ['project-library', 'chapter-editor', 'characters-tab']) {
+  test(`scenes on ${topic} play to the end and leave the reader's focus, typing and place alone`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 700 });
     await open(page, `user-guide/${topic}`);
     const where = () => title(page).evaluate(element => element.getBoundingClientRect().top);
+    const field = page.getByRole('combobox', { name: 'Search Help' });
+    await field.click();
     const before = await where();
-    const first = page.frameLocator('.help-scene iframe >> nth=0').locator('[data-testid="scene"]');
-    await expect(first).toHaveAttribute('data-scene-step', '4', { timeout: 40_000 });
+    const frames = page.locator('.help-scene iframe');
+    let typed = '';
+    for (let i = 0; i < await frames.count(); i += 1) {
+      const player = page.frameLocator('.help-scene iframe').nth(i).locator('[data-testid="scene"]');
+      await expect.poll(async () => {
+        typed += 'x';
+        await page.keyboard.type('x');
+        return player.getAttribute('data-scene-state');
+      }, { timeout: 60_000, intervals: [400] }).toBe('done');
+    }
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue(typed);
     expect(await where()).toBe(before);
   });
 }
