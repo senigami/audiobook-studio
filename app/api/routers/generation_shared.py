@@ -12,14 +12,12 @@ from typing import Any, List, Optional
 from fastapi.responses import JSONResponse
 from ...db.state import get_settings
 from ...orchestration.scheduler.orchestrator import create_orchestrator
-from ...orchestration.tasks.synthesis import SynthesisTask
 from ...orchestration.tasks.segment_synthesis import (
     ChapterSynthesisTask,
     make_dispatch_segment_bridge_call,
 )
 from ...engines.voice_engines import resolve_profile_engine
 from ...engines.bridge import create_voice_bridge
-from ...engines.behavior import uses_segment_orchestration
 from ...domain.chunk_groups import rows_as_groups, build_script_entry_for_group
 from ...core.config import get_chapter_dir
 from ...utils.render_trace import trace
@@ -215,13 +213,12 @@ def _build_chapter_synthesis_task(
     synthesis_settings: dict,
     force_rerender: bool = False,
 ):
-    """Construct the live chapter-render task (W-PAR 008 enable-gate).
+    """Construct the live chapter-render task: a per-line fan-out.
 
-    For engines using segment orchestration, this is a ``ChapterSynthesisTask``
-    (concurrent fan-out via ``make_dispatch_segment_bridge_call`` — cap=1 by
-    default per the engine manifest's ``max_concurrent_workers``, so behavior
-    stays serial/byte-identical until a manifest actually raises it). Every
-    other engine keeps today's sequential ``SynthesisTask`` path unchanged.
+    Every chapter is a ``ChapterSynthesisTask``, so each line reaches its
+    engine with its own voice. ``engine_id`` comes from
+    ``chapter_queue_engine``. Concurrency is capped per engine by the manifest's
+    ``max_concurrent_workers``.
 
     Groups that fail ``group_needs_render`` are the only ones fanned out
     (INV-8), and the already-valid groups still reach the stitch barrier via
@@ -229,25 +226,6 @@ def _build_chapter_synthesis_task(
     recovery reconstruction), bake or not. ``force_rerender`` asks for every
     group to render again, for bake too.
     """
-    if not uses_segment_orchestration(engine_id):
-        return SynthesisTask(
-            task_id=task_id,
-            engine_id=engine_id,
-            script_text=text_content or "",
-            output_path=output_path,
-            project_id=project_id,
-            chapter_id=chapter_id,
-            voice_profile_id=active_profile,
-            voice_ref=voice_ref,
-            custom_title=display_title,
-            is_bake=is_bake,
-            force_rerender=force_rerender,
-            safe_mode=safe_mode,
-            make_mp3=make_mp3,
-            synthesis_settings=synthesis_settings,
-            script=None,
-        )
-
     from ...db.segments import get_chapter_segments as _get_chapter_segments
     from ...domain.chunk_groups import load_chunk_segments
     from ...orchestration.tasks.synthesis import _manifest_resource_claim

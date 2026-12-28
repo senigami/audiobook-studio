@@ -16,6 +16,8 @@ export const useInitialData = () => {
   const retryTimerRef = useRef<number | null>(null);
   const cancelledRef = useRef(false);
   const debounceTimerRef = useRef<number | null>(null);
+  const latestRequestRef = useRef(0);
+  const hasBeenReadyRef = useRef(false);
 
   const clearRetryTimer = useCallback(() => {
     if (retryTimerRef.current !== null) {
@@ -24,25 +26,43 @@ export const useInitialData = () => {
     }
   }, []);
 
+  // Resolves false when the caller should try again. Once the app has
+  // shown, a server that is still starting up must not cover it again.
   const fetchHome = useCallback(async () => {
+    // An older response arriving late must not overwrite a newer one.
+    const request = ++latestRequestRef.current;
     try {
       const res = await fetch('/api/home', { cache: 'no-store' });
       if (!res.ok) {
         throw new Error(`Failed to load application data (HTTP ${res.status})`);
       }
       const json = await res.json();
+      if (request !== latestRequestRef.current) return true; // the newer request retries
       setData(json);
       setError(null);
       const ready = isStartupReady(json);
-      setLoading(!ready);
+      if (ready) hasBeenReadyRef.current = true;
+      setLoading(!hasBeenReadyRef.current);
       return ready;
     } catch (e) {
       console.error('Failed to fetch home data', e);
+      if (request !== latestRequestRef.current) return true; // the newer request retries
       setError(e instanceof Error ? e.message : 'Failed to load application data');
       setLoading(true);
       return false;
     }
   }, []);
+
+  const poll = useCallback(async () => {
+    clearRetryTimer();
+    const ready = await fetchHome();
+    if (!ready && !cancelledRef.current) {
+      clearRetryTimer();
+      retryTimerRef.current = window.setTimeout(() => {
+        void poll();
+      }, STARTUP_RETRY_MS);
+    }
+  }, [clearRetryTimer, fetchHome]);
 
   // Debounced refetch for external callers (reconnect, job completion). Rapid
   // back-to-back calls within REFETCH_DEBOUNCE_MS coalesce to a single fetch so
@@ -53,22 +73,12 @@ export const useInitialData = () => {
     }
     debounceTimerRef.current = window.setTimeout(() => {
       debounceTimerRef.current = null;
-      void fetchHome();
+      void poll();
     }, REFETCH_DEBOUNCE_MS);
-  }, [fetchHome]);
+  }, [poll]);
 
   useEffect(() => {
     cancelledRef.current = false;
-
-    const poll = async () => {
-      clearRetryTimer();
-      const ready = await fetchHome();
-      if (!ready && !cancelledRef.current) {
-        retryTimerRef.current = window.setTimeout(() => {
-          void poll();
-        }, STARTUP_RETRY_MS);
-      }
-    };
 
     void poll();
 
@@ -80,7 +90,7 @@ export const useInitialData = () => {
         debounceTimerRef.current = null;
       }
     };
-  }, [fetchHome, clearRetryTimer]);
+  }, [poll, clearRetryTimer]);
 
   // A voice created elsewhere (Add voice in the chapter editor) asks for a
   // reload so the voice lists read the new library.

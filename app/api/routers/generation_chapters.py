@@ -4,6 +4,7 @@ Split out of the former monolithic ``generation.py`` (Task 003 — API router
 split).
 """
 from __future__ import annotations
+import threading
 import time
 import uuid
 import logging
@@ -11,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 from fastapi import APIRouter, Form, BackgroundTasks
 from fastapi.responses import JSONResponse
-from ...domain.chunk_groups import build_chapter_queue_title
+from ...domain.chunk_groups import build_chapter_queue_title, default_voice_profile
 from ...db import (
     add_to_queue as db_add_to_queue, get_chapter_segments,
     get_connection, get_chapter, get_project
@@ -22,10 +23,11 @@ from ...db.models import Job
 from ...db.state import put_job, get_settings, delete_jobs
 from ...orchestration.scheduler.orchestrator import create_orchestrator
 from ...engines.voice_engines import resolve_tts_engine_for_profiles
-from ...engines.behavior import supports_bake_rendering
+from ...engines.behavior import chapter_queue_engine, supports_bake_rendering
 from ...core.config import get_chapter_dir
 from ...utils.render_trace import trace
 from ..ws import broadcast_chapter_updated, broadcast_queue_update
+from .chapters import api_reset_chapter_audio_route
 from .generation_shared import (
     _resolved_segment_profiles,
     _validate_generation_engines,
@@ -36,6 +38,10 @@ from .generation_shared import (
 
 router = APIRouter(tags=["generation"])
 logger = logging.getLogger(__name__)
+
+# One enqueue at a time: a rebuild resets the chapter's rows, and doing that
+# while another request is still writing its own queues the chapter twice.
+_ENQUEUE_LOCK = threading.Lock()
 
 
 def _drop_unstarted_queue_row(queue_id: str) -> None:
@@ -62,6 +68,7 @@ def api_add_to_queue(
     qid: Optional[str] = None
     pending_id: Optional[str] = None
     handed_to_orchestrator = False
+    _ENQUEUE_LOCK.acquire()
     try:
         settings = get_settings()
         # Resolve a working voice. Priority chain:
@@ -71,15 +78,8 @@ def api_add_to_queue(
         # `speaker_profile_name`). Block ONLY when some segment is unassigned AND
         # there is no default at ANY level — never fall back to an arbitrary voice.
         _chapter_row = get_chapter(chapter_id) or {}
-        _chapter_default = (_chapter_row.get("speaker_profile_name") or "").strip() or None
         _project_row = get_project(project_id) or {}
-        _project_default = (_project_row.get("speaker_profile_name") or "").strip() or None
-        effective_default = (
-            speaker_profile
-            or _chapter_default
-            or _project_default
-            or (settings.get("default_speaker_profile") or "").strip() or None
-        )
+        effective_default = default_voice_profile(speaker_profile, _chapter_row, _project_row, settings)
         seg_profiles = _resolved_segment_profiles(chapter_id)
         has_unassigned = any(not p for p in seg_profiles)
         if has_unassigned and not effective_default:
@@ -89,6 +89,25 @@ def api_add_to_queue(
         validation_error = _validate_generation_engines(chapter_id, active_profile, seg_profiles)
         if validation_error:
             return validation_error
+
+        resolved_engine, mixed_engines = resolve_tts_engine_for_profiles(
+            seg_profiles,
+            default_profile=active_profile,
+            fallback_engine=settings.get("default_engine"),
+        )
+        engines_to_check = _engines_for_profiles(
+            seg_profiles,
+            settings.get("default_engine"),
+        ) or [resolved_engine]
+
+        if force_rerender:
+            # A rebuild deletes audio, so nothing may refuse it after this point.
+            if _chapter_row.get("project_id") != project_id:
+                return JSONResponse({"status": "error", "message": "Chapter not found"}, status_code=404)
+            engine_error = _ensure_engines_enabled(engines_to_check)
+            if engine_error:
+                return engine_error
+            api_reset_chapter_audio_route(chapter_id)
 
         # The job is written before its queue row (#524). The queue GET
         # cancels any active row it finds without a job, and the full job is
@@ -154,20 +173,11 @@ def api_add_to_queue(
                 for s in segs
             )
 
-            resolved_engine, mixed_engines = resolve_tts_engine_for_profiles(
-                seg_profiles,
-                default_profile=active_profile,
-                fallback_engine=settings.get("default_engine"),
-            )
-            engines_to_check = _engines_for_profiles(
-                seg_profiles,
-                settings.get("default_engine"),
-            ) or [resolved_engine]
             engine_error = _ensure_engines_enabled(engines_to_check)
             if engine_error:
                 _drop_unstarted_queue_row(qid)
                 return engine_error
-            queue_engine = "mixed" if mixed_engines else resolved_engine
+            queue_engine = chapter_queue_engine(resolved_engine, mixed_engines)
 
             j = Job(
                 id=qid,
@@ -266,6 +276,9 @@ def api_add_to_queue(
         elif pending_id and not qid:
             delete_jobs([pending_id])
         return JSONResponse({"status": "error", "message": "Failed to queue chapter"}, status_code=400)
+    finally:
+        _ENQUEUE_LOCK.release()
+
 
 @router.post("/generation/bake/{chapter_id}")
 def api_bake_chapter(chapter_id: str, background_tasks: BackgroundTasks):
@@ -282,14 +295,8 @@ def api_bake_chapter(chapter_id: str, background_tasks: BackgroundTasks):
         display_title = build_chapter_queue_title(chapter["title"], chapter["sort_order"])
 
     _chapter_row = get_chapter(chapter_id) or {}
-    _chapter_default = (_chapter_row.get("speaker_profile_name") or "").strip() or None
     _project_row = get_project(project_id) or {}
-    _project_default = (_project_row.get("speaker_profile_name") or "").strip() or None
-    effective_default = (
-        _chapter_default
-        or _project_default
-        or (settings.get("default_speaker_profile") or "").strip() or None
-    )
+    effective_default = default_voice_profile(None, _chapter_row, _project_row, settings)
     seg_profiles = _resolved_segment_profiles(chapter_id)
     has_unassigned = any(not p for p in seg_profiles)
     if has_unassigned and not effective_default:
@@ -314,9 +321,11 @@ def api_bake_chapter(chapter_id: str, background_tasks: BackgroundTasks):
     if engine_error:
         return engine_error
 
-    # Force mixed engine if the resolved engine doesn't support bake natively,
-    # or if we actually have mixed voices.
-    queue_engine = "mixed" if mixed_engines or not supports_bake_rendering(resolved_engine) else resolved_engine
+    # An engine that cannot bake natively also goes through mixed.
+    queue_engine = (
+        chapter_queue_engine(resolved_engine, mixed_engines)
+        if supports_bake_rendering(resolved_engine) else "mixed"
+    )
 
     # Name the bake's files through the shared helper, the same way the
     # chapter enqueue and a recovered bake row do (#462).

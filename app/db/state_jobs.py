@@ -342,7 +342,9 @@ def update_job(job_id: str, force_broadcast: bool = False, source: Optional[str]
         ):
             # Observed progress projection
             # Only compute if we don't have a fresh explicit ETA update in this payload
-            elapsed = event_updated_at - started_at
+            from ..orchestration.scheduler.resources import paused_seconds_between
+            # A chapter stops between lines while paused; that idle time is not render speed.
+            elapsed = event_updated_at - started_at - paused_seconds_between(started_at, event_updated_at)
             if elapsed > 1:
                 import math
                 extrapolated = math.ceil(elapsed * (1 - progress) / progress)

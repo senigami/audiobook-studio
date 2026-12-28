@@ -34,6 +34,7 @@ import {
   resolveEndAtMs,
   type ProgressLane,
 } from '@/components/progress/PredictiveProgressBar/predictiveProgressBarLane';
+import { progressNow } from '@/components/progress/progressClock';
 
 interface AnimatableSegmentEntry {
   phase: string;
@@ -99,7 +100,7 @@ export function useAnimatedSegmentProgress(
   // in-flight animation.
   useEffect(() => {
     const lanes = lanesRef.current;
-    const nowMs = Date.now();
+    const nowMs = progressNow();
     const liveIds = new Set<string>();
     let changed = false;
 
@@ -161,7 +162,7 @@ export function useAnimatedSegmentProgress(
     if (!hasRenderingEntries) return undefined;
     const interval = setInterval(() => {
       setDisplayed((prev) => {
-        const next = computeDisplayed(lanesRef.current, Date.now());
+        const next = computeDisplayed(lanesRef.current, progressNow());
         return sameRecord(prev, next) ? prev : next;
       });
     }, TICK_MS);

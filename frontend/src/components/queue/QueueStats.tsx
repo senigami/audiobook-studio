@@ -2,6 +2,7 @@ import React from 'react';
 import { Clock } from 'lucide-react';
 import type { ProcessingQueueItem, Job } from '@/types';
 import { useNow } from '@/hooks/useNow';
+import { toProgressTime } from '@/components/progress/progressClock';
 import { HAS_LIVE_ETA_STATUSES, isPendingJobStatus } from '@/utils/jobStatus';
 
 interface QueueStatsProps {
@@ -30,7 +31,7 @@ export const QueueStats: React.FC<QueueStatsProps> = React.memo(({ queue, jobs }
 
                 if (etaSeconds !== undefined && etaSeconds !== null) {
                     if (startedAt) {
-                        const elapsed = (now / 1000) - startedAt;
+                        const elapsed = (toProgressTime(now) - toProgressTime(startedAt * 1000)) / 1000;
                         total += Math.max(0, etaSeconds - elapsed);
                     } else {
                         total += etaSeconds * (1 - p);

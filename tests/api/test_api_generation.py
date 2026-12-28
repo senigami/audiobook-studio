@@ -572,7 +572,8 @@ def test_queue_chapter_resolves_voxtral_engine_from_profile(clean_db, client):
         response = client.post("/api/processing_queue", data={"project_id": pid, "chapter_id": cid, "speaker_profile": "Voice1"})
         assert response.status_code == 200
         job = mock_put_job.call_args.args[0]
-        assert job.engine == "voxtral"
+        # No segment orchestration declared, so it renders line by line through mixed.
+        assert job.engine == "mixed"
 
 
 def test_queue_chapter_mixed_engines_use_mixed_worker(clean_db, client):

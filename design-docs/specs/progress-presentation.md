@@ -1,13 +1,14 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.16.3
+spec_version: 1.17.0
 updated: 2026-12-27
 status: active
 sources:
   - app/api/ws.py
   - frontend/src/components/progress/PredictiveProgressBar/PredictiveProgressBar.tsx
   - frontend/src/components/progress/PredictiveProgressBar/progressMemory.ts
+  - frontend/src/components/progress/progressClock.ts
   - frontend/src/pages/Book/studio/preparingSegmentIds.ts
   - frontend/src/hooks/useAnimatedSegmentProgress.ts
   - frontend/src/pages/Book/studio/useStudioChapter.ts
@@ -44,6 +45,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.17.0 | 2026-12-27 | **Bars, countdowns and highlights hold while the queue is paused (#672).** New §3.6. With no pause nothing changes. |
 | 1.16.3 | 2026-12-27 | Corrections: §4A status states what is not wired; `studio_job_event` is not on the wire; render monitor status; source path. |
 | 1.16.2  | 2026-12-27 | **The Cast highlight uses the segment's steadied ETA (#566, amends §7 H5).** A live `active_segments_map` entry carried the raw observed ETA (blank at 0%, then extrapolated from the first sentence), so the text fill raced to 99% and sat there. It now carries the §4A.10 value the segment's own `segments.progress` frame shows. The chapter bar, chapter ETA and wire shape are unchanged. |
 | 1.16.1  | 2026-12-24 | **Source move only (#194, LF-6).** The §4A kernel, `ProgressService.enrich()` with its per-segment baseline-confidence helper and the pool-cap lookup, moved verbatim from `progress/service.py` to `progress/enrich.py` and is mixed into `ProgressService` as `EnrichMixin`. Callers still call `enrich()` on the service; no math, lock or output changed. |
@@ -244,6 +246,17 @@ When backward motion is disallowed (`allowBackwardProgress` falsy), the bar will
 The floor is maintained automatically per `persistenceKey`; callers do not pass a numeric floor value.
 
 The floor outlives the bar (1.15.0). It lives in `progressMemory.ts`, keyed by `${persistenceKey}:${startedAt}`, and is evicted only when the run reaches a terminal status or when the 100-entry cap drops the least recently written run. A bar that unmounts mid-render (a queue surface closed, a page left) leaves its floor in place, so the next bar for the same run starts there instead of at the raw backend value. The queue slide-out mounts a fresh `PredictiveProgressBar` each time it opens, so this is what keeps its bar where the Queue page's bar was.
+
+---
+
+### 3.6 Paused queue (the progress clock)
+
+All prediction reads `progressClock.ts`: wall time minus time spent paused. With no pause it is the wall clock. `PredictiveProgressBar`, `useAnimatedSegmentProgress` and the queue total countdown (`QueueStats`) use it, and server anchors (`updatedAt`, `startedAt`, `estimatedEndAt`) are mapped onto it. `estimatedEndAt` is shifted by the offset in force at `updatedAt`. The clock is told the pause state by the Pause button (`useGlobalQueue`), the `queue_paused` event and `/api/home`, which is refetched after a websocket reconnect. A `/api/home` response older than the newest request is ignored. If the server is still starting or the request fails, it is retried every second until it answers ready.
+
+- While paused, bar, countdown and highlight hold. On resume they continue from the same values.
+- A server update during a pause (the line in flight finishing) shows at once, never lower than what is on screen.
+- The done transition runs on wall time, so a job that ends during a pause still completes.
+- A page loaded into a pause cannot know when it began: older timestamps read as the load moment, so the countdown shows the remaining time from the last frame.
 
 ---
 

@@ -4,7 +4,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from ...orchestration.scheduler.resources import set_paused
 from ...orchestration.scheduler.orchestrator import create_orchestrator
-from ..ws import broadcast_queue_update
+from ..ws import broadcast_pause_state, broadcast_queue_update
 
 router = APIRouter(tags=["generation"])
 
@@ -12,11 +12,13 @@ router = APIRouter(tags=["generation"])
 @router.post("/generation/pause")
 def pause_queue():
     set_paused(True)
+    broadcast_pause_state(True)
     return JSONResponse({"status": "ok"})
 
 @router.post("/generation/resume")
 def resume_queue():
     set_paused(False)
+    broadcast_pause_state(False)
     create_orchestrator().resume_parked()
     return JSONResponse({"status": "ok"})
 

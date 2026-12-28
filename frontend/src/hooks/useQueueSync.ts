@@ -21,7 +21,7 @@ const FALLBACK_POLL_MS = 60000;
 const PRUNE_GRACE_SECONDS = 5;
 
 
-export const useQueueSync = () => {
+export const useQueueSync = (onReconnect?: () => void) => {
   const [queue, setQueue] = useState<ProcessingQueueItem[]>([]);
   const [queueCount, setQueueCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -172,13 +172,14 @@ export const useQueueSync = () => {
         isFirstConnectRef.current = false;
       } else {
         refreshQueue('reconnect');
+        onReconnect?.();
       }
     } else if (!connected && lastConnectedRef.current) {
       // Just disconnected
       setIsReconnecting(true);
     }
     lastConnectedRef.current = connected;
-  }, [connected, refreshQueue]);
+  }, [connected, refreshQueue, onReconnect]);
 
   // 3. Fallback poll while disconnected
   useEffect(() => {

@@ -185,7 +185,7 @@ describe('useProjectActions', () => {
     expect(onDataRefresh).toHaveBeenCalled();
   });
 
-  it('rebuild queueChapter resets the chapter and forces re-render', async () => {
+  it('rebuild queueChapter sends one forced request and never resets on its own', async () => {
     (api.addProcessingQueue as any).mockResolvedValue({ status: 'success' });
     (api.resetChapter as any).mockResolvedValue({ status: 'ok' });
     const { result } = renderHook(() => useProjectActions(projectId, onDataRefresh, navigate));
@@ -196,8 +196,8 @@ describe('useProjectActions', () => {
     });
 
     expect(success).toBe(true);
-    // Rebuild must clear existing audio first, then queue with force_rerender=true.
-    expect(api.resetChapter).toHaveBeenCalledWith('chap1');
+    // A separate reset would delete audio even when the request is refused.
+    expect(api.resetChapter).not.toHaveBeenCalled();
     expect(api.addProcessingQueue).toHaveBeenCalledWith(projectId, 'chap1', 0, 'voice1', true);
     expect(onDataRefresh).toHaveBeenCalled();
   });

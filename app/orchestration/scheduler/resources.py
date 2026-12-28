@@ -46,6 +46,9 @@ _STALE_WAITER_SECONDS = 10.0
 
 logger = logging.getLogger(__name__)
 _pause_flag = threading.Event()
+# Wall-clock pause history, so elapsed-time estimates can leave paused time out.
+_pause_started_at: Optional[float] = None
+_pause_intervals: list[tuple[float, float]] = []
 
 # Task id -> position in the stored queue order, set by the orchestrator's
 # admission pass. Replaced wholesale (never mutated), so a reader needs no lock.
@@ -116,13 +119,28 @@ def is_paused() -> bool:
 
 def set_paused(value: bool) -> None:
     """Set the global pause state for the task orchestrator."""
+    global _pause_started_at
     from app.db.state import update_settings
+    if value and _pause_started_at is None:
+        _pause_started_at = time.time()
+    elif not value and _pause_started_at is not None:
+        _pause_intervals.append((_pause_started_at, time.time()))
+        _pause_started_at = None
     if value:
         _pause_flag.set()
         update_settings({"is_paused": True})
     else:
         _pause_flag.clear()
         update_settings({"is_paused": False})
+
+
+def paused_seconds_between(start: float, end: float) -> float:
+    """Seconds of ``[start, end]`` the queue spent paused; never more than the window."""
+    intervals = list(_pause_intervals)
+    open_since = _pause_started_at
+    if open_since is not None:
+        intervals.append((open_since, end))
+    return sum(max(0.0, min(end, stop) - max(start, begin)) for begin, stop in intervals)
 
 
 @dataclass(frozen=True)

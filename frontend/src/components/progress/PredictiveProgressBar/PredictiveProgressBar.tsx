@@ -40,6 +40,7 @@ import {
     getRenderedEndAtMs,
     getRenderedStartProgress,
 } from '@/components/progress/PredictiveProgressBar/predictiveProgressBarLane';
+import { progressNow, toProgressEnd, toProgressTime, useProgressPaused } from '@/components/progress/progressClock';
 import { ProgressStatusRow } from '@/components/progress/PredictiveProgressBar/ProgressStatusRow';
 
 export type { PredictiveProgressDebugSnapshot } from '@/components/progress/PredictiveProgressBar/predictiveProgressBarDebug';
@@ -140,6 +141,7 @@ export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
     const [tickState, forceUpdate] = useState(Date.now());
     const [currentLane, setCurrentLane] = useState<ProgressLane | null>(null);
     const [migration, setMigration] = useState<LaneMigration | null>(null);
+    const { paused, loadedPaused } = useProgressPaused();
 
     const currentLaneRef = useRef<ProgressLane | null>(null);
     const prevPresentationStateRef = useRef<string | null>(presentationState);
@@ -183,7 +185,7 @@ export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
     const laneUpdateThrottleRef = useRef<{ lastProgress: number; lastEndInMs: number | null } | null>(null);
 
     const updateLaneToTarget = (source: string, nextEndAtMs: number | null, nextProgress: number, instant = false) => {
-        const nowMs = Date.now();
+        const nowMs = progressNow();
         const incomingProgress = clamp01(nextProgress);
 
         const currentVisual = getLaneProgress(
@@ -207,8 +209,14 @@ export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
         const isBackwardMigration = effectiveAllowBackward && incomingProgress < currentVisual - 0.001;
         const activeTransitionTickCount = isBackwardMigration ? backwardTransitionTickCount : transitionTickCount;
 
-        // --- Instant snap (preparing→running phase handoff, or forced) ---
-        if (instant) {
+        // The clock is stopped, so a migration would never finish: show a real
+        // update at once, never lower than what is on screen.
+        if (paused) {
+            effectiveIncomingProgress = Math.max(effectiveIncomingProgress, currentVisual);
+        }
+
+        // --- Instant snap (preparing→running phase handoff, forced, or paused) ---
+        if (instant || paused) {
             const snapLane: ProgressLane = {
                 startedAtMs: nowMs,
                 startProgress: effectiveIncomingProgress,
@@ -373,6 +381,7 @@ export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
         }
     };
 
+    // Wall time; the lane math below maps it onto the progress clock.
     const initialNow = Date.now();
 
     // Detect the first render where presentationState becomes 'done' from an active state.
@@ -394,7 +403,8 @@ export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
     // Queue bar with a positive ETA must tick even during 'preparing' so the
     // determinate fill advances continuously from ETA-arrival.
     const shouldTick = isLiveAnimatedStatus(presentationState) || (presentationState === 'done' && !isDoneAnimating) || queueBarWithEta;
-    const now = shouldTick ? tickState : initialNow;
+    const wallNow = shouldTick ? tickState : initialNow;
+    const now = toProgressTime(wallNow);
 
     const renderedStartAtMs = getRenderedStartAtMs(currentLane, migration, now);
     const renderedEndAtMs = getRenderedEndAtMs(currentLane, migration, now);
@@ -402,7 +412,7 @@ export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
 
     let displayProgress = getLaneProgress(renderedStartAtMs, renderedEndAtMs, renderedStartProgress, now);
     if (presentationState === 'done' && doneTransitionRef.current) {
-        const elapsed = now - doneTransitionRef.current.startTimeMs;
+        const elapsed = wallNow - doneTransitionRef.current.startTimeMs;
         const duration = doneTransitionRef.current.durationMs;
         if (duration > 0 && elapsed < duration) {
             const t = Math.max(0, Math.min(1, elapsed / duration));
@@ -417,7 +427,8 @@ export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
     displayProgressRef.current = displayProgress;
 
     useEffect(() => {
-        const nowMs = Date.now();
+        const wallMs = Date.now();
+        const nowMs = toProgressTime(wallMs);
 
         if (presentationState === 'done') {
             if (!doneTransitionRef.current) {
@@ -427,7 +438,7 @@ export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
                     prevPresentationStateRef.current === 'finalizing'
                 );
                 doneTransitionRef.current = {
-                    startTimeMs: nowMs,
+                    startTimeMs: wallMs,
                     durationMs: prevActive ? 500 : 0,
                     startProgress: prevActive ? displayProgressRef.current : 1.0,
                 };
@@ -439,13 +450,17 @@ export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
             doneTransitionPendingRef.current = false;
         }
 
+        const onProgressClock = (seconds: number | undefined) =>
+            typeof seconds === 'number' && seconds > 0 ? toProgressTime(seconds * 1000) / 1000 : seconds;
         const resolvedEndAtMs = resolveEndAtMs({
             nowMs,
-            startedAt,
+            startedAt: onProgressClock(startedAt),
             etaSeconds,
             etaBasis,
-            estimatedEndAt,
-            updatedAt,
+            estimatedEndAt: typeof estimatedEndAt === 'number' && estimatedEndAt > 0
+                ? toProgressEnd(estimatedEndAt, updatedAt ?? startedAt)
+                : estimatedEndAt,
+            updatedAt: onProgressClock(updatedAt),
             presentationState,
         });
         // I10 extension (parallel-render update, §2.6 v1.8.0): when the bar is
@@ -465,14 +480,14 @@ export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
             updateLaneToTarget('prop-sync', nextEndAtMs, progress, isPhaseHandoff);
         }
         prevPresentationStateRef.current = presentationState;
-        forceUpdate(nowMs);
-    }, [progress, startedAt, etaSeconds, etaBasis, estimatedEndAt, updatedAt, presentationState, isPhaseHandoff, isDoneAnimating]);
+        forceUpdate(wallMs);
+    }, [progress, startedAt, etaSeconds, etaBasis, estimatedEndAt, updatedAt, presentationState, isPhaseHandoff, isDoneAnimating, loadedPaused]);
 
     useEffect(() => {
         if (!shouldTick) return;
         const interval = setInterval(() => {
-            const nowMs = Date.now();
-            forceUpdate(nowMs);
+            forceUpdate(Date.now());
+            const nowMs = progressNow();
 
             if (migrationRef.current && nowMs >= migrationRef.current.startedAtMs + migrationRef.current.durationMs) {
                 const targetLane = migrationRef.current.toLane;

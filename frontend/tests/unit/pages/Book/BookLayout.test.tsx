@@ -293,7 +293,8 @@ describe('BookLayout', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Yes, Rebuild It' }));
       await waitFor(() => expect(api.addProcessingQueue).toHaveBeenCalledWith('book-1', 'c1', 0, undefined, true));
-      expect(api.resetChapter).toHaveBeenCalledWith('c1');
+      // The server resets as part of the request, after its checks pass.
+      expect(api.resetChapter).not.toHaveBeenCalled();
     });
 
     it('closes an open rebuild confirm when the chapter changes, so it never rebuilds the next chapter', async () => {

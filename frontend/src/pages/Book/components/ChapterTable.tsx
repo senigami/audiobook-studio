@@ -22,7 +22,7 @@ interface ChapterTableProps {
   onSelectChapter: (chapterId: string) => void;
   onReorder: (chapters: Chapter[]) => void;
   onRenameChapter: (chapterId: string, title: string) => void | Promise<void>;
-  onQueueChapter: (chapter: Chapter) => void;
+  onQueueChapter: (chapter: Chapter, options?: { rebuild: boolean }) => void;
   onResetAudio: (chapterId: string) => void;
   onDeleteChapter: (chapterId: string) => void;
   onExportSample: (chapter: Chapter) => void;
@@ -315,7 +315,7 @@ export function ChapterTable({
         message="This chapter already has rendered audio. Queuing it again will overwrite the existing render. Continue?"
         confirmText="Rebuild"
         onConfirm={() => {
-          if (confirmState.kind === 'rebuild') onQueueChapter(confirmState.chapter);
+          if (confirmState.kind === 'rebuild') onQueueChapter(confirmState.chapter, { rebuild: true });
           setConfirmState({ kind: 'none' });
         }}
         onCancel={() => setConfirmState({ kind: 'none' })}

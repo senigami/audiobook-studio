@@ -97,12 +97,8 @@ export function useProjectActions(
 
   const handleQueueChapter = async (chapterId: string, selectedVoice?: string, rebuild: boolean = false) => {
     try {
-        // Rebuild: clear existing audio (delete files + reset segments to unprocessed)
-        // and force full re-synthesis, mirroring the Studio "Rebuild" action. A plain
-        // queue (rebuild=false) preserves existing segment audio and only renders gaps.
-        if (rebuild) {
-            await api.resetChapter(chapterId);
-        }
+        // A rebuild (force) is one request: the server checks it can render before
+        // it clears any audio. A plain queue keeps audio and only renders gaps.
         await api.addProcessingQueue(projectId, chapterId, 0, selectedVoice || undefined, rebuild);
         await onDataRefresh();
         return true;
