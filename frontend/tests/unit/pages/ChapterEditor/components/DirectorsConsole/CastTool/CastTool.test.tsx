@@ -218,6 +218,7 @@ function mockStudioChapter(chapterId: string, overrides: Record<string, unknown>
     characters: [],
     handleGenerate: vi.fn(),
     handleGenerateWithFallback: vi.fn(),
+    renderAfterLeaving: vi.fn(),
     handleScriptAssign: vi.fn(),
     handleScriptAssignRange: vi.fn(),
     handleScriptAssignEntries: vi.fn(),
@@ -473,8 +474,8 @@ describe('CastTool', () => {
 
       act(() => shell.exit?.());
       expect(latestStudioChapterState.flushAssignments).toHaveBeenCalledTimes(1);
-      await waitFor(() => expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledTimes(1));
-      expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledWith(['b', 'c2']);
+      await waitFor(() => expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledTimes(1));
+      expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledWith(['b', 'c2']);
     });
 
     it('renders a word paint that settles after leaving Cast', async () => {
@@ -486,7 +487,7 @@ describe('CastTool', () => {
       act(() => shell.exit?.());
       expect(flushAssignments).toHaveBeenCalled();
       await act(async () => settle(scriptData([span('a', null), span('a2', 'marcus')])));
-      expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledWith(['a2']);
+      expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledWith(['a2']);
     });
 
     describe('after a chapter render sent from Cast', () => {
@@ -515,7 +516,7 @@ describe('CastTool', () => {
         await castThenRender(true);
         await leave();
         expect(latestStudioChapterState.flushAssignments).toHaveBeenCalledTimes(1);
-        expect(latestStudioChapterState.handleGenerateWithFallback).not.toHaveBeenCalled();
+        expect(latestStudioChapterState.renderAfterLeaving).not.toHaveBeenCalled();
       });
 
       it('renders only a line cast after that render', async () => {
@@ -523,7 +524,7 @@ describe('CastTool', () => {
         mockStudioChapter('c1', { scriptViewData: scriptData([span('a', 'marcus'), span('b', 'dov')]), handleQueue });
         rerender(tree());
         await leave();
-        expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledWith(['b']);
+        expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledWith(['b']);
       });
 
       it.each([
@@ -544,8 +545,8 @@ describe('CastTool', () => {
         await act(async () => { answer(accepted); });
         await leave();
         expect(latestStudioChapterState.flushAssignments).toHaveBeenCalledTimes(1);
-        if (onLeave) expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledWith(onLeave);
-        else expect(latestStudioChapterState.handleGenerateWithFallback).not.toHaveBeenCalled();
+        if (onLeave) expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledWith(onLeave);
+        else expect(latestStudioChapterState.renderAfterLeaving).not.toHaveBeenCalled();
       });
 
       it('waits for a render still being sent when leaving', async () => {
@@ -560,7 +561,7 @@ describe('CastTool', () => {
         await leave();
         await act(async () => { answer(true); });
         expect(latestStudioChapterState.flushAssignments).toHaveBeenCalledTimes(1);
-        expect(latestStudioChapterState.handleGenerateWithFallback).not.toHaveBeenCalled();
+        expect(latestStudioChapterState.renderAfterLeaving).not.toHaveBeenCalled();
       });
 
       it.each([
@@ -568,20 +569,20 @@ describe('CastTool', () => {
         ['still renders a line whose own render was refused', [], ['a', 'b']],
       ])('%s', async (_name, taken, onLeave) => {
         mockBookDataContext();
-        const handleGenerateWithFallback = vi.fn().mockResolvedValueOnce(taken).mockResolvedValue([]);
+        const handleGenerateWithFallback = vi.fn().mockResolvedValue(taken);
         mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null), span('b', null)]), handleGenerateWithFallback });
         const { rerender } = renderCast();
         mockStudioChapter('c1', { scriptViewData: scriptData([span('a', 'marcus'), span('b', 'dov')]), handleGenerateWithFallback });
         rerender(tree());
         await act(async () => { screen.getByTestId('render-a').click(); });
         await leave();
-        expect(handleGenerateWithFallback).toHaveBeenLastCalledWith(onLeave);
+        expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledWith(onLeave);
       });
 
       it('still renders the cast lines when the render was refused', async () => {
         await castThenRender(false);
         await leave();
-        expect(latestStudioChapterState.handleGenerateWithFallback).toHaveBeenCalledWith(['a']);
+        expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledWith(['a']);
       });
     });
 
@@ -590,7 +591,7 @@ describe('CastTool', () => {
       mockStudioChapter('c1', { scriptViewData: scriptData([span('a', null), span('b', 'marcus')]) });
       renderCast();
       act(() => shell.exit?.());
-      expect(latestStudioChapterState.handleGenerateWithFallback).not.toHaveBeenCalled();
+      expect(latestStudioChapterState.renderAfterLeaving).not.toHaveBeenCalled();
     });
   });
 

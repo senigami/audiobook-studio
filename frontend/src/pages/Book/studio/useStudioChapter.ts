@@ -455,6 +455,20 @@ export function useStudioChapter({
     [effectiveSelectedVoice, handleGenerate],
   );
 
+  // For lines sent as the editor closes. It runs after unmount, when
+  // `handleGenerate` drops its calls, so it keeps no editor state.
+  const renderAfterLeaving = useCallback(async (segmentIds: string[]) => {
+    try {
+      await api.generateSegments(segmentIds, effectiveSelectedVoice || undefined);
+    } catch (error) {
+      console.error('Render after leaving failed', error);
+      emitToast("Couldn't render the changed lines", undefined, {
+        tone: 'error',
+        detail: error instanceof Error ? error.message : 'Use Complete render to try again.',
+      });
+    }
+  }, [effectiveSelectedVoice]);
+
   const {
     playingSegmentId,
     playingSegmentIds,
@@ -1055,6 +1069,7 @@ export function useStudioChapter({
     playbackBlockStartIds,
     handleRequestResyncPreview,
     handleConfirmResync,
+    renderAfterLeaving,
     handleExportAudio,
     hasRenderedSegments,
     hasPartialSegmentProgress,

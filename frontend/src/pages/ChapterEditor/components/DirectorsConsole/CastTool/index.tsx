@@ -145,6 +145,7 @@ const CastToolBody: React.FC = () => {
     segments,
     characters,
     handleGenerateWithFallback,
+    renderAfterLeaving,
     firstSpanGroupNumber,
     handleScriptAssign,
     handleScriptAssignRange,
@@ -262,7 +263,10 @@ const CastToolBody: React.FC = () => {
   const commitTextAndRender = () => {
     const tracker = trackerRef.current;
     void handleConfirmResync(true, (accepted) => {
-      if (tracker) markSent(tracker, accepted.then((ok) => (ok ? latestSpansRef.current ?? [] : [])));
+      const atSend = new Map((latestSpansRef.current ?? []).map((span) => [span.id, span]));
+      // A line painted while the render was being sent keeps its earlier voice here, so it still counts as changed.
+      const covered = () => (latestSpansRef.current ?? []).map((span) => atSend.get(span.id) ?? span);
+      if (tracker) markSent(tracker, accepted.then((ok) => (ok ? covered() : [])));
     });
   };
   const renderLines = (spanIds: string[]) => {
@@ -281,7 +285,7 @@ const CastToolBody: React.FC = () => {
     // and for any render still being sent.
     void Promise.all([flushAssignments?.(), tracker.sending]).then(([settled]) => {
       const changed = changedSpanIds(tracker, settled?.spans ?? scriptViewData.spans);
-      if (changed.length > 0) void handleGenerateWithFallback(changed);
+      if (changed.length > 0) void renderAfterLeaving(changed);
     });
   });
 

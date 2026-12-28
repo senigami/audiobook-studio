@@ -1,0 +1,133 @@
+/**
+ * Leaving Cast with the real console and editor hooks; only the API is faked.
+ * Cast unmounts before its last render request goes out, which a mocked
+ * `useStudioChapter` cannot show.
+ */
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+
+const server = vi.hoisted(() => ({
+  spans: [] as any[],
+  rendered: [] as string[][],
+  queue: (async () => ({ status: 'ok' })) as () => Promise<any>,
+  beforeSave: null as Promise<void> | null,
+  book: null as any,
+}));
+
+vi.mock('@/api', () => {
+  const script = () => ({
+    chapter_id: 'c1', base_revision_id: 'r', paragraphs: [], spans: server.spans.map((s) => ({ ...s })), render_batches: [], audio_groups: [],
+  });
+  const routes: Record<string, unknown> = {
+    fetchChapter: async () => ({ id: 'c1', project_id: 'b1', title: 'T', text_content: 'x', text_revision: 'r1', audio_status: 'unprocessed', char_count: 1 }),
+    fetchSegments: async () => server.spans.map((s) => ({
+      id: s.id, chapter_id: 'c1', segment_order: 0, text_content: s.id, sanitized_text: s.id, character_id: s.character_id,
+      speaker_profile_name: s.speaker_profile_name, audio_status: 'unprocessed', audio_file_path: null, audio_generated_at: null,
+    })),
+    fetchCharacters: async () => [{ id: 'char-1', name: 'C', speaker_profile_name: 'P', color: '#111111' }],
+    fetchScriptView: async () => script(),
+    saveScriptAssignments: async (_chapter: string, body: any) => {
+      await server.beforeSave;
+      for (const entry of body.assignments) {
+        server.spans = server.spans.map((s) => (entry.span_ids.includes(s.id)
+          ? { ...s, character_id: entry.character_id, speaker_profile_name: entry.speaker_profile_name } : s));
+      }
+      return script();
+    },
+    generateSegments: async (ids: string[]) => { server.rendered.push(ids); return { status: 'success' }; },
+    addProcessingQueue: () => server.queue(),
+  };
+  return { api: new Proxy(routes, { get: (target, key: string) => target[key] ?? (async () => ({})) }) };
+});
+vi.mock('@/pages/Book/BookDataContext', () => ({ useBookDataContext: () => server.book }));
+vi.mock('@/pages/Book/studio/CastPalette', () => ({
+  CLEAR_ASSIGNMENT: 'CLEAR_ASSIGNMENT',
+  CastPalette: ({ setSelectedCharacterId, setSelectedProfileName, onToolChange }: any) => (
+    <button type="button" onClick={() => { setSelectedCharacterId('char-1'); setSelectedProfileName('P'); onToolChange?.('voice'); }}>arm</button>
+  ),
+}));
+vi.mock('@/pages/ChapterEditor/components/ScriptView', () => ({
+  ScriptView: ({ onPaintTarget, data }: any) => (data?.spans ?? []).map((s: any) => (
+    <button type="button" key={s.id} onClick={() => onPaintTarget?.({ kind: 'spans', spanIds: [s.id], anchorSpanId: s.id }, null)}>{`paint ${s.id}`}</button>
+  )),
+}));
+vi.mock('@/pages/ChapterEditor/components/DirectorsConsole/registry', async () => {
+  const { CastTool } = await import('@/pages/ChapterEditor/components/DirectorsConsole/CastTool');
+  return { directorsConsoleTools: [CastTool, { id: 'booth', label: 'Listen', icon: () => null, component: () => <div>listening</div>, shortcut: 'E' }] };
+});
+
+import { DirectorsConsole } from '@/pages/ChapterEditor/components/DirectorsConsole';
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
+}
+const settle = () => act(async () => { for (let i = 0; i < 20; i += 1) await Promise.resolve(); });
+const paint = async (id: string) => { fireEvent.click(screen.getByText(`paint ${id}`)); await settle(); };
+const renderChapter = async () => { fireEvent.click(screen.getByTestId('render-chapter')); await settle(); };
+const leave = async () => { fireEvent.keyDown(window, { key: 'e' }); await screen.findByText('listening'); await settle(); };
+
+describe('leaving Cast, real hooks', () => {
+  beforeEach(async () => {
+    server.rendered = [];
+    server.beforeSave = null;
+    server.queue = async () => ({ status: 'ok' });
+    server.spans = ['a', 'b'].map((id, i) => ({
+      id, order_index: i, text: id, sanitized_text: id, character_id: null, speaker_profile_name: null, status: 'draft',
+      audio_file_path: null, audio_generated_at: null, char_count: 1, sanitized_char_count: 1,
+    }));
+    server.book = {
+      bookId: 'b1', chapters: [{ id: 'c1', project_id: 'b1', title: 'T', audio_status: 'unprocessed', char_count: 1 }], jobs: {}, segmentProgress: {},
+      selectedVoice: 'P', speakerProfiles: [], speakers: [], engines: [], effectiveProjectVoice: 'P', globalDefaultVoice: 'P',
+      projectVoiceStatus: { enabled: true, message: '' },
+    };
+    render(
+      <MemoryRouter initialEntries={['/book/b1/chapter/c1']}>
+        <Routes><Route path="/book/:bookId/chapter/:chapterId" element={<DirectorsConsole initialToolId="cast" chapterId="c1" />} /></Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByText('paint a');
+    fireEvent.click(screen.getByText('arm'));
+    await settle();
+  });
+
+  it('renders a line cast and not yet rendered', async () => {
+    await paint('a');
+    await leave();
+    await waitFor(() => expect(server.rendered).toEqual([['a']]));
+  });
+
+  it('renders a line whose paint is still being saved', async () => {
+    const save = deferred<void>();
+    server.beforeSave = save.promise;
+    await paint('a');
+    await leave();
+    save.resolve();
+    await waitFor(() => expect(server.rendered).toEqual([['a']]));
+  });
+
+  it('renders only the line cast after the chapter render went out, when that is accepted later', async () => {
+    const answer = deferred<any>();
+    server.queue = () => answer.promise;
+    await paint('a');
+    await renderChapter();
+    await paint('b');
+    await leave();
+    expect(server.rendered).toEqual([]);
+    answer.resolve({ status: 'ok' });
+    await waitFor(() => expect(server.rendered).toEqual([['b']]));
+  });
+
+  it('renders the cast line when the chapter render is refused after leaving', async () => {
+    const answer = deferred<any>();
+    server.queue = () => answer.promise;
+    await paint('a');
+    await renderChapter();
+    await leave();
+    answer.reject(new Error('refused'));
+    await waitFor(() => expect(server.rendered).toEqual([['a']]));
+  });
+});

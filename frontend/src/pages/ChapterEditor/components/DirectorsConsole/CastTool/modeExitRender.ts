@@ -26,7 +26,8 @@ export function trackCast(chapterId: string, spans: ScriptSpan[]): CastTracker {
 
 /** Records the lines a render covers, with the voices it was sent with. A refused render covers none. */
 export function markSent(tracker: CastTracker, covered: Promise<ScriptSpan[]>): void {
-  tracker.sending = Promise.all([tracker.sending, covered]).then(([, spans]) => {
+  const known = covered.catch((): ScriptSpan[] => []);
+  tracker.sending = Promise.all([tracker.sending, known]).then(([, spans]) => {
     spans.forEach((span) => tracker.voiceBySpanId.set(span.id, voiceKey(span)));
   });
 }
