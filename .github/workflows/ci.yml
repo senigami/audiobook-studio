@@ -205,7 +205,13 @@ jobs:
       - name: Detect hook changes
         id: changes
         run: |
-          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^(tools/git-hooks/|\.github/workflows/ci\.yml)'; then
+          # Only this job's own block of ci.yml counts. Each hook call gates the whole
+          # branch, so on a large one the suite cannot finish inside the time limit.
+          base="$(git merge-base "origin/${{ github.base_ref }}" HEAD)"
+          job_block() { git show "$1:.github/workflows/ci.yml" | awk '/^  [^ #].*:$/ { on = ($0 == "  pre-push-self-test:") } on'; }
+          head_block="$(job_block HEAD)"
+          if [ -z "$head_block" ] || [ "$head_block" != "$(job_block "$base")" ] \
+              || git diff --name-only "$base" HEAD | grep -q '^tools/git-hooks/'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
