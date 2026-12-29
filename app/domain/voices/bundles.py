@@ -24,6 +24,7 @@ BUNDLE_MANIFEST_FILENAME = "bundle.json"
 VOICE_MANIFEST_FILENAME = "voice.json"
 VARIANT_MANIFEST_FILENAME = "profile.json"
 README_FILENAME = "README.md"
+ICON_FILENAME = "icon.png"
 PREVIEW_ASSET_NAMES = {"sample.mp3", "sample.wav"}
 MODEL_ASSET_NAMES = {"latent.pth"}
 
@@ -37,6 +38,10 @@ _EXPORT_STRIP_FIELDS = {"version", "default_variant", "_untagged", "_taxonomy_ve
 
 class VoiceBundleError(ValueError):
     pass
+
+
+class VoiceNotReadyError(VoiceBundleError):
+    """The voice needs something from the user before it can be exported. The message is safe to show."""
 
 
 def _load_bundle_schema() -> Dict[str, Any]:
@@ -288,6 +293,40 @@ def _add_file(zf: zipfile.ZipFile, source: Path, arcname: str) -> bool:
     return False
 
 
+def _fill_distribution_fields(voice_manifest: Dict[str, Any], variants: List[Path], default_variant: str) -> None:
+    """Add the schema fields a voice made in Studio does not store itself."""
+    from .migration import BUNDLE_SPEC, BUNDLE_SPEC_VERSION
+
+    voice_manifest.setdefault("spec", BUNDLE_SPEC)
+    voice_manifest.setdefault("spec_version", BUNDLE_SPEC_VERSION)
+    voice_manifest.setdefault("image", ICON_FILENAME)
+    # A stored list can outlive its files, so only samples that will be in the zip count.
+    packed = {f"{v.name}/{asset}" for v in variants for asset in PREVIEW_ASSET_NAMES if (v / asset).is_file()}
+    stored = [s for s in voice_manifest.get("samples") or [] if isinstance(s, dict) and s.get("path") in packed]
+    if stored:
+        if not any(s.get("primary") for s in stored):
+            stored[0] = {**stored[0], "primary": True}
+        voice_manifest["samples"] = stored
+    else:
+        with_sample = [v.name for v in variants if f"{v.name}/sample.mp3" in packed]
+        if not with_sample:
+            raise VoiceNotReadyError("This voice has no sample yet. Build it, then export it.")
+        with_sample.sort(key=lambda name: name != default_variant)
+        voice_manifest["samples"] = [
+            {"path": f"{name}/sample.mp3", "primary": index == 0} for index, name in enumerate(with_sample)
+        ]
+
+
+def _require_owner_tags(voice_manifest: Dict[str, Any]) -> None:
+    attributes = voice_manifest.get("attributes") or {}
+    missing = [label for key, label in (("class", "Class"), ("gender", "Gender"), ("age", "Age")) if not attributes.get(key)]
+    if not voice_manifest.get("languages"):
+        missing.append("Language")
+    if missing:
+        names = missing[0] if len(missing) == 1 else f"{', '.join(missing[:-1])} and {missing[-1]}"
+        raise VoiceNotReadyError(f"Fill in {names} under About, then export this voice.")
+
+
 def export_voice_bundle(voices_root: Path, voice_name: str, *, include_source_wavs: bool = False) -> bytes:
     voice_root = _voice_root_or_error(voices_root, voice_name)
     variants = _variant_dirs(voice_root)
@@ -296,17 +335,22 @@ def export_voice_bundle(voices_root: Path, voice_name: str, *, include_source_wa
 
     voice_manifest = load_voice_manifest(voice_root)
     voice_manifest["name"] = voice_name
+    _stored_default = voice_manifest.get("default_variant")
     # D8: drop fields that are forbidden by the bundle schema's additionalProperties:false.
     # `version` (integer storage marker) and `default_variant` (operational, lives in
     # state.json after Phase B migration) must not appear in the exported voice.json.
     for _field in _EXPORT_STRIP_FIELDS:
         voice_manifest.pop(_field, None)
-    # Recover default_variant from state.json for any operational logic (none currently).
+    # The default variant's sample leads the exported samples list.
     _state = load_voice_state(voice_root)
     _default_variant = (
         _state.get("default_variant")
+        or _stored_default
         or ("Default" if any(v.name == "Default" for v in variants) else variants[0].name)
     )
+
+    _require_owner_tags(voice_manifest)
+    _fill_distribution_fields(voice_manifest, variants, _default_variant)
 
     # E1: Strict schema validation gate — exports must produce valid voice.json.
     # This runs BEFORE writing any bytes so failures are clean raises.
@@ -323,6 +367,9 @@ def export_voice_bundle(voices_root: Path, voice_name: str, *, include_source_wa
         readme_content = generate_readme_md(voice_manifest)
         zf.writestr(README_FILENAME, readme_content)
         included_asset_classes.add("readme")
+
+        if _add_file(zf, voice_root / ICON_FILENAME, ICON_FILENAME):
+            included_asset_classes.add("icon")
 
         for variant_dir in variants:
             variant_manifest = load_variant_manifest(variant_dir)
@@ -413,7 +460,7 @@ def _safe_copy_name(voices_root: Path, desired_name: str) -> str:
         idx += 1
 
 
-_ROOT_LEVEL_ACCEPTED = {VOICE_MANIFEST_FILENAME, BUNDLE_MANIFEST_FILENAME, README_FILENAME}
+_ROOT_LEVEL_ACCEPTED = {VOICE_MANIFEST_FILENAME, BUNDLE_MANIFEST_FILENAME, README_FILENAME, ICON_FILENAME}
 
 
 def _valid_payload_paths(paths: Iterable[PurePosixPath]) -> List[PurePosixPath]:
@@ -551,6 +598,14 @@ def import_voice_bundle(voices_root: Path, bundle_bytes: bytes) -> Dict[str, Any
             for _field in _EXPORT_STRIP_FIELDS:
                 voice_manifest.pop(_field, None)
             voice_manifest["name"] = imported_voice_name
+            # Export always names an icon; without the file the voice shows its letter avatar.
+            if ICON_FILENAME not in names:
+                voice_manifest.pop("image", None)
+            # Two voices with one id would make tag and icon edits land on the wrong one.
+            from .metadata import find_voice_dir_by_id  # noqa: PLC0415
+
+            if voice_manifest.get("id") and find_voice_dir_by_id(voices_root, str(voice_manifest["id"])):
+                voice_manifest["id"] = str(uuid.uuid4())
             save_voice_manifest(target_root, voice_manifest)
 
             # Write operational state.json — Studio-managed, never exported.
@@ -573,9 +628,10 @@ def import_voice_bundle(voices_root: Path, bundle_bytes: bytes) -> Dict[str, Any
             budget = MAX_PLUGIN_UNCOMPRESSED_BYTES
             resolved_staging = staging_root.resolve()
             for path in accepted_paths:
-                if len(path.parts) != 2 or path.parts[1] == VARIANT_MANIFEST_FILENAME:
+                is_icon = path.as_posix() == ICON_FILENAME
+                if not is_icon and (len(path.parts) != 2 or path.parts[1] == VARIANT_MANIFEST_FILENAME):
                     continue
-                target = target_root / path.parts[0] / path.parts[1]
+                target = target_root.joinpath(*path.parts)
                 if not target.resolve().is_relative_to(resolved_staging):
                     raise VoiceBundleError("Voice bundle contains an unsafe path")
                 budget -= _stream_member_to_file(zf, path.as_posix(), target, budget)

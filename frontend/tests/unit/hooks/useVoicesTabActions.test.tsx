@@ -1,5 +1,6 @@
 import { renderHook, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { APP_TOAST_EVENT } from '@/utils/toast';
 import { useVoicesTabActions } from '@/hooks/useVoicesTabActions';
 
 const xtts = { engine_id: 'xtts', display_name: 'XTTS', enabled: true, status: 'ready' } as any;
@@ -61,6 +62,37 @@ describe('useVoicesTabActions', () => {
         await act(async () => { await result.current.handleCreateVoice(); });
         expect(management.handleUpdateEngine).toHaveBeenCalledWith('Aria', 'xtts');
         expect(calls.some(([u]) => u === '/api/speaker-profiles/Aria/engine')).toBe(true);
+    });
+
+    describe('exporting a voice', () => {
+        const exportState = () => makeState({ exportVoiceName: 'Aria', includeSourceWavs: true, setExportVoiceName: vi.fn(), setIncludeSourceWavs: vi.fn() });
+        const toasts: any[] = [];
+        const onToast = (e: Event) => { toasts.push((e as CustomEvent).detail); };
+        beforeEach(() => { toasts.length = 0; window.addEventListener(APP_TOAST_EVENT, onToast); });
+        afterEach(() => window.removeEventListener(APP_TOAST_EVENT, onToast));
+
+        it('shows the reason in a notice when the voice is not ready, and opens no tab', async () => {
+            const open = vi.spyOn(window, 'open').mockReturnValue(null);
+            vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'error', message: 'Fill in Age under About, then export this voice.' }), { status: 400 })));
+            const { result } = setup(exportState());
+            await act(async () => { await result.current.handleConfirmExportVoice(); });
+            expect(toasts).toEqual([expect.objectContaining({ message: "Couldn't export Aria", tone: 'error', detail: 'Fill in Age under About, then export this voice.' })]);
+            expect(open).not.toHaveBeenCalled();
+        });
+
+        it('downloads the file, with the recordings when asked', async () => {
+            const fetchMock = vi.fn(async () => new Response('zip', { status: 200 }));
+            vi.stubGlobal('fetch', fetchMock);
+            URL.createObjectURL = vi.fn(() => 'blob:x');
+            URL.revokeObjectURL = vi.fn();
+            const names: string[] = [];
+            vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download); });
+            const { result } = setup(exportState());
+            await act(async () => { await result.current.handleConfirmExportVoice(); });
+            expect(fetchMock).toHaveBeenCalledWith('/api/voices/Aria/bundle/download?include_source_wavs=true');
+            expect(names).toEqual(['Aria.voice.zip']);
+            expect(toasts).toEqual([]);
+        });
     });
 
     it('refreshes the list after creating a voice', async () => {

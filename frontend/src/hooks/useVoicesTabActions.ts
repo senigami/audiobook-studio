@@ -1,6 +1,8 @@
 import { type TtsEngine } from '@/types';
 import { fetchOk } from '@/utils/saveFeedback';
 import { api } from '@/api';
+import { downloadBlob } from '@/utils/chapterEditorHelpers';
+import { emitToast } from '@/utils/toast';
 
 interface UseVoicesTabActionsProps {
     state: any; // Result from useVoicesTabState
@@ -247,12 +249,17 @@ export function useVoicesTabActions({
         }
     };
 
-    const handleConfirmExportVoice = () => {
-        if (!state.exportVoiceName) return;
-        const url = api.exportVoiceBundleUrl(state.exportVoiceName, state.includeSourceWavs);
-        window.open(url, '_blank');
+    const handleConfirmExportVoice = async () => {
+        const name: string | null = state.exportVoiceName;
+        if (!name) return;
+        const includeSourceWavs = state.includeSourceWavs;
         state.setExportVoiceName(null);
         state.setIncludeSourceWavs(false);
+        try {
+            downloadBlob(await api.exportVoiceBundle(name, includeSourceWavs), `${name}.voice.zip`);
+        } catch (err) {
+            emitToast(`Couldn't export ${name}`, undefined, { tone: 'error', detail: err instanceof Error ? err.message : undefined });
+        }
     };
 
     const handleImportVoiceBundle = async (file: File | null) => {

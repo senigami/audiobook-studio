@@ -229,18 +229,18 @@ export const VoicesTab: React.FC<VoicesTabProps> = ({ onRefresh, speakerProfiles
         // One download per voice, one after the other (no batch export endpoint
         // exists). A voice that fails is named in one toast; the rest still download.
         const failed: string[] = [];
+        let reason: string | undefined;
         for (const name of names) {
             try {
-                const res = await fetch(api.exportVoiceBundleUrl(name, false));
-                if (!res.ok) throw new Error(`Export failed (${res.status})`);
-                downloadBlob(await res.blob(), `${name}.voice.zip`);
+                downloadBlob(await api.exportVoiceBundle(name), `${name}.voice.zip`);
             } catch (err) {
                 console.error('Failed to export voice', name, err);
                 failed.push(name);
+                reason = err instanceof Error ? err.message : undefined;
             }
         }
         if (failed.length > 0) {
-            emitToast(`Couldn't export ${failed.join(', ')}`, undefined, { tone: 'error' });
+            emitToast(`Couldn't export ${failed.join(', ')}`, undefined, { tone: 'error', detail: failed.length === 1 ? reason : undefined });
         }
     }, [selectedVoiceIds, findSelectedVoice]);
 

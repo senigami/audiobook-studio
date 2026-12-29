@@ -735,6 +735,13 @@ export const api = {
     return `/api/voices/${encodeURIComponent(voiceName)}/bundle/download?${params.toString()}`;
   },
 
+  /** The voice as a zip. Throws with the server's reason when it can't be exported yet. */
+  exportVoiceBundle: async (voiceName: string, includeSourceWavs: boolean = false): Promise<Blob> => {
+    const res = await fetch(api.exportVoiceBundleUrl(voiceName, includeSourceWavs));
+    if (!res.ok) await parseApiResponse(res);
+    return res.blob();
+  },
+
   importVoiceBundle: async (file: File): Promise<{ status: string; voice_name: string; original_voice_name: string; was_renamed: boolean; variants: string[] }> => {
     const formData = new FormData();
     formData.append('file', file);

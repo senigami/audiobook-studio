@@ -5,7 +5,7 @@ from starlette.concurrency import run_in_threadpool
 from .engines_plugins import _read_capped_upload
 from .voices_helpers import get_voices_dir
 from ...utils.pathing import safe_basename
-from ...domain.voices.bundles import VoiceBundleError, export_voice_bundle, import_voice_bundle
+from ...domain.voices.bundles import VoiceBundleError, VoiceNotReadyError, export_voice_bundle, import_voice_bundle
 from ...db.speakers import sync_speakers_from_profiles
 
 logger = logging.getLogger(__name__)
@@ -23,6 +23,8 @@ def download_voice_bundle_route(voice_name: str, include_source_wavs: bool = Fal
             voice_name,
             include_source_wavs=include_source_wavs,
         )
+    except VoiceNotReadyError as exc:
+        return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
     except VoiceBundleError as exc:
         logger.warning("Voice bundle export error for %s: %s", voice_name, exc)
         return JSONResponse(

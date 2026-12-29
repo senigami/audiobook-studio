@@ -17,6 +17,20 @@ describe('sample server', () => {
     window.removeEventListener('demo-blocked-action', blocked);
   });
 
+  it('refuses a voice export and says so, instead of counting it as a missing answer', () => {
+    const server = createSampleServer();
+    const blocked = vi.fn();
+    window.addEventListener('demo-blocked-action', blocked);
+
+    const reply = server.handle('GET', '/api/voices/Mara%20Bright/bundle/download?include_source_wavs=false');
+
+    expect(reply.status).toBe(403);
+    expect(reply.body.message).toContain('demo');
+    expect(blocked).toHaveBeenCalledTimes(1);
+    expect(window.__demoMisses).toEqual([]);
+    window.removeEventListener('demo-blocked-action', blocked);
+  });
+
   it('renders the job dragged to the top first, even when the other was queued earlier', () => {
     vi.useFakeTimers();
     const server = createSampleServer();
