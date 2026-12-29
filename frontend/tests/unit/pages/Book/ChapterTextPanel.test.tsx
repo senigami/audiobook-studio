@@ -11,6 +11,7 @@ vi.mock('@/api', () => ({
     updateChapter: vi.fn(),
     previewSourceTextResync: vi.fn(),
     addProcessingQueue: vi.fn(),
+    fetchSegments: vi.fn(),
   },
 }));
 
@@ -348,6 +349,7 @@ describe('ChapterTextPanel save for Play', () => {
       status: 'ok', chapter: { ...draftChapter, text_content: data.text_content ?? '', text_revision: 'rev-1' },
     }));
     vi.mocked(api.previewSourceTextResync).mockResolvedValue(answer(1));
+    vi.mocked(api.fetchSegments).mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -396,14 +398,27 @@ describe('ChapterTextPanel save for Play', () => {
   });
 
   describe('when leaving drops a character', () => {
-    const losing = { ...answer(1), lost_assignments: [{ segment_id: 's2', text: 'The bell rang.', character_name: 'Mira' }] };
+    type Segments = Awaited<ReturnType<typeof api.fetchSegments>>;
+    const line = (id: string, text_content: string, character_name?: string) => (
+      { id, text_content, character_id: character_name && 'c1', character_name }
+    );
+    // The stand-in server: a landed save replaces the voiced line, so its id goes.
+    let stored: { text: string; lines: Segments };
+    const land = (text: string, lost = 1) => {
+      stored.text = text;
+      if (lost) stored.lines = [line('s1', 'One.'), line('s3', 'The bell sang.')] as Segments;
+      return { status: 'ok', chapter: { ...draftChapter, text_content: text, text_revision: 'rev-1' }, lost_assignments_count: lost };
+    };
     const toasts: { message: string; detail?: string }[] = [];
     const listen = (event: Event) => { toasts.push((event as CustomEvent).detail); };
 
     beforeEach(() => {
       toasts.length = 0;
       window.localStorage.clear();
-      vi.mocked(api.previewSourceTextResync).mockResolvedValue(losing);
+      stored = { text: 'Original draft text', lines: [line('s1', 'One.'), line('s2', 'The bell rang.', 'Mira')] as Segments };
+      vi.mocked(api.fetchSegments).mockImplementation(async () => stored.lines);
+      vi.mocked(api.fetchChapter).mockImplementation(async () => ({ ...draftChapter, text_content: stored.text }));
+      vi.mocked(api.updateChapter).mockImplementation(async (_id, data) => land(data.text_content ?? ''));
       window.addEventListener(APP_TOAST_EVENT, listen);
     });
     afterEach(() => window.removeEventListener(APP_TOAST_EVENT, listen));
@@ -420,34 +435,56 @@ describe('ChapterTextPanel save for Play', () => {
       expect(toasts).toEqual([told]);
     });
 
-    it('says so after leaving before the check answers', async () => {
-      let finish: (value: typeof losing) => void = () => undefined;
-      vi.mocked(api.previewSourceTextResync).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
-      const view = await typeAndPlay();
+    const reopen = async () => {
+      const view = render(<ChapterTextPanel chapter={draftChapter} variant="immediate" />);
+      await act(async () => {});
       view.unmount();
-      await act(async () => finish(losing));
-      expect(sent()).toHaveLength(1);
-      expect(toasts).toEqual([told]);
-    });
-
-    it('says so once, when the chapter opens again, after the tab was closed', async () => {
-      vi.mocked(api.updateChapter).mockReturnValueOnce(new Promise(() => undefined));
+    };
+    // A closed tab never hears back, whatever the server did with the save.
+    const closeWhile = async (serverDoes: (text: string) => void) => {
+      vi.mocked(api.updateChapter).mockImplementationOnce((_id, data) => {
+        serverDoes(data.text_content ?? '');
+        return new Promise(() => undefined);
+      });
       const view = await typeAndPlay();
       await closeTab();
       view.unmount();
       await act(async () => {});
       expect(toasts).toEqual([]);
+    };
 
-      const again = render(<ChapterTextPanel chapter={draftChapter} variant="immediate" />);
-      await act(async () => {});
+    it('goes by the save, not by a check that is late or wrong', async () => {
+      let finish: (value: ReturnType<typeof answer>) => void = () => undefined;
+      vi.mocked(api.previewSourceTextResync).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+      const view = await typeAndPlay();
+      view.unmount();
+      await act(async () => finish(answer(0)));
+      expect(sent()).toHaveLength(1);
       expect(toasts).toEqual([told]);
-      again.unmount();
-      render(<ChapterTextPanel chapter={draftChapter} variant="immediate" />);
-      await act(async () => {});
+    });
+
+    it.each(['answered', 'on its way'])('says so once, when the chapter opens again, after the tab was closed with the check %s', async (check) => {
+      if (check === 'on its way') vi.mocked(api.previewSourceTextResync).mockReturnValue(new Promise(() => undefined));
+      await closeWhile(land);
+      await reopen();
+      expect(toasts).toEqual([told]);
+      await reopen();
       expect(toasts).toHaveLength(1);
     });
 
-    it('says nothing when the closing save was refused', async () => {
+    it('says nothing on reopening when the closing save was refused', async () => {
+      await closeWhile(() => { stored.text = 'Changed elsewhere'; });
+      await reopen();
+      expect(toasts).toEqual([]);
+    });
+
+    it('claims no save when the reopened text is not the text it sent', async () => {
+      await closeWhile((text) => { land(text); stored.text = 'Edited again elsewhere'; });
+      await reopen();
+      expect(toasts).toEqual([expect.objectContaining({ message: '1 line in Draft Chapter lost its character.' })]);
+    });
+
+    it('says nothing when the page hears that the closing save was refused', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
       vi.mocked(api.updateChapter).mockRejectedValueOnce(new Error('offline'));
       await typeAndPlay();
@@ -456,15 +493,20 @@ describe('ChapterTextPanel save for Play', () => {
       expect(toasts).toEqual([]);
     });
 
-    it('says nothing when no character is lost, or after Commit and Play', async () => {
-      vi.mocked(api.previewSourceTextResync).mockResolvedValueOnce(answer(0));
-      vi.mocked(api.updateChapter).mockReturnValueOnce(new Promise(() => undefined));
+    it('says nothing when the save kept every character, though the check expected a loss', async () => {
+      vi.mocked(api.updateChapter).mockImplementation(async (_id, data) => land(data.text_content ?? '', 0));
       (await typeAndPlay()).unmount();
       await act(async () => {});
+      expect(sent()).toHaveLength(1);
+      expect(toasts).toEqual([]);
+    });
+
+    it('says nothing after Commit and Play', async () => {
       const view = await typeAndPlay();
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Commit and Play' })); });
       view.unmount();
       await act(async () => {});
+      expect(sent()).toHaveLength(1);
       expect(toasts).toEqual([]);
     });
   });
