@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.27.2
+spec_version: 1.27.3
 status: active
 created: 2026-06-13
 updated: 2026-12-28
@@ -34,6 +34,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.27.3 | 2026-12-29 | Corrections: Help is §2.8, its row keeps the open topic, and a ticked chapter can always be unticked in the assembly picker. |
 | 1.27.2 | 2026-12-29 | **Dragging across words in Cast assigns them (#699).** §3.2: a press on the Assign button keeps the selection until the click lands. Before, the press removed the button and nothing was assigned. Leaving Cast also renders a line that a painted word joined, and a line painted and painted back, because both lost their audio. |
 | 1.27.1 | 2026-12-28 | **Leaving Cast renders only what the last render missed (#688).** §3.2: a render sent from Cast, or a text commit that renders, resets what counts as changed. Before, leaving Cast rendered the same lines again and dropped the finished chapter audio. |
 | 1.27.0 | 2026-12-28 | **Help (#675).** Help is the last row of the sidebar's Settings group (rail and drawer) and has the routes `/help/*`. See §2.7. Welcome and Outside apps link to it instead of the online handbook. |
@@ -193,11 +194,11 @@ The Library (`/library`) is a cover-first grid, as Apple Books (M2, #536; the 1.
 
 ---
 
-### 2.7 Help
+### 2.8 Help
 
 `/help/*` shows the topic list (search, then groups) beside one topic: group name, "Open this screen", title, summary, scene, text. The pages and the reader are described in code-organization.md §5.1.
 
-- The sidebar row opens the topic for the screen you are on (`help/topicForScreen.ts`), and the first topic of Your book from any other screen.
+- The sidebar row opens the topic for the screen you are on (`help/topicForScreen.ts`), and the first topic of Your book from any other screen. On a Help page it keeps the open topic.
 - "Open this screen" goes to the page's `screen`. A book screen opens the most recently opened book (Library when there is none); `chapter` opens that book's last chapter, or its Contents. Deleting a chapter forgets it as the last one.
 - A topic link carries the topic's address, so it opens in a new tab. A link in the text moves the focus to the new topic's heading, and so does the narrow list.
 - An address that names no page shows "That topic isn't here"; the list still works.
@@ -311,7 +312,7 @@ Publish owns the ship-ready book surface:
 - Inline book info editing.
 - Cover display/change.
 - Assembly selection and assembly progress. Assemble Project replaces itself with the chapter picker in place, so focus moves to the picker's first enabled control; Cancel or Confirm returns focus to Assemble Project (#610). An assembly row's Download and Delete icon buttons are named by `aria-label` ("Download TITLE", "Delete TITLE").
-- The assembly picker lists every chapter with its state as a line under the title, no pill (#575). Rendered chapters start ticked. A chapter that changed after its render and still has that audio starts unticked and can be ticked: "Changed since it was rendered", then "Changed since it was rendered. Uses the old audio." Others are disabled ("Not rendered yet", "The last render failed"). **Select all rendered** never touches a changed chapter.
+- The assembly picker lists every chapter with its state as a line under the title, no pill (#575). Rendered chapters start ticked. A chapter that changed after its render and still has that audio starts unticked and can be ticked: "Changed since it was rendered", then "Changed since it was rendered. Uses the old audio." Others are disabled ("Not rendered yet", "The last render failed"), except that a ticked one can always be unticked. **Select all rendered** never touches a changed chapter.
 - When an assembly ends, the latest one decides the message: success shows only for a `done` job. A failed one shows "Couldn’t assemble the book. Open Queue to see why." and a cancelled one shows nothing.
 - Old audio is used only for chapters the person accepted. If one changed after it was ticked, the server refuses and a dialog names it (Cancel, **Use Old Audio**). Cancel keeps the picker and its ticks. Any other refusal is an error message that starts "Couldn’t assemble the book." and gives the server's reason; the picker stays open.
 - Backups and audiobook downloads.
