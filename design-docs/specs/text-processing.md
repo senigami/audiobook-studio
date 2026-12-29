@@ -269,11 +269,15 @@ Only `xtts` and `mixed` are bundled. Voxtral and ElevenLabs live in their own `s
   `audio_status` and `audio_file_path`. A row that is split keeps its cast on every piece,
   and every piece is reset to `unprocessed`.
 - **Alignment invariants** (the code cites these by number):
-  - **I1:** an edit that does not touch a sentence leaves that sentence's rows, manual
-    sub-sentence splits included, with the same `id`, character, voice and audio fields.
+  - **I1:** an edit elsewhere leaves the rows of a manually split sentence with the same `id`,
+    character, voice and audio fields. The same holds for any other row whose sentences are all
+    unchanged, except repeated sentences (I2). A row holding several sentences is split when one
+    of them changes, and its audio is reset.
   - **I1a:** `segment_order` is outside I1. It follows the row's new position.
-  - **I2:** repeated identical sentences that change order are never matched across to each
-    other's audio. When position cannot settle which is which, the row is replaced.
+  - **I2:** identical sentences are matched by position, never by searching for the text. When
+    several unmatched rows compete for one place, the only rendered one is kept; otherwise they
+    are replaced. After an insertion, a repeated sentence can therefore lose its row or take
+    another occurrence's (#718).
   - **I3:** fragments match a sentence when their texts, joined first and then stripped at the
     outer edges, equal the stripped sentence. Each fragment is never stripped on its own.
 - **New rows:** sentences no row claims are grouped with `build_chunk_groups` when the
