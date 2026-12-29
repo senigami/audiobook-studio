@@ -31,7 +31,7 @@ Goal: plugins talk to Studio only through the versioned SDK.
 - [ ] **3a. Studio-side SDK (`StudioPluginContext`) + version validation** — doc 02 (sections 3, 4, 6). Includes `check_output`, contract-version enforcement, `_ensure_plugin_package_hierarchy` dedup.
 - [x] **3b. Migrate the three plugins** off `app.*` imports — doc 02 §6 steps; acceptance: zero `app.*` imports under `plugins/` outside the SDK namespace. _Done: XTTS and ElevenLabs have none outside tests; `tts_mixed` keeps top-level `app.engines.voice.*` imports in `engine.py`, accepted as bundled under OD-0047 (#313)._
   *Note (#313, accepted):* `tts_engines/tts_mixed/` keeps function-body `app.*` imports in `handler.py` and `engine.py`; the owner accepted them because the mixed engine is bundled (OD-0047). The zero-import rule applies to engines that ship from their own repos.
-- [x] **3c. Plugin template** — doc 03 (`docs/plugin-sdk/plugin-template/`), validated by `discover_plugins` + verification runner + the AST no-imports check. *Done 2026-12-29:* `tests/engines/test_plugin_template_lifecycle.py` covers discovery, Verify and the no-`app` import check.
+- [x] **3c. Plugin template** — doc 03 (`docs/plugin-sdk/plugin-template/`), validated by `discover_plugins` + verification runner + the AST no-imports check. *Done 2026-12-29 (#190):* `tests/engines/test_plugin_template_lifecycle.py` covers discovery, Verify and the no-`app` import check.
 - [ ] **Gate:** all engines render through the SDK; manifest/SDK/schema/envelope versions rejected when wrong (tests).
 
 ## Stage 4 — Voice metadata & standalone repos
