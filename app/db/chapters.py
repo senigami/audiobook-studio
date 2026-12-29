@@ -16,7 +16,8 @@ from .chapters_helpers import (
     SAFE_TEXT_NAME_RE,
     _is_safe_flat_name, 
     _canonical_chapter_id, 
-    _detect_audio_flags
+    _detect_audio_flags,
+    normalize_line_endings,
 )
 from .chapters_cleanup import (
     cleanup_chapter_audio_files, 
@@ -28,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 def compute_text_revision(text: Optional[str]) -> str:
     """Revision of a chapter's text: a short hash of the LF-normalized content."""
-    normalized = (text or "").replace("\r\n", "\n")
+    normalized = normalize_line_endings(text or "")
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:16]
 
 
@@ -89,12 +90,12 @@ def _add_annotated_segment_counts(conn, chapters: List[Dict[str, Any]]) -> None:
 
 
 def create_chapter(project_id: str, title: str, text_content: Optional[str] = None, sort_order: int = 0, predicted_audio_length: float = 0.0, char_count: int = 0, word_count: int = 0) -> str:
+    if text_content:
+        text_content = normalize_line_endings(text_content)
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()
             chapter_id = str(uuid.uuid4())
-            if text_content:
-                text_content = text_content.replace("\r\n", "\n")
             cursor.execute("""
                 INSERT INTO chapters (id, project_id, title, text_content, sort_order, predicted_audio_length, char_count, word_count, text_last_modified)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -255,6 +256,8 @@ def update_chapter(chapter_id: str, *, base_revision: Optional[str] = None, **up
     refused (``ChapterTextConflict``) when the stored text no longer matches it;
     the check and the write share one ``_db_lock`` hold, so no save slips between."""
     if not updates: return False
+    if updates.get("text_content") is not None:
+        updates["text_content"] = normalize_line_endings(updates["text_content"])
     updated = False
     with _db_lock:
         with get_connection() as conn:
@@ -270,8 +273,6 @@ def update_chapter(chapter_id: str, *, base_revision: Optional[str] = None, **up
             values = []
             is_text_update = "text_content" in updates
             for k, v in updates.items():
-                if k == "text_content" and v is not None:
-                    v = v.replace("\r\n", "\n")
                 fields.append(f"{k} = ?")
                 values.append(v)
 

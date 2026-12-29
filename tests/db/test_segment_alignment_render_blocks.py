@@ -304,3 +304,53 @@ def test_reword_with_no_boundary_or_count_change_touches_only_that_row():
     b = _outcome(result, "b")
     assert b.kind == "unchanged"
     assert a.kind in ("deleted", "split")
+
+
+# A manual split can leave a row holding part of one sentence plus whole other
+# sentences. Each row may only take its own share of the shared sentence.
+_HEAD = "A one. He said, "
+_TAIL = "no. "
+_LAST = "B two."
+
+
+def _assert_rows_match_text(result, text):
+    """No two placed spans overlap, and each holds exactly the words at its offsets."""
+    placed = []
+    for o in result.outcomes:
+        if o.kind == "split":
+            placed.extend(o.pieces)
+        elif o.kind != "deleted":
+            placed.append(o)
+    previous_end = 0
+    for p in sorted(placed, key=lambda p: p.start_offset):
+        assert p.start_offset >= previous_end
+        assert p.text_content.split() == text[p.start_offset : p.end_offset].split()
+        previous_end = p.end_offset
+
+
+def test_fragment_rows_holding_other_sentences_each_take_their_own_slice():
+    text = _HEAD + _TAIL + _LAST
+    rows = [_row("a", _HEAD), _row("b", _TAIL), _row("c", _LAST)]
+
+    result = align_render_blocks(rows, split_into_sentences(text))
+
+    assert [(o.kind, o.start_offset, o.end_offset) for o in result.outcomes] == [
+        ("unchanged", 0, len(_HEAD)),
+        ("unchanged", len(_HEAD), len(_HEAD + _TAIL)),
+        ("unchanged", len(_HEAD + _TAIL), len(text)),
+    ]
+    assert result.new_sentence_indices == []
+
+
+def test_row_sharing_a_split_sentence_splits_around_an_edit_elsewhere_in_it():
+    text = "A won. " + "He said, " + _TAIL + _LAST
+    rows = [_row("a", _HEAD), _row("b", _TAIL + _LAST)]
+
+    result = align_render_blocks(rows, split_into_sentences(text))
+
+    _assert_rows_match_text(result, text)
+    a, b = _outcome(result, "a"), _outcome(result, "b")
+    assert [p.text_content for p in a.pieces] == ["He said, "]
+    assert a.pieces[0].keeps_original_id
+    assert b.kind == "unchanged"
+    assert result.new_sentence_indices == [0]

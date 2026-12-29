@@ -6,6 +6,8 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
 from app.db.core import _db_lock, get_connection
+from app.db.chapters_helpers import normalize_line_endings
+from app.db.segment_realign import realign_if_drifted, same_place
 from app.db.segments import get_chapter_segments, sync_chapter_segments, segment_text_hash
 from app.db.chapter_locks import chapter_lock
 from app.db.segment_tombstones import write_tombstone
@@ -230,6 +232,13 @@ def save_script_assignments(
             if base_revision_id and base_revision_id != current_base_revision_id:
                 raise helpers.RevisionMismatch(current_base_revision_id, base_revision_id)
 
+            # A range is split by position, so the rows must match the text.
+            if range_assignments:
+                seen = {s["id"]: s.get("text_content") or "" for s in current_segments}
+                realign_if_drifted(conn, chapter_id)
+                now = {s["id"]: s.get("text_content") or "" for s in helpers._load_segment_rows(conn, chapter_id)}
+                range_assignments = [_same_range(entry, seen, now) for entry in range_assignments]
+
             for range_req, text_limit in zip(range_assignments or [], range_limits):
                 _apply_range_assignment(conn, chapter_id, range_req, text_limit)
 
@@ -373,7 +382,11 @@ def get_resync_preview(chapter_id: str, new_text: str) -> dict[str, Any]:
         )
         existing = [dict(row) for row in cursor.fetchall()]
 
-    new_sentences = split_into_sentences(new_text)
+    # Compare as the save will: it stores LF line endings only.
+    for row in existing:
+        row["text_content"] = normalize_line_endings(row.get("text_content") or "")
+        row.pop("text_hash", None)
+    new_sentences = split_into_sentences(normalize_line_endings(new_text))
     total_old = len(existing)
 
     alignment = align_render_blocks(existing, new_sentences)
@@ -596,56 +609,79 @@ def compact_script_view(chapter_id: str, base_revision_id: str | None = None) ->
     for the whole compaction, and asserts INV-1 -- all inside the
     chapter_lock observability primitive (Task 004).
     """
-    with _db_lock:
-        with get_connection() as conn:
-            cursor = conn.cursor()
-            chapter_row = helpers._load_chapter_row(conn, chapter_id)
-            if chapter_row is None:
-                raise KeyError(f"Chapter not found: {chapter_id}")
+    # An engine lookup reads settings, which take the state lock, so it is
+    # never made under the database lock: plan, release, look up, plan again.
+    limits: dict = {}
 
-            current_segments = helpers._load_segment_rows(conn, chapter_id)
-            current_base_revision_id = helpers._build_base_revision_id(chapter_row, current_segments)
-            if base_revision_id and base_revision_id != current_base_revision_id:
-                raise helpers.RevisionMismatch(current_base_revision_id, base_revision_id)
+    def merge_once() -> tuple[bool, set]:
+        with _db_lock:
+            with get_connection() as conn:
+                cursor = conn.cursor()
+                chapter_row = helpers._load_chapter_row(conn, chapter_id)
+                if chapter_row is None:
+                    raise KeyError(f"Chapter not found: {chapter_id}")
 
-            if not current_segments:
-                return get_script_view_payload(chapter_id)
+                current_segments = helpers._load_segment_rows(conn, chapter_id)
+                current_base_revision_id = helpers._build_base_revision_id(chapter_row, current_segments)
+                if base_revision_id and base_revision_id != current_base_revision_id:
+                    raise helpers.RevisionMismatch(current_base_revision_id, base_revision_id)
 
-            merges = _plan_script_view_merges(current_segments)
-            if not merges:
-                return get_script_view_payload(chapter_id)
+                merges = _plan_script_view_merges(current_segments)
+                unresolved = {m["profile_name"] for m in merges} - limits.keys()
+                if not merges or unresolved:
+                    return False, unresolved
 
-            for m in merges:
-                engine = resolve_profile_engine(m["profile_name"], "unknown")
-                limit = get_text_chunk_limit(engine)
-                if len(m["combined_text"]) > limit:
-                    raise MergeChunkLimitExceeded(m["left_id"], m["right_id"], len(m["combined_text"]), limit)
-
-            # Only maintain offsets/hash/contiguity when every row in the
-            # chapter already has real offsets -- i.e. this chapter has been
-            # through sync_chapter_segments (Task 005c), the normal
-            # create/edit path. A bare pre-migration schema or a row that
-            # never went through sync (some older test fixtures) falls back
-            # to the pre-Task-006 behavior for this call, exactly as before.
-            has_offsets = _has_render_block_columns(conn) and all(
-                s.get("start_offset") is not None and s.get("end_offset") is not None
-                for s in current_segments
-            )
-
-            with chapter_lock(conn, chapter_id, held_by="compact_script_view"):
                 for m in merges:
-                    _merge_right_into_left(conn, chapter_id, m, has_offsets)
+                    limit = limits[m["profile_name"]]
+                    if len(m["combined_text"]) > limit:
+                        raise MergeChunkLimitExceeded(m["left_id"], m["right_id"], len(m["combined_text"]), limit)
 
-                if has_offsets:
-                    assert_chapter_contiguity(conn, chapter_id)
-                    if _has_render_epoch_column(conn):
-                        cursor.execute(
-                            "UPDATE chapters SET render_epoch = render_epoch + 1 WHERE id = ?",
-                            (chapter_id,),
-                        )
-                conn.commit()
+                # A merge joins rows by position: repair drifted whitespace first.
+                realign_if_drifted(conn, chapter_id)
+                current_segments = helpers._load_segment_rows(conn, chapter_id)
+                merges = _plan_script_view_merges(current_segments)
 
-    return get_script_view_payload(chapter_id)
+                # Only maintain offsets/hash/contiguity when every row in the
+                # chapter already has real offsets -- i.e. this chapter has been
+                # through sync_chapter_segments (Task 005c), the normal
+                # create/edit path. A bare pre-migration schema or a row that
+                # never went through sync (some older test fixtures) falls back
+                # to the pre-Task-006 behavior for this call, exactly as before.
+                has_offsets = _has_render_block_columns(conn) and all(
+                    s.get("start_offset") is not None and s.get("end_offset") is not None
+                    for s in current_segments
+                )
+
+                with chapter_lock(conn, chapter_id, held_by="compact_script_view"):
+                    for m in merges:
+                        _merge_right_into_left(conn, chapter_id, m, has_offsets)
+
+                    if has_offsets:
+                        assert_chapter_contiguity(conn, chapter_id)
+                        if _has_render_epoch_column(conn):
+                            cursor.execute(
+                                "UPDATE chapters SET render_epoch = render_epoch + 1 WHERE id = ?",
+                                (chapter_id,),
+                            )
+                    conn.commit()
+        return True, set()
+
+    while True:
+        merged, unresolved = merge_once()
+        if merged or not unresolved:
+            return get_script_view_payload(chapter_id)
+        for name in unresolved:
+            limits[name] = get_text_chunk_limit(resolve_profile_engine(name, "unknown"))
+
+
+def _same_range(range_req: Mapping[str, Any], seen: Mapping[str, str], now: Mapping[str, str]) -> dict:
+    """The range as it was chosen, in the rows' realigned text."""
+    moved = dict(range_req)
+    for end in ("start", "end"):
+        span_id = range_req[f"{end}_span_id"]
+        if span_id in seen:
+            moved[f"{end}_offset"] = same_place(seen[span_id], now[span_id], range_req[f"{end}_offset"])
+    return moved
 
 
 def _range_text_limit(range_req: Mapping[str, Any]) -> int:
@@ -997,19 +1033,28 @@ def split_segment(segment_id: str, offset: int) -> dict[str, Any] | None:
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute(
-                "SELECT chapter_id, text_content FROM chapter_segments WHERE id = ?",
-                (segment_id,),
-            )
-            row = cursor.fetchone()
+            query = "SELECT chapter_id, text_content FROM chapter_segments WHERE id = ?"
+            row = cursor.execute(query, (segment_id,)).fetchone()
             if row is None:
                 return None
             chapter_id = row["chapter_id"]
-            text = row["text_content"] or ""
-            if offset <= 0 or offset >= len(text):
-                raise SegmentSplitOffsetError(
-                    f"Split offset {offset} must fall inside the segment text (1 to {len(text) - 1})."
-                )
+
+            def check_offset(value: int, text: str) -> None:
+                if value <= 0 or value >= len(text):
+                    raise SegmentSplitOffsetError(
+                        f"Split offset {value} must fall inside the segment text (1 to {len(text) - 1})."
+                    )
+
+            def current_text() -> str:
+                return cursor.execute(query, (segment_id,)).fetchone()["text_content"] or ""
+
+            # The offset was chosen in the text as it is now, before any repair.
+            seen = row["text_content"] or ""
+            check_offset(offset, seen)
+            realign_if_drifted(
+                conn, chapter_id, lambda: check_offset(same_place(seen, current_text(), offset), current_text())
+            )
+            offset = same_place(seen, current_text(), offset)
             left_id, right_id = _split_segment_at_offset(conn, chapter_id, segment_id, offset)
 
     by_id = {seg["id"]: seg for seg in get_chapter_segments(chapter_id)}

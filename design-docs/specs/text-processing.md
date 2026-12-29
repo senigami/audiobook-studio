@@ -1,6 +1,6 @@
 # SP6 — Text Processing Spec
 
-**spec_version:** 1.5.3  
+**spec_version:** 1.6.1  
 **status:** active  
 **owner:** Studio 2.0
 
@@ -10,6 +10,7 @@
 
 | Version | Date       | Author      | Notes                         |
 |---------|------------|-------------|-------------------------------|
+| 1.6.1 | 2026-12-29 | Studio team | I1: rows that jointly spell a sentence each take only their own share of it, even when they hold other sentences too, so a save no longer fails or misplaces words (#729). |
 | 1.6.0 | 2026-12-29 | Studio team | I2: repeated sentences are matched by their neighbours, so adding or removing text above them keeps their voice, split and audio (#718). |
 | 1.5.3 | 2026-12-29 | Studio team | Stage 5 states the alignment invariants I1, I1a, I2 and I3, moved here from the finished span preservation plan (#190). No behavior change. |
 | 1.5.2 | 2026-12-29 | Studio team | `render_groups` uses the book voice too, like a render does. |
@@ -274,6 +275,10 @@ Only `xtts` and `mixed` are bundled. Voxtral and ElevenLabs live in their own `s
     character, voice and audio fields. The same holds for any other row whose sentences are all
     unchanged, except a repeated sentence that was moved (I2). A row holding several sentences is split when one
     of them changes, and its audio is reset.
+    Rows that jointly spell one sentence each take only their own share of it, counted in
+    non-space characters, even when they also hold other sentences. A row is unchanged when its
+    shares touch in order and hold the same words as that stretch of text. No two placed rows
+    overlap, and a sentence that rows cannot wholly cover becomes new.
   - **I1a:** `segment_order` is outside I1. It follows the row's new position.
   - **I2:** a repeated sentence is matched by its neighbours, never by searching for its text.
     Sentences found once on both sides pin the two lists together; between two pins, repeated

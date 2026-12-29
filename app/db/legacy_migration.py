@@ -8,7 +8,7 @@ literals from the version 1.x era.
 
 import json
 import logging
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 
 from .core import get_connection
 
@@ -87,7 +87,7 @@ def ensure_state_migrated(state: Dict[str, Any]) -> bool:
 
     return changed
 
-def migrate_db_performance_metrics(cursor) -> bool:
+def migrate_db_performance_metrics(cursor, default_engine: Optional[str] = None) -> bool:
     """
     Migration Shim: Convert legacy 'performance_metrics' JSON blob in SQLite
     'settings' table into the modern granular keys.
@@ -116,7 +116,7 @@ def migrate_db_performance_metrics(cursor) -> bool:
         # 3. History migration
         history = migrated.get("render_history") or []
         if history:
-            _record_legacy_performance_history_to_db(history)
+            _record_legacy_performance_history_to_db(history, default_engine=default_engine)
 
         # Cleanup
         cursor.execute("DELETE FROM settings WHERE key = 'performance_metrics'")
@@ -144,7 +144,9 @@ def _history_sample_exists(sample: Dict[str, Any]) -> bool:
     return row is not None
 
 
-def _record_legacy_performance_history_to_db(history: list[Dict[str, Any]]) -> None:
+def _record_legacy_performance_history_to_db(
+    history: list[Dict[str, Any]], default_engine: Optional[str] = None
+) -> None:
     if not history:
         return
     from .performance import record_render_sample
@@ -157,7 +159,10 @@ def _record_legacy_performance_history_to_db(history: list[Dict[str, Any]]) -> N
             if _history_sample_exists(sample):
                 continue
             record_render_sample(
-                engine=str(sample.get("engine") or get_default_profile_engine()),
+                engine=str(
+                    sample.get("engine")
+                    or (default_engine if default_engine is not None else get_default_profile_engine())
+                ),
                 tts_model=sample.get("tts_model"),
                 chars=int(sample.get("chars") or 0),
                 word_count=int(sample.get("word_count") or 0),

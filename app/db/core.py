@@ -1,15 +1,15 @@
 import sqlite3
 import os
 import logging
-import threading
 import sys
 import tempfile
 from pathlib import Path
 
 from app.core.config import default_db_path
+from app.db.lock_order import db_lock
 
 # Use a connection pool or a single connection with a lock
-_db_lock = threading.RLock()
+_db_lock = db_lock
 DB_PATH = Path(os.getenv("DB_PATH", os.fspath(default_db_path("audiobook_studio.db"))))
 STUDIO_DB_PATH = Path(os.getenv("STUDIO_DB_PATH", os.fspath(default_db_path("studio.db"))))
 logger = logging.getLogger(__name__)
@@ -148,7 +148,6 @@ def verify_and_cleanup_legacy_tables(conn: sqlite3.Connection):
 
 
 def init_db():
-    global _db_lock
     with _db_lock:
         # 1. Initialize User/Project Database
         conn = get_connection()

@@ -32,6 +32,10 @@ def migrate_state_json_to_db():
         return
 
     # 2. Perform DB migrations (Jobs and DB-resident metrics)
+    # Read before the database lock: it comes from settings, under the state lock.
+    from ..engines.voice_engines import get_default_profile_engine
+    default_engine = get_default_profile_engine()
+
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()
@@ -74,7 +78,7 @@ def migrate_state_json_to_db():
             # Migrate DB-resident metrics blob
             try:
                 from .legacy_migration import migrate_db_performance_metrics
-                if migrate_db_performance_metrics(cursor):
+                if migrate_db_performance_metrics(cursor, default_engine=default_engine):
                     conn.commit()
                     logger.info("Successfully migrated legacy performance metrics blob in DB")
             except Exception:
