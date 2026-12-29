@@ -16,12 +16,15 @@ from __future__ import annotations
 
 import uuid
 
+import pytest
+
 from app.db.core import get_connection
 from app.db.projects import create_project
 from app.db.chapters import create_chapter
 from app.db.segments import get_chapter_segments
 from app.domain.chapters.operations import (
     _snap_offset_to_word_boundary,
+    get_script_view_payload,
     save_script_assignments,
 )
 
@@ -236,3 +239,55 @@ def test_cross_span_trailing_punctuation_snaps_with_word():
     # The assigned region's end word keeps its comma: "said Marcus," is intact.
     assert any("Marcus," in t for t in texts)
     assert "".join(texts) == "then he spokesaid Marcus, quietly"
+
+
+def _paint(cid: str, sid: str, start: int, end: int) -> None:
+    save_script_assignments(
+        cid,
+        assignments=[],
+        range_assignments=[{
+            "start_span_id": sid, "start_offset": start,
+            "end_span_id": sid, "end_offset": end,
+            "character_id": "char-1",
+        }],
+    )
+
+
+@pytest.mark.parametrize("order", [(0, 1, 2), (2, 1, 0), (0, 2, 1), (1, 0, 2)])
+def test_words_painted_one_at_a_time_render_as_one_phrase(order):
+    line = '"The character voice," said the narrator. '
+    words = ['"The', "character", 'voice,"']
+    _, cid, _ = _make_chapter_with_segments([line])
+    for i in order:
+        seg = next(s for s in get_chapter_segments(cid) if words[i] in s["text_content"])
+        at = seg["text_content"].index(words[i])
+        _paint(cid, seg["id"], at, at + len(words[i]))
+
+    segs = get_chapter_segments(cid)
+    assert "".join(s["text_content"] for s in segs) == line
+    assert all(s["text_content"].strip() for s in segs)
+    batches = get_script_view_payload(cid)["render_batches"]
+    texts = {s["id"]: s["text_content"] for s in segs}
+    assert ["".join(texts[i] for i in b["span_ids"]).strip() for b in batches] == [
+        '"The character voice,"', "said the narrator.",
+    ]
+
+
+def test_cross_span_range_takes_blank_edges():
+    _, cid, [s0, s1] = _make_chapter_with_segments([" one two", "three four "])
+    save_script_assignments(
+        cid,
+        assignments=[],
+        range_assignments=[{
+            "start_span_id": s0, "start_offset": 1,
+            "end_span_id": s1, "end_offset": 10,
+            "character_id": "char-1",
+        }],
+    )
+    assert _ordered_texts(cid) == [" one two", "three four "]
+
+
+def test_paragraph_break_after_the_painted_words_stays_its_own_piece():
+    _, cid, [sid] = _make_chapter_with_segments(["hello brave\n\n"])
+    _paint(cid, sid, 6, 11)
+    assert _ordered_texts(cid) == ["hello ", "brave", "\n\n"]

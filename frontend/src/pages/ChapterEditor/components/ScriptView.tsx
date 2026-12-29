@@ -722,7 +722,9 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
   };
 
   useEffect(() => {
-    const onMouseDown = () => {
+    const onMouseDown = (event: MouseEvent) => {
+      // A press on the popover is the start of its own click.
+      if ((event.target as Element | null)?.closest?.('.selection-popover')) return;
       // Clear previous selection popover when starting a new selection
       setPendingSelection(null);
       setPopoverPos(null);

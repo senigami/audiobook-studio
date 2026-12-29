@@ -675,6 +675,7 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any])
         text = row["text_content"] or ""
         start_offset = _snap_offset_to_word_boundary(text, start_offset, "start")
         end_offset = _snap_offset_to_word_boundary(text, end_offset, "end")
+        start_offset, end_offset = _take_blank_edges(text, start_offset, end_offset)
 
         left_id = start_span_id
         if 0 < end_offset < len(text):
@@ -690,6 +691,7 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any])
         row = cursor.fetchone()
         end_text = row["text_content"] if row else ""
         end_offset = _snap_offset_to_word_boundary(end_text, end_offset, "end")
+        _, end_offset = _take_blank_edges(end_text, 0, end_offset)
         if 0 < end_offset < len(end_text):
             _split_segment_at_offset(conn, chapter_id, end_span_id, end_offset)
 
@@ -697,6 +699,7 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any])
         row = cursor.fetchone()
         start_text = row["text_content"] if row else ""
         start_offset = _snap_offset_to_word_boundary(start_text, start_offset, "start")
+        start_offset, _ = _take_blank_edges(start_text, start_offset, len(start_text))
         target_start_id = start_span_id
         if 0 < start_offset < len(start_text):
             _, res_right_id = _split_segment_at_offset(conn, chapter_id, start_span_id, start_offset)
@@ -725,6 +728,18 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any])
             """,
             [(character_id, speaker_profile_name, write_perf, perf_json, sid, chapter_id) for sid in assign_ids]
         )
+
+
+def _take_blank_edges(text: str, start: int, end: int) -> tuple[int, int]:
+    """Widen a range over a blank remainder, so a split never leaves a line of
+    only spaces. Such a line keeps the old voice and stops the words around it
+    rendering together. A remainder with a line break stays: it ends a paragraph."""
+    before, after = text[:start], text[end:]
+    if before and not before.strip() and "\n" not in before:
+        start = 0
+    if after and not after.strip() and "\n" not in after:
+        end = len(text)
+    return start, end
 
 
 def _snap_offset_to_word_boundary(text: str, offset: int, boundary: Literal["start", "end"]) -> int:
