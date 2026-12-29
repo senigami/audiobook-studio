@@ -21,6 +21,11 @@ def _is_safe_flat_name(value: Optional[str], pattern: re.Pattern[str]) -> bool:
     return bool(pattern.fullmatch(value))
 
 
+def normalize_line_endings(text: str) -> str:
+    """Stored text is LF only: line positions are counted in it."""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def _canonical_chapter_id(chapter_id: str) -> str:
     try:
         return str(uuid.UUID(chapter_id))

@@ -114,8 +114,8 @@ def test_chapter_segments_sync_and_update(clean_db, client):
     cid = create_chapter(pid, "C1", "Hello world.")
 
     # Sync segments
-    from app.db.segments import sync_chapter_segments
-    sync_chapter_segments(cid, "Hello. How are you?")
+    from app.db.chapters import update_chapter
+    update_chapter(cid, text_content="Hello. How are you?")
 
     # List segments
     response = client.get(f"/api/chapters/{cid}/segments")

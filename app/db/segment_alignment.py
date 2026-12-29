@@ -17,7 +17,7 @@ rules (I1 to I3) this implementation must uphold.
 """
 from __future__ import annotations
 
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
@@ -372,6 +372,88 @@ def _find_single_run_matching(
     return None
 
 
+def _apportion(anchor_texts: list[str], sentence: str) -> list[tuple[int, int] | None]:
+    """Tile ``sentence`` among the anchors that jointly spell it, by non-space characters.
+
+    Each slice takes the whitespace that follows it, except what a following
+    blank anchor needs for itself. An anchor left with nothing gets None."""
+    spans: list[tuple[int, int] | None] = []
+    at = 0
+    for n, text in enumerate(anchor_texts):
+        end = at
+        limit = len(sentence)
+        if n + 1 < len(anchor_texts):
+            needed = sum(not c.isspace() for c in text)
+            while needed and end < len(sentence):
+                needed -= not sentence[end].isspace()
+                end += 1
+            if text.strip() and not anchor_texts[n + 1].strip():
+                limit = min(limit, end + len(text) - len(text.rstrip()))
+            while end < limit and sentence[end].isspace():
+                end += 1
+        else:
+            end = limit
+        spans.append((at, end) if end > at else None)
+        at = end
+    return spans
+
+
+def _drop_unsafe(
+    outcomes: list[RowOutcome], fresh_sentences: list[str]
+) -> tuple[list[RowOutcome], list[int]]:
+    """Return outcomes that can be written as they are, and the sentences left for new rows.
+
+    A placed span must not overlap another and must hold the words at its
+    offsets. A sentence is either wholly covered or wholly new, since a new row
+    can only be made of whole sentences."""
+    text = "".join(fresh_sentences)
+    offsets = _fresh_cumulative_offsets(fresh_sentences)
+    spans = []  # (start, end, words, key)
+    for index, o in enumerate(outcomes):
+        for piece_index, p in enumerate(o.pieces or [o]):
+            if o.kind != "deleted":
+                spans.append((p.start_offset, p.end_offset, p.text_content.split(), (index, piece_index)))
+    spans.sort(key=lambda span: (span[0], span[1]))
+
+    dropped: set[tuple[int, int]] = set()
+    while True:
+        kept = []
+        previous_end = 0
+        for start, end, words, key in spans:
+            if key in dropped:
+                continue
+            if start < previous_end or text[start:end].split() != words:
+                dropped.add(key)
+                continue
+            previous_end = end
+            kept.append((start, end, key))
+
+        covered = [0] * len(offsets)
+        starts = [start for start, _ in offsets]
+        for start, end, _ in kept:
+            i = max(bisect_right(starts, start) - 1, 0)
+            while i < len(offsets) and offsets[i][0] < end:
+                covered[i] += max(0, min(end, offsets[i][1]) - max(start, offsets[i][0]))
+                i += 1
+        partial = [
+            (lo, hi) for (lo, hi), count in zip(offsets, covered) if 0 < count < hi - lo
+        ]
+        if not partial:
+            break
+        dropped.update(key for start, end, key in kept if any(start < hi and lo < end for lo, hi in partial))
+
+    safe: list[RowOutcome] = []
+    for index, o in enumerate(outcomes):
+        if o.kind == "split":
+            pieces = [p for n, p in enumerate(o.pieces) if (index, n) not in dropped]
+            o = RowOutcome(kind="split", row_id=o.row_id, pieces=pieces) if pieces else RowOutcome("deleted", o.row_id)
+        elif (index, 0) in dropped:
+            o = RowOutcome(kind="deleted", row_id=o.row_id)
+        safe.append(o)
+    new = [i for i, ((lo, hi), count) in enumerate(zip(offsets, covered)) if count < hi - lo]
+    return safe, new
+
+
 def align_render_blocks(
     existing_rows: list[dict], fresh_sentences: list[str]
 ) -> RenderBlockAlignmentResult:
@@ -406,51 +488,7 @@ def align_render_blocks(
         for aid in run.existing_ids:
             anchor_fresh_index[aid] = run.fresh_index
 
-    # Multi-row FRAGMENT-RUN preservation (RC-1, pre-#232 -- see
-    # text-processing.md Stage 5, Invariant I1a):
-    # a PreservedRun the core matcher already produced via literal
-    # byte-identical concatenation (its own Pass 2b) whose anchors span MORE
-    # THAN ONE existing row. Found colliding with RISK-1's cross-row-merge
-    # handling when this was wired into a live path: a genuine edit-driven
-    # Shape-B merge always deletes at least one real byte (the boundary
-    # punctuation), which fragment-run's exact-equality match can never
-    # survive -- so any match reached here is NEVER a fresh edit-merge, only
-    # ever N pre-existing rows that have ALWAYS jointly spelled one manuscript
-    # sentence via a manual sub-sentence split. Treating it as a merge
-    # requiring a single winner (as an earlier revision of this function did)
-    # silently destroyed the other rows' distinct casts and audio -- exactly
-    # the RC-1 regression this repo already fixed once. Each contributing row
-    # keeps its own id, cast, audio, and text_content untouched; only its
-    # slice of the shared span (apportioned by its own text's length, since
-    # the rows' own texts concatenate exactly to the fresh sentence by
-    # definition of this match) changes.
     outcomes: list[RowOutcome] = []
-    consumed_fresh_indices: set[int] = set()
-    fragment_run_rows: set[int] = set()
-    for fresh_idx, members in list(run_members_by_fresh_index.items()):
-        member_rows = sorted({anchor_by_id[m]["row_idx"] for m in members})
-        if len(member_rows) <= 1:
-            continue
-        from .segments import segment_text_hash
-
-        pos = fresh_offsets[fresh_idx][0]
-        for r_idx in member_rows:
-            row = existing_rows[r_idx]
-            text = row.get("text_content") or ""
-            end = pos + len(text)
-            outcomes.append(
-                RowOutcome(
-                    kind="unchanged",
-                    row_id=row["id"],
-                    start_offset=pos,
-                    end_offset=end,
-                    text_content=text,
-                    text_hash=row.get("text_hash") or segment_text_hash(text),
-                )
-            )
-            fragment_run_rows.add(r_idx)
-            pos = end
-        consumed_fresh_indices.add(fresh_idx)
 
     # Cross-row merge groups (RISK-1 Shape B), source 1: none -- see the
     # fragment-run block just above for why a core-matched multi-row
@@ -553,11 +591,28 @@ def align_render_blocks(
                 share[a["row_idx"]] += len(a["text"])
         group_winner[fresh_idx] = max(sorted(row_idxs), key=lambda r: share[r])
 
+    # Where each matched anchor sits in the fresh text. Anchors that jointly spell
+    # one sentence (a manual sub-sentence split, whose rows may hold other
+    # sentences too) each get only their own share of it; they are never one
+    # winner and several losers, so every row keeps its cast and audio.
+    fresh_text = "".join(fresh_sentences)
+    slices: dict[str, tuple[int, int]] = {}
+    for fresh_idx, members in run_members_by_fresh_index.items():
+        start, end = fresh_offsets[fresh_idx]
+        if fresh_idx in cross_row_groups:
+            for m in members:
+                if anchor_by_id[m]["row_idx"] == group_winner[fresh_idx]:
+                    slices[m] = (start, end)
+            continue
+        shares = _apportion([anchor_by_id[m]["text"] for m in members], fresh_text[start:end])
+        for m, share in zip(members, shares):
+            if share:
+                slices[m] = (start + share[0], start + share[1])
+    consumed_fresh_indices = {anchor_fresh_index[aid] for aid in slices}
+
     fully_unmatched_rows: list[int] = []
 
     for row_idx, row in enumerate(existing_rows):
-        if row_idx in fragment_run_rows:
-            continue  # already emitted above (multi-row fragment-run preservation)
         row_anchors = anchors_by_row[row_idx]
         dispositions = []
         for a in row_anchors:
@@ -569,57 +624,47 @@ def align_render_blocks(
             else:
                 dispositions.append(("solo", fidx, False))
 
-        kinds = {d[0] for d in dispositions}
+        row_slices = [slices.get(a["anchor_id"]) for a in row_anchors]
 
-        if kinds == {"solo"}:
-            fresh_idxs = [d[1] for d in dispositions]
-            if fresh_idxs == list(range(fresh_idxs[0], fresh_idxs[0] + len(fresh_idxs))):
-                lo, hi = fresh_idxs[0], fresh_idxs[-1]
-                start, end = fresh_offsets[lo][0], fresh_offsets[hi][1]
-                consumed_fresh_indices.update(range(lo, hi + 1))
-                text_hash = row.get("text_hash")
-                text_content = row.get("text_content") or ""
-                if not text_hash:
-                    from .segments import segment_text_hash
+        def touches(n: int) -> bool:
+            return bool(row_slices[n] and row_slices[n + 1] and row_slices[n][1] == row_slices[n + 1][0])
 
-                    text_hash = segment_text_hash(text_content)
-                outcomes.append(
-                    RowOutcome(
-                        kind="unchanged",
-                        row_id=row["id"],
-                        start_offset=start,
-                        end_offset=end,
-                        text_content=text_content,
-                        text_hash=text_hash,
-                    )
+        text_content = row.get("text_content") or ""
+        if (
+            all(row_slices)
+            and all(touches(n) for n in range(len(row_slices) - 1))
+            and text_content.split() == fresh_text[row_slices[0][0] : row_slices[-1][1]].split()
+        ):
+            outcomes.append(
+                RowOutcome(
+                    kind="unchanged",
+                    row_id=row["id"],
+                    start_offset=row_slices[0][0],
+                    end_offset=row_slices[-1][1],
+                    text_content=text_content,
+                    text_hash=row.get("text_hash") or _hash(text_content),
                 )
-                continue
+            )
+            continue
 
-        if kinds == {"none"}:
+        if all(d[0] == "none" for d in dispositions):
             fully_unmatched_rows.append(row_idx)
             continue
 
-        # Mixed dispositions: build contiguous pieces from consecutive same-kind
-        # (same fresh index run, for solo/cross) anchors.
-        from .segments import segment_text_hash
-
+        # Otherwise: one piece per maximal run of touching same-kind slices.
         pieces_raw: list[tuple[str, list[dict], list[tuple]]] = []
         i = 0
         n = len(dispositions)
         while i < n:
             kind = dispositions[i][0]
             j = i
-            while (
-                j + 1 < n
-                and dispositions[j + 1][0] == kind
-                and (kind == "none" or dispositions[j + 1][1] == dispositions[j][1] + 1)
-            ):
+            while j + 1 < n and dispositions[j + 1][0] == kind and (kind == "none" or touches(j)):
                 j += 1
             pieces_raw.append((kind, row_anchors[i : j + 1], dispositions[i : j + 1]))
             i = j + 1
 
         candidate_pieces = []
-        for idx, (kind, _panchors, pdisps) in enumerate(pieces_raw):
+        for idx, (kind, panchors, pdisps) in enumerate(pieces_raw):
             if kind == "solo":
                 candidate_pieces.append((idx, len(pdisps)))
             elif kind == "cross" and pdisps[0][2]:
@@ -629,27 +674,24 @@ def align_render_blocks(
             id_keeper_idx = max(candidate_pieces, key=lambda t: (t[1], -t[0]))[0]
 
         split_pieces: list[SplitPiece] = []
-        for idx, (kind, _panchors, pdisps) in enumerate(pieces_raw):
-            if kind == "none":
+        for idx, (kind, panchors, pdisps) in enumerate(pieces_raw):
+            # No slice: deleted text, or a lost tie-break absorbed by the winning row.
+            piece_slices = [slices[a["anchor_id"]] for a in panchors if a["anchor_id"] in slices]
+            if not piece_slices:
                 continue
-            if kind == "cross" and not pdisps[0][2]:
-                continue  # lost the tie-break -- absorbed into the winning row
-            fresh_idxs = [d[1] for d in pdisps]
-            lo, hi = fresh_idxs[0], fresh_idxs[-1]
-            start, end = fresh_offsets[lo][0], fresh_offsets[hi][1]
-            text_content = "".join(fresh_sentences[lo : hi + 1])
+            start, end = piece_slices[0][0], piece_slices[-1][1]
+            text_content = fresh_text[start:end]
             keeps_id = idx == id_keeper_idx
             split_pieces.append(
                 SplitPiece(
                     start_offset=start,
                     end_offset=end,
                     text_content=text_content,
-                    text_hash=segment_text_hash(text_content),
+                    text_hash=_hash(text_content),
                     id=row["id"] if keeps_id else None,
                     keeps_original_id=keeps_id,
                 )
             )
-            consumed_fresh_indices.update(range(lo, hi + 1))
 
         if not split_pieces:
             outcomes.append(RowOutcome(kind="deleted", row_id=row["id"]))
@@ -739,10 +781,7 @@ def align_render_blocks(
                 )
             outcomes.append(RowOutcome(kind="deleted", row_id=row["id"], ambiguous_tie_note=note))
 
-    remaining_new = [
-        i for i in core.new_sentence_indices if i not in consumed_fresh_indices
-    ]
-
+    outcomes, remaining_new = _drop_unsafe(outcomes, fresh_sentences)
     return RenderBlockAlignmentResult(outcomes=outcomes, new_sentence_indices=remaining_new)
 
 

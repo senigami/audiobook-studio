@@ -9,6 +9,9 @@ See ~/.claude/plans/audiobook-factory/segment-render-block-redesign/tasks/
 from app.db.chapters import create_chapter
 from app.db.projects import create_project
 from app.db.segments import sync_chapter_segments, get_chapter_segments
+from app.db.chapters import update_chapter
+from app.domain.chapters.operations import get_resync_preview
+from app.db.segments import segment_text_hash
 
 
 def _segs_by_order(chapter_id):
@@ -144,3 +147,67 @@ def test_render_epoch_bumped_once_per_sync_call(db_conn):
     epoch_after_sync = _epoch()
 
     assert epoch_after_sync == epoch_after_create + 1
+
+
+def _chapter_with_rows(conn, texts):
+    """A chapter whose rows are exactly ``texts``, each voiced, as manual splits leave them."""
+    from app.db.chapters import create_chapter
+    from app.core.boot import run_schema_migrations
+    from app.db.projects import create_project
+
+    run_schema_migrations()
+    chapter_id = create_chapter(create_project("P"), "C", text_content="".join(texts))
+    conn.execute("DELETE FROM chapter_segments WHERE chapter_id = ?", (chapter_id,))
+    start = 0
+    for index, text in enumerate(texts):
+        conn.execute(
+            "INSERT INTO chapter_segments (id, chapter_id, segment_order, text_content, text_hash,"
+            " start_offset, end_offset, speaker_profile_name) VALUES (?,?,?,?,?,?,?,?)",
+            (f"{chapter_id}-{index}", chapter_id, index, text, segment_text_hash(text),
+             start, start + len(text), f"V{index}"),
+        )
+        start += len(text)
+    conn.commit()
+    return chapter_id
+
+
+def _row_facts(chapter_id):
+    return [
+        (r["id"], r["text_content"], r["start_offset"], r["end_offset"], r["speaker_profile_name"])
+        for r in _segs_by_order(chapter_id)
+    ]
+
+
+# The last sentence is as long as the first, so laying the shared rows end to end
+# from the wrong start gives two rows the same end offset.
+_SHARED = ["A one. He said, ", "no. ", "Be two."]
+
+
+def test_resaving_text_with_a_shared_split_sentence_changes_nothing(db_conn):
+    chapter_id = _chapter_with_rows(db_conn, _SHARED)
+    before = _row_facts(chapter_id)
+
+    assert update_chapter(chapter_id, text_content="".join(_SHARED))
+    assert update_chapter(chapter_id, text_content="".join(_SHARED))
+
+    assert _row_facts(chapter_id) == before
+
+
+def test_voices_stay_on_pieces_and_preview_matches_the_save(db_conn):
+    chapter_id = _chapter_with_rows(db_conn, _SHARED)
+    new_text = "A one, now longer. He said, no. Be two."
+
+    preview = get_resync_preview(chapter_id, new_text)
+    assert update_chapter(chapter_id, text_content=new_text)
+
+    rows = _segs_by_order(chapter_id)
+    assert [(r["text_content"], r["speaker_profile_name"]) for r in rows] == [
+        ("A one, now longer. ", None),
+        ("He said, ", "V0"),
+        ("no. ", "V1"),
+        ("Be two.", "V2"),
+    ]
+    assert all(new_text[r["start_offset"] : r["end_offset"]] == r["text_content"] for r in rows)
+    assert preview["total_segments_after"] == len(rows)
+    assert preview["lost_assignments_count"] == 0
+    assert [c["text"] for c in preview["changed_lines"]] == ["He said, ", "A one, now longer. "]

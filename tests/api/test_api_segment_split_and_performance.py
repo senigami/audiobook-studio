@@ -165,7 +165,8 @@ def test_segment_text_edit_keeps_offsets_chained_and_split_works(client, new_tex
 def test_split_route_maps_contiguity_violation_to_409(client):
     cid, segs = _synced_chapter("First line. Second line.")
     with get_connection() as conn:
-        conn.execute("UPDATE chapter_segments SET end_offset = end_offset + 5 WHERE id = ?", (segs[0]["id"],))
+        # Words the lines don't hold: a shifted offset alone is now repaired.
+        conn.execute("UPDATE chapters SET text_content = ? WHERE id = ?", ("Frist line. Second line.", cid))
         conn.commit()
     resp = client.post(f"/api/segments/{segs[0]['id']}/split", json={"offset": 3})
     assert resp.status_code == 409
@@ -174,7 +175,7 @@ def test_split_route_maps_contiguity_violation_to_409(client):
 def test_text_edit_on_out_of_step_chapter_is_409_and_changes_nothing(client):
     cid, segs = _synced_chapter("First line. Second line.")
     with get_connection() as conn:
-        conn.execute("UPDATE chapter_segments SET start_offset = start_offset + 2 WHERE id = ?", (segs[-1]["id"],))
+        conn.execute("UPDATE chapters SET text_content = ? WHERE id = ?", ("Frist line. Second line.", cid))
         conn.commit()
     before_text = _chapter_text(cid)
     resp = client.put(f"/api/segments/{segs[0]['id']}", json={"text_content": "Changed. "})
@@ -289,3 +290,25 @@ def test_chapter_counts_ignore_windows_line_endings(client):
     )
     assert resp.status_code == 200
     assert _counts(chapter["id"])[:2] == (16, 3)
+
+
+@pytest.mark.parametrize("route", ["edit", "split", "paint", "compact"])
+def test_every_positional_route_answers_409_with_what_to_do(client, route):
+    cid, segs = _synced_chapter("First line. Second line.")
+    with get_connection() as conn:
+        conn.execute("UPDATE chapters SET text_content = ? WHERE id = ?", ("Frist line. Second line.", cid))
+        conn.commit()
+    sid = segs[0]["id"]
+    if route == "edit":
+        resp = client.put(f"/api/segments/{sid}", json={"text_content": "Changed. "})
+    elif route == "split":
+        resp = client.post(f"/api/segments/{sid}/split", json={"offset": 3})
+    elif route == "paint":
+        resp = client.put(f"/api/chapters/{cid}/script-view/assignments", json={"assignments": [], "range_assignments": [
+            {"start_span_id": sid, "start_offset": 0, "end_span_id": sid, "end_offset": 5,
+             "speaker_profile_name": "Bee", "character_id": None}]})
+    else:
+        resp = client.post(f"/api/chapters/{cid}/script-view/compact", json={})
+    assert resp.status_code == 409
+    body = resp.json()
+    assert "Open Write, check the text and save it" in (body.get("detail") or body.get("message"))
