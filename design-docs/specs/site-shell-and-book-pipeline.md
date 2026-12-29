@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.27.1
+spec_version: 1.27.2
 status: active
 created: 2026-06-13
 updated: 2026-12-28
@@ -34,6 +34,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.27.2 | 2026-12-29 | **Dragging across words in Cast assigns them (#699).** §3.2: a press on the Assign button keeps the selection until the click lands. Before, the press removed the button and nothing was assigned. Leaving Cast also renders a line that a painted word joined, and a line painted and painted back, because both lost their audio. |
 | 1.27.1 | 2026-12-28 | **Leaving Cast renders only what the last render missed (#688).** §3.2: a render sent from Cast, or a text commit that renders, resets what counts as changed. Before, leaving Cast rendered the same lines again and dropped the finished chapter audio. |
 | 1.27.0 | 2026-12-28 | **Help (#675).** Help is the last row of the sidebar's Settings group (rail and drawer) and has the routes `/help/*`. See §2.7. Welcome and Outside apps link to it instead of the online handbook. |
 | 1.26.1 | 2026-12-27 | Sources: the deleted demo site mockup files are removed. |
@@ -265,7 +266,7 @@ Studio is the chapter editing and per-line voice assignment workspace.
 - The status bar shows words, lines, "N by Narrator", save state, On Air while the chapter renders, and one primary Render chapter button. An armed brush shows a floating painting indicator.
 - In modes that report no render of their own (Write, Revise, Listen), the button reads like Cast's, from the chapter's render state (`hostRenderState`): "Render chapter" with nothing rendered, "Complete render" with some lines rendered, "Re-render chapter" when the chapter has its final render. Re-render asks first with the same confirm as Cast ("Requeue Completed Chapter") and then queues a full rebuild; it never queues a render that does nothing (#608). Any other render of a chapter over 50,000 characters asks Cast's "Large Chapter Warning" first (#619). The button stays disabled until the chapter has loaded, so a click cannot skip either question (#665).
 - When the chapter cannot render (no voice engine is on and ready, or the engine of the voice the chapter renders with, its own voice else the book voice, is off), in every mode the button keeps the label "Render chapter" and is disabled, and a banner above the text says "Can't render yet" with the reason and an Open Engines button. The button never reads "Disabled" or "Unavailable". At phone width More lists Complete render once. The View section of More appears only in Cast, the mode that reads it, and collapsing the phone sheet while Pronunciation holds it open closes Pronunciation.
-- Cast offers Select, Voice, Stage and Cue tools (one segmented control), Match Voice and a variant switch; brush size (Word, Sentence, Paragraph) is a pop-up menu under the cast list. The cast list starts with Narrator. In the Stage view Cast does not repeat the voices list; the inspector is the list. Add voice opens a sheet with book characters, chapter-only characters from other chapters, library voices and engine stock voices. Picking another chapter's chapter-only character promotes it to the book, with an undo toast.
+- Cast offers Select, Voice, Stage and Cue tools (one segmented control), Match Voice and a variant switch; brush size (Word, Sentence, Paragraph) is a pop-up menu under the cast list. Dragging across words, at any brush size, shows an Assign button that gives exactly those whole words the loaded voice; pressing that button MUST NOT clear the selection. The cast list starts with Narrator. In the Stage view Cast does not repeat the voices list; the inspector is the list. Add voice opens a sheet with book characters, chapter-only characters from other chapters, library voices and engine stock voices. Picking another chapter's chapter-only character promotes it to the book, with an undo toast.
 - Leaving Cast renders the lines whose character, voice or performance changed, or that a word brush split, since Cast opened or since the last render sent from Cast, whichever is later. A chapter render, a line render from the script view and a text commit that renders all count; one that was refused, or that found a job already queued for the chapter, does not. A chapter that was rendered in Cast and not changed since MUST NOT render again on leaving.
 - Stage directions and cues use `performance_data` as defined in [performance-script-format.md](performance-script-format.md). Stage directions are not spoken. The annotation gutter marks directions and cues beside their lines.
 - Listen highlights the playing line in the canvas and clicking a line seeks to it. The inspector offers session-only pins and notes in one list. F pins the current line and N focuses its note. Rendered lines play in order when there is no stitched chapter audio.

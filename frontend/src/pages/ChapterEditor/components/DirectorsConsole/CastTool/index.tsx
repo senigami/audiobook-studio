@@ -30,7 +30,7 @@ import {
 } from '../WorkspaceContext';
 import { PaintingHud } from '../PaintingHud';
 import { ACTIVE_STATUSES } from '@/utils/jobStatus';
-import { changedSpanIds, markSent, trackCast, type CastTracker } from './modeExitRender';
+import { changedSpanIds, markSent, markWordsPainted, trackCast, type CastTracker } from './modeExitRender';
 import { castRenderAction } from './renderAction';
 import { CueEditor } from './CueEditor';
 import type { LineAnchor } from '@/pages/ChapterEditor/components/ScriptView';
@@ -265,7 +265,7 @@ const CastToolBody: React.FC = () => {
     void handleConfirmResync(true, (accepted) => {
       const atSend = new Map((latestSpansRef.current ?? []).map((span) => [span.id, span]));
       // A line painted while the render was being sent keeps its earlier voice here, so it still counts as changed.
-      const covered = () => (latestSpansRef.current ?? []).map((span) => atSend.get(span.id) ?? span);
+      const covered = () => (latestSpansRef.current ?? []).map((span) => ({ ...(atSend.get(span.id) ?? span), text: span.text }));
       if (tracker) markSent(tracker, accepted.then((ok) => (ok ? covered() : [])));
     });
   };
@@ -333,12 +333,17 @@ const CastToolBody: React.FC = () => {
   const paintArmed = (tool === 'voice' && Boolean(selectedCharacterId)) || tool === 'stage' || tool === 'cue';
   const brushWord = brushSize === 'word' ? 'a word' : brushSize === 'paragraph' ? 'a paragraph' : 'a sentence';
 
+  const paintWords: typeof handleScriptAssignRange = (range, ...rest) => {
+    if (trackerRef.current) markWordsPainted(trackerRef.current, spans ?? [], range);
+    return handleScriptAssignRange(range, ...rest);
+  };
+
   const paintVoice = (target: PaintTarget) => {
     if (!selectedCharacterId) return;
     if (target.kind === 'range') {
       // A voice over a stage direction makes it speech again.
       const overStage = isStageDirection(spanById.get(target.range.start_span_id) ?? {});
-      void handleScriptAssignRange(target.range, selectedCharacterId, selectedProfileName, showConflict, overStage ? { performanceData: null } : undefined);
+      void paintWords(target.range, selectedCharacterId, selectedProfileName, showConflict, overStage ? { performanceData: null } : undefined);
       return;
     }
     const stageIds = target.spanIds.filter((id) => isStageDirection(spanById.get(id) ?? {}));
@@ -359,7 +364,7 @@ const CastToolBody: React.FC = () => {
   const paintStage = (target: PaintTarget) => {
     const extras = { performanceData: stageDirectionData() };
     if (target.kind === 'range') {
-      void handleScriptAssignRange(target.range, CLEAR_ASSIGNMENT, null, showConflict, extras);
+      void paintWords(target.range, CLEAR_ASSIGNMENT, null, showConflict, extras);
       return;
     }
     void handleScriptAssign(target.spanIds, CLEAR_ASSIGNMENT, null, showConflict, extras);
@@ -383,7 +388,7 @@ const CastToolBody: React.FC = () => {
     if (target.kind === 'range') {
       const span = spanById.get(target.range.start_span_id);
       if (!span) return;
-      void handleScriptAssignRange(
+      void paintWords(
         target.range,
         span.character_id ?? CLEAR_ASSIGNMENT,
         span.speaker_profile_name,

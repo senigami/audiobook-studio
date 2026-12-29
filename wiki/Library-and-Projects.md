@@ -78,6 +78,7 @@ The toolbar at the top of the window holds, from left to right: a back button to
 - **Chapter menu:** Previous chapter, Next chapter, Next unrendered chapter, Bookmark this chapter, your Bookmarks, Rename chapter, and the list of chapters.
 - **More (...):** export, save and next, the **View** choices (Book, Screenplay, Stage, Safe text, Section numbers), Open full reader and **Pronunciation**.
 - **Brush size** (Word, Sentence, Paragraph) is the small menu under the cast list in Cast.
+- **Part of a sentence:** pick a voice, drag across the words you want, then choose **Assign**. Use this when a quote and its narration share one sentence.
 - When a chapter can't render yet, **Render chapter** stays greyed out and a note above the text says why, with an **Open Engines** button.
 
 **Stage view** shows the chapter as a play script: speaker names in capitals, variant names when a line isn't using the default, and stage directions in parentheses. Outside Cast it opens with a list of the chapter's voices, each with a play button.

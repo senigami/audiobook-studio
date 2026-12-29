@@ -1,4 +1,5 @@
 from __future__ import annotations
+import re
 import time
 import uuid
 from collections.abc import Mapping, Sequence
@@ -213,6 +214,10 @@ def save_script_assignments(
         if "performance_data" in entry:
             encode_performance_data(entry["performance_data"])
 
+    # Before the lock: the limit comes from engine settings, which take the
+    # state lock. Asking while holding _db_lock can deadlock the server.
+    range_limits = [_range_text_limit(entry) for entry in (range_assignments or [])]
+
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()
@@ -225,8 +230,8 @@ def save_script_assignments(
             if base_revision_id and base_revision_id != current_base_revision_id:
                 raise helpers.RevisionMismatch(current_base_revision_id, base_revision_id)
 
-            for range_req in (range_assignments or []):
-                _apply_range_assignment(conn, chapter_id, range_req)
+            for range_req, text_limit in zip(range_assignments or [], range_limits):
+                _apply_range_assignment(conn, chapter_id, range_req, text_limit)
 
             # performance_data is written only when the entry carries the key:
             # painting a voice must not wipe a cue already on the line, while
@@ -530,6 +535,55 @@ def _plan_script_view_merges(segments: Sequence[Mapping[str, Any]]) -> list[dict
     return merges
 
 
+def _merge_right_into_left(conn, chapter_id: str, m: Mapping[str, Any], has_offsets: bool) -> None:
+    """Write one planned merge: the left row takes the right row's text and end
+    offset, and both rows' audio is dropped. Call inside ``chapter_lock``."""
+    cursor = conn.cursor()
+    left_id, right_id = m["left_id"], m["right_id"]
+    if has_offsets:
+        left_row = cursor.execute(
+            "SELECT start_offset FROM chapter_segments WHERE id = ?", (left_id,)
+        ).fetchone()
+        right_row = cursor.execute(
+            "SELECT end_offset FROM chapter_segments WHERE id = ?", (right_id,)
+        ).fetchone()
+        merged_end_offset = right_row["end_offset"]
+    # Delete the right row before the left row takes its end_offset: the
+    # UNIQUE(chapter_id, end_offset) index checks immediately, so the other
+    # order collides.
+    cursor.execute("DELETE FROM chapter_segments WHERE id = ?", (right_id,))
+    if has_offsets:
+        cursor.execute(
+            """
+            UPDATE chapter_segments
+            SET text_content = ?, text_hash = ?, start_offset = ?, end_offset = ?,
+                audio_status = 'unprocessed', audio_file_path = NULL, audio_generated_at = NULL
+            WHERE id = ?
+            """,
+            (
+                m["combined_text"], segment_text_hash(m["combined_text"]),
+                left_row["start_offset"], merged_end_offset, left_id,
+            ),
+        )
+    else:
+        cursor.execute(
+            """
+            UPDATE chapter_segments
+            SET text_content = ?, audio_status = 'unprocessed',
+                audio_file_path = NULL, audio_generated_at = NULL
+            WHERE id = ?
+            """,
+            (m["combined_text"], left_id),
+        )
+    cursor.execute(
+        "UPDATE chapter_segments SET segment_order = segment_order - 1 WHERE chapter_id = ? AND segment_order > ?",
+        (chapter_id, m["right_order"]),
+    )
+    for old_file in (m["left_audio_file_path"], m["right_audio_file_path"]):
+        if old_file:
+            write_tombstone(conn, chapter_id, old_file)
+
+
 def compact_script_view(chapter_id: str, base_revision_id: str | None = None) -> dict[str, Any]:
     """Merges adjacent compatible segments and returns refreshed payload.
 
@@ -580,54 +634,7 @@ def compact_script_view(chapter_id: str, base_revision_id: str | None = None) ->
 
             with chapter_lock(conn, chapter_id, held_by="compact_script_view"):
                 for m in merges:
-                    left_id, right_id = m["left_id"], m["right_id"]
-                    if has_offsets:
-                        left_row = cursor.execute(
-                            "SELECT start_offset FROM chapter_segments WHERE id = ?", (left_id,)
-                        ).fetchone()
-                        right_row = cursor.execute(
-                            "SELECT end_offset FROM chapter_segments WHERE id = ?", (right_id,)
-                        ).fetchone()
-                        merged_end_offset = right_row["end_offset"]
-                    # Delete the right row BEFORE updating the left row's
-                    # end_offset to the right row's old end_offset -- the
-                    # UNIQUE(chapter_id, end_offset) index (Task 005) checks
-                    # immediately (no deferred UNIQUE in SQLite), so writing
-                    # the left row's new end_offset while the right row still
-                    # holds that same value spuriously collides even though
-                    # the right row is about to vanish (same class of bug
-                    # Task 005c's offset-collision guard fixed for resync).
-                    cursor.execute("DELETE FROM chapter_segments WHERE id = ?", (right_id,))
-                    if has_offsets:
-                        cursor.execute(
-                            """
-                            UPDATE chapter_segments
-                            SET text_content = ?, text_hash = ?, start_offset = ?, end_offset = ?,
-                                audio_status = 'unprocessed', audio_file_path = NULL, audio_generated_at = NULL
-                            WHERE id = ?
-                            """,
-                            (
-                                m["combined_text"], segment_text_hash(m["combined_text"]),
-                                left_row["start_offset"], merged_end_offset, left_id,
-                            ),
-                        )
-                    else:
-                        cursor.execute(
-                            """
-                            UPDATE chapter_segments
-                            SET text_content = ?, audio_status = 'unprocessed',
-                                audio_file_path = NULL, audio_generated_at = NULL
-                            WHERE id = ?
-                            """,
-                            (m["combined_text"], left_id),
-                        )
-                    cursor.execute(
-                        "UPDATE chapter_segments SET segment_order = segment_order - 1 WHERE chapter_id = ? AND segment_order > ?",
-                        (chapter_id, m["right_order"]),
-                    )
-                    for old_file in (m["left_audio_file_path"], m["right_audio_file_path"]):
-                        if old_file:
-                            write_tombstone(conn, chapter_id, old_file)
+                    _merge_right_into_left(conn, chapter_id, m, has_offsets)
 
                 if has_offsets:
                     assert_chapter_contiguity(conn, chapter_id)
@@ -641,7 +648,20 @@ def compact_script_view(chapter_id: str, base_revision_id: str | None = None) ->
     return get_script_view_payload(chapter_id)
 
 
-def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any]):
+def _range_text_limit(range_req: Mapping[str, Any]) -> int:
+    """How much text the engine behind a range's new voice reads at once."""
+    profile = helpers._clean_optional_text(range_req.get("speaker_profile_name"))
+    character_id = helpers._clean_optional_text(range_req.get("character_id"))
+    if not profile and character_id:
+        with get_connection() as conn:
+            row = conn.execute(
+                "SELECT speaker_profile_name FROM characters WHERE id = ?", (character_id,)
+            ).fetchone()
+        profile = helpers._clean_optional_text(row["speaker_profile_name"]) if row else None
+    return get_text_chunk_limit(resolve_profile_engine(profile, "unknown"))
+
+
+def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any], text_limit: int):
     """Surgically split segments and apply assignment to a character range."""
     cursor = conn.cursor()
 
@@ -675,6 +695,7 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any])
         text = row["text_content"] or ""
         start_offset = _snap_offset_to_word_boundary(text, start_offset, "start")
         end_offset = _snap_offset_to_word_boundary(text, end_offset, "end")
+        start_offset, end_offset = _take_blank_edges(text, start_offset, end_offset)
 
         left_id = start_span_id
         if 0 < end_offset < len(text):
@@ -690,6 +711,7 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any])
         row = cursor.fetchone()
         end_text = row["text_content"] if row else ""
         end_offset = _snap_offset_to_word_boundary(end_text, end_offset, "end")
+        _, end_offset = _take_blank_edges(end_text, 0, end_offset)
         if 0 < end_offset < len(end_text):
             _split_segment_at_offset(conn, chapter_id, end_span_id, end_offset)
 
@@ -697,6 +719,7 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any])
         row = cursor.fetchone()
         start_text = row["text_content"] if row else ""
         start_offset = _snap_offset_to_word_boundary(start_text, start_offset, "start")
+        start_offset, _ = _take_blank_edges(start_text, start_offset, len(start_text))
         target_start_id = start_span_id
         if 0 < start_offset < len(start_text):
             _, res_right_id = _split_segment_at_offset(conn, chapter_id, start_span_id, start_offset)
@@ -725,6 +748,83 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any])
             """,
             [(character_id, speaker_profile_name, write_perf, perf_json, sid, chapter_id) for sid in assign_ids]
         )
+        _join_painted_words(conn, chapter_id, assign_ids, text_limit)
+
+
+_SENTENCE_END = re.compile(r"[.!?\u2026][\"'\u201d\u2019)\]]*\s*$")
+
+
+def _join_painted_words(conn, chapter_id: str, painted_ids: Sequence[str], text_limit: int) -> None:
+    """Merge the painted rows with same-voice neighbours in the same sentence.
+
+    A row is what gets recorded, so words painted one at a time would each be
+    their own clip. Rows stay apart at a sentence end or line break, when their
+    performance data differs, and when the engine could not read them at once.
+    """
+    # chapter_lock opens its own transaction, so the paint must be saved first.
+    conn.commit()
+    rows = [dict(row) for row in helpers._load_segment_rows(conn, chapter_id)]
+    has_offsets = _has_render_block_columns(conn) and all(
+        row.get("start_offset") is not None and row.get("end_offset") is not None for row in rows
+    )
+    painted = set(painted_ids)
+    merges: list[dict] = []
+    i = 0
+    while i < len(rows) - 1:
+        left, right = rows[i], rows[i + 1]
+        left_text, right_text = left.get("text_content") or "", right.get("text_content") or ""
+        joins = (
+            (left["id"] in painted or right["id"] in painted)
+            and helpers._segment_assignment(left) == helpers._segment_assignment(right)
+            and left.get("performance_data") == right.get("performance_data")
+            and not helpers._segment_contains_paragraph_break(left)
+            and right_text.strip()
+            and (left_text[-1:].isspace() or right_text[0].isspace())
+            and not _SENTENCE_END.search(left_text)
+            and len(left_text + right_text) <= text_limit
+        )
+        if not joins:
+            i += 1
+            continue
+        merges.append({
+            "left_id": left["id"],
+            "right_id": right["id"],
+            "combined_text": left_text + right_text,
+            "right_order": right["segment_order"],
+            "left_audio_file_path": left.get("audio_file_path"),
+            "right_audio_file_path": right.get("audio_file_path"),
+        })
+        painted.add(left["id"])
+        left["text_content"] = left_text + right_text
+        left["audio_file_path"] = None
+        rows.pop(i + 1)
+        for row in rows[i + 1:]:
+            row["segment_order"] -= 1
+
+    if not merges:
+        return
+    with chapter_lock(conn, chapter_id, held_by="join_painted_words"):
+        for merge in merges:
+            _merge_right_into_left(conn, chapter_id, merge, has_offsets)
+        if has_offsets:
+            assert_chapter_contiguity(conn, chapter_id)
+            if _has_render_epoch_column(conn):
+                conn.execute(
+                    "UPDATE chapters SET render_epoch = render_epoch + 1 WHERE id = ?", (chapter_id,)
+                )
+        conn.commit()
+
+
+def _take_blank_edges(text: str, start: int, end: int) -> tuple[int, int]:
+    """Widen a range over a blank remainder, so a split never leaves a line of
+    only spaces. Such a line keeps the old voice and stops the words around it
+    rendering together. A remainder with a line break stays: it ends a paragraph."""
+    before, after = text[:start], text[end:]
+    if before and not before.strip() and "\n" not in before:
+        start = 0
+    if after and not after.strip() and "\n" not in after:
+        end = len(text)
+    return start, end
 
 
 def _snap_offset_to_word_boundary(text: str, offset: int, boundary: Literal["start", "end"]) -> int:
