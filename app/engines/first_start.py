@@ -5,7 +5,10 @@ unverified and off, so nothing renders until the user finds the Engines page.
 At first start Studio verifies each engine in ``FIRST_START_ENGINE_IDS`` in the
 background and turns it on when the check passes. It never acts on an engine the
 user has switched on or off, and it runs once per engine version, so an upgrade
-runs it again and an ordinary restart does not.
+runs it again and an ordinary restart does not. A failed check runs again at the
+next start, up to ``MAX_FAILED_CHECKS`` times, because the user may have been
+offline while the model was downloading. Quitting Studio is not a failure: a
+check only counts as failed if Studio is still running a little later.
 
 What has happened is kept in the ``engine_first_start`` Studio setting::
 
@@ -13,6 +16,7 @@ What has happened is kept in the ``engine_first_start`` Studio setting::
      "engines": {"<engine_id>": {"user_choice": false,
                                  "engine_version": "1.0.1",
                                  "outcome": "enabled",
+                                 "failed_checks": 1,
                                  "at": "2026-12-25T12:00:00Z"}}}
 
 Importing this module starts nothing; ``app.core.boot`` starts the thread.
@@ -37,6 +41,12 @@ OUTCOME_ENABLED = "enabled"
 OUTCOME_VERIFY_FAILED = "verify_failed"
 OUTCOME_ALREADY_ON = "already_on"
 OUTCOME_USER_OFF = "user_off"
+
+MAX_FAILED_CHECKS = 3
+
+# Quitting kills the engine process first, so the check fails just before Studio
+# itself stops. This thread is a daemon, so it never gets past this wait then.
+QUIT_GRACE_SECONDS = 30
 
 _RUNNABLE_STATUSES = frozenset({"ready", "unverified"})
 
@@ -106,9 +116,22 @@ def record_user_enable_choice(engine_id: str, enabled: bool) -> None:
     _update_engine_entry(engine_id, _set)
 
 
+def _failed_checks(entry: dict[str, Any], engine_version: str) -> int:
+    """How many checks of this engine version have failed so far."""
+    if entry.get("engine_version") != engine_version or entry.get("outcome") != OUTCOME_VERIFY_FAILED:
+        return 0
+    count = entry.get("failed_checks")
+    # Records written before the count existed hold one failure.
+    return count if isinstance(count, int) and count > 0 else 1
+
+
 def _record_outcome(engine_id: str, engine_version: str, outcome: str) -> None:
     def _set(entry: dict[str, Any]) -> dict[str, Any]:
+        failed = _failed_checks(entry, engine_version)
         entry.update({"engine_version": engine_version, "outcome": outcome, "at": _now()})
+        entry.pop("failed_checks", None)
+        if outcome == OUTCOME_VERIFY_FAILED:
+            entry["failed_checks"] = failed + 1
         return entry
 
     _update_engine_entry(engine_id, _set)
@@ -127,7 +150,9 @@ def _first_start_one(bridge: Any, entry: dict[str, Any], record: dict[str, Any])
 
     if "user_choice" in stored:
         return "skip:user_decided"
-    if stored.get("engine_version") == engine_version:
+    if stored.get("engine_version") == engine_version and not (
+        0 < _failed_checks(stored, engine_version) < MAX_FAILED_CHECKS
+    ):
         return "skip:already_ran"
     current_settings = entry.get("current_settings")
     if isinstance(current_settings, dict) and current_settings.get("enabled") is False:
@@ -147,6 +172,7 @@ def _first_start_one(bridge: Any, entry: dict[str, Any], record: dict[str, Any])
         if not (isinstance(result, dict) and result.get("ok")):
             error = result.get("error") if isinstance(result, dict) else None
             logger.warning("First start: %s failed verification and stays off: %s", engine_id, error)
+            time.sleep(QUIT_GRACE_SECONDS)
             _record_outcome(engine_id, engine_version, OUTCOME_VERIFY_FAILED)
             return OUTCOME_VERIFY_FAILED
 
