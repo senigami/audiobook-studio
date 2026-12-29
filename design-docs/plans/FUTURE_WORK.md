@@ -29,8 +29,8 @@ section — nothing was dropped, only combined into one list.)*
   surgical split-and-assign, Book-mode drag-select wired end-to-end; word-boundary snapping
   shipped 2026-07-17, PR #143). Remaining genuinely-unbuilt gaps, scoped in
   [proposals/span_resync_preservation.md](proposals/span_resync_preservation.md): `showSafeText`
-  offset-fidelity; no executable cross-language twin-parity test for the snapping algorithm; undo
-  (generic work, not span-specific); character auto-detection.
+  offset-fidelity; undo (generic work, not span-specific); character auto-detection. The snapping
+  twins now share a parity fixture (`tests/fixtures/snap_parity.json`).
 - **North Star Phase D** — Review waveform annotations → re-renders, loudness QA. Future work in
   [reference/site_experience_north_star.md](reference/site_experience_north_star.md).
 - **Chapter editor art-program, post-v2 slots** — Casting Call tool slot (AI speaker detection),

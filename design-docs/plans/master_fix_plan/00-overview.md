@@ -30,7 +30,7 @@ Specifically:
 
 - **In scope:** documenting and ordering all fix/finish work. Reconciling overlapping plans.
 - **Out of scope:** executing any of it. Re-planning work that an existing folder already details
-  (this plan *references* `simplification/`, `final_release/`, `book_view_redesign/`, etc.).
+  (this plan *references* `simplification/`, `final_release/`, etc.).
 - **Explicitly excluded from consolidation:** today's `simplification/` is treated as an authoritative
   *input* (newest), not re-written; the in-progress style-guide work is left alone.
 
@@ -46,7 +46,7 @@ older one's overlapping items are folded into it (not planned twice). Resolved o
 | Lost functionality / restoration | **`simplification/07`** (06-19) | *(new — not previously planned)* |
 | Large-file splits | **`simplification/04`** (06-19) | `file_split_plan` split #5 + backend seams (06-12) |
 | Book/Chapter IA design | **`book_view_ia_proposal`** (06-17) | `book_chapter_ia_proposal` (06-16), `book_chapter_ia_options` (archived) |
-| IA live-app port | **`book_view_redesign/`** (06-17) | `site_redesign_rollout` Track A (demo-mock only) |
+| IA live-app port | `book_view_redesign/` (done, deleted 2026-12-29) | `site_redesign_rollout` Track A (demo-mock only) |
 | Audio player (segment-aware + tape) | **`simplification/07` RST-8** (06-19) + **`audio_player_waveform_scrubber/`** (06-16) | `audio_player_scrubbing_waveform_proposal` (superseded) |
 | Progress / ETA (core engine) | **DONE** — `progress_routing_unification` (archived) | `v2_progress_tracking`, `final_release/15`, `phase_4` (all superseded) |
 | **Mixed-engine model-load progress/ETA** | **DONE** — folded into `live-events.md`/`progress-presentation.md` (plan folder retired 2026-07-17) | *(was a residual mixed-engine bug the core Progress/ETA work above did NOT cover)* |
@@ -56,7 +56,7 @@ older one's overlapping items are folded into it (not planned twice). Resolved o
 | Release gating | **`road_to_v2`** + `active/final_release/08` (06-15/06-12) | — |
 | Backend namespace rename | **`active/master_agnostic_tasks`** (06-14) | — |
 | Per-span performance metadata / casting export | **`proposals/performance_script_model/`** (06-25, design draft) | couples with W13 sub-sentence assignment (must ship together — shared span/DB model) |
-| Visual redesign (Quiet Studio) | **DONE** — `reference/quiet_studio_migration/` (06-24) | one owner-gated `--accent`→`--action-primary` rename deferred |
+| Visual redesign (Quiet Studio) | **DONE** — plan deleted 2026-12-29, see `specs/design-system.md` | one owner-gated `--accent`→`--action-primary` rename deferred |
 
 ## How to read this folder
 

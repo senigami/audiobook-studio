@@ -12,8 +12,8 @@ real sync verified by execution across multiple scenarios -- the preview can no 
 report a false "destructive"/loss warning for a save the real sync actually preserves.
 
 Pure function: no DB access, no side effects. See
-design-docs/plans/active/span_resync_preservation_fix/ for the full design and the
-invariants (I1-I7) this implementation must uphold.
+design-docs/specs/text-processing.md (Stage 5, "Alignment invariants") for the
+rules (I1 to I3) this implementation must uphold.
 """
 from __future__ import annotations
 
@@ -319,7 +319,7 @@ def align_render_blocks(
             anchor_fresh_index[aid] = run.fresh_index
 
     # Multi-row FRAGMENT-RUN preservation (RC-1, pre-#232 -- see
-    # design-docs/plans/active/span_resync_preservation_fix/, Invariant I1a):
+    # text-processing.md Stage 5, Invariant I1a):
     # a PreservedRun the core matcher already produced via literal
     # byte-identical concatenation (its own Pass 2b) whose anchors span MORE
     # THAN ONE existing row. Found colliding with RISK-1's cross-row-merge

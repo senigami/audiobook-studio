@@ -82,9 +82,9 @@ not on COMPLETED_WORK's word.)
 ### Visual redesign · Foundation · IA
 | Item | CL section | UD | Retires | Verify |
 |---|---|---|---|---|
-| W-QS Quiet Studio redesign (token re-skin, forms, status/progress, glass audit) | 2026-06-20, 07-11 (North Star parity) ✓ | Getting-Started/Concepts `?` | `reference/quiet_studio_migration/`, `reference/site_redesign_rollout/`, `reference/site_experience_north_star.md` (B1 — repoint specs first) | [ ] |
+| W-QS Quiet Studio redesign (token re-skin, forms, status/progress, glass audit) | 2026-06-20, 07-11 (North Star parity) ✓ | Getting-Started/Concepts `?` | `reference/quiet_studio_migration/` (deleted 2026-12-29), `reference/site_redesign_rollout/`, `reference/site_experience_north_star.md` (B1 — repoint specs first) | [ ] |
 | Milestone 1 foundation cleanup | 2026-06-20 ✓ | — | `master_fix_plan/tasks/001` | [ ] |
-| Milestone 2 two-level IA (Book/Chapter shell, Cast 3-tier, Review, bookmarks, RST suite, lexicon, per-span assignment) | 2026-07-09/10/11, word-boundary 07-17 ✓ | Library-and-Projects, Concepts `?` | `active/book_view_ia_proposal.md`, `book_chapter_ia_proposal.md`, `reference/book_view_redesign/` | [ ] |
+| Milestone 2 two-level IA (Book/Chapter shell, Cast 3-tier, Review, bookmarks, RST suite, lexicon, per-span assignment) | 2026-07-09/10/11, word-boundary 07-17 ✓ | Library-and-Projects, Concepts `?` | `active/book_view_ia_proposal.md`, `book_chapter_ia_proposal.md`, `reference/book_view_redesign/` (deleted 2026-12-29) | [ ] |
 | Audio player + waveform scrubber (scope-agnostic player, tape, peaks sidecar, block nav) | 2026-07-03, 07-10, 07-11 ✓ | Concepts/Getting-Started `?` | `active/audio_player_completion_004/`, `proposals/audio_player_scrubbing_waveform_proposal.md` (B1; deleted 2026-12-25, #190, citers repointed) | [ ] |
 
 ### Simplification · Namespace

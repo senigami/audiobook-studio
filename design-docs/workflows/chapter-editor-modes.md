@@ -2,7 +2,7 @@
 
 > **Status: DECISIONS RECORDED — 2026-06-26.** No code yet. This is a design-direction document for the **single-chapter editor** (the Chapter Workspace), not the whole-book or library flow. It catalogs every workflow that runs through that one screen and proposes how to reorganize them around a creative-tool "palette + modes" model. It is the synthesis of a six-angle design panel (Apple HIG, paint-gesture/casting, read/performance, accessibility, AI casting, information architecture) channeling ~20 personas from [`design-docs/personas/persona-catalog.md`](../personas/persona-catalog.md).
 >
-> It **reorganizes the presentation** of workflows already specified in [`design-docs/plans/book_view_ia_proposal.md`](../../design-docs/plans/book_view_ia_proposal.md); it does not change the data model, the segment contract, or the bug-fix work in [`design-docs/plans/book_view_redesign/`](../../design-docs/plans/book_view_redesign/). See §14.
+> It **reorganizes the presentation** of workflows already specified in [`design-docs/plans/active/book_view_ia_proposal.md`](../../design-docs/plans/active/book_view_ia_proposal.md); it does not change the data model, the segment contract, or the bug-fix work in the book view redesign (shipped, plan deleted 2026-12-29). See §14.
 >
 > **Owner decisions recorded 2026-06-26 (updated same day, session 2)** — Write mode added as Mode 4 (§7b, §13); emotion/variation palette architecture decided via 5-persona fusion panel (annotation gutter, Inspector drawer post-v2, segment extensibility — §13, §16); Book-level casting map and import annotation extractor catalogued (§16). See §13 for all resolved decisions.
 
@@ -463,7 +463,7 @@ The `DirectorsConsole` renders whatever tools are in the registry in order. Futu
 
 ## 14. Relationship to existing work + blind spots
 
-**This is a presentation/interaction-model layer, not a teardown.** The workflows, the segment contract, the three-tier cast, the Character·Variation model, and the bugs **B1–B4** are unchanged from [`design-docs/plans/book_view_ia_proposal.md`](../../design-docs/plans/book_view_ia_proposal.md) and [`design-docs/plans/book_view_redesign/`](../../design-docs/plans/book_view_redesign/):
+**This is a presentation/interaction-model layer, not a teardown.** The workflows, the segment contract, the three-tier cast, the Character·Variation model, and the bugs **B1–B4** are unchanged from [`design-docs/plans/active/book_view_ia_proposal.md`](../../design-docs/plans/active/book_view_ia_proposal.md) and the book view redesign (shipped, plan deleted 2026-12-29):
 - **WL1 (bug fixes B1–B4) still comes first** and is *more* load-bearing now — the paint model hard-depends on the B2 (409 adjacent-paint) fix via mutation-batching, and on B1 (voice change invalidates audio).
 - This doc mainly reframes **WL3 (the unified workspace)** and **WL4 (the assignment surface)** around modes + a palette, and gives **AI detect** (planned, unbuilt) and the **lexicon** concrete homes.
 - The prior "modeless single surface" decision is *preserved in spirit* by §2 (modes as tool-focus on one persistent surface), not reversed.

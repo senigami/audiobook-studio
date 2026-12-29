@@ -92,18 +92,14 @@ Routing only — for current status/remaining work, check [REMAINING_TASKS.md](R
 | [audio_player_completion_004/](active/audio_player_completion_004/README.md) | Remaining audio-player work (tape wiring, peaks sidecar, segment-nav fix). Owner visual sign-off pending. |
 | [chapter_editor_catalog_completion/](active/chapter_editor_catalog_completion/README.md) | Director's Console catalog: tasks 001 to 018 and 020 in build (run `188-chapter-editor-console`); task 019 is checklist `legacy-project-details-retirement`. |
 | [master_agnostic_tasks.md](active/master_agnostic_tasks.md) | Namespace rename (`plugins/`→`tts_engines/`), MobileNav focus-trap, CONTRIBUTING. Master W6. |
-| [v2_phase_delivery_plan.md](active/v2_phase_delivery_plan.md) | Phase 12 active; Phase 13 (release docs) not started. |
 | [book_view_ia_proposal.md](active/book_view_ia_proposal.md) | Book + Chapter workspace IA. Live port substantially done (W4); design source kept active because `workflows/chapter-editor-modes.md` links it as the place its workflows are specified. The superseded `book_chapter_ia_proposal.md` was deleted 2026-12-25 (#190). |
 | [v2_huggingface_voice_interface.md](active/v2_huggingface_voice_interface.md) · [v2_voice_metadata_and_casting.md](active/v2_voice_metadata_and_casting.md) | HF browse/upload UI (fast-follow, #115); the casting doc is superseded by `final_release/04` and AI casting is post-2.0 (#429). |
-| [library_project_usability/](active/library_project_usability/README.md) | Project-create series combo box, optional series position, and multi-file chapter import drag-and-drop. Tasks 001 to 003 built (verified 2026-12-24, #197); task 004 lacks a spec line for series suggestions. |
 
 ## `reference/` — done/superseded, cited as data sources (don't treat as to-do)
 
 | Plan | Cited by |
 |------|----------|
-| [book_view_redesign/](reference/book_view_redesign/README.md) | Done (tasks 001–019); the executed IA port. Master W4 provenance. |
 | [site_redesign_rollout/](reference/site_redesign_rollout/) | Done (R1–R7); cited by `design-system.md`, `site-shell-and-book-pipeline.md`, ADR-0010. |
-| [quiet_studio_migration/](reference/quiet_studio_migration/README.md) | Done; cited by `design-system.md`, `voice-tone.md`. One owner-gated rename deferred. |
 | [site_experience_north_star.md](reference/site_experience_north_star.md) | Current product reference (its owner rounds stay binding where `workflows/chapter-editor-modes.md` does not override them); cited by 4 specs (`design-system`, `site-shell-and-book-pipeline`, `audio-player`, `voice-bundles`). |
 | [master_agnostic_plan.md](reference/master_agnostic_plan.md) | Superseded with residuals tracked elsewhere; cited by active plans. |
 | [v2_voice_system_interface.md](reference/v2_voice_system_interface.md) · [v2_huggingface_voice_repo_spec.md](reference/v2_huggingface_voice_repo_spec.md) | Design sources for deferred features (Hugging Face is a fast-follow, #115; AI casting is post-2.0, #429), kept per doc 20 §B2. Cited by `voice.schema.json` and `engine-bundle-template/engine.py`. The shipped-feature docs `v2_plugin_sdk.md`, `v2_voice_tag_taxonomy.md` and `v2_engine_bundle_github_distribution.md` were deleted 2026-12-25 after their citers were repointed (#190, doc 20 §B1). |
