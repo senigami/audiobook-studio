@@ -10,6 +10,7 @@
 
 | Version | Date       | Author      | Notes                         |
 |---------|------------|-------------|-------------------------------|
+| 1.6.0 | 2026-12-29 | Studio team | I2: repeated sentences are matched by their neighbours, so adding or removing text above them keeps their voice, split and audio (#718). |
 | 1.5.3 | 2026-12-29 | Studio team | Stage 5 states the alignment invariants I1, I1a, I2 and I3, moved here from the finished span preservation plan (#190). No behavior change. |
 | 1.5.2 | 2026-12-29 | Studio team | `render_groups` uses the book voice too, like a render does. |
 | 1.5.1 | 2026-12-27 | Studio team | Corrections: segment sync and render groups describe the shipped render-block behavior; bundled engine limits; route prefix. |
@@ -271,13 +272,15 @@ Only `xtts` and `mixed` are bundled. Voxtral and ElevenLabs live in their own `s
 - **Alignment invariants** (the code cites these by number):
   - **I1:** an edit elsewhere leaves the rows of a manually split sentence with the same `id`,
     character, voice and audio fields. The same holds for any other row whose sentences are all
-    unchanged, except repeated sentences (I2). A row holding several sentences is split when one
+    unchanged, except a repeated sentence that was moved (I2). A row holding several sentences is split when one
     of them changes, and its audio is reset.
   - **I1a:** `segment_order` is outside I1. It follows the row's new position.
-  - **I2:** identical sentences are matched by position, never by searching for the text. When
-    several unmatched rows compete for one place, the only rendered one is kept; otherwise they
-    are replaced. After an insertion, a repeated sentence can therefore lose its row or take
-    another occurrence's (#718).
+  - **I2:** a repeated sentence is matched by its neighbours, never by searching for its text.
+    Sentences found once on both sides pin the two lists together; between two pins, repeated
+    copies pair up in order when their number has not changed, and copies added beside an old
+    one never take its row. So text added or removed elsewhere leaves every copy on its own row
+    (#718). A copy moved past other text is replaced. When several unmatched rows compete for
+    one place, the only rendered one is kept; otherwise they are replaced.
   - **I3:** fragments match a sentence when their texts, joined first and then stripped at the
     outer edges, equal the stripped sentence. Each fragment is never stripped on its own.
 - **New rows:** sentences no row claims are grouped with `build_chunk_groups` when the
