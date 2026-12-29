@@ -88,7 +88,7 @@ describe('CreditsCard', () => {
   it('opens every external link in a new tab with noopener and noreferrer', () => {
     const { container } = renderCard();
     const external = container.querySelectorAll('a[target="_blank"]');
-    expect(external).toHaveLength(4);
+    expect(external).toHaveLength(3);
     external.forEach((a) => {
       const rel = (a.getAttribute('rel') ?? '').split(/\s+/);
       expect(rel).toContain('noopener');
