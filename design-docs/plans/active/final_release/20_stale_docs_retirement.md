@@ -125,6 +125,14 @@ as history only, cited by no spec). Kept, each for a reason found on disk:
   own §B1-style repoint row before it can go.
 - `active/book_view_ia_proposal.md`: `design-docs/workflows/chapter-editor-modes.md` links it as
   the place its workflows are specified, so it is still a live design source.
+- **Second pass (2026-12-29, #190).** Deleted, each finished or superseded with its citers repointed:
+  `active/ad1_snap_parity_fixes/`, `active/ad2_cap_resolution_hardening/`,
+  `active/span_resync_preservation_fix/` (its invariants moved to `specs/text-processing.md` Stage 5),
+  `active/library_project_usability/` (its last spec line is in `site-shell-and-book-pipeline.md` §2.7),
+  `active/v2_phase_delivery_plan.md`, `reference/book_view_redesign/`,
+  `reference/quiet_studio_migration/` and `OPEN_WORK_REPORT_2026-12-25.md`. Kept because the work is
+  post-2.0 and still planned: `ar1_concurrency_throttle/`, `ar2_isolated_plugin_venv/`,
+  `br1_jobs_package_move/`, `pl1_acx_loudness_qa/`. Kept for counsel: `licence_2_0_release/` (#378).
 - `master_fix_plan/`: `REMAINING_TASKS.md` links `tasks/011-release-gating.md` as the full detail
   of the open release-gating checklist.
 

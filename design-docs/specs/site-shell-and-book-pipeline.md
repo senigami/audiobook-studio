@@ -1,10 +1,10 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.27.3
+spec_version: 1.27.4
 status: active
 created: 2026-06-13
-updated: 2026-12-28
+updated: 2026-12-29
 sources:
   - frontend/src/app/App.tsx
   - frontend/src/app/layout/AppShell.tsx
@@ -34,6 +34,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.27.4 | 2026-12-29 | §2.7 describes the series suggestions (#196). No behavior change. |
 | 1.27.3 | 2026-12-29 | Corrections: Help is §2.8, its row keeps the open topic, and a ticked chapter can always be unticked in the assembly picker. |
 | 1.27.2 | 2026-12-29 | **Dragging across words in Cast assigns them (#699).** §3.2: a press on the Assign button keeps the selection until the click lands. Before, the press removed the button and nothing was assigned. Leaving Cast also renders a line that a painted word joined, and a line painted and painted back, because both lost their audio. |
 | 1.27.1 | 2026-12-28 | **Leaving Cast renders only what the last render missed (#688).** §3.2: a render sent from Cast, or a text commit that renders, resets what counts as changed. Before, leaving Cast rendered the same lines again and dropped the finished chapter audio. |
@@ -189,6 +190,7 @@ The Library (`/library`) is a cover-first grid, as Apple Books (M2, #536; the 1.
 - **Cover format (binding, owner).** The cover tile is 2:3 and keeps the studio cover format: a blurred bleed (the image at 120%, `object-fit: cover`, `blur(15px) saturate(2) brightness(1.1) contrast(1.5)`, opacity 0.22), a glass highlight, a radial vignette, then the whole image centred with `object-fit: contain`, a drop shadow, a 4 px radius and 12 px padding. Square and portrait covers both show in full. A book with no image gets a generated cover (`--cover-placeholder-from` to `--cover-placeholder-to`) with its title in `--cover-placeholder-text` (white in both themes).
 - **Status capsule** (`StatusCapsule`, also in the list view): No chapters (neutral, when the book has no chapters), Drafting (neutral), Casting (warning), Ready to publish (success, every chapter rendered). Nothing when the server sent no status.
 - **Actions.** The cover is a button named "Open TITLE"; clicking the text under it opens the book too. On hover or keyboard focus a round play button (disabled with "Nothing rendered yet" when no chapter is rendered; chapters load on first hover or focus) and a More menu (Open, Book details, Delete) appear over the cover. Book details opens `/book/:id/book`; Delete has an Undo.
+- **Series.** The New book and edit forms suggest the series already in the library while typing. In New book, choosing one fills Series position with one more than the highest position in that series (or the highest number ending its titles when none has a position), unless the user has typed a position.
 - **No results.** When search or the filter leaves nothing, the section says "No matching books" with the reason.
 - **Empty library.** "No books yet", a New book button and the Get started checklist. The create sheet is titled "New book".
 

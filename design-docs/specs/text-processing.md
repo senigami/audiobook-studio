@@ -1,6 +1,6 @@
 # SP6 — Text Processing Spec
 
-**spec_version:** 1.5.2  
+**spec_version:** 1.5.3  
 **status:** active  
 **owner:** Studio 2.0
 
@@ -10,6 +10,7 @@
 
 | Version | Date       | Author      | Notes                         |
 |---------|------------|-------------|-------------------------------|
+| 1.5.3 | 2026-12-29 | Studio team | Stage 5 states the alignment invariants I1, I1a, I2 and I3, moved here from the finished span preservation plan (#190). No behavior change. |
 | 1.5.2 | 2026-12-29 | Studio team | `render_groups` uses the book voice too, like a render does. |
 | 1.5.1 | 2026-12-27 | Studio team | Corrections: segment sync and render groups describe the shipped render-block behavior; bundled engine limits; route prefix. |
 | 1.5.0   | 2026-12-24 | Studio team | Chapter stitch keeps every segment at its own speed when a chapter mixes sample rates (#607). `audio_ops.stitch_segments` reads each segment's channels, sample width and rate (WAV header; ffprobe for a header `wave` cannot read). One shared format: the concat stream-copies as before (`-c copy`, same command). Otherwise the chapter stitches at one target (the most common rate among spoken segments, ties to the higher; the shared channel count, else mono only when every segment is mono; the shared width, else 16-bit), each segment that differs is resampled to it into a temporary file (the source is never touched), and the concat then copies. Silent pauses are rewritten to that target, not to the first spoken segment (`conform_silent_segments` now returns the target). Re-encoding the concat output is not enough: the concat demuxer stamps every packet with the first file's rate. Before, a Mixed chapter's 22050 Hz ElevenLabs lines were copied into a 24000 Hz file and played about 9% fast. New subsection "Chapter stitch" under Stage 6 and invariant I-12. Tests: `tests/engines/test_silent_pause_stitch.py` (revert-checked) |
@@ -267,6 +268,14 @@ Only `xtts` and `mixed` are bundled. Voxtral and ElevenLabs live in their own `s
   unchanged or moved keeps its `id`, `character_id`, `speaker_profile_name`,
   `audio_status` and `audio_file_path`. A row that is split keeps its cast on every piece,
   and every piece is reset to `unprocessed`.
+- **Alignment invariants** (the code cites these by number):
+  - **I1:** an edit that does not touch a sentence leaves that sentence's rows, manual
+    sub-sentence splits included, with the same `id`, character, voice and audio fields.
+  - **I1a:** `segment_order` is outside I1. It follows the row's new position.
+  - **I2:** repeated identical sentences that change order are never matched across to each
+    other's audio. When position cannot settle which is which, the row is replaced.
+  - **I3:** fragments match a sentence when their texts, joined first and then stripped at the
+    outer edges, equal the stripped sentence. Each fragment is never stripped on its own.
 - **New rows:** sentences no row claims are grouped with `build_chunk_groups` when the
   chapter already has rows; a chapter's first import gets one row per sentence.
 - Rows that are not carried forward are deleted; their audio files are cleaned up via

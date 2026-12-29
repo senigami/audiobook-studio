@@ -29,7 +29,7 @@ For status, see `../TASKS.md`.
 - **W-MIX-LA — Mixed-synthesis load attribution** → **done**, folded into the same specs; plan folder retired 2026-07-17. Was the W-MIX follow-up from the failed 2026-06-26 G0 check.
 - **W-PAR — Parallel segment rendering** → [`../active/parallel-segment-rendering/`](../active/parallel-segment-rendering/README.md). Phases 1–3 shipped, shipped default; subsumes W-MIX W5.
 - **W-PERF — Per-span performance metadata / casting export** → [`../active/performance_script_model_execution/`](../active/performance_script_model_execution/README.md). Safe-foundation workloads 1–3 shipped 2026-07-16; the span/DB-migration-coupling concern with W13 sub-sentence assignment was investigated and found false (sub-sentence assignment shipped with zero schema migration).
-- **W-QS — Quiet Studio visual redesign** → [`../reference/quiet_studio_migration/`](../reference/quiet_studio_migration/README.md). Only the owner-gated `--accent`→`--action-primary` 94-file rename remains (alias kept as a permanent compat pointer).
+- **W-QS — Quiet Studio visual redesign** → **done**, plan folder deleted 2026-12-29. `--accent` stays as a permanent alias of `--action-primary`.
 
 ## How to pick up work
 - Open the task file for the workstream + [01-map.md](01-map.md). The task names its **authoritative

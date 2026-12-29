@@ -23,7 +23,7 @@ interlock. The two load-bearing couplings an executor must never forget:
 | **W1** | Foundation cleanup (deps, dead files, hardcoded colors, dead CSS) | `simplification/01` + folded `final_release/06 §1`, `09 D-items` | low-risk, unblocks all |
 | **W2** | Code simplification (FE dead-code delete, styling separation, large-file splits, BE cleanup, plugin SDK consolidation) | `simplification/02–06` | refactor |
 | **W3** | Wire orphaned features (VoiceDropzone, VoiceModules, SearchableSelect) — re-scoped; the chapter-list/Studio/player restores (RST-1..8) now fold into W4 | `simplification/07` (WIRE-*) | feature |
-| **W4** | Book/Chapter IA port (two-level Book + Chapter workspace) — **replaces the broken 5-stage pipeline**; **carries the RST-1..8 lost-feature checklist** | `book_view_redesign/` + `book_view_ia_proposal` + `simplification/07` (RST-*) | redesign (primary) |
+| **W4** | Book/Chapter IA port (two-level Book + Chapter workspace) — **replaces the broken 5-stage pipeline**; **carries the RST-1..8 lost-feature checklist** | `book_view_ia_proposal` + `simplification/07` (RST-*) | redesign (primary) |
 | **W5** | Audio player completion (scope-agnostic live player, waveform tape, peaks) | `audio_player_waveform_scrubber/` W1–W3 | feature |
 | **W6** | Voice taxonomy v2 — Phase G (language/accent/style, tinted pills U8, HF tags) | `final_release/04` Phase G | feature; unblocks demo bundle |
 | **W7** | UX backlog (U1–U14, minus styling folded into W2) | `final_release/10` | polish |
@@ -35,7 +35,7 @@ interlock. The two load-bearing couplings an executor must never forget:
 | **W13** | Deferred / open questions (localization impl; sub-sentence speaker assignment) | `phase_12_multilingual`, `sub_sentence_speaker_assignment` | post-v2 / undecided |
 | **W-MIX-LA** | Mixed-synthesis load attribution (segment-tagged load markers, load-aware ETA) | **done** — folded into `live-events.md`/`progress-presentation.md` (plan folder retired 2026-07-17) | progress correctness |
 | **W-PAR** | Parallel segment rendering (per-engine pools, parent/child scheduling, multi-active UI) | `active/parallel-segment-rendering/` | performance (ships dark until owner enables) |
-| **W-QS** | Quiet Studio visual redesign | `reference/quiet_studio_migration/` | **done** (owner-gated rename deferred) |
+| **W-QS** | Quiet Studio visual redesign | `specs/design-system.md` (plan deleted 2026-12-29) | **done** (owner-gated rename deferred) |
 
 ## The connections (what wires to what)
 
