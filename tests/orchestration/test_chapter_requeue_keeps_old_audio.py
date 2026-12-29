@@ -17,7 +17,7 @@ from app.db import update_segment
 from app.db.chapters import create_chapter, get_chapter
 from app.db.projects import create_project
 from app.db.queue import add_to_queue, get_queue
-from app.db.segments import get_chapter_segments
+from app.db.segments import get_chapter_segments, sync_chapter_segments
 from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
 from app.orchestration.tasks.base import TaskContext, TaskResult
 
@@ -78,6 +78,20 @@ def test_enqueue_keeps_the_finished_chapter_audio(chapter):
     assert add_to_queue(pid, cid) is not None
 
     assert old_wav.exists()
+
+
+def test_enqueue_keeps_the_chapter_audio_when_a_line_was_left_processing(chapter):
+    pid, cid, chapter_dir = chapter
+    sync_chapter_segments(cid, "One. Two.")
+    stuck = get_chapter_segments(cid)[0]["id"]
+    update_segment(stuck, audio_status="processing")
+    old_wav = _old(chapter_dir / "chapter.wav")
+    partial = _old(chapter_dir / "segments" / f"{stuck}.wav")
+
+    assert add_to_queue(pid, cid) is not None
+
+    assert old_wav.exists()
+    assert not partial.exists()
 
 
 def test_failed_new_render_keeps_old_audio_and_chapter_is_not_done(chapter):

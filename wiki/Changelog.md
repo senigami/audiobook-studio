@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 - **Plugin checks:** Studio refuses a plugin whose text split size is larger than its text limit, and says which numbers to fix.
 - **Tips are readable in dark mode:** the tip under **New voice**, the backup form and lines waiting to render no longer show as a bright box.
 - **Clearer names for screen readers:** the New book and voice dialogs, the voice picker in **Cast** and the player now say what they are.
+- **Finished audio stays when you render again:** if a line was stuck from an interrupted render, queueing the chapter used to delete its finished audio right away. It now stays until the new render is done.
 
 ## [Changed] - 2026-12-28
 

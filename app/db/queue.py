@@ -109,7 +109,9 @@ def add_to_queue(project_id: str, chapter_id: str, split_part: int = 0, queue_id
                     """,
                     stale_processing_ids
                 )
-                cleanup_chapter_audio_files(project_id, chapter_id, stale_processing_ids)
+                cleanup_chapter_audio_files(
+                    project_id, chapter_id, stale_processing_ids, delete_chapter_outputs=False
+                )
 
             # The caller may pass the id it already wrote a job under, so the
             # row never exists without its job (#524).

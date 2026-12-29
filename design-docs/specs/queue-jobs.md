@@ -1,9 +1,9 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.44.0
+spec_version: 1.44.1
 status: active
-updated: 2026-12-28
+updated: 2026-12-29
 created: 2026-06-10
 sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/state_job_guards.py, app/db/state_job_audio.py, app/db/queue.py, app/db/reconcile.py,
          app/domain/chapters/render_output.py,
@@ -44,6 +44,7 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
 
 ## Changelog
 
+| 1.44.1  | 2026-12-29 | **Queueing keeps finished audio when a line was left processing (#190).** A line stuck in `processing` no longer makes `add_to_queue` delete the chapter audio, and a rebuild is not refused for its engine once its audio is gone. Corrections: which requests run one at a time, and which queue frames carry `kind`. |
 | 1.44.0  | 2026-12-28 | **Queueing a chapter that already has a job says so (#688).** `POST /api/processing_queue` still answers `ok` with the existing `queue_id`, and now adds `already_queued: true`. Nothing new was queued, and that job may cover other lines, so a caller must not read it as its render being accepted. |
 | 1.43.0  | 2026-12-27 | **A chapter on an engine without segment orchestration renders line by line; paused time is left out of the observed ETA (#670, #672).** `chapter_queue_engine` queues it as `mixed` (§3.10). Pause and resume now broadcast `queue_paused` (§7.1). §8.1 subtracts paused time from `elapsed`. A rebuild is one request that checks everything before it deletes audio, and recovery uses the live default-voice chain and engine rule (§3.7). |
 | 1.42.0  | 2026-12-27 | **Queue rows store their `kind` (#337).** `processing_queue` has a `kind` column (migration version 5; see `data-model.md`). `get_queue()` returns the stored kind and falls back to `engine` only for a row whose job object is not written yet. What the queue shows is unchanged. |
@@ -435,9 +436,11 @@ file written during that dispatch); a failed or cancelled render leaves them.
 
 **Rebuild (destructive).** One request: `POST /processing_queue` with
 `force_rerender=True`. The route runs every voice and engine check first, and
-that the chapter belongs to the project. A refused request (400 or 404) leaves
-all audio and line states in place. Only then does it call the reset route's
-own function (`api_reset_chapter_audio_route`, also served as
+that the chapter belongs to the project. A request these checks refuse (400 or
+404) leaves all audio and line states in place. After the reset, only a chapter
+deleted mid-request (404), a bake queued in between (`already_queued`, rarely a
+400) or an unexpected error (400) can still stop it. Once
+the checks pass, it calls the reset route's own function (`api_reset_chapter_audio_route`, also served as
 `POST /chapters/{id}/reset`): it cancels the chapter's active jobs, deletes all
 of the chapter's segment WAVs (`reset_chapter_audio` →
 `cleanup_chapter_audio_files`, `app/db/chapters.py`), resets every segment
@@ -447,8 +450,8 @@ every group unconditionally (it short-circuits `_group_is_done` /
 `ctx.group_needs_render(..., force_rerender=True)` to "render"), so nothing is
 reused even if a stray WAV survived.
 
-Chapter enqueue requests run one at a time, so two overlapping rebuilds leave
-one queue row.
+`POST /processing_queue` requests run one at a time, so two overlapping rebuilds
+leave one queue row. The bake endpoint does not take that lock.
 
 The flag guards reuse in **all three render paths** — xtts standard
 (`tts_engines/tts_xtts/plugin/studio/standard_handler.py`), xtts bake
@@ -701,7 +704,7 @@ JobKind = Literal["synthesis", "mixed", "assembly", "voice_build", "voice_test",
 ```
 
 `app/db/job_kind.py` holds the runtime copy. `Job.kind` is optional on the dataclass, but every job, queue row, jobs snapshot and
-`queue.items` frame the backend sends carries one (queue rows store it in their own column; `resolve_job_kind` reads a legacy kind value out of `engine`
+`queue.items` status frame the backend sends carries one; the `queue_item_invalidated` and `queue_paused` frames carry no job (queue rows store it in their own column; `resolve_job_kind` reads a legacy kind value out of `engine`
 for a job or row stored without it). The frontend switches on `kind` only (#337).
 
 ---

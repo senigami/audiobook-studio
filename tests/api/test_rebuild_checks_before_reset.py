@@ -96,6 +96,20 @@ def test_accepted_rebuild_cancels_the_active_job_and_clears_audio(rendered_chapt
     assert get_jobs()[response.json()["queue_id"]].status == "queued"
 
 
+def test_rebuild_is_not_refused_once_its_audio_is_gone(rendered_chapter):
+    """An engine switched off after the reset does not refuse the request."""
+    pid, cid, wav = rendered_chapter
+
+    with _fake_engines(True), \
+         patch(f"{SHARED}.create_voice_bridge") as make_bridge:
+        make_bridge.return_value.describe_registry.return_value = []
+        make_bridge.return_value.is_engine_enabled.side_effect = lambda _engine: wav.exists()
+        response = _post_rebuild(pid, cid)
+
+    assert response.status_code == 200, response.json()
+    assert not wav.exists()
+
+
 def test_overlapping_rebuilds_leave_one_queue_row(rendered_chapter):
     """The second rebuild's reset must not land while the first is writing its row."""
     pid, cid, _ = rendered_chapter
