@@ -35,7 +35,7 @@ interlock. The two load-bearing couplings an executor must never forget:
 | **W13** | Deferred / open questions (localization impl; sub-sentence speaker assignment) | `phase_12_multilingual`, `sub_sentence_speaker_assignment` | post-v2 / undecided |
 | **W-MIX-LA** | Mixed-synthesis load attribution (segment-tagged load markers, load-aware ETA) | **done** — folded into `live-events.md`/`progress-presentation.md` (plan folder retired 2026-07-17) | progress correctness |
 | **W-PAR** | Parallel segment rendering (per-engine pools, parent/child scheduling, multi-active UI) | `active/parallel-segment-rendering/` | performance (ships dark until owner enables) |
-| **W-QS** | Quiet Studio visual redesign | `specs/design-system.md` (plan deleted 2026-12-29) | **done** (owner-gated rename deferred) |
+| **W-QS** | Quiet Studio visual redesign | `specs/design-system.md` (plan deleted 2026-12-29, shipped in PR #126) | **done** (owner-gated rename deferred) |
 
 ## The connections (what wires to what)
 
