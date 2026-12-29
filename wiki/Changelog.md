@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Fixed] - 2026-12-29 (saving and editing text)
 
 - **Saving text during a render no longer freezes the app:** saving a chapter while a render was reporting progress could leave every screen waiting until you restarted Studio.
+- **Saving text no longer fails after you gave part of a sentence its own voice:** the save could be refused, or leave lines that could no longer be edited. Each line now keeps its own part of the sentence.
 - **Editing a line no longer damages the chapter:** after saving in **Write**, the next edit in **Revise** could cut words in the wrong place, or fail with "Save failed". Chapters affected only by line breaks or spacing are repaired the next time you edit them, and lines you didn't change keep their voice and audio. If a line's words no longer match the chapter text, Studio now changes nothing instead of guessing; open **Write**, check the text and save it.
 
 ## [Fixed] - 2026-12-29 (plugin authors)

@@ -245,7 +245,7 @@ A line edit, a split, a range assignment and a compaction work by position, so e
 
 **Positions are counted in the text the client saw, before the repair.** A split offset and both ends of a range are converted by counting the non-space characters before the position in the row's old text and finding the same place in the new text: before the next word if it pointed at one, otherwise right after the last word. A line edit keeps the realigned row's leading and trailing space wherever the edit left the old one as it was.
 
-There is no migration or startup repair: a chapter with drifted whitespace is repaired by its next save or edit. A plain resync may leave an unchanged row without whitespace that was added after it; the next edit realigns it. **Known gap:** a text save can still pair rows with the wrong sentences when a row ends mid-sentence, which either fails the save (`ux_seg_end`) or leaves the rows' words unlike the chapter text, so positional edits on that chapter are refused. Saving the same text again does not always clear it.
+There is no migration or startup repair: a chapter with drifted whitespace is repaired by its next save or edit. A plain resync may leave an unchanged row without whitespace that was added after it; the next edit realigns it.
 
 #### Segment audio artifacts & orphan reconciliation
 
