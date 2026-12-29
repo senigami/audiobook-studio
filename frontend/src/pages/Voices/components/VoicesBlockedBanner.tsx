@@ -119,7 +119,7 @@ export const VoicesBlockedBanner: React.FC<VoicesBlockedBannerProps> = ({
                 <strong>{summary.title}</strong>
                 <span>{summary.detail}</span>
             </div>
-            <button type="button" className="btn-secondary voices-blocked__fix" onClick={handleFix} disabled={busy}>
+            <button type="button" className="btn-glass voices-blocked__fix" onClick={handleFix} disabled={busy}>
                 {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
                 {fix.label}
             </button>

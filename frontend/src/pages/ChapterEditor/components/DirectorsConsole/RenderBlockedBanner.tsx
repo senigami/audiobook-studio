@@ -23,7 +23,7 @@ export const RenderBlockedBanner: React.FC<RenderBlockedBannerProps> = ({ reason
         <span>{reason}</span>
       </div>
       {onOpenEngines && (
-        <button type="button" className="btn-secondary render-blocked__fix" onClick={onOpenEngines}>
+        <button type="button" className="btn-glass render-blocked__fix" onClick={onOpenEngines}>
           Open Engines
         </button>
       )}
