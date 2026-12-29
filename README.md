@@ -180,7 +180,7 @@ If you want a fully local workflow, keep your voices on `XTTS (Local)`. If you w
 ## Quick Start
 
 ### Requirements
-- macOS, Linux, or Windows
+- macOS, Linux, or Windows (2.0 is tested by hand on Apple Silicon Macs only so far; if something breaks on Windows or Linux, please [open an issue](https://github.com/senigami/audiobook-studio/issues))
 - Python `3.11+` (the launchers fetch 3.11 with `uv` or `conda` when none is installed)
 - Node.js `20.19+` or `22.12+`
 - `ffmpeg`

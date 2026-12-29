@@ -10,12 +10,14 @@ All notable changes to this project will be documented in this file.
 ## [Fixed] - 2026-12-29
 
 - **Part of a sentence can have its own voice:** in **Cast**, drag across the words you want, such as only the quote in "The character voice," said the narrator, then choose **Assign**. The button used to do nothing.
+- **Repeated lines keep their voice:** when the same short line appears more than once, such as "Yes.", adding or removing a sentence above it no longer loses that line's voice or finished audio.
 - **Words painted one at a time read as one phrase:** each word used to be recorded on its own, which sounded choppy.
 - **No made-up countdown on a new engine:** the first time you rendered with an engine Studio hadn't timed yet, a line could show a countdown based on a guess. It now waits until there is real progress.
 - **XTTS turns on even if you quit early:** closing Studio during the first voice check, while the model was still downloading, used to leave XTTS off for good. Studio now checks again the next time it starts.
 - **Steadier line countdowns:** on engines you've used before, a line's countdown now starts from how fast that engine really runs on your computer, not a built-in average.
 - **Plugin checks:** Studio refuses a plugin whose text split size is larger than its text limit, and says which numbers to fix.
 - **Tips are readable in dark mode:** the tip under **New voice**, the backup form and lines waiting to render no longer show as a bright box.
+- **Buttons are readable in dark mode:** **Show failed lines**, **Clear filters** and the buttons that fix a switched-off engine had black text on a dark page.
 - **Clearer names for screen readers:** the New book and voice dialogs, the voice picker in **Cast** and the player now say what they are.
 - **Finished audio stays when you render again:** if a line was stuck from an interrupted render, queueing the chapter used to delete its finished audio right away. It now stays until the new render is done.
 - **Exporting a voice you made:** it works now. Before, Studio refused every voice you had made yourself. If Class, Gender, Age or Language is missing, Studio says which one to fill in.

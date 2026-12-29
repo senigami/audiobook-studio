@@ -91,6 +91,35 @@ def test_sync_chapter_segments_preserves_rendered_file_links(db_conn, tmp_path):
         assert refreshed[1]["audio_file_path"] == seg2_wav.name
         assert refreshed[1]["audio_generated_at"] == 124.0
 
+def test_text_added_above_repeated_lines_keeps_each_ones_voice_and_audio(db_conn, tmp_path):
+    from app.db.segments import sync_chapter_segments, get_chapter_segments
+    from app.db import create_character, update_segment
+
+    pid = create_project("P718", "/tmp")
+    text = "Aaa. Repeat. Bbb. Repeat."
+    cid = create_chapter(pid, "C718", text)
+    speakers = [create_character(pid, "Ann"), create_character(pid, "Ben")]
+
+    with patch("app.core.config.PROJECTS_DIR", tmp_path):
+        from app.core.config import get_chapter_dir
+        seg_dir = get_chapter_dir(pid, cid) / "segments"
+        seg_dir.mkdir(parents=True)
+        sync_chapter_segments(cid, text)
+        repeats = [s["id"] for s in get_chapter_segments(cid) if s["text_content"].strip() == "Repeat."]
+        for row_id, speaker in zip(repeats, speakers):
+            (seg_dir / f"{row_id}.wav").write_text(row_id)
+            update_segment(row_id, character_id=speaker, audio_status="done",
+                           audio_file_path=f"{row_id}.wav", audio_generated_at=1.0)
+
+        sync_chapter_segments(cid, f"Brand new. {text}")
+
+        after = [s for s in get_chapter_segments(cid) if s["text_content"].strip() == "Repeat."]
+        assert [(s["id"], s["character_id"], s["audio_status"], s["audio_file_path"]) for s in after] == [
+            (row_id, speaker, "done", f"{row_id}.wav") for row_id, speaker in zip(repeats, speakers)
+        ]
+        assert all((seg_dir / f"{row_id}.wav").exists() for row_id in repeats)
+
+
 def test_sync_chapter_segments_does_not_cross_match_reordered_duplicates(db_conn, tmp_path):
     from app.db.segments import sync_chapter_segments, get_chapter_segments
     from app.db import update_segment

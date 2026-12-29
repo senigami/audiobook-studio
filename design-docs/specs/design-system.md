@@ -1,7 +1,7 @@
 # Design System
 
 ```
-spec_version: 1.40.4
+spec_version: 1.40.5
 status: active
 created: 2026-06-13
 updated: 2026-12-29
@@ -41,6 +41,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.40.5 | 2026-12-29 | **No undefined button classes (#646).** Five buttons used `btn-secondary`, which had no CSS rule, so they kept the browser's black text in dark mode. They use `btn-glass`, the secondary button, now. `tests/unit/theme/buttonClasses.test.ts` fails on any `btn-` class with no rule. |
 | 1.40.4 | 2026-12-29 | **Dark `--as-info-tint` (#190).** The soft blue tint has a dark value, so tips, the backup form and lines waiting to render are readable in dark. The Rendered pill uses `--success-on-tint`. |
 | 1.40.3 | 2026-12-27 | Provenance only: references to the deleted site mockup removed. |
 | 1.40.2 | 2026-12-27 | **Pages fill the window once the rail is hidden (#664).** `.shell-column` is pinned to grid column 2; before, it dropped into the hidden rail's content-sized column at 768px and under. |

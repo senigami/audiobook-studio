@@ -83,7 +83,7 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
   const retryButton = (
     <button
       type="button"
-      className={step === 'retry' ? 'btn-primary' : 'btn-secondary'}
+      className={step === 'retry' ? 'btn-primary' : 'btn-glass'}
       onClick={handleRetry}
       disabled={retrying}
       data-testid="failed-lines-retry"
@@ -117,7 +117,7 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
         )}
         <button
           type="button"
-          className="btn-secondary"
+          className="btn-glass"
           aria-expanded={showLines}
           aria-controls={listId}
           onClick={() => setShowLines((v) => !v)}
