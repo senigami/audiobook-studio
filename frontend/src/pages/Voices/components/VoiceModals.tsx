@@ -49,19 +49,21 @@ export const NewVoiceModal: React.FC<NewVoiceModalProps> = ({ isOpen, onClose, v
                 ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
+                aria-labelledby="new-voice-title"
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 className="voice-modal-panel"
                 style={{ width: 'min(520px, calc(100vw - 2rem))' }}
             >
-                <h3 className="voice-modal-title">Create New Voice</h3>
+                <h3 id="new-voice-title" className="voice-modal-title">Create New Voice</h3>
                 <p className="voice-modal-subtitle">
                     Give your voice a name and optionally upload samples now. You can also add samples after creation.
                 </p>
 
                 <div className="voice-modal-field-group">
-                    <label className="voice-modal-field-label">VOICE NAME</label>
+                    <label htmlFor="new-voice-name" className="voice-modal-field-label">VOICE NAME</label>
                     <GlassInput
+                        id="new-voice-name"
                         autoFocus
                         placeholder="e.g. Victor the Vampire"
                         value={value}
@@ -140,12 +142,13 @@ export const RenameVoiceModal: React.FC<RenameVoiceModalProps> = ({ isOpen, onCl
                 ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
+                aria-labelledby="rename-voice-title"
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 className="voice-modal-panel"
                 style={{ width: 'min(400px, calc(100vw - 2rem))' }}
             >
-                <h3 className="voice-modal-title">
+                <h3 id="rename-voice-title" className="voice-modal-title">
                     Rename Voice: <span style={{ color: 'var(--action-primary)' }}>{originalName}</span>
                 </h3>
                 <p className="voice-modal-subtitle">
@@ -153,8 +156,9 @@ export const RenameVoiceModal: React.FC<RenameVoiceModalProps> = ({ isOpen, onCl
                 </p>
 
                 <div className="voice-modal-field-group">
-                    <label className="voice-modal-field-label">NEW NAME</label>
+                    <label htmlFor="rename-voice-name" className="voice-modal-field-label">NEW NAME</label>
                     <GlassInput
+                        id="rename-voice-name"
                         autoFocus
                         placeholder="e.g. Victor the Vampire"
                         value={value}
@@ -207,19 +211,21 @@ export const AddVariantModal: React.FC<AddVariantModalProps> = ({ isOpen, onClos
                 ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
+                aria-labelledby="add-variant-title"
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 className="voice-modal-panel"
                 style={{ width: 'min(400px, calc(100vw - 2rem))' }}
             >
-                <h3 className="voice-modal-title">Add Variant</h3>
+                <h3 id="add-variant-title" className="voice-modal-title">Add Variant</h3>
                 <p className="voice-modal-subtitle">
                     Create a new variant for voice <span style={{ color: 'var(--action-primary)', fontWeight: 700 }}>"{speakerName}"</span>.
                 </p>
 
                 <div className="voice-modal-field-group">
-                    <label className="voice-modal-field-label">VARIANT NAME</label>
+                    <label htmlFor="add-variant-name" className="voice-modal-field-label">VARIANT NAME</label>
                     <GlassInput
+                        id="add-variant-name"
                         autoFocus
                         placeholder="e.g. Variant 2"
                         value={value}
@@ -292,12 +298,13 @@ export const MoveVariantModal: React.FC<MoveVariantModalProps> = ({
                 ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
+                aria-labelledby="move-variant-title"
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 className="voice-modal-panel"
                 style={{ width: 'min(440px, calc(100vw - 2rem))' }}
             >
-                <h3 className="voice-modal-title">Move Variant</h3>
+                <h3 id="move-variant-title" className="voice-modal-title">Move Variant</h3>
                 <p className="voice-modal-subtitle">
                     Move <span style={{ color: 'var(--action-primary)', fontWeight: 700 }}>"{variantName}"</span> to another speaker profile.
                 </p>

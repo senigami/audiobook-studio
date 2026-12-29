@@ -286,6 +286,7 @@
 }
 
 [data-theme="dark"] {
+  --as-info-tint:         #1b2538;   /* soft blue tint, dark */
   --as-blue-text:         #5b8cff;   /* brand blue for text (6.0:1 on dark --bg, AA) */
   /* Surfaces */
   --bg:                   #0d0f14;   /* was #0f1117 — studio near-black */

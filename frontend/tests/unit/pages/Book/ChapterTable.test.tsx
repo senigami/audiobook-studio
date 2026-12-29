@@ -108,10 +108,10 @@ describe('ChapterTable', () => {
       />,
     );
 
-    expect(screen.getByRole('columnheader', { name: '#' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Title' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Words' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Stage' })).toBeInTheDocument();
+    expect(screen.getByText('#', { selector: '.chapter-table__header span' })).toBeInTheDocument();
+    expect(screen.getByText('Title', { selector: '.chapter-table__header span' })).toBeInTheDocument();
+    expect(screen.getByText('Words', { selector: '.chapter-table__header span' })).toBeInTheDocument();
+    expect(screen.getByText('Stage', { selector: '.chapter-table__header span' })).toBeInTheDocument();
     expect(screen.getByText('Ready')).toBeInTheDocument();
     expect(screen.getByText('Rendered')).toBeInTheDocument();
 

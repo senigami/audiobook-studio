@@ -284,6 +284,24 @@ const SCAN_TARGETS: ScanTarget[] = [
     },
   },
   {
+    name: 'New voice dialog',
+    goto: async (page) => {
+      await setupVoicesPage(page);
+      await page.goto('/voices');
+      await page.getByRole('button', { name: 'New voice' }).first().click();
+      await expect(page.getByRole('dialog', { name: 'Create New Voice' })).toBeVisible();
+      await expect(page.getByText(/^Best results:/)).toBeVisible();
+    },
+  },
+  {
+    name: 'New book dialog',
+    goto: async (page) => {
+      await page.goto('/library');
+      await page.getByRole('button', { name: 'New book' }).first().click();
+      await expect(page.getByRole('dialog', { name: 'New book' })).toBeVisible();
+    },
+  },
+  {
     name: 'settings: General pane',
     goto: async (page) => {
       await setupSettingsPanes(page);

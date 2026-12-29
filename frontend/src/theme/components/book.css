@@ -524,7 +524,7 @@
 
 .chapter-table__pill--rendered {
   background: var(--success-tint-bg);
-  color: var(--success-text);
+  color: var(--success-on-tint);
 }
 
 .chapter-table__pill--stale {

@@ -162,12 +162,13 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
                             ref={createProjectDialogRef}
                             role="dialog"
                             aria-modal="true"
+                            aria-labelledby="new-book-title"
                             initial={{ opacity: 0, scale: 0.95 }}
                             animate={{ opacity: 1, scale: 1 }}
                             exit={{ opacity: 0, scale: 0.95 }}
                             className="project-library-modal-panel"
                         >
-                            <h3 className="project-library-modal-heading">New book</h3>
+                            <h3 id="new-book-title" className="project-library-modal-heading">New book</h3>
                             <form onSubmit={handleCreateProject} className="project-library-modal-form">
                                 <div className="project-library-form-row">
                                     <div
@@ -197,8 +198,8 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
                                     <input type="file" ref={fileInputRef} onChange={handleCoverChange} accept="image/*" className="project-library-hidden-input" />
                                     <div className="project-library-form-fields">
                                         <div>
-                                            <label className="label-uppercase-sm">Title *</label>
-                                            <input
+                                            <label htmlFor="new-book-name" className="label-uppercase-sm">Title *</label>
+                                            <input id="new-book-name"
                                                 autoFocus
                                                 required
                                                 value={title}
@@ -208,12 +209,12 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
                                             />
                                         </div>
                                         <div>
-                                            <label className="label-uppercase-sm">Author</label>
-                                            <input value={author} onChange={e => setAuthor(e.target.value)} placeholder="Optional" className="project-library-form-input" />
+                                            <label htmlFor="new-book-author" className="label-uppercase-sm">Author</label>
+                                            <input id="new-book-author" value={author} onChange={e => setAuthor(e.target.value)} placeholder="Optional" className="project-library-form-input" />
                                         </div>
                                         <div>
-                                            <label className="label-uppercase-sm">Series</label>
-                                            <input
+                                            <label htmlFor="new-book-series" className="label-uppercase-sm">Series</label>
+                                            <input id="new-book-series"
                                                 value={series}
                                                 onChange={e => setSeries(e.target.value)}
                                                 list="project-series-suggestions"
@@ -225,8 +226,8 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
                                             </datalist>
                                         </div>
                                         <div>
-                                            <label className="label-uppercase-sm">Series position</label>
-                                            <input
+                                            <label htmlFor="new-book-series-position" className="label-uppercase-sm">Series position</label>
+                                            <input id="new-book-series-position"
                                                 value={seriesPosition}
                                                 onChange={e => { setSeriesPositionTouched(true); setSeriesPosition(e.target.value); }}
                                                 placeholder={series ? (seriesPosition ? `Suggested ${seriesPosition}` : 'Optional') : 'Optional'}
@@ -358,13 +359,14 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
                         ref={createProjectDialogRef}
                         role="dialog"
                         aria-modal="true"
+                        aria-labelledby="new-book-title"
                         initial={{ opacity: 0, scale: 0.95, y: 10 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.95, y: 10 }}
                         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
                         className="project-library-modal-panel"
                     >
-                        <h3 className="project-library-modal-heading">New book</h3>
+                        <h3 id="new-book-title" className="project-library-modal-heading">New book</h3>
                         <form onSubmit={handleCreateProject} className="project-library-modal-form">
                             <div className="project-library-form-row">
                                 <div
@@ -400,8 +402,8 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
 
                                 <div className="project-library-form-fields">
                                     <div>
-                                        <label className="label-uppercase-sm">Title *</label>
-                                        <input
+                                        <label htmlFor="new-book-name" className="label-uppercase-sm">Title *</label>
+                                        <input id="new-book-name"
                                             autoFocus
                                             required
                                             value={title}
@@ -411,8 +413,8 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
                                         />
                                     </div>
                                     <div>
-                                        <label className="label-uppercase-sm">Author</label>
-                                        <input
+                                        <label htmlFor="new-book-author" className="label-uppercase-sm">Author</label>
+                                        <input id="new-book-author"
                                             value={author}
                                             onChange={e => setAuthor(e.target.value)}
                                             placeholder="Optional"
@@ -420,8 +422,8 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
                                         />
                                     </div>
                                     <div>
-                                        <label className="label-uppercase-sm">Series</label>
-                                        <input
+                                        <label htmlFor="new-book-series" className="label-uppercase-sm">Series</label>
+                                        <input id="new-book-series"
                                             value={series}
                                             onChange={e => setSeries(e.target.value)}
                                             list="project-series-suggestions"
@@ -433,8 +435,8 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
                                         </datalist>
                                     </div>
                                     <div>
-                                        <label className="label-uppercase-sm">Series position</label>
-                                        <input
+                                        <label htmlFor="new-book-series-position" className="label-uppercase-sm">Series position</label>
+                                        <input id="new-book-series-position"
                                             value={seriesPosition}
                                             onChange={e => { setSeriesPositionTouched(true); setSeriesPosition(e.target.value); }}
                                             placeholder={series ? (seriesPosition ? `Suggested ${seriesPosition}` : 'Optional') : 'Optional'}

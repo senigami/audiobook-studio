@@ -439,6 +439,7 @@ describe('CharactersTab: cast rows', () => {
     expect(await findRow('Mira')).toHaveAccessibleName('Mira, Gravel Road, 148 lines, Ch 2, 4, 7, Own voice');
     expect(await findRow('Chapter Extra')).toHaveAccessibleName('Chapter Extra, Marcus, 6 lines, Ch 5 only, Temp');
     expect(screen.queryByRole('combobox', { name: 'Speaker' })).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Speaker: Unassigned (Default Speaker)' })).toBeInTheDocument();
   });
 
   it('sorts rows by line count, most first, and marks a character with no lines', async () => {
