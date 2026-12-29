@@ -40,22 +40,22 @@ Python packages from `requirements.txt` and, for the XTTS engine, from `tts_engi
 
 | Package | Version | License |
 |---|---|---|
-| fastapi | 0.128.3 | MIT |
-| uvicorn | 0.40.0 | BSD-3-Clause |
-| websockets | 16.0 | BSD-3-Clause |
+| fastapi | 0.168.4 | MIT |
+| uvicorn | 0.58.0 | BSD-3-Clause |
+| websockets | 17.4 | BSD-3-Clause |
 | jinja2 | 3.1.6 | BSD-3-Clause |
-| python-multipart | 0.0.26 | Apache-2.0 |
-| httpx | 0.28.1 | BSD-3-Clause |
+| python-multipart | 0.0.37 | Apache-2.0 |
+| httpx | 0.29.0 | BSD-3-Clause |
 | pytest | 9.0.2 | MIT |
-| watchdog | 6.0.0 | Apache-2.0 |
+| watchdog | 7.1.1 | Apache-2.0 |
 | ruff | 0.15.1 | MIT |
 | pytest-cov | 7.0.0 | MIT |
 | psutil | 7.2.2 | BSD-3-Clause |
 | jsonschema | 4.26.0 | MIT |
-| pillow | 12.1.1 | MIT-CMU |
-| huggingface_hub | 0.36.2 | Apache-2.0 |
-| starlette | 0.52.1 | BSD-3-Clause |
-| pydantic | 2.12.5 | MIT |
+| pillow | 13.0.0 | MIT-CMU |
+| huggingface_hub | 2.8.0 (app), 0.36.2 (XTTS engine) | Apache-2.0 |
+| starlette | 1.11.2 | BSD-3-Clause |
+| pydantic | 2.14.4 | MIT |
 | coqui-tts | 0.27.5 | MPL-2.0 |
 | torch | 2.11.0 | BSD-3-Clause |
 | torchaudio | 2.11.0 | BSD-3-Clause |
@@ -63,7 +63,7 @@ Python packages from `requirements.txt` and, for the XTTS engine, from `tts_engi
 | torchcodec | 0.11.0 | BSD-3-Clause |
 | transformers | 4.57.6 | Apache 2.0 |
 | coqpit-config | 0.2.4 | MIT |
-| requests | 2.33.0 | Apache-2.0 |
+| requests | 2.34.2 | Apache-2.0 |
 | six | 1.17.0 | MIT |
 
 `ffmpeg` is used if it is installed on your system. It is not distributed with this project. Its license depends on how your copy was built.

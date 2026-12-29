@@ -41,8 +41,8 @@ chapter that mixes XTTS with a cloud voice (needs the owner's cloud key).
 ## Licence (#342, #343, #378)
 
 Apache-2.0 for the 2.0 line only (`main` and 1.x stay CC0), with a NOTICE credit, `TRADEMARKS.md` and
-the Studio Voice Licence, which binds only the new Studio Narrator voice file. The new voice file and
-demo bundle shipped in #343, so that release gate is met. The commercial promise covers app code only:
+the Studio Voice Licence, which covers no file today. The Studio Narrator voice that ships is the CC0
+one from 1.8.5 (owner, 2026-12-29). The demo bundle shipped in #343, so that release gate is met. The commercial promise covers app code only:
 the XTTS model is Coqui CPML (non-commercial). A commercial-safe local engine is #344, after 2.0.
 
 ---
