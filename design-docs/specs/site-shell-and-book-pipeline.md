@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.27.4
+spec_version: 1.28.0
 status: active
 created: 2026-06-13
 updated: 2026-12-29
@@ -34,6 +34,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.28.0 | 2026-12-29 | **Chapter row and line preview.** §3.2: the whole Contents row opens its chapter, rename moves to the row menu, the column headers and status orb give way to a subtitle and a status capsule, and "Book ready" is a quiet header line. Revise has a Play button on every spoken line and in the open editor, Write one beside the paragraph with the caret (Option+Space in both); a press renders only what has no current audio. Write opens editable. Render chapter is quiet while the render is up to date. |
 | 1.27.4 | 2026-12-29 | §2.7 describes the series suggestions (#196). No behavior change. |
 | 1.27.3 | 2026-12-29 | Corrections: Help is §2.8, its row keeps the open topic, and a ticked chapter can always be unticked in the assembly picker. |
 | 1.27.2 | 2026-12-29 | **Dragging across words in Cast assigns them (#699).** §3.2: a press on the Assign button keeps the selection until the click lands. Before, the press removed the button and nothing was assigned. Leaving Cast also renders a line that a painted word joined, and a line painted and painted back, because both lost their audio. |
@@ -233,8 +234,12 @@ The stages MUST be real routes. The route itself is authoritative for which stag
 
 Manuscript owns chapter organization and source-text editing:
 
-- Chapter table with reorder, rename, add/import, queue, reset audio, delete, and export-sample actions.
-- Lifecycle pills derived from chapter data, not from a backend lifecycle field.
+- Chapter list with reorder, rename, add/import, queue, reset audio, delete, and export-sample actions. There are no column headers.
+- Each row shows the chapter number, the title over a subtitle (word count, and the audio length when there is audio), a status capsule ("Rendered", "Changed", "Error") or plain "Not rendered", a Play button when there is audio, the row menu and a chevron. While a job is active the progress bar takes the capsule and Play place and the menu offers only Rename. At narrow widths (≤640px) the capsule is hidden.
+- A click anywhere on the row opens the chapter; Play, the menu and the progress bar do not. The title is the row's one keyboard control for opening, stretched over the row, so no button is nested in another.
+- Rename is in the row menu. The title becomes a field: Enter or leaving it saves, Escape cancels, and Enter and Escape return focus to the menu button.
+- When every chapter is rendered, a quiet "Book ready" line in the header opens Publish. New chapter is the stage's only filled button.
+- Lifecycle capsules derived from chapter data, not from a backend lifecycle field.
 - Selected chapter preview/edit surface.
 - A lightweight manuscript analysis strip in the preview/edit column with chars, words, sentences, segments, and estimated generation time when available.
 - Focus mode for a distraction-free writing view that auto-collapses the rail and restores it on exit.
@@ -266,15 +271,25 @@ Studio is the chapter editing and per-line voice assignment workspace.
 - The chapter menu (`role="dialog"`, "Chapter menu") holds Previous chapter, Next chapter, Next unrendered chapter, Bookmark this chapter, Bookmarks (opens the bookmarks list) and Rename chapter, then the chapter list (`role="listbox"`, "Switch chapter") when the book has more than one chapter. Rename replaces the title with a field; Enter saves and Escape cancels. The word brush maps a displayed safe-text word to its source word.
 - More holds Export WAV and MP3, Save and previous/next, Commit text changes, Complete render and Stop rendering when the mode offers them, a View section (Book, Screenplay, Stage; Safe text; Section numbers), Open full reader and Pronunciation (the pronunciation panel, shown in the inspector). The placeholder tools (Casting Call, Script Supervisor, Plugin) appear in More only in developer mode (`useDevMode()`).
 - The text sits in a centered serif canvas with the active mode's inspector in a full-height column on the right. Only lines that carry a voice colour are underlined, in that colour; narrator lines are plain. Stage renders each spoken line in BBC stage-play format with the uppercase speaker name and colon in the left column, any non-default variation label beneath it, reading serif text on the right, NARRATOR for narrator lines, UNASSIGNED for missing characters, and parenthesized italic stage directions indented to the text column.
-- The status bar shows words, lines, "N by Narrator", save state, On Air while the chapter renders, and one primary Render chapter button. An armed brush shows a floating painting indicator.
+- The status bar shows words, lines, "N by Narrator", save state, On Air while the chapter renders, and one primary Render chapter button. An armed brush shows a floating painting indicator. Render chapter is filled when there is something to render and quiet when the chapter is rendered and unchanged since (`isRenderUpToDate`), in every mode; "Complete render" is always filled.
 - In modes that report no render of their own (Write, Revise, Listen), the button reads like Cast's, from the chapter's render state (`hostRenderState`): "Render chapter" with nothing rendered, "Complete render" with some lines rendered, "Re-render chapter" when the chapter has its final render. Re-render asks first with the same confirm as Cast ("Requeue Completed Chapter") and then queues a full rebuild; it never queues a render that does nothing (#608). Any other render of a chapter over 50,000 characters asks Cast's "Large Chapter Warning" first (#619). The button stays disabled until the chapter has loaded, so a click cannot skip either question (#665).
 - When the chapter cannot render (no voice engine is on and ready, or the engine of the voice the chapter renders with, its own voice else the book voice, is off), in every mode the button keeps the label "Render chapter" and is disabled, and a banner above the text says "Can't render yet" with the reason and an Open Engines button. The button never reads "Disabled" or "Unavailable". At phone width More lists Complete render once. The View section of More appears only in Cast, the mode that reads it, and collapsing the phone sheet while Pronunciation holds it open closes Pronunciation.
 - Cast offers Select, Voice, Stage and Cue tools (one segmented control), Match Voice and a variant switch; brush size (Word, Sentence, Paragraph) is a pop-up menu under the cast list. Dragging across words, at any brush size, shows an Assign button that gives exactly those whole words the loaded voice; pressing that button MUST NOT clear the selection. The cast list starts with Narrator. In the Stage view Cast does not repeat the voices list; the inspector is the list. Add voice opens a sheet with book characters, chapter-only characters from other chapters, library voices and engine stock voices. Picking another chapter's chapter-only character promotes it to the book, with an undo toast.
 - Leaving Cast renders the lines whose character, voice or performance changed, or that a word brush split, since Cast opened or since the last render sent from Cast, whichever is later. A chapter render, a line render from the script view and a text commit that renders all count; one that was refused, or that found a job already queued for the chapter, does not. A chapter that was rendered in Cast and not changed since MUST NOT render again on leaving.
 - Stage directions and cues use `performance_data` as defined in [performance-script-format.md](performance-script-format.md). Stage directions are not spoken. The annotation gutter marks directions and cues beside their lines.
 - Listen highlights the playing line in the canvas and clicking a line seeks to it. The inspector offers session-only pins and notes in one list. F pins the current line and N focuses its note. Rendered lines play in order when there is no stitched chapter audio.
-- Revise opens an inline editor with Done and Cancel. Long segments can be split. The inspector quotes the selected line.
-- Write edits the chapter text in the same reading face as the other modes, with no card around it and sentence-case labels. Cast and Rendered chapters start locked; Edit text warns that assignments may be lost before unlocking. Focus hides the inspector and collapses the app rail.
+- Revise shows each spoken line on its own row with a Play button ("Play line 3") at its left, and opens an inline editor with Cancel, Done and Play. Done saves and re-renders only that line. Long segments can be split. The inspector quotes the selected line.
+- Write edits the chapter text in the same reading face as the other modes, with no card around it and sentence-case labels. It opens editable for every chapter, and a new blank chapter has the cursor in the text. Draft and Ready chapters autosave. Changes to a Cast or Rendered chapter are committed with Commit changes, through the preview. One Play button follows the paragraph (a line of the text box) that holds the caret. Focus hides the inspector and collapses the app rail.
+
+**Line preview (Revise and Write).** `useLinePreview` is the one place that decides whether a press plays or renders first.
+
+- Lines with current audio play at once and no render is requested. The others are requested in one `POST /api/segments/generate`, and their audio plays in order once the live segment and job updates show it has landed. There is no polling. Lines the server renders as one chunk render together.
+- A line inside a file shared with other lines starts at its own place (by share of the text) and stops at its end.
+- A second press while rendering or playing stops. A render already asked for is not cancelled, and is not asked for twice while it runs.
+- A failed render shows an error on that line and plays nothing. Leaving the mode or the chapter starts no audio later.
+- Option+Space (matched on `event.code`) plays the line being edited or focused, or the paragraph with the caret, and types nothing.
+- The editor's status reads "Changed. Play renders it first.", "Rendering this line…", "Playing", "Ready to play", or "Not rendered. Play renders it first." Play saves a changed line first and keeps the editor open; a line that has to be split closes the editor and plays its pieces.
+- In Write, Play saves a changed draft first. It opens the preview ("Commit and Play") only when voice assignments would be lost, and a refused save (409) keeps the draft and plays nothing.
 - At phone width (≤640px) every mode is in a bottom bar, the inspector is a sheet above it (collapsed, Cast shows its voices as chips with "+ Voice"; the grabber expands it), Render chapter moves into More, and there is no status bar or inspector toggle. On Air shows in a strip above the bar.
 
 A character without a saved color receives a stable color derived from its identity.

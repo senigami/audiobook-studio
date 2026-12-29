@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-29 (chapter list and editing)
+
+- **Click anywhere on a chapter to open it:** the title no longer starts a rename. **Rename** is in the row's menu.
+- **A simpler chapter list:** each row shows the title, its word count and length, and whether it is rendered or changed. **Book ready** is now a quiet line at the top.
+- **Hear a line while you fix it:** **Revise** has a **Play** button beside every line, and **Write** has one beside the paragraph you are in. If the words changed, Studio saves and renders just that part, then plays it. **Option+Space** does the same. A cloud voice uses credits for each changed line you play, the same as a render.
+- **Write opens ready to type:** no more **Edit text** or **Edit anyway**. A new blank chapter starts with the cursor in the text.
+- **A calmer Render button:** it stands out only when there is something new to render.
+
 ## [Fixed] - 2026-12-29 (plugin authors)
 
 - **The plugin template passes Verify:** a plugin copied from the template can now be verified, tested and turned on. Before, it installed but its switch stayed off. It also no longer uses Studio's internal code.

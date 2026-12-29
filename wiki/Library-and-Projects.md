@@ -37,18 +37,18 @@ Edit the book's title, author, series, description and cover here. These become 
 - **New chapter:** suggests the next chapter number and gives you three ways in: **Start blank** (opens the chapter in Write), **Upload**, or **Paste**.
 - **Add chapters from files:** drop several `.docx`, `.txt` or `.md` files on the Add chapters sheet or the import bar. Each file gets a row marked Ready, Reading or Not supported, and one button adds them all. Word files come in as plain paragraphs. Markdown marks such as `#` and `**` are left out so the narrator doesn't read them aloud.
 - **Reorder:** drag chapters into place.
-- **Chapter menu:** queue the chapter, export a video sample, download its audio, reset its audio, or delete it (with Undo).
+- **Chapter menu:** rename the chapter, queue it, export a video sample, download its audio, reset its audio, or delete it (with Undo). While it renders, the menu offers only Rename.
 
-### The status orb
+### The chapter list
 
-Each chapter row has a small orb that shows where its audio stands:
+Click anywhere on a row to open the chapter. Each row shows the title, its word count and, once rendered, its length, with its status:
 
-- **Blue arc:** how many of the chapter's segments are rendered.
-- **Green check:** the chapter WAV is rendered and matches the text.
-- **Gold:** the chapter has also been encoded for the audiobook (M4A).
-- **Orange warning:** the text or a voice changed since the last render, or a render was interrupted. It needs a rebuild.
+- **Rendered:** the audio matches the text.
+- **Changed:** the text or a voice changed since the last render.
+- **Error:** the last render failed.
+- **Not rendered:** there is no finished chapter audio yet.
 
-Click an orb (when the chapter isn't rendering) for quick actions such as queueing the remaining segments.
+While a chapter renders, a progress bar takes the place of its status. When every chapter is rendered, **Book ready** at the top opens Publish.
 
 ## Cast
 
@@ -70,8 +70,8 @@ Open a chapter from Contents to get its workspace at `/book/<id>/chapter/<chapte
 |------|----------|--------------|
 | **Cast** | V | Pick a voice and paint it onto words, sentences or paragraphs. Add stage directions and performance cues as you go. |
 | **Listen** | R | Play the chapter and follow along in the text. Add notes and session pins, and change the speed. |
-| **Revise** | E | Fix one line: edit it, split it in two, or render it again. The rest of the chapter keeps its audio. |
-| **Write** | W | Edit the chapter's text. Writing in a chapter that is already cast or rendered asks before it unlocks. |
+| **Revise** | E | Fix one line: edit it, hear it with **Play** (or Option+Space), split it in two, or render it again. The rest of the chapter keeps its audio. |
+| **Write** | W | Edit the chapter's text, and hear the paragraph you are in with **Play**. |
 
 The toolbar at the top of the window holds, from left to right: a back button to Contents, the chapter's title (click it for the chapter menu), the four modes, **Play**, **...** (More) and the button that shows or hides the panel on the right.
 
@@ -84,6 +84,10 @@ The toolbar at the top of the window holds, from left to right: a back button to
 **Stage view** shows the chapter as a play script: speaker names in capitals, variant names when a line isn't using the default, and stage directions in parentheses. Outside Cast it opens with a list of the chapter's voices, each with a play button.
 
 On a phone, the four modes sit in a bar at the bottom of the screen, the panel becomes a sheet above it (in Cast it shows your voices as buttons; drag or tap the handle for the full list), and **Render chapter** is in **...**.
+
+### Playing one line
+
+In **Revise**, every line has a **Play** button. In **Write**, the button sits beside the paragraph your cursor is in. A line that already has audio plays at once. A changed or missing one is saved and rendered first, then played, and Render chapter does not render it again. Press the button again to stop. A cloud voice uses credits for each line it renders this way.
 
 ### Saving and conflicts
 

@@ -1,10 +1,10 @@
 # Global Audio Player
 
 ```
-spec_version: 1.6.15
+spec_version: 1.6.16
 status: active
 created: 2026-06-13
-updated: 2026-12-27
+updated: 2026-12-29
 sources:
   - design-docs/plans/reference/site_experience_north_star.md
   - wiki/Changelog.md (2026-07-10 "Audio player completion: waveform tape live", 2026-07-11 tape polish)
@@ -19,6 +19,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.6.16 | 2026-12-29 | §4.1 adds the Revise line and Write paragraph Play buttons. No bus change. |
 | 1.6.15 | 2026-12-27 | Provenance only: references to the deleted site mockup removed. |
 | 1.6.14 | 2026-12-27 | Corrections: playback speed and autoplay, tape state across tracks, zoom presets, timing sidecar, removed panel. |
 | 1.6.13 | 2026-12-25 | Provenance only: citations of the retired waveform-tape proposal (sources, §5, §7) now point at the wiki changelog's tape entries. No behaviour change. |
@@ -142,6 +143,7 @@ The bar is **transport for an already-loaded source**, and it is hidden when not
 | Library / book card | hover ▶ on the cover / resume | the book (chapters sequenced) |
 | Chapter row or chapter view | ▶ the chapter | `scope: 'chapter'` |
 | Studio (chapter editor) | ▶ play chapter + per-segment ▶ | `scope: 'chapter'` / `'segment'`, sequenced |
+| Revise line, Write paragraph | ▶ beside the line or paragraph, rendering it first if it has no current audio | `scope: 'segment'`; the caller pauses at the line's end inside a shared file |
 | Review (follow-along) | ▶ play chapter + tap a section to play from there | `scope: 'chapter'`/`'segment'`, `seek()` on tap |
 | Voices / Voice Lab | preview / sample / test | `scope: 'preview'` |
 | Whole book | "Play book" — end to end | book playback (chapters sequenced via `onEnded`) |
