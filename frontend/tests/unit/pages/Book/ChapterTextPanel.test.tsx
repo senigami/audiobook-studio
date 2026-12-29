@@ -353,8 +353,8 @@ describe('ChapterTextPanel save for Play', () => {
     vi.useRealTimers();
   });
 
-  async function typeAndPlay(value = typed) {
-    const view = render(<ChapterTextPanel chapter={draftChapter} variant="immediate" EditorAside={PlayStandIn} />);
+  async function typeAndPlay(value = typed, chapter = draftChapter) {
+    const view = render(<ChapterTextPanel chapter={chapter} variant="immediate" EditorAside={PlayStandIn} />);
     await act(async () => {});
     fireEvent.change(screen.getByLabelText('Chapter manuscript text'), { target: { value } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play it' })); });
@@ -380,6 +380,32 @@ describe('ChapterTextPanel save for Play', () => {
 
     expect(sent()).toEqual([{ text_content: typed, base_revision: 'rev-0' }]);
     expect(vi.mocked(api.updateChapter).mock.calls[0][2]).toEqual({ keepalive: true });
+  });
+
+  it.each(['left', 'closed'])('saves the edit of a chapter with audio when it is %s with the dialog open', async (how) => {
+    const rendered: Chapter = { ...draftChapter, audio_status: 'done', has_wav: true, audio_generated_at: 5 };
+    vi.mocked(api.fetchChapter).mockResolvedValue(rendered);
+    const view = await typeAndPlay(typed, rendered);
+    expect(screen.getByRole('button', { name: 'Commit and Play' })).toBeInTheDocument();
+    if (how === 'closed') await closeTab();
+    view.unmount();
+    await act(async () => {});
+
+    expect(sent()).toEqual([{ text_content: typed, base_revision: 'rev-0' }]);
+  });
+
+  it('checks the newest text when typing goes on during the check', async () => {
+    let finish: (value: ReturnType<typeof answer>) => void = () => undefined;
+    vi.mocked(api.previewSourceTextResync)
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValue(answer(1));
+    await typeAndPlay();
+    fireEvent.change(screen.getByLabelText('Chapter manuscript text'), { target: { value: `${typed} and more` } });
+    await act(async () => finish(answer(0)));
+
+    expect(vi.mocked(api.previewSourceTextResync).mock.calls.at(-1)?.[1]).toBe(`${typed} and more`);
+    expect(screen.getByRole('button', { name: 'Commit and Play' })).toBeInTheDocument();
+    expect(sent()).toEqual([]);
   });
 
   it('saves once when the screen is left before the preview answers', async () => {

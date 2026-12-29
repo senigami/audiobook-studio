@@ -41,12 +41,17 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   // chapter and autosave the new chapter's text into it.
   const currentChapterIdRef = useRef(chapter?.id ?? null);
   currentChapterIdRef.current = chapter?.id ?? null;
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   // The save in flight: one started beside it would be refused as stale
   // against our own write. It settles to the saved chapter or the error.
   const inFlightRef = useRef<{ text: string; done: Promise<{ chapter?: Chapter; error?: unknown }> } | null>(null);
-  // Set while an explicit save holds autosave; `save` when leaving must still
-  // write the draft.
-  const holdRef = useRef<{ save: boolean } | null>(null);
+  // Set while an explicit save holds autosave. Leaving then still writes the
+  // draft, in a produced chapter too: the save was already asked for.
+  const holdRef = useRef<object | null>(null);
   const conflictRef = useRef(conflict);
   conflictRef.current = conflict;
 
@@ -211,7 +216,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   // True when leaving now would drop a draft: an edit waiting on the debounce,
   // or one an explicit save is holding. Ends any hold, so that save stands down.
   const takeUnsaved = () => {
-    const waiting = pendingSaveRef.current || (holdRef.current?.save === true && draftDiffers());
+    const waiting = pendingSaveRef.current || (holdRef.current !== null && draftDiffers());
     pendingSaveRef.current = false;
     holdRef.current = null;
     return waiting;
@@ -287,8 +292,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
    */
   const holdAutosave = async (): Promise<'blocked' | 'unchanged' | 'changed'> => {
     pendingSaveRef.current = false;
-    // A produced chapter is only ever saved on purpose.
-    const hold = { save: !isProduced };
+    const hold = {};
     holdRef.current = hold;
     await inFlightRef.current?.done;
     const current = latestChapterRef.current;
@@ -316,7 +320,13 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     setPreviewLoading(true);
     setPreviewData(null);
     try {
-      const result: ResyncPreviewData = await api.previewSourceTextResync(target.id, latestTextRef.current);
+      let result: ResyncPreviewData;
+      let checked: string;
+      // The save sends the newest text, so that is the text to check.
+      do {
+        checked = latestTextRef.current;
+        result = await api.previewSourceTextResync(target.id, checked);
+      } while (checked !== latestTextRef.current && currentChapterIdRef.current === target.id && mountedRef.current);
       setPreviewData(result);
       return result;
     } catch (error) {
