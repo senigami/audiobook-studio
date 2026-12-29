@@ -28,7 +28,7 @@ Last updated: 2026-12-27
 | [performance-script-format.md](performance-script-format.md) | Canonical `performance_data` JSON shape, rendering-mode resolution (`resolve_rendering()`), INV-2; AI pipeline/export layer explicitly deferred; stage directions and cues read/write paths, render skip | 1.1.1 |
 | [engines-and-plugins.md](engines-and-plugins.md) | Plugin discovery, health state machine, verification flow, hot-reload rules | 1.19.1 |
 | [video-sample.md](video-sample.md) | Per-chapter shareable MP4 sample (book cover + capped chapter audio); local-only ffmpeg render, letterboxed visual, Studio-logo fallback, orientation/duration params, `POST /chapters/{id}/export-video` | 1.0.2 |
-| [voice-bundles.md](voice-bundles.md) | Bundle directory structure, MP3/WAV format rules, voice attribute taxonomy, voice catalog + Voice Lab UI | 1.16.1 |
+| [voice-bundles.md](voice-bundles.md) | Bundle directory structure, MP3/WAV format rules, voice attribute taxonomy, voice catalog + Voice Lab UI | 1.17.0 |
 | [interface-localization.md](interface-localization.md) | Interface localization, locale catalogs, first-run picker, settings selector, locale-aware formatting | 1.0.5 |
 | [voice-tone.md](voice-tone.md) | UI copy conventions: casing (Title Case CTAs / sentence case body), confirm-dialog defaults and verb-first labels, irreversibility messaging, the five UI states, loading/empty/success patterns, form-field label suffixes, ellipsis style, product naming | 1.2.2 |
 | [progress-presentation.md](progress-presentation.md) | `PredictiveProgressBar` contract, ETA trust model, broadcast thresholds, segment ETA decay-handoff (§4A.10), segment block-fill / render-monitor presentation (§7A, batch-granular per M6) | 1.17.2 |

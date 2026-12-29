@@ -167,7 +167,7 @@ class TestExportStrictValidation:
                 from app.domain.voices.bundles import export_voice_bundle
                 export_voice_bundle(voices_root, "Untagged Voice")
 
-        assert "attributes" in str(exc_info.value).lower() or "required" in str(exc_info.value).lower()
+        assert "Class, Gender and Age" in str(exc_info.value)
 
     def test_invalid_attribute_value_export_raises(self, tmp_path):
         """E1-c: export with invalid attribute value raises VoiceBundleError."""

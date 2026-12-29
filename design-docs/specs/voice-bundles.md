@@ -1,7 +1,7 @@
 # Voice Bundle & Voice Directory Contract
 
 ```
-spec_version: 1.16.1
+spec_version: 1.17.0
 status: active
 sources:
   - app/domain/voices/manifest.py
@@ -23,6 +23,7 @@ sources:
 
 ## Changelog
 
+| 1.17.0 | 2026-12-29 | **Voices made in Studio export (#713).** §6.1/§6.3/§6.4: export works out `spec`, `spec_version`, `image` and `samples` when the stored `voice.json` lacks them, names the missing tags in its error, and carries `icon.png`. Import accepts `icon.png` and gives the copy a new `id` when the id is taken. |
 | 1.16.1 | 2026-12-27 | Correction: import checks versions; strict schema validation runs on export. |
 | 1.16.0  | 2026-12-23 | §11 rewritten for the Voices redesign (M4, #547 #548). The catalog grid and the separate Voice Lab page are one page: a voice list beside the voice editor, routed at `/voices/:id?` (`/voices` opens the first voice on a wide window; at phone width the list and the editor take turns). The list shows every voice under "All": a voice whose engine is off stays listed with an "Engine off" capsule, and one banner names the cause and offers the fix ("Turn on <engine>" when one engine would fix them, else Open Engines). Filters (engine, class, gender, age, tags) sit in one Filter menu. The editor header holds the name, "Used in N books" (new `GET /api/voices/usage`, §11.4) and Play sample; everything else is in one More menu. Below it: Sound rows (engine and its state, samples, variants), then About and Details as inset grouped label-value rows, Language as a menu of language names that still stores BCP-47 tags, and an empty many-value field reads "None". Deleting a voice from the editor keeps the page mounted, so the Undo window is the same as the list's. No bundle, data-shape or taxonomy change. |
 | 1.15.0  | 2026-12-17 | §11.3: for an engine that declares the `stock_voices` feature (plugin-contract.md 1.14.0), the variant's engine-config panel replaces the free-text REMOTE VOICE ASSET ID box with a searchable voice picker (list from `GET /api/engines/{id}/voices`, search by name or label, a play/pause button per voice with a preview, still a field to paste an id). The choice saves to the same `voice_asset_id` setting and reaches synthesis unchanged. Engines without the flag keep the plain id box. |
@@ -189,6 +190,7 @@ VoiceName.voice.zip
   voice.json       # Distribution manifest (voice.schema.json format — no integer version field)
   bundle.json      # Export manifest (schema_version, created_at, variants, included_asset_classes)
   README.md        # Generated HuggingFace-compatible README (auto-generated from voice.json)
+  icon.png         # The voice's icon, when it has one
   Default/
     profile.json
     sample.mp3     # Preview audio (MP3) — required per-variant audio asset
@@ -216,8 +218,8 @@ Numbered WAV reference samples are included only when the export API is called w
 
 ### 6.4 Import and export
 
-- Export: `export_voice_bundle()` strips runtime-only fields (`version`, `default_variant`, `_untagged`, `_taxonomy_version`) from `voice.json` before writing, so the exported manifest conforms to `voice.schema.json`. Numbered WAV sources are included only when `include_source_wavs=True`.
-- Import: `import_voice_bundle()` validates zip structure and path safety before extraction; path traversal in zip entries MUST be rejected (no `../` components, no backslash or colon in a member name, every target inside the staging root). Member count and total uncompressed size are capped, and `voice.json` and `bundle.json` versions are validated before anything is written. The `voice.json` in a bundle uses the distribution schema shape, not the runtime `"version": 2` integer shape.
+- Export: `export_voice_bundle()` strips runtime-only fields (`version`, `default_variant`, `_untagged`, `_taxonomy_version`) from `voice.json` before writing, so the exported manifest conforms to `voice.schema.json`. Numbered WAV sources are included only when `include_source_wavs=True`. A voice made in Studio does not store `spec`, `spec_version`, `image` or `samples`; export fills them in (`samples` lists each variant's `{Variant}/sample.mp3`, default variant first and `primary`). Class, Gender, Age and a language must be set by the user: when one is missing, or no variant has a sample, export answers 400 with a message that says what to do, and the Voices page shows it as a notice.
+- Import: `import_voice_bundle()` validates zip structure and path safety before extraction; path traversal in zip entries MUST be rejected (no `../` components, no backslash or colon in a member name, every target inside the staging root). Member count and total uncompressed size are capped, and `voice.json` and `bundle.json` versions are validated before anything is written. When another installed voice already has the bundle's `id`, the copy gets a new one. The `voice.json` in a bundle uses the distribution schema shape, not the runtime `"version": 2` integer shape.
 
 ---
 

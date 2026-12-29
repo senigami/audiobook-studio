@@ -268,3 +268,73 @@ def test_tag_export_import_round_trip_preserves_attributes(clean_db, voices_root
     for key, value in attributes.items():
         assert copy["attributes"][key] == value
     assert copy["tags"] == original["tags"] == ["gothic"]
+
+
+def _make_studio_voice(root: Path, name: str = "New Voice", **extra) -> Path:
+    """A voice as Studio itself stores it: none of the distribution fields."""
+    voice_root = root / name
+    (voice_root / "Default").mkdir(parents=True)
+    (voice_root / "voice.json").write_text(json.dumps(
+        {"version": 2, "name": name, "default_variant": "Default", "id": "0512d48c-6ae7-47a9-9d11-2dd84b2fe8e7", **extra}
+    ))
+    (voice_root / "Default" / "profile.json").write_text(json.dumps({"variant_name": "Default", "engine": "xtts"}))
+    (voice_root / "Default" / "sample.mp3").write_bytes(b"mp3")
+    return voice_root
+
+
+_TAGS = {"attributes": {"class": "human", "gender": "feminine", "age": "adult"}, "languages": ["en-US"]}
+
+
+def test_voice_made_in_studio_exports_and_imports(clean_db, voices_root, client):
+    voice_root = _make_studio_voice(voices_root, **_TAGS)
+    (voice_root / "Bright").mkdir()
+    (voice_root / "Bright" / "profile.json").write_text(json.dumps({"variant_name": "Bright", "engine": "xtts"}))
+    (voice_root / "Bright" / "sample.mp3").write_bytes(b"mp3")
+    (voice_root / "icon.png").write_bytes(b"icon-bytes")
+
+    exported = client.get("/api/voices/New Voice/bundle/download")
+    assert exported.status_code == 200, exported.text
+    with zipfile.ZipFile(io.BytesIO(exported.content)) as zf:
+        manifest = json.loads(zf.read("voice.json"))
+        assert zf.read("icon.png") == b"icon-bytes"
+        for sample in manifest["samples"]:
+            assert sample["path"] in zf.namelist()
+    assert manifest["samples"][0] == {"path": "Default/sample.mp3", "primary": True}
+
+    imported = client.post(
+        "/api/voices/bundle/import",
+        files={"file": ("v.voice.zip", io.BytesIO(exported.content), "application/zip")},
+    )
+    assert imported.status_code == 200, imported.text
+    copy_root = voices_root / imported.json()["voice_name"]
+    copy = json.loads((copy_root / "voice.json").read_text())
+    assert copy["attributes"] == _TAGS["attributes"]
+    assert (copy_root / "icon.png").read_bytes() == b"icon-bytes"
+    assert copy["id"] != "0512d48c-6ae7-47a9-9d11-2dd84b2fe8e7"
+
+
+def test_import_keeps_the_voice_id_when_it_is_free(clean_db, voices_root, client):
+    voice_root = _make_studio_voice(voices_root, **_TAGS)
+    exported = client.get("/api/voices/New Voice/bundle/download")
+    voice_root.rename(voices_root.parent / "moved-away")
+    imported = client.post(
+        "/api/voices/bundle/import",
+        files={"file": ("v.voice.zip", io.BytesIO(exported.content), "application/zip")},
+    )
+    copy = json.loads((voices_root / imported.json()["voice_name"] / "voice.json").read_text())
+    assert copy["id"] == "0512d48c-6ae7-47a9-9d11-2dd84b2fe8e7"
+
+
+def test_export_says_which_details_are_missing(clean_db, voices_root, client):
+    _make_studio_voice(voices_root, attributes={"class": "human"})
+    response = client.get("/api/voices/New Voice/bundle/download")
+    assert response.status_code == 400
+    assert response.json()["message"] == "Fill in Gender, Age and Language under About, then export this voice."
+
+
+def test_export_without_a_sample_says_to_build_it(clean_db, voices_root, client):
+    voice_root = _make_studio_voice(voices_root, **_TAGS)
+    (voice_root / "Default" / "sample.mp3").unlink()
+    response = client.get("/api/voices/New Voice/bundle/download")
+    assert response.status_code == 400
+    assert response.json()["message"] == "This voice has no sample yet. Build it, then export it."
