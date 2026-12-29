@@ -9,6 +9,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const server = vi.hoisted(() => ({
   spans: [] as any[],
+  /** The lines the server answers with after each word paint. */
+  afterWordPaint: [] as any[][],
   rendered: [] as string[][],
   queue: (async () => ({ status: 'ok' })) as () => Promise<any>,
   beforeSave: null as Promise<void> | null,
@@ -29,6 +31,7 @@ vi.mock('@/api', () => {
     fetchScriptView: async () => script(),
     saveScriptAssignments: async (_chapter: string, body: any) => {
       await server.beforeSave;
+      if (body.range_assignments?.length) server.spans = server.afterWordPaint.shift()!;
       for (const entry of body.assignments) {
         server.spans = server.spans.map((s) => (entry.span_ids.includes(s.id)
           ? { ...s, character_id: entry.character_id, speaker_profile_name: entry.speaker_profile_name } : s));
@@ -49,7 +52,13 @@ vi.mock('@/pages/Book/studio/CastPalette', () => ({
 }));
 vi.mock('@/pages/ChapterEditor/components/ScriptView', () => ({
   ScriptView: ({ onPaintTarget, data }: any) => (data?.spans ?? []).map((s: any) => (
-    <button type="button" key={s.id} onClick={() => onPaintTarget?.({ kind: 'spans', spanIds: [s.id], anchorSpanId: s.id }, null)}>{`paint ${s.id}`}</button>
+    <div key={s.id}>
+      <button type="button" onClick={() => onPaintTarget?.({ kind: 'spans', spanIds: [s.id], anchorSpanId: s.id }, null)}>{`paint ${s.id}`}</button>
+      <button
+        type="button"
+        onClick={() => onPaintTarget?.({ kind: 'range', range: { start_span_id: s.id, start_offset: 0, end_span_id: s.id, end_offset: 1 }, anchorSpanId: s.id }, null)}
+      >{`word ${s.id}`}</button>
+    </div>
   )),
 }));
 vi.mock('@/pages/ChapterEditor/components/DirectorsConsole/registry', async () => {
@@ -119,6 +128,34 @@ describe('leaving Cast, real hooks', () => {
     expect(server.rendered).toEqual([]);
     answer.resolve({ status: 'ok' });
     await waitFor(() => expect(server.rendered).toEqual([['b']]));
+  });
+
+  const line = (id: string, text: string, character_id: string | null) => ({
+    ...server.spans[0], id, text, sanitized_text: text, character_id, speaker_profile_name: character_id ? 'P' : null,
+  });
+  const word = async (id: string) => { fireEvent.click(screen.getByText(`word ${id}`)); await settle(); };
+
+  it('renders a line that grew when a painted word joined it', async () => {
+    server.afterWordPaint = [[line('a', 'a b', null), line('b2', 'c', null)]];
+    await word('b');
+    await leave();
+    await waitFor(() => expect(server.rendered).toEqual([['a', 'b2']]));
+  });
+
+  it('renders a line whose word was painted and painted back', async () => {
+    server.afterWordPaint = [[line('a', 'a', 'char-1'), line('a2', ' rest', null), line('b', 'b', null)], server.spans];
+    await word('a');
+    await word('a');
+    await leave();
+    await waitFor(() => expect(server.rendered).toEqual([['a']]));
+  });
+
+  it('does not render painted words again after a chapter render', async () => {
+    server.afterWordPaint = [[line('a', 'a b', null), line('b2', 'c', null)]];
+    await word('b');
+    await renderChapter();
+    await leave();
+    expect(server.rendered).toEqual([]);
   });
 
   it('renders the cast line when the chapter render is refused after leaving', async () => {

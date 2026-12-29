@@ -34,7 +34,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
-| 1.27.2 | 2026-12-29 | **Dragging across words in Cast assigns them (#699).** §3.2: a press on the Assign button keeps the selection until the click lands. Before, the press removed the button and nothing was assigned. |
+| 1.27.2 | 2026-12-29 | **Dragging across words in Cast assigns them (#699).** §3.2: a press on the Assign button keeps the selection until the click lands. Before, the press removed the button and nothing was assigned. Leaving Cast also renders a line that a painted word joined, and a line painted and painted back, because both lost their audio. |
 | 1.27.1 | 2026-12-28 | **Leaving Cast renders only what the last render missed (#688).** §3.2: a render sent from Cast, or a text commit that renders, resets what counts as changed. Before, leaving Cast rendered the same lines again and dropped the finished chapter audio. |
 | 1.27.0 | 2026-12-28 | **Help (#675).** Help is the last row of the sidebar's Settings group (rail and drawer) and has the routes `/help/*`. See §2.7. Welcome and Outside apps link to it instead of the online handbook. |
 | 1.26.1 | 2026-12-27 | Sources: the deleted demo site mockup files are removed. |
