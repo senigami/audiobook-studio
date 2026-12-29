@@ -258,7 +258,6 @@ export function useVoicesTabActions({
         try {
             downloadBlob(await api.exportVoiceBundle(name, includeSourceWavs), `${name}.voice.zip`);
         } catch (err) {
-            console.error('Failed to export voice', name, err);
             emitToast(`Couldn't export ${name}`, undefined, { tone: 'error', detail: err instanceof Error ? err.message : undefined });
         }
     };

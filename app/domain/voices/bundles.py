@@ -300,8 +300,15 @@ def _fill_distribution_fields(voice_manifest: Dict[str, Any], variants: List[Pat
     voice_manifest.setdefault("spec", BUNDLE_SPEC)
     voice_manifest.setdefault("spec_version", BUNDLE_SPEC_VERSION)
     voice_manifest.setdefault("image", ICON_FILENAME)
-    if not voice_manifest.get("samples"):
-        with_sample = [v.name for v in variants if (v / "sample.mp3").is_file()]
+    # A stored list can outlive its files, so only samples that will be in the zip count.
+    packed = {f"{v.name}/{asset}" for v in variants for asset in PREVIEW_ASSET_NAMES if (v / asset).is_file()}
+    stored = [s for s in voice_manifest.get("samples") or [] if isinstance(s, dict) and s.get("path") in packed]
+    if stored:
+        if not any(s.get("primary") for s in stored):
+            stored[0] = {**stored[0], "primary": True}
+        voice_manifest["samples"] = stored
+    else:
+        with_sample = [v.name for v in variants if f"{v.name}/sample.mp3" in packed]
         if not with_sample:
             raise VoiceNotReadyError("This voice has no sample yet. Build it, then export it.")
         with_sample.sort(key=lambda name: name != default_variant)
@@ -591,6 +598,9 @@ def import_voice_bundle(voices_root: Path, bundle_bytes: bytes) -> Dict[str, Any
             for _field in _EXPORT_STRIP_FIELDS:
                 voice_manifest.pop(_field, None)
             voice_manifest["name"] = imported_voice_name
+            # Export always names an icon; without the file the voice shows its letter avatar.
+            if ICON_FILENAME not in names:
+                voice_manifest.pop("image", None)
             # Two voices with one id would make tag and icon edits land on the wrong one.
             from .metadata import find_voice_dir_by_id  # noqa: PLC0415
 

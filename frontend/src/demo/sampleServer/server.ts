@@ -51,9 +51,16 @@ export const createSampleServer = () => {
     return { status: 404, body: { detail: 'Not in the sample library' } };
   };
 
+  const switchedOff = (route: string, verb: string): Reply => {
+    window.dispatchEvent(new CustomEvent('demo-blocked-action', { detail: { path: route, method: verb } }));
+    return { status: 403, body: { status: 'error', message: 'This is a demo, so that is switched off.' } };
+  };
+
   const handle = (method: string, path: string, body: Record<string, any> = {}): Reply => {
     const route = decodeURIComponent(path.split('?')[0]);
     const verb = method.toUpperCase();
+    // A download is a read, but the demo has no file to hand over.
+    if (route.endsWith('/bundle/download')) return switchedOff(route, verb);
     if (verb === 'GET' || verb === 'HEAD') {
       const reply = read(route);
       return { ...reply, body: structuredClone(reply.body) };
@@ -64,8 +71,7 @@ export const createSampleServer = () => {
       const reply = handler({ store, emit, renderer, body, params: match.slice(1) });
       return { ...reply, body: structuredClone(reply.body) };
     }
-    window.dispatchEvent(new CustomEvent('demo-blocked-action', { detail: { path: route, method: verb } }));
-    return { status: 403, body: { status: 'error', message: 'This is a demo, so that is switched off.' } };
+    return switchedOff(route, verb);
   };
 
   return {

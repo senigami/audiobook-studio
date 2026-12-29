@@ -100,6 +100,7 @@ def test_export_voice_bundle_includes_engine_declared_test_sample(installed_clou
         "engine": "voxtral",
     }))
     (default_dir / "voice.wav").write_bytes(b"voice reference")
+    (default_dir / "sample.mp3").write_bytes(b"mp3")
 
     response = client.get("/api/voices/CloudVoice/bundle/download")
 
@@ -334,6 +335,25 @@ def test_export_says_which_details_are_missing(clean_db, voices_root, client):
 
 def test_export_without_a_sample_says_to_build_it(clean_db, voices_root, client):
     voice_root = _make_studio_voice(voices_root, **_TAGS)
+    (voice_root / "Default" / "sample.mp3").unlink()
+    response = client.get("/api/voices/New Voice/bundle/download")
+    assert response.status_code == 400
+    assert response.json()["message"] == "This voice has no sample yet. Build it, then export it."
+
+
+def test_imported_voice_without_an_icon_claims_none(clean_db, voices_root, client):
+    _make_studio_voice(voices_root, **_TAGS)
+    exported = client.get("/api/voices/New Voice/bundle/download")
+    imported = client.post(
+        "/api/voices/bundle/import",
+        files={"file": ("v.voice.zip", io.BytesIO(exported.content), "application/zip")},
+    )
+    copy = json.loads((voices_root / imported.json()["voice_name"] / "voice.json").read_text())
+    assert "image" not in copy
+
+
+def test_export_ignores_a_stored_sample_whose_file_is_gone(clean_db, voices_root, client):
+    voice_root = _make_studio_voice(voices_root, samples=[{"path": "Default/sample.mp3", "primary": True}], **_TAGS)
     (voice_root / "Default" / "sample.mp3").unlink()
     response = client.get("/api/voices/New Voice/bundle/download")
     assert response.status_code == 400
