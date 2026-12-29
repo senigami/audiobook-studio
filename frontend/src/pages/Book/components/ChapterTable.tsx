@@ -163,7 +163,8 @@ export function ChapterTable({
           const activeJob = pickChapterJob(chapter, jobs);
           const capsule = CAPSULES[deriveChapterLifecycle(chapter)];
           const subtitleId = `chapter-subtitle-${chapter.id}`;
-          const selected = selectedChapterId === chapter.id;
+          // A row that opens its chapter leaves nothing selected behind.
+          const selected = !onOpenChapter && selectedChapterId === chapter.id;
           const hasChapterAudio = !!(chapter.has_wav || chapter.has_mp3 || chapter.has_m4a);
 
           // RST-1: progress bar state derived from active job (mirrors ChapterList.tsx:108–131).

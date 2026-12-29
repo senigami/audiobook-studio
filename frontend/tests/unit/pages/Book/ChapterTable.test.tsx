@@ -170,6 +170,11 @@ describe('ChapterTable', () => {
     return { props, row: screen.getByTestId('chapter-table-row-chapter-b') };
   };
 
+  it('marks no row as selected when rows open their chapter', () => {
+    const { row } = renderTable({ selectedChapterId: 'chapter-b' });
+    expect(row).not.toHaveClass('chapter-table__row--selected');
+  });
+
   it('opens the chapter from anywhere on the row, the title included', () => {
     const { props, row } = renderTable();
 

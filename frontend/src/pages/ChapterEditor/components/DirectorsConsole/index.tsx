@@ -398,7 +398,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
             words={wordCount}
             lines={status?.lines}
             byNarrator={status?.byNarrator}
-            saveState={status?.saveState}
+            saveState={status?.saveState ?? (dirty.isDirty ? 'unsaved' : undefined)}
             onAir={<OnAirIndicator job={chapterJob} />}
             onRender={renderAction}
             renderLabel={renderLabel}
