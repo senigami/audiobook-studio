@@ -618,7 +618,8 @@ button.annotation-gutter__glyph:focus-visible {
   border-top: 1px solid var(--hairline);
 }
 
-.cue-editor__actions button { white-space: nowrap; }
+/* Narrow sides, so all three fit inside the editor and Save ends flush with the fields. */
+.cue-editor__actions button { min-height: 44px; white-space: nowrap; padding-inline: var(--space-3); }
 .cue-editor__cancel { color: var(--action-primary); }
 .cue-editor__support { margin: 0; font-size: var(--type-body); }
 .cue-editor__support p { margin: 0; }
