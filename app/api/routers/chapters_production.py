@@ -2,6 +2,7 @@ import logging
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 
+from ...db.segment_contiguity import OUT_OF_STEP_MESSAGE, ContiguityViolation
 from ...domain.chapters.performance_schema import PerformanceDataValidationError
 from ...domain.chapters.facade import (
     get_script_view_payload,
@@ -79,6 +80,8 @@ def api_save_script_assignments(chapter_id: str, payload: ScriptAssignmentsUpdat
         )
     except PerformanceDataValidationError as exc:
         return JSONResponse({"status": "error", "message": f"Invalid performance_data: {exc}"}, status_code=400)
+    except ContiguityViolation:
+        return JSONResponse({"status": "error", "message": OUT_OF_STEP_MESSAGE}, status_code=409)
     except KeyError:
         return JSONResponse({"status": "error", "message": "Chapter not found"}, status_code=404)
     except Exception as e:
@@ -104,6 +107,8 @@ def api_compact_script_view(chapter_id: str, payload: CompactionRequest):
             },
             status_code=409,
         )
+    except ContiguityViolation:
+        return JSONResponse({"status": "error", "message": OUT_OF_STEP_MESSAGE}, status_code=409)
     except KeyError:
         return JSONResponse({"status": "error", "message": "Chapter not found"}, status_code=404)
     except MergeChunkLimitExceeded as exc:

@@ -10,7 +10,7 @@ import sqlite3
 from .chapter_locks import chapter_lock
 from .chapters_helpers import normalize_line_endings
 from .segment_contiguity import assert_chapter_contiguity
-from .segment_realign import normalize_stored_line_endings, realign_rows, rows_drifted
+from .segment_realign import keep_row_edges, normalize_stored_line_endings, realign_rows, rows_drifted
 from .segment_tombstones import has_tombstone, write_tombstone
 from ..utils.render_trace import trace
 from ..utils.text.textops import compute_chapter_metrics
@@ -293,7 +293,7 @@ def clear_duplicate_segment_audio_paths(chapter_id: str, keep_segment_ids: List[
             conn.commit()
             return duplicate_ids
 
-def _splice_segment_text_edit(conn, segment_id: str, new_text: str) -> tuple[str, Optional[dict]]:
+def _splice_segment_text_edit(conn, segment_id: str, new_text: str) -> str:
     """Keep INV-1 true when one segment's text is edited in place.
 
     The chapter's canonical text takes the edit, this row's end_offset and
@@ -302,35 +302,28 @@ def _splice_segment_text_edit(conn, segment_id: str, new_text: str) -> tuple[str
     without offsets (bare pre-migration schema, or never synced) is left to
     the plain text write.
 
-    Rows that are out of step with the chapter text are realigned first, in the
-    same transaction; if the edited line cannot be found again the edit is
-    refused and nothing changes. Returns the row's text as written and the
-    realignment's pending audio cleanup, if any, to run now it is committed.
+    Rows that are out of step with the chapter text only in whitespace are
+    realigned first, in the same transaction; anything more refuses the edit
+    and nothing changes. Returns the row's text as written.
     """
     cols = {r[1] for r in conn.execute("PRAGMA table_info(chapter_segments)")}
     if "text_hash" not in cols:
-        return new_text, None
+        return new_text
     row = conn.execute(
         "SELECT chapter_id, start_offset, end_offset FROM chapter_segments WHERE id = ?",
         (segment_id,),
     ).fetchone()
     if row is None or row["start_offset"] is None or row["end_offset"] is None:
-        return new_text, None
+        return new_text
     chapter_id = row["chapter_id"]
-    cleanup = None
 
     with chapter_lock(conn, chapter_id, held_by="update_segment_text"):
         if rows_drifted(conn, chapter_id):
             query = "SELECT start_offset, end_offset, text_content FROM chapter_segments WHERE id = ?"
             before = conn.execute(query, (segment_id,)).fetchone()["text_content"] or ""
-            cleanup = realign_rows(conn, chapter_id, segment_id)
+            realign_rows(conn, chapter_id)
             row = conn.execute(query, (segment_id,)).fetchone()
-            # The editor built the new text from the stored row. If it left the
-            # trailing space alone, keep the chapter's, which may hold a
-            # paragraph break the row had lost.
-            tail = before[len(before.rstrip()):]
-            if new_text[len(new_text.rstrip()):] == normalize_line_endings(tail):
-                new_text = new_text.rstrip() + row["text_content"][len(row["text_content"].rstrip()):]
+            new_text = keep_row_edges(normalize_line_endings(before), row["text_content"], new_text)
         start, old_end = row["start_offset"], row["end_offset"]
         delta = len(new_text) - (old_end - start)
         chapter = conn.execute("SELECT text_content FROM chapters WHERE id = ?", (chapter_id,)).fetchone()
@@ -379,7 +372,7 @@ def _splice_segment_text_edit(conn, segment_id: str, new_text: str) -> tuple[str
         # chapter_lock needs its body to commit; a ContiguityViolation above
         # rolls back the splice and the new text together.
         conn.commit()
-    return new_text, cleanup
+    return new_text
 
 
 def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
@@ -408,11 +401,7 @@ def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
                     cleanup_project_id = current["project_id"]
                     stale_audio_path = current["audio_file_path"]
             if "text_content" in updates:
-                updates["text_content"], realign_cleanup = _splice_segment_text_edit(
-                    conn, segment_id, updates["text_content"] or ""
-                )
-                if realign_cleanup:
-                    run_pending_segment_cleanup(realign_cleanup)
+                updates["text_content"] = _splice_segment_text_edit(conn, segment_id, updates["text_content"] or "")
             fields = []
             values = []
             for k, v in updates.items():

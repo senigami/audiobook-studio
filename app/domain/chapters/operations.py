@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from app.db.core import _db_lock, get_connection
 from app.db.chapters_helpers import normalize_line_endings
-from app.db.segment_realign import realign_if_drifted
+from app.db.segment_realign import realign_if_drifted, same_place
 from app.db.segments import get_chapter_segments, sync_chapter_segments, segment_text_hash
 from app.db.chapter_locks import chapter_lock
 from app.db.segment_tombstones import write_tombstone
@@ -234,7 +234,10 @@ def save_script_assignments(
 
             # A range is split by position, so the rows must match the text.
             if range_assignments:
+                seen = {s["id"]: s.get("text_content") or "" for s in current_segments}
                 realign_if_drifted(conn, chapter_id)
+                now = {s["id"]: s.get("text_content") or "" for s in helpers._load_segment_rows(conn, chapter_id)}
+                range_assignments = [_same_range(entry, seen, now) for entry in range_assignments]
 
             for range_req, text_limit in zip(range_assignments or [], range_limits):
                 _apply_range_assignment(conn, chapter_id, range_req, text_limit)
@@ -633,6 +636,11 @@ def compact_script_view(chapter_id: str, base_revision_id: str | None = None) ->
                     if len(m["combined_text"]) > limit:
                         raise MergeChunkLimitExceeded(m["left_id"], m["right_id"], len(m["combined_text"]), limit)
 
+                # A merge joins rows by position: repair drifted whitespace first.
+                realign_if_drifted(conn, chapter_id)
+                current_segments = helpers._load_segment_rows(conn, chapter_id)
+                merges = _plan_script_view_merges(current_segments)
+
                 # Only maintain offsets/hash/contiguity when every row in the
                 # chapter already has real offsets -- i.e. this chapter has been
                 # through sync_chapter_segments (Task 005c), the normal
@@ -664,6 +672,16 @@ def compact_script_view(chapter_id: str, base_revision_id: str | None = None) ->
             return get_script_view_payload(chapter_id)
         for name in unresolved:
             limits[name] = get_text_chunk_limit(resolve_profile_engine(name, "unknown"))
+
+
+def _same_range(range_req: Mapping[str, Any], seen: Mapping[str, str], now: Mapping[str, str]) -> dict:
+    """The range as it was chosen, in the rows' realigned text."""
+    moved = dict(range_req)
+    for end in ("start", "end"):
+        span_id = range_req[f"{end}_span_id"]
+        if span_id in seen:
+            moved[f"{end}_offset"] = same_place(seen[span_id], now[span_id], range_req[f"{end}_offset"])
+    return moved
 
 
 def _range_text_limit(range_req: Mapping[str, Any]) -> int:
@@ -1021,14 +1039,22 @@ def split_segment(segment_id: str, offset: int) -> dict[str, Any] | None:
                 return None
             chapter_id = row["chapter_id"]
 
-            def check_offset(text: str) -> None:
-                if offset <= 0 or offset >= len(text):
+            def check_offset(value: int, text: str) -> None:
+                if value <= 0 or value >= len(text):
                     raise SegmentSplitOffsetError(
-                        f"Split offset {offset} must fall inside the segment text (1 to {len(text) - 1})."
+                        f"Split offset {value} must fall inside the segment text (1 to {len(text) - 1})."
                     )
 
-            realign_if_drifted(conn, chapter_id, segment_id, check_offset)
-            check_offset(cursor.execute(query, (segment_id,)).fetchone()["text_content"] or "")
+            def current_text() -> str:
+                return cursor.execute(query, (segment_id,)).fetchone()["text_content"] or ""
+
+            # The offset was chosen in the text as it is now, before any repair.
+            seen = row["text_content"] or ""
+            check_offset(offset, seen)
+            realign_if_drifted(
+                conn, chapter_id, lambda: check_offset(same_place(seen, current_text(), offset), current_text())
+            )
+            offset = same_place(seen, current_text(), offset)
             left_id, right_id = _split_segment_at_offset(conn, chapter_id, segment_id, offset)
 
     by_id = {seg["id"]: seg for seg in get_chapter_segments(chapter_id)}

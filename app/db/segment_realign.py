@@ -59,39 +59,30 @@ def rows_drifted(conn: sqlite3.Connection, chapter_id: str) -> bool:
 
 
 def realign_if_drifted(
-    conn: sqlite3.Connection,
-    chapter_id: str,
-    segment_id: Optional[str] = None,
-    check: Optional[Callable[[str], None]] = None,
+    conn: sqlite3.Connection, chapter_id: str, check: Optional[Callable[[], None]] = None
 ) -> None:
-    """Realign and commit, before an edit that splits rows by position.
+    """Realign and commit, before an edit that works by position.
 
-    ``check`` is given the realigned text of ``segment_id`` and may raise to
-    refuse the edit, which undoes the realignment too.
+    ``check`` runs after the realignment and may raise to refuse the edit,
+    which undoes the realignment too.
     """
     if not rows_drifted(conn, chapter_id):
         return
     with chapter_lock(conn, chapter_id, held_by="realign_rows"):
-        cleanup = realign_rows(conn, chapter_id, segment_id)
+        realign_rows(conn, chapter_id)
         if check is not None:
-            check(conn.execute("SELECT text_content FROM chapter_segments WHERE id = ?", (segment_id,)).fetchone()[0])
+            check()
         conn.commit()
-    if cleanup:
-        from .segments import run_pending_segment_cleanup
-
-        run_pending_segment_cleanup(cleanup)
 
 
-def realign_rows(conn: sqlite3.Connection, chapter_id: str, segment_id: Optional[str] = None) -> Optional[dict]:
+def realign_rows(conn: sqlite3.Connection, chapter_id: str) -> None:
     """Make every row the exact slice of the chapter text at its offsets.
 
-    Rows whose words are unchanged keep their id, voice, performance data and
-    audio. The caller owns the transaction and must hold ``chapter_lock``.
-    Raises ``ContiguityViolation`` when the chapter cannot be realigned, or
-    when ``segment_id`` is not there with the same words afterwards. Returns
-    the pending audio cleanup to run after the commit, if rows were removed.
+    Only whitespace and line endings are repaired: every row keeps its id,
+    words, voice, performance data and audio. When the words differ anywhere,
+    neither side can be trusted, so ``ContiguityViolation`` is raised. The
+    caller owns the transaction and must hold ``chapter_lock``.
     """
-    words = _words(conn, segment_id)
     normalize_stored_line_endings(conn, chapter_id)
     stored = _chapter_text(conn, chapter_id)
     canon = normalize_line_endings(stored)
@@ -102,22 +93,43 @@ def realign_rows(conn: sqlite3.Connection, chapter_id: str, segment_id: Optional
             " WHERE id = ?",
             (canon, metrics["char_count"], metrics["word_count"], metrics["predicted_audio_length"], chapter_id),
         )
-
-    cleanup = None
     if not _retile(conn, chapter_id, canon):
-        # The words themselves differ somewhere: match what can be matched.
-        from .segments import sync_chapter_segments
-
-        cleanup = sync_chapter_segments(chapter_id, canon, conn=conn).get("pending_cleanup")
-        if not _retile(conn, chapter_id, canon):
-            raise ContiguityViolation(f"chapter {chapter_id}: lines could not be matched to the chapter text")
-
-    if segment_id is not None and _words(conn, segment_id) != words:
-        raise ContiguityViolation(f"chapter {chapter_id}: line {segment_id} no longer matches the chapter text")
-
+        raise ContiguityViolation(f"chapter {chapter_id}: the lines' words are not the chapter text's")
     if "render_epoch" in _columns(conn, "chapters"):
         conn.execute("UPDATE chapters SET render_epoch = render_epoch + 1 WHERE id = ?", (chapter_id,))
-    return cleanup
+
+
+def same_place(old: str, new: str, position: int) -> int:
+    """Where a position counted in ``old`` falls in ``new``, the same words respaced.
+
+    The non-space characters before it are counted, and it stays on the same
+    side of them: before the next word, or right after the last one.
+    """
+    if old == new or position <= 0:
+        return position
+    if position >= len(old):
+        return len(new)
+    solid = [index for index, char in enumerate(new) if not char.isspace()]
+    before = sum(not char.isspace() for char in old[:position])
+    if not old[position].isspace() and before < len(solid):
+        return solid[before]
+    return solid[before - 1] + 1 if before else 0
+
+
+def keep_row_edges(old: str, new: str, edited: str) -> str:
+    """Carry a realignment's whitespace change into text typed against ``old``.
+
+    Where the edit left the row's leading or trailing space as it was, it takes
+    the realigned row's instead: a space that moved to the previous line is not
+    written twice, and a paragraph break the row had lost is not removed.
+    """
+    lead = old[: len(old) - len(old.lstrip())]
+    if edited[: len(edited) - len(edited.lstrip())] == lead:
+        edited = new[: len(new) - len(new.lstrip())] + edited.lstrip()
+    tail = old[len(old.rstrip()):]
+    if edited[len(edited.rstrip()):] == tail:
+        edited = edited.rstrip() + new[len(new.rstrip()):]
+    return edited
 
 
 def _retile(conn: sqlite3.Connection, chapter_id: str, canon: str) -> bool:
@@ -177,13 +189,6 @@ def _spans(canon: str, texts: list[str]) -> Optional[list[tuple[int, int]]]:
         spans.append((start, end))
         start = end
     return spans if start == len(canon) else None
-
-
-def _words(conn: sqlite3.Connection, segment_id: Optional[str]) -> Optional[list[str]]:
-    if segment_id is None:
-        return None
-    row = conn.execute("SELECT text_content FROM chapter_segments WHERE id = ?", (segment_id,)).fetchone()
-    return (row[0] or "").split() if row else None
 
 
 def _chapter_text(conn: sqlite3.Connection, chapter_id: str) -> str:

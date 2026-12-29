@@ -10,7 +10,12 @@ from app.db.core import get_connection
 from app.db.projects import create_project
 from app.db.segment_contiguity import ContiguityViolation
 from app.db.segments import segment_text_hash, sync_chapter_segments, update_segment
-from app.domain.chapters.operations import get_resync_preview, save_script_assignments, split_segment
+from app.domain.chapters.operations import (
+    compact_script_view,
+    get_resync_preview,
+    save_script_assignments,
+    split_segment,
+)
 
 TEXT = "First line.\n\nSecond line.\nThird line.\n\nFourth line."
 KEPT = ("audio_status", "audio_file_path", "character_id", "speaker_profile_name", "performance_data")
@@ -167,21 +172,6 @@ def test_a_paragraph_break_the_row_had_lost_survives_the_edit():
     _assert_in_step(cid)
 
 
-def test_edit_of_a_line_the_text_no_longer_holds_is_refused():
-    cid = _chapter()
-    before = _damage(cid)
-    broken = TEXT.replace("Third line.", "ThThird lin")
-    with get_connection() as conn:
-        conn.execute("UPDATE chapters SET text_content = ? WHERE id = ?", (broken, cid))
-        conn.commit()
-
-    with pytest.raises(ContiguityViolation):
-        update_segment(before[2]["id"], text_content="Anything.", broadcast=False)
-
-    assert _canon(cid) == broken
-    assert _rows(cid) == before
-
-
 def test_range_paint_on_a_damaged_chapter():
     cid = _chapter()
     before = _damage(cid)
@@ -195,3 +185,124 @@ def test_range_paint_on_a_damaged_chapter():
     assert _canon(cid) == TEXT
     _assert_in_step(cid)
     assert _kept(_rows(cid)[0]) == _kept(before[0])
+
+
+def _break_words(cid):
+    """A chapter text whose words are not the lines' words."""
+    with get_connection() as conn:
+        conn.execute("UPDATE chapters SET text_content = ? WHERE id = ?", (TEXT.replace("Third line.", "ThThird lin"), cid))
+        conn.commit()
+    return _canon(cid)
+
+
+def _paint(cid, row_id, start, end, voice="Painted"):
+    save_script_assignments(cid, assignments=[], range_assignments=[{
+        "start_span_id": row_id, "start_offset": start, "end_span_id": row_id, "end_offset": end,
+        "character_id": None, "speaker_profile_name": voice,
+    }])
+
+
+@pytest.mark.parametrize("act", [
+    lambda cid, rows: update_segment(rows[0]["id"], text_content="1st line.\n\n", broadcast=False),
+    lambda cid, rows: split_segment(rows[0]["id"], 6),
+    lambda cid, rows: _paint(cid, rows[0]["id"], 0, 5),
+], ids=["edit", "split", "paint"])
+def test_a_garbled_chapter_text_is_refused_and_costs_no_line(act):
+    cid = _chapter()
+    before = _damage(cid)
+    broken = _break_words(cid)
+
+    with pytest.raises(ContiguityViolation):
+        act(cid, before)
+
+    assert _canon(cid) == broken
+    assert _rows(cid) == before
+
+
+def _grouped_crlf_row():
+    """One row holding several lines, stored with Windows line endings."""
+    text = "Red one\nBlue two\nGreen three words here\nTail end."
+    cid = _chapter("Start.")
+    update_chapter(cid, text_content="Start.\n" + text)
+    with get_connection() as conn:
+        first = _rows(cid)[0]
+        conn.execute("DELETE FROM chapter_segments WHERE chapter_id = ? AND id != ?", (cid, first["id"]))
+        whole = ("Start.\n" + text).replace("\n", "\r\n")
+        conn.execute(
+            "UPDATE chapter_segments SET text_content = ?, start_offset = 0, end_offset = ?, segment_order = 0"
+            " WHERE id = ?", (whole, len(whole), first["id"]))
+        conn.commit()
+    return cid, _rows(cid)[0]
+
+
+def test_split_lands_where_it_was_chosen_in_the_old_text():
+    cid, row = _grouped_crlf_row()
+
+    split_segment(row["id"], row["text_content"].index("three"))
+
+    assert [r["text_content"] for r in _rows(cid)] == [
+        "Start.\nRed one\nBlue two\nGreen ", "three words here\nTail end."]
+
+
+def test_painting_one_word_paints_only_that_word():
+    cid, row = _grouped_crlf_row()
+    text = row["text_content"]
+
+    _paint(cid, row["id"], text.index("Green"), text.index(" three"))
+
+    painted = [r["text_content"] for r in _rows(cid) if r["speaker_profile_name"] == "Painted"]
+    assert [p.strip() for p in painted] == ["Green"]
+
+
+def _moved_leading_space():
+    """A row split before a space, then a Write save: the space belongs to the row before."""
+    cid = _chapter("Hello there my friend and guest. Two.")
+    split_segment(_rows(cid)[0]["id"], len("Hello there"))
+    update_chapter(cid, text_content="Hello there my friend and guest.\n\nTwo.")
+    row = next(r for r in _rows(cid) if "friend" in r["text_content"])
+    assert row["text_content"].startswith(" my")
+    return cid, row
+
+
+def test_split_after_a_leading_space_moved_lands_before_the_word():
+    cid, row = _moved_leading_space()
+
+    split_segment(row["id"], row["text_content"].index("friend"))
+
+    assert "friend" in [r["text_content"] for r in _rows(cid) if r["text_content"].startswith("friend")][0]
+
+
+def test_edit_after_a_leading_space_moved_adds_no_space():
+    cid, row = _moved_leading_space()
+
+    update_segment(row["id"], text_content=row["text_content"].replace("friend", "pal"), broadcast=False)
+
+    assert _canon(cid) == "Hello there my pal and guest.\n\nTwo."
+    _assert_in_step(cid)
+
+
+def _set_text(cid, text):
+    with get_connection() as conn:
+        conn.execute("UPDATE chapters SET text_content = ? WHERE id = ?", (text, cid))
+        conn.commit()
+
+
+def test_compact_realigns_drifted_whitespace_first():
+    cid = _chapter("One. Two. Three.")
+    _set_text(cid, "One.  Two. Three.")
+
+    compact_script_view(cid)
+
+    assert [r["text_content"] for r in _rows(cid)] == ["One.  Two. Three."]
+    _assert_in_step(cid)
+
+
+def test_compact_refuses_a_garbled_chapter_text():
+    cid = _chapter("One. Two. Three.")
+    before = _rows(cid)
+    _set_text(cid, "One. Twwo. Three.")
+
+    with pytest.raises(ContiguityViolation):
+        compact_script_view(cid)
+
+    assert _rows(cid) == before

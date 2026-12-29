@@ -14,6 +14,12 @@ from __future__ import annotations
 import sqlite3
 
 
+# What the person is told when an edit is refused for this.
+OUT_OF_STEP_MESSAGE = (
+    "This line no longer matches the chapter text. Open Write, check the text and save it, then try again."
+)
+
+
 class ContiguityViolation(RuntimeError):
     """A chapter's ``chapter_segments`` rows are not a contiguous,
     non-overlapping partition of the chapter's canonical text (INV-1)."""

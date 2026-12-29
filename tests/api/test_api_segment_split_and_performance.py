@@ -290,3 +290,25 @@ def test_chapter_counts_ignore_windows_line_endings(client):
     )
     assert resp.status_code == 200
     assert _counts(chapter["id"])[:2] == (16, 3)
+
+
+@pytest.mark.parametrize("route", ["edit", "split", "paint", "compact"])
+def test_every_positional_route_answers_409_with_what_to_do(client, route):
+    cid, segs = _synced_chapter("First line. Second line.")
+    with get_connection() as conn:
+        conn.execute("UPDATE chapters SET text_content = ? WHERE id = ?", ("Frist line. Second line.", cid))
+        conn.commit()
+    sid = segs[0]["id"]
+    if route == "edit":
+        resp = client.put(f"/api/segments/{sid}", json={"text_content": "Changed. "})
+    elif route == "split":
+        resp = client.post(f"/api/segments/{sid}/split", json={"offset": 3})
+    elif route == "paint":
+        resp = client.put(f"/api/chapters/{cid}/script-view/assignments", json={"assignments": [], "range_assignments": [
+            {"start_span_id": sid, "start_offset": 0, "end_span_id": sid, "end_offset": 5,
+             "speaker_profile_name": "Bee", "character_id": None}]})
+    else:
+        resp = client.post(f"/api/chapters/{cid}/script-view/compact", json={})
+    assert resp.status_code == 409
+    body = resp.json()
+    assert "Open Write, check the text and save it" in (body.get("detail") or body.get("message"))
