@@ -190,6 +190,9 @@ const addChapter: Handler = ({ store, params, body }) => {
   list.push(chapter);
   store.answers[`/api/chapters/${id}`] = { ...chapter };
   store.answers[`/api/chapters/${id}/segments`] = { segments: [] };
+  store.answers[`/api/chapters/${id}/script-view`] = {
+    chapter_id: id, base_revision_id: null, paragraphs: [], spans: [], render_batches: [], audio_groups: [],
+  };
   const project = store.answers[`/api/projects/${projectId}`];
   if (project) project.chapter_count = list.length;
   return ok({ status: 'ok', chapter });

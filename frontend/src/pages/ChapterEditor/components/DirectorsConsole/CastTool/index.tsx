@@ -31,7 +31,7 @@ import {
 import { PaintingHud } from '../PaintingHud';
 import { ACTIVE_STATUSES } from '@/utils/jobStatus';
 import { changedSpanIds, markSent, markWordsPainted, trackCast, type CastTracker } from './modeExitRender';
-import { castRenderAction } from './renderAction';
+import { castRenderAction, isRenderUpToDate } from './renderAction';
 import { CueEditor } from './CueEditor';
 import { cueIgnoredReason, engineForSpan } from './cueSupport';
 import type { LineAnchor } from '@/pages/ChapterEditor/components/ScriptView';
@@ -315,6 +315,7 @@ const CastToolBody: React.FC = () => {
     onRender: renderChapter,
     onComplete: queueButtonLabel === 'Complete' ? renderChapter : undefined,
     renderLabel: renderAction.label,
+    renderUpToDate: isRenderUpToDate(chapter),
     renderDisabled: submitting || saving || Boolean(renderAction.blockedReason),
     renderBlockedReason: renderAction.blockedReason,
     onStopRender: jobActive ? handleStopAll : undefined,

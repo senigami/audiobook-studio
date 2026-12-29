@@ -351,6 +351,22 @@
   flex-wrap: wrap;
 }
 
+.manuscript-stage__publish-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  margin-right: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--action-primary);
+  font: inherit;
+  font-size: var(--type-callout);
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .manuscript-stage__workspace {
   display: grid;
   grid-template-columns: minmax(20rem, 0.95fr) minmax(22rem, 1.05fr);
@@ -426,24 +442,6 @@
   font-size: var(--type-reading);
 }
 
-.chapter-table__header,
-.chapter-table__row {
-  display: grid;
-  grid-template-columns: 4.5rem minmax(12rem, 1fr) 6rem 7rem 4rem;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.chapter-table__header {
-  min-height: 2.25rem;
-  padding: 0 1rem;
-  border-bottom: 1px solid var(--border);
-  color: var(--text-muted);
-  font-size: var(--type-micro);
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
 .chapter-table__body {
   display: flex;
   flex-direction: column;
@@ -453,93 +451,189 @@
 }
 
 .chapter-table__row {
-  min-height: 3.25rem;
-  padding: 0 1rem;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 4rem;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--border);
   background: var(--surface);
+  cursor: pointer;
+  /* Dragging a row to reorder it must not select its text. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .chapter-table__row:last-child {
   border-bottom: 0;
 }
 
+.chapter-table__row:hover,
 .chapter-table__row--selected {
   background: var(--accent-glow);
 }
 
-.chapter-table__select {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-button);
-  background: var(--surface-light);
-  color: var(--text-secondary);
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.chapter-table__number-cell {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-width: 0;
+.chapter-table__number {
+  flex: none;
+  min-width: 1.5rem;
+  text-align: right;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .chapter-table__title {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
   min-width: 0;
-  font-weight: 700;
 }
 
-.chapter-table__words {
+.chapter-table__open {
+  /* The shared button styles centre their label. */
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  /* The row takes the pointer; a drag that starts on a button does not reorder. */
+  pointer-events: none;
+}
+
+.chapter-table__open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.chapter-table__open:focus-visible {
+  outline: none;
+}
+
+.chapter-table__open:focus-visible::after {
+  outline: 2px solid var(--action-primary);
+  outline-offset: -2px;
+}
+
+.chapter-table__rename {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 2px solid var(--action-primary);
+  border-radius: var(--radius-button);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.chapter-table__subtitle {
   color: var(--text-secondary);
   font-size: var(--type-callout);
 }
 
-.chapter-table__pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 1.5rem;
-  width: fit-content;
-  padding: 0 0.55rem;
-  border: 1px solid var(--border);
+.chapter-table__capsule {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.chapter-table__capsule--done,
+.chapter-table__capsule--changed,
+.chapter-table__capsule--error {
+  padding: 0.125rem 0.625rem;
   border-radius: var(--radius-round);
-  color: var(--text-secondary);
-  font-size: var(--type-caption);
-  font-weight: 800;
+  font-weight: 600;
 }
 
-.chapter-table__pill--ready {
-  background: var(--accent-glow);
-  color: var(--action-primary);
-}
-
-.chapter-table__pill--cast {
-  background: var(--warning-tint-bg);
-  color: var(--warning-text);
-}
-
-.chapter-table__pill--rendered {
+.chapter-table__capsule--done {
   background: var(--success-tint-bg);
   color: var(--success-on-tint);
 }
 
-.chapter-table__pill--stale {
+.chapter-table__capsule--changed {
   background: var(--warning-tint-bg);
   color: var(--warning-text);
 }
 
-.chapter-table__pill--error {
+.chapter-table__capsule--error {
   background: var(--error-tint-bg);
   color: var(--error-text);
 }
 
+.chapter-table__play-btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: none;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.chapter-table__play-btn:hover {
+  background: var(--glass-hover);
+}
+
 .chapter-table__status {
-  display: flex;
-  justify-content: flex-end;
+  position: relative;
+  z-index: 1;
+  flex: 0 1 14rem;
+  min-width: 0;
+}
+
+.chapter-table__menu {
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+
+.chapter-table__menu-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-button);
+  color: var(--text-primary);
+}
+
+.chapter-table__menu-icon:hover {
+  background: var(--glass-hover);
+}
+
+.chapter-table__chevron {
+  flex: none;
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .chapter-table__row {
+    padding-left: var(--space-2);
+  }
+
+  .chapter-table__capsule {
+    display: none;
+  }
+
+  .chapter-table__status {
+    flex-basis: 8rem;
+  }
 }
 
 .chapter-text-panel {
@@ -667,6 +761,30 @@
 
 .chapter-text-panel__textarea {
   resize: none;
+}
+
+.chapter-text-panel__editor {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chapter-text-panel__editor--aside {
+  padding-left: 52px;
+}
+
+.write-line-play {
+  position: absolute;
+  left: 0;
+}
+
+.write-line-play__error {
+  margin: 0 0 var(--space-2);
+  color: var(--error-text);
+  font-family: var(--font-ui);
+  font-size: var(--type-caption);
 }
 
 .chapter-text-panel__analysis {

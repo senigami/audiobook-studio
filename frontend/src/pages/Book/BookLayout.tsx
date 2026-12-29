@@ -30,7 +30,7 @@ import {
 } from '@/pages/Book/lib/stages';
 import { getLastChapterTab, setLastChapterTab } from '@/pages/Book/lib/chapterTab';
 import { directorsConsoleTools } from '@/pages/ChapterEditor/components/DirectorsConsole/registry';
-import { hostRenderBlockedReason, hostRenderState, isLargeChapter, largeChapterConfirm, REBUILD_CONFIRM } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
+import { hostRenderBlockedReason, hostRenderState, isLargeChapter, isRenderUpToDate, largeChapterConfirm, REBUILD_CONFIRM } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
 
 const CHAPTER_TAB_IDS = directorsConsoleTools.map((tool) => tool.id);
 
@@ -223,6 +223,7 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
         // Until the chapter loads its size and audio are unknown, so a click would skip both confirms.
         onRenderChapter={chapter ? handleRenderChapter : undefined}
         renderLabel={hostRender.label}
+        renderUpToDate={isRenderUpToDate(chapter)}
         renderBlockedReason={renderBlockedReason}
         onOpenFullReader={() => navigate(`/book/${bookId}/chapter/${chapterId}/reader`)}
       />

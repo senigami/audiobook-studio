@@ -86,7 +86,11 @@ vi.mock('@/pages/ChapterEditor/components/DirectorsConsole/ReviseTool', () => ({
 // Write is real (its Focus toggle is under test); its editor and data are stubbed.
 vi.mock('@/pages/Book/BookDataContext', () => ({ useBookDataContext: vi.fn() }));
 vi.mock('@/pages/Book/components/ChapterTextPanel', () => ({
-  ChapterTextPanel: (props: any) => <section aria-label="Chapter text" data-variant={props.variant} />,
+  ChapterTextPanel: (props: any) => (
+    <section aria-label="Chapter text" data-variant={props.variant}>
+      <button type="button" onClick={() => props.onDirtyChange?.(true)}>Change the text</button>
+    </section>
+  ),
 }));
 
 function renderConsole(props: Partial<React.ComponentProps<typeof DirectorsConsole>> = {}) {
@@ -175,6 +179,15 @@ describe('DirectorsConsole workspace', () => {
     renderConsole();
     await user.click(modeTab('Listen'));
     expect(screen.getByTestId('status-bar')).toHaveTextContent('Saved');
+  });
+
+  it('says Unsaved changes in Write while the draft differs from the saved text', async () => {
+    const user = userEvent.setup();
+    renderConsole();
+    await user.click(modeTab('Write'));
+    expect(screen.getByTestId('status-bar')).toHaveTextContent('Saved');
+    await user.click(screen.getByRole('button', { name: 'Change the text' }));
+    expect(screen.getByTestId('status-bar')).toHaveTextContent('Unsaved changes');
   });
 
   it('renames a chapter with Enter and cancels with Escape', async () => {
@@ -447,11 +460,11 @@ describe('DirectorsConsole workspace', () => {
   });
 
   describe('Write', () => {
-    it('opens the editor in the gated variant so Cast and Rendered chapters start read-only', async () => {
+    it('opens the editor ready to type in', async () => {
       const user = userEvent.setup();
       renderConsole();
       await user.click(modeTab('Write'));
-      expect(screen.getByRole('region', { name: 'Chapter text' })).toHaveAttribute('data-variant', 'gated');
+      expect(screen.getByRole('region', { name: 'Chapter text' })).toHaveAttribute('data-variant', 'immediate');
     });
 
     it('Focus hides the inspector and collapses the app rail, and turning it off restores both', async () => {

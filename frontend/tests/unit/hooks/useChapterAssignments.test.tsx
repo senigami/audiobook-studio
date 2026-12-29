@@ -122,7 +122,7 @@ describe('useChapterAssignments — consecutive assignment revision tracking (B2
   // Genuine concurrency protection must remain: a truly stale id still 409s
   // ---------------------------------------------------------------------------
   it('still calls onConflict when the server returns 409', async () => {
-    const conflictError = Object.assign(new Error('Conflict'), { status: 409 });
+    const conflictError = Object.assign(new Error('Conflict'), { status: 409, base_revision_id: 'rev-server' });
     (api.saveScriptAssignments as ReturnType<typeof vi.fn>).mockRejectedValueOnce(conflictError);
 
     const onConflict = vi.fn();

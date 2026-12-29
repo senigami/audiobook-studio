@@ -101,9 +101,9 @@ describe('WriteTool', () => {
     expect(mockSetDirty).toHaveBeenLastCalledWith(false, undefined);
   });
 
-  it('uses the gated variant so Cast and Rendered chapters open read-only', () => {
+  it('opens the text editable, with no click-through', () => {
     renderInRouter('/book/book-1/chapter/ch-1');
-    expect(screen.getByTestId('variant')).toHaveTextContent('gated');
+    expect(screen.getByTestId('variant')).toHaveTextContent('immediate');
   });
 
   it('offers a Focus toggle that flips to Exit Focus', () => {

@@ -20,6 +20,11 @@ export interface ChapterLinesProps {
   renderEditor?: (span: ScriptSpan) => React.ReactNode | null;
   /** A quiet mark after the line, e.g. Revise's "runs long" badge. */
   renderTrailing?: (span: ScriptSpan) => React.ReactNode;
+  /**
+   * A control at the left of a line (Revise's Play). When given, each line sits
+   * on its own row. tabIndex follows the line, so the text stays one tab stop.
+   */
+  renderLeading?: (span: ScriptSpan, tabIndex: 0 | -1) => React.ReactNode;
   lineLabel?: (span: ScriptSpan) => string | undefined;
   /** Called when a line takes keyboard focus. */
   onFocusLine?: (span: ScriptSpan) => void;
@@ -49,6 +54,7 @@ export const ChapterLines: React.FC<ChapterLinesProps> = ({
   glyphsFor,
   renderEditor,
   renderTrailing,
+  renderLeading,
   lineLabel,
   onFocusLine,
   registerLine,
@@ -121,7 +127,7 @@ export const ChapterLines: React.FC<ChapterLinesProps> = ({
     ].filter(Boolean).join(' ');
     const style = char?.color ? ({ '--line-accent': char.color } as React.CSSProperties) : undefined;
 
-    return (
+    const line = (
       <span
         key={span.id}
         className={classes}
@@ -155,6 +161,13 @@ export const ChapterLines: React.FC<ChapterLinesProps> = ({
         {renderTrailing?.(span)}
       </span>
     );
+    if (!renderLeading) return line;
+    return (
+      <div key={span.id} className="chapter-lines__row">
+        <span className="chapter-lines__leading">{renderLeading(span, item?.tabIndex === 0 ? 0 : -1)}</span>
+        <div className="chapter-lines__row-text">{line}</div>
+      </div>
+    );
   };
 
   return (
@@ -167,7 +180,7 @@ export const ChapterLines: React.FC<ChapterLinesProps> = ({
           <div className="chapter-lines__body">
             {para.spans.map((span, index) => (
               <React.Fragment key={span.id}>
-                {index > 0 && !/\s$/.test(para.spans[index - 1].text) ? ' ' : null}
+                {!renderLeading && index > 0 && !/\s$/.test(para.spans[index - 1].text) ? ' ' : null}
                 {renderLine(span)}
               </React.Fragment>
             ))}

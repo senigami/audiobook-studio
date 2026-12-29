@@ -23,6 +23,7 @@ interface ResyncPreviewModalProps {
   onConfirm: () => void;
   /** Commit Only: save the text without rendering. Hidden when omitted. */
   onApply?: () => void;
+  confirmLabel?: string;
   onCancel: () => void;
   loading: boolean;
 }
@@ -32,6 +33,7 @@ export const ResyncPreviewModal: React.FC<ResyncPreviewModalProps> = ({
   data,
   onConfirm,
   onApply,
+  confirmLabel = 'Commit and Queue',
   onCancel,
   loading
 }) => {
@@ -210,7 +212,7 @@ export const ResyncPreviewModal: React.FC<ResyncPreviewModalProps> = ({
                 className={`resync-modal-btn resync-modal-btn--confirm ${data?.is_destructive ? 'btn-danger' : 'btn-primary'}`}
                 style={{ opacity: (loading || !data) ? 0.5 : 1 }}
               >
-                {loading ? <RefreshCw size={18} className="animate-spin" /> : 'Commit and Queue'}
+                {loading ? <RefreshCw size={18} className="animate-spin" /> : confirmLabel}
               </button>
             </div>
           </motion.div>

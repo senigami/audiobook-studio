@@ -161,7 +161,11 @@ export function useBookData({
     return fallbackVoiceLabel ? `Default Speaker (${fallbackVoiceLabel})` : 'Default Speaker';
   }, [effectiveProjectVoice, speakerProfiles, speakers, engines, characters]);
 
-  const actions = useProjectActions(bookId, () => reload(false), navigate, onOpenQueue);
+  const showOrder = (ordered: Chapter[]) => setChapters((current) => {
+    const shown = new Set(ordered.map((chapter) => chapter.id));
+    return [...ordered, ...current.filter((chapter) => !shown.has(chapter.id))];
+  });
+  const actions = useProjectActions(bookId, () => reload(false), navigate, onOpenQueue, showOrder);
   // Chapters waiting out their delete-undo window are hidden at once, and
   // every total below (runtime, predicted, rendered flags) leaves them out.
   const chapters = React.useMemo(

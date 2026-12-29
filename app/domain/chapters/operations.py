@@ -362,8 +362,9 @@ def get_resync_preview(chapter_id: str, new_text: str) -> dict[str, Any]:
     Aligns at RENDER-BLOCK grain via align_render_blocks -- the same function
     sync_chapter_segments commits with -- so the preview cannot disagree with the save.
     Aligning at sentence grain here instead reports every multi-sentence row as lost,
-    because align_segments' position-anchored pass compares a whole row against a single
-    fresh sentence and can never match one. Remains a pure read: no DB writes.
+    because align_segments matches fresh sentences to rows by their neighbours (see
+    segment_alignment.py) and a whole row never equals one sentence. Remains a pure
+    read: no DB writes.
     """
     from app.db.nlp import split_into_sentences
     from app.db.segment_alignment import align_render_blocks

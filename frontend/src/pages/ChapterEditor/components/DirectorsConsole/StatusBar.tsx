@@ -12,6 +12,8 @@ interface StatusBarProps {
   onRender?: () => void;
   renderLabel?: string;
   renderDisabled?: boolean;
+  /** Nothing has changed since the last render, so the button is not the primary one. */
+  renderQuiet?: boolean;
 }
 
 const SAVE_LABEL: Record<WorkspaceSaveState, string> = {
@@ -38,6 +40,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   onRender,
   renderLabel = 'Render chapter',
   renderDisabled,
+  renderQuiet,
 }) => {
   const counts: string[] = [];
   if (typeof words === 'number') counts.push(plural(words, 'word', 'words'));
@@ -59,7 +62,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
       )}
       <button
         type="button"
-        className="btn-primary workspace-status__render"
+        className={`${renderQuiet ? 'btn-ghost' : 'btn-primary'} workspace-status__render`}
         onClick={onRender}
         disabled={!onRender || renderDisabled}
         data-testid="render-chapter"
