@@ -14,14 +14,16 @@ in ``design-docs/plans/active/archive/span_word_boundary_snapping/01-map.md``.
 """
 from __future__ import annotations
 
+import threading
 import uuid
 
 import pytest
 
-from app.db.core import get_connection
+from app.db.core import _db_lock, get_connection
 from app.db.projects import create_project
 from app.db.chapters import create_chapter
-from app.db.segments import get_chapter_segments
+from app.db.segments import get_chapter_segments, sync_chapter_segments
+from app.domain.chunk_groups import rows_as_groups
 from app.domain.chapters.operations import (
     _snap_offset_to_word_boundary,
     get_script_view_payload,
@@ -271,6 +273,92 @@ def test_words_painted_one_at_a_time_render_as_one_phrase(order):
     assert ["".join(texts[i] for i in b["span_ids"]).strip() for b in batches] == [
         '"The character voice,"', "said the narrator.",
     ]
+    # Audio is made one row at a time, so the phrase must be one row.
+    assert ["".join(g["text_parts"]).strip() for g in rows_as_groups(segs, None)] == [
+        '"The character voice,"', "said the narrator.",
+    ]
+
+
+def test_joining_words_keeps_the_offsets_of_a_synced_chapter_contiguous():
+    text = '"The character voice," said the narrator. Nobody moved.'
+    cid = create_chapter(create_project("Join Test"), "Chapter 1", text_content=text)
+    sync_chapter_segments(cid, text)
+    for word in ("character", '"The', 'voice,"'):
+        seg = next(s for s in get_chapter_segments(cid) if word in s["text_content"])
+        at = seg["text_content"].index(word)
+        _paint(cid, seg["id"], at, at + len(word))
+    with get_connection() as conn:
+        rows = [dict(r) for r in conn.execute(
+            "SELECT text_content, start_offset, end_offset, segment_order, character_id"
+            " FROM chapter_segments WHERE chapter_id = ? ORDER BY segment_order", (cid,))]
+    assert all(r["start_offset"] is not None for r in rows)
+    assert [r["text_content"].strip() for r in rows if r["character_id"]] == ['"The character voice,"']
+    assert [r["segment_order"] for r in rows] == list(range(len(rows)))
+    assert [r["start_offset"] for r in rows[1:]] == [r["end_offset"] for r in rows[:-1]]
+    assert "".join(r["text_content"] for r in rows).strip() == text
+
+
+def test_painting_words_back_joins_the_sentence_again():
+    line = "one two three. "
+    _, cid, [sid] = _make_chapter_with_segments([line])
+    _paint(cid, sid, 4, 7)
+    assert _ordered_texts(cid) == ["one ", "two", " three. "]
+    middle = get_chapter_segments(cid)[1]["id"]
+    save_script_assignments(cid, assignments=[], range_assignments=[{
+        "start_span_id": middle, "start_offset": 0,
+        "end_span_id": middle, "end_offset": 3, "character_id": None,
+    }])
+    assert _ordered_texts(cid) == [line]
+
+
+def test_painted_words_do_not_join_across_a_sentence_end():
+    _, cid, [s0, s1] = _make_chapter_with_segments(['She ran. ', "He hid. "])
+    save_script_assignments(cid, assignments=[], range_assignments=[{
+        "start_span_id": s0, "start_offset": 0, "end_span_id": s1, "end_offset": 8,
+        "character_id": "char-1",
+    }])
+    assert _ordered_texts(cid) == ["She ran. ", "He hid. "]
+
+
+def test_painted_word_does_not_join_a_stage_direction():
+    _, cid, [s0, s1] = _make_chapter_with_segments(["one two ", "three four. "])
+    save_script_assignments(cid, assignments=[{
+        "span_ids": [s0], "character_id": "char-1",
+        "performance_data": {"kind": "stage_direction"},
+    }])
+    _paint(cid, s1, 0, 5)
+    assert _ordered_texts(cid) == ["one two ", "three", " four. "]
+
+
+def test_the_engine_limit_is_read_before_the_database_lock(monkeypatch):
+    """Engine settings take the state lock, and other threads take the two locks
+    in the order state then database. Reading them under _db_lock deadlocks."""
+    held = []
+
+    def limit(_engine):
+        def probe():
+            got = _db_lock.acquire(blocking=False)
+            if got:
+                _db_lock.release()
+            held.append(not got)
+        thread = threading.Thread(target=probe)
+        thread.start()
+        thread.join(5)
+        return 500
+
+    monkeypatch.setattr("app.domain.chapters.operations.get_text_chunk_limit", limit)
+    _, cid, [sid] = _make_chapter_with_segments(["one two three. "])
+    _paint(cid, sid, 4, 7)
+    assert held == [False]
+
+
+def test_painted_words_do_not_join_past_the_engine_limit(monkeypatch):
+    monkeypatch.setattr("app.domain.chapters.operations.get_text_chunk_limit", lambda _engine: 8)
+    _, cid, [sid] = _make_chapter_with_segments(["alpha bravo rest. "])
+    _paint(cid, sid, 0, 5)
+    right = get_chapter_segments(cid)[1]
+    _paint(cid, right["id"], 1, 6)
+    assert _ordered_texts(cid) == ["alpha", " bravo", " rest. "]
 
 
 def test_cross_span_range_takes_blank_edges():
