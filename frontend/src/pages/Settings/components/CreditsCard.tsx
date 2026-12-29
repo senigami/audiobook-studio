@@ -46,7 +46,7 @@ export const CreditsCard: React.FC = () => {
 
         <div className="credits-card__row">
           <p className="credits-card__text">
-            The Studio Narrator voice released with Audiobook Studio 2.0 is free for non-commercial use if you credit it. For commercial use, contact Bright Oddity Press.
+            The Studio Narrator voice is free to use. You don't have to credit it, but it's appreciated.
           </p>
           <p className="credits-card__credit">{CREDIT}</p>
           <div className="credits-card__actions">
@@ -54,9 +54,6 @@ export const CreditsCard: React.FC = () => {
               {copyState === 'copied' ? 'Copied!' : 'Copy Credit'}
             </button>
             <ExternalLink href="https://brightodditypress.com/contact">Contact Bright Oddity Press</ExternalLink>
-            <ExternalLink href="https://github.com/senigami/audiobook-studio/blob/main/licenses/STUDIO-VOICE-LICENSE.md">
-              View Studio Voice Licence
-            </ExternalLink>
           </div>
           <span className="sr-only" role="status">{copyState === 'copied' ? 'Credit copied.' : ''}</span>
           {copyState === 'failed' && (

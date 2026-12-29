@@ -375,19 +375,19 @@ npm -C frontend run build
 
 Audiobook Studio is made by Steven L. Dunn and published by [Bright Oddity Press](https://brightodditypress.com/).
 
-The Studio Narrator voice files released with Audiobook Studio 2.0 are Steven's own voice. They are free for non-commercial use, as long as you credit them like this:
+The Studio Narrator voice that comes with Audiobook Studio is Steven's own voice, given away free under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). You don't have to credit it, but it's appreciated:
 
 > AI voice: Studio Narrator, created from the voice of Steven L. Dunn
 
-The full terms are in [`licenses/STUDIO-VOICE-LICENSE.md`](licenses/STUDIO-VOICE-LICENSE.md). For commercial use, [contact Bright Oddity Press](https://brightodditypress.com/contact). The voice is made to run on the XTTS engine, and the XTTS model is itself licensed for non-commercial use only, so audio made with it cannot be sold whatever the voice license says.
+The voice runs on the XTTS engine, and the XTTS model is licensed for non-commercial use only, so audio made with it can't be sold even though the voice is free. Questions? [Contact Bright Oddity Press](https://brightodditypress.com/contact).
 
-The other sample voices in the demo pack came from a free source whose terms are still being checked, so please don't use them commercially for now.
+The other sample voices in the demo pack came from a public website that allows their use. We can't pass on any rights to them, so please don't use them commercially.
 
 Voice engines (XTTS, Voxtral and the rest) and their models each have their own licenses, separate from Studio's. Check an engine's terms before you sell audio made with it.
 
 ## License
 
-Audiobook Studio is licensed under the [Apache License 2.0](LICENSE.txt). That license covers everything in this repository except the logo files listed in [`TRADEMARKS.md`](TRADEMARKS.md), the voice files that come with the Studio Voice Licence, and the third-party components, voices and assets listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). See [`NOTICE.txt`](NOTICE.txt) for attribution.
+Audiobook Studio is licensed under the [Apache License 2.0](LICENSE.txt). That license covers everything in this repository except the logo files listed in [`TRADEMARKS.md`](TRADEMARKS.md), any voice files that come with the [Studio Voice Licence](licenses/STUDIO-VOICE-LICENSE.md) (none do today), and the third-party components, voices and assets listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). See [`NOTICE.txt`](NOTICE.txt) for attribution.
 
 ---
 

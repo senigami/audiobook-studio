@@ -44,14 +44,13 @@ describe('CreditsCard', () => {
     expect(screen.getByText(CREDIT)).toBeInTheDocument();
   });
 
-  it('states the voice terms plainly: non-commercial, credit required, commercial by contacting the publisher', () => {
+  it('says the voice is free to use and that credit is optional', () => {
     renderCard();
-    expect(screen.getByText(/free for non-commercial use if you credit it/)).toBeInTheDocument();
-    expect(screen.getByText(/For commercial use, contact Bright Oddity Press\./)).toBeInTheDocument();
-    expect(screen.queryByText(/commercial ones included/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/voice is free to use\. You don't have to credit it/)).toBeInTheDocument();
+    expect(screen.queryByText(/if you credit it/)).not.toBeInTheDocument();
   });
 
-  it('links to the publisher, the Apache license, the commercial contact and the voice licence', () => {
+  it('links to the publisher, the Apache license and the contact page, not a voice licence that does not apply', () => {
     renderCard();
     expect(screen.getByRole('link', { name: /^Bright Oddity Press/ })).toHaveAttribute(
       'href',
@@ -65,10 +64,7 @@ describe('CreditsCard', () => {
       'href',
       'https://brightodditypress.com/contact',
     );
-    expect(screen.getByRole('link', { name: /^View Studio Voice Licence/ })).toHaveAttribute(
-      'href',
-      'https://github.com/senigami/audiobook-studio/blob/main/licenses/STUDIO-VOICE-LICENSE.md',
-    );
+    expect(screen.queryByRole('link', { name: /Voice Licence/ })).not.toBeInTheDocument();
   });
 
   it('shows the publisher logo as one link, with the plain-text website link gone', () => {
