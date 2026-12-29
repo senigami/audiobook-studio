@@ -42,6 +42,8 @@ export interface CueSupport {
   current_label: string | null;
   recommended: string | null;
   recommended_label: string | null;
+  /** Cue fields the engine declares it cannot act. */
+  unsupported?: string[];
 }
 
 export interface TtsEngine {

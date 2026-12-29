@@ -456,9 +456,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  width: 320px;
+  width: 360px;
+  max-width: calc(100vw - var(--space-4));
   max-height: 70vh;
-  overflow-y: auto;
+  overflow: hidden;
   padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
@@ -594,21 +595,39 @@ button.annotation-gutter__glyph:focus-visible {
   background: var(--glass-hover);
 }
 
-.cue-editor__foot {
-  position: sticky;
-  bottom: calc(-1 * var(--space-4));
+/* Only the fields scroll, so the footer never covers a focused one. */
+.cue-editor__fields {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-1);
+  margin: calc(-1 * var(--space-1));
+}
+
+.cue-editor__fields > * { flex-shrink: 0; }
+
+.cue-editor__foot {
+  display: flex;
+  flex-shrink: 0;
   flex-direction: column;
   gap: var(--space-2);
   margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--hairline);
-  background: var(--surface);
 }
 
-.cue-editor__support { margin: 0; font-size: var(--type-caption); }
+.cue-editor__actions button { white-space: nowrap; }
+.cue-editor__cancel { color: var(--action-primary); }
+.cue-editor__support { margin: 0; font-size: var(--type-body); }
 .cue-editor__support p { margin: 0; }
-.cue-editor__support.is-acted { color: var(--text-secondary); }
+.cue-editor__support.is-acted {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--success-text);
+}
 .cue-editor__support.is-ignored {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-card);

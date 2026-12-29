@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import type { TtsEngine } from '@/types';
 import type { PerformanceAnnotation } from '@/types/performanceScript';
@@ -15,7 +15,7 @@ import {
   type CueFormValues,
   type CuePreset,
 } from './cueFormat';
-import { cueIgnoredReason } from './cueSupport';
+import { cueIgnoredReason, cueNotReadyNote, cuePartialNote } from './cueSupport';
 import { SegmentedControl } from './SegmentedControl';
 
 export interface CueEditorAnchor {
@@ -137,7 +137,7 @@ function PresetMenu({ label, presets, value, onChange }: PresetFieldProps) {
   );
 }
 
-const POPOVER_WIDTH = 320;
+const POPOVER_WIDTH = 360;
 const POPOVER_GAP = 8;
 
 /**
@@ -147,7 +147,8 @@ const POPOVER_GAP = 8;
  * removes the cue. Opens beside the line it directs.
  */
 export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine = null, onUseRecommended }: CueEditorProps) {
-  const [switching, setSwitching] = useState(false);
+  // The label being checked; kept here because the engine list may change under the switch.
+  const [switching, setSwitching] = useState<string | null>(null);
   const [switchError, setSwitchError] = useState('');
   const [form, setForm] = useState<CueFormValues>(() => cueFormFromPerformance(initial));
   const [emotionOther, setEmotionOther] = useState(() => Boolean(form.emotion) && !EMOTION_PRESETS.includes(form.emotion));
@@ -163,18 +164,20 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
   const performance = useMemo(() => performanceFromCueForm(form, initial), [form, initial]);
   const preview = formatCueDisplay(performance);
   const support = engine?.cue_support;
-  const ignored = cueIgnoredReason(engine);
+  const ignored = cueIgnoredReason(engine, performance);
+  const partial = cuePartialNote(engine, performance);
+  const notReady = cueNotReadyNote(engine);
 
   const switchToRecommended = async () => {
     if (!onUseRecommended) return;
-    setSwitching(true);
+    setSwitching(support?.recommended_label ?? '');
     setSwitchError('');
     try {
       await onUseRecommended();
-    } catch {
-      setSwitchError('Could not switch. Check the Engines page.');
+    } catch (error) {
+      setSwitchError(error instanceof Error && error.message ? error.message : 'Could not switch. Check the Engines page.');
     } finally {
-      setSwitching(false);
+      setSwitching(null);
     }
   };
 
@@ -224,6 +227,7 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
         </button>
       </header>
 
+      <div className="cue-editor__fields" data-testid="cue-editor-fields">
       <div className="cue-editor__group">
         <div className="cue-editor__field">
           <label className="cue-editor__label" htmlFor={emotionId}>Emotion</label>
@@ -307,23 +311,32 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
         {preview || 'No cue: the line reads as written.'}
       </p>
 
+      </div>
+
       {/* Stays in view while the fields scroll. */}
       <div className="cue-editor__foot">
       <div aria-live="polite" data-testid="cue-editor-support">
-        {performance && support && (ignored ? (
+        {switching !== null ? (
+          <p className="cue-editor__support" role="status">Checking {switching}…</p>
+        ) : performance && support && (ignored ? (
           <div className="cue-editor__support is-ignored">
             <p>{ignored}</p>
             {support.status === 'needs_setting' && support.recommended && onUseRecommended && (
-              <button type="button" className="cue-editor__switch" onClick={() => void switchToRecommended()} disabled={switching}>
+              <button type="button" className="cue-editor__switch" onClick={() => void switchToRecommended()}>
                 Use {support.recommended_label}
               </button>
             )}
-            {switchError && <p>{switchError}</p>}
           </div>
+        ) : notReady ? (
+          <p className="cue-editor__support is-ignored">{notReady}</p>
         ) : (
-          <p className="cue-editor__support is-acted">This voice will act the cue.</p>
+          <>
+            <p className="cue-editor__support is-acted"><Check size={16} aria-hidden="true" />This voice will act the cue.</p>
+            {partial && <p className="cue-editor__support is-ignored">{partial}</p>}
+          </>
         ))}
       </div>
+      {switchError && <p className="cue-editor__support is-ignored" role="alert">{switchError}</p>}
 
       <footer className="cue-editor__actions">
         {initial && (
@@ -332,7 +345,7 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
           </button>
         )}
         <span className="cue-editor__spacer" />
-        <button type="button" className="btn-ghost" onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn-ghost cue-editor__cancel" onClick={onCancel}>Cancel</button>
         <button type="button" className="btn-primary" onClick={() => onSave(performance)} data-testid="cue-editor-save">
           Save cue
         </button>

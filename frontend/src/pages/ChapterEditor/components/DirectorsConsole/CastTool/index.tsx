@@ -33,7 +33,7 @@ import { ACTIVE_STATUSES } from '@/utils/jobStatus';
 import { changedSpanIds, markSent, markWordsPainted, trackCast, type CastTracker } from './modeExitRender';
 import { castRenderAction, isRenderUpToDate } from './renderAction';
 import { CueEditor } from './CueEditor';
-import { cueIgnoredReason, engineForSpan } from './cueSupport';
+import { cueIgnoredReason, engineForSpan, switchCueSetting } from './cueSupport';
 import type { LineAnchor } from '@/pages/ChapterEditor/components/ScriptView';
 import {
   cueData,
@@ -615,14 +615,13 @@ const CastToolBody: React.FC = () => {
   );
   const cueEngine = cueSpan ? engineFor(cueSpan) : null;
 
-  // The same two calls the Engines page makes: saving clears verification, so verify again.
   const useRecommendedCueSetting = async () => {
-    const support = cueEngine?.cue_support;
-    if (!cueEngine || !support?.setting || !support.recommended) return;
-    const saved = await api.updateEngineSettings(cueEngine.engine_id, { [support.setting]: support.recommended });
-    const verified = saved?.verification_cleared ? await api.verifyEngine(cueEngine.engine_id) : null;
-    window.dispatchEvent(new Event(ENGINES_CHANGED_EVENT));
-    if (verified && !verified.ok) throw new Error('verification failed');
+    if (!cueEngine) return;
+    try {
+      await switchCueSetting(api, cueEngine);
+    } finally {
+      window.dispatchEvent(new Event(ENGINES_CHANGED_EVENT));
+    }
   };
 
   if (!activeChapterId) {
@@ -671,7 +670,7 @@ const CastToolBody: React.FC = () => {
 
           {scriptViewData ? (
             <ScriptView
-              cueIgnoredReason={(span) => cueIgnoredReason(engineFor(span))}
+              cueIgnoredReason={(span) => cueIgnoredReason(engineFor(span), spanCue(span))}
               data={scriptViewData}
               characters={characters}
               engines={engines}

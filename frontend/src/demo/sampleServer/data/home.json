@@ -28,6 +28,15 @@
       "synthesis"
      ],
      "cloud": false,
+     "cue_support": {
+      "current": null,
+      "current_label": null,
+      "recommended": null,
+      "recommended_label": null,
+      "setting": null,
+      "status": "none",
+      "unsupported": []
+     },
      "current_settings": {
       "computer_speed_multiplier": null
      },
@@ -128,6 +137,15 @@
       "voice_cloning"
      ],
      "cloud": false,
+     "cue_support": {
+      "current": null,
+      "current_label": null,
+      "recommended": null,
+      "recommended_label": null,
+      "setting": null,
+      "status": "none",
+      "unsupported": []
+     },
      "current_settings": {
       "computer_speed_multiplier": null
      },
@@ -330,15 +348,7 @@
      "test_text": "Hello, this is a verification test of the XTTS synthesis engine.",
      "verification_error": null,
      "verified": true,
-     "version": "1.0.1",
-     "cue_support": {
-      "status": "none",
-      "setting": null,
-      "current": null,
-      "current_label": null,
-      "recommended": null,
-      "recommended_label": null
-     }
+     "version": "1.0.1"
     }
    ],
    "jobs": {},
@@ -350,7 +360,7 @@
      "chapter_count": 1,
      "chapters_rendered_count": 0,
      "cover_image_path": "demo-covers/silver-thread.jpg",
-     "created_at": 1798424919.553011,
+     "created_at": 1798585365.906304,
      "description": null,
      "id": "book-thread",
      "name": "The Silver Thread",
@@ -358,14 +368,14 @@
      "series_position": null,
      "speaker_profile_name": null,
      "status": "casting",
-     "updated_at": 1798424919.553011
+     "updated_at": 1798585365.906304
     },
     {
      "author": "T. Okafor",
      "chapter_count": 1,
      "chapters_rendered_count": 0,
      "cover_image_path": "demo-covers/iron-meridian.jpg",
-     "created_at": 1798424919.551341,
+     "created_at": 1798585365.904555,
      "description": null,
      "id": "book-meridian",
      "name": "Iron Meridian",
@@ -373,14 +383,14 @@
      "series_position": null,
      "speaker_profile_name": null,
      "status": "casting",
-     "updated_at": 1798424919.551341
+     "updated_at": 1798585365.904555
     },
     {
      "author": "J. Marlow",
      "chapter_count": 2,
      "chapters_rendered_count": 0,
      "cover_image_path": "demo-covers/echoes-of-ember.jpg",
-     "created_at": 1798424919.548823,
+     "created_at": 1798585365.9019022,
      "description": null,
      "id": "book-ember",
      "name": "Echoes of Ember",
@@ -388,14 +398,14 @@
      "series_position": null,
      "speaker_profile_name": null,
      "status": "casting",
-     "updated_at": 1798424919.548823
+     "updated_at": 1798585365.9019022
     },
     {
      "author": "R. Ashby",
      "chapter_count": 4,
      "chapters_rendered_count": 1,
      "cover_image_path": "demo-covers/whispering-vale.jpg",
-     "created_at": 1798424919.495911,
+     "created_at": 1798585365.860459,
      "description": null,
      "id": "book-vale",
      "name": "The Whispering Vale",
@@ -403,7 +413,7 @@
      "series_position": null,
      "speaker_profile_name": null,
      "status": "casting",
-     "updated_at": 1798424919.495911
+     "updated_at": 1798585365.860459
     }
    ],
    "render_stats": {
@@ -414,8 +424,8 @@
     "render_duration_seconds": 0.0,
     "render_hours_spent": 0.0,
     "sample_count": 0,
-    "since_date": "2026-12-28T02:28:40.137439+00:00",
-    "since_timestamp": 1798424920.137439,
+    "since_date": "2026-12-29T23:02:46.462891+00:00",
+    "since_timestamp": 1798585366.462891,
     "word_count": 0
    },
    "runtime_services": [
@@ -608,25 +618,25 @@
    ],
    "speakers": [
     {
-     "created_at": 1798424920.0328,
+     "created_at": 1798585366.3547149,
      "default_profile_name": "Mara Bright",
      "id": "spk-mara-bright",
      "name": "Mara Bright",
-     "updated_at": 1798424920.0328
+     "updated_at": 1798585366.3547149
     },
     {
-     "created_at": 1798424920.032264,
+     "created_at": 1798585366.354182,
      "default_profile_name": "Old Tom",
      "id": "spk-old-tom",
      "name": "Old Tom",
-     "updated_at": 1798424920.032264
+     "updated_at": 1798585366.354182
     },
     {
-     "created_at": 1798424920.0316842,
+     "created_at": 1798585366.353463,
      "default_profile_name": "Warm Narrator",
      "id": "spk-warm-narrator",
      "name": "Warm Narrator",
-     "updated_at": 1798424920.0316842
+     "updated_at": 1798585366.353463
     }
    ],
    "system_info": {
@@ -643,6 +653,6 @@
    "version": "2.0.0"
   }
  },
- "recordedAt": 1798424920,
+ "recordedAt": 1798585367,
  "version": 1
 }

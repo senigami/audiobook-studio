@@ -135,6 +135,11 @@ def _seed_library(data: Path) -> dict:
             cids.append(cid)
         books[alias] = (pid, cids)
 
+    # One cued line, so the demo shows the cue editor's note.
+    cue = {"kind": "narration", "performance": {"delivery": {"volume": "whisper"}}}
+    sql("UPDATE chapter_segments SET performance_data = ? WHERE id = ?",
+        json.dumps(cue), get_chapter_segments(books["ember"][1][0])[0]["id"])
+
     pid, cids = books["vale"]
     cast = {}
     for name, voice, color in (("Mara", "Mara Bright", "#c02a55"), ("Tom", "Old Tom", "#1e4fd8")):

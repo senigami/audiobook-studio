@@ -8,7 +8,7 @@ import pytest
 
 from app.engines.behavior import cue_support
 from app.tts_server.plugin_loader import PluginLoadError
-from app.tts_server.plugin_manifest import _validate_cue_models
+from app.tts_server.plugin_manifest import _validate_cue_models, _validate_cue_unsupported
 
 MODELS = {"setting": "model", "values": ["m4", "m3"], "recommended": "m4", "recommended_label": "Four", "labels": {"m2": "Two"}}
 ACTS = {"supports_prosody": True, "cue_models": MODELS}
@@ -99,3 +99,54 @@ def test_changing_a_cue_marks_only_that_line_for_rendering(tmp_path, monkeypatch
     with get_connection() as conn:
         status = dict(conn.execute("SELECT id, audio_status FROM chapter_segments").fetchall())
     assert (status[first], status[second]) == ("unprocessed", "done")
+
+
+@pytest.mark.parametrize("bad", ["pitch", ["loudness"], [1]])
+def test_a_wrong_cue_unsupported_shape_is_refused(bad):
+    with pytest.raises(PluginLoadError, match="behavior.cue_unsupported in tts_demo"):
+        _validate_cue_unsupported(bad, "tts_demo")
+
+
+def test_cue_support_reports_the_fields_the_engine_cannot_act():
+    assert cue_support({**ACTS, "cue_unsupported": ["pitch"]}, _schema("m4"), {"model": "m4"})["unsupported"] == ["pitch"]
+    assert cue_support(ACTS, _schema("m4"), {"model": "m4"})["unsupported"] == []
+
+
+@pytest.mark.parametrize("request_body,status", [({"model": "m2"}, 200), ({"enabled": True}, 400)])
+def test_an_engine_already_on_can_change_a_setting_while_unverified(tmp_path, request_body, status):
+    from types import SimpleNamespace
+
+    from fastapi.testclient import TestClient
+
+    from app.tts_server import server
+
+    plugin = SimpleNamespace(
+        engine_id="demo", plugin_dir=tmp_path, verified=False, manifest={}, verification_error=None,
+        engine=SimpleNamespace(settings_schema=lambda: _schema("m2", "m4")),
+    )
+    with patch.object(server, "_plugin_by_id", return_value=plugin), \
+         patch.object(server, "load_settings", return_value={"model": "m4", "enabled": True}), \
+         patch.object(server, "save_settings") as save, \
+         patch.object(server, "engine_status", return_value="unverified"), \
+         patch("app.tts_server.settings_store.save_state"), \
+         patch("app.tts_server.settings_store.calculate_verification_metadata", return_value={}):
+        response = TestClient(server.app).put("/engines/demo/settings", json={"settings": request_body})
+    assert response.status_code == status, response.text
+    assert save.called is (status == 200)
+
+
+def test_a_cued_xtts_line_in_a_mixed_chapter_sends_the_plain_words(tmp_path):
+    from app.domain import chunk_groups
+    from tts_engines.tts_mixed import handler
+
+    row = {"id": "s1", "text_content": "Hi.", "performance_data": {"kind": "narration", "performance": {"delivery": {"volume": "whisper"}}}}
+    with patch.object(chunk_groups, "resolve_profile_engine", return_value="xtts"):
+        (group,) = chunk_groups.rows_as_groups([row], "Voice")
+    with patch.object(handler, "update_segment"), patch.object(handler, "get_speaker_settings", return_value={}), \
+         patch.object(handler, "get_voice_profile_dir", return_value=tmp_path), \
+         patch.object(handler, "generate_via_bridge", return_value=0) as bridge, \
+         patch.object(handler, "_is_valid_segment_artifact", return_value=True), \
+         patch.object(handler, "update_segments_bulk"):
+        handler.render_one_group(group, tmp_path, lambda _: None, lambda: False, "job", False)
+    assert bridge.call_args.kwargs["text"] == "Hi."
+    assert "script" not in bridge.call_args.kwargs

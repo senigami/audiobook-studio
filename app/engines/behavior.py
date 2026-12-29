@@ -221,6 +221,7 @@ def cue_support(
     result: dict[str, Any] = dict.fromkeys(
         ("status", "setting", "current", "current_label", "recommended", "recommended_label")
     )
+    result["unsupported"] = list(behavior.get("cue_unsupported") or [])
     if not any(behavior.get(f"supports_{name}") for name in ("emotion_style", "prosody", "break")):
         return {**result, "status": "none"}
     models = behavior.get("cue_models")
@@ -231,6 +232,7 @@ def cue_support(
     current = str((settings or {}).get(key) or prop.get("default") or "")
     offered = models["recommended"] in (prop.get("enum") or [])
     return {
+        **result,
         "status": "acts" if current in models["values"] else "needs_setting",
         "setting": key,
         "current": current,

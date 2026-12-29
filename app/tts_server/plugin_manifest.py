@@ -324,6 +324,7 @@ def _validate_manifest(*, manifest: dict[str, Any], folder_name: str) -> None:
                 )
 
         _validate_cue_models(behavior.get("cue_models"), folder_name)
+        _validate_cue_unsupported(behavior.get("cue_unsupported"), folder_name)
 
         sanitize_cats = behavior.get("sanitize_categories")
         _validate_sanitize_categories(sanitize_cats, folder_name)
@@ -397,6 +398,18 @@ def _validate_cue_models(value: Any, folder_name: str) -> None:
             f"behavior.cue_models in {folder_name} needs a setting name, a list of values, a recommended "
             f"value from that list and its recommended_label (labels is optional)"
         )
+
+
+_CUE_FIELDS = ("pace", "pitch", "volume", "emotion", "acting_note", "pause_before_ms", "pause_after_ms")
+
+
+def _validate_cue_unsupported(value: Any, folder_name: str) -> None:
+    """Cue fields an engine cannot act; ``<field>_number`` means only a typed number. Absent is valid."""
+    if value is None:
+        return
+    allowed = {*_CUE_FIELDS, *(f"{name}_number" for name in _CUE_FIELDS)}
+    if not isinstance(value, list) or not all(isinstance(v, str) and v in allowed for v in value):
+        raise PluginLoadError(f"behavior.cue_unsupported in {folder_name} must be a list from {sorted(allowed)}")
 
 
 def _validate_sanitize_categories(sanitize_cats: Any, folder_name: str) -> None:

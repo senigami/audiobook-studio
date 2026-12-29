@@ -48,7 +48,7 @@ Azure styles are the richest current support for emotion → delivery mapping.
 
 ### 4. ElevenLabs
 
-**Shipped (plugin 1.1.0):** live renders send the cue as audio tags before the words on `eleven_v4` and `eleven_v3` (`[whispers]`, `[shouting]`, `[scared]`, `[short pause]`, `[long pause]`); other models get plain text. Pitch is left out and no `style` value is sent. The notes below are the earlier proposal.
+**Shipped (plugin 1.1.0):** live renders send the cue as audio tags before the words on `eleven_v4`, `eleven_v4_turbo` and `eleven_v3` (`[whispers]`, `[shouting]`, `[scared]`, `[short pause]`, `[long pause]`); other models get plain text. A typed pace number is sent as `[slowly]` or `[quickly]`, pitch is left out and no `style` value is sent. The notes below are the earlier proposal.
 
 Does **not** use SSML. Uses:
 - **Plain text** sent to the Multilingual v2 / Turbo v2.5 model
