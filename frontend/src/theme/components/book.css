@@ -459,6 +459,10 @@
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--border);
   background: var(--surface);
+  cursor: pointer;
+  /* Dragging a row to reorder it must not select its text. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .chapter-table__row:last-child {
@@ -496,7 +500,8 @@
   font-weight: 600;
   text-align: left;
   overflow-wrap: anywhere;
-  cursor: pointer;
+  /* The row takes the pointer; a drag that starts on a button does not reorder. */
+  pointer-events: none;
 }
 
 .chapter-table__open::after {
@@ -525,17 +530,19 @@
   background: var(--surface);
   color: var(--text-primary);
   font: inherit;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .chapter-table__subtitle {
   color: var(--text-secondary);
-  font-size: var(--type-caption);
+  font-size: var(--type-callout);
 }
 
 .chapter-table__capsule {
   flex: none;
   color: var(--text-muted);
-  font-size: var(--type-caption);
+  font-size: calc(var(--type-caption) + 0.0625rem);
   white-space: nowrap;
 }
 
@@ -562,14 +569,10 @@
   color: var(--error-text);
 }
 
-.chapter-table__play-btn,
-.chapter-table__play-gap {
+.chapter-table__play-btn {
   flex: none;
   width: 44px;
   height: 44px;
-}
-
-.chapter-table__play-btn {
   position: relative;
   z-index: 1;
   display: inline-flex;
@@ -579,7 +582,7 @@
   border: 0;
   border-radius: var(--radius-button);
   background: none;
-  color: var(--action-primary);
+  color: var(--text-primary);
   cursor: pointer;
 }
 
@@ -598,6 +601,20 @@
   position: relative;
   z-index: 1;
   flex: none;
+}
+
+.chapter-table__menu-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-button);
+  color: var(--text-primary);
+}
+
+.chapter-table__menu-icon:hover {
+  background: var(--glass-hover);
 }
 
 .chapter-table__chevron {

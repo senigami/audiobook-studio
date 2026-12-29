@@ -17,6 +17,12 @@ import { isSpokenLine } from '@/pages/ChapterEditor/audiobookRendering';
 import { findSplitOffset } from './SegmentSplitter';
 import { toCodePointOffset } from '@/utils/codePoints';
 
+// A 409 carries the server's reason, written for the person.
+function refusalOr(error: unknown, fallback: string): string {
+  const { status, message } = (error ?? {}) as { status?: number; message?: string };
+  return status === 409 && message ? message : fallback;
+}
+
 // The engine's synthesis buffer (chapter-editor-modes.md §7, ~500 chars for
 // XTTS). The server derives a per-engine limit from the plugin manifest, but
 // no chapter payload carries it to the browser yet.
@@ -67,7 +73,9 @@ const ReviseToolBody: React.FC = () => {
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftText, setDraftText] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<false | 'done' | 'play'>(false);
+  // The line to focus once its editor has closed under the keyboard.
+  const focusAfterCloseRef = useRef<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [splittingId, setSplittingId] = useState<string | null>(null);
@@ -111,6 +119,15 @@ const ReviseToolBody: React.FC = () => {
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
   }, [editingId]);
+
+  useEffect(() => {
+    const id = focusAfterCloseRef.current;
+    if (!id || editingId) return;
+    const line = document.querySelector<HTMLElement>(`[data-testid="line-${id}"]`);
+    if (!line) return;
+    focusAfterCloseRef.current = null;
+    line.focus();
+  }, [script, editingId]);
 
   const startEdit = useCallback((span: ScriptSpan) => {
     if (saving || editingId) return;
@@ -180,7 +197,10 @@ const ReviseToolBody: React.FC = () => {
       cancelEdit();
       return;
     }
-    setSaving(true);
+    // The buttons are disabled while saving; focus on one would fall to the
+    // page, where a letter switches mode.
+    textareaRef.current?.focus();
+    setSaving('done');
     setSaveError(null);
     try {
       if (!pendingSplit && newText !== editingSpan.text) await saveText(id, newText);
@@ -189,7 +209,7 @@ const ReviseToolBody: React.FC = () => {
       closeEditor();
     } catch (error) {
       console.error('Failed to save line edit', error);
-      setSaveError('Save failed. Try again.');
+      setSaveError(refusalOr(error, 'Save failed. Try again.'));
     } finally {
       setSaving(false);
     }
@@ -198,6 +218,7 @@ const ReviseToolBody: React.FC = () => {
   // Play in the open editor. A line that has to be split is no longer one line,
   // so its editor closes and the pieces play in order.
   const playEditedLine = async () => {
+    textareaRef.current?.focus();
     if (!editingSpan || saving || !draftText.trim()) return;
     const id = editingSpan.id;
     const { newText, splitOffset } = draftLine(editingSpan);
@@ -210,18 +231,19 @@ const ReviseToolBody: React.FC = () => {
       void preview.play([id]);
       return;
     }
-    setSaving(true);
+    setSaving('play');
     setSaveError(null);
     let ids = [id];
     try {
       if (!pendingSplit && newText !== editingSpan.text) await saveText(id, newText);
       if (splitOffset !== null) {
         ids = await splitLine(id, newText, splitOffset, false);
+        focusAfterCloseRef.current = ids[0] ?? null;
         closeEditor();
       }
     } catch (error) {
       console.error('Failed to save line edit', error);
-      setSaveError('Save failed. Try again.');
+      setSaveError(refusalOr(error, 'Save failed. Try again.'));
       return;
     } finally {
       setSaving(false);
@@ -245,7 +267,7 @@ const ReviseToolBody: React.FC = () => {
       setFocusedId(null);
     } catch (error) {
       console.error('Failed to split line', error);
-      setSplitError('Split failed. Try again.');
+      setSplitError(refusalOr(error, 'Split failed. Try again.'));
     } finally {
       setSplittingId(null);
     }
@@ -255,7 +277,7 @@ const ReviseToolBody: React.FC = () => {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      cancelEdit();
+      if (!saving) cancelEdit();
       return;
     }
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
@@ -284,7 +306,10 @@ const ReviseToolBody: React.FC = () => {
           value={draftText}
           onChange={(event) => setDraftText(event.target.value)}
           onKeyDown={handleTextareaKeyDown}
-          disabled={saving || Boolean(pendingSplit)}
+          // Not disabled: that would drop the focus. Play leaves it writable, so
+          // typing goes on into the line.
+          readOnly={Boolean(pendingSplit) || saving === 'done' || (saving === 'play' && willSplit)}
+          aria-busy={Boolean(saving)}
           aria-label="Edit line text"
           rows={Math.max(2, draftText.split('\n').reduce((rows, part) => rows + Math.max(1, Math.ceil(part.length / 64)), 0))}
         />
@@ -300,14 +325,14 @@ const ReviseToolBody: React.FC = () => {
         {state === 'error' && <p className="revise-editor__error" role="alert">{preview.errorMessage}</p>}
         <div className="revise-editor__actions">
           <span className="revise-editor__status" role="status">{status}</span>
-          <button type="button" className="inspector-btn inspector-btn--plain" onClick={cancelEdit} disabled={saving}>
+          <button type="button" className="inspector-btn inspector-btn--plain" onClick={cancelEdit} disabled={Boolean(saving)}>
             Cancel
           </button>
           <button
             type="button"
             className="inspector-btn inspector-btn--accent"
             onClick={() => void commitEdit()}
-            disabled={saving || draftText.trim().length === 0}
+            disabled={Boolean(saving) || draftText.trim().length === 0}
           >
             {saving ? 'Saving…' : 'Done'}
           </button>
@@ -315,10 +340,9 @@ const ReviseToolBody: React.FC = () => {
             type="button"
             className="inspector-btn inspector-btn--filled"
             onClick={() => void playEditedLine()}
-            disabled={saving || draftText.trim().length === 0}
+            disabled={Boolean(saving) || draftText.trim().length === 0}
             aria-keyshortcuts="Alt+Space"
           >
-            <PlayIcon state={state} />
             {state === 'rendering' ? 'Rendering…' : state === 'playing' ? 'Pause' : 'Play'}
           </button>
         </div>
@@ -368,6 +392,7 @@ const ReviseToolBody: React.FC = () => {
           script={script}
           characters={characters}
           label="Chapter text. Arrow keys move between lines; Enter edits the line."
+          activeSpanId={spans.find((span) => preview.stateOf(span.id) === 'playing')?.id ?? null}
           isNavigable={isNavigable}
           onActivate={startEdit}
           glyphsFor={(span) => castGlyphsForSpan(span)}

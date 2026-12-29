@@ -1,4 +1,4 @@
-import{j as s,r as f,R as D,$ as B}from"./index-xspvnuEi.js";const R=({page:o,links:i,children:a,...t})=>s.jsx("a",{...t,href:i.href(o),onClick:n=>{n.metaKey||n.ctrlKey||n.shiftKey||n.altKey||(n.preventDefault(),i.open(o))},children:a}),N=`---
+import{j as s,r as f,R as D,$ as B}from"./index-CPkO7o04.js";const R=({page:o,links:i,children:a,...t})=>s.jsx("a",{...t,href:i.href(o),onClick:n=>{n.metaKey||n.ctrlKey||n.shiftKey||n.altKey||(n.preventDefault(),i.open(o))},children:a}),N=`---
 title: Authentication & Rate Limiting
 summary: Every gateway route needs the key, and every caller is rate-limited.
 ---
@@ -1698,7 +1698,7 @@ screen: chapter
 
 ## Playing one line
 
-**In Revise every line has a Play button, and in Write it sits beside the paragraph your cursor is in** (Option+Space does the same). A line with audio plays at once. A changed or missing one is saved and rendered first, then played. Press again to stop. A cloud voice uses credits for each line it renders this way.
+**In Revise every line has a Play button, and in Write it sits beside the paragraph your cursor is in or you point at** (Option+Space does the same). A line with audio plays at once. A changed or missing one is saved and rendered first, then played. Press again to stop. A cloud voice uses credits for each line it renders this way.
 
 ## Stage view
 
@@ -1752,7 +1752,7 @@ While a chapter renders, a progress bar takes the place of its status. When ever
 
 ## Reorder and manage
 
-**Drag chapters into order;** the order carries through to assembly. Each chapter's menu can rename it, queue it, export a video sample, download its audio, reset its audio, or delete it (with Undo). Word, character and length counts update as you edit.
+**Drag a chapter's row into order;** the order carries through to assembly. Each chapter's menu can rename it, render it, export a video sample, download its audio, reset its audio, or delete it (with Undo). Word, character and length counts update as you edit.
 `,dn=`---
 title: Cast
 summary: The Cast tab is the book's call sheet: who speaks, in which voice, and how much.

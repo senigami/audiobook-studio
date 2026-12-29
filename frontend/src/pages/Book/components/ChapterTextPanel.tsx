@@ -10,6 +10,8 @@ import type { Chapter } from '@/types';
 export interface ChapterEditorHandle {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   text: string;
+  /** The text as last saved; the stored lines were cut from it. */
+  savedText: string;
   /**
    * Saves a changed draft, showing the preview first only when voice
    * assignments would be lost. False when nothing may follow: not saved.
@@ -254,7 +256,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
 
       {canEditDirectly ? (
         <div className={EditorAside ? 'chapter-text-panel__editor chapter-text-panel__editor--aside' : 'chapter-text-panel__editor'}>
-        {EditorAside && <EditorAside textareaRef={textareaRef} text={chapterText.text} save={saveForPlay} />}
+        {EditorAside && <EditorAside textareaRef={textareaRef} text={chapterText.text} savedText={chapterText.chapter?.text_content ?? ''} save={saveForPlay} />}
         <textarea
           ref={textareaRef}
           aria-label="Chapter manuscript text"

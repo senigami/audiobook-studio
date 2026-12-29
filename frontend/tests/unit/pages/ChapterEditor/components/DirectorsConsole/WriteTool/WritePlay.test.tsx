@@ -133,6 +133,19 @@ describe('Write', () => {
     await waitFor(() => expect(emitToast).toHaveBeenCalledWith('This chapter changed somewhere else', expect.anything(), expect.anything()));
     expect(box).toHaveValue('My edit.\nSecond paragraph.');
     expect(getSnapshot().audioUrl).toBeNull();
-    expect(api.fetchScriptView).not.toHaveBeenCalled();
+    expect(api.generateSegments).not.toHaveBeenCalled();
+  });
+
+  it('names every paragraph a stored line holds', async () => {
+    mockChapter = { ...rendered, text_content: 'One.\nTwo.\nThree.\nFour.' };
+    vi.mocked(api.fetchScriptView).mockResolvedValue({
+      chapter_id: 'c1', base_revision_id: null, paragraphs: [], render_batches: [], audio_groups: [],
+      spans: [span('s1', 'One.\nTwo.\nThree.\nFour.', 's1.wav')],
+    });
+    const box = await renderWrite();
+    placeCaret(box, box.value.indexOf('Three'));
+
+    const button = await screen.findByRole('button', { name: 'Play paragraphs 1 to 4' });
+    expect(button).toHaveAttribute('title', 'Play paragraphs 1 to 4');
   });
 });

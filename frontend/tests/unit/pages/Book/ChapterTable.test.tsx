@@ -123,9 +123,9 @@ describe('ChapterTable', () => {
 
     const betaRow = screen.getByTestId('chapter-table-row-chapter-b');
 
-    // Queue Chapter — Beta has no audio and char_count < threshold, so fires directly.
+    // Render chapter: Beta has no audio and char_count < threshold, so fires directly.
     fireEvent.click(within(betaRow).getByRole('button', { name: 'More actions for Beta' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Queue Chapter' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Render chapter' }));
     expect(onQueueChapter).toHaveBeenCalledWith(chapters[0]);
 
     // Reset Audio — must open a confirm modal first.
@@ -464,7 +464,7 @@ describe('ChapterTable', () => {
     // Alpha is fully rendered (has_wav: true).
     const alphaRow = screen.getByTestId('chapter-table-row-chapter-a');
     fireEvent.click(within(alphaRow).getByRole('button', { name: 'More actions for Alpha' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Queue Chapter' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Render chapter' }));
 
     // Prop must NOT fire yet — modal must appear first.
     expect(onQueueChapter).not.toHaveBeenCalled();
@@ -502,7 +502,7 @@ describe('ChapterTable', () => {
 
     const row = screen.getByTestId('chapter-table-row-chapter-large');
     fireEvent.click(within(row).getByRole('button', { name: 'More actions for Beta' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Queue Chapter' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Render chapter' }));
 
     expect(onQueueChapter).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('dialog');
@@ -532,7 +532,7 @@ describe('ChapterTable', () => {
 
     const alphaRow = screen.getByTestId('chapter-table-row-chapter-a');
     fireEvent.click(within(alphaRow).getByRole('button', { name: 'More actions for Alpha' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Queue Chapter' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Render chapter' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(onQueueChapter).not.toHaveBeenCalled();

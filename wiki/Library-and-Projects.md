@@ -36,8 +36,8 @@ Edit the book's title, author, series, description and cover here. These become 
 
 - **New chapter:** suggests the next chapter number and gives you three ways in: **Start blank** (opens the chapter in Write), **Upload**, or **Paste**.
 - **Add chapters from files:** drop several `.docx`, `.txt` or `.md` files on the Add chapters sheet or the import bar. Each file gets a row marked Ready, Reading or Not supported, and one button adds them all. Word files come in as plain paragraphs. Markdown marks such as `#` and `**` are left out so the narrator doesn't read them aloud.
-- **Reorder:** drag chapters into place.
-- **Chapter menu:** rename the chapter, queue it, export a video sample, download its audio, reset its audio, or delete it (with Undo). While it renders, the menu offers only Rename.
+- **Reorder:** drag a chapter's row into place.
+- **Chapter menu:** rename the chapter, render it, export a video sample, download its audio, reset its audio, or delete it (with Undo). While it renders, the menu offers only Rename.
 
 ### The chapter list
 
@@ -87,7 +87,7 @@ On a phone, the four modes sit in a bar at the bottom of the screen, the panel b
 
 ### Playing one line
 
-In **Revise**, every line has a **Play** button. In **Write**, the button sits beside the paragraph your cursor is in. A line that already has audio plays at once. A changed or missing one is saved and rendered first, then played, and Render chapter does not render it again. Press the button again to stop. A cloud voice uses credits for each line it renders this way.
+In **Revise**, every line has a **Play** button. In **Write**, the button sits beside the paragraph your cursor is in, and beside the one you point at. If several paragraphs are saved as one piece, the button says so and plays them together. A line that already has audio plays at once. A changed or missing one is saved and rendered first, then played, and Render chapter does not render it again. Press the button again to stop. A cloud voice uses credits for each line it renders this way.
 
 ### Saving and conflicts
 

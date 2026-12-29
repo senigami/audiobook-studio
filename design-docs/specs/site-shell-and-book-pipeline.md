@@ -34,7 +34,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
-| 1.28.0 | 2026-12-29 | **Chapter row and line preview.** §3.2: the whole Contents row opens its chapter, rename moves to the row menu, the column headers and status orb give way to a subtitle and a status capsule, and "Book ready" is a quiet header line. Revise has a Play button on every spoken line and in the open editor, Write one beside the paragraph with the caret (Option+Space in both); a press renders only what has no current audio. Write opens editable. Render chapter is quiet while the render is up to date. |
+| 1.28.0 | 2026-12-29 | **Chapter row and line preview.** §3.2: the whole Contents row opens its chapter, rename moves to the row menu, the column headers and status orb give way to a subtitle and a status capsule, and "Book ready" is a quiet header line. Revise has a Play button on every spoken line and in the open editor, Write one beside the paragraph with the caret (Option+Space in both); a press renders only what has no current audio. Write opens editable. Render chapter is quiet while the render is up to date. A row drags to reorder from anywhere, its title included, and a drag never opens it. The row menu says "Render chapter". Write also shows Play under the pointer and names every paragraph a stored line holds. Revise keeps the focus in the line while it saves and shows the server's reason when an edit is refused, as Cast does. |
 | 1.27.5 | 2026-12-29 | The Credits card says the Studio Narrator voice is free to use and credit is optional; its voice licence link is gone (#378). |
 | 1.27.4 | 2026-12-29 | §2.7 describes the series suggestions (#196). No behavior change. |
 | 1.27.3 | 2026-12-29 | Corrections: Help is §2.8, its row keeps the open topic, and a ticked chapter can always be unticked in the assembly picker. |
@@ -235,9 +235,10 @@ The stages MUST be real routes. The route itself is authoritative for which stag
 
 Manuscript owns chapter organization and source-text editing:
 
-- Chapter list with reorder, rename, add/import, queue, reset audio, delete, and export-sample actions. There are no column headers.
+- Chapter list with reorder, rename, add/import, render, reset audio, delete, and export-sample actions. There are no column headers.
 - Each row shows the chapter number, the title over a subtitle (word count, and the audio length when there is audio), a status capsule ("Rendered", "Changed", "Error") or plain "Not rendered", a Play button when there is audio, the row menu and a chevron. While a job is active the progress bar takes the capsule and Play place and the menu offers only Rename. At narrow widths (≤640px) the capsule is hidden.
-- A click anywhere on the row opens the chapter; Play, the menu and the progress bar do not. The title is the row's one keyboard control for opening, stretched over the row, so no button is nested in another.
+- A click anywhere on the row opens the chapter; Play, the menu and the progress bar do not. The title is the row's one keyboard control for opening, so no button is nested in another. The pointer passes through it to the row, because a drag cannot start on a button.
+- Dragging any part of a row that is not a button or field reorders it. A drag never opens the chapter and selects no text.
 - Rename is in the row menu. The title becomes a field: Enter or leaving it saves, Escape cancels, and Enter and Escape return focus to the menu button.
 - When every chapter is rendered, a quiet "Book ready" line in the header opens Publish. New chapter is the stage's only filled button.
 - Lifecycle capsules derived from chapter data, not from a backend lifecycle field.
@@ -280,7 +281,7 @@ Studio is the chapter editing and per-line voice assignment workspace.
 - Stage directions and cues use `performance_data` as defined in [performance-script-format.md](performance-script-format.md). Stage directions are not spoken. The annotation gutter marks directions and cues beside their lines.
 - Listen highlights the playing line in the canvas and clicking a line seeks to it. The inspector offers session-only pins and notes in one list. F pins the current line and N focuses its note. Rendered lines play in order when there is no stitched chapter audio.
 - Revise shows each spoken line on its own row with a Play button ("Play line 3") at its left, and opens an inline editor with Cancel, Done and Play. Done saves and re-renders only that line. Long segments can be split. The inspector quotes the selected line.
-- Write edits the chapter text in the same reading face as the other modes, with no card around it and sentence-case labels. It opens editable for every chapter, and a new blank chapter has the cursor in the text. Draft and Ready chapters autosave. Changes to a Cast or Rendered chapter are committed with Commit changes, through the preview. One Play button follows the paragraph (a line of the text box) that holds the caret. Focus hides the inspector and collapses the app rail.
+- Write edits the chapter text in the same reading face as the other modes, with no card around it and sentence-case labels. It opens editable for every chapter, and a new blank chapter has the cursor in the text. Draft and Ready chapters autosave. Changes to a Cast or Rendered chapter are committed with Commit changes, through the preview. A Play button follows the paragraph (a line of the text box) that holds the caret, and another the paragraph under the pointer. When a stored line holds several paragraphs, the button names them all ("Play paragraphs 1 to 4"), and those are what play. Focus hides the inspector and collapses the app rail.
 
 **Line preview (Revise and Write).** `useLinePreview` is the one place that decides whether a press plays or renders first.
 
@@ -289,8 +290,9 @@ Studio is the chapter editing and per-line voice assignment workspace.
 - A second press while rendering or playing stops. A render already asked for is not cancelled, and is not asked for twice while it runs.
 - A failed render shows an error on that line and plays nothing. Leaving the mode or the chapter starts no audio later.
 - Option+Space (matched on `event.code`) plays the line being edited or focused, or the paragraph with the caret, and types nothing.
-- The editor's status reads "Changed. Play renders it first.", "Rendering this line…", "Playing", "Ready to play", or "Not rendered. Play renders it first." Play saves a changed line first and keeps the editor open; a line that has to be split closes the editor and plays its pieces.
+- The editor's status reads "Changed. Play renders it first.", "Rendering this line…", "Playing", "Ready to play", or "Not rendered. Play renders it first." Play saves a changed line first and keeps the editor open, with the focus and typing still in the line; a line that has to be split closes the editor and plays its pieces.
 - In Write, Play saves a changed draft first. It opens the preview ("Commit and Play") only when voice assignments would be lost, and a refused save (409) keeps the draft and plays nothing.
+- A 409 from a line edit or split shows the server's message. In Cast, a 409 that names a newer revision is a conflict; any other 409 is a refusal whose message is shown.
 - At phone width (≤640px) every mode is in a bottom bar, the inspector is a sheet above it (collapsed, Cast shows its voices as chips with "+ Voice"; the grabber expands it), Render chapter moves into More, and there is no status bar or inspector toggle. On Air shows in a strip above the bar.
 
 A character without a saved color receives a stable color derived from its identity.

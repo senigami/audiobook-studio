@@ -23,7 +23,7 @@ screen: chapter
 
 ## Playing one line
 
-**In Revise every line has a Play button, and in Write it sits beside the paragraph your cursor is in** (Option+Space does the same). A line with audio plays at once. A changed or missing one is saved and rendered first, then played. Press again to stop. A cloud voice uses credits for each line it renders this way.
+**In Revise every line has a Play button, and in Write it sits beside the paragraph your cursor is in or you point at** (Option+Space does the same). A line with audio plays at once. A changed or missing one is saved and rendered first, then played. Press again to stop. A cloud voice uses credits for each line it renders this way.
 
 ## Stage view
 

@@ -29,4 +29,4 @@ While a chapter renders, a progress bar takes the place of its status. When ever
 
 ## Reorder and manage
 
-**Drag chapters into order;** the order carries through to assembly. Each chapter's menu can rename it, queue it, export a video sample, download its audio, reset its audio, or delete it (with Undo). Word, character and length counts update as you edit.
+**Drag a chapter's row into order;** the order carries through to assembly. Each chapter's menu can rename it, render it, export a video sample, download its audio, reset its audio, or delete it (with Undo). Word, character and length counts update as you edit.

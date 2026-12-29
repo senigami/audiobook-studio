@@ -54,11 +54,11 @@ export function lineAtFraction(file: LineAudioFile, spokenLines: ScriptSpan[], f
 }
 
 /**
- * The lines whose text overlaps this part of the chapter's plain text.
- * Whitespace is ignored when matching, because splitting into lines does not
- * keep it exactly.
+ * Where each line sits in the chapter's plain text. Whitespace is ignored when
+ * matching, because splitting into lines does not keep it exactly. A line not
+ * found as written (unsaved text) is left out.
  */
-export function lineIdsInRange(text: string, spans: ScriptSpan[], start: number, end: number): string[] {
+export function lineRangesInText(text: string, spans: ScriptSpan[]): { id: string; start: number; end: number }[] {
   let squeezed = '';
   const origin: number[] = [];
   for (let index = 0; index < text.length; index += 1) {
@@ -66,7 +66,7 @@ export function lineIdsInRange(text: string, spans: ScriptSpan[], start: number,
     squeezed += text[index];
     origin.push(index);
   }
-  const ids: string[] = [];
+  const ranges: { id: string; start: number; end: number }[] = [];
   let cursor = 0;
   for (const span of spans) {
     const needle = span.text.replace(/\s+/g, '');
@@ -74,9 +74,14 @@ export function lineIdsInRange(text: string, spans: ScriptSpan[], start: number,
     const found = squeezed.indexOf(needle, cursor);
     if (found < 0) continue;
     cursor = found + needle.length;
-    if (origin[found] < end && origin[cursor - 1] >= start) ids.push(span.id);
+    ranges.push({ id: span.id, start: origin[found], end: origin[cursor - 1] + 1 });
   }
-  return ids;
+  return ranges;
+}
+
+/** The lines whose text overlaps this part of the chapter's plain text. */
+export function lineIdsInRange(text: string, spans: ScriptSpan[], start: number, end: number): string[] {
+  return lineRangesInText(text, spans).filter((line) => line.start < end && line.end > start).map((line) => line.id);
 }
 
 /** Option+Space on a Mac types a non-breaking space, so match the physical key. */

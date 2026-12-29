@@ -83,6 +83,10 @@
   flex-direction: column;
 }
 
+.chapter-lines__paragraph:has(.chapter-lines__row) {
+  padding: 0;
+}
+
 .chapter-lines__paragraph {
   display: flex;
   gap: var(--space-2);
@@ -231,7 +235,7 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-2);
-  border: 1px solid var(--border);
+  border: 2px solid var(--action-primary);
   border-radius: var(--radius-card);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
@@ -353,7 +357,7 @@
 .listen-now__subtitle,
 .listen-list__subtitle {
   overflow: hidden;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: var(--type-caption);
   text-overflow: ellipsis;
   white-space: nowrap;

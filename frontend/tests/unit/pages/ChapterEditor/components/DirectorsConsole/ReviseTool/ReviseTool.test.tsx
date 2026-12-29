@@ -430,4 +430,41 @@ describe('Revise Play', () => {
     expect(fireEvent.keyDown(field, { key: '\u00a0', code: 'Space', altKey: true })).toBe(false);
     await waitFor(() => expect(getSnapshot().audioUrl).toContain('filename=s1.wav'));
   });
+
+  it('keeps the editor writable and focused while Play saves', async () => {
+    let finishSave: () => void = () => undefined;
+    const save = mockUpdateSegment;
+    mockUpdateSegment = vi.fn(async (id: string, patch: { text_content: string }) => {
+      await new Promise<void>((resolve) => { finishSave = resolve; });
+      return save(id, patch);
+    });
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    const field = await screen.findByRole('textbox', { name: 'Edit line text' });
+    fireEvent.change(field, { target: { value: 'A new first line.' } });
+    fireEvent.keyDown(field, { key: '\u00a0', code: 'Space', altKey: true });
+
+    await waitFor(() => expect(field).toHaveAttribute('aria-busy', 'true'));
+    expect(field).not.toBeDisabled();
+    expect(field).not.toHaveAttribute('readonly');
+    expect(field).toHaveFocus();
+    await act(async () => finishSave());
+    await waitFor(() => expect(getSnapshot().audioUrl).toContain('filename=s1.wav'));
+    expect(field).toHaveFocus();
+  });
+
+  it("shows the server's own words when it refuses an edit", async () => {
+    const message = 'This line no longer matches the chapter text. Open Write, check the text and save it, then try again.';
+    mockUpdateSegment = vi.fn(async () => { throw Object.assign(new Error(message), { status: 409 }); });
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    const field = await screen.findByRole('textbox', { name: 'Edit line text' });
+    fireEvent.change(field, { target: { value: 'A new first line.' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(mockGenerateSegments).not.toHaveBeenCalled();
+  });
 });

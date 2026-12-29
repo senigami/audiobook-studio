@@ -12,7 +12,7 @@ real caller (Task 005) will pass.
 """
 from app.db.nlp import split_into_sentences
 from app.db.segments import segment_text_hash
-from app.db.segment_alignment import align_render_blocks
+from app.db.segment_alignment import RowOutcome, _drop_unsafe, align_render_blocks
 
 
 def _row(id_, text, audio_status="done", **extra):
@@ -354,3 +354,20 @@ def test_row_sharing_a_split_sentence_splits_around_an_edit_elsewhere_in_it():
     assert a.pieces[0].keeps_original_id
     assert b.kind == "unchanged"
     assert result.new_sentence_indices == [0]
+
+
+def test_drop_unsafe_turns_overlapping_outcomes_into_a_valid_tiling():
+    sentences = ["Hello there. ", "Bye now. "]
+    text = "".join(sentences)
+    outcomes = [
+        RowOutcome("unchanged", "a", 0, 13, "Hello there. "),
+        RowOutcome("unchanged", "b", 6, 13, "there. "),
+        RowOutcome("unchanged", "c", 13, 22, "Bye now. "),
+    ]
+
+    safe, new = _drop_unsafe(outcomes, sentences)
+
+    assert [(o.row_id, o.kind) for o in safe] == [("a", "unchanged"), ("b", "deleted"), ("c", "unchanged")]
+    placed = [(o.start_offset, o.end_offset) for o in safe if o.kind != "deleted"]
+    assert placed == [(0, 13), (13, len(text))]
+    assert new == []

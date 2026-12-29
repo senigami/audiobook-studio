@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Reorder } from 'framer-motion';
-import { ChevronRight, Download, Pause, Pencil, Play, RefreshCw, Trash2, Video } from 'lucide-react';
+import { ChevronRight, Download, Pause, Pencil, Play, RefreshCw, Trash2, Video, MoreHorizontal } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { PredictiveProgressBar } from '@/components/progress/PredictiveProgressBar/PredictiveProgressBar';
@@ -116,6 +116,9 @@ export function ChapterTable({
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const menuRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
+  // Reordering ends with a click on the dragged row, which must not open it.
+  const draggedRef = useRef(false);
+
   const finishRename = (chapter: Chapter, next: string | null, fromKeyboard: boolean) => {
     setRenamingId(null);
     const title = next?.trim();
@@ -206,8 +209,9 @@ export function ChapterTable({
               value={chapter}
               className={selected ? 'chapter-table__row chapter-table__row--selected' : 'chapter-table__row'}
               data-testid={`chapter-table-row-${chapter.id}`}
-              onClick={onOpenChapter ? () => onOpenChapter(chapter.id) : undefined}
-              style={onOpenChapter ? { cursor: 'pointer' } : undefined}
+              onPointerDown={() => { draggedRef.current = false; }}
+              onDragStart={() => { draggedRef.current = true; }}
+              onClick={() => { if (!draggedRef.current) (onOpenChapter ?? onSelectChapter)(chapter.id); }}
             >
               <span className="chapter-table__number" aria-hidden="true">{index + 1}</span>
 
@@ -217,7 +221,8 @@ export function ChapterTable({
                     <RenameField title={chapter.title} onDone={(next, fromKeyboard) => finishRename(chapter, next, fromKeyboard)} />
                   </div>
                 ) : (
-                  // The one button that opens the row; its ::after covers the whole row.
+                  // The keyboard's way to open the row. The pointer goes through it to the
+                  // row, because a drag cannot start on a button.
                   <button
                     type="button"
                     className="chapter-table__open"
@@ -301,9 +306,11 @@ export function ChapterTable({
                           }
                         }}
                       >
-                        {isChapterPlaying ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+                        {isChapterPlaying
+                          ? <Pause size={16} fill="currentColor" aria-hidden="true" />
+                          : <Play size={16} fill="currentColor" aria-hidden="true" />}
                       </button>
-                    ) : <span className="chapter-table__play-gap" />}
+                    ) : null}
                 </>
               )}
 
@@ -314,12 +321,13 @@ export function ChapterTable({
               >
                     <ActionMenu
                       entityLabel={chapter.title}
+                      trigger={<span className="chapter-table__menu-icon"><MoreHorizontal size={18} aria-hidden="true" /></span>}
                       // While a job is active only Rename is safe to offer.
                       items={[
                         { label: 'Rename', icon: Pencil, onClick: () => setRenamingId(chapter.id) },
                         ...(activeJob ? [] : [
                         {
-                          label: 'Queue Chapter',
+                          label: 'Render chapter',
                           icon: RefreshCw,
                           disabled: !anyEnginesEnabled,
                           onClick: () => handleQueueWithGuard(chapter),
