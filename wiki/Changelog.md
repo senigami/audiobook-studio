@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 ## [Fixed] - 2026-12-29
 
 - **Part of a sentence can have its own voice:** in **Cast**, drag across the words you want, such as only the quote in "The character voice," said the narrator, then choose **Assign**. The button used to do nothing.
+- **Hugging Face search works again:** the Discover tab and importing a voice failed with an error, because Hugging Face's own library had changed.
 - **Words painted one at a time read as one phrase:** each word used to be recorded on its own, which sounded choppy.
 - **No made-up countdown on a new engine:** the first time you rendered with an engine Studio hadn't timed yet, a line could show a countdown based on a guess. It now waits until there is real progress.
 - **XTTS turns on even if you quit early:** closing Studio during the first voice check, while the model was still downloading, used to leave XTTS off for good. Studio now checks again the next time it starts.

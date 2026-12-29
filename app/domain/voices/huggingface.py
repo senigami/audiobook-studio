@@ -273,7 +273,7 @@ class HFHubClient:
         self._api = HfApi()
 
     def search_models(self, *, tag: str, query: Optional[str] = None) -> list[dict[str, Any]]:
-        models = self._api.list_models(tags=[tag], search=query, cardData=False)
+        models = self._api.list_models(filter=tag, search=query)
         results: list[dict[str, Any]] = []
         for model in models:
             results.append(
@@ -288,7 +288,7 @@ class HFHubClient:
 
     def get_model_card(self, hub_id: str, *, revision: Optional[str] = None) -> dict[str, Any]:
         validate_hub_id(hub_id)
-        info = self._api.model_info(hub_id, revision=revision, cardData=True)
+        info = self._api.model_info(hub_id, revision=revision)
         card_data = info.card_data
         license_id = None
         languages: list[str] = []
