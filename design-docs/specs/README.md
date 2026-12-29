@@ -18,8 +18,8 @@ Last updated: 2026-12-27
 | [design-system.md](design-system.md) | Design tokens, theming (System/Light/Dark, no-flash), type scale, voice-pill tints, shared UI primitives, iconography (lucide canonical), attribution encoding (§9.6 color=identity / variation=text / collision=flag), responsive breakpoints, accessibility baseline | 1.40.3 |
 | [audio-player.md](audio-player.md) | Global single-owner audio player: `playerBus` store, one `<audio>` in `PlayerBar`, full VCR transport (lucide icons). **Scope-agnostic** — no segment/chapter toggle; scrub representation is duration-driven; far-right `AudioLines` opens an expandable scrubbing-waveform **tape** (paged/moving motion, click+drag scrub, cover-slider zoom presets, minimap, m:ss ruler, fixed-grid rendering); peaks browser-decoded below a duration cap, server sidecar above. Visibility keys on playback state + persists across all routes; content-owned play affordances (§4.1). Tape shipped live (see wiki/Changelog.md) | 1.6.15 |
 | [live-events.md](live-events.md) | WebSocket live event topics, envelope schema, reconnect/bootstrap contract | 1.10.2 |
-| [queue-jobs.md](queue-jobs.md) | Job statuses, allowed transitions, two-store model, terminal-reset semantics, rebuild-vs-queue reuse (§3.7), broadcast routing, presentation surfaces | 1.44.0 |
-| [text-processing.md](text-processing.md) | Six-stage text pipeline (clean→split→pack→group→assign→render), invariants on packing and grouping | 1.5.1 |
+| [queue-jobs.md](queue-jobs.md) | Job statuses, allowed transitions, two-store model, terminal-reset semantics, rebuild-vs-queue reuse (§3.7), broadcast routing, presentation surfaces | 1.44.1 |
+| [text-processing.md](text-processing.md) | Six-stage text pipeline (clean→split→pack→group→assign→render), invariants on packing and grouping | 1.5.2 |
 | [testing-standards.md](testing-standards.md) | Binding rules R1–R4, mock-boundary discipline, test classification rubric | 1.0.13 |
 | [system-architecture.md](system-architecture.md) | Two-process model (Studio + TTS Server), boot sequence, component ownership boundaries; boot must not host destructive reconciliation (I13) | 1.13.2 |
 | [data-model.md](data-model.md) | SQLite schema, state.json structure, voice directory layout V2; segment-audio artifacts (group→filename fan-out) + orphan GC; source-of-truth = validated metadata, not file existence; versioned transactional schema-migration runner (§ Migration) | 1.37.0 |
@@ -35,7 +35,7 @@ Last updated: 2026-12-27
 | [code-organization.md](code-organization.md) | Repo layout, module boundary rules, file-size norms, import constraints | 1.7.0 |
 | [security.md](security.md) | Path containment pattern, API key auth, input validation, CodeQL requirements | 1.8.1 |
 | [install-distribution.md](install-distribution.md) | `run.sh` behaviour, env var reference, Pinokio wrapper, first-run defaults, GitHub install/trust flow (URL validation, preview/confirm staging, registry-membership trust model), pinned installs (`requirements.lock`) | 1.9.2 |
-| [glossary.md](glossary.md) | Canonical term definitions — word/sentence/span/paragraph/segment. Owner ruling: "segment" = the render block (current code calls this "render group"/"batch"); "span" = a selection assigned to a speaker (sentence-level today, word-level planned). Rename execution not yet scoped. | 1.1.2 |
+| [glossary.md](glossary.md) | Canonical term definitions — word/sentence/span/paragraph/segment. Owner ruling: "segment" = the render block (current code calls this "render group"/"batch"); "span" = a selection assigned to a speaker (a sentence, or some of its words). Rename execution not yet scoped. | 1.1.3 |
 
 ---
 

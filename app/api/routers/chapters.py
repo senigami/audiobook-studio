@@ -17,11 +17,12 @@ from ...utils.text.textops import compute_chapter_metrics, get_text_stats
 from ...utils.text.manuscript_import import (
     UnreadableManuscriptError, UnsupportedManuscriptError, manuscript_text_from_upload,
 )
+from ...db.projects import get_project
 from ...db.state import get_jobs, get_settings
 from ...db.state import update_job
 from ...core.constants import DEFAULT_VOICE_SENTINEL
 from ..ws import broadcast_chapter_updated, broadcast_queue_update
-from ...domain.chunk_groups import rows_as_groups, load_chunk_segments
+from ...domain.chunk_groups import default_voice_profile, load_chunk_segments, rows_as_groups
 from ...db.chapter_locks import ChapterLockHeldError
 from ...db.chapters import ChapterTextConflict
 from ...db.segment_contiguity import ContiguityViolation
@@ -249,9 +250,7 @@ def api_get_chapter_render_groups(project_id: str, chapter_id: str):
     if not chapter or chapter.get("project_id") != project_id:
         return JSONResponse({"status": "error", "message": "Chapter not found"}, status_code=404)
 
-    chapter_default = chapter.get("speaker_profile_name")
-    settings_default = get_settings().get("default_speaker_profile")
-    default_profile = chapter_default or settings_default or None
+    default_profile = default_voice_profile(None, chapter, get_project(project_id) or {}, get_settings())
 
     segments = load_chunk_segments(chapter_id)
     groups = rows_as_groups(segments, default_profile)
