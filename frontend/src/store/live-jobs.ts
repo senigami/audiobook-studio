@@ -1,4 +1,5 @@
 import type { StudioJobEvent, StudioJobStatus } from '@/api/contracts/events';
+import type { ActiveSegmentMapEntry } from '@/types';
 import { isSegmentScopedJob } from '@/utils/jobSelection';
 
 
@@ -35,13 +36,7 @@ export interface OverlayDelta {
    * consumed verbatim. When absent, callers fall back to the singular
    * active_segment_id/active_segment_progress scalars above (INV-1).
    */
-  active_segments_map?: Record<string, {
-    phase: 'preparing' | 'rendering' | 'done' | 'failed';
-    progress: number;
-    eta_seconds: number | null;
-    reason_code?: string;
-    indeterminate?: boolean;
-  }> | null;
+  active_segments_map?: Record<string, ActiveSegmentMapEntry> | null;
   render_group_count?: number | null;
   completed_render_groups?: number | null;
   active_render_group_index?: number | null;

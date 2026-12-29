@@ -410,8 +410,7 @@ class TestFix4SecondsPerCharLightweightRead:
             # Even if the heavy function is somehow called, track it.
             mock_heavy.return_value = {"engine_cps": {}, "render_history": []}
 
-            # Call seconds_per_char with a fallback so it has something to return.
-            result = sp_mod.seconds_per_char("xtts_test_engine_fix4", fallback_cps=2.0)
+            sp_mod.seconds_per_char("xtts_test_engine_fix4")
 
             # FIX 4 assertion: the heavy function (with render_history) must NOT run.
             assert mock_heavy.call_count == 0, (
@@ -419,15 +418,6 @@ class TestFix4SecondsPerCharLightweightRead:
                 f"{mock_heavy.call_count} time(s) — still loading render_history on hot path"
             )
 
-        assert result is not None, "seconds_per_char must return a value when fallback_cps is given"
-
-    def test_seconds_per_char_returns_correct_value(self):
-        """seconds_per_char still returns 1/fallback_cps when no recorded CPS."""
-        from app.db import state_performance as sp_mod
-
-        result = sp_mod.seconds_per_char("engine_never_seen_fix4", fallback_cps=4.0)
-        assert result is not None
-        assert abs(result - 0.25) < 1e-9, f"Expected 0.25, got {result}"
 
 
 # ---------------------------------------------------------------------------

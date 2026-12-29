@@ -283,6 +283,19 @@ def _validate_manifest(*, manifest: dict[str, Any], folder_name: str) -> None:
                     f"got {mcw!r}"
                 )
 
+        chunk_limit = behavior.get("text_chunk_limit")
+        split_target = behavior.get("text_split_target")
+        for field, value in (("text_chunk_limit", chunk_limit), ("text_split_target", split_target)):
+            if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < 1):
+                raise PluginLoadError(
+                    f"behavior.{field} must be an integer ≥ 1 in {folder_name}, got {value!r}"
+                )
+        if chunk_limit is not None and split_target is not None and split_target > chunk_limit:
+            raise PluginLoadError(
+                f"behavior.text_split_target ({split_target}) must not exceed "
+                f"behavior.text_chunk_limit ({chunk_limit}) in {folder_name}"
+            )
+
         # W-PERF safe-foundation (task 004): optional export-layer capability
         # fields consumed by the (not-yet-built) export layer, task 011 --
         # not by the live render pipeline. Additive/optional; no manifest

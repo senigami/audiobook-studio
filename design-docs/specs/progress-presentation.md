@@ -1,8 +1,8 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.17.1
-updated: 2026-12-27
+spec_version: 1.17.2
+updated: 2026-12-29
 status: active
 sources:
   - app/api/ws.py
@@ -44,6 +44,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.17.2 | 2026-12-29 | **A segment on an engine with no measured speed shows no ETA until it has progress (#659).** The §4A.10 baseline still used the 16.7 characters per second default that 1.7.1 removed elsewhere, so a segment at 0% could show a made-up countdown. `seconds_per_char` no longer accepts a default rate at all. An engine with render history now takes its baseline from its recorded samples, looked up once per segment; before, the default stood in there too, because renders store samples and not a speed setting. The chapter ETA is unchanged. |
 | 1.17.1 | 2026-12-27 | The demo's site mockup is deleted: it is no longer a source, and §7A no longer points to it as a reference implementation. |
 | 1.17.0 | 2026-12-27 | **Bars, countdowns and highlights hold while the queue is paused (#672).** New §3.6. With no pause nothing changes. |
 | 1.16.3 | 2026-12-27 | Corrections: §4A status states what is not wired; `studio_job_event` is not on the wire; render monitor status; source path. |
@@ -580,6 +581,9 @@ eta     = ( w_base · T_base + (1 - w_base) · T_obs ) × (1 - p)
   `segment_id` on the live `sample=True` path) — the `(1 - p)` term carries all intended
   time-variation. The snapshot/hydration path (`sample=False`) computes `c_base` read-only and
   does not write the cache, so a hydration call never fixes the value mid-segment.
+- **seconds_per_char** is a measured speed only: the stored engine speed, else the calibrated speed of
+  the engine's recorded samples. It is looked up once per segment and fixed like `c_base`; with neither
+  there is no baseline.
 - **I-segeta:** the emitted segment ETA MUST equal the formula above when a baseline is available
   (`seg_chars > 0` and a positive `seconds_per_char`); when no baseline is available the raw observed
   value is kept. Edge behaviour: `c_base = 0` → pure observed; `c_base = 1, p = 0` → pure baseline
