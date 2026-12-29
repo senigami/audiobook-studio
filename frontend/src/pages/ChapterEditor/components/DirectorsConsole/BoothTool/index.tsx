@@ -73,7 +73,7 @@ const BoothToolBody: React.FC = () => {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const queue = useMemo(() => {
     if (!script || script.chapter_id !== resolvedChapterId || !bookId || !resolvedChapterId) return [];
-    return lineAudioFiles(script, spokenLines, bookId, resolvedChapterId);
+    return lineAudioFiles(spokenLines, bookId, resolvedChapterId);
   }, [script, spokenLines, bookId, resolvedChapterId]);
   const loadLine = useCallback((index: number, autoplay = true) => {
     const entry = queue[index];

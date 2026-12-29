@@ -41,7 +41,9 @@ function excerpt(text: string, words = 8): string {
 
 function PlayIcon({ state }: { state: LinePreviewState }) {
   if (state === 'rendering') return <LoaderCircle size={16} aria-hidden="true" className="animate-spin" />;
-  return state === 'playing' ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />;
+  return state === 'playing'
+    ? <Pause size={16} fill="currentColor" aria-hidden="true" />
+    : <Play size={16} fill="currentColor" aria-hidden="true" />;
 }
 
 /**
@@ -137,6 +139,7 @@ const ReviseToolBody: React.FC = () => {
   }, [saving, editingId]);
 
   const cancelEdit = () => {
+    focusAfterCloseRef.current = editingId;
     if (pendingSplit) { void reload(); setPendingSplit(null); }
     setEditingId(null);
     setDraftText('');
@@ -200,12 +203,14 @@ const ReviseToolBody: React.FC = () => {
     // The buttons are disabled while saving; focus on one would fall to the
     // page, where a letter switches mode.
     textareaRef.current?.focus();
+    focusAfterCloseRef.current = null;
     setSaving('done');
     setSaveError(null);
     try {
       if (!pendingSplit && newText !== editingSpan.text) await saveText(id, newText);
-      if (splitOffset !== null) await splitLine(id, newText, splitOffset);
+      if (splitOffset !== null) focusAfterCloseRef.current = (await splitLine(id, newText, splitOffset))[0] ?? null;
       else await api.generateSegments([id]);
+      focusAfterCloseRef.current ??= id;
       closeEditor();
     } catch (error) {
       console.error('Failed to save line edit', error);
@@ -248,6 +253,9 @@ const ReviseToolBody: React.FC = () => {
     } finally {
       setSaving(false);
     }
+    // Typed on while it saved: what would play is no longer what is written.
+    const typed = textareaRef.current?.value;
+    if (typed !== undefined && typed.trimEnd() !== newText.trimEnd()) return;
     void preview.play(ids);
   };
 
@@ -304,7 +312,10 @@ const ReviseToolBody: React.FC = () => {
           ref={textareaRef}
           className="revise-editor__field"
           value={draftText}
-          onChange={(event) => setDraftText(event.target.value)}
+          onChange={(event) => {
+            preview.stopLine(span.id);
+            setDraftText(event.target.value);
+          }}
           onKeyDown={handleTextareaKeyDown}
           // Not disabled: that would drop the focus. Play leaves it writable, so
           // typing goes on into the line.

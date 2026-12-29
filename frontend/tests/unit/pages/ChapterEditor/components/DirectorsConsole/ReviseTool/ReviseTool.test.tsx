@@ -467,4 +467,34 @@ describe('Revise Play', () => {
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(mockGenerateSegments).not.toHaveBeenCalled();
   });
+
+  it('stops the audio as soon as the playing line is edited', async () => {
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    const editor = await screen.findByTestId('line-editor-s1');
+    fireEvent.click(within(editor).getByRole('button', { name: 'Play' }));
+    await within(editor).findByRole('button', { name: 'Pause' });
+
+    fireEvent.change(within(editor).getByRole('textbox'), { target: { value: 'Changed words.' } });
+
+    await waitFor(() => expect(getSnapshot().playing).toBe(false));
+    expect(within(editor).getByRole('button', { name: 'Play' })).toBeInTheDocument();
+    expect(within(editor).getByRole('status')).toHaveTextContent('Changed. Play renders it first.');
+  });
+
+  it.each([
+    ['Escape', (field: HTMLElement) => fireEvent.keyDown(field, { key: 'Escape' })],
+    ['Cancel', () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
+    ['Done', () => fireEvent.click(screen.getByRole('button', { name: 'Done' }))],
+  ])('puts the focus back on the line when %s closes the editor', async (_name, close) => {
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    const field = await screen.findByRole('textbox', { name: 'Edit line text' });
+    fireEvent.change(field, { target: { value: 'A new first line.' } });
+    close(field);
+
+    await waitFor(() => expect(line('s1')).toHaveFocus());
+  });
 });

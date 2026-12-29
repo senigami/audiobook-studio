@@ -68,6 +68,11 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
     update(null);
   }, [update]);
 
+  /** Stops only if this line is the one rendering or playing. */
+  const stopLine = useCallback((id: string) => {
+    if (sessionRef.current?.ids.includes(id)) stop();
+  }, [stop]);
+
   // Leaving the mode or the chapter must never start audio on another screen.
   useEffect(() => {
     mountedRef.current = true;
@@ -79,7 +84,7 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
 
   const startPlayback = useCallback((script: ScriptViewResponse, current: Session) => {
     const spoken = script.spans.filter(isSpokenLine);
-    const files = lineAudioFiles(script, spoken, bookId, chapterId!);
+    const files = lineAudioFiles(spoken, bookId, chapterId!);
     const clips: { url: string; start: number; end: number }[] = [];
     for (const id of current.wanted) {
       const file = files.find((item) => item.ids.includes(id));
@@ -212,5 +217,5 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
     return 'idle';
   }, [session, playerBus.requestId, playerBus.playing]);
 
-  return { stateOf, play, stop, errorMessage: session?.phase === 'error' ? session.message : undefined };
+  return { stateOf, play, stop, stopLine, errorMessage: session?.phase === 'error' ? session.message : undefined };
 }

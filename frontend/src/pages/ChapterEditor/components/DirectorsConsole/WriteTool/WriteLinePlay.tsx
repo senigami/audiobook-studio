@@ -240,7 +240,9 @@ export function WriteLinePlay({ textareaRef, text, savedText, save }: ChapterEdi
             onClick={() => void playParagraph(paragraph.start)}
           >
             {busy ? <LoaderCircle size={16} aria-hidden="true" className="animate-spin" />
-              : state === 'playing' ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+              : state === 'playing'
+                ? <Pause size={16} fill="currentColor" aria-hidden="true" />
+                : <Play size={16} fill="currentColor" aria-hidden="true" />}
           </button>
         );
       })}

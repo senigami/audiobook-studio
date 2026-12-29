@@ -7,7 +7,7 @@ import { PredictiveProgressBar } from '@/components/progress/PredictiveProgressB
 import { usePlayerBus, loadAndPlay, play, pause } from '@/store/playerBus';
 import { deriveChapterLifecycle, type ChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
 import { buildChapterAudioUrl } from '@/pages/Book/lib/chapterAudioUrl';
-import { pickRelevantJob, isMainQueueSegmentItem } from '@/utils/jobSelection';
+import { pickRelevantJob, isChapterScopedJob, isMainQueueSegmentItem } from '@/utils/jobSelection';
 import { isPendingJobStatus } from '@/utils/jobStatus';
 import type { Chapter, Job } from '@/types';
 
@@ -36,6 +36,46 @@ function pickChapterJob(chapter: Chapter, jobs: Record<string, Job>): Job | unde
       (job.chapter_id === chapter.id || job.chapter_file?.includes(chapter.id)),
     ),
   );
+}
+
+/** A finished render the row's chapter data does not show yet. */
+interface Watched {
+  jobId: string;
+  /** The chapter as it read when the job finished; null while the job runs. */
+  staleAs: string | null;
+}
+
+const audioStateOf = (chapter: Chapter) =>
+  [chapter.audio_status, chapter.audio_generated_at, chapter.audio_file_path, chapter.has_wav, chapter.text_last_modified].join('|');
+
+/**
+ * Chapters whose render just finished but whose refreshed data has not arrived.
+ * Without this the row reads "Not rendered" for a moment in between.
+ */
+function useJustRendered(chapters: Chapter[], jobs: Record<string, Job>): Set<string> {
+  const [watched, setWatched] = useState<Record<string, Watched>>({});
+  const next: Record<string, Watched> = {};
+  const justRendered = new Set<string>();
+  let changed = false;
+  for (const chapter of chapters) {
+    const active = pickChapterJob(chapter, jobs);
+    const before = watched[chapter.id];
+    let now: Watched | undefined;
+    if (active) {
+      // A line render leaves the chapter itself unrendered.
+      if (isChapterScopedJob(active)) now = before?.jobId === active.id ? before : { jobId: active.id, staleAs: null };
+    } else if (before && jobs[before.jobId]?.status === 'done') {
+      const reads = audioStateOf(chapter);
+      if (before.staleAs === null) now = { jobId: before.jobId, staleAs: reads };
+      else if (before.staleAs === reads) now = before;
+      if (now) justRendered.add(chapter.id);
+    }
+    if (now) next[chapter.id] = now;
+    if (now?.jobId !== before?.jobId || now?.staleAs !== before?.staleAs) changed = true;
+  }
+  // Adjusted while rendering, so no frame shows the gap.
+  if (changed) setWatched(next);
+  return justRendered;
 }
 
 /** The words in a row's status capsule; anything else reads as plain "Not rendered". */
@@ -116,6 +156,7 @@ export function ChapterTable({
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const menuRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
+  const justRendered = useJustRendered(chapters, jobs);
   // Reordering ends with a click on the dragged row, which must not open it.
   const draggedRef = useRef(false);
 
@@ -164,7 +205,9 @@ export function ChapterTable({
       >
         {chapters.map((chapter, index) => {
           const activeJob = pickChapterJob(chapter, jobs);
-          const capsule = CAPSULES[deriveChapterLifecycle(chapter)];
+          const lifecycle = deriveChapterLifecycle(chapter);
+          // Only stands in for "Not rendered"; data that says more wins.
+          const capsule = CAPSULES[lifecycle] ?? (justRendered.has(chapter.id) ? CAPSULES.Rendered : undefined);
           const subtitleId = `chapter-subtitle-${chapter.id}`;
           // A row that opens its chapter leaves nothing selected behind.
           const selected = !onOpenChapter && selectedChapterId === chapter.id;

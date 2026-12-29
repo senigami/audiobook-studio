@@ -34,7 +34,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
-| 1.28.0 | 2026-12-29 | **Chapter row and line preview.** §3.2: the whole Contents row opens its chapter, rename moves to the row menu, the column headers and status orb give way to a subtitle and a status capsule, and "Book ready" is a quiet header line. Revise has a Play button on every spoken line and in the open editor, Write one beside the paragraph with the caret (Option+Space in both); a press renders only what has no current audio. Write opens editable. Render chapter is quiet while the render is up to date. A row drags to reorder from anywhere, its title included, and a drag never opens it. The row menu says "Render chapter". Write also shows Play under the pointer and names every paragraph a stored line holds. Revise keeps the focus in the line while it saves and shows the server's reason when an edit is refused, as Cast does. |
+| 1.28.0 | 2026-12-29 | **Chapter row and line preview.** §3.2: the whole Contents row opens its chapter, rename moves to the row menu, the column headers and status orb give way to a subtitle and a status capsule, and "Book ready" is a quiet header line. Revise has a Play button on every spoken line and in the open editor, Write one beside the paragraph with the caret (Option+Space in both); a press renders only what has no current audio. Write opens editable. Render chapter is quiet while the render is up to date. A row drags to reorder from anywhere, its title included, and a drag never opens it. The row menu says "Render chapter". Write also shows Play under the pointer and names every paragraph a stored line holds. Revise keeps the focus in the line while it saves and shows the server's reason when an edit is refused, as Cast does. A line plays only from its own file, to the end when the file holds it alone; editing it stops the audio; closing the editor returns focus to it. A row whose render just finished reads "Rendered" until its refreshed data arrives. |
 | 1.27.5 | 2026-12-29 | The Credits card says the Studio Narrator voice is free to use and credit is optional; its voice licence link is gone (#378). |
 | 1.27.4 | 2026-12-29 | §2.7 describes the series suggestions (#196). No behavior change. |
 | 1.27.3 | 2026-12-29 | Corrections: Help is §2.8, its row keeps the open topic, and a ticked chapter can always be unticked in the assembly picker. |
@@ -241,7 +241,7 @@ Manuscript owns chapter organization and source-text editing:
 - Dragging any part of a row that is not a button or field reorders it. A drag never opens the chapter and selects no text.
 - Rename is in the row menu. The title becomes a field: Enter or leaving it saves, Escape cancels, and Enter and Escape return focus to the menu button.
 - When every chapter is rendered, a quiet "Book ready" line in the header opens Publish. New chapter is the stage's only filled button.
-- Lifecycle capsules derived from chapter data, not from a backend lifecycle field.
+- Lifecycle capsules derived from chapter data, not from a backend lifecycle field. One exception: between a chapter render finishing and the refreshed chapter arriving, the row reads "Rendered" from the job instead of "Not rendered".
 - Selected chapter preview/edit surface.
 - A lightweight manuscript analysis strip in the preview/edit column with chars, words, sentences, segments, and estimated generation time when available.
 - Focus mode for a distraction-free writing view that auto-collapses the rail and restores it on exit.
@@ -286,7 +286,8 @@ Studio is the chapter editing and per-line voice assignment workspace.
 **Line preview (Revise and Write).** `useLinePreview` is the one place that decides whether a press plays or renders first.
 
 - Lines with current audio play at once and no render is requested. The others are requested in one `POST /api/segments/generate`, and their audio plays in order once the live segment and job updates show it has landed. There is no polling. Lines the server renders as one chunk render together.
-- A line inside a file shared with other lines starts at its own place (by share of the text) and stops at its end.
+- A line's audio is its own `audio_file_path`; a render batch's file is never borrowed for a line without one. A line inside a file shared with other lines starts at its own place (by share of the text) and stops at its end; a line alone in its file plays to the end.
+- Editing the open line stops its audio. Closing the editor returns focus to the line.
 - A second press while rendering or playing stops. A render already asked for is not cancelled, and is not asked for twice while it runs.
 - A failed render shows an error on that line and plays nothing. Leaving the mode or the chapter starts no audio later.
 - Option+Space (matched on `event.code`) plays the line being edited or focused, or the paragraph with the caret, and types nothing.

@@ -1,4 +1,4 @@
-import type { ScriptSpan, ScriptViewResponse } from '@/types';
+import type { ScriptSpan } from '@/types';
 
 /** One audio file and the lines heard in it, in reading order. */
 export interface LineAudioFile {
@@ -9,18 +9,17 @@ export interface LineAudioFile {
 /**
  * Which file each spoken line is heard in. Lines rendered together share one
  * file, so a line's place inside it comes from its share of the text
- * (lineShare).
+ * (lineShare). Only a line's own path counts: a render batch names the file of
+ * whichever member has one, which a line without audio is not in.
  */
 export function lineAudioFiles(
-  script: ScriptViewResponse,
   spokenLines: ScriptSpan[],
   bookId: string,
   chapterId: string,
 ): LineAudioFile[] {
   const files: LineAudioFile[] = [];
   for (const span of spokenLines) {
-    const group = script.audio_groups.find((item) => item.span_ids.includes(span.id));
-    const path = span.audio_file_path || group?.audio_file_path || group?.asset_url?.split('/').pop();
+    const path = span.audio_file_path;
     if (!path) continue;
     const url = `/api/projects/${bookId}/chapters/${chapterId}/assets/segment?filename=${encodeURIComponent(path)}`;
     const existing = files.find((file) => file.url === url);

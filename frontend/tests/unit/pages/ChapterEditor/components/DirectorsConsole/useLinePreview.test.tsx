@@ -18,9 +18,18 @@ function span(id: string, text: string, file: string | null): ScriptSpan {
   };
 }
 
-const view = (spans: ScriptSpan[]): ScriptViewResponse => ({
-  chapter_id: 'c1', base_revision_id: null, paragraphs: [], spans, render_batches: [], audio_groups: [],
-});
+// As the server builds it: one batch of lines that render together, naming the
+// file of the first member that has one, listed under both keys.
+const view = (spans: ScriptSpan[]): ScriptViewResponse => {
+  const file = spans.find((item) => item.audio_file_path)?.audio_file_path ?? null;
+  const batches = [{
+    id: 'batch_1', span_ids: spans.map((item) => item.id), segment_ids: spans.map((item) => item.id),
+    status: spans.every((item) => item.audio_file_path) ? 'rendered' as const : 'draft' as const,
+    audio_file_path: file, asset_url: file && `/api/projects/b1/chapters/c1/assets/segment/${file}`,
+    order_index: 0, estimated_work_weight: 10,
+  }];
+  return { chapter_id: 'c1', base_revision_id: null, paragraphs: [], spans, render_batches: batches, audio_groups: batches };
+};
 
 let server: ScriptSpan[];
 const reload = async () => view(server);
@@ -107,5 +116,37 @@ describe('useLinePreview', () => {
     act(() => loadAndPlay({ scope: 'chapter', title: 'Other', audioUrl: '/other.wav' }));
     unmount();
     expect(getSnapshot().playing).toBe(true);
+  });
+
+  // Where a line stops is the point: at 9 of 10 seconds a whole file still plays.
+  const playsToTheEnd = async (id: string, file: string) => {
+    const { result } = setup();
+    await act(() => result.current.play([id]));
+    act(() => reportTime(0, 10));
+    expect(getSnapshot().position).toBe(0);
+    act(() => reportTime(9.5, 10));
+    expect(getSnapshot().playing).toBe(true);
+    expect(getSnapshot().audioUrl).toContain(`filename=${file}`);
+    expect(mockGenerateSegments).not.toHaveBeenCalled();
+  };
+
+  it('plays the whole first line when it alone in its batch has audio', async () => {
+    server = [span('a', 'aaaa', 'a.wav'), span('b', 'bbbb', null)];
+    await playsToTheEnd('a', 'a.wav');
+  });
+
+  it('plays the whole middle line when it alone in its batch has audio', async () => {
+    server = [span('a', 'aaaa', null), span('b', 'bbbb', 'b.wav'), span('c', 'cc', null)];
+    await playsToTheEnd('b', 'b.wav');
+  });
+
+  it('plays a re-rendered line whole and its old neighbours from the shared file', async () => {
+    server = [span('a', 'aaaa', 'a.wav'), span('b', 'bbbb', 'b.wav'), span('c', 'aaaa', 'a.wav')];
+    await playsToTheEnd('b', 'b.wav');
+    const { result } = setup();
+    await act(() => result.current.play(['a']));
+    act(() => reportTime(0, 10));
+    act(() => reportTime(5.1, 10));
+    expect(getSnapshot().playing).toBe(false);
   });
 });

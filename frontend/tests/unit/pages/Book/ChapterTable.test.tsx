@@ -603,4 +603,30 @@ describe('ChapterTable', () => {
     expect(onDeleteChapter).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it('goes from the progress bar to "Rendered" without reading "Not rendered" in between', () => {
+    const job = (status: string) => ({ 'job-1': { id: 'job-1', project_id: 'book-1', chapter_id: 'chapter-b', status, created_at: 1 } as unknown as Job });
+    const unrendered = chapters.map((chapter) => (chapter.id === 'chapter-b'
+      ? { ...chapter, audio_status: 'unprocessed', has_wav: false, has_mp3: false, has_m4a: false, audio_file_path: null, audio_generated_at: null }
+      : chapter)) as Chapter[];
+    const props = {
+      selectedChapterId: null, onSelectChapter: vi.fn(), onReorder: vi.fn(), onRenameChapter: vi.fn(),
+      onQueueChapter: vi.fn(), onResetAudio: vi.fn(), onDeleteChapter: vi.fn(), onExportSample: vi.fn(),
+    };
+    const { rerender } = render(<ChapterTable {...props} chapters={unrendered} jobs={job('running')} />);
+    const row = () => screen.getByTestId('chapter-table-row-chapter-b');
+
+    rerender(<ChapterTable {...props} chapters={unrendered} jobs={job('done')} />);
+    expect(row()).toHaveTextContent('Rendered');
+    expect(row()).not.toHaveTextContent('Not rendered');
+
+    // A reload that brings the same data keeps the finished state.
+    rerender(<ChapterTable {...props} chapters={unrendered.map((chapter) => ({ ...chapter }))} jobs={job('done')} />);
+    expect(row()).not.toHaveTextContent('Not rendered');
+
+    // The chapter's own data wins once it changes.
+    const reset = unrendered.map((chapter) => ({ ...chapter, text_last_modified: 99 }));
+    rerender(<ChapterTable {...props} chapters={reset} jobs={job('done')} />);
+    expect(row()).toHaveTextContent('Not rendered');
+  });
 });

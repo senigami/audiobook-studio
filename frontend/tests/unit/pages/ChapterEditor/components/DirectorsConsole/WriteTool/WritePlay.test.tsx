@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { WriteTool } from '@/pages/ChapterEditor/components/DirectorsConsole/WriteTool';
 import { api } from '@/api';
-import { getSnapshot, resetPlayerBusForTests } from '@/store/playerBus';
+import { getSnapshot, reportTime, resetPlayerBusForTests } from '@/store/playerBus';
 import { emitToast } from '@/utils/toast';
 import type { Chapter, ScriptSpan } from '@/types';
 
@@ -147,5 +147,24 @@ describe('Write', () => {
 
     const button = await screen.findByRole('button', { name: 'Play paragraphs 1 to 4' });
     expect(button).toHaveAttribute('title', 'Play paragraphs 1 to 4');
+  });
+
+  it('plays a whole paragraph whose batch neighbour has no audio', async () => {
+    const batch = {
+      id: 'batch_1', span_ids: ['s1', 's2'], segment_ids: ['s1', 's2'], status: 'draft' as const,
+      audio_file_path: 's1.wav', asset_url: null, order_index: 0, estimated_work_weight: 34,
+    };
+    vi.mocked(api.fetchScriptView).mockResolvedValue({
+      chapter_id: 'c1', base_revision_id: null, paragraphs: [], render_batches: [batch], audio_groups: [batch],
+      spans: [span('s1', 'First paragraph.\n', 's1.wav'), span('s2', 'Second paragraph.', null)],
+    });
+    const box = await renderWrite();
+    placeCaret(box, 0);
+    fireEvent.click(await screen.findByRole('button', { name: 'Play paragraph 1' }));
+
+    await waitFor(() => expect(getSnapshot().audioUrl).toContain('filename=s1.wav'));
+    reportTime(0, 10);
+    reportTime(9.5, 10);
+    expect(getSnapshot().playing).toBe(true);
   });
 });

@@ -241,18 +241,20 @@
   box-shadow: var(--shadow-sm);
 }
 
-.revise-editor__field {
+/* The editor's blue border marks the line; the field adds nothing of its own. */
+.revise-editor .revise-editor__field {
   width: 100%;
   border: none;
-  background: var(--surface-reading);
+  background: transparent;
   color: var(--text-primary);
   font: inherit;
   white-space: pre-wrap;
-  resize: vertical;
+  resize: none;
 }
 
-.revise-editor__field:focus {
+.revise-editor .revise-editor__field:focus {
   outline: none;
+  box-shadow: none;
 }
 
 .revise-editor__note,
@@ -274,11 +276,12 @@
   margin-right: auto;
   color: var(--text-secondary);
   font-family: var(--font-ui);
-  font-size: var(--type-caption);
+  font-size: var(--type-callout);
 }
 
 .revise-editor__actions .inspector-btn {
   min-height: 44px;
+  font-size: var(--type-body);
 }
 
 .revise-editor__actions {
