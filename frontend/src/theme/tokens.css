@@ -9,7 +9,7 @@
   --surface: #ffffff;
   --surface-alt: #f0f3f9;
   --surface-reading: #fffef9;  /* pending — manuscript reading column; not yet wired (no migration phase owns the reading-column adoption — P3 is StatusOrb/progress) */
-  --accent: #1e4fd8;                               /* aliased from #2b6eff — value changed, name kept as a transition alias for the existing var(--accent) consumers (~94 files per plans/quiet_studio_migration/02-roadmap.md); --action-primary is the canonical role name going forward (full rename is phase P5) */
+  --accent: #1e4fd8;                               /* aliased from #2b6eff — value changed, name kept as a transition alias for the existing var(--accent) consumers ; --action-primary is the canonical role name for new code */
   --accent-secondary: #ff8a1f;
   --accent-hover: #1a45c0;                         /* was #1d54da */
   --accent-active: #163aa3;                        /* was #1642b5 */

@@ -31,7 +31,7 @@ rulings of 2026-12-19.
 
 **Agent**
 
-- [ ] Spec check (SP9): finish the specs changed since 2026-12-27.
+- [x] Spec check (SP9): done 2026-12-29 (PR #707).
 - [ ] Rebuild `docs/demo` on the release commit.
 - [ ] Record the gates of the release checklists as the owner's answers arrive.
 
@@ -145,14 +145,14 @@ Face (#115) is a fast-follow; the `JobHandlerRegistry` question moves with BE-6 
       still lists alerts because it reads `main`; check they clear once 2.0 merges.
 - [ ] Stage 5: perf P1–P6 confirmed; final broad `pytest` gate; `npm audit` re-run (hygiene, was 0
       vulns at last check)
-- [ ] Stage 6: wiki — W1/W3/W4 items (WAV/MP3 callout, responsive/theming/plugin-distro pages,
-      Mixed Generation concept); refresh 12 stale wiki screenshots
+- [x] Stage 6: wiki pages W1/W3/W4 are written ([doc 13](active/final_release/13_wiki_corrections.md), #190)
+- [ ] Stage 6: refresh the old wiki screenshots in `wiki/images/`
 - [ ] Stage 6: demo/showcase + `v1.html` screenshot refresh; R6-T10 dead-code retirement
       (supervised, full-suite run)
 - [ ] Stage 6: Pinokio PK3 (publish wrapper, owner) · PK7 done (#633) · PK8
       (smoke test macOS+Windows) · PK5/PK6/PK10 (update-flow hardening, deep-reset,
       bash-only doc); PK9 version pinning done (`requirements.lock`, #323)
-- [ ] Stage 6: SP9 spec-conformance cross-check pass *(gates the tag)*
+- [x] Stage 6: SP9 spec-conformance cross-check pass, done 2026-12-29 (PR #707)
 - [ ] Stage 6: release notes + install matrix + v2.0.0 tag
 - [ ] Stage 6 cleanup: strip planning scaffolding before squash merge; before deleting any
       remaining spec-cited plan, repoint provenance first. **Execution plan with the exact

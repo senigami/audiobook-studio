@@ -1,7 +1,7 @@
 """
 Tests for app/db/segment_alignment.align_segments -- the shared reconciliation
 function replacing sync_chapter_segments' positional whole-sentence-equality rule
-(RC-1 fix). See design-docs/plans/active/span_resync_preservation_fix/ for the design.
+(RC-1 fix). See design-docs/specs/text-processing.md, Stage 5.
 """
 from app.db.segment_alignment import align_segments
 
