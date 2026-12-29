@@ -35,7 +35,17 @@ export interface ActiveSegmentMapEntry {
   engine_id?: string;
 }
 
+export interface CueSupport {
+  status: 'acts' | 'needs_setting' | 'none';
+  setting: string | null;
+  current: string | null;
+  current_label: string | null;
+  recommended: string | null;
+  recommended_label: string | null;
+}
+
 export interface TtsEngine {
+  cue_support?: CueSupport;
   engine_id: string;
   display_name: string;
   status: 'ready' | 'needs_setup' | 'unverified' | 'not_loaded' | 'invalid_config';

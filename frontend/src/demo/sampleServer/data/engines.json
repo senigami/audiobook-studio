@@ -328,7 +328,15 @@
     "test_text": "Hello, this is a verification test of the XTTS synthesis engine.",
     "verification_error": null,
     "verified": true,
-    "version": "1.0.1"
+    "version": "1.0.1",
+    "cue_support": {
+     "status": "none",
+     "setting": null,
+     "current": null,
+     "current_label": null,
+     "recommended": null,
+     "recommended_label": null
+    }
    }
   ],
   "/api/engines/concurrency": {

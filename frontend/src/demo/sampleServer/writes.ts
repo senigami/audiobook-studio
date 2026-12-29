@@ -220,6 +220,7 @@ const saveEngineSettings: Handler = ({ store, params, body }) => {
     if (body.elevenlabs_api_key) {
       Object.assign(engine, { status: 'ready', verified: true, enabled: true, can_enable: true, setup_message: null });
     }
+    if (body.model && engine.cue_support) Object.assign(engine.cue_support, { status: 'acts', current: body.model });
   }
   return ok();
 };
@@ -241,6 +242,10 @@ const confirmEngine: Handler = ({ store, params }) => {
       status: 'needs_setup', verified: false, enabled: false, can_enable: false,
       setup_message: 'Add your ElevenLabs API key.', settings_schema: KEY_SCHEMA,
       behavior: { features: ['stock_voices'] },
+      cue_support: {
+        status: 'needs_setting', setting: 'model', current: 'eleven_multilingual_v2', current_label: 'Multilingual v2',
+        recommended: 'eleven_v4', recommended_label: 'Eleven v4',
+      },
     });
   }
   return ok({ ok: true, engine_id: engineId });

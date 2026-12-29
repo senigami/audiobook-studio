@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-29
+
+- **Cues change how a cloud voice reads, where the voice can act them:** with a current ElevenLabs engine plugin on Eleven v4 or v3, Whisper, Shout, Scared and the other cues are sent as audio tags. Volume is now a menu with Whisper and Shout. The cue editor says whether the line's voice will act the cue, offers to switch the model when that helps, and an ignored cue shows in amber. XTTS does not act cues.
+
 ## [Fixed] - 2026-12-29 (saving and editing text)
 
 - **Saving text during a render no longer freezes the app:** saving a chapter while a render was reporting progress could leave every screen waiting until you restarted Studio.

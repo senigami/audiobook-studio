@@ -1,9 +1,9 @@
 # Performance Script Format
 
 ```
-spec_version: 1.1.1
+spec_version: 1.2.0
 status: active
-updated: 2026-12-27
+updated: 2026-12-29
 sources:
   - app/domain/chapters/performance_schema.py
   - app/domain/chapters/rendering.py
@@ -21,6 +21,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.2.0 | 2026-12-29 | Cues reach engines that act them: volume presets `whisper`, `soft`, `loud`, `shout`; the mixed render path now sends the cue as the request `script`. |
 | 1.1.1 | 2026-12-27 | Correction: pause fields are gated by `supports_break`. |
 | 1.1.0   | 2026-12-19 | **First production readers and writers (chapter editor stage directions and cues, #188).** A stage direction is a segment with `performance_data.kind = "stage_direction"`; a performance cue is `performance_data.performance` on the line it directs. No new columns, no character sentinel. Writes: `PUT /api/segments/{id}`, `POST /api/segments/bulk-update` and `PUT /api/chapters/{id}/script-view/assignments` (both `assignments[]` and `range_assignments[]`) accept `performance_data`, validated through `encode_performance_data` (400 on a malformed blob). Reads: script-view spans and `GET /api/chapters/{id}/segments` rows carry it parsed. Render: `rows_as_groups`/`build_chunk_groups` drop any row `resolve_rendering()` does not resolve to `spoken`/`spoken_by_narrator` in `standard_audiobook`. Cue carry: capability-gated via `export_capabilities_for()`, stops at the chunk group and script entry (the export-layer seam). `POST /api/segments/{id}/split` keeps `performance_data` on both halves. See "Production read/write paths" below. |
 | 1.0.0   | 2026-07-16 | Initial spec. Defines `PerformanceData` (Pydantic, `app/domain/chapters/performance_schema.py`) and its mirrored TypeScript type (`frontend/src/types/performanceScript.ts`), plus `resolve_rendering()` (`app/domain/chapters/rendering.py`), the single translation layer for the 5 rendering modes × 8 rendering values × 13 segment kinds. Source design: `design-docs/plans/proposals/performance_script_model/01-canonical-json-format.md`. AI extraction pipeline (tasks 005-009) and export layer (tasks 010-011) are explicitly deferred per the 2026-07-10 owner decision — this spec covers the validated shape and resolution logic only; nothing writes or reads `performance_data` in production yet. |
@@ -78,7 +79,7 @@ Two doc-01 inconsistencies resolved here (see `rendering.py` module docstring fo
 
 **Render skip.** `app/domain/chunk_groups.py` decides whether a row reaches a TTS engine with `audiobook_rendering(segment)` → `resolve_rendering(..., RenderingMode.STANDARD_AUDIOBOOK, RenderingDefaults())`; only `spoken` and `spoken_by_narrator` are engine-spoken. A row with no annotation resolves as `narration`. `rows_as_groups` (used by the mixed handler, the XTTS handlers via the plugin SDK, the parallel per-child path, the whole-chapter script builder, stitching and the timing sidecar) and `build_chunk_groups` both drop non-spoken rows, so a stage direction never reaches any engine in either render path. A per-segment `rendering` override still wins through the precedence chain. The pipeline always uses `standard_audiobook` today; there is no per-book mode setting yet.
 
-**Cue carry (export-layer seam).** `engine_performance(performance, engine_id)` carries the line's cue only as far as the engine's manifest declares it can go, via `export_capabilities_for()` (never by engine id): the `delivery` pause fields (`pause_before_ms`, `pause_after_ms`) need `supports_break` and its other fields need `supports_prosody`; `emotion` and `acting_note` need `supports_emotion_style`; the engine's `export_format` rides along. The result is set as `group["performance"]` and `script_entry["performance"]` only when non-empty, and a cued row never merges into a neighbouring chunk. Nothing turns it into engine markup yet: that is the export layer (performance_script_model_execution task 011). No bundled manifest declares these capabilities, so today nothing is carried.
+**Cue carry (export-layer seam).** `engine_performance(performance, engine_id)` carries the line's cue only as far as the engine's manifest declares it can go, via `export_capabilities_for()` (never by engine id): the `delivery` pause fields (`pause_before_ms`, `pause_after_ms`) need `supports_break` and its other fields need `supports_prosody`; `emotion` and `acting_note` need `supports_emotion_style`; the engine's `export_format` rides along. The result is set as `group["performance"]` and `script_entry["performance"]` only when non-empty, and a cued row never merges into a neighbouring chunk. The engine plugin turns it into markup: it reads `req.script[0]["performance"]`, both from a plain chapter render and from a mixed one. No bundled manifest declares these capabilities, so XTTS carries nothing. The cue is part of the write-back fingerprint, and saving a changed cue marks only that line for re-render; changing an engine setting marks nothing.
 
 ## Invariant
 

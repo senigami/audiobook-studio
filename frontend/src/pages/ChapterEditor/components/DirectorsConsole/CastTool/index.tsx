@@ -33,6 +33,7 @@ import { ACTIVE_STATUSES } from '@/utils/jobStatus';
 import { changedSpanIds, markSent, markWordsPainted, trackCast, type CastTracker } from './modeExitRender';
 import { castRenderAction } from './renderAction';
 import { CueEditor } from './CueEditor';
+import { cueIgnoredReason, engineForSpan } from './cueSupport';
 import type { LineAnchor } from '@/pages/ChapterEditor/components/ScriptView';
 import {
   cueData,
@@ -43,6 +44,7 @@ import {
   type CastToolKind,
   type PaintTarget,
 } from '@/pages/ChapterEditor/castBrush';
+import { ENGINES_CHANGED_EVENT } from '@/utils/engineEvents';
 import type { ScriptAssignment, ScriptSpan } from '@/types';
 import { emitChapterConflictToast } from '@/hooks/chapter/useChapterPersistence';
 import type { PerformanceAnnotation } from '@/types/performanceScript';
@@ -603,6 +605,24 @@ const CastToolBody: React.FC = () => {
             ? `Painting ${armedCharacter?.name || 'Character'} · click ${brushWord}`
             : null;
   const cueSpan = cueTarget ? spanById.get(cueTarget.target.anchorSpanId) : undefined;
+  const engineFor = (span: ScriptSpan) => engineForSpan(
+    span,
+    characters,
+    speakerProfiles || [],
+    selectedChapter?.speaker_profile_name || effectiveProjectVoice || globalDefaultVoice,
+    engines || [],
+  );
+  const cueEngine = cueSpan ? engineFor(cueSpan) : null;
+
+  // The same two calls the Engines page makes: saving clears verification, so verify again.
+  const useRecommendedCueSetting = async () => {
+    const support = cueEngine?.cue_support;
+    if (!cueEngine || !support?.setting || !support.recommended) return;
+    const saved = await api.updateEngineSettings(cueEngine.engine_id, { [support.setting]: support.recommended });
+    const verified = saved?.verification_cleared ? await api.verifyEngine(cueEngine.engine_id) : null;
+    window.dispatchEvent(new Event(ENGINES_CHANGED_EVENT));
+    if (verified && !verified.ok) throw new Error('verification failed');
+  };
 
   if (!activeChapterId) {
     return (
@@ -650,6 +670,7 @@ const CastToolBody: React.FC = () => {
 
           {scriptViewData ? (
             <ScriptView
+              cueIgnoredReason={(span) => cueIgnoredReason(engineFor(span))}
               data={scriptViewData}
               characters={characters}
               engines={engines}
@@ -801,6 +822,8 @@ const CastToolBody: React.FC = () => {
           key={cueTarget.target.anchorSpanId}
           lineText={cueSpan?.text ?? ''}
           initial={cueSpan ? spanCue(cueSpan) : null}
+          engine={cueEngine}
+          onUseRecommended={useRecommendedCueSetting}
           anchor={cueTarget.anchor}
           onSave={saveCue}
           onCancel={() => setCueTarget(null)}

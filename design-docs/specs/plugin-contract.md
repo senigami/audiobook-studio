@@ -1,7 +1,7 @@
 # Plugin Contract
 
 ```
-spec_version: 1.24.3
+spec_version: 1.25.0
 updated: 2026-12-29
 status: active
 sources:
@@ -35,6 +35,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.25.0 | 2026-12-29 | New optional `behavior.cue_models` and the engine detail field `cue_support`. |
 | 1.24.3 | 2026-12-29 | Correction: `run_test` takes the engine's saved settings (`settings`) and writes `assets/test_output.wav`, which the Engines page plays. The template implements it and imports only `studio_plugin_sdk`, so a copy passes **Verify** (#190). No contract change. |
 | 1.24.2 | 2026-12-29 | The loader now rejects a manifest whose `text_split_target` exceeds `text_chunk_limit`, or where either is not a whole number of 1 or more. The rule was already written here but not checked (#660). |
 | 1.24.1 | 2026-12-27 | Corrections: the four version fields are listed as required; SDK source paths; `SDK_VERSION` is 1.6. |
@@ -121,6 +122,7 @@ All keys live inside an optional `behavior` object:
 | `sanitize_categories`| array   | Ordered subset of sanitization category names to apply (absent → all; unknown name → load error). Valid names: `quotes`, `acronyms`, `fractions`, `dashes`, `punct_spacing`, `ascii`, `terminal` |
 | `required_settings`  | array   | `[{name, message}]` — settings that must be populated before synthesis |
 | `synthesis_settings` | array   | Names of settings that are switchable per-synthesis call |
+| `cue_models`         | object  | Optional: which values of one setting act performance cues: `{setting, values[], recommended, recommended_label, labels?}`. `recommended` must be in `values`; `labels` names other values for people. Absent means every value acts what `supports_*` declares. A wrong shape is refused at load. The engine detail payload carries the result as `cue_support`: `{status: acts|needs_setting|none, setting, current, current_label, recommended, recommended_label}`; `recommended` is null when the setting's schema enum does not offer it. Additive, no contract version bump. |
 | `export_format`      | string  | W-PERF: one of `ssml_w3c` \| `ssml_azure` \| `elevenlabs_text` \| `ssml_polly` \| `plain_text`. Optional; absent = no export capability declared. Consumed only by the export layer (not yet built) via `app.engines.behavior.export_capabilities_for()` — **not** by the live render pipeline. No plugin declares this today. |
 | `supports_per_span_voice` | bool | W-PERF: export-layer capability flag, default `false` when absent. Not consumed by any code path yet beyond `export_capabilities_for()`. |
 | `supports_emotion_style` | bool | W-PERF: export-layer capability flag, default `false` when absent. Not consumed by any code path yet beyond `export_capabilities_for()`. |

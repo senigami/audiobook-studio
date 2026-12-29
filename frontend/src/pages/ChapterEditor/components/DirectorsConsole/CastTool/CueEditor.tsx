@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import type { TtsEngine } from '@/types';
 import type { PerformanceAnnotation } from '@/types/performanceScript';
 import {
   EMOTION_PRESETS,
@@ -14,6 +15,7 @@ import {
   type CueFormValues,
   type CuePreset,
 } from './cueFormat';
+import { cueIgnoredReason } from './cueSupport';
 import { SegmentedControl } from './SegmentedControl';
 
 export interface CueEditorAnchor {
@@ -29,6 +31,10 @@ interface CueEditorProps {
   anchor: CueEditorAnchor | null;
   onSave: (performance: PerformanceAnnotation | null) => void;
   onCancel: () => void;
+  /** The engine reading this line; it says whether a cue will be acted. */
+  engine?: TtsEngine | null;
+  /** Switches the engine to its recommended cue setting. */
+  onUseRecommended?: () => Promise<void>;
 }
 
 const OTHER = '__other__';
@@ -92,6 +98,45 @@ function PresetField({ label, presets, value, onChange }: PresetFieldProps) {
   );
 }
 
+/** The same choices as PresetField, as a menu: Volume has too many for segments. */
+function PresetMenu({ label, presets, value, onChange }: PresetFieldProps) {
+  const [otherOpen, setOtherOpen] = useState(() => !isPresetValue(value, presets));
+  const [otherValue, setOtherValue] = useState(() => (isPresetValue(value, presets) ? '' : value));
+  const selectId = useId();
+  return (
+    <div className="cue-editor__field">
+      <label className="cue-editor__label" htmlFor={selectId}>{label}</label>
+      <select
+        id={selectId}
+        className="cue-editor__input"
+        value={otherOpen ? OTHER : value}
+        onChange={(event) => {
+          const next = event.target.value;
+          setOtherOpen(next === OTHER);
+          onChange(next === OTHER ? otherValue : next);
+        }}
+      >
+        {presets.slice(0, presets.length / 2).map((preset) => <option key={preset.value} value={preset.value}>{preset.label}</option>)}
+        <option value={NORMAL}>Normal</option>
+        {presets.slice(presets.length / 2).map((preset) => <option key={preset.value} value={preset.value}>{preset.label}</option>)}
+        <option value={OTHER}>Other…</option>
+      </select>
+      {otherOpen && (
+        <input
+          aria-label={`${label}, other value`}
+          className="cue-editor__input"
+          value={value}
+          placeholder="e.g. murmured"
+          onChange={(event) => {
+            setOtherValue(event.target.value);
+            onChange(event.target.value);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
 const POPOVER_WIDTH = 320;
 const POPOVER_GAP = 8;
 
@@ -101,7 +146,9 @@ const POPOVER_GAP = 8;
  * the canonical performance block on the line. Saving with every field empty
  * removes the cue. Opens beside the line it directs.
  */
-export function CueEditor({ lineText, initial, anchor, onSave, onCancel }: CueEditorProps) {
+export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine = null, onUseRecommended }: CueEditorProps) {
+  const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState('');
   const [form, setForm] = useState<CueFormValues>(() => cueFormFromPerformance(initial));
   const [emotionOther, setEmotionOther] = useState(() => Boolean(form.emotion) && !EMOTION_PRESETS.includes(form.emotion));
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -115,6 +162,21 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel }: CueEd
   const set = <K extends keyof CueFormValues>(key: K, value: CueFormValues[K]) => setForm((prev) => ({ ...prev, [key]: value }));
   const performance = useMemo(() => performanceFromCueForm(form, initial), [form, initial]);
   const preview = formatCueDisplay(performance);
+  const support = engine?.cue_support;
+  const ignored = cueIgnoredReason(engine);
+
+  const switchToRecommended = async () => {
+    if (!onUseRecommended) return;
+    setSwitching(true);
+    setSwitchError('');
+    try {
+      await onUseRecommended();
+    } catch {
+      setSwitchError('Could not switch. Check the Engines page.');
+    } finally {
+      setSwitching(false);
+    }
+  };
 
   useFocusTrap(dialogRef, true);
 
@@ -138,7 +200,9 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel }: CueEd
   const position = useMemo(() => {
     if (!anchor || typeof window === 'undefined') return undefined;
     const left = Math.max(POPOVER_GAP, Math.min(anchor.left, window.innerWidth - POPOVER_WIDTH - POPOVER_GAP));
-    return { top: anchor.bottom + POPOVER_GAP, left };
+    // The editor is at most 70vh tall, so no lower than this keeps Save on screen.
+    const top = Math.max(POPOVER_GAP, Math.min(anchor.bottom + POPOVER_GAP, window.innerHeight * 0.3 - POPOVER_GAP));
+    return { top, left };
   }, [anchor]);
 
   return (
@@ -215,7 +279,7 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel }: CueEd
       <div className="cue-editor__group">
         <PresetField label="Pace" presets={PACE_PRESETS} value={form.pace} onChange={(value) => set('pace', value)} />
         <PresetField label="Pitch" presets={PITCH_PRESETS} value={form.pitch} onChange={(value) => set('pitch', value)} />
-        <PresetField label="Volume" presets={VOLUME_PRESETS} value={form.volume} onChange={(value) => set('volume', value)} />
+        <PresetMenu label="Volume" presets={VOLUME_PRESETS} value={form.volume} onChange={(value) => set('volume', value)} />
         <div className="cue-editor__pauses">
           <div className="cue-editor__field">
             <label className="cue-editor__label" htmlFor={beforeId}>Pause before (ms)</label>
@@ -243,6 +307,24 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel }: CueEd
         {preview || 'No cue: the line reads as written.'}
       </p>
 
+      {/* Stays in view while the fields scroll. */}
+      <div className="cue-editor__foot">
+      <div aria-live="polite" data-testid="cue-editor-support">
+        {performance && support && (ignored ? (
+          <div className="cue-editor__support is-ignored">
+            <p>{ignored}</p>
+            {support.status === 'needs_setting' && support.recommended && onUseRecommended && (
+              <button type="button" className="cue-editor__switch" onClick={() => void switchToRecommended()} disabled={switching}>
+                Use {support.recommended_label}
+              </button>
+            )}
+            {switchError && <p>{switchError}</p>}
+          </div>
+        ) : (
+          <p className="cue-editor__support is-acted">This voice will act the cue.</p>
+        ))}
+      </div>
+
       <footer className="cue-editor__actions">
         {initial && (
           <button type="button" className="btn-ghost cue-editor__remove" onClick={() => onSave(null)}>
@@ -255,6 +337,7 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel }: CueEd
           Save cue
         </button>
       </footer>
+      </div>
     </dialog>
   );
 }

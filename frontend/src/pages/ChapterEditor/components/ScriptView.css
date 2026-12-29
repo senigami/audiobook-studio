@@ -233,6 +233,12 @@
   color: var(--action-primary);
 }
 
+.script-cue-capsule.is-ignored,
+.script-cue-capsule.is-ignored:hover {
+  background: var(--warning-tint-bg);
+  color: var(--warning-text);
+}
+
 /* Match Voice: an eyedropper-style cursor over lines. */
 .script-view-container.is-matching-voice .script-span {
   cursor: crosshair;

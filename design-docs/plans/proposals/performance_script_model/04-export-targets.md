@@ -48,6 +48,8 @@ Azure styles are the richest current support for emotion → delivery mapping.
 
 ### 4. ElevenLabs
 
+**Shipped (plugin 1.1.0):** live renders send the cue as audio tags before the words on `eleven_v4` and `eleven_v3` (`[whispers]`, `[shouting]`, `[scared]`, `[short pause]`, `[long pause]`); other models get plain text. Pitch is left out and no `style` value is sent. The notes below are the earlier proposal.
+
 Does **not** use SSML. Uses:
 - **Plain text** sent to the Multilingual v2 / Turbo v2.5 model
 - **API voice settings:** `stability` (0.0–1.0), `similarity_boost` (0.0–1.0),

@@ -75,7 +75,14 @@
      "id": "seg-ember-1-01",
      "order_index": 0,
      "paragraph_id": "p_seg-ember-1-01",
-     "performance_data": null,
+     "performance_data": {
+      "kind": "narration",
+      "performance": {
+       "delivery": {
+        "volume": "whisper"
+       }
+      }
+     },
      "sanitized_char_count": 36,
      "sanitized_text": "The harbour smelled of ash and salt.",
      "speaker_profile_name": null,
@@ -100,7 +107,14 @@
      "id": "seg-ember-1-01",
      "locked": 0,
      "needs_review": 0,
-     "performance_data": null,
+     "performance_data": {
+      "kind": "narration",
+      "performance": {
+       "delivery": {
+        "volume": "whisper"
+       }
+      }
+     },
      "review_reasons": null,
      "sanitized_text": null,
      "speaker_basis": null,

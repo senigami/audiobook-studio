@@ -207,6 +207,39 @@ def export_capabilities_for(
     }
 
 
+def cue_support(
+    behavior: Mapping[str, Any] | None,
+    settings_schema: Mapping[str, Any] | None,
+    settings: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    """Whether an engine, as configured now, acts performance cues.
+
+    ``status`` is ``acts``, ``needs_setting`` or ``none``. ``recommended`` is
+    only filled when the setting's schema offers it, so it can be saved.
+    """
+    behavior = behavior if isinstance(behavior, Mapping) else {}
+    result: dict[str, Any] = dict.fromkeys(
+        ("status", "setting", "current", "current_label", "recommended", "recommended_label")
+    )
+    if not any(behavior.get(f"supports_{name}") for name in ("emotion_style", "prosody", "break")):
+        return {**result, "status": "none"}
+    models = behavior.get("cue_models")
+    if not models:
+        return {**result, "status": "acts"}
+    key = models["setting"]
+    prop = ((settings_schema or {}).get("properties") or {}).get(key) or {}
+    current = str((settings or {}).get(key) or prop.get("default") or "")
+    offered = models["recommended"] in (prop.get("enum") or [])
+    return {
+        "status": "acts" if current in models["values"] else "needs_setting",
+        "setting": key,
+        "current": current,
+        "current_label": (models.get("labels") or {}).get(current) or current,
+        "recommended": models["recommended"] if offered else None,
+        "recommended_label": models["recommended_label"] if offered else None,
+    }
+
+
 def _installed_manifests(plugins_root: Path) -> list[Path]:
     """Manifests of installed engines; dot-prefixed staging folders (``.preview_*``) are not installed."""
     return [m for m in plugins_root.glob("*/manifest.json") if not m.parent.name.startswith(".")]

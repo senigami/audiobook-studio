@@ -323,6 +323,8 @@ def _validate_manifest(*, manifest: dict[str, Any], folder_name: str) -> None:
                     f"behavior.{supports_field} must be a boolean in {folder_name}, got {value!r}"
                 )
 
+        _validate_cue_models(behavior.get("cue_models"), folder_name)
+
         sanitize_cats = behavior.get("sanitize_categories")
         _validate_sanitize_categories(sanitize_cats, folder_name)
 
@@ -368,6 +370,32 @@ def _validate_distribution(distribution: Any, folder_name: str) -> None:
     if official is not None and not isinstance(official, bool):
         raise PluginLoadError(
             f"distribution.official must be a boolean in {folder_name}, got {official!r}"
+        )
+
+
+def _validate_cue_models(value: Any, folder_name: str) -> None:
+    """Which values of one engine setting can act performance cues. Absent is valid."""
+    if value is None:
+        return
+
+    def _text(item: Any) -> bool:
+        return isinstance(item, str) and bool(item.strip())
+
+    ok = (
+        isinstance(value, dict)
+        and _text(value.get("setting"))
+        and isinstance(value.get("values"), list)
+        and bool(value["values"])
+        and all(_text(v) for v in value["values"])
+        and value.get("recommended") in value["values"]
+        and _text(value.get("recommended_label"))
+        and isinstance(value.get("labels", {}), dict)
+        and all(_text(v) for v in value.get("labels", {}).values())
+    )
+    if not ok:
+        raise PluginLoadError(
+            f"behavior.cue_models in {folder_name} needs a setting name, a list of values, a recommended "
+            f"value from that list and its recommended_label (labels is optional)"
         )
 
 

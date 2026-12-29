@@ -68,7 +68,7 @@ Open a chapter from Contents to get its workspace at `/book/<id>/chapter/<chapte
 
 | Mode | Shortcut | What it does |
 |------|----------|--------------|
-| **Cast** | V | Pick a voice and paint it onto words, sentences or paragraphs. Add stage directions and performance cues as you go. |
+| **Cast** | V | Pick a voice and paint it onto words, sentences or paragraphs. Add stage directions and performance cues as you go. The cue editor says whether the line's voice will act the cue. |
 | **Listen** | R | Play the chapter and follow along in the text. Add notes and session pins, and change the speed. |
 | **Revise** | E | Fix one line: edit it, split it in two, or render it again. The rest of the chapter keeps its audio. |
 | **Write** | W | Edit the chapter's text. Writing in a chapter that is already cast or rendered asks before it unlocks. |

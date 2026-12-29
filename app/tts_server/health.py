@@ -11,6 +11,7 @@ import logging
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
+from app.engines.behavior import cue_support
 from app.engines.enablement import can_enable_engine
 from app.engines.engine_ids import is_built_in
 from app.tts_server.settings_store import load_settings, redact_secret_settings, _load_settings_schema
@@ -268,6 +269,7 @@ def build_engine_detail(
         "verification_error": getattr(plugin, "load_error", None) or getattr(plugin, "verification_error", None),
         "settings_schema": schema,
         "current_settings": redacted_settings,
+        "cue_support": cue_support(manifest.get("behavior"), schema, current_settings),
         "dependencies_satisfied": plugin.dependencies_satisfied,
         "missing_dependencies": plugin.missing_dependencies,
         "dev": manifest.get("dev"),

@@ -593,3 +593,35 @@ button.annotation-gutter__glyph:focus-visible {
   color: var(--action-primary);
   background: var(--glass-hover);
 }
+
+.cue-editor__foot {
+  position: sticky;
+  bottom: calc(-1 * var(--space-4));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--hairline);
+  background: var(--surface);
+}
+
+.cue-editor__support { margin: 0; font-size: var(--type-caption); }
+.cue-editor__support p { margin: 0; }
+.cue-editor__support.is-acted { color: var(--text-secondary); }
+.cue-editor__support.is-ignored {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--warning-tint-bg);
+  color: var(--warning-text);
+}
+.cue-editor__switch {
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--action-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

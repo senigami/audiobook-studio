@@ -1,3 +1,4 @@
+import { ENGINES_CHANGED_EVENT } from '@/utils/engineEvents';
 import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { AppShell } from '@/app/layout/AppShell';
@@ -203,6 +204,12 @@ function App() {
   // "Queue remaining" and similar actions show the live queue without leaving
   // the page: the queue slide-out, at every width.
   const openQueue = openQueueDrawer;
+
+  useEffect(() => {
+    const reload = () => { void refetchHome(); };
+    window.addEventListener(ENGINES_CHANGED_EVENT, reload);
+    return () => window.removeEventListener(ENGINES_CHANGED_EVENT, reload);
+  }, [refetchHome]);
 
   const handleRefresh = async () => {
     setRefreshingSource('refresh');

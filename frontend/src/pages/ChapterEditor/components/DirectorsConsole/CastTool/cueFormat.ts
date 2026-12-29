@@ -25,8 +25,10 @@ export const PITCH_PRESETS: CuePreset[] = [
 ];
 
 export const VOLUME_PRESETS: CuePreset[] = [
+  { value: 'whisper', label: 'Whisper', phrase: 'whispered' },
   { value: 'soft', label: 'Soft', phrase: 'softly' },
   { value: 'loud', label: 'Loud', phrase: 'loudly' },
+  { value: 'shout', label: 'Shout', phrase: 'shouted' },
 ];
 
 export const EMOTION_PRESETS = ['calm', 'happy', 'sad', 'angry', 'afraid', 'surprised', 'tender', 'tense'];

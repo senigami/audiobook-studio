@@ -1,0 +1,1 @@
+import{e as o}from"./index-D83-Y13d.js";async function r(t,a){const e=await fetch(t,a);if(!e.ok)throw new Error(`Request failed (${e.status})`);return e}function n(t,a,e){o(t,e?{label:"Try again",onClick:e}:void 0,{tone:"error",detail:a})}export{n as e,r as f};
