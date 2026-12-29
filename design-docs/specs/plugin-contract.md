@@ -1,7 +1,7 @@
 # Plugin Contract
 
 ```
-spec_version: 1.24.2
+spec_version: 1.24.3
 updated: 2026-12-29
 status: active
 sources:
@@ -35,6 +35,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.24.3 | 2026-12-29 | Correction: `run_test` takes the engine's saved settings (`settings`) and writes `assets/test_output.wav`, which the Engines page plays. The template implements it and imports only `studio_plugin_sdk`, so a copy passes **Verify** (#190). No contract change. |
 | 1.24.2 | 2026-12-29 | The loader now rejects a manifest whose `text_split_target` exceeds `text_chunk_limit`, or where either is not a whole number of 1 or more. The rule was already written here but not checked (#660). |
 | 1.24.1 | 2026-12-27 | Corrections: the four version fields are listed as required; SDK source paths; `SDK_VERSION` is 1.6. |
 | 1.24.0  | 2026-12-25 | **SDK 1.6: `STUDIO_PLUGIN_DATA_DIR` is real, and XTTS keeps its model and latent cache in plugin data (#648).** (1) Doc 02 section 4.5 said the TTS Server exports `STUDIO_PLUGIN_DATA_DIR` to the engine subprocess, but nothing set it. Engines run inside the TTS Server process and launch their own children, so there is no single server-owned spawn to put it on; the host now offers the seam instead: `ctx.subprocess_env(base=None)` returns a copy of `base` (default `os.environ`) with `STUDIO_PLUGIN_DATA_DIR` set to that engine's `plugin_data/<engine_id>/` (created), built with `settings_store.plugin_data_dir`, which validates the id (a single safe name, so it cannot leave the root) and joins without resolving symlinks, so `plugin_data/xtts` may be a link to another drive. An engine that spawns a child passes it as `env=`. `ctx.get_plugin_data_dir` uses the same function. Additive, so `SDK_VERSION` is `"1.6"` and a plugin that calls it declares `"sdk_version": "1.6"` (`tts_xtts` does). (2) Section 4.5 stays the only allowed write location. XTTS no longer writes `~/.cache/audiobook-studio/voices/` (speaker latents for reference audio with no voice profile now go to `plugin_data/xtts/latent_cache/`; a cache, nothing migrates) and no longer lets coqui download to its per-user default: the subprocess sets `TTS_HOME=<plugin_data>/models` before coqui loads, so the 2 GB model lands in `plugin_data/xtts/models/tts/`. (3) One-time move: when the model is missing there and coqui's old default (`get_user_data_dir("tts")`: `TTS_HOME`, then `XDG_DATA_HOME`, then `~/Library/Application Support` on macOS, `%LOCALAPPDATA%` on Windows, `~/.local/share` elsewhere) holds `tts_models--multilingual--multi-dataset--xtts_v2`, only that folder moves (a same-volume rename, or a copy to a temp name inside the new folder, validated, renamed, then the old copy deleted). Other models in the old folder are never touched, and a failed move deletes nothing and lets coqui download as usual. A model counts as present only when `config.json`, `model.pth`, `vocab.json` and `hash.md5` all exist and are non-empty (`hash.md5` because coqui downloads again without it). Two processes starting together take a lock file in the new folder, so one waits for the other's move. (4) **Removing the engine does not delete plugin data:** `DELETE /engines/{id}` removes the plugin folder and `last_test.json` only, so `plugin_data/xtts/` (model included) stays until the user deletes it (engines-and-plugins 1.18.0). Pinned by `tts_engines/tts_xtts/tests/test_plugin_data_storage.py` and `tests/tts_server/test_plugin_data_env.py`. |
@@ -194,7 +195,7 @@ All five methods MUST be implemented or plugin load fails:
 | `hooks` | `() -> VoiceProcessingHooks` | No-op hooks |
 | `preview` | `(req: TTSRequest) -> TTSResult` | Delegates to `synthesize` |
 | `verify` | `(req: TTSRequest) -> VerificationResult` | Skipped; engine treated as unverifiable |
-| `run_test` | `() -> VerificationResult` | Engine can never reach `ready` status |
+| `run_test` | `(settings: dict \| None) -> VerificationResult` | Engine can never reach `ready` status. Writes its audio to `assets/test_output.wav` |
 | `check_output` | `(req: TTSRequest, result: TTSResult) -> tuple[bool, str]` | Returns `(True, 'OK')` — accept all; called after synthesize() succeeds; return `(False, reason)` to reject artifact |
 | `shutdown` | `() -> None` | No cleanup on unload |
 | `list_voices` | `(settings: dict) -> list[dict]` | Only read when the manifest declares `stock_voices`; each item `{id, name, labels, preview_url, category}`. Not on the ABC (1.14.0) |

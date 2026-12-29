@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-29 (plugin authors)
+
+- **The plugin template passes Verify:** a plugin copied from the template can now be verified, tested and turned on. Before, it installed but its switch stayed off. It also no longer uses Studio's internal code.
+- **Clearer engine test errors:** when an engine's test fails, the message gives the reason instead of "None".
+
 ## [Fixed] - 2026-12-29
 
 - **Part of a sentence can have its own voice:** in **Cast**, drag across the words you want, such as only the quote in "The character voice," said the narrator, then choose **Assign**. The button used to do nothing.

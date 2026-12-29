@@ -2,24 +2,30 @@ from __future__ import annotations
 
 from pathlib import Path
 import importlib.util
+import shutil
 import sys
 import types
 
-from app.engines.voice.sdk import TTSRequest
+from studio_plugin_sdk import TTSRequest
+
+PLUGIN_DIR = Path(__file__).resolve().parents[1]
 
 
-def test_template_engine_writes_audio(tmp_path: Path):
-    template_dir = Path(__file__).resolve().parents[1]
-    package = types.ModuleType("template_plugin")
+def load_engine(template_dir: Path):
+    # One module name per folder, so a copied plugin runs its own code.
+    name = f"plugin_under_test_{abs(hash(template_dir))}"
+    package = types.ModuleType(name)
     package.__path__ = [str(template_dir)]
-    sys.modules["template_plugin"] = package
-    spec = importlib.util.spec_from_file_location("template_plugin.interface", template_dir / "interface.py")
+    sys.modules[name] = package
+    spec = importlib.util.spec_from_file_location(f"{name}.interface", template_dir / "interface.py")
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    CloudMockEngine = module.CloudMockEngine
+    return module.CloudMockEngine()
 
-    engine = CloudMockEngine()
+
+def test_template_engine_writes_audio(tmp_path: Path):
+    engine = load_engine(PLUGIN_DIR)
     output_path = tmp_path / "preview.wav"
 
     result = engine.synthesize(
@@ -28,3 +34,13 @@ def test_template_engine_writes_audio(tmp_path: Path):
 
     assert result.ok is True
     assert output_path.is_file()
+
+
+def test_run_test_writes_the_audio_studio_plays(tmp_path: Path):
+    copy = tmp_path / "plugin_copy"
+    shutil.copytree(PLUGIN_DIR, copy)
+
+    result = load_engine(copy).run_test()
+
+    assert result.ok is True, result.message
+    assert (copy / "assets" / "test_output.wav").is_file()

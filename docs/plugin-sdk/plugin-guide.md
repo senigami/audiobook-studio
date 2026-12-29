@@ -18,7 +18,7 @@ If a behavior is not supported, declare it as unsupported or return an explicit 
 1. Copy `docs/plugin-sdk/plugin-template/` to a new folder and customize it.
 2. Update `manifest.json` with your `engine_id`, `display_name`, and `entry_class`.
 3. Compress your plugin folder into a **.zip** file (ensure `manifest.json` is at the root of the zip).
-4. In Studio, open **Engines** in the left rail and click **Import Plugin (.zip)**.
+4. In Studio, open **Engines** in the left rail and choose **Import plugin file** from the **...** menu.
 5. Verify the plugin appears in the list and passes initial discovery.
 6. To share it, put the folder in its own GitHub repo; anyone can install it with **Install from GitHub** on the Engines page.
 7. Treat the template as the canonical example of the declared-hook model, not as a no-op stub library.
@@ -42,11 +42,11 @@ tts_engines/tts_myengine/
 Required files:
 
 - `manifest.json` (must declare `studio_tts_manifest`: "1.0")
-- `settings_schema.json`
-- `interface.py`
+- `interface.py`, or whichever module `entry_class` names
 
 Optional files:
 
+- `settings_schema.json`, if your engine has settings
 - `requirements.txt`
 - `README.md`
 - `tests/`
@@ -89,9 +89,9 @@ exception, and which topics own state versus diagnostics.
 
 ### Queue lifecycle rules for plugin handlers (binding)
 
-- **One queue authority.** Update job state only through `update_job(...)`
-  (`app.db.state`). Never write `processing_queue` rows directly from plugin
-  code. The shared path keeps the durable row, `state.json`, and the
+- **One queue authority.** Update job state only through the context Studio
+  gives your handler, such as `ctx.update_job_progress(...)`. Never write to
+  Studio's database from plugin code. The shared path keeps the durable row, `state.json`, and the
   `queue.items` websocket topic in sync. (`design-docs/specs/queue-jobs.md`)
 - **Topic ownership.** `queue.items` is the only topic with queue-row
   authority on the frontend; progress topics (`chapters.progress`,
@@ -159,10 +159,12 @@ Required methods:
 - `check_request(req)`
 - `synthesize(req)`
 - `settings_schema()`
+- `run_test(settings)`: without it, an engine installs but can never be turned on
 
 Optional methods:
 
 - `preview(req)`
+- `check_output(req, result)`
 - `shutdown()`
 
 Optional hook object:
@@ -212,6 +214,20 @@ Rules:
 - return `TTSResult(ok=False, error=...)` for normal failures
 - do not raise for expected user errors
 - keep the plugin’s own runtime errors isolated from Studio
+
+### `run_test(settings)`
+
+**Verify** and **Run Test** on the Engines page both call this, and an engine can't be turned on until **Verify** passes. Render one short line and return a `VerificationResult`. `settings` holds what the user saved for your engine, so read an API key from there.
+
+- Write the audio to `assets/test_output.wav` in your plugin folder. Studio plays it from there.
+- Return `VerificationResult(ok=False, message=...)` when it fails. People see that message.
+- If your engine needs a reference voice, ship one in `assets/` and let the SDK do the rest: `return super().run_test(asset_search_order=["voice.wav"], settings=settings)`.
+
+The template has a version for an engine with no reference voice.
+
+### `check_output(req, result)`
+
+Studio calls this after `synthesize()` succeeds. Return `(False, reason)` to throw the audio away, for example when it came out silent. The default accepts everything.
 
 ### `preview(req)`
 

@@ -19,47 +19,31 @@ rulings of 2026-12-19.
 
 ---
 
-## Next up (checklist, 2026-12-17)
+## What is left for 2.0 (2026-12-29)
 
-Tick in place. Each line names who does it.
+**Owner**
 
-- [ ] **Owner, Stage 1 check (release-cd):** already confirmed: a 3-voice XTTS chapter and an
-  ElevenLabs test render. Still to try:
-  - [ ] more than one chapter in one render session
-  - [ ] cancel mid-render, requeue, reload the page mid-render, restart the TTS Server, pause and
-    resume, reorder chapters
-  - [ ] finished audio still there after a requeue
-  - [ ] site-redesign checks 1 to 18 (below, under Visual checks)
-- [ ] **Agent:** after the owner's Stage 1 words, record the check, then the merged and plan-update
-  steps of the release-cd checklist, then mark cluster cd on the release master checklist.
+- [ ] Use the app: a long render with cancel, pause and resume, requeue and a page reload; then once
+  with the keyboard only and once with a screen reader. Record the answers in the Repo Hub checklist.
+- [ ] Listen to the Studio Narrator voice.
+- [ ] Counsel's look at the licence files (#378).
+- [ ] Approve the release: merge #99 into `main`, tag, publish the Pinokio wrapper update.
 
-## In review (open PRs into studio-2.0)
+**Agent**
 
-Nothing is open (2026-12-17). Everything merged since October is listed under "Release 2.0 work" in
-`COMPLETED_WORK.md`.
+- [ ] Spec check (SP9): finish the specs changed since 2026-12-27.
+- [ ] Rebuild `docs/demo` on the release commit.
+- [ ] Record the gates of the release checklists as the owner's answers arrive.
 
-## Release 2.0 licence and credit (#342, merged 2026-12-14 as #376)
+**Not tested anywhere:** a Windows install, a Linux install outside CI, and a fresh install rendering a
+chapter that mixes XTTS with a cloud voice (needs the owner's cloud key).
 
-Apache-2.0 for the 2.0 line only (`main` and 1.x stay CC0), copyright "Steven L. Dunn, Bright Oddity
-Press", a NOTICE credit, a `TRADEMARKS.md`, and a credited Studio Voice Licence (non-commercial with
-required credit; commercial use by written permission). The Studio Voice Licence binds only the NEW
-Studio Narrator voice file: the old sample and latent file are already public under CC0 in the v1.8.5
-release `demo.zip`.
+## Licence (#342, #343, #378)
 
-- **Release gate:** no 2.0 release before **#343** (new 2.0 demo bundle and new Studio Narrator voice
-  file) lands, or the voice sentences are removed from the licence and credit text.
-- **#344** (commercial-safe local engine, Qwen3-TTS first): the commercial promise is scoped to app
-  code because the XTTS model is Coqui CPML (non-commercial); the app sets `COQUI_TOS_AGREED=1`
-  silently in the XTTS plugin, which a follow-up ticket from #342 covers.
-- Leftovers (cover-art provenance, voice-licence caveats, counsel glance at the legal files, the CI
-  credit-check snippet) are tracked in **#378** and in the release ship checklist.
-
-## Queue-group follow-ups
-
-- **#336, #337** (found in the #258 review): make the first terminal status final in
-  `ProgressService`; split a `kind` field from `engine` on queue rows. Both sit in release-cd.
-- **#393, #396, #388**: timed-out render keeps running on the TTS server, recovered fan-out WAV name,
-  cancelled chapter keeps its finished segments. Checklist `queue-recovery-and-render-cancel`.
+Apache-2.0 for the 2.0 line only (`main` and 1.x stay CC0), with a NOTICE credit, `TRADEMARKS.md` and
+the Studio Voice Licence, which binds only the new Studio Narrator voice file. The new voice file and
+demo bundle shipped in #343, so that release gate is met. The commercial promise covers app code only:
+the XTTS model is Coqui CPML (non-commercial). A commercial-safe local engine is #344, after 2.0.
 
 ---
 
@@ -144,7 +128,7 @@ Face (#115) is a fast-follow; the `JobHandlerRegistry` question moves with BE-6 
     `synthesis_mixed` registration items (doc 05 §4.1 Group 4); update-flow test (5.2) *(post-v2)*
 - **Chapter editor art-program:** catalog tasks 001 to 018 and 020 shipped in PR #455
   (2026-12-20, run `188-chapter-editor-console`, [plan](active/chapter_editor_catalog_completion/README.md));
-  task 015 is partly built. Open from #188: #424, plus #453, #454 (#422, #425, #427 and #431 ship in the editor north-star gaps PR). Task 019
+  task 015 is partly built. #424, #453 and #454 are closed. Task 019
   (retire the Script/Source-Text tab pair and the per-span dropdown) is checklist
   `legacy-project-details-retirement`.
 
@@ -156,15 +140,16 @@ Face (#115) is a fast-follow; the `JobHandlerRegistry` question moves with BE-6 
 - [ ] Stage 2: doc-06 cleanup checkpoint + Phase-11 closeout + doc-01 plan-file corrections
 - [ ] Stage 4: Voxtral and ElevenLabs install from their own repos (XTTS and mixed stay bundled,
       OD-0047). Voice taxonomy Phase G incl. C6 is shipped (`VoiceDetailHeader.tsx`).
-- [ ] #343: new 2.0 demo bundle and Studio Narrator voice file (licence release gate above)
-- [ ] #379: open Dependabot alerts, handled in the release ship checklist
+- [x] #343: new 2.0 demo bundle and Studio Narrator voice file
+- [x] #379: Dependabot alerts. `studio-2.0` has the patched versions (`npm audit`: 0, 2026-12-29). GitHub
+      still lists alerts because it reads `main`; check they clear once 2.0 merges.
 - [ ] Stage 5: perf P1–P6 confirmed; final broad `pytest` gate; `npm audit` re-run (hygiene, was 0
       vulns at last check)
 - [ ] Stage 6: wiki — W1/W3/W4 items (WAV/MP3 callout, responsive/theming/plugin-distro pages,
       Mixed Generation concept); refresh 12 stale wiki screenshots
 - [ ] Stage 6: demo/showcase + `v1.html` screenshot refresh; R6-T10 dead-code retirement
       (supervised, full-suite run)
-- [ ] Stage 6: Pinokio PK3 (publish wrapper, owner) · PK7 (demo bundle refresh, needs 007) · PK8
+- [ ] Stage 6: Pinokio PK3 (publish wrapper, owner) · PK7 done (#633) · PK8
       (smoke test macOS+Windows) · PK5/PK6/PK10 (update-flow hardening, deep-reset,
       bash-only doc); PK9 version pinning done (`requirements.lock`, #323)
 - [ ] Stage 6: SP9 spec-conformance cross-check pass *(gates the tag)*
