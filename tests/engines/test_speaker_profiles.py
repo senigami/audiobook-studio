@@ -40,7 +40,8 @@ def clean_voices(tmp_path, clean_db):
         yield test_voices
 
 
-def test_build_profile(clean_voices):
+@patch("app.api.routers.voices_actions.create_orchestrator")
+def test_build_profile(mock_orchestrator, clean_voices):
     # Setup profile dir with configured engine first to satisfy strict policy
     profile_dir = _new_voice_profile_dir("TestSpeaker")
     profile_dir.mkdir(parents=True, exist_ok=True)
@@ -68,7 +69,8 @@ def test_build_profile(clean_voices):
     assert response.json()[0]["wav_count"] == 2
     assert response.json()[0]["speed"] == 1.0
 
-def test_build_profile_allows_latent_without_raw_samples(clean_voices):
+@patch("app.api.routers.voices_actions.create_orchestrator")
+def test_build_profile_allows_latent_without_raw_samples(mock_orchestrator, clean_voices):
 
     profile_dir = _new_voice_profile_dir("LatentOnly")
     profile_dir.mkdir(parents=True, exist_ok=True)
@@ -101,7 +103,8 @@ def test_update_speed(clean_voices):
 
     # Check listing includes speed
     response = client.get("/api/speaker-profiles")
-    assert response.json()[0]["speed"] == 1.45
+    speeds = {profile["name"]: profile["speed"] for profile in response.json()}
+    assert speeds == {"Speedy": 1.45}
 
 @patch("app.api.routers.voices_actions.create_orchestrator")
 def test_speaker_profile_test_endpoint(mock_orchestrator, clean_voices):
