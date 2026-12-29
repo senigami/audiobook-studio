@@ -87,7 +87,7 @@ class TestHFHubClientSearch:
     def test_search_models_maps_hf_api_results(self):
         from app.domain.voices.huggingface import HFHubClient
 
-        with patch("huggingface_hub.HfApi") as MockHfApi:
+        with patch("huggingface_hub.HfApi", autospec=True) as MockHfApi:
             instance = MockHfApi.return_value
             instance.list_models.return_value = [
                 SimpleNamespace(id="someone/voice-a", author="someone", tags=["audiobook-studio-voice"], likes=5),
@@ -98,7 +98,7 @@ class TestHFHubClientSearch:
         assert results == [{"id": "someone/voice-a", "author": "someone", "tags": ["audiobook-studio-voice"], "likes": 5}]
         instance.list_models.assert_called_once()
         _, kwargs = instance.list_models.call_args
-        assert kwargs["tags"] == ["audiobook-studio-voice"]
+        assert kwargs["filter"] == "audiobook-studio-voice"
         assert kwargs["search"] == "narrator"
 
 
@@ -106,7 +106,7 @@ class TestHFHubClientInspect:
     def test_get_model_card_rejects_malformed_hub_id_before_any_call(self):
         from app.domain.voices.huggingface import HFHubClient
 
-        with patch("huggingface_hub.HfApi") as MockHfApi:
+        with patch("huggingface_hub.HfApi", autospec=True) as MockHfApi:
             client = HFHubClient()
             with pytest.raises(ValueError):
                 client.get_model_card("../escape")
@@ -115,7 +115,7 @@ class TestHFHubClientInspect:
     def test_get_model_card_parses_license_languages_and_sample_url(self):
         from app.domain.voices.huggingface import HFHubClient
 
-        with patch("huggingface_hub.HfApi") as MockHfApi, patch("huggingface_hub.ModelCard") as MockModelCard:
+        with patch("huggingface_hub.HfApi", autospec=True) as MockHfApi, patch("huggingface_hub.ModelCard") as MockModelCard:
             instance = MockHfApi.return_value
             instance.model_info.return_value = _fake_model_info()
             MockModelCard.load.return_value = SimpleNamespace(text="A weathered narrator voice.")
@@ -133,7 +133,7 @@ class TestHFHubClientInspect:
     def test_get_model_card_tolerates_missing_readme(self):
         from app.domain.voices.huggingface import HFHubClient
 
-        with patch("huggingface_hub.HfApi") as MockHfApi, patch("huggingface_hub.ModelCard") as MockModelCard:
+        with patch("huggingface_hub.HfApi", autospec=True) as MockHfApi, patch("huggingface_hub.ModelCard") as MockModelCard:
             instance = MockHfApi.return_value
             instance.model_info.return_value = _fake_model_info(card_data=None, siblings=[])
             MockModelCard.load.side_effect = Exception("no README")
@@ -151,7 +151,7 @@ class TestHFHubClientDownload:
     def test_download_files_rejects_malformed_hub_id(self):
         from app.domain.voices.huggingface import HFHubClient
 
-        with patch("huggingface_hub.HfApi"):
+        with patch("huggingface_hub.HfApi", autospec=True):
             client = HFHubClient()
             with pytest.raises(ValueError):
                 client.download_files("not-a-valid-id")
@@ -161,7 +161,7 @@ class TestHFHubClientDownload:
 
         monkeypatch.setattr("app.core.config.TRANSIENT_DIR", tmp_path)
 
-        with patch("huggingface_hub.HfApi") as MockHfApi, patch("huggingface_hub.hf_hub_download") as mock_download:
+        with patch("huggingface_hub.HfApi", autospec=True) as MockHfApi, patch("huggingface_hub.hf_hub_download") as mock_download:
             instance = MockHfApi.return_value
             instance.list_repo_files.return_value = ["voice.json", "samples/preview.mp3"]
 
@@ -189,7 +189,7 @@ class TestHFHubClientDownload:
         monkeypatch.setattr("app.core.config.TRANSIENT_DIR", tmp_path)
         token = HFToken(value="super-secret-hf-token")
 
-        with patch("huggingface_hub.HfApi") as MockHfApi, patch("huggingface_hub.hf_hub_download") as mock_download:
+        with patch("huggingface_hub.HfApi", autospec=True) as MockHfApi, patch("huggingface_hub.hf_hub_download") as mock_download:
             instance = MockHfApi.return_value
             instance.list_repo_files.return_value = ["voice.json"]
 
@@ -221,7 +221,7 @@ class TestHFHubClientDownload:
 
         monkeypatch.setattr("app.core.config.TRANSIENT_DIR", tmp_path)
 
-        with patch("huggingface_hub.HfApi") as MockHfApi, patch("huggingface_hub.hf_hub_download") as mock_download:
+        with patch("huggingface_hub.HfApi", autospec=True) as MockHfApi, patch("huggingface_hub.hf_hub_download") as mock_download:
             instance = MockHfApi.return_value
             instance.list_repo_files.return_value = ["../../evil", "voice.json"]
 
@@ -250,7 +250,7 @@ class TestHFHubClientDownload:
 
         monkeypatch.setattr("app.core.config.TRANSIENT_DIR", tmp_path)
 
-        with patch("huggingface_hub.HfApi") as MockHfApi, patch("huggingface_hub.hf_hub_download") as mock_download:
+        with patch("huggingface_hub.HfApi", autospec=True) as MockHfApi, patch("huggingface_hub.hf_hub_download") as mock_download:
             instance = MockHfApi.return_value
             instance.list_repo_files.return_value = [
                 "voice.json",
@@ -282,7 +282,7 @@ class TestHFHubClientDownload:
 
         monkeypatch.setattr("app.core.config.TRANSIENT_DIR", tmp_path)
 
-        with patch("huggingface_hub.HfApi") as MockHfApi, patch("huggingface_hub.hf_hub_download") as mock_download:
+        with patch("huggingface_hub.HfApi", autospec=True) as MockHfApi, patch("huggingface_hub.hf_hub_download") as mock_download:
             instance = MockHfApi.return_value
             instance.list_repo_files.return_value = [f"samples/track-{i}.wav" for i in range(500)]
 
@@ -305,7 +305,7 @@ class TestHFHubClientUpload:
     def test_upload_files_rejects_malformed_hub_id(self):
         from app.domain.voices.huggingface import HFHubClient, HFToken
 
-        with patch("huggingface_hub.HfApi"):
+        with patch("huggingface_hub.HfApi", autospec=True):
             client = HFHubClient()
             with pytest.raises(ValueError):
                 client.upload_files("bad id", Path("/tmp/whatever"), tags=[], token=HFToken(value="x"))
@@ -313,7 +313,7 @@ class TestHFHubClientUpload:
     def test_upload_files_requires_a_token(self):
         from app.domain.voices.huggingface import HFHubClient, HFToken
 
-        with patch("huggingface_hub.HfApi"):
+        with patch("huggingface_hub.HfApi", autospec=True):
             client = HFHubClient()
             with pytest.raises(ValueError):
                 client.upload_files("someone/voice", Path("/tmp/whatever"), tags=[], token=HFToken(value=""))
@@ -323,7 +323,7 @@ class TestHFHubClientUpload:
 
         (tmp_path / "voice.json").write_text("{}")
 
-        with patch("huggingface_hub.HfApi") as MockHfApi:
+        with patch("huggingface_hub.HfApi", autospec=True) as MockHfApi:
             instance = MockHfApi.return_value
             instance.upload_folder.return_value = SimpleNamespace(oid="abc123")
 
@@ -344,7 +344,7 @@ class TestHFHubClientUpload:
 
         from app.domain.voices.huggingface import HFHubClient, HFToken
 
-        with patch("huggingface_hub.HfApi") as MockHfApi:
+        with patch("huggingface_hub.HfApi", autospec=True) as MockHfApi:
             instance = MockHfApi.return_value
             instance.upload_folder.return_value = SimpleNamespace(oid="abc123")
 
