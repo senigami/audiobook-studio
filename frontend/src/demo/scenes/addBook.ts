@@ -12,6 +12,6 @@ export const addBook = defineScene({
     { caption: 'Name it.', target: '#add-chapter-title-input', act: 'type', text: 'The Last Crossing' },
     { caption: 'Create it. It opens ready for your text.', target: 'button[type="submit"]', act: 'click', waitFor: '[data-testid="mode-switch"]' },
     { caption: 'Go back to Contents.', target: 'button[aria-label="Back to Contents"]', act: 'click' },
-    { caption: 'The chapter is in the list.', target: 'button[aria-label="Open The Last Crossing"]' },
+    { caption: 'The chapter is in the list.', target: '.chapter-table__row:has(button[aria-label="Open The Last Crossing"])' },
   ],
 });

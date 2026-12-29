@@ -542,7 +542,7 @@
 .chapter-table__capsule {
   flex: none;
   color: var(--text-muted);
-  font-size: calc(var(--type-caption) + 0.0625rem);
+  font-size: 0.8125rem;
   white-space: nowrap;
 }
 
