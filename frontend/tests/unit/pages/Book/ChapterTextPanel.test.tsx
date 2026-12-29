@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { ChapterTextPanel, type ChapterEditorHandle } from '@/pages/Book/components/ChapterTextPanel';
 import type { Chapter } from '@/types';
+import { APP_TOAST_EVENT } from '@/utils/toast';
 
 vi.mock('@/api', () => ({
   api: {
@@ -392,6 +393,80 @@ describe('ChapterTextPanel save for Play', () => {
     await act(async () => {});
 
     expect(sent()).toEqual([{ text_content: typed, base_revision: 'rev-0' }]);
+  });
+
+  describe('when leaving drops a character', () => {
+    const losing = { ...answer(1), lost_assignments: [{ segment_id: 's2', text: 'The bell rang.', character_name: 'Mira' }] };
+    const toasts: { message: string; detail?: string }[] = [];
+    const listen = (event: Event) => { toasts.push((event as CustomEvent).detail); };
+
+    beforeEach(() => {
+      toasts.length = 0;
+      window.localStorage.clear();
+      vi.mocked(api.previewSourceTextResync).mockResolvedValue(losing);
+      window.addEventListener(APP_TOAST_EVENT, listen);
+    });
+    afterEach(() => window.removeEventListener(APP_TOAST_EVENT, listen));
+
+    const told = expect.objectContaining({
+      message: 'Saved your words in Draft Chapter. 1 line lost its character.',
+      detail: 'Set it again in Cast. Mira: “The bell rang.”',
+    });
+
+    it('says so after leaving with the dialog open', async () => {
+      const view = await typeAndPlay();
+      view.unmount();
+      await act(async () => {});
+      expect(toasts).toEqual([told]);
+    });
+
+    it('says so after leaving before the check answers', async () => {
+      let finish: (value: typeof losing) => void = () => undefined;
+      vi.mocked(api.previewSourceTextResync).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+      const view = await typeAndPlay();
+      view.unmount();
+      await act(async () => finish(losing));
+      expect(sent()).toHaveLength(1);
+      expect(toasts).toEqual([told]);
+    });
+
+    it('says so once, when the chapter opens again, after the tab was closed', async () => {
+      vi.mocked(api.updateChapter).mockReturnValueOnce(new Promise(() => undefined));
+      const view = await typeAndPlay();
+      await closeTab();
+      view.unmount();
+      await act(async () => {});
+      expect(toasts).toEqual([]);
+
+      const again = render(<ChapterTextPanel chapter={draftChapter} variant="immediate" />);
+      await act(async () => {});
+      expect(toasts).toEqual([told]);
+      again.unmount();
+      render(<ChapterTextPanel chapter={draftChapter} variant="immediate" />);
+      await act(async () => {});
+      expect(toasts).toHaveLength(1);
+    });
+
+    it('says nothing when the closing save was refused', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.mocked(api.updateChapter).mockRejectedValueOnce(new Error('offline'));
+      await typeAndPlay();
+      await closeTab();
+      expect(window.localStorage).toHaveLength(0);
+      expect(toasts).toEqual([]);
+    });
+
+    it('says nothing when no character is lost, or after Commit and Play', async () => {
+      vi.mocked(api.previewSourceTextResync).mockResolvedValueOnce(answer(0));
+      vi.mocked(api.updateChapter).mockReturnValueOnce(new Promise(() => undefined));
+      (await typeAndPlay()).unmount();
+      await act(async () => {});
+      const view = await typeAndPlay();
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Commit and Play' })); });
+      view.unmount();
+      await act(async () => {});
+      expect(toasts).toEqual([]);
+    });
   });
 
   it('checks the newest text when typing goes on during the check', async () => {

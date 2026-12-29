@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/api';
 import { emitToast } from '@/utils/toast';
 import { deriveChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
+import { forgetLostCharacter, keepLostCharacter, showKeptLostCharacter, tellLostCharacter } from '@/pages/Book/lib/lostCharacterNotice';
 import type { ResyncPreviewData } from '@/pages/ChapterEditor/components/ResyncPreviewModal';
 import type { Chapter } from '@/types';
 
@@ -52,6 +53,9 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   // Set while an explicit save holds autosave. Leaving then still writes the
   // draft, in a produced chapter too: the save was already asked for.
   const holdRef = useRef<object | null>(null);
+  // What the last check said an unsaved draft would drop: `known` once it
+  // answered, `answer` for a check still on its way. Cleared by any save.
+  const lossRef = useRef<{ known: ResyncPreviewData | null; answer: Promise<ResyncPreviewData | null> } | null>(null);
   const conflictRef = useRef(conflict);
   conflictRef.current = conflict;
 
@@ -75,6 +79,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
         if (cancelled) return;
         setLoadedChapter(fullChapter);
         setText(fullChapter.text_content || '');
+        showKeptLostCharacter(fullChapter.id);
       })
       .catch((error) => {
         if (!cancelled) console.error('Failed to load chapter text', error);
@@ -143,6 +148,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       done: request.then(
         (saved) => {
           if (latestChapterRef.current?.id === saved.chapter.id) latestChapterRef.current = saved.chapter;
+          lossRef.current = null;
           return { chapter: saved.chapter };
         },
         (error: unknown) => ({ error }),
@@ -229,6 +235,8 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       const pendingChapter = latestChapterRef.current;
       const pendingText = latestTextRef.current;
       const earlier = inFlightRef.current;
+      const loss = lossRef.current;
+      lossRef.current = null;
       if (!pendingChapter || !textSave(pendingChapter, pendingText)) return;
       const flush = async () => {
         let base = pendingChapter;
@@ -238,6 +246,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
           base = outcome.chapter ?? base;
         }
         await api.updateChapter(base.id, textSave(base, pendingText)!);
+        if (loss) tellLostCharacter(base.title, loss.known ?? await loss.answer);
       };
       void flush().catch((error) => {
         if (isConflict(error)) {
@@ -264,6 +273,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       if (!pendingChapter || !save || !takeUnsaved()) return;
       // Already on its way.
       if (inFlightRef.current?.text === save.text_content) return;
+      if (lossRef.current) keepLostCharacter(pendingChapter.id, pendingChapter.title, lossRef.current.known);
       void send(pendingChapter.id, save, { keepalive: true })
         .then((result) => {
           // Restored from the back/forward cache: adopt the new revision so the
@@ -271,8 +281,10 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
           if (currentChapterIdRef.current !== pendingChapter.id) return;
           setLoadedChapter(result.chapter);
           setSaveState('saved');
+          showKeptLostCharacter(pendingChapter.id);
         })
         .catch((error) => {
+          forgetLostCharacter(pendingChapter.id);
           if (currentChapterIdRef.current !== pendingChapter.id) return;
           if (isConflict(error)) {
             reportConflictRef.current(pendingChapter.id, pendingChapter.project_id);
@@ -325,7 +337,11 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       // The save sends the newest text, so that is the text to check.
       do {
         checked = latestTextRef.current;
-        result = await api.previewSourceTextResync(target.id, checked);
+        const request = api.previewSourceTextResync(target.id, checked);
+        const loss: NonNullable<typeof lossRef.current> = { known: null, answer: request.catch(() => null) };
+        lossRef.current = loss;
+        result = await request;
+        loss.known = result;
       } while (checked !== latestTextRef.current && currentChapterIdRef.current === target.id && mountedRef.current);
       setPreviewData(result);
       return result;
