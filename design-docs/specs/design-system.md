@@ -1,7 +1,7 @@
 # Design System
 
 ```
-spec_version: 1.40.6
+spec_version: 1.40.7
 status: active
 created: 2026-06-13
 updated: 2026-12-29
@@ -41,6 +41,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.40.7 | 2026-12-29 | **Write has no focus frame.** The chapter text area no longer draws the keyboard ring around the whole chapter; the text cursor shows the focus (see the focus ring rule). |
 | 1.40.6 | 2026-12-29 | §StatusOrb: the Contents chapter row shows a worded status capsule instead of the orb (owner-approved mockup). |
 | 1.40.5 | 2026-12-29 | **No undefined button classes (#646).** Five buttons used `btn-secondary`, which had no CSS rule, so they kept the browser's black text in dark mode. They use `btn-glass`, the secondary button, now. `tests/unit/theme/buttonClasses.test.ts` fails on any `btn-` class with no rule. |
 | 1.40.4 | 2026-12-29 | **Dark `--as-info-tint` (#190).** The soft blue tint has a dark value, so tips, the backup form and lines waiting to render are readable in dark. The Rendered pill uses `--success-on-tint`. |
@@ -399,7 +400,7 @@ The accessibility target is **WCAG 2.2 AA**. The following are binding.
 ### 8.1 Focus management (current)
 
 - **Dialog keyboard contract:** every modal, sheet and drawer uses `useFocusTrap(ref, isOpen, onEscape?)` (`frontend/src/hooks/useFocusTrap.ts`). While open: Tab and Shift-Tab wrap inside the container (with nothing focusable, focus stays on the container); focus moves to the first focusable element unless an `autoFocus` child already has it; Escape calls `onEscape` when given (callers that handle Escape themselves leave it off), and Escape during IME composition is ignored. Open dialogs form a stack: only the top one acts on Tab and Escape, so one Escape closes only the top dialog. On close or unmount focus returns to the opener if it is still in the page; when no element held focus at open (Safari does not focus a clicked button) focus is not moved. A dialog nested in another's React tree that handles Escape with a React `onKeyDown` stops propagation, so the parent's handler does not close too; a container that holds other dialogs (the shared `Drawer`) takes Escape through `onEscape`, not `onKeyDown`, so it never sees a nested dialog's Escape. Every new modal/dialog MUST use the hook.
-- **`:focus-visible` rings (current — double-ring):** `base.css` suppresses the outline for pointer interaction and applies a keyboard-only **double-ring** on `:focus-visible` for buttons, inputs, selects, textareas, anchors, and `[tabindex]`: `outline: 3px solid var(--action-primary); outline-offset: 2px` plus a 5px halo via `box-shadow: 0 0 0 5px rgba(255,255,255,.55)` (light) / `rgba(0,0,0,.5)` (dark). The `[data-theme="dark"]` selector overrides the `box-shadow` halo for studio-dark contrast. New interactive elements MUST keep a visible keyboard focus ring (via `:focus-visible`, not a global `outline: none`). The `--focus-ring` token in `tokens.css` is effectively **superseded** by this inline double-ring implementation (see §2.1 Focus note).
+- **`:focus-visible` rings (current — double-ring):** `base.css` suppresses the outline for pointer interaction and applies a keyboard-only **double-ring** on `:focus-visible` for buttons, inputs, selects, textareas, anchors, and `[tabindex]`: `outline: 3px solid var(--action-primary); outline-offset: 2px` plus a 5px halo via `box-shadow: 0 0 0 5px rgba(255,255,255,.55)` (light) / `rgba(0,0,0,.5)` (dark). The `[data-theme="dark"]` selector overrides the `box-shadow` halo for studio-dark contrast. New interactive elements MUST keep a visible keyboard focus ring (via `:focus-visible`, not a global `outline: none`). The `--focus-ring` token in `tokens.css` is effectively **superseded** by this inline double-ring implementation (see §2.1 Focus note). **Exception:** the text areas that are the page itself (Write's chapter text, and the field inside Revise's bordered line editor) draw no ring; the text cursor shows the focus.
 
 ### 8.2 Semantics & ARIA (current/binding)
 
