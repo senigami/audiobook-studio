@@ -67,7 +67,7 @@ def test_engine(engine_id: str):
         # 1. Trigger the self-contained test run on the TTS Server
         res = bridge.run_test(engine_id)
         if not res.get("ok"):
-            return JSONResponse({"ok": False, "message": f"Test failed: {res.get('message')}"}, status_code=400)
+            return JSONResponse({"ok": False, "message": f"Test failed: {res.get('error') or 'no reason given'}"}, status_code=400)
 
         from ...engines.registry import load_engine_registry  # noqa: PLC0415
         registry = load_engine_registry()

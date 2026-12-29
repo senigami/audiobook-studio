@@ -12,12 +12,14 @@ import json
 from pathlib import Path
 from typing import Any
 
-try:
-    # In a packaged plugin, this would typically come from the published SDK.
-    from studio_tts_sdk import SynthesisPlan, TTSRequest, TTSResult, VoiceProcessingHooks, StudioTTSEngine
-except ImportError:  # pragma: no cover - convenience path for Studio source tree copies
-    from app.engines.voice.sdk import SynthesisPlan, TTSRequest, TTSResult, VoiceProcessingHooks
-    from app.engines.voice.base import StudioTTSEngine
+from studio_plugin_sdk import (
+    StudioTTSEngine,
+    SynthesisPlan,
+    TTSRequest,
+    TTSResult,
+    VerificationResult,
+    VoiceProcessingHooks,
+)
 
 
 class ExampleProcessingHooks(VoiceProcessingHooks):
@@ -114,6 +116,31 @@ class CloudMockEngine(StudioTTSEngine):
             duration_sec=seconds,
             warnings=["Cloud-Mock: No real network request was made (PoC Mode)."],
         )
+
+    def run_test(self, settings: dict[str, Any] | None = None) -> VerificationResult:
+        """Render one short line. Verify and Run Test both call this.
+
+        An engine can't be turned on until this passes. Studio plays the result
+        from ``assets/test_output.wav``, so write it there. An engine that needs
+        a reference voice can ship one in ``assets/`` and call
+        ``super().run_test(asset_search_order=["voice.wav"], settings=settings)``.
+        """
+        ok, message = self.check_env()
+        if not ok:
+            return VerificationResult(ok=False, message=message)
+
+        plugin_dir = Path(__file__).parents[2]
+        manifest = json.loads((plugin_dir / "manifest.json").read_text(encoding="utf-8"))
+        result = self.synthesize(
+            TTSRequest(
+                text=manifest.get("test_text") or "This is a verification test.",
+                output_path=str(plugin_dir / "assets" / "test_output.wav"),
+                settings=settings or {},
+            )
+        )
+        if not result.ok:
+            return VerificationResult(ok=False, message=result.error or "Synthesis failed")
+        return VerificationResult(ok=True, message="Test passed")
 
     def settings_schema(self) -> dict[str, Any]:
         schema_path = Path(__file__).parents[2] / "settings_schema.json"

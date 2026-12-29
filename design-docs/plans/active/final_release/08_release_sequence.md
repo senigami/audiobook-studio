@@ -31,7 +31,7 @@ Goal: plugins talk to Studio only through the versioned SDK.
 - [ ] **3a. Studio-side SDK (`StudioPluginContext`) + version validation** — doc 02 (sections 3, 4, 6). Includes `check_output`, contract-version enforcement, `_ensure_plugin_package_hierarchy` dedup.
 - [x] **3b. Migrate the three plugins** off `app.*` imports — doc 02 §6 steps; acceptance: zero `app.*` imports under `plugins/` outside the SDK namespace. _Done: XTTS and ElevenLabs have none outside tests; `tts_mixed` keeps top-level `app.engines.voice.*` imports in `engine.py`, accepted as bundled under OD-0047 (#313)._
   *Note (#313, accepted):* `tts_engines/tts_mixed/` keeps function-body `app.*` imports in `handler.py` and `engine.py`; the owner accepted them because the mixed engine is bundled (OD-0047). The zero-import rule applies to engines that ship from their own repos.
-- [ ] **3c. Plugin template** — doc 03 (`docs/plugin-sdk/plugin-template/`), validated by `discover_plugins` + verification runner + the AST no-imports check.
+- [x] **3c. Plugin template** — doc 03 (`docs/plugin-sdk/plugin-template/`), validated by `discover_plugins` + verification runner + the AST no-imports check. *Done 2026-12-29 (#190):* `tests/engines/test_plugin_template_lifecycle.py` covers discovery, Verify and the no-`app` import check.
 - [ ] **Gate:** all engines render through the SDK; manifest/SDK/schema/envelope versions rejected when wrong (tests).
 
 ## Stage 4 — Voice metadata & standalone repos
@@ -65,7 +65,7 @@ Can start in parallel with Stage 4 (different files); finish before Stage 6.
 
 ## Stage 6 — Tell the world (Phase 13)
 
-- [ ] **6a. Wiki corrections + additions** — doc 13, then the Phase 13 docs audit (`design-docs/plans/phases/phase_13_release_documentation_and_distribution.md`) including plugin-author docs seeded from doc 03's README.
+- [x] **6a. Wiki corrections + additions** — doc 13 (every item ticked), the Phase 13 docs audit, and the plugin-author docs. *Done 2026-12-29:* a plugin built from `docs/plugin-sdk/` alone installs, verifies, tests and turns on. That check found the template could not pass Verify; fixed with a test (#190).
 - [ ] **6b. Live demo revamp** — doc 14 (interim step 9 webm clips may land any time after Stage 1).
 - [ ] **6c. Pinokio distribution** — doc 16: blockers PK1–PK4 (pin Coqui fork, torch backend selection, public wrapper repo, no machine paths), demo.zip 2.0 refresh (PK7, depends on doc 04), first-run smoke test PK8 (XTTS default engine + Studio Voice default voice + demo restore).
 - [ ] **6d. Canonical specs conformance** — doc 18 SP9: every spec written (per-stage schedule in doc 18) and cross-checked against shipped code; mismatches filed and fixed.

@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-29 (plugin authors)
+
+- **The plugin template passes Verify:** a plugin copied from the template can now be verified, tested and turned on. Before, it installed but its switch stayed off. It also no longer uses Studio's internal code.
+- **Clearer engine test errors:** when an engine's test fails, the message gives the reason instead of "None".
+
 ## [Fixed] - 2026-12-29
 
 - **No made-up countdown on a new engine:** the first time you rendered with an engine Studio hadn't timed yet, a line could show a countdown based on a guess. It now waits until there is real progress.

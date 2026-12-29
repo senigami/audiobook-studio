@@ -101,7 +101,7 @@ Then use **Refresh plugins** from the **...** menu on the Engines page, open you
 
 ## Share it with a link
 
-Once the repository is public, anyone can install it. On **Settings > Engines**, under **Available to add**, they paste your link into **Install from GitHub** and press **Install**.
+Once the repository is public, anyone can install it. On the **Engines** page, under **Available to add**, they paste your link into **Install from GitHub** and press **Install**.
 
 Studio accepts only plain `https://github.com/<owner>/<repo>` links. A trailing `.git` or `/` is fine. Links with a username, password, query or `#fragment` are refused, and so are other hosts.
 
