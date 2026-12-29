@@ -87,6 +87,8 @@ class ProgressService(EmitGateMixin, EnrichMixin):
         # Keyed by active_segment_id; computed once from the engine's historical
         # sample count, then reused for the segment's lifetime.  Same _lock guards.
         self._segment_base_conf: dict[str, float] = {}
+        # Per-segment baseline speed, fixed for the segment's life (None: never timed).
+        self._segment_base_spc: dict[str, float | None] = {}
         # Per-job timestamp of last ETA sample (wall seconds).
         self._eta_last_sample_time: dict[str, float] = {}
         # W-PAR task 013: per-job BracketedEtaTracker (§4A.11), lazily created
@@ -474,6 +476,7 @@ class ProgressService(EmitGateMixin, EnrichMixin):
                 for seg_id in seg_ids:
                     self._segment_eta_rings.pop(seg_id, None)
                     self._segment_base_conf.pop(seg_id, None)
+                    self._segment_base_spc.pop(seg_id, None)
                     self._segment_start_wall.pop(seg_id, None)
                 # W-PAR task 013: evict this job's bracket tracker + pool-cap cache.
                 self._bracket_trackers.pop(job_id, None)
@@ -492,6 +495,7 @@ class ProgressService(EmitGateMixin, EnrichMixin):
                 for seg_id in seg_ids:
                     self._segment_eta_rings.pop(seg_id, None)
                     self._segment_base_conf.pop(seg_id, None)
+                    self._segment_base_spc.pop(seg_id, None)
                     self._segment_start_wall.pop(seg_id, None)
                 # W-PAR task 013: evict this job's bracket tracker + pool-cap cache.
                 self._bracket_trackers.pop(job_id, None)

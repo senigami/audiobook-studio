@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+import pytest
+
 
 from app.orchestration.progress.eta import (
     EtaSampleRing,
@@ -56,6 +58,15 @@ def _make_service(wall_start: float = 100.0, mono_start: float = 500.0):
 # ---------------------------------------------------------------------------
 # (A) Segment-scope confidence producer
 # ---------------------------------------------------------------------------
+
+@pytest.fixture
+def studio_db(tmp_path, monkeypatch):
+    import app.db.core as core
+
+    monkeypatch.setenv("STUDIO_DB_PATH", str(tmp_path / "studio.db"))
+    monkeypatch.setattr(core, "STUDIO_DB_PATH", tmp_path / "studio.db", raising=False)
+    core.init_db()
+
 
 class TestSegmentScopeConfidenceProducer:
     """(A) Per-segment EtaSampleRing: keyed by active_segment_id, yielding
@@ -210,6 +221,51 @@ class TestSegmentScopeConfidenceProducer:
         assert 14 <= emitted <= 20, (
             f"blended segment ETA should sit near the baseline remaining, got {emitted}"
         )
+
+    @pytest.mark.parametrize("recorded_cps, expected", [(None, None), (25.0, 20)])
+    def test_segment_eta_before_any_progress_needs_a_measured_speed(self, recorded_cps, expected):
+        """At 0% nothing is observed yet, so only a speed measured on this machine may set the ETA."""
+        svc, _, _, _ = _make_service()
+        speeds = {"new-engine": recorded_cps} if recorded_cps else {}
+
+        with patch("app.db.performance.engine_sample_count", return_value=0), \
+             patch("app.db.state_performance._read_engine_cps_only", return_value=speeds):
+            enriched = svc.enrich("job-no-history", {
+                "status": "running",
+                "progress": 0.0,
+                "engine_id": "new-engine",
+                "active_segment_id": "seg-first",
+                "active_segment_progress": 0.0,
+                "active_render_group_weight": 500,
+            }, sample=True)
+
+        assert enriched.get("active_segment_eta_seconds") == expected
+
+    def test_segment_baseline_uses_recorded_renders(self, studio_db):
+        """Normal renders store samples, never a settings speed: those samples must pace
+        the segment, so a fast opening line can't make the countdown race."""
+        from app.db.performance import record_render_sample
+
+        for _ in range(20):
+            record_render_sample(
+                engine="xtts", chars=1000, segment_count=1, cps=12.5,
+                synthesis_duration_seconds=80.0, duration_seconds=80.0,
+            )
+        svc, _, _, _ = _make_service()
+
+        def eta_at(progress, observed):
+            return svc.enrich("job-history", {
+                "status": "running",
+                "progress": progress,
+                "engine_id": "xtts",
+                "active_segment_id": "seg-paced",
+                "active_segment_progress": progress,
+                "active_segment_eta_seconds": observed,
+                "active_render_group_weight": 500,
+            }, sample=True).get("active_segment_eta_seconds")
+
+        assert eta_at(0.0, None) == 40  # 500 characters at 12.5 per second
+        assert eta_at(0.3, 7) >= 18, "28 s really remain; the raw 7 s must be held back"
 
     def test_segment_ring_cleared_on_job_requeue(self):
         """When a job transitions back to 'queued', segment rings for that job must be cleaned.

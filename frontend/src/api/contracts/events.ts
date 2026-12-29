@@ -3,6 +3,8 @@
 // These types normalize websocket progress events so the frontend can merge
 // live overlays with canonical entity data safely.
 
+import type { ActiveSegmentMapEntry } from '@/types';
+
 export type StudioJobStatus =
   | 'queued'
   | 'preparing'
@@ -22,7 +24,6 @@ export type StudioJobEventScope =
   | 'voice_build';
 export type StudioJobClassification = 'job' | 'chapter' | 'segment';
 
-export type StudioEtaConfidence = 'estimating' | 'stable' | 'recomputing';
 export type StudioEtaBasis = 'remaining_from_update' | 'total_from_start';
 export type TtsLogLineMarker = 'START_SYNTHESIS' | 'START_SEGMENT' | 'PROGRESS' | 'SEGMENT_SAVED' | 'raw';
 
@@ -38,7 +39,6 @@ export interface StudioJobEvent {
   eta_seconds?: number | null;
   estimated_end_at?: number | null;
   eta_basis?: StudioEtaBasis;
-  eta_confidence?: StudioEtaConfidence;
   eta_updated_at?: number | null;
   etaUpdatedAt?: number | null;
   confidence?: number | null;
@@ -50,13 +50,7 @@ export interface StudioJobEvent {
   active_render_batch_progress?: number | null;
   active_segment_id?: string | null;
   active_segment_progress?: number | null;
-  active_segments_map?: Record<string, {
-    phase: 'preparing' | 'rendering' | 'done' | 'failed';
-    progress: number;
-    eta_seconds: number | null;
-    reason_code?: string;
-    indeterminate?: boolean;
-  }> | null;
+  active_segments_map?: Record<string, ActiveSegmentMapEntry> | null;
   render_group_count?: number | null;
   completed_render_groups?: number | null;
   active_render_group_index?: number | null;
