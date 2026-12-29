@@ -1,3 +1,4 @@
+import { api } from '@/api';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import { render, screen, waitFor, fireEvent, act, within, cleanup } from '@testing-library/react';
@@ -73,6 +74,7 @@ vi.mock('@/api', () => ({
   api: {
     createCharacter: vi.fn().mockResolvedValue({ status: 'ok', character_id: 'new-char' }),
     promoteCharacter: vi.fn().mockResolvedValue({ status: 'ok' }),
+    updateSegment: vi.fn().mockResolvedValue({ status: 'ok' }),
     fetchEngineVoices: vi.fn().mockResolvedValue({ voices: [] }),
   },
 }));
@@ -788,6 +790,31 @@ describe('CastTool painting', () => {
     expect(screen.getByTestId('cue-editor-preview')).toHaveTextContent('[sad, whispered]');
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('cue-editor')).toBeNull();
+  });
+
+  it.each(['open', 'left'])('Remove cue offers Undo that puts the exact cue back (Cast %s)', async (cast) => {
+    const cue = {
+      kind: 'narration',
+      rendering: {},
+      performance: {
+        acting_note: 'voice catches',
+        emotion: { primary: 'wistful', secondary: ['calm'], intensity: 0.7 },
+        delivery: { pace: '0.9x', pitch: 'low', volume: 'murmured', pause_before_ms: 300, pause_after_ms: 900, emphasis: [] },
+      },
+    };
+    toasts.length = 0;
+    const view = renderPainting([line('s1', null, { performance_data: cue })]);
+    fireEvent.click(screen.getByTestId('glyph-s1'));
+    fireEvent.click(within(await screen.findByTestId('cue-editor')).getByRole('button', { name: 'Remove cue' }));
+
+    expect(screen.queryByTestId('cue-editor')).toBeNull();
+    expect(toasts).toHaveLength(1);
+    expect(toasts[0].message).toBe('Cue removed');
+    expect(toasts[0].action?.label).toBe('Undo');
+    if (cast === 'left') view.unmount();
+    toasts[0].action?.onClick();
+
+    await waitFor(() => expect(api.updateSegment).toHaveBeenCalledWith('s1', { performance_data: cue }));
   });
 
   it('Match Voice picks up a clicked line’s voice and arms that brush', async () => {

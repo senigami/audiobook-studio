@@ -383,11 +383,41 @@ const CastToolBody: React.FC = () => {
     setCueTarget({ target: { kind: 'spans', spanIds: [spanId], anchorSpanId: spanId }, anchor });
   };
 
+  // A removal saves at once, so the way back is an Undo that writes the line's
+  // earlier data. It goes straight to the server, so it works after Cast closes.
+  const offerCueUndo = (target: PaintTarget) => {
+    const ids = target.kind === 'range' ? [target.range.start_span_id] : target.spanIds;
+    const before = new Map(ids.flatMap((id) => {
+      const span = spanById.get(id);
+      return span && spanCue(span) ? [[id, span.performance_data] as const] : [];
+    }));
+    if (before.size === 0) return;
+    const knownIds = new Set(spanById.keys());
+    const restore = async () => {
+      // Removing from some words of a line splits it, so its new pieces count too.
+      const latest = latestSpansRef.current ?? [];
+      const added = target.kind === 'range' ? latest.filter((span) => !knownIds.has(span.id) && !spanCue(span)) : [];
+      const [first] = before.values();
+      const wanted = new Map([...before, ...added.map((span) => [span.id, first] as const)]);
+      try {
+        for (const [id, data] of wanted) {
+          await api.updateSegment(id, { performance_data: data });
+        }
+        await loadChapter('undo-cue-removal');
+      } catch (error) {
+        console.error('Failed to restore the cue', error);
+        emitToast('Could not restore the cue', undefined, { tone: 'error' });
+      }
+    };
+    emitToast('Cue removed', { label: 'Undo', onClick: () => void restore() });
+  };
+
   const saveCue = (performance: PerformanceAnnotation | null) => {
     const current = cueTarget;
     setCueTarget(null);
     if (!current) return;
     const { target } = current;
+    if (!performance) offerCueUndo(target);
     if (target.kind === 'range') {
       const span = spanById.get(target.range.start_span_id);
       if (!span) return;

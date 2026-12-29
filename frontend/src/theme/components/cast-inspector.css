@@ -645,3 +645,8 @@ button.annotation-gutter__glyph:focus-visible {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* Fingers need 44px; a mouse keeps the compact segments. */
+@media (max-width: 640px), (pointer: coarse) {
+  .cue-editor .workspace-segmented__item { min-height: 44px; }
+}

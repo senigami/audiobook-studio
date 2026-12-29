@@ -227,6 +227,15 @@
   white-space: nowrap;
   cursor: pointer;
   vertical-align: 0.1em;
+  position: relative;
+}
+
+/* A taller target that stays inside the capsule's own line, so it takes no click
+   from the words above, below or beside it. */
+.script-cue-capsule::after {
+  content: '';
+  position: absolute;
+  inset: -0.375rem 0;
 }
 
 .script-cue-capsule:hover {

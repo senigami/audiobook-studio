@@ -398,12 +398,13 @@ export const api = {
     const data = await parseApiResponse(res);
     return data.segments || [];
   },
-  updateSegment: async (segmentId: string, data: { character_id?: string | null; speaker_profile_name?: string | null; audio_status?: string; text_content?: string }): Promise<any> => {
-    const body: Record<string, string> = {};
+  updateSegment: async (segmentId: string, data: { character_id?: string | null; speaker_profile_name?: string | null; audio_status?: string; text_content?: string; performance_data?: unknown }): Promise<any> => {
+    const body: Record<string, unknown> = {};
     if (data.character_id !== undefined) body.character_id = data.character_id || "";
     if (data.speaker_profile_name !== undefined) body.speaker_profile_name = data.speaker_profile_name || "";
     if (data.audio_status) body.audio_status = data.audio_status;
     if (data.text_content !== undefined) body.text_content = data.text_content;
+    if (data.performance_data !== undefined) body.performance_data = data.performance_data;
     const res = await fetch(`/api/segments/${segmentId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
