@@ -41,7 +41,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
-| 1.37.2 | 2026-12-29 | Corrections: orphan cleanup deletes only tombstoned files, single-chapter export has no timing file, a forced update may change a finished status, and what a restore does without a timing file. |
+| 1.37.2 | 2026-12-29 | Corrections: orphan cleanup deletes only tombstoned files, single-chapter export has no timing file, a forced update may change one finished status to another, and what a restore does without a timing file. |
 | 1.37.1  | 2026-12-29 | **A range assignment takes blank edges (#699).** When what is left before or after the painted words is only spaces, the range covers it too, so a split never leaves a line of only spaces. A blank remainder with a line break stays on its own, because it ends a paragraph. After a range paint, the painted rows merge with same-voice neighbours in the same sentence, because one row is one recording. Rows stay apart at a sentence end or line break, when `performance_data` differs, and when the joined text would pass the engine's chunk limit. The merge keeps offsets, `text_hash` and contiguity, tombstones the old audio and bumps `render_epoch`. |
 | 1.37.0  | 2026-12-27 | **`processing_queue.kind`: migration registry entry version 5, `processing_queue_kind` (#337).** A queue row stores what its job does. Purely additive: existing rows get the kind the queue already showed for them (read from `engine`), and `engine` and every other value stay as they were. `upsert_queue_row(..., kind=)` writes it, deriving it from `engine` when the caller names none. `demo/demo.zip` holds a database already at version 5. |
 | 1.36.1 | 2026-12-27 | Corrections: terminal reset exception, segment statuses, code-point offsets, render-block resync, orphan cleanup, peaks sidecar, restore route. |
@@ -148,7 +148,7 @@ Each key is a job UUID. Values conform to:
 
 - Progress MUST advance monotonically (never decrease for a given job).
 - Progress broadcast MUST only fire when the new value advances ≥ 1% over the last broadcast value.
-- A job in `done`, `failed`, or `cancelled` status MUST NOT transition to any other status, except the clean-slate reset to `queued` or `preparing` (`queue-jobs.md` §3.5) or a caller's forced update (`app/db/state_job_guards.py`).
+- A job in `done`, `failed`, or `cancelled` status MUST NOT transition to any other status, except the clean-slate reset to `queued` or `preparing` (`queue-jobs.md` §3.5). A forced update may also change one finished status to another, but never back to an active one (`queue-jobs.md` §3.4).
 
 ### settings
 

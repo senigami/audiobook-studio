@@ -438,7 +438,8 @@ file written during that dispatch); a failed or cancelled render leaves them.
 `force_rerender=True`. The route runs every voice and engine check first, and
 that the chapter belongs to the project. A request these checks refuse (400 or
 404) leaves all audio and line states in place. After the reset, only a chapter
-deleted mid-request (404) or an unexpected error (400) can still fail it. Once
+deleted mid-request (404), a bake queued in between (`already_queued`, rarely a
+400) or an unexpected error (400) can still stop it. Once
 the checks pass, it calls the reset route's own function (`api_reset_chapter_audio_route`, also served as
 `POST /chapters/{id}/reset`): it cancels the chapter's active jobs, deletes all
 of the chapter's segment WAVs (`reset_chapter_audio` →

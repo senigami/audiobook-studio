@@ -97,7 +97,7 @@ def test_accepted_rebuild_cancels_the_active_job_and_clears_audio(rendered_chapt
 
 
 def test_rebuild_is_not_refused_once_its_audio_is_gone(rendered_chapter):
-    """An engine switched off after the reset fails the job, not the request."""
+    """An engine switched off after the reset does not refuse the request."""
     pid, cid, wav = rendered_chapter
 
     with _fake_engines(True), \
