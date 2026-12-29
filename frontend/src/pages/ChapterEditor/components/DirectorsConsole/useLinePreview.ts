@@ -30,6 +30,19 @@ interface UseLinePreviewArgs {
 const isCurrent = (span: ScriptSpan) => span.status === 'rendered' && Boolean(span.audio_file_path);
 const RENDER_FAILED = "Couldn't render this line. Try again.";
 const PLAY_FAILED = "Couldn't play this line. Try again.";
+const AUDIO_MISSING = "This line's audio file is missing. Play renders it again.";
+// How long a job may take to show in the live list before it is asked for again.
+const LISTING_GRACE_MS = 15_000;
+
+interface Submitted {
+  text: string;
+  request: Promise<string | undefined>;
+  jobId?: string;
+  at: number;
+}
+
+// Names one render of one line, so a new render clears the mark.
+const audioKey = (span: ScriptSpan) => `${span.id}|${span.audio_file_path}|${span.audio_generated_at}`;
 
 /**
  * The one place that decides whether a Play press plays or renders first.
@@ -45,7 +58,15 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
   const mountedRef = useRef(true);
   const unwatchRef = useRef<() => void>(() => undefined);
   // Renders already asked for, so a second press never asks for the same line twice.
-  const submittedRef = useRef(new Map<string, { jobId: string; text: string }>());
+  const submittedRef = useRef(new Map<string, Submitted>());
+  // Every job the live list has shown, to tell one that left from one not there yet.
+  const listedRef = useRef(new Set<string>());
+  useEffect(() => {
+    for (const id of Object.keys(jobs)) listedRef.current.add(id);
+  }, [jobs]);
+  // Renders whose file turned out to be gone, though the server still lists it.
+  const missingRef = useRef(new Set<string>());
+  const isMissing = useCallback((span: ScriptSpan) => missingRef.current.has(audioKey(span)), []);
 
   const title = chapters.find((chapter) => chapter.id === chapterId)?.title || 'Chapter';
   // The latest values, for work that finishes after a later render.
@@ -85,21 +106,31 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
   const startPlayback = useCallback((script: ScriptViewResponse, current: Session) => {
     const spoken = script.spans.filter(isSpokenLine);
     const files = lineAudioFiles(spoken, bookId, chapterId!);
-    const clips: { url: string; start: number; end: number }[] = [];
+    const clips: { url: string; path: string; start: number; end: number }[] = [];
     for (const id of current.wanted) {
       const file = files.find((item) => item.ids.includes(id));
       if (!file) continue;
       const share = lineShare(file, spoken, id);
       // A re-render can reuse the file name, so the URL carries its render time.
-      const stamp = spoken.find((span) => span.id === file.ids[0])?.audio_generated_at ?? '';
-      const url = `${file.url}&v=${stamp}`;
+      const first = spoken.find((span) => span.id === file.ids[0]);
+      const url = `${file.url}&v=${first?.audio_generated_at ?? ''}`;
       const previous = clips[clips.length - 1];
       if (previous?.url === url && Math.abs(previous.end - share.start) < 1e-9) previous.end = share.end;
-      else clips.push({ url, ...share });
+      else clips.push({ url, path: first?.audio_file_path ?? '', ...share });
     }
-    const fail = () => {
+    const fail = async (clip?: (typeof clips)[number]) => {
       unwatchRef.current();
-      update({ ...current, phase: 'error', message: PLAY_FAILED });
+      let message = PLAY_FAILED;
+      // The player does not say why, so ask for the file itself.
+      const answer = clip && await fetch(clip.url, { headers: { Range: 'bytes=0-0' } }).catch(() => null);
+      if (current.token !== tokenRef.current) return;
+      if (answer?.status === 404) {
+        for (const span of spoken) if (span.audio_file_path === clip!.path) missingRef.current.add(audioKey(span));
+        message = AUDIO_MISSING;
+        await latestRef.current.reload();
+        if (current.token !== tokenRef.current) return;
+      }
+      update({ ...current, phase: 'error', message });
     };
     const playClip = (index: number) => {
       unwatchRef.current();
@@ -115,7 +146,7 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
         finished = true;
         playClip(index + 1);
       };
-      loadAndPlay({ scope: 'segment', title: latestRef.current.title, audioUrl: clip.url, onEnded: next, onError: fail });
+      loadAndPlay({ scope: 'segment', title: latestRef.current.title, audioUrl: clip.url, onEnded: next, onError: () => void fail(clip) });
       const requestId = getSnapshot().requestId;
       update({ ...current, phase: 'playing', requestId });
       let placed = clip.start === 0;
@@ -135,7 +166,7 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
       });
       unwatchRef.current = unsubscribe;
     };
-    if (clips.length === 0) fail();
+    if (clips.length === 0) void fail();
     else playClip(0);
   }, [bookId, chapterId, update]);
 
@@ -159,24 +190,38 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
       const wanted = script.spans.filter((span) => ids.includes(span.id) && isSpokenLine(span));
       if (wanted.length === 0) { update(null); return; }
       const next = { ...base, wanted: wanted.map((span) => span.id) };
-      const missing = wanted.filter((span) => !isCurrent(span));
+      const missing = wanted.filter((span) => !isCurrent(span) || isMissing(span));
       if (missing.length === 0) { startPlayback(script, next); return; }
 
-      const jobIds = new Set<string>();
+      const requests: Promise<string | undefined>[] = [];
       const unsubmitted = missing.filter((span) => {
         const earlier = submittedRef.current.get(span.id);
-        const stillRunning = earlier?.text === span.text && ACTIVE_STATUSES.has(latestRef.current.jobs[earlier.jobId]?.status ?? '');
-        if (stillRunning) jobIds.add(earlier.jobId);
-        return !stillRunning;
+        if (earlier?.text !== span.text) return true;
+        const { jobId, at } = earlier;
+        // No job id yet: the request itself is still on its way.
+        const status = jobId ? latestRef.current.jobs[jobId]?.status : undefined;
+        const running = !jobId || (status ? ACTIVE_STATUSES.has(status)
+          : !listedRef.current.has(jobId) && Date.now() - at < LISTING_GRACE_MS);
+        if (running) requests.push(earlier.request);
+        return !running;
       });
       update({ ...next, phase: 'rendering' });
       if (unsubmitted.length > 0) {
-        const result = await api.generateSegments(unsubmitted.map((span) => span.id));
-        if (result?.job_id) {
-          jobIds.add(result.job_id);
-          for (const span of unsubmitted) submittedRef.current.set(span.id, { jobId: result.job_id, text: span.text });
-        }
+        // Recorded before the answer, so a press in between asks for nothing.
+        const request: Promise<string | undefined> = api.generateSegments(unsubmitted.map((span) => span.id))
+          .then((result) => result?.job_id);
+        const entries = unsubmitted.map((span) => [span.id, { text: span.text, request, at: Date.now() } as Submitted] as const);
+        for (const [id, entry] of entries) submittedRef.current.set(id, entry);
+        const forget = () => {
+          for (const [id, entry] of entries) if (submittedRef.current.get(id) === entry) submittedRef.current.delete(id);
+        };
+        void request.then((jobId) => {
+          if (!jobId) { forget(); return; }
+          for (const [, entry] of entries) Object.assign(entry, { jobId, at: Date.now() });
+        }, forget);
+        requests.push(request);
       }
+      const jobIds = new Set((await Promise.all(requests)).filter((id): id is string => Boolean(id)));
       if (token !== tokenRef.current) return;
       update({ ...next, phase: 'rendering', jobIds: [...jobIds] });
     } catch (error) {
@@ -185,7 +230,7 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
         update({ ...base, phase: 'error', message: error instanceof Error && error.message ? error.message : RENDER_FAILED });
       }
     }
-  }, [chapterId, startPlayback, stop, update]);
+  }, [chapterId, isMissing, startPlayback, stop, update]);
 
   const jobStatuses = (session?.jobIds ?? []).map((id) => jobs[id]?.status ?? '').join(',');
   const segmentTick = segmentUpdate?.chapterId === chapterId ? segmentUpdate?.tick : 0;
@@ -198,17 +243,18 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
       // Read before the script: a job seen as finished has already written its lines.
       const finished = sessionRef.current?.jobIds.every((id) => {
         const status = latestRef.current.jobs[id]?.status;
-        return status !== undefined && !ACTIVE_STATUSES.has(status);
+        // Gone from the list counts as over: no final status is coming.
+        return status === undefined ? listedRef.current.has(id) : !ACTIVE_STATUSES.has(status);
       });
       const script = await latestRef.current.reload();
       const current = sessionRef.current;
       if (!script || current?.token !== waitingToken || current.phase !== 'rendering') return;
-      const ready = current.wanted.every((id) => script.spans.some((span) => span.id === id && isCurrent(span)));
+      const ready = current.wanted.every((id) => script.spans.some((span) => span.id === id && isCurrent(span) && !isMissing(span)));
       if (ready) startPlayback(script, current);
       else if (finished) update({ ...current, phase: 'error', message: RENDER_FAILED });
     };
     void check();
-  }, [waitingToken, jobStatuses, segmentTick, startPlayback, update]);
+  }, [waitingToken, jobStatuses, segmentTick, isMissing, startPlayback, update]);
 
   const stateOf = useCallback((id: string): LinePreviewState => {
     if (!session?.ids.includes(id)) return 'idle';
@@ -217,5 +263,5 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
     return 'idle';
   }, [session, playerBus.requestId, playerBus.playing]);
 
-  return { stateOf, play, stop, stopLine, errorMessage: session?.phase === 'error' ? session.message : undefined };
+  return { stateOf, play, stop, stopLine, isMissing, errorMessage: session?.phase === 'error' ? session.message : undefined };
 }

@@ -123,6 +123,16 @@ describe('Write', () => {
     expect(api.addProcessingQueue).not.toHaveBeenCalled();
   });
 
+  it('ignores a held Option+Space', async () => {
+    const box = await renderWrite();
+    placeCaret(box, box.value.length);
+    fireEvent.keyDown(box, { code: 'Space', altKey: true });
+    await waitFor(() => expect(getSnapshot().playing).toBe(true));
+
+    expect(fireEvent.keyDown(box, { code: 'Space', altKey: true, repeat: true })).toBe(false);
+    expect(getSnapshot().playing).toBe(true);
+  });
+
   it('keeps the draft and plays nothing when the save is refused as a conflict', async () => {
     vi.mocked(api.updateChapter).mockRejectedValue(Object.assign(new Error('conflict'), { status: 409 }));
     const box = await renderWrite();

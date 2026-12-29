@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
-import { ChapterTextPanel } from '@/pages/Book/components/ChapterTextPanel';
+import { ChapterTextPanel, type ChapterEditorHandle } from '@/pages/Book/components/ChapterTextPanel';
 import type { Chapter } from '@/types';
 
 vi.mock('@/api', () => ({
@@ -329,3 +329,122 @@ describe('ChapterTextPanel', () => {
     });
   });
 });
+
+// Write's Play saves through the panel's save(); a plain button stands in for it.
+describe('ChapterTextPanel save for Play', () => {
+  const typed = 'Updated draft text';
+  const answer = (lost: number) => ({
+    total_segments_before: 2, total_segments_after: 2, preserved_assignments_count: 0,
+    lost_assignments_count: lost, affected_character_names: [], is_destructive: lost > 0,
+  });
+  const PlayStandIn = ({ save }: ChapterEditorHandle) => <button type="button" onClick={() => void save()}>Play it</button>;
+  const sent = () => vi.mocked(api.updateChapter).mock.calls.map(([, data]) => data);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.fetchChapter).mockResolvedValue(draftChapter);
+    vi.mocked(api.updateChapter).mockImplementation(async (_id, data) => ({
+      status: 'ok', chapter: { ...draftChapter, text_content: data.text_content ?? '', text_revision: 'rev-1' },
+    }));
+    vi.mocked(api.previewSourceTextResync).mockResolvedValue(answer(1));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function typeAndPlay(value = typed) {
+    const view = render(<ChapterTextPanel chapter={draftChapter} variant="immediate" EditorAside={PlayStandIn} />);
+    await act(async () => {});
+    fireEvent.change(screen.getByLabelText('Chapter manuscript text'), { target: { value } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play it' })); });
+    return view;
+  }
+
+  const closeTab = () => act(async () => { window.dispatchEvent(new Event('pagehide')); });
+
+  it('saves the edit when the screen is left with the dialog open', async () => {
+    const view = await typeAndPlay();
+    expect(screen.getByRole('button', { name: 'Commit and Play' })).toBeInTheDocument();
+    view.unmount();
+    await act(async () => {});
+
+    expect(sent()).toEqual([{ text_content: typed, base_revision: 'rev-0' }]);
+  });
+
+  it('saves the edit when the tab is closed with the dialog open', async () => {
+    const view = await typeAndPlay();
+    await closeTab();
+    view.unmount();
+    await act(async () => {});
+
+    expect(sent()).toEqual([{ text_content: typed, base_revision: 'rev-0' }]);
+    expect(vi.mocked(api.updateChapter).mock.calls[0][2]).toEqual({ keepalive: true });
+  });
+
+  it('saves once when the screen is left before the preview answers', async () => {
+    let finish: (value: ReturnType<typeof answer>) => void = () => undefined;
+    vi.mocked(api.previewSourceTextResync).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const view = await typeAndPlay();
+    view.unmount();
+    await act(async () => finish(answer(1)));
+
+    expect(sent()).toEqual([{ text_content: typed, base_revision: 'rev-0' }]);
+  });
+
+  it('does not save again on leaving after Play saved', async () => {
+    const view = await typeAndPlay();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Commit and Play' })); });
+    await closeTab();
+    view.unmount();
+    await act(async () => {});
+
+    expect(sent()).toHaveLength(1);
+  });
+
+  it('does not autosave typing while Play checks what would change', async () => {
+    vi.useFakeTimers();
+    let finish: (value: ReturnType<typeof answer>) => void = () => undefined;
+    vi.mocked(api.previewSourceTextResync).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    await typeAndPlay();
+    fireEvent.change(screen.getByLabelText('Chapter manuscript text'), { target: { value: `${typed} and more` } });
+    await act(async () => { vi.advanceTimersByTime(1600); });
+    expect(sent()).toEqual([]);
+
+    await act(async () => finish(answer(1)));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Commit and Play' })); });
+    expect(sent()).toEqual([{ text_content: `${typed} and more`, base_revision: 'rev-0' }]);
+  });
+
+  it('autosaves again after a Play save that failed', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(api.previewSourceTextResync).mockResolvedValue(answer(0));
+    vi.mocked(api.updateChapter).mockRejectedValueOnce(new Error('offline'));
+    await typeAndPlay();
+    fireEvent.change(screen.getByLabelText('Chapter manuscript text'), { target: { value: `${typed} and more` } });
+    await act(async () => { vi.advanceTimersByTime(1600); });
+
+    expect(sent()).toHaveLength(2);
+    expect(sent()[1]).toEqual({ text_content: `${typed} and more`, base_revision: 'rev-0' });
+  });
+
+  it('holds autosave while Play is saving, then saves the newer text', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.previewSourceTextResync).mockResolvedValue(answer(0));
+    let finish: () => void = () => undefined;
+    vi.mocked(api.updateChapter).mockImplementationOnce((_id, data) => new Promise((resolve) => {
+      finish = () => resolve({ status: 'ok', chapter: { ...draftChapter, text_content: data.text_content ?? '', text_revision: 'rev-1' } });
+    }));
+    await typeAndPlay();
+    fireEvent.change(screen.getByLabelText('Chapter manuscript text'), { target: { value: `${typed} and more` } });
+    await act(async () => { vi.advanceTimersByTime(1600); });
+    expect(sent()).toHaveLength(1);
+
+    await act(async () => finish());
+    await act(async () => { vi.advanceTimersByTime(1600); });
+    expect(sent()[1]).toEqual({ text_content: `${typed} and more`, base_revision: 'rev-1' });
+    expect(sent()).toHaveLength(2);
+  });
+});
+

@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.28.0
+spec_version: 1.28.1
 status: active
 created: 2026-06-13
 updated: 2026-12-29
@@ -34,6 +34,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.28.1 | 2026-12-29 | **Line preview faults.** §3.2: a draft held by Write's Play is still saved when the screen or tab is left, autosave waits for a save in flight, one press asks for one render and a held Option+Space counts once, a job that leaves the queue with no result stops the wait, and a line whose audio file is gone reads as not rendered. |
 | 1.28.0 | 2026-12-29 | **Chapter row and line preview.** §3.2: the whole Contents row opens its chapter, rename moves to the row menu, the column headers and status orb give way to a subtitle and a status capsule, and "Book ready" is a quiet header line. Revise has a Play button on every spoken line and in the open editor, Write one beside the paragraph with the caret (Option+Space in both); a press renders only what has no current audio. Write opens editable. Render chapter is quiet while the render is up to date. A row drags to reorder from anywhere, its title included, and a drag never opens it. The row menu says "Render chapter". Write also shows Play under the pointer and names every paragraph a stored line holds. Revise keeps the focus in the line while it saves and shows the server's reason when an edit is refused, as Cast does. A line plays only from its own file, to the end when the file holds it alone; editing it stops the audio; closing the editor returns focus to it. A row whose render just finished reads "Rendered" until its refreshed data arrives. |
 | 1.27.5 | 2026-12-29 | The Credits card says the Studio Narrator voice is free to use and credit is optional; its voice licence link is gone (#378). |
 | 1.27.4 | 2026-12-29 | §2.7 describes the series suggestions (#196). No behavior change. |
@@ -292,7 +293,8 @@ Studio is the chapter editing and per-line voice assignment workspace.
 - A failed render shows an error on that line and plays nothing. Leaving the mode or the chapter starts no audio later.
 - Option+Space (matched on `event.code`) plays the line being edited or focused, or the paragraph with the caret, and types nothing.
 - The editor's status reads "Changed. Play renders it first.", "Rendering this line…", "Playing", "Ready to play", or "Not rendered. Play renders it first." Play saves a changed line first and keeps the editor open, with the focus and typing still in the line; a line that has to be split closes the editor and plays its pieces.
-- In Write, Play saves a changed draft first. It opens the preview ("Commit and Play") only when voice assignments would be lost, and a refused save (409) keeps the draft and plays nothing.
+- In Write, Play saves a changed draft first. It opens the preview ("Commit and Play") only when voice assignments would be lost, and a refused save (409) keeps the draft and plays nothing. Until that save lands, leaving the chapter or closing the tab still saves the draft, and autosave waits for a save in flight before sending newer text.
+- A line is asked to render once: another press before the job shows in the queue waits on the same request, and a held Option+Space counts as one press. If the job then leaves the queue with no result, Play reads the lines again and plays the line if it has audio, else shows the render error. If a line's audio file is gone (older books shared one file between lines), Play says so, the editor reads "Not rendered", and the next press renders it.
 - A 409 from a line edit or split shows the server's message. In Cast, a 409 that names a newer revision is a conflict; any other 409 is a refusal whose message is shown.
 - At phone width (≤640px) every mode is in a bottom bar, the inspector is a sheet above it (collapsed, Cast shows its voices as chips with "+ Voice"; the grabber expands it), Render chapter moves into More, and there is no status bar or inspector toggle. On Air shows in a strip above the bar.
 

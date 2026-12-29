@@ -201,6 +201,7 @@ export function WriteLinePlay({ textareaRef, text, savedText, save }: ChapterEdi
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isPlayLineKey(event)) return;
       event.preventDefault();
+      if (event.repeat) return;
       void playRef.current();
     };
     textarea.addEventListener('keydown', onKeyDown);

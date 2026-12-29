@@ -263,6 +263,8 @@ const ReviseToolBody: React.FC = () => {
     if (!isPlayLineKey(event)) return;
     event.preventDefault();
     event.stopPropagation();
+    // A held key would start and stop it over and over.
+    if (event.repeat) return;
     if (editingId) void playEditedLine();
     else if (focusedId) void preview.play([focusedId]);
   };
@@ -302,7 +304,7 @@ const ReviseToolBody: React.FC = () => {
     const willSplit = over && findSplitOffset(draftText, ENGINE_CHAR_LIMIT) !== null;
     const state = preview.stateOf(span.id);
     const changed = draftText.trimEnd() !== span.text.trimEnd();
-    let status = span.status === 'rendered' ? 'Ready to play' : 'Not rendered. Play renders it first.';
+    let status = span.status === 'rendered' && !preview.isMissing(span) ? 'Ready to play' : 'Not rendered. Play renders it first.';
     if (changed) status = 'Changed. Play renders it first.';
     else if (state === 'rendering') status = 'Rendering this line…';
     else if (state === 'playing') status = 'Playing';

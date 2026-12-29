@@ -41,9 +41,12 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   // chapter and autosave the new chapter's text into it.
   const currentChapterIdRef = useRef(chapter?.id ?? null);
   currentChapterIdRef.current = chapter?.id ?? null;
-  // The autosave request in flight: a save started beside it would be refused
-  // as stale against our own write.
-  const inFlightRef = useRef<Promise<unknown> | null>(null);
+  // The save in flight: one started beside it would be refused as stale
+  // against our own write. It settles to the saved chapter or the error.
+  const inFlightRef = useRef<{ text: string; done: Promise<{ chapter?: Chapter; error?: unknown }> } | null>(null);
+  // Set while an explicit save holds autosave; `save` when leaving must still
+  // write the draft.
+  const holdRef = useRef<{ save: boolean } | null>(null);
   const conflictRef = useRef(conflict);
   conflictRef.current = conflict;
 
@@ -126,6 +129,25 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   const reportConflictRef = useRef(reportConflict);
   reportConflictRef.current = reportConflict;
 
+  const send = (chapterId: string, save: NonNullable<ReturnType<typeof textSave>>, options?: { keepalive: boolean }) => {
+    const request = options
+      ? api.updateChapter(chapterId, save, options)
+      : api.updateChapter(chapterId, save);
+    const entry = {
+      text: save.text_content,
+      done: request.then(
+        (saved) => {
+          if (latestChapterRef.current?.id === saved.chapter.id) latestChapterRef.current = saved.chapter;
+          return { chapter: saved.chapter };
+        },
+        (error: unknown) => ({ error }),
+      ),
+    };
+    inFlightRef.current = entry;
+    void entry.done.then(() => { if (inFlightRef.current === entry) inFlightRef.current = null; });
+    return request;
+  };
+
   const onSavedRef = useRef(onSaved);
   useEffect(() => {
     onSavedRef.current = onSaved;
@@ -145,15 +167,22 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     }
     setSaveState('editing');
     pendingSaveRef.current = true;
+    let cancelled = false;
     const timer = setTimeout(async () => {
-      // A pagehide flush already sent this edit.
-      if (!pendingSaveRef.current) return;
+      // A pagehide flush already sent this edit, or an explicit save is about to
+      // send the newest text.
+      if (!pendingSaveRef.current || holdRef.current) return;
+      const earlier = inFlightRef.current;
+      if (earlier) {
+        const outcome = await earlier.done;
+        // A save that landed changes the chapter, which starts this wait again
+        // with the new revision.
+        if (cancelled || outcome.chapter || isConflict(outcome.error) || !pendingSaveRef.current || holdRef.current) return;
+      }
       pendingSaveRef.current = false;
       setSaveState('saving');
       try {
-        const request = api.updateChapter(loadedChapter.id, textSave(loadedChapter, text)!);
-        inFlightRef.current = request.then((saved) => { latestChapterRef.current = saved.chapter; }, () => undefined);
-        const result = await request;
+        const result = await send(loadedChapter.id, textSave(loadedChapter, text)!);
         if (currentChapterIdRef.current !== loadedChapter.id) return;
         setLoadedChapter(result.chapter);
         setSaveState('saved');
@@ -168,30 +197,53 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       }
     }, 1500);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [hasTextChanges, isProduced, loadedChapter, text, conflict]);
 
-  // Flush on unmount or chapter change, and only when an edit is still waiting
-  // on the debounce, so the last keystrokes are not lost.
+  const draftDiffers = () => {
+    const saved = latestChapterRef.current?.text_content || '';
+    return latestTextRef.current.replace(/\r\n/g, '\n') !== saved.replace(/\r\n/g, '\n');
+  };
+
+  // True when leaving now would drop a draft: an edit waiting on the debounce,
+  // or one an explicit save is holding. Ends any hold, so that save stands down.
+  const takeUnsaved = () => {
+    const waiting = pendingSaveRef.current || (holdRef.current?.save === true && draftDiffers());
+    pendingSaveRef.current = false;
+    holdRef.current = null;
+    return waiting;
+  };
+
+  // Flush on unmount or chapter change, so the last keystrokes are not lost.
   useEffect(() => {
     return () => {
-      if (!pendingSaveRef.current) return;
-      pendingSaveRef.current = false;
+      if (!takeUnsaved()) return;
       const pendingChapter = latestChapterRef.current;
-      const save = pendingChapter ? textSave(pendingChapter, latestTextRef.current) : null;
-      if (pendingChapter && save) {
-        void api.updateChapter(pendingChapter.id, save)
-          .catch((error) => {
-            if (isConflict(error)) {
-              emitToast(`Your last edits to ${pendingChapter.title || 'a chapter'} were not saved`, undefined, {
-                tone: 'error',
-                detail: 'It changed somewhere else after you opened it.',
-              });
-            } else {
-              console.error('Failed to save chapter text on leave', error);
-            }
+      const pendingText = latestTextRef.current;
+      const earlier = inFlightRef.current;
+      if (!pendingChapter || !textSave(pendingChapter, pendingText)) return;
+      const flush = async () => {
+        let base = pendingChapter;
+        if (earlier) {
+          const outcome = await earlier.done;
+          if (outcome.chapter && earlier.text === pendingText) return;
+          base = outcome.chapter ?? base;
+        }
+        await api.updateChapter(base.id, textSave(base, pendingText)!);
+      };
+      void flush().catch((error) => {
+        if (isConflict(error)) {
+          emitToast(`Your last edits to ${pendingChapter.title || 'a chapter'} were not saved`, undefined, {
+            tone: 'error',
+            detail: 'It changed somewhere else after you opened it.',
           });
-      }
+        } else {
+          console.error('Failed to save chapter text on leave', error);
+        }
+      });
     };
   }, [chapter?.id]);
 
@@ -202,12 +254,12 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   // page restored from the back/forward cache still saves it.
   useEffect(() => {
     const flushOnPageHide = () => {
-      if (!pendingSaveRef.current) return;
       const pendingChapter = latestChapterRef.current;
       const save = pendingChapter ? textSave(pendingChapter, latestTextRef.current) : null;
-      if (!pendingChapter || !save) return;
-      pendingSaveRef.current = false;
-      void api.updateChapter(pendingChapter.id, save, { keepalive: true })
+      if (!pendingChapter || !save || !takeUnsaved()) return;
+      // Already on its way.
+      if (inFlightRef.current?.text === save.text_content) return;
+      void send(pendingChapter.id, save, { keepalive: true })
         .then((result) => {
           // Restored from the back/forward cache: adopt the new revision so the
           // next save does not trip over this one.
@@ -229,29 +281,32 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     return () => window.removeEventListener('pagehide', flushOnPageHide);
   }, []);
 
-  const draftDiffers = () => {
-    const saved = latestChapterRef.current?.text_content || '';
-    return latestTextRef.current.replace(/\r\n/g, '\n') !== saved.replace(/\r\n/g, '\n');
-  };
-
   /**
    * Before an explicit save (Write's Play): waits out an autosave in flight and
    * holds the waiting one, so only one save is ever on the way.
    */
   const holdAutosave = async (): Promise<'blocked' | 'unchanged' | 'changed'> => {
     pendingSaveRef.current = false;
-    await inFlightRef.current;
+    // A produced chapter is only ever saved on purpose.
+    const hold = { save: !isProduced };
+    holdRef.current = hold;
+    await inFlightRef.current?.done;
     const current = latestChapterRef.current;
-    if (!current) return 'blocked';
-    if (conflictRef.current) {
-      reportConflict(current.id, current.project_id);
-      return 'blocked';
+    let state: 'blocked' | 'unchanged' | 'changed' = 'blocked';
+    if (current && holdRef.current === hold) {
+      if (conflictRef.current) reportConflict(current.id, current.project_id);
+      else state = draftDiffers() ? 'changed' : 'unchanged';
     }
-    return draftDiffers() ? 'changed' : 'unchanged';
+    if (state !== 'changed') holdRef.current = null;
+    return state;
   };
+
+  /** False once the screen was left: the explicit save must not happen. */
+  const isHolding = () => holdRef.current !== null;
 
   /** The explicit save did not happen: the edit is waiting again, as before. */
   const releaseAutosave = () => {
+    holdRef.current = null;
     pendingSaveRef.current = !isProduced && !conflictRef.current && draftDiffers();
   };
 
@@ -282,7 +337,8 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     }
     setResyncing(true);
     try {
-      const result = await api.updateChapter(target.id, save);
+      const result = await send(target.id, save);
+      holdRef.current = null;
       latestChapterRef.current = result.chapter;
       setLoadedChapter(result.chapter);
       setPreviewData(null);
@@ -335,6 +391,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     requestResyncPreview,
     confirmResync,
     holdAutosave,
+    isHolding,
     releaseAutosave,
     clearPreview: () => setPreviewData(null),
   };

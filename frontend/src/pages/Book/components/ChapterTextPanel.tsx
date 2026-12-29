@@ -178,12 +178,18 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
     const state = await chapterText.holdAutosave();
     if (state !== 'changed') return state === 'unchanged';
     const preview = await chapterText.requestResyncPreview();
+    // Left while it checked: the draft was saved on the way out.
+    if (!chapterText.isHolding()) return false;
     if (!preview) {
       emitToast("Couldn't check what would change. Nothing was saved.", undefined, { tone: 'error' });
       chapterText.releaseAutosave();
       return false;
     }
-    if (preview.lost_assignments_count === 0) return chapterText.confirmResync(false);
+    if (preview.lost_assignments_count === 0) {
+      const saved = await chapterText.confirmResync(false);
+      if (!saved) chapterText.releaseAutosave();
+      return saved;
+    }
     setSavingForPlay(true);
     setPreviewOpen(true);
     return new Promise<boolean>((resolve) => { playSaveRef.current = resolve; });

@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLinePreview } from '@/pages/ChapterEditor/components/DirectorsConsole/useLinePreview';
-import { getSnapshot, loadAndPlay, reportTime, resetPlayerBusForTests } from '@/store/playerBus';
+import { getSnapshot, loadAndPlay, notifyError, reportTime, resetPlayerBusForTests } from '@/store/playerBus';
 import type { ScriptSpan, ScriptViewResponse } from '@/types';
 
 // Boundaries only: the network and the book context that carries live updates.
@@ -148,5 +148,107 @@ describe('useLinePreview', () => {
     act(() => reportTime(0, 10));
     act(() => reportTime(5.1, 10));
     expect(getSnapshot().playing).toBe(false);
+  });
+
+  const pendingRender = () => {
+    let answer: (value: { job_id: string }) => void = () => undefined;
+    let refuse: (error: Error) => void = () => undefined;
+    mockGenerateSegments.mockReturnValueOnce(new Promise((resolve, reject) => { answer = resolve; refuse = reject; }));
+    return { answer: (id: string) => answer({ job_id: id }), refuse: () => refuse(new Error('no')) };
+  };
+
+  it('asks once when Play is pressed again before the request is answered', async () => {
+    const request = pendingRender();
+    const { result, rerender } = setup();
+    act(() => { void result.current.play(['c']); });
+    await waitFor(() => expect(mockGenerateSegments).toHaveBeenCalled());
+    act(() => result.current.stop());
+    act(() => { void result.current.play(['c']); });
+    await act(async () => request.answer('job-1'));
+
+    expect(mockGenerateSegments).toHaveBeenCalledTimes(1);
+    server = [...server.slice(0, 2), span('c', 'cc', 'c.wav')];
+    mockContext = { ...mockContext, segmentUpdate: { chapterId: 'c1', tick: 1 } };
+    rerender();
+    await waitFor(() => expect(result.current.stateOf('c')).toBe('playing'));
+  });
+
+  it('asks once when Play is pressed again before the job is listed', async () => {
+    const { result } = setup();
+    await act(() => result.current.play(['c']));
+    act(() => result.current.stop());
+    await act(() => result.current.play(['c']));
+
+    expect(mockGenerateSegments).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again after the request failed', async () => {
+    mockGenerateSegments.mockRejectedValueOnce(new Error('no'));
+    vi.spyOn(console, 'error').mockImplementationOnce(() => undefined);
+    const { result } = setup();
+    await act(() => result.current.play(['c']));
+    await act(() => result.current.play(['c']));
+
+    expect(mockGenerateSegments).toHaveBeenCalledTimes(2);
+    expect(result.current.stateOf('c')).toBe('rendering');
+  });
+
+  const listed = (status: string | null, rerender: () => void) => {
+    mockContext = { ...mockContext, jobs: status ? { 'job-1': { status } } : {} };
+    rerender();
+  };
+
+  it('keeps waiting while a new job is not listed yet', async () => {
+    const { result, rerender } = setup();
+    await act(() => result.current.play(['c']));
+    mockContext = { ...mockContext, segmentUpdate: { chapterId: 'c1', tick: 1 } };
+    await act(async () => rerender());
+
+    expect(result.current.stateOf('c')).toBe('rendering');
+  });
+
+  it('shows the render error when the job leaves the list with no audio', async () => {
+    const { result, rerender } = setup();
+    await act(() => result.current.play(['c']));
+    listed('running', rerender);
+    listed(null, rerender);
+
+    await waitFor(() => expect(result.current.stateOf('c')).toBe('error'));
+    expect(result.current.errorMessage).toMatch(/Couldn't render/);
+  });
+
+  it('plays when the job leaves the list and the line has its audio', async () => {
+    const { result, rerender } = setup();
+    await act(() => result.current.play(['c']));
+    listed('running', rerender);
+    server = [...server.slice(0, 2), span('c', 'cc', 'c.wav')];
+    listed(null, rerender);
+
+    await waitFor(() => expect(result.current.stateOf('c')).toBe('playing'));
+  });
+
+  it('renders a line again once its audio file is found to be gone', async () => {
+    const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue({ status: 404 } as Response);
+    const { result } = setup();
+    await act(() => result.current.play(['a']));
+    await act(async () => notifyError());
+
+    await waitFor(() => expect(result.current.errorMessage).toMatch(/file is missing/));
+    expect(result.current.isMissing(server[0])).toBe(true);
+    expect(mockGenerateSegments).not.toHaveBeenCalled();
+    await act(() => result.current.play(['a']));
+    expect(mockGenerateSegments).toHaveBeenCalledWith(['a']);
+    fetchSpy.mockRestore();
+  });
+
+  it('does not call a file missing when something else stopped it playing', async () => {
+    const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue({ status: 206 } as Response);
+    const { result } = setup();
+    await act(() => result.current.play(['a']));
+    await act(async () => notifyError());
+
+    await waitFor(() => expect(result.current.errorMessage).toMatch(/Couldn't play/));
+    expect(result.current.isMissing(server[0])).toBe(false);
+    fetchSpy.mockRestore();
   });
 });

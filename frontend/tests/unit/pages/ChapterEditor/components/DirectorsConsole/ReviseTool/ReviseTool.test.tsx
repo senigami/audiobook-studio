@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { ReviseTool } from '@/pages/ChapterEditor/components/DirectorsConsole/ReviseTool';
 import type { ScriptSpan, ScriptViewResponse } from '@/types';
-import { getSnapshot, resetPlayerBusForTests } from '@/store/playerBus';
+import { getSnapshot, resetPlayerBusForTests, notifyError } from '@/store/playerBus';
 
 const ReviseToolBody = ReviseTool.component;
 
@@ -429,6 +429,31 @@ describe('Revise Play', () => {
     const field = await screen.findByRole('textbox', { name: 'Edit line text' });
     expect(fireEvent.keyDown(field, { key: '\u00a0', code: 'Space', altKey: true })).toBe(false);
     await waitFor(() => expect(getSnapshot().audioUrl).toContain('filename=s1.wav'));
+  });
+
+  it('ignores a held Option+Space', async () => {
+    renderRevise();
+    await screen.findByText(FIRST);
+    act(() => line('s2').focus());
+    fireEvent.keyDown(line('s2'), { code: 'Space', altKey: true });
+    await waitFor(() => expect(getSnapshot().playing).toBe(true));
+
+    expect(fireEvent.keyDown(line('s2'), { code: 'Space', altKey: true, repeat: true })).toBe(false);
+    expect(getSnapshot().playing).toBe(true);
+  });
+
+  it('says a line is not rendered when its audio file has gone', async () => {
+    const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue({ status: 404 } as Response);
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    const editor = await screen.findByTestId('line-editor-s1');
+    fireEvent.click(within(editor).getByRole('button', { name: 'Play' }));
+    await waitFor(() => expect(getSnapshot().playing).toBe(true));
+    await act(async () => notifyError());
+
+    await waitFor(() => expect(within(editor).getByRole('status')).toHaveTextContent('Not rendered. Play renders it first.'));
+    fetchSpy.mockRestore();
   });
 
   it('keeps the editor writable and focused while Play saves', async () => {
