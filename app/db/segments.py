@@ -8,7 +8,9 @@ from typing import List, Dict, Any, Optional
 from .core import _db_lock, get_connection
 import sqlite3
 from .chapter_locks import chapter_lock
+from .chapters_helpers import normalize_line_endings
 from .segment_contiguity import assert_chapter_contiguity
+from .segment_realign import normalize_stored_line_endings, realign_rows, rows_drifted
 from .segment_tombstones import has_tombstone, write_tombstone
 from ..utils.render_trace import trace
 from ..utils.text.textops import compute_chapter_metrics
@@ -291,7 +293,7 @@ def clear_duplicate_segment_audio_paths(chapter_id: str, keep_segment_ids: List[
             conn.commit()
             return duplicate_ids
 
-def _splice_segment_text_edit(conn, segment_id: str, new_text: str) -> None:
+def _splice_segment_text_edit(conn, segment_id: str, new_text: str) -> tuple[str, Optional[dict]]:
     """Keep INV-1 true when one segment's text is edited in place.
 
     The chapter's canonical text takes the edit, this row's end_offset and
@@ -299,20 +301,38 @@ def _splice_segment_text_edit(conn, segment_id: str, new_text: str) -> None:
     so a later split derives its offsets from rows that still chain. A row
     without offsets (bare pre-migration schema, or never synced) is left to
     the plain text write.
+
+    Rows that are out of step with the chapter text are realigned first, in the
+    same transaction; if the edited line cannot be found again the edit is
+    refused and nothing changes. Returns the row's text as written and the
+    realignment's pending audio cleanup, if any, to run now it is committed.
     """
     cols = {r[1] for r in conn.execute("PRAGMA table_info(chapter_segments)")}
     if "text_hash" not in cols:
-        return
+        return new_text, None
     row = conn.execute(
         "SELECT chapter_id, start_offset, end_offset FROM chapter_segments WHERE id = ?",
         (segment_id,),
     ).fetchone()
     if row is None or row["start_offset"] is None or row["end_offset"] is None:
-        return
-    chapter_id, start, old_end = row["chapter_id"], row["start_offset"], row["end_offset"]
-    delta = len(new_text) - (old_end - start)
+        return new_text, None
+    chapter_id = row["chapter_id"]
+    cleanup = None
 
     with chapter_lock(conn, chapter_id, held_by="update_segment_text"):
+        if rows_drifted(conn, chapter_id):
+            query = "SELECT start_offset, end_offset, text_content FROM chapter_segments WHERE id = ?"
+            before = conn.execute(query, (segment_id,)).fetchone()["text_content"] or ""
+            cleanup = realign_rows(conn, chapter_id, segment_id)
+            row = conn.execute(query, (segment_id,)).fetchone()
+            # The editor built the new text from the stored row. If it left the
+            # trailing space alone, keep the chapter's, which may hold a
+            # paragraph break the row had lost.
+            tail = before[len(before.rstrip()):]
+            if new_text[len(new_text.rstrip()):] == normalize_line_endings(tail):
+                new_text = new_text.rstrip() + row["text_content"][len(row["text_content"].rstrip()):]
+        start, old_end = row["start_offset"], row["end_offset"]
+        delta = len(new_text) - (old_end - start)
         chapter = conn.execute("SELECT text_content FROM chapters WHERE id = ?", (chapter_id,)).fetchone()
         canon = (chapter["text_content"] if chapter else None) or ""
         new_canon = canon[:start] + new_text + canon[old_end:]
@@ -359,11 +379,14 @@ def _splice_segment_text_edit(conn, segment_id: str, new_text: str) -> None:
         # chapter_lock needs its body to commit; a ContiguityViolation above
         # rolls back the splice and the new text together.
         conn.commit()
+    return new_text, cleanup
 
 
 def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
     if not updates: return False
     updates = _encode_segment_updates(updates)
+    if updates.get("text_content") is not None:
+        updates["text_content"] = normalize_line_endings(updates["text_content"])
     changed = False
     cleanup_chapter_id = None
     cleanup_project_id = None
@@ -385,7 +408,11 @@ def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
                     cleanup_project_id = current["project_id"]
                     stale_audio_path = current["audio_file_path"]
             if "text_content" in updates:
-                _splice_segment_text_edit(conn, segment_id, updates["text_content"] or "")
+                updates["text_content"], realign_cleanup = _splice_segment_text_edit(
+                    conn, segment_id, updates["text_content"] or ""
+                )
+                if realign_cleanup:
+                    run_pending_segment_cleanup(realign_cleanup)
             fields = []
             values = []
             for k, v in updates.items():
@@ -692,6 +719,7 @@ def sync_chapter_segments(chapter_id: str, text_content: str, conn=None):
     logger = logging.getLogger(__name__)
     from .nlp import split_into_sentences
     from .segment_alignment import align_render_blocks
+    text_content = normalize_line_endings(text_content or "")
     sentences = split_into_sentences(text_content)
 
     def _fresh_offsets(sents: list[str]) -> list[tuple[int, int]]:
@@ -717,7 +745,9 @@ def sync_chapter_segments(chapter_id: str, text_content: str, conn=None):
         has_render_epoch_column = "render_epoch" in {
             row[1] for row in cursor.execute("PRAGMA table_info(chapters)")
         }
-        # 1. Get existing segments
+        # 1. Get existing segments, first cleaning line endings an older save
+        # left behind so an unchanged line still matches itself.
+        normalize_stored_line_endings(conn, chapter_id)
         cursor.execute("SELECT * FROM chapter_segments WHERE chapter_id = ? ORDER BY segment_order ASC", (chapter_id,))
         existing = [dict(row) for row in cursor.fetchall()]
         cursor.execute("SELECT project_id FROM chapters WHERE id = ?", (chapter_id,))
@@ -856,7 +886,9 @@ def sync_chapter_segments(chapter_id: str, text_content: str, conn=None):
                     {"text_content": sentences[k], "character_id": None, "speaker_profile_name": None}
                     for k in run
                 ]
-                new_groups = build_chunk_groups(fake_segments, default_profile=None)
+                # These rows have no voice, so no engine. Supplying that keeps
+                # the grouping from reading settings under the database lock.
+                new_groups = build_chunk_groups(fake_segments, default_profile=None, engine_cache={None: ""})
                 idx = 0
                 for group in new_groups:
                     n = len(group["segments"])

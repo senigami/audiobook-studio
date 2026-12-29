@@ -1,7 +1,7 @@
 # Data Model
 
 ```
-spec_version: 1.37.2
+spec_version: 1.38.0
 status: active
 updated: 2026-12-27
 sources:
@@ -41,6 +41,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.38.0 | 2026-12-29 | **Stored text is LF only, and drifted rows are realigned before an edit.** A save with Windows line endings left them on the segment rows, so a later line edit cut the chapter text in the wrong place. Saves now normalize line endings for the chapter and its rows, and an edit or split on a chapter whose rows are out of step repairs it first. No schema change. |
 | 1.37.2 | 2026-12-29 | Corrections: orphan cleanup deletes only tombstoned files, single-chapter export has no timing file, a forced update may change one finished status to another, and what a restore does without a timing file. |
 | 1.37.1  | 2026-12-29 | **A range assignment takes blank edges (#699).** When what is left before or after the painted words is only spaces, the range covers it too, so a split never leaves a line of only spaces. A blank remainder with a line break stays on its own, because it ends a paragraph. After a range paint, the painted rows merge with same-voice neighbours in the same sentence, because one row is one recording. Rows stay apart at a sentence end or line break, when `performance_data` differs, and when the joined text would pass the engine's chunk limit. The merge keeps offsets, `text_hash` and contiguity, tombstones the old audio and bumps `render_epoch`. |
 | 1.37.0  | 2026-12-27 | **`processing_queue.kind`: migration registry entry version 5, `processing_queue_kind` (#337).** A queue row stores what its job does. Purely additive: existing rows get the kind the queue already showed for them (read from `engine`), and `engine` and every other value stay as they were. `upsert_queue_row(..., kind=)` writes it, deriving it from `engine` when the caller names none. `demo/demo.zip` holds a database already at version 5. |
@@ -235,6 +236,12 @@ Managed by `app/db/`. The DB MUST NOT auto-migrate on import — callers invoke 
 | `start_offset` | INTEGER | #232 Task 005: Unicode code-point offset into `chapters.text_content` where this row's text begins. Populated for every row by migration version 2 (`ux_seg_start` unique per `chapter_id`); NULL only on a schema between migration 1 and 2. |
 | `end_offset` | INTEGER | #232 Task 005: Unicode code-point offset where this row's text ends (exclusive). Same population/uniqueness story as `start_offset` (`ux_seg_end`). No DB-level `end_offset > start_offset` CHECK yet — see the 1.15.0 changelog row for why. |
 | `text_hash` | TEXT | #232 Task 001/005: `segment_text_hash(text_content)` (`sha256(text_content.strip())`), the write-back fingerprint guard's (Task 003) comparison key. Never NULL from migration 1 onward. |
+
+#### Rows and chapter text stay in step
+
+`create_chapter`, `update_chapter`, `sync_chapter_segments` and `update_segment` turn `\r\n` and lone `\r` into `\n` before writing, in both `chapters.text_content` and the rows. `text_revision` is computed on the same form.
+
+A line edit, a split and a range assignment work by position, so each first compares every row's `text_content` with the chapter text at its offsets (`app/db/segment_realign.py`). When they differ, the rows are realigned: a row whose words are unchanged keeps its id, voice, `performance_data` and audio, takes the chapter's whitespace and gets a new `text_hash`. If the words differ somewhere, the chapter is resynced as a text save would. If the edited line cannot be found with the same words, the request is refused (409) and nothing changes. There is no migration or startup repair: a damaged chapter is repaired by its next save or edit. A plain resync may leave an unchanged row without whitespace that was added after it; the next edit realigns it.
 
 #### Segment audio artifacts & orphan reconciliation
 

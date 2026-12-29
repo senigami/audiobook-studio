@@ -12,6 +12,7 @@ from typing import Dict, Any, Optional
 from json import JSONDecodeError
 
 from ..core.config import USER_DATA_ROOT
+from .lock_order import state_lock
 
 
 SAFE_OUTPUT_FILE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]*$")
@@ -19,8 +20,8 @@ STATE_FILE = Path(os.getenv("STATE_FILE", str(USER_DATA_ROOT / "state.json")))
 
 logger = logging.getLogger(__name__)
 
-# IMPORTANT: RLock prevents deadlock when a function that holds the lock calls another that also locks.
-_STATE_LOCK = threading.RLock()
+# Re-entrant, and always taken before the database lock (see lock_order).
+_STATE_LOCK = state_lock
 _JOB_LISTENERS = []
 _LISTENER_SNAPSHOT_SUPPORT: dict[object, bool] = {}
 

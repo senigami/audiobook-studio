@@ -1,11 +1,11 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.44.1
+spec_version: 1.45.0
 status: active
 updated: 2026-12-29
 created: 2026-06-10
-sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/state_job_guards.py, app/db/state_job_audio.py, app/db/queue.py, app/db/reconcile.py,
+sources: app/db/lock_order.py, app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/state_job_guards.py, app/db/state_job_audio.py, app/db/queue.py, app/db/reconcile.py,
          app/domain/chapters/render_output.py,
          app/orchestration/scheduler/{orchestrator,orchestrator_helpers,policies,resources,recovery,cap_settings,cap_default,cap_limits}.py,
          app/orchestration/tasks/{synthesis,segment_synthesis,segment_voice_settings}.py,
@@ -44,6 +44,7 @@ sources: app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/stat
 
 ## Changelog
 
+| 1.45.0  | 2026-12-29 | **One lock order: the state lock before the database lock (§1.1).** Saving chapter text while a job reported progress could deadlock the server. `app/db/lock_order.py` now refuses the reverse order: it raises in tests and warns once per call site in production. |
 | 1.44.1  | 2026-12-29 | **Queueing keeps finished audio when a line was left processing (#190).** A line stuck in `processing` no longer makes `add_to_queue` delete the chapter audio, and a rebuild is not refused for its engine once its audio is gone. Corrections: which requests run one at a time, and which queue frames carry `kind`. |
 | 1.44.0  | 2026-12-28 | **Queueing a chapter that already has a job says so (#688).** `POST /api/processing_queue` still answers `ok` with the existing `queue_id`, and now adds `already_queued: true`. Nothing new was queued, and that job may cover other lines, so a caller must not read it as its render being accepted. |
 | 1.43.0  | 2026-12-27 | **A chapter on an engine without segment orchestration renders line by line; paused time is left out of the observed ETA (#670, #672).** `chapter_queue_engine` queues it as `mixed` (§3.10). Pause and resume now broadcast `queue_paused` (§7.1). §8.1 subtracts paused time from `elapsed`. A rebuild is one request that checks everything before it deletes audio, and recovery uses the live default-voice chain and engine rule (§3.7). |
@@ -146,6 +147,12 @@ changes only progress fields is held in memory and written on a 0.5 s debounce
 or with the next other write; readers always see it at once.  `update_job`
 measures a finishing job's audio before taking the lock; the queue sync,
 broadcasts and listeners run inside it, in commit order.
+
+**Lock order:** `_STATE_LOCK` is always taken before the database lock
+`_db_lock`, never the other way round. Settings, job and engine lookups take the
+state lock, so code reads them before taking the database lock. Re-entry is
+allowed. `app/db/lock_order.py` checks every state lock acquisition: it raises
+`LockOrderError` under tests and logs one warning per call site in production.
 
 - **Authoritative for:** current job status, progress, ETA fields, active segment
   tracking, and all fields the WebSocket live-event stream reads.
