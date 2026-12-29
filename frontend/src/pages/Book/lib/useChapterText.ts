@@ -41,6 +41,11 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   // chapter and autosave the new chapter's text into it.
   const currentChapterIdRef = useRef(chapter?.id ?? null);
   currentChapterIdRef.current = chapter?.id ?? null;
+  // The autosave request in flight: a save started beside it would be refused
+  // as stale against our own write.
+  const inFlightRef = useRef<Promise<unknown> | null>(null);
+  const conflictRef = useRef(conflict);
+  conflictRef.current = conflict;
 
   useEffect(() => {
     let cancelled = false;
@@ -146,7 +151,9 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       pendingSaveRef.current = false;
       setSaveState('saving');
       try {
-        const result = await api.updateChapter(loadedChapter.id, textSave(loadedChapter, text)!);
+        const request = api.updateChapter(loadedChapter.id, textSave(loadedChapter, text)!);
+        inFlightRef.current = request.then((saved) => { latestChapterRef.current = saved.chapter; }, () => undefined);
+        const result = await request;
         if (currentChapterIdRef.current !== loadedChapter.id) return;
         setLoadedChapter(result.chapter);
         setSaveState('saved');
@@ -222,32 +229,61 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     return () => window.removeEventListener('pagehide', flushOnPageHide);
   }, []);
 
-  const requestResyncPreview = async () => {
-    if (!loadedChapter || !hasTextChanges) return false;
+  const draftDiffers = () => {
+    const saved = latestChapterRef.current?.text_content || '';
+    return latestTextRef.current.replace(/\r\n/g, '\n') !== saved.replace(/\r\n/g, '\n');
+  };
+
+  /**
+   * Before an explicit save (Write's Play): waits out an autosave in flight and
+   * holds the waiting one, so only one save is ever on the way.
+   */
+  const holdAutosave = async (): Promise<'blocked' | 'unchanged' | 'changed'> => {
+    pendingSaveRef.current = false;
+    await inFlightRef.current;
+    const current = latestChapterRef.current;
+    if (!current) return 'blocked';
+    if (conflictRef.current) {
+      reportConflict(current.id, current.project_id);
+      return 'blocked';
+    }
+    return draftDiffers() ? 'changed' : 'unchanged';
+  };
+
+  /** The explicit save did not happen: the edit is waiting again, as before. */
+  const releaseAutosave = () => {
+    pendingSaveRef.current = !isProduced && !conflictRef.current && draftDiffers();
+  };
+
+  const requestResyncPreview = async (): Promise<ResyncPreviewData | null> => {
+    const target = latestChapterRef.current;
+    if (!target || !draftDiffers()) return null;
     setPreviewLoading(true);
     setPreviewData(null);
     try {
-      const result = await api.previewSourceTextResync(loadedChapter.id, text);
+      const result: ResyncPreviewData = await api.previewSourceTextResync(target.id, latestTextRef.current);
       setPreviewData(result);
-      return true;
+      return result;
     } catch (error) {
       console.error('Preview failed', error);
-      return false;
+      return null;
     } finally {
       setPreviewLoading(false);
     }
   };
 
   const confirmResync = async (render: boolean = true) => {
-    if (!loadedChapter) return false;
-    const save = textSave(loadedChapter, text);
+    const target = latestChapterRef.current;
+    if (!target) return false;
+    const save = textSave(target, latestTextRef.current);
     if (!save) {
       emitToast("Couldn't save: the chapter text did not finish loading", undefined, { tone: 'error' });
       return false;
     }
     setResyncing(true);
     try {
-      const result = await api.updateChapter(loadedChapter.id, save);
+      const result = await api.updateChapter(target.id, save);
+      latestChapterRef.current = result.chapter;
       setLoadedChapter(result.chapter);
       setPreviewData(null);
       setSaveState('saved');
@@ -272,10 +308,11 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       return true;
     } catch (error) {
       if (isConflict(error)) {
-        if (currentChapterIdRef.current === loadedChapter.id) reportConflict(loadedChapter.id, loadedChapter.project_id);
+        if (currentChapterIdRef.current === target.id) reportConflict(target.id, target.project_id);
         return false;
       }
       console.error('Resync save failed', error);
+      emitToast("Couldn't save your changes", undefined, { tone: 'error' });
       return false;
     } finally {
       setResyncing(false);
@@ -297,6 +334,8 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     resyncing,
     requestResyncPreview,
     confirmResync,
+    holdAutosave,
+    releaseAutosave,
     clearPreview: () => setPreviewData(null),
   };
 }

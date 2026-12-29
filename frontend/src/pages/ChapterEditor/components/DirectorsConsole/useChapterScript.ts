@@ -17,9 +17,12 @@ export function useChapterScript(chapterId: string | null) {
     setLoading(true);
     try {
       const data = await api.fetchScriptView(id);
-      if (requestedRef.current === id) setScript(data);
+      if (requestedRef.current !== id) return null;
+      setScript(data);
+      return data;
     } catch (error) {
       console.error('Failed to load the chapter script', error);
+      return null;
     } finally {
       if (requestedRef.current === id) setLoading(false);
     }
@@ -31,9 +34,10 @@ export function useChapterScript(chapterId: string | null) {
     void load(chapterId);
   }, [chapterId, load]);
 
-  const reload = useCallback(async () => {
-    if (chapterId) await load(chapterId);
-  }, [chapterId, load]);
+  const reload = useCallback(
+    async () => (chapterId ? load(chapterId) : null),
+    [chapterId, load],
+  );
 
   return { script, setScript, loading, reload };
 }

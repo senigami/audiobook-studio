@@ -1,9 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { AlertTriangle, Check, Info } from 'lucide-react';
 import { ResyncPreviewModal } from '@/pages/ChapterEditor/components/ResyncPreviewModal';
 import { useChapterText } from '@/pages/Book/lib/useChapterText';
 import type { ChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
+import { emitToast } from '@/utils/toast';
 import type { Chapter } from '@/types';
+
+/** What a control beside the text box can use. */
+export interface ChapterEditorHandle {
+  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  text: string;
+  /**
+   * Saves a changed draft, showing the preview first only when voice
+   * assignments would be lost. False when nothing may follow: not saved.
+   */
+  save: () => Promise<boolean>;
+}
 
 // Consequence-aware eyebrow wording for this editor surface only — the raw
 // `ChapterLifecycle` enum ("Rendered"/"Cast") reads as text-rendering
@@ -62,6 +74,8 @@ interface ChapterTextPanelProps {
    * ~140px (design-critique HIG finding).
    */
   showTitle?: boolean;
+  /** A control beside the text box (Write's paragraph Play). */
+  renderEditorAside?: (editor: ChapterEditorHandle) => ReactNode;
 }
 
 function sentenceCount(text: string): number {
@@ -99,11 +113,25 @@ function SaveChip({ state }: { state: ReturnType<typeof useChapterText>['saveSta
   return <span className="chapter-text-panel__chip">Editing</span>;
 }
 
-export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'gated', showTitle = true }: ChapterTextPanelProps) {
+export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'gated', showTitle = true, renderEditorAside }: ChapterTextPanelProps) {
   const chapterText = useChapterText(chapter, onSaved);
   const [showUnlockWarning, setShowUnlockWarning] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  // Set while the preview was opened by save(), which waits for the answer.
+  const playSaveRef = useRef<((saved: boolean) => void) | null>(null);
+  const [savingForPlay, setSavingForPlay] = useState(false);
+
+  useEffect(() => () => playSaveRef.current?.(false), []);
+
+  // A new blank chapter takes the cursor, so typing goes into the text rather
+  // than to the mode shortcuts.
+  useEffect(() => {
+    if (variant === 'immediate' && !chapterText.loading && chapter?.char_count === 0 && !chapterText.text) {
+      textareaRef.current?.focus();
+    }
+  }, [chapter?.id, chapterText.loading]);
 
   // A draft the server refused (conflict) is unsaved too: autosave is paused,
   // so leaving would drop it.
@@ -135,12 +163,40 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
     : null;
   const estimatedGeneration = analysisChapter?.predicted_audio_length ?? null;
 
+  const finishPlaySave = (saved: boolean) => {
+    const resolve = playSaveRef.current;
+    playSaveRef.current = null;
+    setSavingForPlay(false);
+    setPreviewOpen(false);
+    if (!saved) chapterText.releaseAutosave();
+    resolve?.(saved);
+  };
+
+  const saveForPlay = async () => {
+    const state = await chapterText.holdAutosave();
+    if (state !== 'changed') return state === 'unchanged';
+    const preview = await chapterText.requestResyncPreview();
+    if (!preview) {
+      emitToast("Couldn't check what would change. Nothing was saved.", undefined, { tone: 'error' });
+      chapterText.releaseAutosave();
+      return false;
+    }
+    if (preview.lost_assignments_count === 0) return chapterText.confirmResync(false);
+    setSavingForPlay(true);
+    setPreviewOpen(true);
+    return new Promise<boolean>((resolve) => { playSaveRef.current = resolve; });
+  };
+
   const handleCommitProduced = async () => {
     setPreviewOpen(true);
     await chapterText.requestResyncPreview();
   };
 
   const handleConfirmResync = async (render: boolean) => {
+    if (savingForPlay) {
+      finishPlaySave(await chapterText.confirmResync(false));
+      return;
+    }
     const saved = await chapterText.confirmResync(render);
     if (saved) {
       setPreviewOpen(false);
@@ -184,7 +240,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
       )}
 
       {isUnlockedProduced && (
-        variant === 'immediate' ? (
+        variant === 'immediate' ? chapterText.hasTextChanges && (
           <div className="chapter-text-panel__info-banner" role="status">
             <Info size={16} aria-hidden="true" />
             <p>Editing the full source. Committing re-syncs voice assignments; you'll preview what's kept before anything changes.</p>
@@ -197,7 +253,10 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
       )}
 
       {canEditDirectly ? (
+        <div className={renderEditorAside ? 'chapter-text-panel__editor chapter-text-panel__editor--aside' : 'chapter-text-panel__editor'}>
+        {renderEditorAside?.({ textareaRef, text: chapterText.text, save: saveForPlay })}
         <textarea
+          ref={textareaRef}
           aria-label="Chapter manuscript text"
           value={chapterText.text}
           onChange={(event) => chapterText.setText(event.target.value)}
@@ -205,6 +264,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
           className="chapter-text-panel__textarea"
           placeholder="Start typing your chapter text here…"
         />
+        </div>
       ) : (
           <pre className="chapter-text-panel__preview">{chapterText.text}</pre>
       )}
@@ -265,8 +325,9 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
         isOpen={previewOpen}
         data={chapterText.previewData}
         onConfirm={() => void handleConfirmResync(true)}
-        onApply={() => void handleConfirmResync(false)}
-        onCancel={() => setPreviewOpen(false)}
+        onApply={savingForPlay ? undefined : () => void handleConfirmResync(false)}
+        confirmLabel={savingForPlay ? 'Commit and Play' : undefined}
+        onCancel={() => (savingForPlay ? finishPlaySave(false) : setPreviewOpen(false))}
         loading={chapterText.previewLoading || chapterText.resyncing}
       />
     </section>

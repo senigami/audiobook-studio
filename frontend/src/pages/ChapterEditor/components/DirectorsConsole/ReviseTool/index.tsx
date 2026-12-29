@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { AlertTriangle, PenLine, Scissors } from 'lucide-react';
+import { AlertTriangle, LoaderCircle, Pause, PenLine, Play, Scissors } from 'lucide-react';
 import type { DirectorsTool } from '../types';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import { api } from '@/api';
@@ -11,6 +11,9 @@ import { useDirtyGuard } from '../DirtyGuardContext';
 import { InspectorContent, useWorkspaceStatus } from '../WorkspaceContext';
 import { ChapterLines } from '../ChapterLines';
 import { useChapterScript } from '../useChapterScript';
+import { useLinePreview, type LinePreviewState } from '../useLinePreview';
+import { isPlayLineKey } from '../lineAudio';
+import { isSpokenLine } from '@/pages/ChapterEditor/audiobookRendering';
 import { findSplitOffset } from './SegmentSplitter';
 import { toCodePointOffset } from '@/utils/codePoints';
 
@@ -30,6 +33,11 @@ function excerpt(text: string, words = 8): string {
   return parts.length > words ? `${parts.slice(0, words).join(' ')}…` : parts.join(' ');
 }
 
+function PlayIcon({ state }: { state: LinePreviewState }) {
+  if (state === 'rendering') return <LoaderCircle size={16} aria-hidden="true" className="animate-spin" />;
+  return state === 'playing' ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />;
+}
+
 /**
  * Revise mode: fix a line in place. Clicking a line (or Enter on it) opens
  * an inline editor with Done and Cancel; Done saves only that line's text,
@@ -39,11 +47,15 @@ function excerpt(text: string, words = 8): string {
  * both halves keep the voice. With no clean boundary it is saved whole and
  * marked as running long, and the inspector can still split a long line.
  *
+ * Every spoken line has a Play button; Play in the open editor (or
+ * Option+Space) saves, renders that line if it has to and plays it, with the
+ * editor still open.
+ *
  * While a line is open, the other lines are out of the keyboard order and
  * ignore clicks, so an edit is never abandoned by a stray click.
  */
 const ReviseToolBody: React.FC = () => {
-  const { characters: bookCharacters = [], reload: reloadBook } = useBookDataContext();
+  const { bookId, characters: bookCharacters = [], reload: reloadBook } = useBookDataContext();
   const { setDirty } = useDirtyGuard();
   // The chapter route is the one source (#583); no ?chapter=, no fallback.
   const { chapterId: routeChapterId } = useParams<{ chapterId?: string }>();
@@ -62,9 +74,14 @@ const ReviseToolBody: React.FC = () => {
   const [splitError, setSplitError] = useState<string | null>(null);
   const [pendingSplit, setPendingSplit] = useState<{ id: string; ids: string[] } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const preview = useLinePreview({ bookId, chapterId: resolvedChapterId, reload });
 
   const spans = useMemo(() => script?.spans ?? [], [script]);
   const editingSpan = editingId ? spans.find((span) => span.id === editingId) ?? null : null;
+  const lineNumberById = useMemo(
+    () => new Map(spans.filter(isSpokenLine).map((span, index) => [span.id, index + 1])),
+    [spans],
+  );
   useWorkspaceStatus({
     lines: script?.spans.length,
     saveState: saving ? 'saving' : editingSpan && draftText !== editingSpan.text.trimEnd() ? 'unsaved' : 'saved',
@@ -119,23 +136,45 @@ const ReviseToolBody: React.FC = () => {
   // Splits a saved line of `text` at the UTF-16 index `offset` and re-renders
   // both halves. The new lines come from the server, so the script is
   // reloaded rather than guessed.
-  const splitLine = async (id: string, text: string, offset: number) => {
+  const splitLine = async (id: string, text: string, offset: number, render = true) => {
     let ids = pendingSplit?.id === id ? pendingSplit.ids : null;
     if (!ids) {
       const result = await api.splitSegment(id, toCodePointOffset(text, offset));
       ids = (result.segments ?? []).map((segment) => segment.id);
       setPendingSplit({ id, ids });
     }
-    if (ids.length > 0) await api.generateSegments(ids);
+    if (render && ids.length > 0) await api.generateSegments(ids);
     setPendingSplit(null);
     await reload();
+    return ids;
+  };
+
+  const draftLine = (span: ScriptSpan) => {
+    const newText = draftText.trimEnd() + trailingSpace(span.text);
+    return {
+      newText,
+      splitOffset: newText.length > ENGINE_CHAR_LIMIT ? findSplitOffset(newText, ENGINE_CHAR_LIMIT) : null,
+    };
+  };
+
+  // Text only: the line keeps its character, voice and performance data.
+  const saveText = async (id: string, newText: string) => {
+    await api.updateSegment(id, { text_content: newText, audio_status: 'unprocessed' });
+    replaceSpan(id, { text: newText, status: 'unprocessed' });
+    // The server recounts the chapter's words and characters with the edit;
+    // the book header and Contents read them from the book data.
+    void reloadBook();
+  };
+
+  const closeEditor = () => {
+    setEditingId(null);
+    setDraftText('');
   };
 
   const commitEdit = async () => {
     if (!editingSpan) return;
     const id = editingSpan.id;
-    const newText = draftText.trimEnd() + trailingSpace(editingSpan.text);
-    const splitOffset = newText.length > ENGINE_CHAR_LIMIT ? findSplitOffset(newText, ENGINE_CHAR_LIMIT) : null;
+    const { newText, splitOffset } = draftLine(editingSpan);
     // Nothing changed and nothing to split: close without touching the audio.
     if (newText === editingSpan.text && splitOffset === null) {
       cancelEdit();
@@ -144,24 +183,58 @@ const ReviseToolBody: React.FC = () => {
     setSaving(true);
     setSaveError(null);
     try {
-      // Text only: the line keeps its character, voice and performance data.
-      if (!pendingSplit && newText !== editingSpan.text) {
-        await api.updateSegment(id, { text_content: newText, audio_status: 'unprocessed' });
-        replaceSpan(id, { text: newText, status: 'unprocessed' });
-        // The server recounts the chapter's words and characters with the
-        // edit; the book header and Contents read them from the book data.
-        void reloadBook();
-      }
+      if (!pendingSplit && newText !== editingSpan.text) await saveText(id, newText);
       if (splitOffset !== null) await splitLine(id, newText, splitOffset);
       else await api.generateSegments([id]);
-      setEditingId(null);
-      setDraftText('');
+      closeEditor();
     } catch (error) {
       console.error('Failed to save line edit', error);
       setSaveError('Save failed. Try again.');
     } finally {
       setSaving(false);
     }
+  };
+
+  // Play in the open editor. A line that has to be split is no longer one line,
+  // so its editor closes and the pieces play in order.
+  const playEditedLine = async () => {
+    if (!editingSpan || saving || !draftText.trim()) return;
+    const id = editingSpan.id;
+    const { newText, splitOffset } = draftLine(editingSpan);
+    const state = preview.stateOf(id);
+    if (state === 'rendering' || state === 'playing') {
+      preview.stop();
+      return;
+    }
+    if (newText === editingSpan.text && splitOffset === null) {
+      void preview.play([id]);
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    let ids = [id];
+    try {
+      if (!pendingSplit && newText !== editingSpan.text) await saveText(id, newText);
+      if (splitOffset !== null) {
+        ids = await splitLine(id, newText, splitOffset, false);
+        closeEditor();
+      }
+    } catch (error) {
+      console.error('Failed to save line edit', error);
+      setSaveError('Save failed. Try again.');
+      return;
+    } finally {
+      setSaving(false);
+    }
+    void preview.play(ids);
+  };
+
+  const handlePlayKey = (event: React.KeyboardEvent) => {
+    if (!isPlayLineKey(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (editingId) void playEditedLine();
+    else if (focusedId) void preview.play([focusedId]);
   };
 
   const handleSplitFocused = async (span: ScriptSpan, offset: number) => {
@@ -197,6 +270,12 @@ const ReviseToolBody: React.FC = () => {
     if (span.id !== editingId) return null;
     const over = draftText.length > ENGINE_CHAR_LIMIT;
     const willSplit = over && findSplitOffset(draftText, ENGINE_CHAR_LIMIT) !== null;
+    const state = preview.stateOf(span.id);
+    const changed = draftText.trimEnd() !== span.text.trimEnd();
+    let status = span.status === 'rendered' ? 'Ready to play' : 'Not rendered. Play renders it first.';
+    if (changed) status = 'Changed. Play renders it first.';
+    else if (state === 'rendering') status = 'Rendering this line…';
+    else if (state === 'playing') status = 'Playing';
     return (
       <div className="revise-editor">
         <textarea
@@ -218,17 +297,29 @@ const ReviseToolBody: React.FC = () => {
           </p>
         )}
         {saveError && <p className="revise-editor__error" role="alert">{saveError}</p>}
+        {state === 'error' && <p className="revise-editor__error" role="alert">{preview.errorMessage}</p>}
         <div className="revise-editor__actions">
+          <span className="revise-editor__status" role="status">{status}</span>
           <button type="button" className="inspector-btn inspector-btn--plain" onClick={cancelEdit} disabled={saving}>
             Cancel
           </button>
           <button
             type="button"
-            className="inspector-btn inspector-btn--accent"
+            className="inspector-btn"
             onClick={() => void commitEdit()}
             disabled={saving || draftText.trim().length === 0}
           >
             {saving ? 'Saving…' : 'Done'}
+          </button>
+          <button
+            type="button"
+            className="inspector-btn inspector-btn--accent"
+            onClick={() => void playEditedLine()}
+            disabled={saving || draftText.trim().length === 0}
+            aria-keyshortcuts="Alt+Space"
+          >
+            <PlayIcon state={state} />
+            {state === 'rendering' ? 'Rendering…' : state === 'playing' ? 'Pause' : 'Play'}
           </button>
         </div>
       </div>
@@ -241,6 +332,25 @@ const ReviseToolBody: React.FC = () => {
     </span>
   ) : null);
 
+  const renderLeading = (span: ScriptSpan, tabIndex: 0 | -1) => {
+    const number = lineNumberById.get(span.id);
+    if (!number) return null;
+    const state = preview.stateOf(span.id);
+    const verb = state === 'rendering' ? 'Rendering' : state === 'playing' ? 'Pause' : 'Play';
+    return (
+      <button
+        type="button"
+        className={`line-play${state === 'idle' ? '' : ' line-play--active'}`}
+        tabIndex={tabIndex}
+        aria-label={`${verb} line ${number}`}
+        onFocus={() => setFocusedId(span.id)}
+        onClick={() => void preview.play([span.id])}
+      >
+        <PlayIcon state={state} />
+      </button>
+    );
+  };
+
   const speakerOf = (span: ScriptSpan) => (span.character_id ? charById.get(span.character_id)?.name ?? 'Character' : 'Narrator');
   const selectedSpan = editingSpan ?? (focusedId ? spans.find((span) => span.id === focusedId) ?? null : null);
   const selectedSplitOffset = selectedSpan && !editingSpan && selectedSpan.text.length > ENGINE_CHAR_LIMIT
@@ -248,7 +358,7 @@ const ReviseToolBody: React.FC = () => {
     : null;
 
   return (
-    <div className="revise-tool" data-testid="revise-tool">
+    <div className="revise-tool" data-testid="revise-tool" onKeyDownCapture={handlePlayKey}>
       {loading && !script ? (
         <p className="listen-tool__empty">Loading the chapter…</p>
       ) : spans.length === 0 || !script ? (
@@ -262,7 +372,15 @@ const ReviseToolBody: React.FC = () => {
           onActivate={startEdit}
           glyphsFor={(span) => castGlyphsForSpan(span)}
           renderEditor={renderEditor}
-          renderTrailing={renderTrailing}
+          renderTrailing={(span) => (
+            <>
+              {renderTrailing(span)}
+              {preview.stateOf(span.id) === 'error' && (
+                <span className="chapter-lines__error" role="alert">{preview.errorMessage}</span>
+              )}
+            </>
+          )}
+          renderLeading={renderLeading}
           lineLabel={(span) => `Edit: ${excerpt(span.text)}`}
           onFocusLine={(span) => setFocusedId(span.id)}
           testId="revise-text-view"
@@ -273,7 +391,7 @@ const ReviseToolBody: React.FC = () => {
         <div className="listen-inspector" data-testid="revise-inspector">
           <p className="listen-inspector__hint">Click a line to fix a word. Voices on unchanged text stay put.</p>
           {editingSpan && (
-            <p className="listen-inspector__hint">Done saves and re-renders only this line. Esc cancels; ⌘↩ saves.</p>
+            <p className="listen-inspector__hint">Play or ⌥Space lets you hear this line. Done saves and re-renders only this line. Esc cancels; ⌘↩ saves.</p>
           )}
           {selectedSpan && (
             <>

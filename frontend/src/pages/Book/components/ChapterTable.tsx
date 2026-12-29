@@ -1,13 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Reorder } from 'framer-motion';
-import { Download, Pause, Play, RefreshCw, Trash2, Video } from 'lucide-react';
-import { InlineEdit } from '@/components/forms/InlineEdit';
+import { ChevronRight, Download, Pause, Pencil, Play, RefreshCw, Trash2, Video } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
-import { StatusOrb } from '@/components/ui/StatusOrb';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { PredictiveProgressBar } from '@/components/progress/PredictiveProgressBar/PredictiveProgressBar';
 import { usePlayerBus, loadAndPlay, play, pause } from '@/store/playerBus';
-import { deriveChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
+import { deriveChapterLifecycle, type ChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
 import { buildChapterAudioUrl } from '@/pages/Book/lib/chapterAudioUrl';
 import { pickRelevantJob, isMainQueueSegmentItem } from '@/utils/jobSelection';
 import { isPendingJobStatus } from '@/utils/jobStatus';
@@ -40,6 +38,55 @@ function pickChapterJob(chapter: Chapter, jobs: Record<string, Job>): Job | unde
   );
 }
 
+/** The words in a row's status capsule; anything else reads as plain "Not rendered". */
+const CAPSULES: Partial<Record<ChapterLifecycle, { label: string; tone: string }>> = {
+  Rendered: { label: 'Rendered', tone: 'done' },
+  Stale: { label: 'Changed', tone: 'changed' },
+  Error: { label: 'Error', tone: 'error' },
+};
+
+function formatLength(seconds: number): string {
+  const total = Math.round(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  if (hours) return `${hours} hr ${minutes} min`;
+  return minutes ? `${minutes} min ${total % 60} sec` : `${total} sec`;
+}
+
+function subtitleOf(chapter: Chapter): string {
+  const words = chapter.word_count ?? 0;
+  const parts = [`${words.toLocaleString()} ${words === 1 ? 'word' : 'words'}`];
+  if (chapter.audio_length_seconds && chapter.audio_length_seconds > 0) parts.push(formatLength(chapter.audio_length_seconds));
+  return parts.join(' · ');
+}
+
+/** The row's name box. Enter or leaving it saves; Escape cancels. */
+function RenameField({ title, onDone }: { title: string; onDone: (next: string | null, fromKeyboard: boolean) => void }) {
+  const [value, setValue] = useState(title);
+  // Closing the box can also blur it; only the first answer counts.
+  const answered = useRef(false);
+  const answer = (next: string | null, fromKeyboard: boolean) => {
+    if (answered.current) return;
+    answered.current = true;
+    onDone(next, fromKeyboard);
+  };
+  return (
+    <input
+      className="chapter-table__rename"
+      aria-label="Chapter name"
+      autoFocus
+      value={value}
+      onFocus={(event) => event.currentTarget.select()}
+      onChange={(event) => setValue(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') { event.preventDefault(); answer(value, true); }
+        if (event.key === 'Escape') { event.preventDefault(); answer(null, true); }
+      }}
+      onBlur={() => answer(value, false)}
+    />
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Confirm-state shape: each destructive action has its own pending payload.
 // ---------------------------------------------------------------------------
@@ -66,6 +113,16 @@ export function ChapterTable({
 }: ChapterTableProps) {
   const playerBus = usePlayerBus();
   const [confirmState, setConfirmState] = useState<ConfirmState>({ kind: 'none' });
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const menuRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  const finishRename = (chapter: Chapter, next: string | null, fromKeyboard: boolean) => {
+    setRenamingId(null);
+    const title = next?.trim();
+    if (title && title !== chapter.title) void onRenameChapter(chapter.id, title);
+    // Leaving by the mouse keeps the focus where the user put it.
+    if (fromKeyboard) menuRefs.current[chapter.id]?.querySelector('button')?.focus();
+  };
 
   // RST-4: guard queue action before invoking the prop.
   const handleQueueWithGuard = (chapter: Chapter) => {
@@ -96,14 +153,6 @@ export function ChapterTable({
         </button>
       </div>
 
-      <div className="chapter-table__header">
-        <span>#</span>
-        <span>Title</span>
-        <span>Words</span>
-        <span>Stage</span>
-        <span>Status</span>
-      </div>
-
       <Reorder.Group
         axis="y"
         values={chapters}
@@ -112,8 +161,8 @@ export function ChapterTable({
       >
         {chapters.map((chapter, index) => {
           const activeJob = pickChapterJob(chapter, jobs);
-          const lifecycle = deriveChapterLifecycle(chapter);
-          const queuePending = !activeJob && chapter.audio_status === 'processing';
+          const capsule = CAPSULES[deriveChapterLifecycle(chapter)];
+          const subtitleId = `chapter-subtitle-${chapter.id}`;
           const selected = selectedChapterId === chapter.id;
           const hasChapterAudio = !!(chapter.has_wav || chapter.has_mp3 || chapter.has_m4a);
 
@@ -159,38 +208,31 @@ export function ChapterTable({
               onClick={onOpenChapter ? () => onOpenChapter(chapter.id) : undefined}
               style={onOpenChapter ? { cursor: 'pointer' } : undefined}
             >
-              <div className="chapter-table__number-cell">
-                <button
-                  type="button"
-                  className="chapter-table__select"
-                  onClick={(e) => { e.stopPropagation(); (onOpenChapter ?? onSelectChapter)(chapter.id); }}
-                  aria-label={onOpenChapter ? `Open ${chapter.title}` : `Select ${chapter.title}`}
-                >
-                  <span>{index + 1}</span>
-                </button>
-
-                <StatusOrb
-                  chap={chapter}
-                  activeJob={activeJob}
-                  queuePending={queuePending}
-                  doneSegments={chapter.done_segments_count}
-                  totalSegments={chapter.total_segments_count}
-                />
-              </div>
+              <span className="chapter-table__number" aria-hidden="true">{index + 1}</span>
 
               <div className="chapter-table__title">
-                {/* Rename is an explicit affordance; stop the row-open click from firing. */}
-                <span onClick={(e) => e.stopPropagation()}>
-                  <InlineEdit value={chapter.title} onSave={(title) => onRenameChapter(chapter.id, title)} />
-                </span>
+                {renamingId === chapter.id ? (
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <RenameField title={chapter.title} onDone={(next, fromKeyboard) => finishRename(chapter, next, fromKeyboard)} />
+                  </div>
+                ) : (
+                  // The one button that opens the row; its ::after covers the whole row.
+                  <button
+                    type="button"
+                    className="chapter-table__open"
+                    onClick={(e) => { e.stopPropagation(); (onOpenChapter ?? onSelectChapter)(chapter.id); }}
+                    aria-label={onOpenChapter ? `Open ${chapter.title}` : `Select ${chapter.title}`}
+                    aria-describedby={subtitleId}
+                  >
+                    {chapter.title}
+                  </button>
+                )}
+                <span id={subtitleId} className="chapter-table__subtitle">{subtitleOf(chapter)}</span>
               </div>
 
-              <div className="chapter-table__words">{chapter.word_count ?? '-'}</div>
-              <div className={`chapter-table__pill chapter-table__pill--${lifecycle.toLowerCase()}`}>{lifecycle}</div>
-
-              {/* RST-1: progress bar replaces static status cell while a job is active. */}
-              <div className="chapter-table__status" onClick={(e) => e.stopPropagation()}>
-                {activeJob ? (
+              {/* RST-1: the progress bar takes the capsule and Play place while a job is active. */}
+              {activeJob ? (
+                <div className="chapter-table__status" onClick={(e) => e.stopPropagation()}>
                   <div className="chapter-table__progress-bar" data-testid="chapter-table-progress-bar">
                     <PredictiveProgressBar
                       dataTestId={`chapter-list-progress-bar-${chapter.id}`}
@@ -229,13 +271,19 @@ export function ChapterTable({
                       tickMs={250}
                     />
                   </div>
-                ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                </div>
+              ) : (
+                <>
+                  {capsule ? (
+                    <span className={`chapter-table__capsule chapter-table__capsule--${capsule.tone}`}>{capsule.label}</span>
+                  ) : (
+                    <span className="chapter-table__capsule">Not rendered</span>
+                  )}
                     {/* RST-2: play/pause affordance — only when audio exists and no job running. */}
-                    {hasChapterAudio && audioUrl && (
+                    {hasChapterAudio && audioUrl ? (
                       <button
                         type="button"
-                        className="btn-ghost chapter-table__play-btn"
+                        className="chapter-table__play-btn"
                         data-testid={`chapter-table-play-btn-${chapter.id}`}
                         aria-label={`${isChapterPlaying ? 'Pause' : 'Play'} chapter audio${chapter.title ? `: ${chapter.title}` : ''}`}
                         onClick={(e) => {
@@ -252,12 +300,23 @@ export function ChapterTable({
                           }
                         }}
                       >
-                        {isChapterPlaying ? <Pause size={14} /> : <Play size={14} />}
+                        {isChapterPlaying ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
                       </button>
-                    )}
+                    ) : <span className="chapter-table__play-gap" />}
+                </>
+              )}
+
+              <div
+                className="chapter-table__menu"
+                ref={(el) => { menuRefs.current[chapter.id] = el; }}
+                onClick={(e) => e.stopPropagation()}
+              >
                     <ActionMenu
                       entityLabel={chapter.title}
+                      // While a job is active only Rename is safe to offer.
                       items={[
+                        { label: 'Rename', icon: Pencil, onClick: () => setRenamingId(chapter.id) },
+                        ...(activeJob ? [] : [
                         {
                           label: 'Queue Chapter',
                           icon: RefreshCw,
@@ -298,11 +357,11 @@ export function ChapterTable({
                           // RST-4: confirm before deleting.
                           onClick: () => setConfirmState({ kind: 'delete', chapterId: chapter.id }),
                         },
+                        ]),
                       ]}
                     />
-                  </div>
-                )}
               </div>
+              <ChevronRight size={18} aria-hidden="true" className="chapter-table__chevron" />
             </Reorder.Item>
           );
         })}

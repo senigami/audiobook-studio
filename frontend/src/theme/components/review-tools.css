@@ -167,6 +167,63 @@
   margin: var(--space-1) 0;
 }
 
+.chapter-lines__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+}
+
+.chapter-lines__leading {
+  flex: none;
+  width: 44px;
+}
+
+.chapter-lines__row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.chapter-lines__error {
+  display: block;
+  color: var(--error-text);
+  font-family: var(--font-ui);
+  font-size: var(--type-caption);
+}
+
+/* Quiet until the line is pointed at, focused or playing. */
+.line-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: none;
+  color: var(--action-primary);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.chapter-lines__row:hover .line-play,
+.chapter-lines__row:focus-within .line-play,
+.line-play--active {
+  opacity: 1;
+}
+
+.line-play:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: -2px;
+}
+
+@media (hover: none) {
+  .line-play {
+    opacity: 0.55;
+  }
+}
+
 /* Revise: the inline editor keeps the reading face so the line looks like
    itself while it is being fixed. */
 .revise-editor {
@@ -209,8 +266,21 @@
   color: var(--error-text);
 }
 
+.revise-editor__status {
+  margin-right: auto;
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--type-caption);
+}
+
+.revise-editor__actions .inspector-btn {
+  min-height: 44px;
+}
+
 .revise-editor__actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
   font-family: var(--font-ui);
@@ -424,6 +494,10 @@
 @media (max-width: 640px) {
   .chapter-lines__paragraph {
     margin-left: 0;
+  }
+
+  .revise-editor__status {
+    flex-basis: 100%;
   }
 
   .inspector-btn,

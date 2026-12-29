@@ -6,20 +6,20 @@ import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import { ChapterTextPanel } from '@/pages/Book/components/ChapterTextPanel';
 import { useDirtyGuard } from '../DirtyGuardContext';
 import { CanvasHudContent, InspectorContent, useWorkspaceBridge } from '../WorkspaceContext';
+import { WriteLinePlay } from './WriteLinePlay';
 
 /**
  * Write mode: the canvas becomes the plain-text chapter editor.
  *
- * Uses ChapterTextPanel's gated variant: Draft and Ready chapters edit
- * freely and autosave; Cast and Rendered chapters open read-only behind
- * Edit Text, which first warns that voice assignments may be lost. Commits
- * of a produced chapter still go through the resync preview.
+ * The text is editable as soon as the mode opens. Draft and Ready chapters
+ * autosave; changes to a Cast or Rendered chapter are committed through the
+ * resync preview. A Play button follows the paragraph holding the caret.
  *
  * Focus hides the inspector and collapses the app rail; the workspace
  * restores both when Focus is turned off or the user leaves Write.
  */
 const WriteToolBody: React.FC = () => {
-  const { chapters, reload } = useBookDataContext();
+  const { bookId, chapters, reload } = useBookDataContext();
   const { setDirty } = useDirtyGuard();
   const bridge = useWorkspaceBridge();
   const [localFocus, setLocalFocus] = useState(false);
@@ -46,8 +46,11 @@ const WriteToolBody: React.FC = () => {
         chapter={selectedChapter}
         onSaved={reload}
         onDirtyChange={handleDirtyChange}
-        variant="gated"
+        variant="immediate"
         showTitle={false}
+        renderEditorAside={selectedChapter ? (editor) => (
+          <WriteLinePlay bookId={bookId} chapterId={selectedChapter.id} {...editor} />
+        ) : undefined}
       />
 
       {focusMode ? (

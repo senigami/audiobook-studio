@@ -44,6 +44,8 @@ export interface WorkspaceActions {
   onComplete?: () => void;
   renderLabel?: string;
   renderDisabled?: boolean;
+  /** The chapter's render is up to date; a mode that reports this overrides the host. */
+  renderUpToDate?: boolean;
   /** Why Render chapter cannot run (engines off, voice unavailable); shown in a banner. */
   renderBlockedReason?: string;
   onStopRender?: () => void;
@@ -125,6 +127,7 @@ export function useWorkspaceActions(actions: WorkspaceActions): void {
     Boolean(actions.onComplete),
     actions.renderLabel ?? null,
     Boolean(actions.renderDisabled),
+    actions.renderUpToDate ?? null,
     actions.renderBlockedReason ?? null,
     Boolean(actions.onStopRender),
   ].join('|');
@@ -144,6 +147,7 @@ export function useWorkspaceActions(actions: WorkspaceActions): void {
       onComplete: call('onComplete') as WorkspaceActions['onComplete'],
       renderLabel: current.renderLabel,
       renderDisabled: current.renderDisabled,
+      renderUpToDate: current.renderUpToDate,
       renderBlockedReason: current.renderBlockedReason,
       onStopRender: call('onStopRender') as WorkspaceActions['onStopRender'],
     });

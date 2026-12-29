@@ -14,6 +14,7 @@ import { InspectorContent, useWorkspaceStatus } from '../WorkspaceContext';
 import { ChapterLines } from '../ChapterLines';
 import { useChapterScript } from '../useChapterScript';
 import { useBoothPlayback } from './useBoothPlayback';
+import { lineAtFraction, lineAudioFiles, lineShare } from '../lineAudio';
 import { AnnotationsPanel } from './AnnotationsPanel';
 import { clearFlagsForChapter, toggleFlag, useFlaggedSegments } from './LineFlags';
 
@@ -72,17 +73,7 @@ const BoothToolBody: React.FC = () => {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const queue = useMemo(() => {
     if (!script || script.chapter_id !== resolvedChapterId || !bookId || !resolvedChapterId) return [];
-    const entries: { ids: string[]; url: string }[] = [];
-    for (const span of spokenLines) {
-      const group = script.audio_groups.find((item) => item.span_ids.includes(span.id));
-      const path = span.audio_file_path || group?.audio_file_path || group?.asset_url?.split('/').pop();
-      if (!path) continue;
-      const url = `/api/projects/${bookId}/chapters/${resolvedChapterId}/assets/segment?filename=${encodeURIComponent(path)}`;
-      const existing = entries.find((entry) => entry.url === url);
-      if (existing) existing.ids.push(span.id);
-      else entries.push({ ids: [span.id], url });
-    }
-    return entries;
+    return lineAudioFiles(script, spokenLines, bookId, resolvedChapterId);
   }, [script, spokenLines, bookId, resolvedChapterId]);
   const loadLine = useCallback((index: number, autoplay = true) => {
     const entry = queue[index];
@@ -94,14 +85,9 @@ const BoothToolBody: React.FC = () => {
     });
   }, [queue, selectedChapter?.title]);
   const segmentEntry = queue.find((entry) => entry.url === playerBus.audioUrl);
-  const activeSegmentId = selectedChapter?.audio_file_path ? stitchedActiveId : (() => {
-    if (!segmentEntry) return null;
-    const lines = segmentEntry.ids.map((id) => spokenLines.find((span) => span.id === id)!);
-    const total = lines.reduce((sum, span) => sum + span.text.length, 0);
-    let offset = 0;
-    const position = playerBus.duration ? playerBus.position / playerBus.duration * total : 0;
-    return lines.find((span) => { offset += span.text.length; return position < offset; })?.id ?? lines[lines.length - 1]?.id ?? null;
-  })();
+  const activeSegmentId = selectedChapter?.audio_file_path ? stitchedActiveId : segmentEntry
+    ? lineAtFraction(segmentEntry, spokenLines, playerBus.duration ? playerBus.position / playerBus.duration : 0)
+    : null;
   const currentId = activeSegmentId ?? pickedId;
 
   const flagged = useFlaggedSegments(resolvedChapterId || '');
@@ -176,10 +162,7 @@ const BoothToolBody: React.FC = () => {
       const index = queue.findIndex((entry) => entry.ids.includes(spanId));
       if (index >= 0) {
         const entry = queue[index];
-        const lines = entry.ids.map((id) => spokenLines.find((span) => span.id === id)!);
-        const total = lines.reduce((sum, span) => sum + span.text.length, 0);
-        const before = lines.slice(0, entry.ids.indexOf(spanId)).reduce((sum, span) => sum + span.text.length, 0);
-        const fraction = total ? before / total : 0;
+        const fraction = lineShare(entry, spokenLines, spanId).start;
         if (entry.url !== playerBus.audioUrl) loadLine(index);
         else play();
         const snapshot = getSnapshot();
