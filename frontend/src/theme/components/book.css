@@ -486,6 +486,8 @@
 }
 
 .chapter-table__open {
+  /* The shared button styles centre their label. */
+  display: block;
   padding: 0;
   border: 0;
   background: none;

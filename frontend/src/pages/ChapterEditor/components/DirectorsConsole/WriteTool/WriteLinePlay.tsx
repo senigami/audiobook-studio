@@ -32,7 +32,7 @@ const MIRRORED = [
 
 // A textarea cannot say where a character sits, so lay the text out again in
 // a hidden copy with the same type and width.
-function offsetInTextarea(textarea: HTMLTextAreaElement, index: number): number {
+function lineCentreInTextarea(textarea: HTMLTextAreaElement, index: number): number {
   const mirror = document.createElement('div');
   const style = window.getComputedStyle(textarea);
   for (const property of MIRRORED) mirror.style.setProperty(property, style.getPropertyValue(property));
@@ -42,9 +42,9 @@ function offsetInTextarea(textarea: HTMLTextAreaElement, index: number): number 
   marker.textContent = textarea.value.slice(index) || '.';
   mirror.appendChild(marker);
   document.body.appendChild(mirror);
-  const top = marker.offsetTop;
+  const centre = marker.offsetTop + (marker.getClientRects()[0]?.height ?? 0) / 2;
   mirror.remove();
-  return top;
+  return centre;
 }
 
 /** Write's one Play button, beside the paragraph the caret is in. */
@@ -64,9 +64,9 @@ export function WriteLinePlay({ textareaRef, text, save }: ChapterEditorHandle) 
   const place = useCallback(() => {
     const textarea = textareaRef.current;
     if (!textarea || !paragraph) return;
-    const offset = offsetInTextarea(textarea, paragraph.start) - textarea.scrollTop;
-    const lowest = Math.max(0, textarea.clientHeight - 44);
-    setTop(textarea.offsetTop + Math.min(Math.max(0, offset), lowest));
+    const centre = lineCentreInTextarea(textarea, paragraph.start) - textarea.scrollTop;
+    // Stays beside the text box when its paragraph has scrolled out of sight.
+    setTop(textarea.offsetTop + Math.min(Math.max(0, centre), textarea.clientHeight) - 22);
   }, [textareaRef, paragraph?.start, text]);
 
   useEffect(() => { place(); }, [place]);

@@ -305,7 +305,7 @@ const ReviseToolBody: React.FC = () => {
           </button>
           <button
             type="button"
-            className="inspector-btn"
+            className="inspector-btn inspector-btn--accent"
             onClick={() => void commitEdit()}
             disabled={saving || draftText.trim().length === 0}
           >
@@ -313,7 +313,7 @@ const ReviseToolBody: React.FC = () => {
           </button>
           <button
             type="button"
-            className="inspector-btn inspector-btn--accent"
+            className="inspector-btn inspector-btn--filled"
             onClick={() => void playEditedLine()}
             disabled={saving || draftText.trim().length === 0}
             aria-keyshortcuts="Alt+Space"

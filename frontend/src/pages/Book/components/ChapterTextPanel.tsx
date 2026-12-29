@@ -300,7 +300,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
         )}
       </div>
 
-      {isUnlockedProduced && (
+      {isUnlockedProduced && (variant === 'gated' || chapterText.hasTextChanges) && (
         <div className="chapter-text-panel__footer">
           <button
             type="button"
