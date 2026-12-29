@@ -59,6 +59,20 @@ describe('ScriptView range offsets', () => {
     expect(Array.from(EMOJI_LINE).slice(6, 9).join('')).toBe('now');
   });
 
+  it('a real press on Assign gives the quoted words the voice', () => {
+    const onAssignRange = vi.fn();
+    const { container } = render(
+      <ScriptView data={dataWith(span('s1', '"The character voice," said the narrator.'))} characters={[]} pendingSpanIds={new Set()} activeCharacterId="marcus" onAssignRange={onAssignRange} />,
+    );
+    selectInside(textNodeOf('s1'), 0, 22);
+    fireEvent.mouseUp(container.querySelector('.script-view-container')!);
+    // The press comes first, and removing the button on it loses the click.
+    fireEvent.mouseDown(container.querySelector('.selection-assign-btn')!);
+    fireEvent.click(container.querySelector('.selection-assign-btn')!);
+
+    expect(onAssignRange).toHaveBeenCalledWith(expect.objectContaining({ start_offset: 0, end_offset: 22, character_id: 'marcus' }));
+  });
+
   it('offers no range assignment while safe text that differs from the source is shown', () => {
     const onAssignRange = vi.fn();
     const { container } = render(
