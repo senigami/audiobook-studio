@@ -59,6 +59,15 @@ def _make_service(wall_start: float = 100.0, mono_start: float = 500.0):
 # (A) Segment-scope confidence producer
 # ---------------------------------------------------------------------------
 
+@pytest.fixture
+def studio_db(tmp_path, monkeypatch):
+    import app.db.core as core
+
+    monkeypatch.setenv("STUDIO_DB_PATH", str(tmp_path / "studio.db"))
+    monkeypatch.setattr(core, "STUDIO_DB_PATH", tmp_path / "studio.db", raising=False)
+    core.init_db()
+
+
 class TestSegmentScopeConfidenceProducer:
     """(A) Per-segment EtaSampleRing: keyed by active_segment_id, yielding
     a numeric seg_confidence.  sample=False must not mutate the ring.
@@ -231,6 +240,32 @@ class TestSegmentScopeConfidenceProducer:
             }, sample=True)
 
         assert enriched.get("active_segment_eta_seconds") == expected
+
+    def test_segment_baseline_uses_recorded_renders(self, studio_db):
+        """Normal renders store samples, never a settings speed: those samples must pace
+        the segment, so a fast opening line can't make the countdown race."""
+        from app.db.performance import record_render_sample
+
+        for _ in range(20):
+            record_render_sample(
+                engine="xtts", chars=1000, segment_count=1, cps=12.5,
+                synthesis_duration_seconds=80.0, duration_seconds=80.0,
+            )
+        svc, _, _, _ = _make_service()
+
+        def eta_at(progress, observed):
+            return svc.enrich("job-history", {
+                "status": "running",
+                "progress": progress,
+                "engine_id": "xtts",
+                "active_segment_id": "seg-paced",
+                "active_segment_progress": progress,
+                "active_segment_eta_seconds": observed,
+                "active_render_group_weight": 500,
+            }, sample=True).get("active_segment_eta_seconds")
+
+        assert eta_at(0.0, None) == 40  # 500 characters at 12.5 per second
+        assert eta_at(0.3, 7) >= 18, "28 s really remain; the raw 7 s must be held back"
 
     def test_segment_ring_cleared_on_job_requeue(self):
         """When a job transitions back to 'queued', segment rings for that job must be cleaned.

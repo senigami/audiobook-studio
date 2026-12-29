@@ -88,6 +88,37 @@ class EnrichMixin:
                 self._segment_base_conf[segment_id] = c_base
         return c_base
 
+    def _segment_baseline_seconds_per_char(
+        self, segment_id: str, engine_id: str, *, sample: bool
+    ) -> float | None:
+        """Return the segment baseline's measured speed (§4A.10), or ``None``.
+
+        Uses the engine's recorded render samples when no speed is stored in
+        settings: normal renders write only samples. Looked up once per segment
+        and kept, ``None`` included, so the baseline can't move mid-segment and
+        the history query never runs per frame.
+        """
+        with self._lock:
+            if segment_id in self._segment_base_spc:
+                return self._segment_base_spc[segment_id]
+        from app.db.state_performance import seconds_per_char  # noqa: PLC0415
+        from app.orchestration.scheduler.eta import get_calibrated_model_params  # noqa: PLC0415
+        from app.tts_server.performance_settings import (  # noqa: PLC0415
+            engine_model_render_history,
+            resolve_engine_settings_model,
+        )
+
+        spc = seconds_per_char(engine_id)
+        if spc is None and engine_id:
+            params = get_calibrated_model_params(
+                engine_model_render_history(engine_id, resolve_engine_settings_model(engine_id))
+            )
+            spc = 1.0 / params[0] if params and params[0] > 0 else None
+        if sample:
+            with self._lock:
+                self._segment_base_spc[segment_id] = spc
+        return spc
+
     def enrich(self, job_id: str, payload: dict, *, sample: bool = True) -> dict:
         """Apply §4A progress-contract math to an in-progress payload dict.
 
@@ -353,8 +384,9 @@ class EnrichMixin:
             seg_total_baseline: float | None = None
             if active_w is not None and float(active_w) > 0:
                 try:
-                    from app.db.state_performance import seconds_per_char as _spc  # noqa: PLC0415
-                    _spc_seg = _spc(str(engine_id_seg or ""))
+                    _spc_seg = self._segment_baseline_seconds_per_char(
+                        active_segment_id, str(engine_id_seg or ""), sample=sample
+                    )
                     if _spc_seg is not None and _spc_seg > 0:
                         seg_total_baseline = float(active_w) * _spc_seg
                 except Exception:
