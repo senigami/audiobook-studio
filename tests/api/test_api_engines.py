@@ -457,3 +457,15 @@ def test_put_concurrency_null_cap_clears_override(clean_db, client):
 def test_put_concurrency_rejects_invalid_engine_id_format(clean_db, client):
     response = client.put("/api/engines/NOT-A-VALID-ID!!/concurrency", json={"cap": 1})
     assert response.status_code == 400
+
+
+def test_failed_engine_test_says_why(client):
+    """The TTS Server reports the reason under ``error``."""
+    bridge = MagicMock()
+    bridge.run_test.return_value = {"engine_id": "mockengine", "ok": False, "error": "No API key set"}
+
+    with patch("app.api.routers.engines_test.create_voice_bridge", return_value=bridge):
+        response = client.post("/api/engines/mockengine/test")
+
+    assert response.status_code == 400
+    assert response.json()["message"] == "Test failed: No API key set"

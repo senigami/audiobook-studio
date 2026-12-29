@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Fixed] - 2026-12-29 (plugin authors)
+
+- **The plugin template passes Verify:** a plugin copied from the template can now be verified, tested and turned on. Before, it installed but its switch stayed off. It also no longer uses Studio's internal code.
+- **Clearer engine test errors:** when an engine's test fails, the message gives the reason instead of "None".
+
 ## [Changed] - 2026-12-28
 
 - **Help is inside Studio:** it is the last row under **Settings** and works with no internet. It opens on the topic for the screen you were on, you can search it, and many topics show a short scene doing the task. **Open this screen** takes you there.

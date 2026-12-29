@@ -21,6 +21,6 @@
   "capabilities": ["synthesis", "preview"],
   "author": "Studio Maintainers",
   "license": "MIT",
-  "homepage": "https://github.com/senigami/audiobook-factory",
+  "homepage": "https://github.com/senigami/audiobook-studio",
   "test_text": "This is a cloud-mock verification test."
 }
