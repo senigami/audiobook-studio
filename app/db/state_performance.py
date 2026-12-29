@@ -180,20 +180,12 @@ def _read_engine_cps_only() -> Dict[str, float]:
     return engine_cps
 
 
-def seconds_per_char(engine_id: str, *, fallback_cps: float | None = None) -> float | None:
-    """Return the estimated seconds-per-character for *engine_id*.
+def seconds_per_char(engine_id: str) -> float | None:
+    """Return the measured seconds-per-character for *engine_id*, or ``None``.
 
-    Resolution order:
-    1. Warm path: if a positive CPS has been recorded for *engine_id* in
-       ``engine_cps``, return ``1 / cps``.
-    2. Fallback path: if *fallback_cps* is provided and positive, return
-       ``1 / fallback_cps``.  The caller is responsible for supplying a
-       sensible baseline (e.g. ``DEFAULT_BASELINE_ENGINE_CPS`` from
-       ``app.engines.behavior``).
-    3. Unknown: return ``None`` when no velocity data is available.
-
-    Units: seconds per character (inverse of characters-per-second).
-    Pure read — does NOT mutate ``engine_cps`` or write ``state.json``.
+    ``None`` means this machine has never timed the engine. There is no default
+    rate on purpose: callers show no ETA rather than a made-up one.
+    Pure read: never mutates ``engine_cps`` or writes ``state.json``.
 
     FIX 4: uses _read_engine_cps_only() (skips get_render_history) so each
     mid-render progress frame via enrich() does not trigger a wasted history
@@ -205,8 +197,5 @@ def seconds_per_char(engine_id: str, *, fallback_cps: float | None = None) -> fl
     cps = engine_cps.get(engine_id)
     if cps is not None and cps > 0:
         return 1.0 / cps
-
-    if fallback_cps is not None and fallback_cps > 0:
-        return 1.0 / fallback_cps
 
     return None

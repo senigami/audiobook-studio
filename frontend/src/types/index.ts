@@ -442,7 +442,6 @@ export interface Job {
   eta_seconds?: number;
   estimated_end_at?: number;
   eta_basis?: 'remaining_from_update' | 'total_from_start';
-  eta_confidence?: 'estimating' | 'stable' | 'recomputing';
   confidence?: number;
   log?: string;
   error?: string;

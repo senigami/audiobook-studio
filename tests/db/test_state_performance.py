@@ -25,10 +25,10 @@ def isolated_studio_db(tmp_path):
 
 
 class TestSecondsPerChar:
-    """Pin the three resolution branches of seconds_per_char."""
+    """Pin the seconds_per_char: a measured speed or nothing."""
 
     def test_warm_path_returns_inverse_of_recorded_cps(self, isolated_studio_db):
-        """Branch 1: engine_cps has a positive entry → return 1/cps."""
+        """engine_cps has a positive entry → return 1/cps."""
         from app.db.state_performance import seconds_per_char, update_performance_metrics
 
         update_performance_metrics(engine_cps={"xtts": 16.7})
@@ -38,54 +38,17 @@ class TestSecondsPerChar:
         assert result is not None
         assert abs(result - 1.0 / 16.7) < 1e-9
 
-    def test_cold_with_fallback_returns_inverse_of_fallback_cps(self, isolated_studio_db):
-        """Branch 2: engine_cps empty, fallback_cps provided → return 1/fallback_cps."""
+    def test_unmeasured_engine_returns_none(self, isolated_studio_db):
+        """No recorded speed → None, never a default rate."""
         from app.db.state_performance import seconds_per_char
 
-        # No engine_cps recorded — DB is fresh.
-        result = seconds_per_char("xtts", fallback_cps=16.7)
-
-        assert result is not None
-        assert abs(result - 1.0 / 16.7) < 1e-9
-
-    def test_cold_without_fallback_returns_none(self, isolated_studio_db):
-        """Branch 3: engine_cps empty, no fallback → return None."""
-        from app.db.state_performance import seconds_per_char
-
-        # No engine_cps recorded — DB is fresh, no fallback supplied.
         result = seconds_per_char("xtts")
 
         assert result is None
 
-    def test_warm_path_takes_precedence_over_fallback(self, isolated_studio_db):
-        """When engine_cps is populated, fallback_cps is ignored."""
+    def test_zero_recorded_cps_returns_none(self, isolated_studio_db):
         from app.db.state_performance import seconds_per_char, update_performance_metrics
 
-        update_performance_metrics(engine_cps={"xtts": 16.7})
-
-        # Provide a different fallback — the warm path should win.
-        result = seconds_per_char("xtts", fallback_cps=5.0)
-
-        assert result is not None
-        assert abs(result - 1.0 / 16.7) < 1e-9
-
-    def test_zero_or_negative_cps_skips_to_fallback(self, isolated_studio_db):
-        """A non-positive recorded CPS is treated as unusable; fallback is used instead."""
-        from app.db.state_performance import seconds_per_char, update_performance_metrics
-
-        # Manually inject a bogus zero CPS via update (tests the guard in the reader).
-        # We update the dict directly so that the DB has the bad value.
         update_performance_metrics(engine_cps={"xtts": 0.0})
 
-        result = seconds_per_char("xtts", fallback_cps=16.7)
-
-        # 0.0 is not positive, so fallback should be used.
-        assert result is not None
-        assert abs(result - 1.0 / 16.7) < 1e-9
-
-    def test_zero_or_negative_fallback_returns_none(self, isolated_studio_db):
-        """A non-positive fallback_cps is treated as unusable and returns None."""
-        from app.db.state_performance import seconds_per_char
-
-        assert seconds_per_char("xtts", fallback_cps=0.0) is None
-        assert seconds_per_char("xtts", fallback_cps=-1.0) is None
+        assert seconds_per_char("xtts") is None
