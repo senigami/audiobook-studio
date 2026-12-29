@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+import pytest
+
 
 from app.orchestration.progress.eta import (
     EtaSampleRing,
@@ -210,6 +212,25 @@ class TestSegmentScopeConfidenceProducer:
         assert 14 <= emitted <= 20, (
             f"blended segment ETA should sit near the baseline remaining, got {emitted}"
         )
+
+    @pytest.mark.parametrize("recorded_cps, expected", [(None, None), (25.0, 20)])
+    def test_segment_eta_before_any_progress_needs_a_measured_speed(self, recorded_cps, expected):
+        """At 0% nothing is observed yet, so only a speed measured on this machine may set the ETA."""
+        svc, _, _, _ = _make_service()
+        speeds = {"new-engine": recorded_cps} if recorded_cps else {}
+
+        with patch("app.db.performance.engine_sample_count", return_value=0), \
+             patch("app.db.state_performance._read_engine_cps_only", return_value=speeds):
+            enriched = svc.enrich("job-no-history", {
+                "status": "running",
+                "progress": 0.0,
+                "engine_id": "new-engine",
+                "active_segment_id": "seg-first",
+                "active_segment_progress": 0.0,
+                "active_render_group_weight": 500,
+            }, sample=True)
+
+        assert enriched.get("active_segment_eta_seconds") == expected
 
     def test_segment_ring_cleared_on_job_requeue(self):
         """When a job transitions back to 'queued', segment rings for that job must be cleaned.

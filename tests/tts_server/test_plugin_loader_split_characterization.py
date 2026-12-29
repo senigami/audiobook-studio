@@ -86,6 +86,27 @@ class TestValidateManifestCharacterization:
         with pytest.raises(PluginLoadError, match="max_concurrent_workers"):
             _validate_manifest(manifest=manifest, folder_name="tts_charmock")
 
+    @pytest.mark.parametrize("behavior, message", [
+        ({"text_chunk_limit": 250, "text_split_target": 251}, "must not exceed"),
+        ({"text_chunk_limit": "250"}, "text_chunk_limit must be an integer"),
+        ({"text_split_target": 0}, "text_split_target must be an integer"),
+    ])
+    def test_bad_text_limits_raise(self, behavior, message):
+        manifest = _minimal_manifest()
+        manifest["behavior"] = behavior
+        with pytest.raises(PluginLoadError, match=message):
+            _validate_manifest(manifest=manifest, folder_name="tts_charmock")
+
+    @pytest.mark.parametrize("behavior", [
+        {"text_chunk_limit": 250, "text_split_target": 250},
+        {"text_chunk_limit": 250},
+        {"text_split_target": 900},
+    ])
+    def test_valid_text_limits_load(self, behavior):
+        manifest = _minimal_manifest()
+        manifest["behavior"] = behavior
+        _validate_manifest(manifest=manifest, folder_name="tts_charmock")
+
 
 # ---------------------------------------------------------------------------
 # _import_engine_class

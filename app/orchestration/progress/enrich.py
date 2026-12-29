@@ -354,8 +354,7 @@ class EnrichMixin:
             if active_w is not None and float(active_w) > 0:
                 try:
                     from app.db.state_performance import seconds_per_char as _spc  # noqa: PLC0415
-                    from app.engines.behavior import DEFAULT_BASELINE_ENGINE_CPS  # noqa: PLC0415
-                    _spc_seg = _spc(str(engine_id_seg or ""), fallback_cps=DEFAULT_BASELINE_ENGINE_CPS)
+                    _spc_seg = _spc(str(engine_id_seg or ""))
                     if _spc_seg is not None and _spc_seg > 0:
                         seg_total_baseline = float(active_w) * _spc_seg
                 except Exception:

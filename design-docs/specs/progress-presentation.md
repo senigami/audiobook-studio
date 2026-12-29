@@ -1,8 +1,8 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.17.1
-updated: 2026-12-27
+spec_version: 1.17.2
+updated: 2026-12-29
 status: active
 sources:
   - app/api/ws.py
@@ -44,6 +44,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.17.2 | 2026-12-29 | **A segment on an engine with no measured speed shows no ETA until it has progress (#659).** The §4A.10 baseline still used the 16.7 characters per second default that 1.7.1 removed elsewhere, so a segment at 0% could show a made-up countdown. `seconds_per_char` no longer accepts a default rate at all. An engine with a measured speed is unchanged. |
 | 1.17.1 | 2026-12-27 | The demo's site mockup is deleted: it is no longer a source, and §7A no longer points to it as a reference implementation. |
 | 1.17.0 | 2026-12-27 | **Bars, countdowns and highlights hold while the queue is paused (#672).** New §3.6. With no pause nothing changes. |
 | 1.16.3 | 2026-12-27 | Corrections: §4A status states what is not wired; `studio_job_event` is not on the wire; render monitor status; source path. |
