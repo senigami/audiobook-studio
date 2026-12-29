@@ -425,7 +425,7 @@ All notable changes to this project will be documented in this file.
 
 ### Licence and credits
 
-- **Apache License 2.0:** Audiobook Studio is open source under the Apache License 2.0. The terms are in `LICENSE.txt`, `NOTICE.txt` and `TRADEMARKS.md`. The Studio Narrator voice released with 2.0 has its own Studio Voice Licence.
+- **Apache License 2.0:** Audiobook Studio is open source under the Apache License 2.0. The terms are in `LICENSE.txt`, `NOTICE.txt` and `TRADEMARKS.md`. The Studio Narrator voice that comes with it is free to use (CC0 1.0); credit is appreciated, not required.
 - **Credits in Settings > About:** a Credits card links the licence, reminds you that each voice engine has its own terms (check them before using its audio commercially), shows the Studio Narrator credit line with a Copy Credit button, and shows the maker credit.
 
 ### Writes from other machines need LAN access turned on

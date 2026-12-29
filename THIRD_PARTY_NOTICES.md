@@ -13,7 +13,7 @@ Production dependencies by license, as recorded in `frontend/package-lock.json`.
 - 0BSD: tslib 2.8.1
 - BSD-3-Clause: wavesurfer.js 7.12.8
 - ISC: lucide-react 0.563.0
-- MIT: @babel/runtime 7.29.7, cookie 1.1.1, framer-motion 12.29.2, html-parse-stringify 3.0.1, i18next 26.3.4, motion-dom 12.29.2, motion-utils 12.29.2, react 19.2.4, react-dom 19.2.4, react-i18next 17.0.8, react-router 7.18.3, react-router-dom 7.18.3, scheduler 0.27.0, set-cookie-parser 2.7.2, use-sync-external-store 1.6.0, void-elements 3.1.0
+- MIT: @babel/runtime 7.29.7, cookie 1.1.1, framer-motion 12.29.2, html-parse-stringify 3.0.1, i18next 26.3.4, motion-dom 12.29.2, motion-utils 12.29.2, react 19.2.4, react-dom 19.2.4, react-i18next 17.0.8, react-router 7.18.8, react-router-dom 7.18.8, scheduler 0.27.0, set-cookie-parser 2.7.3, use-sync-external-store 1.6.0, void-elements 3.1.0
 - OFL-1.1: the font packages listed in the next section
 
 The generated list also covers the font packages that end up in the bundle.
@@ -40,22 +40,22 @@ Python packages from `requirements.txt` and, for the XTTS engine, from `tts_engi
 
 | Package | Version | License |
 |---|---|---|
-| fastapi | 0.128.3 | MIT |
-| uvicorn | 0.40.0 | BSD-3-Clause |
-| websockets | 16.0 | BSD-3-Clause |
+| fastapi | 0.168.4 | MIT |
+| uvicorn | 0.58.0 | BSD-3-Clause |
+| websockets | 17.4 | BSD-3-Clause |
 | jinja2 | 3.1.6 | BSD-3-Clause |
-| python-multipart | 0.0.26 | Apache-2.0 |
-| httpx | 0.28.1 | BSD-3-Clause |
+| python-multipart | 0.0.37 | Apache-2.0 |
+| httpx | 0.29.0 | BSD-3-Clause |
 | pytest | 9.0.2 | MIT |
-| watchdog | 6.0.0 | Apache-2.0 |
+| watchdog | 7.1.1 | Apache-2.0 |
 | ruff | 0.15.1 | MIT |
 | pytest-cov | 7.0.0 | MIT |
 | psutil | 7.2.2 | BSD-3-Clause |
 | jsonschema | 4.26.0 | MIT |
-| pillow | 12.1.1 | MIT-CMU |
-| huggingface_hub | 0.36.2 | Apache-2.0 |
-| starlette | 0.52.1 | BSD-3-Clause |
-| pydantic | 2.12.5 | MIT |
+| pillow | 13.0.0 | MIT-CMU |
+| huggingface_hub | 2.8.0 (app), 0.36.2 (XTTS engine) | Apache-2.0 |
+| starlette | 1.11.2 | BSD-3-Clause |
+| pydantic | 2.14.4 | MIT |
 | coqui-tts | 0.27.5 | MPL-2.0 |
 | torch | 2.11.0 | BSD-3-Clause |
 | torchaudio | 2.11.0 | BSD-3-Clause |
@@ -63,7 +63,8 @@ Python packages from `requirements.txt` and, for the XTTS engine, from `tts_engi
 | torchcodec | 0.11.0 | BSD-3-Clause |
 | transformers | 4.57.6 | Apache 2.0 |
 | coqpit-config | 0.2.4 | MIT |
-| requests | 2.33.0 | Apache-2.0 |
+| requests | 2.34.2 | Apache-2.0 |
+| six | 1.17.0 | MIT |
 
 `ffmpeg` is used if it is installed on your system. It is not distributed with this project. Its license depends on how your copy was built.
 
@@ -76,9 +77,9 @@ Python packages from `requirements.txt` and, for the XTTS engine, from `tts_engi
 
 ## Studio Voice Licence: what it covers
 
-- **Only the new Studio Narrator voice file.** The licence applies to a `latent.pth` that travels with a copy of `STUDIO-VOICE-LICENSE.md` in a `Studio Narrator` folder (`licenses/studio-narrator/README.md`). The new voice file is not in this repository yet.
-- **Not the older Studio Narrator files.** The Studio Narrator sample and latent in `demo/demo.zip` are the CC0 1.0 files from the 1.8.5 release and stay CC0 (see the table below).
-- **The engine's terms still apply.** Audio made with the voice also follows the license of the engine and model that made it, and the stricter one wins (section 6 of the licence). With the XTTS-v2 model that means non-commercial use only.
+- **No voice file in this repository today.** The licence applies only to a `latent.pth` that travels with a copy of `STUDIO-VOICE-LICENSE.md` (`licenses/studio-narrator/README.md`). It is kept for a future recording.
+- **The Studio Narrator voice that ships is CC0 1.0.** The sample and latent in `demo/demo.zip` are the files from the 1.8.5 release. Credit is appreciated, not required.
+- **The engine's terms still apply.** Audio made with a voice also follows the license of the engine and model that made it, and the stricter one wins (section 6 of the licence). With the XTTS-v2 model that means non-commercial use only.
 - **XTTS accepts the model license for you.** The XTTS plugin sets `COQUI_TOS_AGREED=1` before it loads the model (`tts_engines/tts_xtts/plugin/core/xtts_inference.py`), so Coqui's own prompt to accept the Coqui Public Model License does not appear. Using the XTTS engine means accepting that license.
 - **The credit line** is the one in section 4 of the licence. Quote it from there.
 
