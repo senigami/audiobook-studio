@@ -490,9 +490,9 @@ def align_render_blocks(
 
     outcomes: list[RowOutcome] = []
 
-    # Cross-row merge groups (RISK-1 Shape B), source 1: none -- see the
-    # fragment-run block just above for why a core-matched multi-row
-    # PreservedRun can never be a genuine Shape-B merge.
+    # Cross-row merge groups (RISK-1 Shape B), source 1: none. A multi-row
+    # PreservedRun from align_segments (a unit from _row_units, or a fragment
+    # run) is rows kept as they are, never a merge.
     cross_row_groups: dict[int, set[int]] = defaultdict(set)
 
     # Cross-row merge groups, source 2 -- the actual RISK-1 boundary case: the

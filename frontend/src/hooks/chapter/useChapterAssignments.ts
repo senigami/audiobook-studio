@@ -1,5 +1,6 @@
 import { useCallback, useRef, useEffect, useLayoutEffect, useState } from 'react';
 import { api } from '@/api';
+import { emitToast } from '@/utils/toast';
 import { resolveDefaultVariantName } from '@/utils/chapterEditorHelpers';
 import type { ChapterEditorState } from '@/hooks/chapter/useChapterEditorState';
 import type { ChapterVisit } from '@/hooks/chapter/useChapterLoader';
@@ -82,6 +83,8 @@ export const useChapterAssignments = (
     onConflict: () => onConflictRef.current?.(),
     onError: (e) => {
       console.error('Script assignment failed', e);
+      const { status, message } = e as { status?: number; message?: string };
+      if (status === 409 && message) emitToast(message, undefined, { tone: 'error' });
       void loadChapter('assignment-error-rollback');
     },
   });

@@ -168,7 +168,8 @@ describe('Listen', () => {
 
   it('seeks within a shared rendered audio group after loading it', async () => {
     mockChapters = [{ id: 'chap-1', title: 'Chapter 1', audio_file_path: null }];
-    mockFetchScriptView = vi.fn().mockResolvedValue({ ...SCRIPT, audio_groups: [{ id: 'g', span_ids: ['s1', 's3'], audio_file_path: 'group.wav', asset_url: null, status: 'rendered', order_index: 0, estimated_work_weight: 1 }] });
+    // Lines rendered together each carry the shared file's name.
+    mockFetchScriptView = vi.fn().mockResolvedValue({ ...SCRIPT, spans: SCRIPT.spans.map((s) => (s.id === 's1' || s.id === 's3' ? { ...s, audio_file_path: 'group.wav', status: 'rendered' } : s)) });
     await renderListenLoaded();
     fireEvent.click(line('s3'));
     act(() => reportTime(0, 10));

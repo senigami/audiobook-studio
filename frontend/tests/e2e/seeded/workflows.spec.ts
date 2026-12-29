@@ -79,7 +79,7 @@ async function chooseBookVoice(page: Page, name: string) {
 async function openChapterFromContents(page: Page, title: string) {
   await page.goto(contentsUrl());
   await appReady(page);
-  await page.getByRole('button', { name: `Open ${title}` }).click();
+  await page.locator('[data-testid^="chapter-table-row-"]').filter({ hasText: title }).click();
   await appReady(page);
 }
 
@@ -141,7 +141,7 @@ test('queueing from Contents renders with the book voice and shows Queued withou
   const row = page.getByTestId(`chapter-table-row-${one}`);
   const sent = queuePost(page);
   await row.getByRole('button', { name: 'More actions for Chapter One' }).click();
-  await page.getByRole('button', { name: 'Queue Chapter' }).click();
+  await page.getByRole('button', { name: 'Render chapter' }).click();
   const request_ = await sent;
   // Contents sends no voice; the server resolves the book voice (Cora, on Mixed).
   expect(formFields(request_.postData())).toMatchObject({ project_id: book.id, chapter_id: one });

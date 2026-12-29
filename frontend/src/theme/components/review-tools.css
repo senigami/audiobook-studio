@@ -83,6 +83,10 @@
   flex-direction: column;
 }
 
+.chapter-lines__paragraph:has(.chapter-lines__row) {
+  padding: 0;
+}
+
 .chapter-lines__paragraph {
   display: flex;
   gap: var(--space-2);
@@ -167,6 +171,63 @@
   margin: var(--space-1) 0;
 }
 
+.chapter-lines__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+}
+
+.chapter-lines__leading {
+  flex: none;
+  width: 44px;
+}
+
+.chapter-lines__row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.chapter-lines__error {
+  display: block;
+  color: var(--error-text);
+  font-family: var(--font-ui);
+  font-size: var(--type-caption);
+}
+
+/* Quiet until the line is pointed at, focused or playing. */
+.line-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: none;
+  color: var(--action-primary);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.chapter-lines__row:hover .line-play,
+.chapter-lines__row:focus-within .line-play,
+.line-play--active {
+  opacity: 1;
+}
+
+.line-play:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: -2px;
+}
+
+@media (hover: none) {
+  .line-play {
+    opacity: 0.55;
+  }
+}
+
 /* Revise: the inline editor keeps the reading face so the line looks like
    itself while it is being fixed. */
 .revise-editor {
@@ -174,24 +235,26 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-2);
-  border: 1px solid var(--border);
+  border: 2px solid var(--action-primary);
   border-radius: var(--radius-card);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
 
-.revise-editor__field {
+/* The editor's blue border marks the line; the field adds nothing of its own. */
+.revise-editor .revise-editor__field {
   width: 100%;
   border: none;
-  background: var(--surface-reading);
+  background: transparent;
   color: var(--text-primary);
   font: inherit;
   white-space: pre-wrap;
-  resize: vertical;
+  resize: none;
 }
 
-.revise-editor__field:focus {
+.revise-editor .revise-editor__field:focus {
   outline: none;
+  box-shadow: none;
 }
 
 .revise-editor__note,
@@ -209,8 +272,22 @@
   color: var(--error-text);
 }
 
+.revise-editor__status {
+  margin-right: auto;
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--type-callout);
+}
+
+.revise-editor__actions .inspector-btn {
+  min-height: 44px;
+  font-size: var(--type-body);
+}
+
 .revise-editor__actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
   font-family: var(--font-ui);
@@ -283,7 +360,7 @@
 .listen-now__subtitle,
 .listen-list__subtitle {
   overflow: hidden;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: var(--type-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -417,6 +494,18 @@
   font-weight: 600;
 }
 
+.inspector-btn--filled,
+.inspector-btn--filled:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--action-primary);
+  color: var(--on-action);
+  font-weight: 600;
+}
+
+.inspector-btn--filled:hover:not(:disabled) {
+  background: var(--action-primary-hover);
+}
+
 .listen-inspector > .inspector-btn {
   align-self: flex-start;
 }
@@ -424,6 +513,10 @@
 @media (max-width: 640px) {
   .chapter-lines__paragraph {
     margin-left: 0;
+  }
+
+  .revise-editor__status {
+    flex-basis: 100%;
   }
 
   .inspector-btn,

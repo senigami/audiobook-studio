@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { NO_READY_ENGINE_REASON, castRenderAction, hostRenderBlockedReason, hostRenderState } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
-import type { SpeakerProfile, TtsEngine } from '@/types';
+import { NO_READY_ENGINE_REASON, castRenderAction, hostRenderBlockedReason, hostRenderState, isRenderUpToDate } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
+import type { Chapter, SpeakerProfile, TtsEngine } from '@/types';
 
 describe('castRenderAction', () => {
   it('names the action for each render state', () => {
@@ -56,5 +56,17 @@ describe('hostRenderState', () => {
     expect(hostRenderState({ audio_file_path: null, done_segments_count: 3 })).toEqual({ label: 'Complete render', rebuild: false });
     expect(hostRenderState({ audio_file_path: null, done_segments_count: 0 })).toEqual({ label: 'Render chapter', rebuild: false });
     expect(hostRenderState(null)).toEqual({ label: 'Render chapter', rebuild: false });
+  });
+});
+
+describe('isRenderUpToDate', () => {
+  const rendered = { audio_status: 'done', has_wav: true, audio_generated_at: 20, text_last_modified: 10, char_count: 5 } as Chapter;
+
+  it('is true only for a render nothing has changed since', () => {
+    expect(isRenderUpToDate(rendered)).toBe(true);
+    expect(isRenderUpToDate({ ...rendered, text_last_modified: 30 })).toBe(false);
+    expect(isRenderUpToDate({ ...rendered, audio_status: 'error' })).toBe(false);
+    expect(isRenderUpToDate({ ...rendered, audio_status: 'unprocessed', has_wav: false })).toBe(false);
+    expect(isRenderUpToDate(undefined)).toBe(false);
   });
 });

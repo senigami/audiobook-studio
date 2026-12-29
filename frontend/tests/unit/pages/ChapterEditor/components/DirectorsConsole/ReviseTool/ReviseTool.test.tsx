@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { ReviseTool } from '@/pages/ChapterEditor/components/DirectorsConsole/ReviseTool';
 import type { ScriptSpan, ScriptViewResponse } from '@/types';
+import { getSnapshot, resetPlayerBusForTests, notifyError } from '@/store/playerBus';
 
 const ReviseToolBody = ReviseTool.component;
 
@@ -22,11 +23,13 @@ vi.mock('@/api', () => ({
 }));
 
 const mockReloadBook = vi.fn();
+let mockJobs: Record<string, { status: string }> = {};
 vi.mock('@/pages/Book/BookDataContext', () => ({
   useBookDataContext: () => ({
     reload: mockReloadBook,
     bookId: 'proj-123',
     chapters: [{ id: 'chap-1', title: 'Chapter 1' }],
+    jobs: mockJobs,
     characters: [{ id: 'marcus', project_id: 'proj-123', name: 'Marcus', speaker_profile_name: 'Marcus Reed', default_emotion: null, color: '#7f77dd', chapter_id: null }],
   }),
 }));
@@ -320,7 +323,9 @@ describe('Revise', () => {
     renderRevise();
     await screen.findByText(FIRST);
     const group = screen.getByRole('group', { name: /Chapter text/ });
-    expect(within(group).getAllByRole('button').filter((el) => el.tabIndex === 0)).toHaveLength(1);
+    // One stop: the current line and its Play button.
+    expect(within(group).getAllByRole('button').filter((el) => el.tabIndex === 0))
+      .toEqual([screen.getByRole('button', { name: 'Play line 1' }), line('s1')]);
     line('s1').focus();
     fireEvent.keyDown(line('s1'), { key: 'ArrowDown' });
     expect(document.activeElement).toBe(line('s2'));
@@ -346,5 +351,175 @@ describe('Revise', () => {
     fireEvent.click(line('s1'));
     fireEvent.change(await screen.findByRole('textbox', { name: 'Edit line text' }), { target: { value: 'Different.' } });
     expect(mockSetDirty).toHaveBeenLastCalledWith(true, 'Unsaved line edit');
+  });
+});
+
+describe('Revise Play', () => {
+  const done = (id: string, text: string, extra: Partial<ScriptSpan> = {}) =>
+    span(id, text, { status: 'rendered', audio_file_path: `${id}.wav`, audio_generated_at: 1, ...extra });
+
+  // The server's copy: a save leaves the line without audio, a render gives it back.
+  let server: ScriptSpan[];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetPlayerBusForTests();
+    mockJobs = {};
+    server = [done('s1', FIRST), done('s2', SECOND)];
+    mockFetchScriptView = vi.fn(async () => script(server));
+    mockUpdateSegment = vi.fn(async (id: string, patch: { text_content: string }) => {
+      server = server.map((item) => (item.id === id ? { ...item, text: patch.text_content, status: 'draft', audio_file_path: null } : item));
+    });
+    mockGenerateSegments = vi.fn(async (ids: string[]) => {
+      server = server.map((item) => (ids.includes(item.id) ? done(item.id, item.text, { audio_generated_at: 2 }) : item));
+      return { status: 'success', job_id: 'job-1' };
+    });
+  });
+
+  it('plays a line with current audio without rendering, and a second press stops', async () => {
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(screen.getByRole('button', { name: 'Play line 2' }));
+
+    expect(await screen.findByRole('button', { name: 'Pause line 2' })).toBeInTheDocument();
+    expect(getSnapshot().audioUrl).toContain('filename=s2.wav');
+    expect(getSnapshot().playing).toBe(true);
+    expect(mockGenerateSegments).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause line 2' }));
+    await waitFor(() => expect(getSnapshot().playing).toBe(false));
+  });
+
+  it('saves, renders only that line, then plays it with the editor still open', async () => {
+    let finishRender: () => void = () => undefined;
+    const render = mockGenerateSegments;
+    mockGenerateSegments = vi.fn(async (ids: string[]) => {
+      await new Promise<void>((resolve) => { finishRender = resolve; });
+      return render(ids);
+    });
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    const editor = await screen.findByTestId('line-editor-s1');
+    expect(within(editor).getByRole('status')).toHaveTextContent('Ready to play');
+    fireEvent.change(within(editor).getByRole('textbox'), { target: { value: 'A new first line.' } });
+    await waitFor(() => expect(within(editor).getByRole('status')).toHaveTextContent('Changed. Play renders it first.'));
+
+    fireEvent.click(within(editor).getByRole('button', { name: 'Play' }));
+    await waitFor(() => expect(within(editor).getByRole('status')).toHaveTextContent('Rendering this line…'));
+    expect(mockUpdateSegment).toHaveBeenCalledWith('s1', { text_content: 'A new first line.', audio_status: 'unprocessed' });
+    expect(mockGenerateSegments).toHaveBeenCalledWith(['s1']);
+    await act(async () => finishRender());
+
+    await waitFor(() => expect(within(editor).getByRole('status')).toHaveTextContent('Playing'));
+    expect(getSnapshot().audioUrl).toContain('filename=s1.wav');
+    expect(within(editor).getByRole('textbox', { name: 'Edit line text' })).toHaveValue('A new first line.');
+  });
+
+  it('plays on Option+Space from the open editor and from a focused line', async () => {
+    renderRevise();
+    await screen.findByText(FIRST);
+    act(() => line('s2').focus());
+    // False: the default was prevented, so nothing is typed.
+    expect(fireEvent.keyDown(line('s2'), { key: '\u00a0', code: 'Space', altKey: true })).toBe(false);
+    await waitFor(() => expect(getSnapshot().audioUrl).toContain('filename=s2.wav'));
+    expect(screen.queryByTestId('line-editor-s2')).not.toBeInTheDocument();
+
+    fireEvent.click(line('s1'));
+    const field = await screen.findByRole('textbox', { name: 'Edit line text' });
+    expect(fireEvent.keyDown(field, { key: '\u00a0', code: 'Space', altKey: true })).toBe(false);
+    await waitFor(() => expect(getSnapshot().audioUrl).toContain('filename=s1.wav'));
+  });
+
+  it('ignores a held Option+Space', async () => {
+    renderRevise();
+    await screen.findByText(FIRST);
+    act(() => line('s2').focus());
+    fireEvent.keyDown(line('s2'), { code: 'Space', altKey: true });
+    await waitFor(() => expect(getSnapshot().playing).toBe(true));
+
+    expect(fireEvent.keyDown(line('s2'), { code: 'Space', altKey: true, repeat: true })).toBe(false);
+    expect(getSnapshot().playing).toBe(true);
+  });
+
+  it('says a line is not rendered when its audio file has gone', async () => {
+    const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue({ status: 404 } as Response);
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    const editor = await screen.findByTestId('line-editor-s1');
+    fireEvent.click(within(editor).getByRole('button', { name: 'Play' }));
+    await waitFor(() => expect(getSnapshot().playing).toBe(true));
+    await act(async () => notifyError());
+
+    await waitFor(() => expect(within(editor).getByRole('status')).toHaveTextContent('Not rendered. Play renders it first.'));
+    fetchSpy.mockRestore();
+  });
+
+  it('keeps the editor writable and focused while Play saves', async () => {
+    let finishSave: () => void = () => undefined;
+    const save = mockUpdateSegment;
+    mockUpdateSegment = vi.fn(async (id: string, patch: { text_content: string }) => {
+      await new Promise<void>((resolve) => { finishSave = resolve; });
+      return save(id, patch);
+    });
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    const field = await screen.findByRole('textbox', { name: 'Edit line text' });
+    fireEvent.change(field, { target: { value: 'A new first line.' } });
+    fireEvent.keyDown(field, { key: '\u00a0', code: 'Space', altKey: true });
+
+    await waitFor(() => expect(field).toHaveAttribute('aria-busy', 'true'));
+    expect(field).not.toBeDisabled();
+    expect(field).not.toHaveAttribute('readonly');
+    expect(field).toHaveFocus();
+    await act(async () => finishSave());
+    await waitFor(() => expect(getSnapshot().audioUrl).toContain('filename=s1.wav'));
+    expect(field).toHaveFocus();
+  });
+
+  it("shows the server's own words when it refuses an edit", async () => {
+    const message = 'This line no longer matches the chapter text. Open Write, check the text and save it, then try again.';
+    mockUpdateSegment = vi.fn(async () => { throw Object.assign(new Error(message), { status: 409 }); });
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    const field = await screen.findByRole('textbox', { name: 'Edit line text' });
+    fireEvent.change(field, { target: { value: 'A new first line.' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(mockGenerateSegments).not.toHaveBeenCalled();
+  });
+
+  it('stops the audio as soon as the playing line is edited', async () => {
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    const editor = await screen.findByTestId('line-editor-s1');
+    fireEvent.click(within(editor).getByRole('button', { name: 'Play' }));
+    await within(editor).findByRole('button', { name: 'Pause' });
+
+    fireEvent.change(within(editor).getByRole('textbox'), { target: { value: 'Changed words.' } });
+
+    await waitFor(() => expect(getSnapshot().playing).toBe(false));
+    expect(within(editor).getByRole('button', { name: 'Play' })).toBeInTheDocument();
+    expect(within(editor).getByRole('status')).toHaveTextContent('Changed. Play renders it first.');
+  });
+
+  it.each([
+    ['Escape', (field: HTMLElement) => fireEvent.keyDown(field, { key: 'Escape' })],
+    ['Cancel', () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
+    ['Done', () => fireEvent.click(screen.getByRole('button', { name: 'Done' }))],
+  ])('puts the focus back on the line when %s closes the editor', async (_name, close) => {
+    renderRevise();
+    await screen.findByText(FIRST);
+    fireEvent.click(line('s1'));
+    const field = await screen.findByRole('textbox', { name: 'Edit line text' });
+    fireEvent.change(field, { target: { value: 'A new first line.' } });
+    close(field);
+
+    await waitFor(() => expect(line('s1')).toHaveFocus());
   });
 });

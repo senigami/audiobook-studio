@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, Bookmark, ChevronDown, ChevronUp } from 'lucide-react';
+import { AlertTriangle, Bookmark, ChevronDown, ChevronRight, ChevronUp } from 'lucide-react';
 import { api } from '@/api';
 import { ChapterImportBar } from '@/pages/Book/components/ChapterImportBar';
 import { AddChapterModal } from '@/pages/Book/components/AddChapterModal';
@@ -170,6 +170,17 @@ export function ContentsStage() {
       )}
 
       <div className="manuscript-stage__actions">
+        {allReady && (
+          <button
+            type="button"
+            className="manuscript-stage__publish-link"
+            onClick={() => navigate(`/book/${bookId}/publish`)}
+            aria-label="Book ready. Open Publish"
+          >
+            Book ready
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        )}
         <ChapterImportBar onImportFiles={handleImportFiles} submitting={actions.submitting} compact />
         <button
           ref={queueRemainingRef}
@@ -196,16 +207,7 @@ export function ContentsStage() {
         </button>
       </div>
 
-      {allReady ? (
-        <button
-          type="button"
-          className="btn-primary manuscript-stage__publish-cta"
-          onClick={() => navigate(`/book/${bookId}/publish`)}
-          aria-label="Book ready — navigate to Publish tab"
-        >
-          Book ready &#8594; Publish
-        </button>
-      ) : total > 0 && (
+      {!allReady && total > 0 && (
         <p className="manuscript-stage__render-progress">
           {rendered} of {total} chapter{total !== 1 ? 's' : ''} rendered
         </p>

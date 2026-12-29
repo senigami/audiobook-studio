@@ -16,7 +16,9 @@ export function useProjectActions(
   projectId: string,
   onDataRefresh: () => Promise<void>,
   navigate: (path: string) => void,
-  onOpenQueue?: () => void
+  onOpenQueue?: () => void,
+  /** Shows a new chapter order at once, before it is saved. */
+  onReorder?: (chapters: Chapter[]) => void,
 ) {
   const [submitting, setSubmitting] = useState(false);
   const reorderTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -83,6 +85,7 @@ export function useProjectActions(
   };
 
   const handleReorderChapters = async (reorderedChapters: Chapter[]) => {
+    onReorder?.(reorderedChapters);
     if (reorderTimeoutRef.current) {
         clearTimeout(reorderTimeoutRef.current);
     }
@@ -92,8 +95,10 @@ export function useProjectActions(
             await api.reorderChapters(projectId, reorderedChapters.map(c => c.id));
         } catch (e) {
             console.error("Failed to save chapter order", e);
-            await onDataRefresh(); 
+            emitToast("Couldn't save the new chapter order.");
         }
+        // A reload during the wait may have put the old order back.
+        await onDataRefresh();
     }, 500);
   };
 

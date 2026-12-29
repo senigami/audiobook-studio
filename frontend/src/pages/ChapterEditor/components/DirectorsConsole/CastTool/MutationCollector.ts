@@ -152,7 +152,10 @@ export class MutationCollector {
         // Whatever is still queued was painted on top of the state that just
         // failed; sending it would only fail the same way.
         this.queue = [];
-        if ((error as { status?: number } | null)?.status === 409) {
+        // A newer revision names the server's one; any other 409 is a refusal
+        // with its own message.
+        const refused = error as { status?: number; base_revision_id?: string } | null;
+        if (refused?.status === 409 && refused.base_revision_id !== undefined) {
           this.callbacks.onConflict();
         } else {
           this.callbacks.onError(error);

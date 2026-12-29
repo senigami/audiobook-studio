@@ -16,10 +16,14 @@ screen: chapter
 
 | Mode | What it does |
 |---|---|
-| **Write** (W) | Edit the chapter's text. In a chapter that is already cast or rendered, Write asks before it unlocks. |
+| **Write** (W) | Edit the chapter's text, and hear the paragraph you are in with **Play**. |
 | **Cast** (V) | Pick a voice and paint it onto words, sentences or paragraphs. Add stage directions and performance cues. |
-| **Revise** (E) | Fix one line: edit it, split it in two, or render it again. The rest keeps its audio. |
+| **Revise** (E) | Fix one line: edit it, hear it with **Play** (or Option+Space), split it in two, or render it again. The rest keeps its audio. |
 | **Listen** (R) | Play the chapter and follow along in the text. Add notes and session pins, and change the speed. |
+
+## Playing one line
+
+**In Revise every line has a Play button, and in Write it sits beside the paragraph your cursor is in or you point at** (Option+Space does the same). A line with audio plays at once. A changed or missing one is saved and rendered first, then played. Press again to stop. A cloud voice uses credits for each line it renders this way.
 
 ## Stage view
 
@@ -33,7 +37,7 @@ screen: chapter
 
 ![Listen and fix a line](scene:fix-line)
 
-**Before your changes apply, a preview lists what they affect:** lines that lose their voice (and which character they had) and lines that need a new render. *Commit and Queue* saves and queues only those lines; *Commit Only* saves without rendering.
+**Write opens ready to type.** Press *Commit changes* when you are done. **Before your changes apply, a preview lists what they affect:** lines that lose their voice (and which character they had) and lines that need a new render. *Commit and Queue* saves and queues only those lines; *Commit Only* saves without rendering. Pressing Play on a changed paragraph shows this preview only when a voice would be lost.
 
 ## When lines fail
 

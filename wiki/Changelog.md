@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-29 (chapter list and editing)
+
+- **Click anywhere on a chapter to open it:** the title no longer starts a rename. **Rename** is in the row's menu.
+- **A simpler chapter list:** each row shows the title, its word count and length, and whether it is rendered or changed. **Book ready** is now a quiet line at the top.
+- **Hear a line while you fix it:** **Revise** has a **Play** button beside every line, and **Write** has one beside the paragraph you are in. If the words changed, Studio saves and renders just that part, then plays it. **Option+Space** does the same. A cloud voice uses credits for each changed line you play, the same as a render.
+- **Write opens ready to type:** no more **Edit text** or **Edit anyway**. A new blank chapter starts with the cursor in the text.
+- **Dragging a chapter sticks:** the dragged chapter stays where you drop it. It used to jump back until you reloaded.
+- **A calmer Render button:** it stands out only when there is something new to render.
+- **Clearer refusals:** when Studio cannot apply an edit in **Revise** or **Cast**, it now says why.
+- The chapter menu's **Queue Chapter** is now **Render chapter**.
+
 ## [Fixed] - 2026-12-29 (saving and editing text)
 
 - **Saving text during a render no longer freezes the app:** saving a chapter while a render was reporting progress could leave every screen waiting until you restarted Studio.

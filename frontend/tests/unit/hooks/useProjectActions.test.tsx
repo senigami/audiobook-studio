@@ -171,6 +171,20 @@ describe('useProjectActions', () => {
     expect(api.reorderChapters).toHaveBeenCalledWith(projectId, ['c1', 'c2']);
   });
 
+  it('shows a new chapter order at once, then reloads after the save, even a failed one', async () => {
+    const onReorder = vi.fn();
+    (api.reorderChapters as any).mockRejectedValueOnce(new Error('offline'));
+    const { result } = renderHook(() => useProjectActions(projectId, onDataRefresh, navigate, undefined, onReorder));
+    const ordered = [{ id: 'c2' }, { id: 'c1' }] as any;
+
+    act(() => { void result.current.handleReorderChapters(ordered); });
+    expect(onReorder).toHaveBeenCalledWith(ordered);
+    expect(onDataRefresh).not.toHaveBeenCalled();
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    expect(onDataRefresh).toHaveBeenCalledTimes(1);
+  });
+
   it('handles queueChapter', async () => {
     (api.addProcessingQueue as any).mockResolvedValue({ status: 'success' });
     const { result } = renderHook(() => useProjectActions(projectId, onDataRefresh, navigate));

@@ -117,7 +117,7 @@ try {
   await tab('Publish');
   await screen('Publish', 'Project Assemblies');
   await tab('Contents');
-  await page.getByText('Ready', { exact: true }).first().click();
+  await page.locator('[data-testid^="chapter-table-row-"]').filter({ hasText: 'Not rendered' }).first().click();
   await screen('Chapter editor', 'Render chapter');
   await side('Voices');
   await screen('Voices', 'Old Tom');

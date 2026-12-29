@@ -1,5 +1,6 @@
 import type { Chapter, SpeakerProfile, TtsEngine } from '@/types';
 import { resolveVoiceEngineStatus } from '@/utils/chapterEditorHelpers';
+import { deriveChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
 
 /**
  * Maps the chapter's queue state (useStudioChapter's queueButtonLabel and
@@ -82,6 +83,15 @@ export function largeChapterConfirm(charCount: number) {
     message: `Chapter is long (${charCount.toLocaleString()} chars). Queue anyway?`,
     confirmText: 'Yes, Queue It',
   } as const;
+}
+
+/**
+ * True when a render would only repeat the audio the chapter already has, so
+ * the Render button can stay quiet. A chapter changed or failed since its
+ * render is not up to date.
+ */
+export function isRenderUpToDate(chapter: Chapter | null | undefined): boolean {
+  return Boolean(chapter) && deriveChapterLifecycle(chapter!) === 'Rendered';
 }
 
 export interface HostRenderState {

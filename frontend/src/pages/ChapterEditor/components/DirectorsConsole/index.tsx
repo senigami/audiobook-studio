@@ -51,6 +51,8 @@ interface DirectorsConsoleProps {
   onRenderChapter?: () => void;
   /** The fallback's label, from the chapter's render state (#608); the active tool's own label wins. */
   renderLabel?: string;
+  /** The chapter's render is up to date (the active tool's own answer wins). */
+  renderUpToDate?: boolean;
   /**
    * Why the chapter cannot render, when the host already knows (engines off,
    * book voice unavailable). The active tool's own reason wins.
@@ -106,6 +108,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   chapterAudioUrl,
   onRenderChapter,
   renderLabel: hostRenderLabel,
+  renderUpToDate: hostUpToDate,
   renderBlockedReason: hostBlockedReason,
   onOpenFullReader,
 }) => {
@@ -257,6 +260,8 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   const blockedReason = actions ? (actions.renderBlockedReason ?? (actions.onRender ? undefined : hostBlockedReason)) : hostBlockedReason;
   const renderLabel = actions?.renderLabel ?? (actions?.onRender ? undefined : hostRenderLabel) ?? 'Render chapter';
   const renderDisabled = Boolean(actions?.renderDisabled) || Boolean(blockedReason);
+  // "Complete render" always has something left to do.
+  const renderQuiet = Boolean(actions?.renderUpToDate ?? hostUpToDate) && renderLabel !== 'Complete render';
 
   const overflowEntries: ToolbarMenuEntry[] = [];
   // At phone width there is no status bar; Render chapter lives here.
@@ -393,11 +398,12 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
             words={wordCount}
             lines={status?.lines}
             byNarrator={status?.byNarrator}
-            saveState={status?.saveState}
+            saveState={status?.saveState ?? (dirty.isDirty ? 'unsaved' : undefined)}
             onAir={<OnAirIndicator job={chapterJob} />}
             onRender={renderAction}
             renderLabel={renderLabel}
             renderDisabled={renderDisabled}
+            renderQuiet={renderQuiet}
           />
         )}
 

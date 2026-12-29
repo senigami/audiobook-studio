@@ -532,6 +532,13 @@
   line-height: var(--leading-reading);
 }
 
+/* The page is the field: the text cursor shows the focus, as in any editor.
+   A ring here would frame the whole chapter. */
+.write-tool .chapter-text-panel__textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 .write-tool .chapter-text-panel__analysis {
   padding: var(--space-3) 0 0;
   border-top: 1px solid var(--hairline);

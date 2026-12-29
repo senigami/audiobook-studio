@@ -1692,7 +1692,7 @@ const IconographySection: React.FC = () => (
         <strong>Icon-only controls</strong> MUST carry <code>aria-label</code>.
         A decorative icon paired with a visible text label SHOULD be <code>aria-hidden="true"</code>.
         Status dots (connection indicator, character-color markers) are intentionally NOT lucide — they are
-        colored <strong>fills</strong>, not icons. Chapter status is always <code>StatusOrb</code>; a plain dot
+        colored <strong>fills</strong>, not icons. Chapter status is <code>StatusOrb</code>, except the Contents row, which says it in words; a plain dot
         is never acceptable.
       </div>
     </SubSection>

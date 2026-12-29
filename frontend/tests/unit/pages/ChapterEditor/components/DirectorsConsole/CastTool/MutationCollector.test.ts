@@ -15,7 +15,7 @@ function viewAt(revision: string): ScriptViewResponse {
 }
 
 function conflict(): Error {
-  return Object.assign(new Error('Revision mismatch'), { status: 409 });
+  return Object.assign(new Error('Revision mismatch'), { status: 409, base_revision_id: 'rev-server' });
 }
 
 /**
@@ -67,6 +67,19 @@ describe('MutationCollector', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('treats a 409 without a server revision as a refusal, not a conflict', async () => {
+    const refusal = Object.assign(new Error('This line no longer matches the chapter text.'), { status: 409 });
+    save.mockRejectedValueOnce(refusal);
+    const callbacks = makeCallbacks();
+    const collector = new MutationCollector('ch-1', callbacks);
+
+    collector.enqueueAssign({ span_ids: ['span-0'], character_id: 'char-A', speaker_profile_name: null });
+    await collector.flush();
+
+    expect(callbacks.onError).toHaveBeenCalledWith(refusal);
+    expect(callbacks.onConflict).not.toHaveBeenCalled();
   });
 
   it('painting ten sentences quickly never 409s: one request in flight, each adopting the returned revision', async () => {
