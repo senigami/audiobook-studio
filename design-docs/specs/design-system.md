@@ -1,10 +1,10 @@
 # Design System
 
 ```
-spec_version: 1.40.3
+spec_version: 1.40.4
 status: active
 created: 2026-06-13
-updated: 2026-12-27
+updated: 2026-12-29
 sources:
   - frontend/src/theme/tokens.css
   - frontend/src/theme/base.css
@@ -41,6 +41,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.40.4 | 2026-12-29 | **Dark `--as-info-tint` (#190).** The soft blue tint has a dark value, so tips, the backup form and lines waiting to render are readable in dark. The Rendered pill uses `--success-on-tint`. |
 | 1.40.3 | 2026-12-27 | Provenance only: references to the deleted site mockup removed. |
 | 1.40.2 | 2026-12-27 | **Pages fill the window once the rail is hidden (#664).** `.shell-column` is pinned to grid column 2; before, it dropped into the hidden rail's content-sized column at 768px and under. |
 | 1.40.1 | 2026-12-27 | **Action menu focus (#661).** An `ActionMenu` divider is a `role="separator"` line, not a button, and choosing an item returns focus to the trigger first, so a dialog it opens gives focus back there. |
@@ -529,7 +530,7 @@ In dialogue surfaces (the Studio chapter editor, the Book/Screenplay/Stage views
 
 - **Product name:** **Audiobook Studio** (per `frontend/index.html` `<title>` and OpenGraph). The short form is **Studio**. The repository directory name `audiobook-factory` is an internal name and is **never** user-facing — do not surface it in UI copy (see [voice-tone.md](voice-tone.md) §9).
 - **Wordmark:** rendered by `BrandLogo` (`components/layout/BrandLogo.tsx`) — the wordmark uses **Space Grotesk** (self-hosted, §4.1) at bespoke `--as-title-fs`/`--as-sub-fs` clamp sizes that sit outside the `--type-*` scale by design. Always use `BrandLogo`; never re-typeset the wordmark by hand.
-- **Brand colors:** brand-blue `--as-blue` (`#2b6eff`) is the stable brand-blue identity; NOTE that `--accent` diverged to `#1e4fd8` in the Quiet Studio re-skin, so `--as-blue` is intentionally **no longer equal** to `--accent`. Brand-amber is `--as-amber` (`#f97316`). The amber has light+dark tint tokens (`--as-amber-tint-bg`/`-border`); `--as-blue`, `--as-amber`, and `--as-info-tint` currently have **no dark override** (they inherit their light values) — a known parity gap to revisit if they read low-contrast on dark surfaces.
+- **Brand colors:** brand-blue `--as-blue` (`#2b6eff`) is the stable brand-blue identity; NOTE that `--accent` diverged to `#1e4fd8` in the Quiet Studio re-skin, so `--as-blue` is intentionally **no longer equal** to `--accent`. Brand-amber is `--as-amber` (`#f97316`). The amber has light+dark tint tokens (`--as-amber-tint-bg`/`-border`); `--as-info-tint` has a dark value (1.40.4); `--as-blue` and `--as-amber` currently have **no dark override** (they inherit their light values) — a known parity gap to revisit if they read low-contrast on dark surfaces.
 - **Logo / favicon:** `frontend/public/logo.png` (raster brand mark) and `frontend/public/favicon.ico`. *(Two packaging nits to fix as follow-ups: `index.html` declares the favicon `type="image/svg+xml"` but points at an `.ico`; and the OpenGraph `og:image` points at `/docs/assets/banner.png`, which is not served from the built SPA (`frontend/dist`) and will 404. Neither affects in-app rendering.)*
 - Brand imagery beyond the logo (AI-generated voice avatars, plugin engine logos) is purposeful raster artwork and is exempt from the lucide icon rule (§9.3).
 

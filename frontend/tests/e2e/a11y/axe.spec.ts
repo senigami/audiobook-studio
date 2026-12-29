@@ -284,6 +284,26 @@ const SCAN_TARGETS: ScanTarget[] = [
     },
   },
   {
+    name: 'New voice dialog',
+    goto: async (page) => {
+      await setupVoicesPage(page);
+      await page.goto('/voices');
+      await page.getByRole('button', { name: 'New voice' }).first().click();
+      await expect(page.getByRole('dialog', { name: 'Create New Voice' })).toBeVisible();
+      await expect(page.getByText(/^Best results:/)).toBeVisible();
+    },
+  },
+  {
+    name: 'New book dialog',
+    goto: async (page) => {
+      await setupVoicesPage(page);
+      await page.goto('/library');
+      await expect(page.getByTestId('startup-skeleton')).toHaveCount(0);
+      await page.getByRole('button', { name: 'New book' }).first().click();
+      await expect(page.getByRole('dialog', { name: 'New book' })).toBeVisible();
+    },
+  },
+  {
     name: 'settings: General pane',
     goto: async (page) => {
       await setupSettingsPanes(page);
@@ -376,6 +396,9 @@ for (const theme of THEMES) {
           await jobsSnapshotReplies.get(page);
           // Allow the app to settle (React hydration, theme attribute applied).
           await page.waitForLoadState('networkidle');
+          // A panel still fading in reads as low contrast.
+          await page.waitForFunction(() => document.getAnimations().every(a =>
+            a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
 
           let builder = new AxeBuilder({ page }).withTags(AXE_TAGS);
           for (const selector of target.exclude ?? []) builder = builder.exclude(selector);

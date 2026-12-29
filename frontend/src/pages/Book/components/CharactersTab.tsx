@@ -255,6 +255,7 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
                 onChange={setNewVoice}
                 options={availableVoices}
                 defaultLabel="Unassigned (Default Speaker)"
+                ariaLabel="Speaker"
                 style={{ width: '100%' }}
               />
             </div>

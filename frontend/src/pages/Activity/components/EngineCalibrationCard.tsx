@@ -94,7 +94,7 @@ export const EngineCalibrationCard: React.FC<EngineCalibrationCardProps> = ({ en
                 <span
                   data-testid={`engine-calibration-confidence-${engine.engine_id}`}
                   data-confidence-state={confidenceState}
-                  aria-label={`${engine.display_name} confidence ${confidenceState}`}
+                  aria-hidden="true"
                   title={confidenceLabel}
                   style={{
                     width: 8,

@@ -305,7 +305,7 @@ export const PlayerBar: React.FC = () => {
   };
 
   return (
-    <div className="player-bar">
+    <div className="player-bar" role="region" aria-label="Player">
       <audio
         ref={audioCallbackRef}
         onTimeUpdate={handleTimeUpdate}

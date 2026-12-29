@@ -96,12 +96,12 @@ export function ChapterTable({
         </button>
       </div>
 
-      <div className="chapter-table__header" role="row">
-        <span role="columnheader">#</span>
-        <span role="columnheader">Title</span>
-        <span role="columnheader">Words</span>
-        <span role="columnheader">Stage</span>
-        <span role="columnheader">Status</span>
+      <div className="chapter-table__header">
+        <span>#</span>
+        <span>Title</span>
+        <span>Words</span>
+        <span>Stage</span>
+        <span>Status</span>
       </div>
 
       <Reorder.Group

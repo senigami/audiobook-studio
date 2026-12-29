@@ -15,6 +15,8 @@ All notable changes to this project will be documented in this file.
 - **XTTS turns on even if you quit early:** closing Studio during the first voice check, while the model was still downloading, used to leave XTTS off for good. Studio now checks again the next time it starts.
 - **Steadier line countdowns:** on engines you've used before, a line's countdown now starts from how fast that engine really runs on your computer, not a built-in average.
 - **Plugin checks:** Studio refuses a plugin whose text split size is larger than its text limit, and says which numbers to fix.
+- **Tips are readable in dark mode:** the tip under **New voice**, the backup form and lines waiting to render no longer show as a bright box.
+- **Clearer names for screen readers:** the New book and voice dialogs, the voice picker in **Cast** and the player now say what they are.
 - **Finished audio stays when you render again:** if a line was stuck from an interrupted render, queueing the chapter used to delete its finished audio right away. It now stays until the new render is done.
 - **Exporting a voice you made:** it works now. Before, Studio refused every voice you had made yourself. If Class, Gender, Age or Language is missing, Studio says which one to fill in.
 - **Voice icons travel:** an exported voice keeps its icon when you import it.

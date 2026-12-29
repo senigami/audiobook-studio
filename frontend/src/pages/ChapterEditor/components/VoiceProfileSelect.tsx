@@ -14,6 +14,8 @@ interface VoiceProfileSelectProps {
   className?: string;
   style?: React.CSSProperties;
   title?: string;
+  /** Names the field, for a picker whose label is only text beside it. The chosen voice is read after it. */
+  ariaLabel?: string;
   disabled?: boolean;
   /** Voices (option values) heard in the current chapter: listed first under "In this chapter". */
   chapterVoices?: ReadonlySet<string>;
@@ -97,6 +99,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
   className,
   style,
   title,
+  ariaLabel,
   disabled = false,
   chapterVoices,
   rowTrigger,
@@ -279,7 +282,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
         aria-controls={open ? listId : undefined}
         disabled={disabled}
         title={title}
-        aria-label={rowTrigger?.ariaLabel}
+        aria-label={rowTrigger?.ariaLabel ?? (ariaLabel && `${ariaLabel}: ${triggerLabel}`)}
         className={rowTrigger?.className}
         onClick={() => (open ? close() : setOpen(true))}
         style={rowTrigger ? undefined : {
