@@ -183,7 +183,7 @@ export const VoiceList: React.FC<VoiceListProps> = ({
                     <strong>No matches</strong>
                     <span>Try another search{filterCount > 0 ? ' or clear the filters' : ''}.</span>
                     {filterCount > 0 && (
-                        <button type="button" className="btn-secondary" onClick={clearFilters}>Clear filters</button>
+                        <button type="button" className="btn-glass" onClick={clearFilters}>Clear filters</button>
                     )}
                 </div>
             ) : (

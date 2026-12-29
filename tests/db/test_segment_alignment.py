@@ -3,6 +3,8 @@ Tests for app/db/segment_alignment.align_segments -- the shared reconciliation
 function replacing sync_chapter_segments' positional whole-sentence-equality rule
 (RC-1 fix). See design-docs/specs/text-processing.md, Stage 5.
 """
+import pytest
+
 from app.db.segment_alignment import align_segments
 
 
@@ -135,11 +137,8 @@ def test_duplicate_content_with_a_genuine_fragment_split_is_not_destroyed():
     """Regression for a real bug code review caught (2026-07-19): a chapter
     with a manually-split sentence whose text ALSO appears verbatim elsewhere must not
     lose the split just because the whole-sentence content happens to be duplicated.
-    This is a pure resave -- nothing edited at all -- and the original blanket
-    duplicate-sensitivity gate destroyed all three rows every time. A genuine
-    multi-row fragment run is exempted from the duplicate gate (it's an explicit user
-    action); a length-1 match is not (still ambiguous, stays position/uniqueness-gated,
-    per test_reordered_duplicates_... above)."""
+    This is a pure resave, so every row keeps its place: the split copy and the whole
+    copy are told apart by their order."""
     existing = [
         _row("frag1", "Re"),
         _row("frag2", "peat."),
@@ -150,14 +149,9 @@ def test_duplicate_content_with_a_genuine_fragment_split_is_not_destroyed():
     result = align_segments(existing, fresh)
 
     by_index = {p.fresh_index: p.existing_ids for p in result.preserved}
-    # The genuine 2-row fragment split is recognized and preserved.
-    assert by_index.get(0) == ["frag1", "frag2"]
-    # The lone whole-row duplicate occurrence is NOT cross-matched by content search
-    # (still ambiguous as a single-row candidate) -- it's conservatively treated as
-    # new/unprocessed rather than guessed at, which is safe (no wrong assignment),
-    # even though it costs one row's assignment on this pure resave.
-    assert 1 in result.new_sentence_indices
-    assert "whole2" in result.unmatched_existing_ids
+    assert by_index == {0: ["frag1", "frag2"], 1: ["whole2"]}
+    assert result.new_sentence_indices == []
+    assert result.unmatched_existing_ids == set()
 
 
 def test_reordered_duplicate_split_variant_still_does_not_cross_match():
@@ -200,3 +194,54 @@ def test_genuinely_edited_sentence_reports_discard_for_that_sentence_only():
     by_index = {p.fresh_index: p.existing_ids for p in result.preserved}
     assert by_index.get(1) == ["c"]
     assert result.unmatched_existing_ids == {"frag1", "frag2"}
+
+
+REPEATS = ["Aaa.", "Yes.", "Bbb.", "Yes.", "Yes.", "Ccc.", "Yes."]
+
+
+@pytest.mark.parametrize("at", range(len(REPEATS) + 1))
+@pytest.mark.parametrize("added", [["New one."], ["New one.", "New two."]])
+def test_text_added_anywhere_leaves_every_repeated_sentence_on_its_own_row(at, added):
+    existing = [_row(f"r{i}", text) for i, text in enumerate(REPEATS)]
+
+    result = align_segments(existing, REPEATS[:at] + added + REPEATS[at:])
+
+    by_index = {p.fresh_index: p.existing_ids for p in result.preserved}
+    assert by_index == {i if i < at else i + len(added): [f"r{i}"] for i in range(len(REPEATS))}
+    assert result.unmatched_existing_ids == set()
+
+
+@pytest.mark.parametrize("at", [i for i, text in enumerate(REPEATS) if text != "Yes."])
+def test_removing_a_sentence_leaves_the_repeats_after_it_on_their_own_rows(at):
+    existing = [_row(f"r{i}", text) for i, text in enumerate(REPEATS)]
+
+    result = align_segments(existing, REPEATS[:at] + REPEATS[at + 1 :])
+
+    by_index = {p.fresh_index: p.existing_ids for p in result.preserved}
+    assert by_index == {i if i < at else i - 1: [f"r{i}"] for i in range(len(REPEATS)) if i != at}
+    assert result.unmatched_existing_ids == {f"r{at}"}
+
+
+def test_a_split_repeat_keeps_its_split_when_text_is_added_above():
+    existing = [
+        _row("whole", "Repeat."),
+        _row("mid", "Middle."),
+        _row("frag1", "Re"),
+        _row("frag2", "peat."),
+    ]
+
+    result = align_segments(existing, ["New.", "Repeat.", "Middle.", "Repeat."])
+
+    by_index = {p.fresh_index: p.existing_ids for p in result.preserved}
+    assert by_index == {1: ["whole"], 2: ["mid"], 3: ["frag1", "frag2"]}
+    assert result.new_sentence_indices == [0]
+
+
+def test_a_new_copy_beside_a_repeat_does_not_take_its_row():
+    existing = [_row("a", "Aaa."), _row("r1", "Yes."), _row("b", "Bbb."), _row("r2", "Yes.")]
+
+    result = align_segments(existing, ["New.", "Aaa.", "Yes.", "Yes.", "Bbb.", "Yes."])
+
+    by_index = {p.fresh_index: p.existing_ids for p in result.preserved}
+    assert by_index == {1: ["a"], 2: ["r1"], 4: ["b"], 5: ["r2"]}
+    assert result.new_sentence_indices == [0, 3]
