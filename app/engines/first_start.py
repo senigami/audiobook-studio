@@ -6,8 +6,9 @@ At first start Studio verifies each engine in ``FIRST_START_ENGINE_IDS`` in the
 background and turns it on when the check passes. It never acts on an engine the
 user has switched on or off, and it runs once per engine version, so an upgrade
 runs it again and an ordinary restart does not. A failed check runs again at the
-next start, up to ``MAX_FAILED_CHECKS`` times, because the user may have closed
-Studio, or been offline, while the model was still downloading.
+next start, up to ``MAX_FAILED_CHECKS`` times, because the user may have been
+offline while the model was downloading. Quitting Studio is not a failure: a
+check only counts as failed if Studio is still running a little later.
 
 What has happened is kept in the ``engine_first_start`` Studio setting::
 
@@ -42,6 +43,10 @@ OUTCOME_ALREADY_ON = "already_on"
 OUTCOME_USER_OFF = "user_off"
 
 MAX_FAILED_CHECKS = 3
+
+# Quitting kills the engine process first, so the check fails just before Studio
+# itself stops. This thread is a daemon, so it never gets past this wait then.
+QUIT_GRACE_SECONDS = 30
 
 _RUNNABLE_STATUSES = frozenset({"ready", "unverified"})
 
@@ -167,6 +172,7 @@ def _first_start_one(bridge: Any, entry: dict[str, Any], record: dict[str, Any])
         if not (isinstance(result, dict) and result.get("ok")):
             error = result.get("error") if isinstance(result, dict) else None
             logger.warning("First start: %s failed verification and stays off: %s", engine_id, error)
+            time.sleep(QUIT_GRACE_SECONDS)
             _record_outcome(engine_id, engine_version, OUTCOME_VERIFY_FAILED)
             return OUTCOME_VERIFY_FAILED
 

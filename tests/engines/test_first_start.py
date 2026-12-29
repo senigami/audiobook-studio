@@ -66,7 +66,8 @@ def _record():
 
 
 @pytest.fixture(autouse=True)
-def clean_record():
+def clean_record(monkeypatch):
+    monkeypatch.setattr(first_start, "QUIT_GRACE_SECONDS", 0)
     update_settings({RECORD_KEY: None})
     yield
     update_settings({RECORD_KEY: None})
@@ -122,6 +123,25 @@ def test_checks_stop_after_three_failures():
 
     assert results == ["verify_failed"] * 3 + ["skip:already_ran"]
     assert bridge.verify_calls == ["xtts"] * 3
+
+
+def test_quitting_studio_during_the_check_is_not_recorded_as_a_failure(monkeypatch):
+    # Quitting fails the check first and ends the process moments later, so the
+    # thread dies inside the grace wait. SystemExit stands in for that.
+    waits = []
+
+    def process_ends(seconds):
+        waits.append(seconds)
+        raise SystemExit
+
+    monkeypatch.setattr(first_start, "QUIT_GRACE_SECONDS", 30)
+    monkeypatch.setattr(first_start.time, "sleep", process_ends)
+
+    with pytest.raises(SystemExit):
+        run_first_start(FakeBridge([_xtts()], verify_ok=False))
+
+    assert waits == [30]
+    assert _record() is None
 
 
 def test_a_failure_recorded_before_the_count_existed_is_tried_again():
