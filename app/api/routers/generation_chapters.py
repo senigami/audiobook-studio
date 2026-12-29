@@ -174,7 +174,8 @@ def api_add_to_queue(
                 for s in segs
             )
 
-            engine_error = _ensure_engines_enabled(engines_to_check)
+            # A rebuild was checked before its reset; refusing it here would lose the audio.
+            engine_error = None if force_rerender else _ensure_engines_enabled(engines_to_check)
             if engine_error:
                 _drop_unstarted_queue_row(qid)
                 return engine_error

@@ -112,3 +112,15 @@ def test_render_groups_never_packs_rows_regardless_of_chunk_limit(clean_db, clie
     # All segments still accounted for.
     returned_ids = [sid for g in data["groups"] for sid in g["segment_ids"]]
     assert set(returned_ids) == set(all_seg_ids)
+
+
+def test_render_groups_use_the_book_voice_like_the_render_does(clean_db, client):
+    from app.db.projects import update_project
+    pid, cid = _make_project_and_chapter(client)
+    update_project(pid, speaker_profile_name="BookVoice")
+
+    engines = {"BookVoice": "book-engine", "DefaultVoice": "default-engine"}
+    with patch("app.domain.chunk_groups.resolve_profile_engine", side_effect=lambda name, *_: engines.get(name, "")):
+        resp = client.get(f"/api/projects/{pid}/chapters/{cid}/render_groups")
+
+    assert {group["engine"] for group in resp.json()["groups"]} == {"book-engine"}

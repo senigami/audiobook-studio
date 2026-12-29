@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file.
 - **No made-up countdown on a new engine:** the first time you rendered with an engine Studio hadn't timed yet, a line could show a countdown based on a guess. It now waits until there is real progress.
 - **Steadier line countdowns:** on engines you've used before, a line's countdown now starts from how fast that engine really runs on your computer, not a built-in average.
 - **Plugin checks:** Studio refuses a plugin whose text split size is larger than its text limit, and says which numbers to fix.
+- **Finished audio stays when you render again:** if a line was stuck from an interrupted render, queueing the chapter used to delete its finished audio right away. It now stays until the new render is done.
 
 ## [Changed] - 2026-12-28
 
