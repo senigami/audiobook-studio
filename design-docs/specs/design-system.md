@@ -1,7 +1,7 @@
 # Design System
 
 ```
-spec_version: 1.40.5
+spec_version: 1.40.6
 status: active
 created: 2026-06-13
 updated: 2026-12-29
@@ -41,6 +41,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.40.6 | 2026-12-29 | §StatusOrb: the Contents chapter row shows a worded status capsule instead of the orb (owner-approved mockup). |
 | 1.40.5 | 2026-12-29 | **No undefined button classes (#646).** Five buttons used `btn-secondary`, which had no CSS rule, so they kept the browser's black text in dark mode. They use `btn-glass`, the secondary button, now. `tests/unit/theme/buttonClasses.test.ts` fails on any `btn-` class with no rule. |
 | 1.40.4 | 2026-12-29 | **Dark `--as-info-tint` (#190).** The soft blue tint has a dark value, so tips, the backup form and lines waiting to render are readable in dark. The Rendered pill uses `--success-on-tint`. |
 | 1.40.3 | 2026-12-27 | Provenance only: references to the deleted site mockup removed. |
@@ -345,7 +346,7 @@ These are the canonical building blocks. New UI MUST reuse them rather than re-i
 
 | Primitive | File | Purpose | Rule |
 |-----------|------|---------|------|
-| `StatusOrb` | `components/ui/StatusOrb.tsx` | Chapter status indicator: a colored orb with icon-insets, circumferential render-progress ring, and token-keyed fills. State is dual-encoded as icon + color (WCAG 1.4.1 / INV-4). Icon per state: `Clock` queued (static), `Loader2` running (spin + calm-pulse ring via `.is-running`), `Check` done, `X` error, `AlertTriangle` stale/stuck, `Archive` cached-M4A (empty state only). Orb fill is a tinted rgba; ring stroke carries the semantic token (`--live-indicator` running, `--success` done, `--error` error, `--status-cached-ring` M4A). Props and arc/SVG geometry are unchanged (P3 is view-layer only). | **Binding:** preserved everywhere chapter status appears (Manuscript/chapter tables, the Queue page). Plain colored dots are NEVER an acceptable substitute (owner directive, north star §12 round 5c). Color is never the sole signal (INV-4). |
+| `StatusOrb` | `components/ui/StatusOrb.tsx` | Chapter status indicator: a colored orb with icon-insets, circumferential render-progress ring, and token-keyed fills. State is dual-encoded as icon + color (WCAG 1.4.1 / INV-4). Icon per state: `Clock` queued (static), `Loader2` running (spin + calm-pulse ring via `.is-running`), `Check` done, `X` error, `AlertTriangle` stale/stuck, `Archive` cached-M4A (empty state only). Orb fill is a tinted rgba; ring stroke carries the semantic token (`--live-indicator` running, `--success` done, `--error` error, `--status-cached-ring` M4A). Props and arc/SVG geometry are unchanged (P3 is view-layer only). | **Binding:** preserved everywhere chapter status appears (the chapter menu, the Queue page). The one exception is the Contents chapter row, which states the status in words in a tinted capsule (owner-approved mockup, 2026-12-29). Plain colored dots are NEVER an acceptable substitute (owner directive, north star §12 round 5c). Color is never the sole signal (INV-4). |
 | `ActionMenu` | `components/ui/ActionMenu.tsx` | Canonical kebab / overflow menu. Portal-rendered, viewport-flip-aware, closes on outside-click and Escape, supports dividers (a `role="separator"` line, never focusable), destructive items, and disabled items. Choosing an item returns focus to the trigger before the action runs. | The standard overflow / "⋯" affordance. MUST be used for row/card action menus rather than bespoke dropdowns. |
 | `GhostButton` | `components/ui/GhostButton.tsx` | Canonical low-emphasis icon/icon+label button with hover/active states and built-in `aria-label` fallback. | The default for secondary/tertiary actions and toolbar buttons. |
 | `InlineEdit` | `components/forms/InlineEdit.tsx` | Canonical click-to-edit text field: single click to edit, save on blur/Enter, cancel on Escape, no pencil affordance, auto-select on focus, optional multiline. | The standard pattern for in-place rename/edit of titles and labels. |
