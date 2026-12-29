@@ -447,11 +447,11 @@ describe('DirectorsConsole workspace', () => {
   });
 
   describe('Write', () => {
-    it('opens the editor in the gated variant so Cast and Rendered chapters start read-only', async () => {
+    it('opens the editor ready to type in', async () => {
       const user = userEvent.setup();
       renderConsole();
       await user.click(modeTab('Write'));
-      expect(screen.getByRole('region', { name: 'Chapter text' })).toHaveAttribute('data-variant', 'gated');
+      expect(screen.getByRole('region', { name: 'Chapter text' })).toHaveAttribute('data-variant', 'immediate');
     });
 
     it('Focus hides the inspector and collapses the app rail, and turning it off restores both', async () => {

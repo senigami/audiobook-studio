@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChapterTable } from '@/pages/Book/components/ChapterTable';
 import * as playerBus from '@/store/playerBus';
@@ -108,12 +108,12 @@ describe('ChapterTable', () => {
       />,
     );
 
-    expect(screen.getByText('#', { selector: '.chapter-table__header span' })).toBeInTheDocument();
-    expect(screen.getByText('Title', { selector: '.chapter-table__header span' })).toBeInTheDocument();
-    expect(screen.getByText('Words', { selector: '.chapter-table__header span' })).toBeInTheDocument();
-    expect(screen.getByText('Stage', { selector: '.chapter-table__header span' })).toBeInTheDocument();
-    expect(screen.getByText('Ready')).toBeInTheDocument();
-    expect(screen.getByText('Rendered')).toBeInTheDocument();
+    const beta = screen.getByTestId('chapter-table-row-chapter-b');
+    const alpha = screen.getByTestId('chapter-table-row-chapter-a');
+    expect(within(beta).getByText('Not rendered')).toBeInTheDocument();
+    expect(within(beta).getByText('20 words')).toBeInTheDocument();
+    expect(within(alpha).getByText('Rendered')).toBeInTheDocument();
+    expect(within(alpha).getByText('10 words · 5 sec')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Sort A-Z' }));
     expect(onReorder).toHaveBeenCalledWith([chapters[1], chapters[0]]);
@@ -121,15 +121,7 @@ describe('ChapterTable', () => {
     fireEvent.click(screen.getByRole('button', { name: /Select Beta/i }));
     expect(onSelectChapter).toHaveBeenCalledWith('chapter-b');
 
-    fireEvent.click(screen.getByText('Beta'));
-    const input = await screen.findByDisplayValue('Beta');
-    fireEvent.change(input, { target: { value: 'Beta Updated' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
-    expect(onRenameChapter).toHaveBeenCalledWith('chapter-b', 'Beta Updated');
-
     const betaRow = screen.getByTestId('chapter-table-row-chapter-b');
-    const statusOrb = within(betaRow).getByLabelText(/No audio yet|segments rendered/i);
-    expect(statusOrb.closest('.chapter-table__number-cell')).not.toBeNull();
 
     // Queue Chapter — Beta has no audio and char_count < threshold, so fires directly.
     fireEvent.click(within(betaRow).getByRole('button', { name: 'More actions for Beta' }));
@@ -159,46 +151,86 @@ describe('ChapterTable', () => {
     expect(onExportSample).toHaveBeenCalledWith(chapters[1]);
   });
 
-  it('drills into the chapter workspace on row click, but not on rename or menu', async () => {
-    const onOpenChapter = vi.fn();
-    const noop = vi.fn();
+  const renderTable = (overrides: Partial<React.ComponentProps<typeof ChapterTable>> = {}) => {
+    const props = {
+      chapters,
+      jobs: {},
+      selectedChapterId: null,
+      onSelectChapter: vi.fn(),
+      onReorder: vi.fn(),
+      onRenameChapter: vi.fn(),
+      onQueueChapter: vi.fn(),
+      onResetAudio: vi.fn(),
+      onDeleteChapter: vi.fn(),
+      onExportSample: vi.fn(),
+      onOpenChapter: vi.fn(),
+      ...overrides,
+    };
+    render(<ChapterTable {...props} />);
+    return { props, row: screen.getByTestId('chapter-table-row-chapter-b') };
+  };
 
-    render(
-      <ChapterTable
-        chapters={chapters}
-        jobs={{}}
-        selectedChapterId="chapter-b"
-        onSelectChapter={noop}
-        onReorder={noop}
-        onRenameChapter={noop}
-        onQueueChapter={noop}
-        onResetAudio={noop}
-        onDeleteChapter={noop}
-        onExportSample={noop}
-        onOpenChapter={onOpenChapter}
-      />,
-    );
+  it('opens the chapter from anywhere on the row, the title included', () => {
+    const { props, row } = renderTable();
 
-    const betaRow = screen.getByTestId('chapter-table-row-chapter-b');
+    const targets = ['Beta', '20 words', 'Not rendered'].map((text) => within(row).getByText(text));
+    targets.forEach((target) => fireEvent.click(target));
 
-    // Clicking a non-interactive part of the row opens the workspace.
-    fireEvent.click(within(betaRow).getByText('20'));
-    expect(onOpenChapter).toHaveBeenCalledWith('chapter-b');
+    expect(props.onOpenChapter).toHaveBeenCalledTimes(3);
+    expect(within(row).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Open Beta' })).toHaveTextContent('Beta');
+    expect(row.querySelector('button button')).toBeNull();
+  });
 
-    // Renaming via the title must NOT open the workspace (stopPropagation).
-    onOpenChapter.mockClear();
-    fireEvent.click(within(betaRow).getByText('Beta'));
-    expect(onOpenChapter).not.toHaveBeenCalled();
+  it('does not open the chapter from Play, the menu or the progress bar', async () => {
+    const running = { id: 'job-1', project_id: 'book-1', chapter_id: 'chapter-b', status: 'running', progress: 0.4, created_at: 1 } as unknown as Job;
+    const { props, row } = renderTable({ jobs: { 'job-1': running } });
 
-    // Opening the action menu must NOT open the workspace (stopPropagation).
-    onOpenChapter.mockClear();
-    fireEvent.click(within(betaRow).getByRole('button', { name: 'More actions for Beta' }));
-    expect(onOpenChapter).not.toHaveBeenCalled();
+    const controls = [
+      screen.getByTestId('chapter-table-play-btn-chapter-a'),
+      screen.getByTestId('chapter-list-progress-bar-chapter-b'),
+      within(row).getByRole('button', { name: 'More actions for Beta' }),
+    ];
+    controls.forEach((control) => fireEvent.click(control));
+    // While a render runs, only Rename is offered.
+    expect(await screen.findByRole('button', { name: 'Rename' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete Chapter' })).not.toBeInTheDocument();
 
-    // The number cell is the keyboard-accessible open handle (no separate "Open" button).
-    onOpenChapter.mockClear();
-    fireEvent.click(within(betaRow).getByRole('button', { name: 'Open Beta' }));
-    expect(onOpenChapter).toHaveBeenCalledWith('chapter-b');
+    expect(props.onOpenChapter).not.toHaveBeenCalled();
+  });
+
+  const startRename = async (row: HTMLElement) => {
+    fireEvent.click(within(row).getByRole('button', { name: 'More actions for Beta' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename' }));
+    return within(row).findByRole('textbox', { name: 'Chapter name' });
+  };
+
+  it('renames from the menu on Enter and returns focus to the menu button', async () => {
+    const { props, row } = renderTable();
+    const input = await startRename(row);
+
+    fireEvent.click(input);
+    fireEvent.change(input, { target: { value: 'Beta Updated' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(props.onRenameChapter).toHaveBeenCalledTimes(1);
+    expect(props.onRenameChapter).toHaveBeenCalledWith('chapter-b', 'Beta Updated');
+    await waitFor(() => expect(within(row).getByRole('button', { name: 'More actions for Beta' })).toHaveFocus());
+    expect(props.onOpenChapter).not.toHaveBeenCalled();
+  });
+
+  it('saves a rename when the box loses focus and drops it on Escape', async () => {
+    const { props, row } = renderTable();
+    let input = await startRename(row);
+    fireEvent.change(input, { target: { value: 'Dropped' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(props.onRenameChapter).not.toHaveBeenCalled();
+
+    input = await startRename(row);
+    fireEvent.change(input, { target: { value: 'Kept' } });
+    fireEvent.blur(input);
+    expect(props.onRenameChapter).toHaveBeenCalledWith('chapter-b', 'Kept');
+    expect(props.onOpenChapter).not.toHaveBeenCalled();
   });
 
   // ---------------------------------------------------------------------------

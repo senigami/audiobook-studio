@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type RefObject } from 'react';
 import { AlertTriangle, Check, Info } from 'lucide-react';
 import { ResyncPreviewModal } from '@/pages/ChapterEditor/components/ResyncPreviewModal';
 import { useChapterText } from '@/pages/Book/lib/useChapterText';
@@ -75,7 +75,7 @@ interface ChapterTextPanelProps {
    */
   showTitle?: boolean;
   /** A control beside the text box (Write's paragraph Play). */
-  renderEditorAside?: (editor: ChapterEditorHandle) => ReactNode;
+  EditorAside?: ComponentType<ChapterEditorHandle>;
 }
 
 function sentenceCount(text: string): number {
@@ -113,7 +113,7 @@ function SaveChip({ state }: { state: ReturnType<typeof useChapterText>['saveSta
   return <span className="chapter-text-panel__chip">Editing</span>;
 }
 
-export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'gated', showTitle = true, renderEditorAside }: ChapterTextPanelProps) {
+export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'gated', showTitle = true, EditorAside }: ChapterTextPanelProps) {
   const chapterText = useChapterText(chapter, onSaved);
   const [showUnlockWarning, setShowUnlockWarning] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
@@ -253,8 +253,8 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
       )}
 
       {canEditDirectly ? (
-        <div className={renderEditorAside ? 'chapter-text-panel__editor chapter-text-panel__editor--aside' : 'chapter-text-panel__editor'}>
-        {renderEditorAside?.({ textareaRef, text: chapterText.text, save: saveForPlay })}
+        <div className={EditorAside ? 'chapter-text-panel__editor chapter-text-panel__editor--aside' : 'chapter-text-panel__editor'}>
+        {EditorAside && <EditorAside textareaRef={textareaRef} text={chapterText.text} save={saveForPlay} />}
         <textarea
           ref={textareaRef}
           aria-label="Chapter manuscript text"

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { LoaderCircle, Pause, Play } from 'lucide-react';
 import { api } from '@/api';
+import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import type { ChapterEditorHandle } from '@/pages/Book/components/ChapterTextPanel';
 import { useLinePreview } from '../useLinePreview';
 import { isPlayLineKey, lineIdsInRange } from '../lineAudio';
@@ -45,13 +47,11 @@ function offsetInTextarea(textarea: HTMLTextAreaElement, index: number): number 
   return top;
 }
 
-interface WriteLinePlayProps extends ChapterEditorHandle {
-  bookId: string;
-  chapterId: string;
-}
-
 /** Write's one Play button, beside the paragraph the caret is in. */
-export function WriteLinePlay({ bookId, chapterId, textareaRef, text, save }: WriteLinePlayProps) {
+export function WriteLinePlay({ textareaRef, text, save }: ChapterEditorHandle) {
+  const { bookId } = useBookDataContext();
+  // The workspace mounts each mode per chapter, from the route.
+  const { chapterId = '' } = useParams<{ chapterId?: string }>();
   const reload = useCallback(() => api.fetchScriptView(chapterId), [chapterId]);
   const preview = useLinePreview({ bookId, chapterId, reload });
   const [caret, setCaret] = useState<number | null>(null);

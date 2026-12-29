@@ -115,6 +115,10 @@ describe('ContentsStage publish-readiness control', () => {
     renderInRouter(<ContentsStage />, { bookId: 'book-42' });
 
     const cta = screen.getByRole('button', { name: /Book ready.*Publish/i });
+    // A quiet header line: New chapter stays the only filled button.
+    expect(cta).not.toHaveClass('btn-primary');
+    expect(screen.getAllByRole('button').filter((el) => el.classList.contains('btn-primary')))
+      .toEqual([screen.getByRole('button', { name: '+ New chapter' })]);
     // Verify the link destination by clicking and checking the destination page renders
     act(() => { cta.click(); });
     expect(screen.getByText('Publish tab')).toBeInTheDocument();

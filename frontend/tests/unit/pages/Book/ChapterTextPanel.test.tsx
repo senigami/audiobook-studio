@@ -264,11 +264,13 @@ describe('ChapterTextPanel', () => {
     });
     expect(screen.queryByRole('button', { name: 'Edit text' })).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByText(/Editing the full source\. Committing re-syncs voice assignments/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Chapter manuscript text')).not.toBeDisabled());
+    expect(screen.queryByText(/Editing the full source/)).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Chapter manuscript text'), {
       target: { value: 'Updated rendered text' },
     });
+    expect(await screen.findByText(/Editing the full source\. Committing re-syncs voice assignments/)).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Commit changes' }));
 
     await waitFor(() => {

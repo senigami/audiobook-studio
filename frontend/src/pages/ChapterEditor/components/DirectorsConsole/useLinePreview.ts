@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '@/api';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import { getSnapshot, loadAndPlay, pause, seek, subscribe, usePlayerBus } from '@/store/playerBus';
@@ -47,12 +47,12 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
   // Renders already asked for, so a second press never asks for the same line twice.
   const submittedRef = useRef(new Map<string, { jobId: string; text: string }>());
 
-  const reloadRef = useRef(reload);
-  reloadRef.current = reload;
-  const jobsRef = useRef(jobs);
-  jobsRef.current = jobs;
-  const titleRef = useRef('Chapter');
-  titleRef.current = chapters.find((chapter) => chapter.id === chapterId)?.title || 'Chapter';
+  const title = chapters.find((chapter) => chapter.id === chapterId)?.title || 'Chapter';
+  // The latest values, for work that finishes after a later render.
+  const latestRef = useRef({ reload, jobs, title });
+  useLayoutEffect(() => {
+    latestRef.current = { reload, jobs, title };
+  });
 
   const update = useCallback((next: Session | null) => {
     sessionRef.current = next;
@@ -110,7 +110,7 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
         finished = true;
         playClip(index + 1);
       };
-      loadAndPlay({ scope: 'segment', title: titleRef.current, audioUrl: clip.url, onEnded: next, onError: fail });
+      loadAndPlay({ scope: 'segment', title: latestRef.current.title, audioUrl: clip.url, onEnded: next, onError: fail });
       const requestId = getSnapshot().requestId;
       update({ ...current, phase: 'playing', requestId });
       let placed = clip.start === 0;
@@ -148,7 +148,7 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
     const base: Session = { token, ids, phase: 'checking', jobIds: [], wanted: [] };
     update(base);
     try {
-      const script = await reloadRef.current();
+      const script = await latestRef.current.reload();
       if (token !== tokenRef.current) return;
       if (!script) { update({ ...base, phase: 'error', message: RENDER_FAILED }); return; }
       const wanted = script.spans.filter((span) => ids.includes(span.id) && isSpokenLine(span));
@@ -160,7 +160,7 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
       const jobIds = new Set<string>();
       const unsubmitted = missing.filter((span) => {
         const earlier = submittedRef.current.get(span.id);
-        const stillRunning = earlier?.text === span.text && ACTIVE_STATUSES.has(jobsRef.current[earlier.jobId]?.status ?? '');
+        const stillRunning = earlier?.text === span.text && ACTIVE_STATUSES.has(latestRef.current.jobs[earlier.jobId]?.status ?? '');
         if (stillRunning) jobIds.add(earlier.jobId);
         return !stillRunning;
       });
@@ -192,10 +192,10 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
     const check = async () => {
       // Read before the script: a job seen as finished has already written its lines.
       const finished = sessionRef.current?.jobIds.every((id) => {
-        const status = jobsRef.current[id]?.status;
+        const status = latestRef.current.jobs[id]?.status;
         return status !== undefined && !ACTIVE_STATUSES.has(status);
       });
-      const script = await reloadRef.current();
+      const script = await latestRef.current.reload();
       const current = sessionRef.current;
       if (!script || current?.token !== waitingToken || current.phase !== 'rendering') return;
       const ready = current.wanted.every((id) => script.spans.some((span) => span.id === id && isCurrent(span)));
