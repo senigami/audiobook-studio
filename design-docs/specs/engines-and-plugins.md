@@ -1,8 +1,8 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.19.1
-updated: 2026-12-27
+spec_version: 1.20.0
+updated: 2026-12-29
 status: active
 sources:
   - app/tts_server/server.py
@@ -29,6 +29,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.20.0 | 2026-12-29 | **A failed first-start check runs again (#716).** It used to be final for that engine version, so closing Studio while the model was still downloading left XTTS off. It now runs again at the next start, up to 3 failed checks per version, counted in the optional `failed_checks`. |
 | 1.19.1 | 2026-12-27 | Corrections: verification state path, `SDK_VERSION` 1.6, which settings writes clear verification. |
 | 1.19.0  | 2026-12-26 | **Uninstalling an engine can also delete its downloaded models and caches (#654).** `DELETE /engines/{engine_id}` and `DELETE /api/engines/{engine_id}` accept `delete_data=true|false` (default `false`); `DELETE /api/engines/{engine_id}` refuses with 409 while any job is active. `GET /engines/{engine_id}/data-size` and `GET /api/engines/{engine_id}/data-size` return `{"bytes": int}` for deletable data under `plugin_data/<engine_id>/` (always keeping `settings.json`, `settings.json.bak`, `state.json`, `state.json.bak`, even when symlinked, and skipping other symlinks). `delete_engine_data` never follows symlinks and a data-delete failure never fails the uninstall (`data_deleted`, `data_error_count`, generic `data_errors`, with paths logged server-side). The Engines page uninstall dialog defaults the checkbox to ticked, shows the formatted size capsule (omitted for non-finite or negative values), hides the row when size is 0, and notifies on partial data-delete failure. Tests: `tests/tts_server/test_engine_data_delete.py`, `tests/api/test_engines_data_routes.py`, `frontend/tests/unit/EngineCardUninstall.test.tsx`. |
 | 1.18.0  | 2026-12-25 | **XTTS keeps its model and latent cache in `plugin_data/xtts/` (#648); uninstall leaves plugin data alone.** See plugin-contract 1.24.0 for the mechanism (`ctx.subprocess_env`, `TTS_HOME`, the one-time model move). Lifecycle facts this spec now states: `DELETE /engines/{engine_id}` shuts the engine down, deletes the plugin folder and drops `last_test.json`; it does NOT delete the rest of `plugin_data/<engine_id>/` (settings, state, and for XTTS the 2 GB model and the latent cache), on purpose for settings so a reinstall keeps them. A user who wants the model gone deletes `plugin_data/xtts/` by hand. There is no engine reset that clears plugin data. The old per-user coqui model folder and `~/.cache/audiobook-studio/voices/` are no longer written; an existing model moves once on the next XTTS start. |
@@ -191,13 +192,15 @@ start Studio checks it in the background instead (#635, ADR-0016).
 - **What, per engine** (read through `VoiceBridge.describe_registry()`), in order:
   1. the user already chose (a stored `user_choice`): leave it;
   2. this engine version was already handled (a stored `engine_version` equal to the
-     installed one): leave it, so an ordinary restart does nothing and an upgrade runs again;
+     installed one): leave it, so an ordinary restart does nothing and an upgrade runs again.
+     The exception is `verify_failed` with fewer than 3 `failed_checks`: check it again, since
+     Studio may have been closed, or offline, while the model was downloading;
   3. its plugin settings hold `enabled: false` (switched off before this record existed;
      only the user's switch writes it): record `user_off`, leave it;
   4. already on: record `already_on`;
   5. status not `ready` or `unverified` (not installed or not set up): record nothing,
      look again at the next start;
-  6. not verified: `VoiceBridge.verify_engine()`. A failure records `verify_failed` and
+  6. not verified: `VoiceBridge.verify_engine()`. A failure records `verify_failed`, adds one to `failed_checks` and
      leaves it off; the TTS Server keeps `verification_error`, which the Engines page shows
      as it does for a manual verify (in memory, so until the next TTS Server start);
   7. turn it on with `VoiceBridge.update_engine_settings(id, {"enabled": true})`, unless a
@@ -215,7 +218,9 @@ start Studio checks it in the background instead (#635, ADR-0016).
   `engine_first_start`, so boot tests leave no thread writing settings behind.
 - **Record:** the Studio setting `engine_first_start`:
   `{"version": 1, "engines": {"<id>": {"user_choice"?: bool, "engine_version"?: str,
-  "outcome"?: "enabled"|"verify_failed"|"already_on"|"user_off", "at"?: ISO time}}}`.
+  "outcome"?: "enabled"|"verify_failed"|"already_on"|"user_off", "failed_checks"?: int,
+  "at"?: ISO time}}}`. `failed_checks` is present only with `verify_failed`; without it, that
+  outcome counts as one failure.
   Missing or null reads as an empty version 1 record. Any other version or shape is not
   read: first start does nothing and the record is left as it is. Writes are a
   read-modify-write under the state lock (`state.update_setting_entry`).
