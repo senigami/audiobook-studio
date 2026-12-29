@@ -18,6 +18,7 @@ All notable changes to this project will be documented in this file.
 ## [Fixed] - 2026-12-29
 
 - **Part of a sentence can have its own voice:** in **Cast**, drag across the words you want, such as only the quote in "The character voice," said the narrator, then choose **Assign**. The button used to do nothing.
+- **Hugging Face search works again:** the Discover tab and importing a voice failed with an error, because Hugging Face's own library had changed.
 - **Repeated lines keep their voice:** when the same short line appears more than once, such as "Yes.", adding or removing a sentence above it no longer loses that line's voice or finished audio.
 - **Words painted one at a time read as one phrase:** each word used to be recorded on its own, which sounded choppy.
 - **No made-up countdown on a new engine:** the first time you rendered with an engine Studio hadn't timed yet, a line could show a countdown based on a guess. It now waits until there is real progress.
@@ -433,7 +434,7 @@ All notable changes to this project will be documented in this file.
 
 ### Licence and credits
 
-- **Apache License 2.0:** Audiobook Studio is open source under the Apache License 2.0. The terms are in `LICENSE.txt`, `NOTICE.txt` and `TRADEMARKS.md`. The Studio Narrator voice released with 2.0 has its own Studio Voice Licence.
+- **Apache License 2.0:** Audiobook Studio is open source under the Apache License 2.0. The terms are in `LICENSE.txt`, `NOTICE.txt` and `TRADEMARKS.md`. The Studio Narrator voice that comes with it is free to use (CC0 1.0); credit is appreciated, not required.
 - **Credits in Settings > About:** a Credits card links the licence, reminds you that each voice engine has its own terms (check them before using its audio commercially), shows the Studio Narrator credit line with a Copy Credit button, and shows the maker credit.
 
 ### Writes from other machines need LAN access turned on

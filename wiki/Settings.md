@@ -37,7 +37,7 @@ How it behaves:
 - **Audiobook Studio:** the version and which engines are loaded.
 - **Production tally:** how much audio, how many words and characters Studio has rendered, counted since the date shown. **Reset tally** starts a new count from now; past renders stay.
 - **Diagnostics:** the addresses Studio answers on (this computer, and your network) and whether the TTS server is running, with **Restart**.
-- **Credits:** the licence, a reminder that each voice engine has its own terms (check them before selling audio made with it), the Studio Narrator credit with a **Copy Credit** button, and the maker credit.
+- **Credits:** the licence, a reminder that each voice engine has its own terms (check them before selling audio made with it), the Studio Narrator credit with a **Copy Credit** button (the voice is free to use, and crediting it is optional), and the maker credit.
 
 ## Developer (when Developer mode is on)
 

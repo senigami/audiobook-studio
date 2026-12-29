@@ -14,4 +14,4 @@ summary: Audiobook Studio is open source under the Apache License 2.0. Engines, 
 
 ## Engines, models and voices
 
-**Each engine, model and voice has its own licence**, and Studio doesn't override it. The XTTS model allows non-commercial use only, so audio made with it can't be sold. The Studio Narrator voice has its own Studio Voice Licence. Settings > About has the credits and links.
+**Each engine, model and voice has its own licence**, and Studio doesn't override it. The XTTS model allows non-commercial use only, so audio made with it can't be sold. The Studio Narrator voice is free to use (CC0 1.0); credit is appreciated, not required. Settings > About has the credits and links.

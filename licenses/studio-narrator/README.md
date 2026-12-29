@@ -1,6 +1,6 @@
 # Studio Narrator voice files
 
-This folder holds the convention for the Studio Narrator voice released with Audiobook Studio 2.0. The new `latent.pth` is made from a new private recording, and it is tracked on the 2.0 demo ticket (#343).
+This folder holds the convention for a future Studio Narrator recording under the Studio Voice Licence. No such file exists yet. The Studio Narrator voice in Audiobook Studio 2.0 is the CC0 1.0 one from 1.8.5, and these rules don't apply to it.
 
 ## Where the files live and the rules for them
 
