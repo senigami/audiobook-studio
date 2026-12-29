@@ -17,6 +17,7 @@ rules (I1 to I3) this implementation must uphold.
 """
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
@@ -53,35 +54,19 @@ def align_segments(existing_rows: list[dict], fresh_sentences: list[str]) -> Ali
 
     Algorithm, in order of preference:
 
-    1. Position-anchored exact match (existing[i] == fresh[i]) -- the cheapest, most
-       common case, and always safe: position AND content equality together can never
-       cross-match wrongly.
-    2. For any fresh sentence not resolved by (1):
-       (a) Single-row content search, for content that is UNIQUE among both the fresh
-           sentence list and the existing rows -- this is what lets a uniquely-identified
-           sentence (like "Middle." in the reordered-duplicates test) be recognized at its
-           new position. Duplicate content is deliberately EXCLUDED from this search --
-           see Invariant I2: reordered duplicates must never cross-match, so ambiguous
-           content only ever matches by strict position (step 1), never by search.
-       (b) Fragment-run search: a contiguous run of unused existing rows whose stripped
-           concatenation equals the sentence (Invariant I3: strip AFTER concatenation,
-           never compare raw un-stripped slices). Unbounded run length -- assignments
-           accumulate across separate edits with no re-merge in between, so a run can be
-           longer than the 3 fragments a single split action produces.
-
-           CORRECTED (2026-07-19, after a code review found the original blanket gate
-           destroyed data): a genuine multi-row fragment run (length >= 2) is ALWAYS
-           eligible, even for duplicate-sensitive content -- a multi-row split is an
-           explicit, deliberate user action, categorically different from a
-           naturally-occurring duplicate whole sentence, and recognizing it is safe. A
-           length-1 "run" (i.e., a single whole row) found by the same search function
-           is NOT exempted -- it is exactly the single-row case in (a) and stays gated by
-           content-uniqueness for the same cross-match-safety reason. Concretely: a
-           chapter with a manually-split sentence whose text ALSO appears verbatim
-           elsewhere (e.g. repeated dialogue) must not lose the split on a resave just
-           because the sentence's whole-text is duplicated -- only single-row ambiguity
-           is dangerous; a >=2-row run's existence is itself strong evidence of a real,
-           intentional split.
+    1. In-order match by neighbours (``_match_in_order``). A run of rows that jointly
+       spells one sentence (a manual split) counts as one unit, so a split copy and a
+       whole copy of the same words are told apart by where they sit. This keeps
+       repeated sentences on their own rows when text is added or removed elsewhere
+       (Invariant I2).
+    2. For any sentence (1) leaves over:
+       (a) Content search, only for text that is UNIQUE among the sentences and the
+           rows: a sentence that moved is recognized at its new place. Repeated text is
+           excluded, so a reordered copy never takes another copy's row (I2).
+       (b) Fragment-run search: a contiguous run of unused rows whose stripped
+           concatenation equals the sentence (I3: strip AFTER concatenation). A run of
+           two or more rows is always eligible, because a split is a deliberate user
+           action; a single row found this way stays gated by uniqueness as in (a).
     3. Anything still unresolved is a new/changed sentence -- caller creates a fresh row.
     """
     n_existing = len(existing_rows)
@@ -93,20 +78,24 @@ def align_segments(existing_rows: list[dict], fresh_sentences: list[str]) -> Ali
 
     used = [False] * n_existing
     preserved: list[PreservedRun] = []
-    unresolved: list[int] = []
 
-    # Pass 1 -- position-anchored exact match.
-    for i, sent in enumerate(fresh_norm):
-        if i < n_existing and not used[i] and existing_texts[i] == sent:
-            preserved.append(PreservedRun(fresh_index=i, existing_ids=[existing_rows[i]["id"]]))
-            used[i] = True
-        else:
-            unresolved.append(i)
+    units = _row_units(existing_rows, fresh_norm)
+    in_order = _match_in_order(
+        ["".join(existing_rows[k].get("text_content") or "" for k in unit).strip() for unit in units],
+        fresh_norm,
+        [unit[0] for unit in units],
+    )
+    for i, unit_idx in sorted(in_order.items()):
+        preserved.append(
+            PreservedRun(fresh_index=i, existing_ids=[existing_rows[k]["id"] for k in units[unit_idx]])
+        )
+        for k in units[unit_idx]:
+            used[k] = True
 
-    # Pass 2 -- content search (unique content only) + fragment-run search.
     still_unresolved: list[int] = []
-    for i in unresolved:
-        sent = fresh_norm[i]
+    for i, sent in enumerate(fresh_norm):
+        if i in in_order:
+            continue
         is_duplicate_sensitive = fresh_counts[sent] > 1 or existing_counts.get(sent, 0) > 1
         matched = False
 
@@ -120,11 +109,6 @@ def align_segments(existing_rows: list[dict], fresh_sentences: list[str]) -> Ali
 
         if not matched:
             run = _find_fragment_run(existing_rows, used, sent)
-            # A genuine multi-row fragment run (>= 2 rows) is always eligible, even for
-            # duplicate-sensitive content -- a multi-row split is an explicit user
-            # action, categorically different from a naturally-occurring duplicate
-            # whole sentence. A length-1 "run" IS the single-row case above and stays
-            # gated by content-uniqueness (see the corrected docstring for why).
             if run and (len(run) > 1 or not is_duplicate_sensitive):
                 preserved.append(
                     PreservedRun(fresh_index=i, existing_ids=[existing_rows[k]["id"] for k in run])
@@ -145,6 +129,110 @@ def align_segments(existing_rows: list[dict], fresh_sentences: list[str]) -> Ali
         new_sentence_indices=still_unresolved,
         unmatched_existing_ids=unmatched_existing_ids,
     )
+
+
+def _row_units(existing_rows: list[dict], fresh_norm: list[str]) -> list[list[int]]:
+    """Group row indices into units: a run of rows that jointly spells one fresh
+    sentence is one unit, every other row is its own."""
+    wanted = set(fresh_norm)
+    ordered = sorted(wanted)
+
+    def starts_a_sentence(text: str) -> bool:
+        at = bisect_left(ordered, text)
+        return at < len(ordered) and ordered[at].startswith(text)
+
+    units: list[list[int]] = []
+    start = 0
+    while start < len(existing_rows):
+        acc = existing_rows[start].get("text_content") or ""
+        end = start
+        if acc.strip() and acc.strip() not in wanted:
+            while end + 1 < len(existing_rows) and starts_a_sentence(acc.strip()):
+                end += 1
+                acc += existing_rows[end].get("text_content") or ""
+                if acc.strip() in wanted:
+                    break
+            if acc.strip() not in wanted:
+                end = start
+        units.append(list(range(start, end + 1)))
+        start = end + 1
+    return units
+
+
+def _match_in_order(old: list[str], new: list[str], old_positions: list[int]) -> dict[int, int]:
+    """Map new index -> old index for texts that kept their place among their neighbours.
+
+    Texts found once on each side pin the two lists together, then each stretch between
+    two pins is matched the same way. Repeated text is paired copy by copy only when a
+    stretch holds the same number of copies on both sides. ``old_positions`` gives each
+    old item's row index, for the final same-position rule."""
+    matches: dict[int, int] = {}
+    stack = [(0, len(old), 0, len(new))]
+    while stack:
+        old_lo, old_hi, new_lo, new_hi = stack.pop()
+        if old_lo >= old_hi or new_lo >= new_hi:
+            continue
+        old_at: dict[str, list[int]] = defaultdict(list)
+        new_at: dict[str, list[int]] = defaultdict(list)
+        for k in range(old_lo, old_hi):
+            old_at[old[k]].append(k)
+        for k in range(new_lo, new_hi):
+            new_at[new[k]].append(k)
+
+        pairs = [(new_at[t][0], ks[0]) for t, ks in old_at.items() if len(ks) == 1 and len(new_at.get(t, ())) == 1]
+        if not pairs:
+            pairs = [
+                pair
+                for t, ks in old_at.items()
+                if len(ks) == len(new_at.get(t, ()))
+                for pair in zip(new_at[t], ks)
+            ]
+        pins = _longest_in_order(sorted(pairs))
+        if pins:
+            matches.update(pins)
+            edges = [(new_lo - 1, old_lo - 1), *pins, (new_hi, old_hi)]
+            stack.extend(
+                (old_a + 1, old_b, new_a + 1, new_b)
+                for (new_a, old_a), (new_b, old_b) in zip(edges, edges[1:])
+            )
+            continue
+
+        # Copies were only added here, so none of the old ones is competing for a place:
+        # keep those that still touch either end of the stretch.
+        def only_added(text: str) -> bool:
+            return len(new_at.get(text, ())) >= len(old_at[text])
+
+        while old_lo < old_hi and new_lo < new_hi and old[old_lo] == new[new_lo] and only_added(old[old_lo]):
+            matches[new_lo] = old_lo
+            old_lo, new_lo = old_lo + 1, new_lo + 1
+        while old_lo < old_hi and new_lo < new_hi and old[old_hi - 1] == new[new_hi - 1] and only_added(old[old_hi - 1]):
+            old_hi, new_hi = old_hi - 1, new_hi - 1
+            matches[new_hi] = old_hi
+
+        for k in range(old_lo, old_hi):
+            position = old_positions[k]
+            if new_lo <= position < new_hi and new[position] == old[k]:
+                matches[position] = k
+    return matches
+
+
+def _longest_in_order(pairs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """The longest subsequence of (new, old) pairs, sorted by new, whose old side also
+    increases (patience sorting)."""
+    tails: list[int] = []
+    tail_pairs: list[int] = []
+    previous: list[int | None] = []
+    for index, (_, old_index) in enumerate(pairs):
+        at = bisect_left(tails, old_index)
+        previous.append(tail_pairs[at - 1] if at else None)
+        tails[at : at + 1] = [old_index]
+        tail_pairs[at : at + 1] = [index]
+    result = []
+    cursor = tail_pairs[-1] if tail_pairs else None
+    while cursor is not None:
+        result.append(pairs[cursor])
+        cursor = previous[cursor]
+    return result[::-1]
 
 
 def _find_fragment_run(
@@ -175,7 +263,7 @@ def _find_fragment_run(
 # ``align_segments`` above matches SENTENCE rows. Render-block rows can each hold
 # several sentences, so this layer re-splits every existing row's ``text_content``
 # back into sentence-level anchors (never persisted -- computed on demand), runs the
-# proven three-pass matcher unchanged at that anchor granularity, then translates the
+# sentence matcher unchanged at that anchor granularity, then translates the
 # anchor-level result back into row-level outcomes. See 01-map.md / task 002 for the
 # full design; this docstring only orients the code below.
 #
@@ -307,7 +395,7 @@ def align_render_blocks(
     for a in anchors:
         anchors_by_row[a["row_idx"]].append(a)
 
-    # Reuse the proven three-pass matcher at anchor (sentence) granularity.
+    # Reuse the matcher above at anchor (sentence) granularity.
     anchor_rows_for_core = [{"id": a["anchor_id"], "text_content": a["text"]} for a in anchors]
     core = align_segments(anchor_rows_for_core, fresh_sentences)
 
@@ -583,8 +671,8 @@ def align_render_blocks(
     # I2 composition gap (found wiring this into a live path, #232 Task 005c):
     # a SINGLE-sentence run with exactly one contender row looks unambiguous
     # from this step's own point of view, but if that sentence's text is a
-    # genuine duplicate elsewhere in the chapter, Pass 1 may already have
-    # authoritatively resolved one occurrence positionally, leaving only one
+    # genuine duplicate elsewhere in the chapter, the in-order match may already
+    # have resolved one occurrence by its neighbours, leaving only one
     # "unmatched" survivor here that would otherwise get silently re-homed to
     # an unrelated occurrence -- exactly the reordered-duplicate cross-match
     # I2 exists to forbid (see align_segments' Pass 2a gate, which this step
