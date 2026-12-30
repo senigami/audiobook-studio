@@ -98,6 +98,7 @@ export function useBookData({
   const currentBookRef = React.useRef(bookId);
   currentBookRef.current = bookId;
   const retryTimerRef = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  const failedReloadRef = React.useRef(0);
   const mountedRef = React.useRef(true);
 
   const reload = React.useCallback(
@@ -114,7 +115,8 @@ export function useBookData({
         ]);
         if (isOutdated()) return;
         shownReloadRef.current = reloadNumber;
-        clearTimeout(retryTimerRef.current);
+        // An older answer does not make up for a newer reload that failed.
+        if (reloadNumber > failedReloadRef.current) clearTimeout(retryTimerRef.current);
         setProject(projectData);
         setChapters(chaptersData);
         setCharacters(charactersData);
@@ -130,6 +132,7 @@ export function useBookData({
         console.error(error);
         if (!mountedRef.current || isOutdated()) return;
         if ((error as { status?: number } | null)?.status !== 404) {
+          failedReloadRef.current = Math.max(failedReloadRef.current, reloadNumber);
           clearTimeout(retryTimerRef.current);
           retryTimerRef.current = setTimeout(() => { void reload(false); }, RELOAD_RETRY_MS);
           return;

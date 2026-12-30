@@ -164,6 +164,33 @@ describe('useBookData', () => {
     }
   });
 
+  it('still asks again after a failed reload when an older answer lands late', async () => {
+    vi.useFakeTimers();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const { result, rerender } = renderHook(
+        ({ refreshTrigger }) => useBookData({ bookId: 'book-1', refreshTrigger, speakerProfiles: profiles, speakers: [], engines }),
+        { initialProps: { refreshTrigger: 0 } },
+      );
+      await act(async () => {});
+      let answerOlder!: (chapters: Chapter[]) => void;
+      vi.mocked(api.fetchChapters)
+        .mockReturnValueOnce(new Promise((resolve) => { answerOlder = resolve; }))
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValue([{ ...chapter, audio_status: 'done' }]);
+      rerender({ refreshTrigger: 1 });
+      rerender({ refreshTrigger: 2 });
+      await act(async () => {});
+      await act(async () => { answerOlder([{ ...chapter, audio_status: 'processing' }]); });
+      expect(result.current.chapters[0].audio_status).toBe('processing');
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+      expect(result.current.chapters[0].audio_status).toBe('done');
+    } finally {
+      consoleErrorSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('stops asking for a deleted book, and after leaving', async () => {
     vi.useFakeTimers();
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);

@@ -24,6 +24,8 @@ function textSave(chapter: Chapter, text: string) {
 // is tried again the same way.
 const RETRY_MS = 2000;
 
+const sameText = (a: string, b: string) => a.replace(/\r\n/g, '\n') === b.replace(/\r\n/g, '\n');
+
 const isConflict = (error: unknown) => (error as { status?: number } | null)?.status === 409;
 
 export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<void> | void, updateTick = 0) {
@@ -70,6 +72,10 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   // Set once Play held an edit, until any save: leaving then owes the user a
   // word about dropped characters. `voiced` is the lines that had one.
   const askedRef = useRef<{ voiced: VoicedLine[] | null } | null>(null);
+  // Texts sent without an answer, by chapter: the server may hold any of them.
+  const unansweredRef = useRef(new Map<string, string[]>());
+  // Goes up when a held autosave is waiting again, which restarts its timer.
+  const [releasedTick, setReleasedTick] = useState(0);
   const conflictRef = useRef(conflict);
   conflictRef.current = conflict;
 
@@ -190,10 +196,36 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   const reportConflictRef = useRef(reportConflict);
   reportConflictRef.current = reportConflict;
 
+  /**
+   * Every text save goes through here. A save whose answer was lost may still
+   * have landed; the next one is then refused as stale against our own text.
+   * When the server holds a text we sent, carry on from its revision.
+   */
+  const putText = async (chapterId: string, save: NonNullable<ReturnType<typeof textSave>>, options?: { keepalive: boolean }) => {
+    const put = (body: typeof save) => (options ? api.updateChapter(chapterId, body, options) : api.updateChapter(chapterId, body));
+    const unanswered = unansweredRef.current.get(chapterId) ?? [];
+    const settle = <T,>(saved: T) => {
+      unansweredRef.current.delete(chapterId);
+      return saved;
+    };
+    try {
+      return settle(await put(save));
+    } catch (error) {
+      if (!isConflict(error)) {
+        if (!unanswered.includes(save.text_content)) unansweredRef.current.set(chapterId, [...unanswered, save.text_content]);
+        throw error;
+      }
+      if (unanswered.length === 0) throw error;
+      const server = await api.fetchChapter(chapterId);
+      const held = server.text_content || '';
+      if (!server.text_revision || !unanswered.some((sent) => sameText(sent, held))) throw error;
+      if (sameText(held, save.text_content)) return settle({ status: 'ok', chapter: server, lost_assignments_count: 0 });
+      return settle(await put({ ...save, base_revision: server.text_revision }));
+    }
+  };
+
   const send = (chapterId: string, save: NonNullable<ReturnType<typeof textSave>>, options?: { keepalive: boolean }) => {
-    const request = options
-      ? api.updateChapter(chapterId, save, options)
-      : api.updateChapter(chapterId, save);
+    const request = putText(chapterId, save, options);
     const entry = {
       text: save.text_content,
       done: request.then(
@@ -270,7 +302,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [hasTextChanges, isProduced, loadedChapter, text, conflict]);
+  }, [hasTextChanges, isProduced, loadedChapter, text, conflict, releasedTick]);
 
   const draftDiffers = () => {
     const saved = latestChapterRef.current?.text_content || '';
@@ -303,7 +335,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
           if (outcome.chapter && earlier.text === pendingText) return;
           base = outcome.chapter ?? base;
         }
-        const result = await api.updateChapter(base.id, textSave(base, pendingText)!);
+        const result = await putText(base.id, textSave(base, pendingText)!);
         if (asked) await tellLostCharacter(base.id, base.title, result.lost_assignments_count, asked.voiced);
       };
       void flush().catch((error) => {
@@ -389,6 +421,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   const releaseAutosave = () => {
     holdRef.current = null;
     pendingSaveRef.current = !isProduced && !conflictRef.current && draftDiffers();
+    if (pendingSaveRef.current) setReleasedTick((tick) => tick + 1);
   };
 
   const requestResyncPreview = async (): Promise<ResyncPreviewData | null> => {

@@ -433,6 +433,87 @@ describe('useChapterText — base revision, conflicts and pagehide', () => {
     consoleErrorSpy.mockRestore();
   });
 
+  // A stand-in for the server: it stores the text, and refuses a stale revision.
+  const lostAnswerServer = () => {
+    let stored: Chapter = { ...draftChapter, text_revision: 'rev-1' };
+    let loseAnswer = true;
+    vi.mocked(api.fetchChapter).mockImplementation(async () => stored);
+    vi.mocked(api.updateChapter).mockImplementation(async (_id, data) => {
+      if (data.base_revision !== stored.text_revision) throw Object.assign(new Error('stale'), { status: 409 });
+      stored = { ...stored, text_content: data.text_content!, text_revision: `rev-${data.text_content}` };
+      if (loseAnswer) {
+        loseAnswer = false;
+        throw new TypeError('Failed to fetch');
+      }
+      return { status: 'ok', chapter: stored, lost_assignments_count: 0 };
+    });
+    return () => stored.text_content;
+  };
+
+  it.each([
+    ['the same text', null],
+    ['newer text', 'Edited more'],
+  ])('is not a conflict when the failed autosave had landed, sending %s', async (_name, more) => {
+    vi.useFakeTimers();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const storedText = lostAnswerServer();
+    const { result } = renderHook(() => useChapterText(draftChapter));
+    await act(async () => {});
+    act(() => result.current.setText('Edited'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    if (more) act(() => result.current.setText(more));
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(result.current.conflict).toBe(false);
+    expect(result.current.saveState).not.toBe('error');
+    expect(result.current.hasTextChanges).toBe(false);
+    expect(storedText()).toBe(more ?? 'Edited');
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('says nothing was lost when leaving after a failed autosave that had landed', async () => {
+    vi.useFakeTimers();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const storedText = lostAnswerServer();
+    const { result, unmount } = renderHook(() => useChapterText(draftChapter));
+    await act(async () => {});
+    act(() => result.current.setText('Edited'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    unmount();
+    await act(async () => {});
+    expect(emitToast).not.toHaveBeenCalled();
+    expect(storedText()).toBe('Edited');
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('still reports a real conflict after a failed autosave', async () => {
+    vi.useFakeTimers();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = renderHook(() => useChapterText(draftChapter));
+    await act(async () => {});
+    vi.mocked(api.updateChapter)
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(Object.assign(new Error('stale'), { status: 409 }));
+    vi.mocked(api.fetchChapter).mockResolvedValue({ ...draftChapter, text_content: 'Someone else', text_revision: 'rev-9' });
+    act(() => result.current.setText('Edited'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(3500); });
+    expect(result.current.conflict).toBe(true);
+    expect(result.current.text).toBe('Edited');
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('sends a held autosave after Play gives up, without another key press', async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useChapterText(draftChapter));
+    await act(async () => {});
+    act(() => result.current.setText('Updated text'));
+    await act(async () => { await result.current.holdAutosave(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(api.updateChapter).not.toHaveBeenCalled();
+    act(() => result.current.releaseAutosave());
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    expect(api.updateChapter).toHaveBeenCalledTimes(1);
+  });
+
   it('sends the text on leaving when the last autosave failed', async () => {
     vi.useFakeTimers();
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
