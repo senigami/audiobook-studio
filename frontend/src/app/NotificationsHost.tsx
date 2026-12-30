@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { useToast } from '@/hooks/useToast';
 import { APP_TOAST_DISMISS_EVENT, APP_TOAST_EVENT, type ToastAction, type ToastOptions } from '@/utils/toast';
@@ -102,6 +102,8 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onD
           pointerEvents: 'none',
         }}
       >
+        {/* With reduced motion on, messages only fade. */}
+        <MotionConfig reducedMotion="user">
         <AnimatePresence initial={false}>
           {toasts.filter(t => t.visible).map(toast => (
             <motion.div
@@ -157,6 +159,7 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onD
             </motion.div>
           ))}
         </AnimatePresence>
+        </MotionConfig>
       </div>
     </>
   );
