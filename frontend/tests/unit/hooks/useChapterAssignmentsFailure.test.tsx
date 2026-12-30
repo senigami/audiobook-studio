@@ -75,4 +75,23 @@ describe('a Cast save that fails', () => {
     expect(toasts.at(-1)?.message).toBe(message);
     window.removeEventListener(APP_TOAST_EVENT, listen);
   });
+
+  it('matches a click made after a save and before the redraw to the saved lines', async () => {
+    const drawn = { ...view, spans: [{ id: 'a', order_index: 0, text: 'sat down' }] };
+    const saved = { ...view, base_revision_id: 'rev-1', spans: [{ id: 'a', order_index: 0, text: 'sat ' }, { id: 'n1', order_index: 1, text: 'down' }] };
+    vi.mocked(api.saveScriptAssignments).mockResolvedValue(saved as never);
+    const state = { scriptViewData: drawn, setScriptViewData: vi.fn(), setSegments: vi.fn() } as never;
+    const visit = { isCurrent: () => true } as never;
+    // The state never changes, as on a page that has not redrawn yet.
+    const { result } = renderHook(() => useChapterAssignments(state, 'ch-1', [], [], [], visit));
+    const word = (start_offset: number, end_offset: number) => ({ start_span_id: 'a', start_offset, end_span_id: 'a', end_offset });
+
+    await act(() => result.current.handleScriptAssignRange(word(0, 3), 'char-1', 'Voice'));
+    await act(() => result.current.handleScriptAssignRange(word(4, 8), 'char-1', 'Voice'));
+
+    expect(vi.mocked(api.saveScriptAssignments).mock.calls[1][1]).toMatchObject({
+      base_revision_id: 'rev-1',
+      range_assignments: [{ start_span_id: 'n1', start_offset: 0, end_span_id: 'n1', end_offset: 4 }],
+    });
+  });
 });

@@ -16,6 +16,10 @@ All notable changes to this project will be documented in this file.
 - Painting words very quickly in **Cast** no longer drops any.
 - A voice in **Cast** that cannot be saved now says which words to paint again, and the page shows what was really saved.
 - Adding or removing a cue changes only the cue, even while another paint is still saving.
+- Painting quickly in **Cast** no longer puts a voice on the wrong word or misses one.
+- When several paints fail to save, the message names all of them. A cue that could not be removed no longer offers Undo.
+- If a chapter was changed somewhere else, **Cast** shows the newest version and asks you to paint the named words again.
+- If Undo cannot bring every removed cue back, Studio says some words were left as they are.
 - **Render error** stays until every failed line has rendered again.
 - Typing in a new chapter is kept even when Studio is slow to add it.
 - The failed-lines bar counts lines the same way **Needs attention** does, and stays until none is failed.

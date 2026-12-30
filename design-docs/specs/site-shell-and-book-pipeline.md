@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.6
+spec_version: 1.29.7
 status: active
 created: 2026-06-13
 updated: 2026-12-29
@@ -34,6 +34,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.7 | 2026-12-29 | **Paints made before a redraw.** A paint, cue or stage direction is matched by position and words from the lines the person saw to the newest saved lines, also when nothing is in flight. Lost paints stay named until a newer one saves, a failed cue removal shows no Undo, the conflict message asks for no reload, and a partly failed or skipped cue Undo reads the chapter back and says so. |
 | 1.29.6 | 2026-12-29 | **Undo of a removed cue** puts it back only on the words it was removed from, wherever they are now, and skips a line that has a newer cue or is a stage direction. A read-back is never replaced on screen by an older save reply. |
 | 1.29.5 | 2026-12-29 | **Waiting cue changes keep the rest of a line.** A waiting cue add or removal sets only the cue on each current line and skips a line that has since become a stage direction. A waiting voice over a stage direction removes the mark and nothing from other lines. A failed multi-line paint names every dropped line, Undo of a cue removal restores split pieces for whole lines too, a failed removal says to remove it again, and a sound or other non-speech line keeps its kind when its cue is removed. |
 | 1.29.4 | 2026-12-29 | **Waiting cues and conflicts.** A cue change changes only the cue: once lines may have moved it goes to each current line under its words with that line's own voice. A revision conflict sends nothing that was waiting. Save failed clears only when a paint made after the failure saves, the message stays 10 seconds and names a cue, a voice or both, and if the chapter cannot be read back the last saved lines are shown. |

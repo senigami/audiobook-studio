@@ -329,10 +329,10 @@ const CastToolBody: React.FC = () => {
 
   const showConflict = useCallback(() => setConfirmConfig({
     title: 'Assignment Conflict',
-    message: 'This chapter was modified by another process. Please reload to see the latest changes.',
-    onConfirm: () => { setConfirmConfig(null); loadChapter('conflict-reload'); },
-    confirmText: 'Reload Now',
-  }), [setConfirmConfig, loadChapter]);
+    message: 'This chapter was changed somewhere else, so your change was not saved. The page now shows the newest version. Paint the named words again.',
+    onConfirm: () => setConfirmConfig(null),
+    confirmText: 'OK',
+  }), [setConfirmConfig]);
 
   const spanById = useMemo(() => new Map((spans ?? []).map((span) => [span.id, span])), [spans]);
   const paintArmed = (tool === 'voice' && Boolean(selectedCharacterId)) || tool === 'stage' || tool === 'cue';
@@ -407,6 +407,7 @@ const CastToolBody: React.FC = () => {
     const knownIds = new Set(spanById.keys());
     const chapter = activeChapterId;
 
+    const key = `cue-undo:${ids.join(',')}`;
     const restore = async (removal: Promise<unknown>) => {
       try {
         await removal;
@@ -414,18 +415,26 @@ const CastToolBody: React.FC = () => {
         await flushAssignments?.();
         const { restored, refusal } = await restoreCues(chapter as string, before);
         if (restored > 0) await loadChapter('undo-cue-removal');
-        else if (refusal) emitToast(refusal, undefined, { tone: 'error' });
+        if (refusal) emitToast(restored > 0 ? 'Some words were left as they are.' : refusal, undefined, { tone: 'error' });
       } catch (error) {
         console.error('Failed to restore the cue', error);
         emitToast('Could not undo. Try adding the cue again.', undefined, { tone: 'error' });
+        // Some lines may already be back.
+        await loadChapter('undo-cue-removal');
       }
     };
 
-    return (removal: Promise<unknown>) => {
-      if (before.length === 0) return;
-      const key = `cue-undo:${ids.join(',')}`;
-      cueUndosRef.current.set(key, { ids, knownIds });
-      emitToast('Cue removed', { label: 'Undo', onClick: () => void restore(removal) }, { key });
+    return {
+      offer: (removal: Promise<unknown>) => {
+        if (before.length === 0) return;
+        cueUndosRef.current.set(key, { ids, knownIds });
+        emitToast('Cue removed', { label: 'Undo', onClick: () => void restore(removal) }, { key });
+      },
+      // The removal did not save, so there is nothing to undo.
+      withdraw: () => {
+        dismissToastByKey(key);
+        cueUndosRef.current.delete(key);
+      },
     };
   };
 
@@ -435,16 +444,18 @@ const CastToolBody: React.FC = () => {
     if (!current) return;
     const { target } = current;
     if (performance) withdrawCueUndo(target);
-    const offerUndo = performance ? () => {} : prepareCueUndo(target);
+    const undo = performance ? null : prepareCueUndo(target);
+    const onLost = undo ? { onLost: undo.withdraw } : {};
+    const offer = (removal: Promise<unknown>) => undo?.offer(removal);
     if (target.kind === 'range') {
       const span = spanById.get(target.range.start_span_id);
       if (!span) return;
-      offerUndo(paintWords(
+      offer(paintWords(
         target.range,
         span.character_id ?? CLEAR_ASSIGNMENT,
         span.speaker_profile_name,
         showConflict,
-        { performanceData: cueData(span, performance), keepVoice: true },
+        { performanceData: cueData(span, performance), keepVoice: true, ...onLost },
       ));
       return;
     }
@@ -458,7 +469,7 @@ const CastToolBody: React.FC = () => {
         speaker_profile_name: span.speaker_profile_name,
         performance_data: cueData(span, performance),
       }));
-    offerUndo(handleScriptAssignEntries(entries, showConflict, { keepVoice: true }));
+    offer(handleScriptAssignEntries(entries, showConflict, { keepVoice: true, ...onLost }));
   };
 
   const matchVoice = (span: ScriptSpan) => {

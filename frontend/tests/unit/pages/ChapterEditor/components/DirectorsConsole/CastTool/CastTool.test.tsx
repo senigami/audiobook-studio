@@ -854,7 +854,7 @@ describe('CastTool painting', () => {
       const words = await screen.findByTestId('words-s1');
       fireEvent.click(words);
       fireEvent.click(within(await screen.findByTestId('cue-editor')).getByRole('button', { name: 'Remove cue' }));
-      expect(latestStudioChapterState.handleScriptAssignRange.mock.calls.at(-1)?.[4]).toEqual({ performanceData: null, keepVoice: true });
+      expect(latestStudioChapterState.handleScriptAssignRange.mock.calls.at(-1)?.[4]).toEqual({ performanceData: null, keepVoice: true, onLost: expect.any(Function) });
       toasts[0].action?.onClick();
       await waitFor(() => expect(api.saveScriptAssignments).toHaveBeenCalledWith('c1', restored('s1')));
       expect(api.saveScriptAssignments).toHaveBeenCalledTimes(1);
@@ -881,6 +881,46 @@ describe('CastTool painting', () => {
       toasts[0].action?.onClick();
       await waitFor(() => expect(toasts.at(-1)?.message).toBe('Could not undo. This line has changed.'));
       expect(api.saveScriptAssignments).not.toHaveBeenCalled();
+    });
+
+    it('tells a conflict what to do now and asks for no reload', async () => {
+      await removeCue();
+      latestStudioChapterState.setConfirmConfig.mockClear();
+      latestStudioChapterState.loadChapter.mockClear();
+      act(() => latestStudioChapterState.handleScriptAssignEntries.mock.calls.at(-1)?.[1]());
+      const dialog = latestStudioChapterState.setConfirmConfig.mock.calls.at(-1)?.[0];
+      expect(dialog.message).toBe('This chapter was changed somewhere else, so your change was not saved. The page now shows the newest version. Paint the named words again.');
+      dialog.onConfirm();
+      expect(latestStudioChapterState.loadChapter).not.toHaveBeenCalled();
+    });
+
+    it('takes the Undo back when the removal does not save', async () => {
+      await removeCue();
+      dismissed.length = 0;
+      act(() => latestStudioChapterState.handleScriptAssignEntries.mock.calls.at(-1)?.[2].onLost());
+      expect(dismissed).toContain('cue-undo:s1');
+    });
+
+    it('reads the chapter back when an Undo save fails', async () => {
+      serverHas(null);
+      await removeCue();
+      latestStudioChapterState.loadChapter.mockClear();
+      vi.mocked(api.saveScriptAssignments).mockRejectedValueOnce(new Error('down'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      toasts[0].action?.onClick();
+      await waitFor(() => expect(latestStudioChapterState.loadChapter).toHaveBeenCalledWith('undo-cue-removal'));
+    });
+
+    it('says some words were left when only some can be restored', async () => {
+      toasts.length = 0;
+      const after = { base_revision_id: 'rev-split', spans: [piece('s1', 0, 's1 '), { ...piece('new-1', 1, 'text'), performance_data: STAGE }, piece('s2', 2, 's2 text')] } as never;
+      vi.mocked(api.fetchScriptView).mockResolvedValue(after);
+      vi.mocked(api.saveScriptAssignments).mockResolvedValue(after);
+      renderPainting([line('s1', null, { performance_data: cue }), line('s2', null, { order_index: 1 })]);
+      fireEvent.click(screen.getByTestId('glyph-s1'));
+      fireEvent.click(within(await screen.findByTestId('cue-editor')).getByRole('button', { name: 'Remove cue' }));
+      toasts[0].action?.onClick();
+      await waitFor(() => expect(toasts.at(-1)?.message).toBe('Some words were left as they are.'));
     });
 
     it('changes nothing and says so when the server line has a newer cue', async () => {

@@ -116,7 +116,7 @@ describe('a Cast save that fails', () => {
     await collector.flush();
 
     expect(server.sent).toHaveLength(1);
-    expect(callbacks.onError.mock.calls.at(-1)![1]).toEqual([{ words: 'three', cue: false }]);
+    expect(callbacks.onError.mock.calls.at(-1)![1]).toEqual([{ words: 'two', cue: false }, { words: 'three', cue: false }]);
   });
 
   it('keeps a 409 refusal to its own message', async () => {
@@ -269,10 +269,13 @@ describe('a waiting change against one that saved first', () => {
     }
   }
 
+  // The second change is made while the first is in flight, or after it has
+  // saved and before the page is redrawn. Both times from the lines first seen.
   const cases = CHANGES.flatMap((waiting) => CHANGES.flatMap((first) => (['line', 'part'] as Scope[])
-    .flatMap((firstScope) => (['line', 'part'] as Scope[]).map((waitingScope) => [waiting, waitingScope, first, firstScope] as const))));
+    .flatMap((firstScope) => (['line', 'part'] as Scope[]).flatMap((waitingScope) => ['waiting', 'saved']
+      .map((when) => [when, waiting, waitingScope, first, firstScope] as const)))));
 
-  it.each(cases)('waiting %s on the %s, after %s on the %s', async (waiting, waitingScope, first, firstScope) => {
+  it.each(cases)('%s %s on the %s, after %s on the %s', async (when, waiting, waitingScope, first, firstScope) => {
     // "Not a stage direction" is only offered on one, so those pairs start as one.
     const mark = waiting === 'stageOff' || first === 'stageOff';
     const start: Word = mark ? { voice: null, note: null, mark: true } : { voice: 'zed', note: 'old', mark: false };
@@ -281,7 +284,8 @@ describe('a waiting change against one that saved first', () => {
     const view = server.spans();
 
     make(collector, view, first, firstScope, 'anna');
-    void collector.flush();
+    const saving = collector.flush();
+    if (when === 'saved') await saving;
     make(collector, view, waiting, waitingScope, 'ben');
     await collector.flush();
 
@@ -369,5 +373,61 @@ describe('after a save whose reply was lost', () => {
 
     const shown = callbacks.onFlushSuccess.mock.calls.map((call) => call[0].base_revision_id);
     expect(shown).toEqual(['r1']);
+  });
+});
+
+describe('a click between a read-back and its redraw', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('is matched to the lines that were read back', async () => {
+    const server = fakeServer();
+    const { collector } = setup(server);
+    const view = server.spans();
+    const drawn = view;
+    // The chapter changes under the page, and the next save fails.
+    server.apply({ base_revision_id: null, assignments: [], range_assignments: [{ start_span_id: 'a', start_offset: 0, end_span_id: 'a', end_offset: 3, character_id: 'dee', speaker_profile_name: null }] });
+    server.fail(500);
+    paint(collector, drawn, 'five.', 'anna');
+    await collector.flush();
+    paint(collector, drawn, 'three', 'ben');
+    await collector.flush();
+
+    expect(server.words()).toBe('one:dee two:- three:ben four:- five.:- six:- seven.:-');
+  });
+});
+
+describe('paints that fail one after the other', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('names every one lost until a new paint saves', async () => {
+    const server = fakeServer();
+    const { collector, callbacks } = setup(server);
+    const named = () => callbacks.onError.mock.calls.at(-1)![1].map((p: { words: string }) => p.words);
+    server.fail(500);
+    paint(collector, server.spans(), 'two', 'anna');
+    await collector.flush();
+    server.fail(500);
+    paint(collector, server.spans(), 'three', 'ben');
+    await collector.flush();
+    expect(named()).toEqual(['two', 'three']);
+
+    paint(collector, server.spans(), 'four', 'ben');
+    await collector.flush();
+    server.fail(500);
+    paint(collector, server.spans(), 'one', 'anna');
+    await collector.flush();
+    expect(named()).toEqual(['one']);
+  });
+
+  it('tells a cue removal it was lost', async () => {
+    const server = fakeServer({ data: cued('old') });
+    const { collector } = setup(server);
+    const view = server.spans();
+    const onLost = vi.fn();
+    server.fail(500);
+    collector.enqueueAssign({ span_ids: ['a'], character_id: null, speaker_profile_name: null, performance_data: null }, view, true, onLost);
+    await collector.flush();
+
+    expect(onLost).toHaveBeenCalledTimes(1);
   });
 });

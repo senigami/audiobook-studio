@@ -26,6 +26,8 @@ export interface AssignExtras {
   /** Left undefined, the line keeps its annotation; null clears it. */
   performanceData?: PerformanceData | null;
   keepVoice?: boolean;
+  /** Called if the paint cannot be saved. */
+  onLost?: () => void;
 }
 
 function applyEntryOptimistically(span: ScriptSpan, entry: ScriptAssignment): ScriptSpan {
@@ -59,11 +61,6 @@ export const useChapterAssignments = (
   // The latest known base_revision_id, updated synchronously when a response
   // arrives so the next queued write sends it before React re-renders.
   const latestRevisionIdRef = useRef<string | null>(scriptViewData?.base_revision_id ?? null);
-
-  // Keep the ref in sync whenever the canonical state changes (e.g. on loadChapter).
-  useEffect(() => {
-    latestRevisionIdRef.current = scriptViewData?.base_revision_id ?? null;
-  }, [scriptViewData?.base_revision_id]);
 
   // Set from a failed save until a paint made after it works.
   const [assignFailed, setAssignFailed] = useState(false);
@@ -142,14 +139,22 @@ export const useChapterAssignments = (
   useLayoutEffect(() => {
     collector.configure(chapterId, buildCallbacks());
   });
+  // A redraw with a new revision is a newer server copy (e.g. on loadChapter).
+  // In a layout effect, so no click can fall between the redraw and this.
+  useLayoutEffect(() => {
+    latestRevisionIdRef.current = scriptViewData?.base_revision_id ?? null;
+    if (scriptViewData?.chapter_id === chapterId) collector.see(scriptViewData.spans);
+  }, [collector, chapterId, scriptViewData?.base_revision_id]);
   useEffect(() => () => {
     collector.clear();
     setAssignFailed(false);
   }, [collector]);
 
-  // With nothing in flight, what is on screen is what the server has.
+  // With nothing in flight and no save waiting for its redraw, what is on
+  // screen is what the server has.
   const noteSaved = useCallback(() => {
-    if (!collector.busy && collector.pending === 0) savedViewRef.current = scriptViewData;
+    const drawn = scriptViewData?.base_revision_id === latestRevisionIdRef.current;
+    if (drawn && !collector.busy && collector.pending === 0) savedViewRef.current = scriptViewData;
   }, [collector, scriptViewData]);
 
   const resolveVoice = useCallback((selectedCharacterId: string | null, selectedProfileName: string | null) => {
@@ -164,7 +169,7 @@ export const useChapterAssignments = (
   const handleScriptAssignEntries = useCallback(async (
     entries: ScriptAssignment[],
     onConflict?: () => void,
-    options?: { keepVoice?: boolean }
+    options?: { keepVoice?: boolean; onLost?: () => void }
   ) => {
     if (!scriptViewData || !isCurrent() || entries.length === 0) return;
     onConflictRef.current = onConflict;
@@ -182,7 +187,7 @@ export const useChapterAssignments = (
         }),
       };
     });
-    entries.forEach(entry => collector.enqueueAssign(entry, scriptViewData.spans, options?.keepVoice));
+    entries.forEach(entry => collector.enqueueAssign(entry, scriptViewData.spans, options?.keepVoice, options?.onLost));
     // A click is a whole gesture: flush at its end rather than waiting for the timer.
     await collector.flush();
   }, [scriptViewData, isCurrent, setScriptViewData, collector, noteSaved]);
@@ -201,7 +206,7 @@ export const useChapterAssignments = (
       speaker_profile_name: profileName,
     };
     if (extras && 'performanceData' in extras) entry.performance_data = extras.performanceData ?? null;
-    await handleScriptAssignEntries([entry], onConflict, { keepVoice: extras?.keepVoice });
+    await handleScriptAssignEntries([entry], onConflict, { keepVoice: extras?.keepVoice, onLost: extras?.onLost });
   }, [resolveVoice, handleScriptAssignEntries]);
 
   const handleScriptAssignRange = useCallback(async (
@@ -225,7 +230,7 @@ export const useChapterAssignments = (
     onConflictRef.current = onConflict;
     // No optimistic paint: the server decides where the split lands.
     noteSaved();
-    collector.enqueueRangeAssign(entry, scriptViewData.spans, extras?.keepVoice);
+    collector.enqueueRangeAssign(entry, scriptViewData.spans, extras?.keepVoice, extras?.onLost);
     await collector.flush();
   }, [scriptViewData, isCurrent, resolveVoice, collector, noteSaved]);
 

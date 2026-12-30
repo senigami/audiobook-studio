@@ -15,6 +15,10 @@ import { firstPiece, matchRange, paintedAt, wholeLine, type PaintedAt } from './
  * alone, because it splits segments and later entries may depend on the
  * split having happened in order.
  *
+ * A paint keeps the lines the person saw, and is matched by position and words
+ * to the newest lines known here: a click can land after a save returned and
+ * before the page is redrawn.
+ *
  * A write that fails is never sent again: the chapter is read back, and what
  * still waits is matched to those lines. After a revision conflict nothing
  * waiting is sent at all, so another tab's change is not painted over.
@@ -55,7 +59,7 @@ export interface LostPaint {
 type Body = { assignments: ScriptAssignment[]; range_assignments: ScriptRangeAssignment[] };
 
 /** `made` counts paints in the order the person made them. */
-type QueueEntry = { made: number } & (
+type QueueEntry = { made: number; onLost?: () => void } & (
   | { kind: 'assign'; assignment: ScriptAssignment; lines: { id: string; painted: PaintedAt | null }[] }
   | { kind: 'range'; range: ScriptRangeAssignment; painted: PaintedAt | null }
   /**
@@ -121,6 +125,10 @@ export class MutationCollector {
   private draining: Promise<ScriptViewResponse | undefined> | null = null;
   /** A save failed, so what is on screen may not be what the server has. */
   private stale = false;
+  /** The newest lines: from a save, a read-back or a redraw, whichever came last. */
+  private known: ScriptSpan[] | null = null;
+  /** Everything lost since a paint made after the last failure saved. */
+  private lost: LostPaint[] = [];
   private made = 0;
   private madeAtFailure = 0;
 
@@ -144,30 +152,36 @@ export class MutationCollector {
     this.callbacks = callbacks;
   }
 
+  /** The page now shows these lines. */
+  see(spans: ScriptSpan[]): void {
+    this.known = spans;
+  }
+
   /**
    * `spans` are the lines the person painted on, so the words can be found
-   * again if lines move. `cueOnly` leaves every voice as it is.
+   * again if lines move. `cueOnly` leaves every voice as it is. `onLost` is
+   * called if the paint cannot be saved.
    */
-  enqueueAssign(assignment: ScriptAssignment, spans: ScriptSpan[] = [], cueOnly = false): void {
+  enqueueAssign(assignment: ScriptAssignment, spans: ScriptSpan[] = [], cueOnly = false, onLost?: () => void): void {
     const lines = assignment.span_ids.map((id) => ({ id, painted: paintedAt(wholeLine(id, spans), spans) }));
     const byLine = this.byLine(assignment, spans, cueOnly);
     this.enqueue(byLine
       ? {
-        ...byLine, made: ++this.made, asMade: { assignments: [assignment], range_assignments: [] },
+        ...byLine, made: ++this.made, onLost, asMade: { assignments: [assignment], range_assignments: [] },
         parts: lines.flatMap(({ painted }) => painted ?? []),
       }
-      : { kind: 'assign', made: ++this.made, assignment, lines });
+      : { kind: 'assign', made: ++this.made, onLost, assignment, lines });
   }
 
-  enqueueRangeAssign(range: ScriptRangeAssignment, spans: ScriptSpan[] = [], cueOnly = false): void {
+  enqueueRangeAssign(range: ScriptRangeAssignment, spans: ScriptSpan[] = [], cueOnly = false, onLost?: () => void): void {
     const painted = paintedAt(range, spans);
     const byLine = this.byLine(range, spans, cueOnly);
     this.enqueue(byLine
       ? {
-        ...byLine, made: ++this.made, asMade: { assignments: [], range_assignments: [range] },
+        ...byLine, made: ++this.made, onLost, asMade: { assignments: [], range_assignments: [range] },
         parts: painted ? [painted] : [],
       }
-      : { kind: 'range', made: ++this.made, range, painted });
+      : { kind: 'range', made: ++this.made, onLost, range, painted });
   }
 
   private byLine(made: Omit<ScriptAssignment, 'span_ids'>, spans: ScriptSpan[], cueOnly: boolean) {
@@ -220,6 +234,8 @@ export class MutationCollector {
     }
     this.queue = [];
     this.stale = false;
+    this.known = null;
+    this.lost = [];
   }
 
   private scheduleFlush(): void {
@@ -231,8 +247,8 @@ export class MutationCollector {
   }
 
   /**
-   * The next request, matched to the newest lines (null while the person's
-   * own view is the newest). `missed` is a paint whose words are gone.
+   * The next request, matched to the newest lines (null before any are
+   * known). `missed` is a paint whose words are gone.
    */
   private takeBatch(spans: ScriptSpan[] | null): { taken: QueueEntry[]; missed: boolean; body: Body } {
     const body: Body = { assignments: [], range_assignments: [] };
@@ -240,9 +256,9 @@ export class MutationCollector {
     if (first.kind === 'assign' && !unmoved(first, spans)) {
       // Its lines were split or merged: send it by position, a line at a time.
       const { span_ids: _ids, ...voice } = first.assignment;
-      const { made } = first;
+      const { made, onLost } = first;
       this.queue.splice(0, 1, ...first.lines.map(({ id, painted }): QueueEntry => (
-        { kind: 'range', made, range: { ...wholeLine(id, []), ...voice }, painted }
+        { kind: 'range', made, onLost, range: { ...wholeLine(id, []), ...voice }, painted }
       )));
       first = this.queue[0];
     }
@@ -292,10 +308,11 @@ export class MutationCollector {
 
   private async drain(): Promise<ScriptViewResponse | undefined> {
     let latest: ScriptViewResponse | undefined;
-    // The newest lines known to this run; null until a response or reload.
-    let spans: ScriptSpan[] | null = null;
-    const lost: LostPaint[] = [];
     let conflicted = false;
+    const lose = (entries: QueueEntry[]) => {
+      entries.forEach((entry) => entry.onLost?.());
+      this.lost.push(...entries.flatMap(lostOf));
+    };
     const fail = () => {
       this.stale = true;
       this.madeAtFailure = this.made;
@@ -303,27 +320,30 @@ export class MutationCollector {
     while (this.queue.length > 0 || this.stale) {
       const chapterId = this.chapterId;
       if (this.stale) {
-        spans = await this.callbacks.reload();
+        const read = await this.callbacks.reload();
         if (chapterId !== this.chapterId) return;
+        if (read) this.known = read;
         // Older than what was just read; showing it again would undo the read.
         latest = undefined;
         // Nothing waiting can be sent against lines we cannot read, and after
         // a conflict it would paint over the other change.
-        if ((!spans || conflicted) && (this.queue.length > 0 || conflicted)) {
-          lost.push(...this.queue.flatMap(lostOf));
+        if ((!read || conflicted) && (this.queue.length > 0 || conflicted)) {
+          lose(this.queue);
           this.queue = [];
-          this.callbacks.onError(null, lost);
+          // Only a page that was read back shows the newest version.
+          if (conflicted && read) this.callbacks.onConflict();
+          this.callbacks.onError(null, this.lost);
         }
-        if (!spans) break;
+        if (!read) break;
         conflicted = false;
         this.stale = false;
         continue;
       }
-      const { taken, missed, body } = this.takeBatch(spans);
+      const { taken, missed, body } = this.takeBatch(this.known);
       if (missed) {
         fail();
-        lost.push(...taken.flatMap(lostOf));
-        this.callbacks.onError(null, lost);
+        lose(taken);
+        this.callbacks.onError(null, this.lost);
         continue;
       }
       if (body.assignments.length + body.range_assignments.length === 0) {
@@ -341,9 +361,11 @@ export class MutationCollector {
         });
         if (chapterId !== this.chapterId) return;
         latest = result;
-        spans = result.spans;
+        this.known = result.spans;
         this.callbacks.adoptRevision(result.base_revision_id);
-        this.callbacks.onFlushSuccess(result, this.queue.length === 0, taken.some((e) => e.made > this.madeAtFailure));
+        const afterFailure = taken.some((e) => e.made > this.madeAtFailure);
+        if (afterFailure) this.lost = [];
+        this.callbacks.onFlushSuccess(result, this.queue.length === 0, afterFailure);
       } catch (error) {
         if (chapterId !== this.chapterId) return;
         fail();
@@ -352,17 +374,18 @@ export class MutationCollector {
         const sameGesture = (e: QueueEntry) => taken.some((t) => t.made === e.made);
         const dropped = this.queue.filter(sameGesture);
         this.queue = this.queue.filter((e) => !sameGesture(e));
-        const unsaved = [...taken, ...dropped.filter((e) => e.kind !== 'byLine')].flatMap(lostOf);
+        const unsaved = [...taken, ...dropped.filter((e) => e.kind !== 'byLine')];
         // A newer revision names the server's one; any other 409 is a refusal
         // with its own message.
         const refused = error as { status?: number; message?: string; base_revision_id?: string } | null;
         if (refused?.status === 409 && refused.base_revision_id !== undefined) {
+          // Reported once the chapter has been read back.
           conflicted = true;
-          lost.push(...unsaved);
-          this.callbacks.onConflict();
+          lose(unsaved);
         } else {
-          if (!(refused?.status === 409 && refused.message)) lost.push(...unsaved);
-          this.callbacks.onError(error, lost);
+          if (refused?.status === 409 && refused.message) unsaved.forEach((e) => e.onLost?.());
+          else lose(unsaved);
+          this.callbacks.onError(error, this.lost);
         }
       }
     }
