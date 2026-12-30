@@ -20,6 +20,7 @@ screen: /queue
 
 - **Queued** and **Waiting to start** (held until the queue resumes or the voice server is ready).
 - **Running**, with progress and a time estimate.
+- **Needs attention** on the full page lists chapters with a failed render or line; a row opens the chapter.
 - **Done** in green, **Failed** in red with the reason, **Cancelled** in grey with where it stopped ("Stopped at 12 of 40 segments").
 
 ## Controls

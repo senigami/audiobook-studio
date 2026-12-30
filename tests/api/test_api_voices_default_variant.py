@@ -114,3 +114,13 @@ def test_set_default_variant_rejects_compound_name_cross_contamination(clean_db,
 
     b_state = voices_root / "SpeakerB" / "state.json"
     assert not b_state.exists()
+
+
+def test_set_default_works_when_the_current_default_is_missing(clean_db, voices_root, client):
+    voices_root.mkdir(parents=True, exist_ok=True)
+    _make_variant(voices_root, "SpeakerB", "Young")
+
+    response = client.post("/api/speaker-profiles/SpeakerB/variants/Young/set-default")
+
+    assert response.status_code == 200
+    assert json.loads((voices_root / "SpeakerB" / "state.json").read_text())["default_variant"] == "Young"

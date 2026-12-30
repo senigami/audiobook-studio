@@ -17,6 +17,7 @@ import { api } from '@/api';
 // Mock only the network boundary (R2 — mock only what is outside the unit under test)
 vi.mock('@/api', () => ({
   api: {
+    fetchScriptView: vi.fn(() => Promise.resolve({ base_revision_id: 'rev-server', spans: [] })),
     saveScriptAssignments: vi.fn(),
     fetchSegments: vi.fn(),
   },
@@ -85,7 +86,6 @@ describe('useChapterAssignments — consecutive assignment revision tracking (B2
         [],
         [],
         [],
-        vi.fn(),
         CURRENT_VISIT
       )
     );
@@ -134,7 +134,6 @@ describe('useChapterAssignments — consecutive assignment revision tracking (B2
         [],
         [],
         [],
-        vi.fn(),
         CURRENT_VISIT
       )
     );
@@ -144,8 +143,8 @@ describe('useChapterAssignments — consecutive assignment revision tracking (B2
     });
 
     expect(onConflict).toHaveBeenCalledTimes(1);
-    // Should not re-throw or call loadChapter
-    expect(api.fetchSegments).not.toHaveBeenCalled();
+    // The conflict is reported once the chapter has been read back.
+    expect(api.fetchScriptView).toHaveBeenCalledWith('ch-1');
   });
 
   // ---------------------------------------------------------------------------
@@ -170,7 +169,6 @@ describe('useChapterAssignments — consecutive assignment revision tracking (B2
         [],
         [],
         [],
-        vi.fn(),
         CURRENT_VISIT
       )
     );

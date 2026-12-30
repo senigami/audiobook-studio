@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { MutationCollector, type MutationCollectorCallbacks } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/MutationCollector';
-import type { ScriptAssignmentsUpdate, ScriptViewResponse } from '@/types';
+import type { ScriptAssignmentsUpdate, ScriptSpan, ScriptViewResponse } from '@/types';
 
 // Only the network boundary is mocked (R2).
 vi.mock('@/api', () => ({
@@ -56,6 +56,7 @@ function makeCallbacks(start = 'rev-0') {
     onFlushSuccess: vi.fn(),
     onConflict: vi.fn(),
     onError: vi.fn(),
+    reload: vi.fn(async () => [] as ScriptSpan[]),
   } satisfies MutationCollectorCallbacks;
   return callbacks;
 }
@@ -78,7 +79,7 @@ describe('MutationCollector', () => {
     collector.enqueueAssign({ span_ids: ['span-0'], character_id: 'char-A', speaker_profile_name: null });
     await collector.flush();
 
-    expect(callbacks.onError).toHaveBeenCalledWith(refusal);
+    expect(callbacks.onError).toHaveBeenCalledWith(refusal, []);
     expect(callbacks.onConflict).not.toHaveBeenCalled();
   });
 
@@ -104,7 +105,7 @@ describe('MutationCollector', () => {
     server.received.forEach((payload, index) => {
       expect(payload.base_revision_id).toBe(`rev-${index}`);
     });
-    expect(callbacks.onFlushSuccess).toHaveBeenLastCalledWith(expect.objectContaining({ base_revision_id: `rev-${server.revision()}` }), true);
+    expect(callbacks.onFlushSuccess).toHaveBeenLastCalledWith(expect.objectContaining({ base_revision_id: `rev-${server.revision()}` }), true, true);
   });
 
   it('enqueue then flush sends exactly one request with one entry', async () => {
@@ -120,7 +121,7 @@ describe('MutationCollector', () => {
       range_assignments: [],
     });
     expect(callbacks.adoptRevision).toHaveBeenCalledWith('rev-1');
-    expect(callbacks.onFlushSuccess).toHaveBeenCalledWith(expect.anything(), true);
+    expect(callbacks.onFlushSuccess).toHaveBeenCalledWith(expect.anything(), true, true);
   });
 
   it('batches assignments queued before the timer fires into one request', async () => {
@@ -146,7 +147,7 @@ describe('MutationCollector', () => {
     expect(save.mock.calls[1][1]).toMatchObject({ assignments: [{ span_ids: ['b'] }], range_assignments: [], base_revision_id: 'rev-1' });
   });
 
-  it('a 409 calls onConflict once and drops what was queued behind it', async () => {
+  it('a 409 calls onConflict once, reads the chapter back and drops what was queued behind it', async () => {
     save.mockRejectedValueOnce(conflict());
     const callbacks = makeCallbacks();
     const collector = new MutationCollector('ch-1', callbacks);
@@ -154,7 +155,7 @@ describe('MutationCollector', () => {
     collector.enqueueAssign({ span_ids: ['b'] });
     await collector.flush();
     expect(callbacks.onConflict).toHaveBeenCalledTimes(1);
-    expect(callbacks.onError).not.toHaveBeenCalled();
+    expect(callbacks.reload).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledTimes(1);
     expect(collector.pending).toBe(0);
   });
@@ -182,5 +183,39 @@ describe('MutationCollector', () => {
     collector.configure('ch-2', callbacks);
     await collector.flush();
     expect(save).not.toHaveBeenCalled();
+  });
+
+  const line = (id: string, order_index: number, text: string) => ({ id, order_index, text }) as ScriptSpan;
+  const word = (id: string, start: number, end: number) => ({
+    start_span_id: id, start_offset: start, end_span_id: id, end_offset: end, character_id: 'char-A',
+  });
+
+  it('finds a waiting paint by its words after the first paint split the line', async () => {
+    const before = [line('a', 0, '🌙 one two three')];
+    const after = [line('a', 0, '🌙'), line('b', 1, 'one'), line('c', 2, 'two three')];
+    save.mockResolvedValueOnce({ ...viewAt('rev-1'), spans: after }).mockResolvedValueOnce(viewAt('rev-2'));
+    const callbacks = makeCallbacks();
+    const collector = new MutationCollector('ch-1', callbacks);
+
+    collector.enqueueRangeAssign(word('a', 2, 5), before);
+    collector.enqueueRangeAssign(word('a', 10, 15), before);
+    await collector.flush();
+
+    expect(save.mock.calls[1][1].range_assignments).toEqual([word('c', 4, 9)]);
+    expect(callbacks.onError).not.toHaveBeenCalled();
+  });
+
+  it('shows the save error for a waiting paint whose words are gone', async () => {
+    const before = [line('a', 0, 'one two')];
+    save.mockResolvedValueOnce({ ...viewAt('rev-1'), spans: [line('z', 0, 'something else')] });
+    const callbacks = makeCallbacks();
+    const collector = new MutationCollector('ch-1', callbacks);
+
+    collector.enqueueRangeAssign(word('a', 0, 3), before);
+    collector.enqueueRangeAssign(word('a', 4, 7), before);
+    await collector.flush();
+
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(callbacks.onError).toHaveBeenCalledTimes(1);
   });
 });

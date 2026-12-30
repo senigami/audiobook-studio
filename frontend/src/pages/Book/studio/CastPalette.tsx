@@ -473,7 +473,7 @@ export function CastPalette({
         </div>
       )}
 
-      <h3 className="cast-inspector__caption">In this chapter</h3>
+      <h2 className="cast-inspector__caption">In this chapter</h2>
       <ul className="cast-list" aria-label="Cast">
         <li onKeyDown={(event) => {
           if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
@@ -559,7 +559,7 @@ export function CastPalette({
 
       {onToolChange && (
         <>
-          <h3 className="cast-inspector__caption">Performance</h3>
+          <h2 className="cast-inspector__caption">Performance</h2>
           <ul className="cast-list" aria-label="Performance">
             <li className={`cast-row${tool === 'stage' ? ' cast-row--armed' : ''}`} data-testid="cast-row-stage">
               <div className="cast-row__line">

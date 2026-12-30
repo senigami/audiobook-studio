@@ -119,12 +119,13 @@ def api_generate_segments(
 
     # Segment generation invalidates any existing chapter render, but it is not
     # itself a chapter-level render job. Keep the chapter unprocessed so the top
-    # chapter controls do not enter a fake "working" state.
+    # chapter controls do not enter a fake "working" state. An error stays until
+    # no line is failed, which the finished-line rule in the queue decides.
     with get_connection() as conn:
         cursor = conn.cursor()
         cursor.execute("""
             UPDATE chapters
-            SET audio_status = 'unprocessed',
+            SET audio_status = CASE WHEN audio_status IN ('error', 'failed') THEN audio_status ELSE 'unprocessed' END,
                 audio_file_path = NULL,
                 audio_generated_at = NULL,
                 audio_length_seconds = NULL

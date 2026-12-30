@@ -373,6 +373,17 @@ def update_queue_item(queue_id: str, status: str, audio_length_seconds: float = 
                         )
                     elif status == 'running':
                         cursor.execute("UPDATE chapters SET audio_status = 'processing' WHERE id = ?", (cid,))
+                elif status == 'done':
+                    # A line retry can fix the last failed line. It only lifts
+                    # the error: it never marks the chapter rendered.
+                    cursor.execute("""
+                        UPDATE chapters SET audio_status = 'unprocessed'
+                        WHERE id = ? AND audio_status IN ('error', 'failed')
+                          AND NOT EXISTS (
+                            SELECT 1 FROM chapter_segments s
+                            WHERE s.chapter_id = chapters.id AND s.audio_status IN ('error', 'failed')
+                          )
+                    """, (cid,))
             conn.commit()
             trace(
                 "queue.update_item",

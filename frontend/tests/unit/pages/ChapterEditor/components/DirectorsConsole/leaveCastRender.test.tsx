@@ -15,6 +15,11 @@ const server = vi.hoisted(() => ({
   queue: (async () => ({ status: 'ok' })) as () => Promise<any>,
   beforeSave: null as Promise<void> | null,
   book: null as any,
+  /** What the next saves answer with, in order: an error, or nothing to save. */
+  saves: [] as ({ status: number } | null)[],
+  readError: null as { status: number } | null,
+  /** The lines a read-back finds, when the text was changed meanwhile. */
+  readSpans: null as any[] | null,
 }));
 
 vi.mock('@/api', () => {
@@ -28,9 +33,14 @@ vi.mock('@/api', () => {
       speaker_profile_name: s.speaker_profile_name, audio_status: 'unprocessed', audio_file_path: null, audio_generated_at: null,
     })),
     fetchCharacters: async () => [{ id: 'char-1', name: 'C', speaker_profile_name: 'P', color: '#111111' }],
-    fetchScriptView: async () => script(),
+    fetchScriptView: async () => {
+      if (server.readError) throw Object.assign(new Error('unreadable'), server.readError);
+      return server.readSpans ? { ...script(), base_revision_id: 'later', spans: server.readSpans } : script();
+    },
     saveScriptAssignments: async (_chapter: string, body: any) => {
       await server.beforeSave;
+      const refusal = server.saves.shift();
+      if (refusal) throw Object.assign(new Error('refused'), refusal);
       if (body.range_assignments?.length) server.spans = server.afterWordPaint.shift()!;
       for (const entry of body.assignments) {
         server.spans = server.spans.map((s) => (entry.span_ids.includes(s.id)
@@ -83,6 +93,9 @@ describe('leaving Cast, real hooks', () => {
   beforeEach(async () => {
     server.rendered = [];
     server.beforeSave = null;
+    server.saves = [];
+    server.readError = null;
+    server.readSpans = null;
     server.queue = async () => ({ status: 'ok' });
     server.spans = ['a', 'b'].map((id, i) => ({
       id, order_index: i, text: id, sanitized_text: id, character_id: null, speaker_profile_name: null, status: 'draft',
@@ -116,6 +129,80 @@ describe('leaving Cast, real hooks', () => {
     await leave();
     save.resolve();
     await waitFor(() => expect(server.rendered).toEqual([['a']]));
+  });
+
+  const comeBack = async () => { fireEvent.keyDown(window, { key: 'Escape' }); await settle(); };
+
+  it('renders once, after the last waiting paint is saved', async () => {
+    const save = deferred<void>();
+    server.beforeSave = save.promise;
+    server.afterWordPaint = [[line('a', 'a b', null), line('b2', 'c', null)]];
+    await paint('a');
+    await word('b');
+    await leave();
+    expect(server.rendered).toEqual([]);
+    await act(async () => save.resolve());
+    await waitFor(() => expect(server.rendered).toEqual([['a', 'b2']]));
+    await settle();
+    expect(server.rendered).toHaveLength(1);
+  });
+
+  it('shows the saved lines when Cast is opened again while the paints still save', async () => {
+    const save = deferred<void>();
+    server.beforeSave = save.promise;
+    server.afterWordPaint = [[line('a', 'a', null), line('b9', 'b', 'char-1')]];
+    await word('b');
+    await leave();
+    await comeBack();
+    expect(screen.queryByText('word b9')).toBeNull();
+    await act(async () => save.resolve());
+    await screen.findByText('word b9');
+  });
+
+  /** Both paints wait, then the saves answer in the given order after Cast closed. */
+  const paintAndLeave = async (saves: typeof server.saves, readError: typeof server.readError, paints: (() => Promise<void>)[]) => {
+    const save = deferred<void>();
+    server.beforeSave = save.promise;
+    server.afterWordPaint = [[server.spans[0], line('b', 'b', 'char-1')]];
+    for (const one of paints) await one();
+    await leave();
+    server.saves = saves;
+    server.readError = readError;
+    await act(async () => save.resolve());
+    await settle();
+  };
+  const refused = { status: 500 };
+
+  it.each([
+    ['the only line paint fails', [refused], null, [() => paint('a')], []],
+    ['the only word paint fails', [refused], null, [() => word('b')], []],
+    ['the later paint fails', [null, refused], null, [() => paint('a'), () => word('b')], [['a']]],
+    ['the chapter cannot be read after a failure', [null, refused], { status: 500 }, [() => paint('a'), () => word('b')], [['a']]],
+    ['the chapter is gone', [{ status: 404 }], { status: 404 }, [() => paint('a'), () => word('b')], []],
+  ])('renders only what was saved when %s', async (_name, saves, readError, paints, rendered) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await paintAndLeave([...saves], readError, paints);
+    expect(server.rendered).toEqual(rendered);
+  });
+
+  const stale = { status: 409, base_revision_id: 'later' };
+
+  it.each([
+    ['one line was reworded and two added', [['b', 'b reworded'], ['c', 'new'], ['d', 'newer']]],
+    ['a long text was pasted in', Array.from({ length: 60 }, (_, i) => [`p${i}`, `pasted ${i}`])],
+  ])('renders only the painted, saved line when %s in Write', async (_name, written) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const save = deferred<void>();
+    server.beforeSave = save.promise;
+    server.afterWordPaint = [[line('a', 'a', null), line('b', 'b', 'char-1')]];
+    await paint('a');
+    await word('b');
+    await leave();
+    server.saves = [null, stale];
+    server.readSpans = [line('a', 'a', 'char-1'), ...written.map(([id, text]) => line(id, text, null))];
+    await act(async () => save.resolve());
+    await settle();
+    expect(server.rendered).toEqual([['a']]);
   });
 
   it('renders only the line cast after the chapter render went out, when that is accepted later', async () => {

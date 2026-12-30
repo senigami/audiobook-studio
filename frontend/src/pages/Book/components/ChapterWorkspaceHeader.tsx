@@ -1,3 +1,4 @@
+import { isChapterRendered } from '@/app/layout/bookToolbarModel';
 import { memo, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bookmark, BookMarked, ChevronDown, ChevronLeft, ChevronRight, Library, PencilLine, SkipForward } from 'lucide-react';
@@ -35,19 +36,6 @@ function pickChapterJob(chapter: Chapter, jobs: Record<string, Job>): Job | unde
 }
 
 // ---------------------------------------------------------------------------
-// Helper: is a chapter fully rendered?
-
-function isChapterFullyRendered(chapter: Chapter): boolean {
-  if (chapter.audio_status === 'done') return true;
-  const total = chapter.total_segments_count;
-  const done = chapter.done_segments_count;
-  if (typeof total === 'number' && typeof done === 'number' && total > 0) {
-    return done >= total;
-  }
-  return false;
-}
-
-// ---------------------------------------------------------------------------
 // Helper: find the next unrendered chapter after `activeChapterId`, wrapping around.
 
 function findNextUnrenderedChapterId(
@@ -60,7 +48,7 @@ function findNextUnrenderedChapterId(
   // Walk from the chapter AFTER the current one, wrapping around, back to (not including) activeIndex
   for (let offset = 1; offset < chapters.length; offset++) {
     const idx = (activeIndex + offset) % chapters.length;
-    if (!isChapterFullyRendered(chapters[idx])) {
+    if (!isChapterRendered(chapters[idx])) {
       return chapters[idx].id;
     }
   }

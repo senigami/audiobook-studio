@@ -14,7 +14,7 @@ describe('a cue change on some words', () => {
       setScriptViewData: vi.fn(),
       setSegments: vi.fn(),
     } as never;
-    const { result } = renderHook(() => useChapterAssignments(state, 'c1', [], [], [], vi.fn(), { isCurrent: () => true } as never));
+    const { result } = renderHook(() => useChapterAssignments(state, 'c1', [], [], [], { isCurrent: () => true } as never));
 
     await act(() => result.current.handleScriptAssignRange(
       { start_span_id: 's1', start_offset: 0, end_span_id: 's1', end_offset: 4 },

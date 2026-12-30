@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/api';
 import type { ScriptViewResponse } from '@/types';
+import { paintsSaving } from '@/utils/paintsLeftSaving';
 
 /**
  * The chapter's script (lines, paragraphs and each line's performance_data)
@@ -16,6 +17,8 @@ export function useChapterScript(chapterId: string | null) {
     requestedRef.current = id;
     setLoading(true);
     try {
+      const painting = paintsSaving(id);
+      if (painting) await painting;
       const data = await api.fetchScriptView(id);
       if (requestedRef.current !== id) return null;
       setScript(data);

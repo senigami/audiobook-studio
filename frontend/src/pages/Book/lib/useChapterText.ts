@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/api';
 import { emitToast } from '@/utils/toast';
+import { dropDraft, heldDraft } from './newChapterDraft';
 import { deriveChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
 import { forgetLostCharacter, keepLostCharacter, showKeptLostCharacter, tellLostCharacter, voicedLines, type VoicedLine } from '@/pages/Book/lib/lostCharacterNotice';
 import type { ResyncPreviewData } from '@/pages/ChapterEditor/components/ResyncPreviewModal';
@@ -20,9 +21,16 @@ function textSave(chapter: Chapter, text: string) {
 
 const isConflict = (error: unknown) => (error as { status?: number } | null)?.status === 409;
 
-export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<void> | void) {
+export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<void> | void, updateTick = 0) {
   const [loadedChapter, setLoadedChapter] = useState<Chapter | null>(chapter);
   const [text, setText] = useState(chapter?.text_content || '');
+  // Set once the person types in this visit: only then may the box outlast a
+  // blank server copy. The list copy it starts from may be old.
+  const typedRef = useRef(false);
+  const type = useCallback((value: string) => {
+    typedRef.current = true;
+    setText(value);
+  }, []);
   const [loading, setLoading] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [previewData, setPreviewData] = useState<ResyncPreviewData | null>(null);
@@ -70,7 +78,9 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     }
 
     setLoadedChapter(chapter);
-    setText(chapter.text_content || '');
+    const draft = heldDraft(chapter.id);
+    typedRef.current = draft !== undefined;
+    setText(draft ?? (chapter.text_content || ''));
     setSaveState('idle');
     setConflict(false);
     setLoading(true);
@@ -78,7 +88,10 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       .then((fullChapter) => {
         if (cancelled) return;
         setLoadedChapter(fullChapter);
-        setText(fullChapter.text_content || '');
+        // Words typed into a blank chapter while it loaded stay.
+        const keep = !fullChapter.text_content && typedRef.current;
+        setText((box) => (keep ? box : fullChapter.text_content || ''));
+        dropDraft(fullChapter.id);
         void showKeptLostCharacter(fullChapter.id, fullChapter.text_content || '');
       })
       .catch((error) => {
@@ -97,6 +110,27 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     () => (loadedChapter ? deriveChapterLifecycle(loadedChapter) : 'Draft'),
     [loadedChapter],
   );
+  // A line retry lifts a chapter's error while it is open. Only the audio
+  // fields are taken: the text and its revision belong to the draft.
+  useEffect(() => {
+    if (!chapter || loadedChapter?.id !== chapter.id || lifecycle !== 'Error') return;
+    let cancelled = false;
+    void api.fetchChapter(chapter.id, chapter.project_id)
+      .then((fresh) => {
+        if (cancelled || deriveChapterLifecycle(fresh) === 'Error') return;
+        setLoadedChapter((current) => (current?.id === fresh.id ? {
+          ...current,
+          audio_status: fresh.audio_status,
+          audio_file_path: fresh.audio_file_path,
+          audio_generated_at: fresh.audio_generated_at,
+          done_segments_count: fresh.done_segments_count,
+          total_segments_count: fresh.total_segments_count,
+        } : current));
+      })
+      .catch((error) => console.error('Failed to refresh the chapter status', error));
+    return () => { cancelled = true; };
+  }, [chapter?.audio_status, updateTick]);
+
   // Stale/Error chapters already have (or attempted) a production run, so edits
   // must go through the explicit resync flow rather than silently autosaving.
   const isProduced = lifecycle === 'Cast' || lifecycle === 'Rendered' || lifecycle === 'Stale' || lifecycle === 'Error';
@@ -407,7 +441,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   return {
     chapter: loadedChapter,
     text,
-    setText,
+    setText: type,
     loading,
     lifecycle,
     isProduced,

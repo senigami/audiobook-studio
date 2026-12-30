@@ -795,7 +795,22 @@
 
 .failed-lines__icon {
   flex: none;
-  color: var(--action-danger);
+  color: var(--error);
+}
+
+/* The failed bar and the status bar stick together, so neither covers the other. */
+.workspace-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-float);
+}
+
+.workspace-foot .workspace-status {
+  position: static;
+}
+
+.workspace-dock {
+  display: contents;
 }
 
 .failed-lines__text {
@@ -846,4 +861,34 @@
 .failed-lines__row:focus-visible {
   outline: 2px solid var(--action-primary);
   outline-offset: -2px;
+}
+
+@media (max-width: 640px) {
+  .workspace-foot {
+    display: contents;
+  }
+
+  .workspace--phone .workspace-dock {
+    display: block;
+    position: sticky;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    z-index: var(--z-sheet);
+  }
+
+  .workspace-dock .workspace-inspector--sheet {
+    position: static;
+  }
+
+  .failed-lines__text {
+    flex-basis: calc(100% - 40px);
+  }
+
+  .failed-lines__actions {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+
+  .failed-lines__actions > button {
+    min-height: 44px;
+  }
 }

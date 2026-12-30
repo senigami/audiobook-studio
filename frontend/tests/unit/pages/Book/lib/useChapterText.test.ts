@@ -2,7 +2,9 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { useChapterText } from '@/pages/Book/lib/useChapterText';
+import { holdDraft } from '@/pages/Book/lib/newChapterDraft';
 import { emitToast } from '@/utils/toast';
+import { leftSaving } from '@/utils/paintsLeftSaving';
 import type { Chapter } from '@/types';
 
 vi.mock('@/utils/toast', () => ({ emitToast: vi.fn() }));
@@ -441,5 +443,108 @@ describe('useChapterText — base revision, conflicts and pagehide', () => {
     act(() => { window.dispatchEvent(new Event('pagehide')); });
     expect(api.updateChapter).not.toHaveBeenCalled();
     unmount();
+  });
+});
+
+describe('useChapterText while Cast paints are still saving', () => {
+  // Refuses a save made from text it no longer holds, as the route does.
+  let stored: Chapter;
+  let revision: number;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    stored = draftChapter;
+    revision = 0;
+    vi.mocked(api.fetchChapter).mockImplementation(async () => stored);
+    vi.mocked(api.updateChapter).mockImplementation(async (_id, data) => {
+      if (data.base_revision !== stored.text_revision) throw Object.assign(new Error('stale'), { status: 409 });
+      revision += 1;
+      stored = { ...stored, text_content: data.text_content!, text_revision: `rev-${revision}` };
+      return { status: 'ok', chapter: stored, lost_assignments_count: 0 };
+    });
+    // Paints that never finish.
+    leftSaving('ch-1', new Promise(() => {}));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const open = async () => {
+    const hook = renderHook(() => useChapterText(stored));
+    await act(async () => {});
+    return hook;
+  };
+  const type = async (hook: Awaited<ReturnType<typeof open>>, text: string, pause = 0) => {
+    act(() => { hook.result.current.setText(text); });
+    await act(() => vi.advanceTimersByTimeAsync(pause));
+  };
+  const leave = async (hook: Awaited<ReturnType<typeof open>>) => {
+    hook.unmount();
+    await act(async () => {});
+  };
+
+  it('shows the typed text on coming back', async () => {
+    const first = await open();
+    await type(first, 'Typed');
+    await leave(first);
+    const back = await open();
+    expect(back.result.current.text).toBe('Typed');
+  });
+
+  it.each(['pause', 'close'])('keeps what is typed after coming back: %s', async (how) => {
+    const first = await open();
+    await type(first, 'Typed');
+    await leave(first);
+    const back = await open();
+    await type(back, 'Typed more', how === 'pause' ? 1600 : 0);
+    if (how === 'close') await act(async () => { window.dispatchEvent(new Event('pagehide')); });
+    expect(stored.text_content).toBe('Typed more');
+    expect(back.result.current.saveState).not.toBe('conflict');
+  });
+
+  it('keeps an undo made after the autosave', async () => {
+    const hook = await open();
+    await type(hook, 'Typed', 1600);
+    await type(hook, 'Original text');
+    await leave(hook);
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(stored.text_content).toBe('Original text');
+  });
+});
+
+describe('useChapterText when the server holds a blank chapter', () => {
+  const blank = { ...draftChapter, text_content: '', char_count: 0, text_revision: 'rev-1' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.mocked(api.updateChapter).mockResolvedValue({ status: 'ok', chapter: blank });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it.each(['on the first visit', 'cleared in another tab since the last visit'])('shows it blank over an older list copy and saves nothing: %s', async (when) => {
+    if (when !== 'on the first visit') {
+      vi.mocked(api.fetchChapter).mockResolvedValueOnce(draftChapter);
+      const first = renderHook(() => useChapterText(draftChapter));
+      await act(async () => {});
+      first.unmount();
+    }
+    vi.mocked(api.fetchChapter).mockResolvedValue(blank);
+    const { result, unmount } = renderHook(() => useChapterText(draftChapter));
+    await act(async () => {});
+    expect(result.current.text).toBe('');
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    unmount();
+    await act(async () => {});
+    expect(api.updateChapter).not.toHaveBeenCalled();
+  });
+
+  it.each(['typed while it loads', 'from the new-chapter draft'])('keeps every letter %s', async (how) => {
+    let load!: (chapter: Chapter) => void;
+    vi.mocked(api.fetchChapter).mockReturnValue(new Promise((resolve) => { load = resolve; }));
+    if (how !== 'typed while it loads') holdDraft(blank.id, 'Once upon');
+    const { result } = renderHook(() => useChapterText({ ...blank, text_content: null } as never));
+    if (how === 'typed while it loads') act(() => { result.current.setText('Once upon'); });
+    await act(async () => { load(blank); });
+    expect(result.current.text).toBe('Once upon');
   });
 });

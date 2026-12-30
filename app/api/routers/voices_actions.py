@@ -95,10 +95,17 @@ async def api_set_default_variant(name: str, variant_name: str):
     # Rule 9: Early validation
     name = config.canonical_voice_name(name)
     pdir = voices_helpers._existing_voice_profile_dir(name)
-    if not pdir:
-        return JSONResponse({"status": "error", "message": "Voice profile directory not found"}, status_code=404)
-
-    voice_root = pdir.parent
+    if pdir:
+        voice_root = pdir.parent
+    else:
+        # A voice whose default variant is gone resolves to no profile, yet
+        # setting a new default is how that gets repaired.
+        try:
+            voice_root = pathing.secure_join_flat(voices_helpers.get_voices_dir(), name)
+        except ValueError:
+            return JSONResponse({"status": "error", "message": "Invalid voice name"}, status_code=403)
+        if not voice_root.is_dir() or not pathing.find_secure_file(voice_root, "voice.json"):
+            return JSONResponse({"status": "error", "message": "Voice profile directory not found"}, status_code=404)
 
     # Rule 9: variant_name comes from the URL and is untrusted — containment-check
     # it against real subdirectories of the voice root before ever writing state,

@@ -7,6 +7,7 @@ import { getRecentBooks, resetRecentBooksCacheForTests } from '@/app/layout/rece
 
 vi.mock('@/api', () => ({
   api: {
+    fetchScriptView: vi.fn(() => Promise.resolve({ spans: [] })),
     fetchProject: vi.fn(),
     fetchChapters: vi.fn(),
     fetchCharacters: vi.fn(),
@@ -288,10 +289,10 @@ describe('BookLayout', () => {
 
       await clickRender('Re-render chapter');
       const dialog = await screen.findByRole('dialog');
-      expect(dialog).toHaveTextContent('Requeue Completed Chapter');
+      expect(dialog).toHaveTextContent('Render this chapter again?');
       expect(api.addProcessingQueue).not.toHaveBeenCalled();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Yes, Rebuild It' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Render again' }));
       await waitFor(() => expect(api.addProcessingQueue).toHaveBeenCalledWith('book-1', 'c1', 0, undefined, true));
       // The server resets as part of the request, after its checks pass.
       expect(api.resetChapter).not.toHaveBeenCalled();

@@ -42,7 +42,6 @@ export const useChapterEditor = (
     state.characters,
     speakers,
     speakerProfiles,
-    loadChapter,
     chapterVisit
   );
 
@@ -123,6 +122,9 @@ export const useChapterEditor = (
     handleScriptAssignRange: assignments.handleScriptAssignRange,
     handleScriptAssignEntries: assignments.handleScriptAssignEntries,
     flushAssignments: assignments.flushAssignments,
+    watchSaves: assignments.watchSaves,
+    assignFailed: assignments.assignFailed,
+    assignPending: assignments.assignPending,
     
     handleGenerate: queue.handleGenerate,
     executeQueue: queue.executeQueue

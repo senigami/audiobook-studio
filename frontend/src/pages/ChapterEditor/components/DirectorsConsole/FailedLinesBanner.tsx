@@ -1,19 +1,25 @@
-import React, { useCallback, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { api } from '@/api';
-import type { Job } from '@/types';
-import { useSegmentInventory } from '@/hooks/useSegmentInventory';
+import type { ScriptSpan } from '@/types';
 import { emitToast } from '@/utils/toast';
 import { isSpokenLine } from '@/pages/ChapterEditor/audiobookRendering';
 import { dominantCode, explainFailure } from './failureRecovery';
 
 interface FailedLinesBannerProps {
-  /** The chapter's latest render when it ended in failure. */
-  job?: Job;
+  chapterId: string;
+  /** Why each line failed, as far as this chapter's renders have said. */
+  reasons?: Record<string, string | undefined>;
+  /** Changes when a render or the chapter's lines change, so the lines are read again. */
+  refreshKey?: string;
+  /** A render of this chapter is queued or running, so a retry would queue its lines twice. */
+  renderActive?: boolean;
   /** Opens the mode where a line's voice is assigned. */
   onSwitchVoice?: () => void;
   /** Opens the engines page, where the engine's settings live. */
   onOpenEngineSettings?: () => void;
+  /** Says whether the bar is on screen, so its next step can be the only filled button. */
+  onShownChange?: (shown: boolean) => void;
 }
 
 function plural(count: number, one: string, many: string): string {
@@ -21,12 +27,30 @@ function plural(count: number, one: string, many: string): string {
 }
 
 /**
- * Shown above the status bar when a render left lines unrendered: says how
- * many lines failed and why in plain words, then offers one-click next steps
- * (retry only the failed lines, open the engine's settings, switch voice).
+ * Shown above the status bar while the chapter has failed lines, however long
+ * ago they failed: says how many and why in plain words, then offers one-click
+ * next steps (retry only those lines, open the engine's settings, switch voice).
  */
-export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwitchVoice, onOpenEngineSettings }) => {
-  const { segments, batchSpanIds, spans } = useSegmentInventory(job);
+export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({
+  chapterId, reasons = {}, refreshKey = '', renderActive = false, onSwitchVoice, onOpenEngineSettings, onShownChange,
+}) => {
+  const [spans, setSpans] = useState<ScriptSpan[]>([]);
+  const readChapterRef = useRef<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    // Line updates come in bursts; rereads wait them out, as the editor's own loader does.
+    const delay = readChapterRef.current === chapterId ? 300 : 0;
+    const timer = setTimeout(() => {
+      readChapterRef.current = chapterId;
+      void api.fetchScriptView(chapterId)
+        .then((view) => { if (!cancelled) setSpans(view.spans ?? []); })
+        // A failed read keeps what is on screen rather than hiding real failures.
+        .catch((error) => console.error('Failed to read the chapter lines', error));
+    }, delay);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [chapterId, refreshKey]);
+  // The refresh key when Retry was accepted: the new job changes it.
+  const [sentAt, setSentAt] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [showLines, setShowLines] = useState(false);
   const listId = useId();
@@ -34,29 +58,13 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
   // Numbered the way Listen numbers its lines ("Line N"): spoken lines only,
   // in reading order. Stage directions and other unspoken spans have no audio
   // and no number, so order_index + 1 would drift past the first of them.
-  const lineNumbers = useMemo(() => {
-    const out: Record<string, number> = {};
-    spans.filter(isSpokenLine).forEach((span, index) => { out[span.id] = index + 1; });
-    return out;
-  }, [spans]);
-
-  const failed = useMemo(() => segments.filter((s) => s.phase === 'failed'), [segments]);
-  const failedLineIds = useMemo(() => failed.flatMap((s) => batchSpanIds[s.id] ?? [s.id]), [failed, batchSpanIds]);
-  const totalLines = useMemo(() => {
-    const ids = Object.values(batchSpanIds).reduce((sum, list) => sum + list.length, 0);
-    return ids || segments.length;
-  }, [batchSpanIds, segments]);
-
-  // One row per failed line, in script order, with the same reason words as
-  // the banner. A batch's reason applies to each of its lines.
-  const failedRows = useMemo(() => {
-    const rows = failed.flatMap((s) => (batchSpanIds[s.id] ?? [s.id]).map((id) => ({
-      id,
-      line: lineNumbers[id],
-      reason: explainFailure(s.reasonCode).reason,
-    })));
-    return rows.sort((a, b) => (a.line ?? Infinity) - (b.line ?? Infinity));
-  }, [failed, batchSpanIds, lineNumbers]);
+  const spoken = useMemo(() => spans.filter(isSpokenLine), [spans]);
+  // The same failed lines the Queue page counts under Needs attention.
+  const failedRows = useMemo(() => spoken.flatMap((span, index) => (span.status === 'failed'
+    ? [{ id: span.id, line: index + 1, reason: explainFailure(reasons[span.id]).reason }]
+    : [])), [spoken, reasons]);
+  const failedLineIds = useMemo(() => failedRows.map((row) => row.id), [failedRows]);
+  const totalLines = spoken.length;
 
   const revealLine = useCallback((id: string) => {
     const el = document.querySelector<HTMLElement>(`[data-span-id="${CSS.escape(id)}"]`);
@@ -64,20 +72,27 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
     el?.focus?.();
   }, []);
 
-  const code = useMemo(() => dominantCode(failed.map((s) => s.reasonCode)), [failed]);
+  const code = useMemo(() => dominantCode(failedLineIds.map((id) => reasons[id])), [failedLineIds, reasons]);
   const { reason, step } = explainFailure(code);
 
   const handleRetry = useCallback(() => {
     setRetrying(true);
     api.generateSegments(failedLineIds)
+      .then(() => setSentAt(refreshKey))
       .catch((e) => {
         console.error('Retry failed lines failed', e);
         emitToast("Couldn't retry those lines. Check the engine and try again.");
       })
       .finally(() => setRetrying(false));
-  }, [failedLineIds]);
+  }, [failedLineIds, refreshKey]);
 
-  if (!job || failedLineIds.length === 0) return null;
+  const shown = failedLineIds.length > 0;
+  useEffect(() => {
+    onShownChange?.(shown);
+    return () => onShownChange?.(false);
+  }, [shown, onShownChange]);
+
+  if (!shown) return null;
 
   const retryLabel = `Retry ${plural(failedLineIds.length, 'line', 'lines')}`;
   const retryButton = (
@@ -85,7 +100,7 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
       type="button"
       className={step === 'retry' ? 'btn-primary' : 'btn-glass'}
       onClick={handleRetry}
-      disabled={retrying}
+      disabled={retrying || renderActive || sentAt === refreshKey}
       data-testid="failed-lines-retry"
     >
       {retrying ? 'Retrying…' : retryLabel}
@@ -102,7 +117,7 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
             ? `${failedLineIds.length.toLocaleString()} of ${plural(totalLines, 'line', 'lines')} failed`
             : `${plural(failedLineIds.length, 'line', 'lines')} failed`}
         </strong>
-        <span>Because {reason}.</span>
+        <span>Because {reason}.{renderActive ? ' Retry waits for the current render.' : ''}</span>
       </div>
       <div className="failed-lines__actions">
         {step === 'engine-settings' && onOpenEngineSettings && (
@@ -131,7 +146,7 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
         {showLines && failedRows.map((row) => (
           <li key={row.id}>
             <button type="button" className="failed-lines__row" onClick={() => revealLine(row.id)}>
-              {row.line ? `Line ${row.line}` : 'Line'} · {row.reason}
+              Line {row.line} · {row.reason}
               <span aria-hidden="true">›</span>
             </button>
           </li>

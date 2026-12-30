@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { setOpenChapter } from '@/utils/paintsLeftSaving';
 import { BookOpenText, ClipboardList, Download, Play, Puzzle, Radar, SkipBack, SkipForward, Square, X, Zap, CheckCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Job } from '@/types';
@@ -43,7 +44,12 @@ interface DirectorsConsoleProps {
   /** Relevant render job for this chapter; drives the On Air indicator. */
   chapterJob?: Job;
   /** The chapter's latest render when it ended in failure; drives guided recovery. */
-  failedJob?: Job;
+  /** Why this chapter's failed lines failed. */
+  failedReasons?: Record<string, string | undefined>;
+  /** Changes when the failed lines may have. */
+  failedRefreshKey?: string;
+  /** A render of this chapter is queued or running. */
+  renderActive?: boolean;
   onOpenEngineSettings?: () => void;
   /** Rendered chapter audio, when there is any; enables toolbar Play. */
   chapterAudioUrl?: string | null;
@@ -103,7 +109,9 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   onRenameChapter,
   wordCount,
   chapterJob,
-  failedJob,
+  failedReasons,
+  failedRefreshKey,
+  renderActive,
   onOpenEngineSettings,
   chapterAudioUrl,
   onRenderChapter,
@@ -113,6 +121,10 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   onOpenFullReader,
 }) => {
   const devMode = useDevMode();
+  useEffect(() => {
+    setOpenChapter(chapterId ?? null);
+    return () => setOpenChapter(null);
+  }, [chapterId]);
   // Placeholder tools (Casting Call, Script Supervisor, Plugin) do nothing
   // yet, so they exist only in developer mode (the devMode convention).
   const tools = useMemo(
@@ -222,6 +234,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   // The inspector is a sheet at phone width; it starts collapsed and
   // collapses again on a mode change.
   const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [failedShown, setFailedShown] = useState(false);
   useEffect(() => { setSheetExpanded(false); }, [activeToolId]);
 
   useEffect(() => {
@@ -334,6 +347,18 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
     </section>
   ) : undefined;
 
+  const failedBanner = chapterId && (
+    <FailedLinesBanner
+      chapterId={chapterId}
+      reasons={failedReasons}
+      refreshKey={failedRefreshKey}
+      renderActive={renderActive}
+      onSwitchVoice={() => requestSwitch(HOME_TOOL_ID)}
+      onOpenEngineSettings={onOpenEngineSettings}
+      onShownChange={setFailedShown}
+    />
+  );
+
   return (
     <WorkspaceProvider value={bridge}>
       <div className={`workspace${focusMode ? ' workspace--focus' : ''}${isMobile ? ' workspace--phone' : ''}`} data-testid="directors-console" data-mode={activeTool?.id}>
@@ -376,36 +401,42 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
               </DirtyGuardProvider>
             </div>
           </div>
-          <Inspector
-            hidden={inspectorHidden}
-            slotRef={setInspectorTarget}
-            overlay={lexiconOverlay}
-            label={lexiconOpen ? 'Pronunciation' : `${activeTool?.label ?? ''} inspector`}
-            presentation={isMobile ? 'sheet' : 'column'}
-            expanded={sheetExpanded || Boolean(lexiconOverlay)}
-            onExpandedChange={(next) => {
-              // Pronunciation holds the sheet open; collapsing it closes the panel.
-              if (!next && lexiconOverlay) setLexiconOpen(false);
-              setSheetExpanded(next);
-            }}
-          />
+          {/* On a phone the failed bar and the tools sheet stick as one stack. */}
+          <div className="workspace-dock">
+            {isMobile && failedBanner}
+            <Inspector
+              hidden={inspectorHidden}
+              slotRef={setInspectorTarget}
+              overlay={lexiconOverlay}
+              label={lexiconOpen ? 'Pronunciation' : `${activeTool?.label ?? ''} inspector`}
+              presentation={isMobile ? 'sheet' : 'column'}
+              expanded={sheetExpanded || Boolean(lexiconOverlay)}
+              onExpandedChange={(next) => {
+                // Pronunciation holds the sheet open; collapsing it closes the panel.
+                if (!next && lexiconOverlay) setLexiconOpen(false);
+                setSheetExpanded(next);
+              }}
+            />
+          </div>
         </div>
 
-        <FailedLinesBanner job={failedJob} onSwitchVoice={() => requestSwitch(HOME_TOOL_ID)} onOpenEngineSettings={onOpenEngineSettings} />
-
-        {!isMobile && (
-          <StatusBar
-            words={wordCount}
-            lines={status?.lines}
-            byNarrator={status?.byNarrator}
-            saveState={status?.saveState ?? (dirty.isDirty ? 'unsaved' : undefined)}
-            onAir={<OnAirIndicator job={chapterJob} />}
-            onRender={renderAction}
-            renderLabel={renderLabel}
-            renderDisabled={renderDisabled}
-            renderQuiet={renderQuiet}
-          />
-        )}
+        <div className="workspace-foot">
+          {!isMobile && failedBanner}
+          {!isMobile && (
+            <StatusBar
+              words={wordCount}
+              lines={status?.lines}
+              byNarrator={status?.byNarrator}
+              saveState={status?.saveState ?? (dirty.isDirty ? 'unsaved' : undefined)}
+              onAir={<OnAirIndicator job={chapterJob} />}
+              onRender={renderAction}
+              renderLabel={renderLabel}
+              renderDisabled={renderDisabled}
+              renderQuiet={renderQuiet}
+              renderSecondary={failedShown}
+            />
+          )}
+        </div>
 
         {isMobile && (
           <div className="workspace-phone-status"><OnAirIndicator job={chapterJob} /></div>

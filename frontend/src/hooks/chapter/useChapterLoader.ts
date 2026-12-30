@@ -5,6 +5,7 @@ import { pickRelevantJob } from '@/utils/jobSelection';
 import { shouldEnableStudioDebugLogging, recordStudioDebugSnapshot } from '@/utils/runtimeDebug';
 import type { ChapterEditorState } from '@/hooks/chapter/useChapterEditorState';
 import type { Job } from '@/types';
+import { paintsSaving } from '@/utils/paintsLeftSaving';
 
 export type ChapterVisit = { visit: number; isCurrent: () => boolean };
 
@@ -138,6 +139,11 @@ export const useChapterLoader = (
     const saveSequenceAtStart = saveSequenceRef.current;
     try {
       setScriptViewLoading(true);
+      const painting = paintsSaving(chapterId);
+      if (painting) {
+        await painting;
+        if (isStale()) return 'done';
+      }
       const chaptersStartedAt = performance.now();
       // Single-chapter fetch, not the whole project's chapter list (with every
       // other chapter's full text_content) — this only needs `chapterId`'s own

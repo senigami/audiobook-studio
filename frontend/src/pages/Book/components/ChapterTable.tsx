@@ -5,6 +5,7 @@ import { ActionMenu } from '@/components/ui/ActionMenu';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { PredictiveProgressBar } from '@/components/progress/PredictiveProgressBar/PredictiveProgressBar';
 import { usePlayerBus, loadAndPlay, play, pause } from '@/store/playerBus';
+import { REBUILD_CONFIRM } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
 import { deriveChapterLifecycle, type ChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
 import { buildChapterAudioUrl } from '@/pages/Book/lib/chapterAudioUrl';
 import { pickRelevantJob, isChapterScopedJob, isMainQueueSegmentItem } from '@/utils/jobSelection';
@@ -276,7 +277,15 @@ export function ChapterTable({
                     {chapter.title}
                   </button>
                 )}
-                <span id={subtitleId} className="chapter-table__subtitle">{subtitleOf(chapter)}</span>
+                <span id={subtitleId} className="chapter-table__subtitle">
+                  {subtitleOf(chapter)}
+                  {/* Phone width hides the capsule, so the subtitle says it instead. */}
+                  {!activeJob && (
+                    <span className={`chapter-table__subtitle-status${capsule ? ` chapter-table__subtitle-status--${capsule.tone}` : ''}`}>
+                      {` · ${capsule?.label ?? 'Not rendered'}`}
+                    </span>
+                  )}
+                </span>
               </div>
 
               {/* RST-1: the progress bar takes the capsule and Play place while a job is active. */}
@@ -422,9 +431,9 @@ export function ChapterTable({
       {/* RST-4: destructive-action confirm modals */}
       <ConfirmModal
         isOpen={confirmOpen && confirmState.kind === 'rebuild'}
-        title="Rebuild Chapter Audio?"
-        message="This chapter already has rendered audio. Queuing it again will overwrite the existing render. Continue?"
-        confirmText="Rebuild"
+        title={REBUILD_CONFIRM.title}
+        message={REBUILD_CONFIRM.message}
+        confirmText={REBUILD_CONFIRM.confirmText}
         onConfirm={() => {
           if (confirmState.kind === 'rebuild') onQueueChapter(confirmState.chapter, { rebuild: true });
           setConfirmState({ kind: 'none' });

@@ -25,6 +25,21 @@ from ...utils.render_trace import trace
 logger = logging.getLogger(__name__)
 
 
+ENGINES_STARTING_MESSAGE = "Engines are still starting. Try again in a moment."
+
+
+def _engines_starting_error() -> Optional[JSONResponse]:
+    """Until the engine server has reported its engines, naming any of them as
+    disabled would be a guess."""
+    from app.engines.registry import load_engine_registry  # noqa: PLC0415
+    from app.engines.watchdog import get_watchdog  # noqa: PLC0415
+
+    watchdog = get_watchdog()
+    if watchdog is None or watchdog.is_circuit_open() or load_engine_registry():
+        return None
+    return JSONResponse({"status": "error", "message": ENGINES_STARTING_MESSAGE}, status_code=503)
+
+
 def _engine_usable_error(engine_id: str):
     if not engine_id:
         return JSONResponse(
@@ -61,6 +76,10 @@ def _resolved_segment_profiles(chapter_id: str, only_segment_ids: Optional[set[s
 
 
 def _ensure_engines_enabled(engine_ids: list[str]) -> Optional[JSONResponse]:
+    if engine_ids:
+        starting = _engines_starting_error()
+        if starting:
+            return starting
     bridge = create_voice_bridge()
     registry = {entry.get("engine_id"): entry for entry in bridge.describe_registry()}
     for engine_id in engine_ids:
@@ -106,6 +125,10 @@ def _validate_generation_engines(
 
     bridge = create_voice_bridge()
     registry = {entry.get("engine_id"): entry for entry in bridge.describe_registry()}
+    if profiles:
+        starting = _engines_starting_error()
+        if starting:
+            return starting
 
     for profile in profiles:
         engine_id = resolve_profile_engine(profile, fallback_engine=settings.get("default_engine"))

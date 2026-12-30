@@ -6,6 +6,7 @@ import type { Job, ProcessingQueueItem } from '@/types';
 
 vi.mock('@/api', () => ({
   api: {
+    fetchProjects: vi.fn().mockResolvedValue([]),
     toggleQueuePause: vi.fn().mockResolvedValue({}),
     reorderProcessingQueue: vi.fn().mockResolvedValue({}),
     removeProcessingQueue: vi.fn().mockResolvedValue({}),

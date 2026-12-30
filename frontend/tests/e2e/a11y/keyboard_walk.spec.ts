@@ -88,7 +88,7 @@ test.describe('Keyboard walk (#610)', () => {
       { id: CHAPTER_ID, project_id: PROJECT_ID, title: CHAPTER_TITLE, audio_status: 'done', audio_file_path: 'c.wav', has_wav: true },
     ]));
     await page.goto(`/book/${PROJECT_ID}/publish`);
-    const assemble = page.getByRole('button', { name: 'Assemble Project' });
+    const assemble = page.getByRole('button', { name: 'Assemble Project' }).first();
     await expect(assemble).toBeVisible({ timeout: 15000 });
 
     await assemble.focus();
@@ -99,6 +99,6 @@ test.describe('Keyboard walk (#610)', () => {
 
     await picker.getByRole('button', { name: 'Cancel' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('button', { name: 'Assemble Project' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Assemble Project' }).first()).toBeFocused();
   });
 });

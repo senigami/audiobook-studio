@@ -82,6 +82,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
                         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
                         style={{
                             position: 'relative',
+                            // The dialog can open inside the manuscript, which is set in a serif.
+                            fontFamily: 'var(--font-ui)',
                             width: '100%',
                             maxWidth: '440px',
                             background: 'var(--surface)',

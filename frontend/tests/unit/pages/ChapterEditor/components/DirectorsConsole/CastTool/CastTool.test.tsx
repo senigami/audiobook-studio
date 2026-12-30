@@ -1,3 +1,4 @@
+import { cuesUnder } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/cueUndo';
 import { api } from '@/api';
 import type React from 'react';
 import { useMemo, useState } from 'react';
@@ -122,7 +123,7 @@ vi.mock('@/pages/ChapterEditor/components/QueueNotice', () => ({
 }));
 
 vi.mock('@/pages/ChapterEditor/components/ScriptView', () => ({
-  ScriptView: ({ viewMode, showSafeText, showNumbers, activeCharacterId, onAssign, onPaintTarget, paintArmed, brushSize, onMatchVoice, onOpenCue, onGenerateBatch, data }: any) => (
+  ScriptView: ({ viewMode, showSafeText, showNumbers, activeCharacterId, onAssign, onPaintTarget, paintArmed, brushSize, onMatchVoice, onOpenCue, onGenerateBatch, onAssignRange, data }: any) => (
     <div
       data-testid="script-view"
       data-view-mode={viewMode}
@@ -141,6 +142,8 @@ vi.mock('@/pages/ChapterEditor/components/ScriptView', () => ({
           <button type="button" data-testid={`match-${span.id}`} onClick={() => onMatchVoice?.(span)}>match</button>
           <button type="button" data-testid={`glyph-${span.id}`} onClick={() => onOpenCue?.(span.id, null)}>cue</button>
           <button type="button" data-testid={`words-${span.id}`} onClick={() => onPaintTarget?.({ kind: 'range', range: { start_span_id: span.id, start_offset: 0, end_span_id: span.id, end_offset: 4 }, anchorSpanId: span.id }, null)}>words</button>
+          <button type="button" data-testid={`selected-${span.id}`} onClick={() => onAssignRange?.({ start_span_id: span.id, start_offset: 0, end_span_id: span.id, end_offset: 2, character_id: 'char-1' }, [{ ...span, text: 'as seen' }])}>selected</button>
+          <button type="button" data-testid={`held-${span.id}`} onClick={() => onPaintTarget?.({ kind: 'spans', spanIds: [span.id], anchorSpanId: span.id }, null, [{ ...span, text: 'as seen' }])}>held</button>
           <button type="button" data-testid={`render-${span.id}`} onClick={() => onGenerateBatch?.([span.id])}>render</button>
         </span>
       ))}
@@ -204,6 +207,16 @@ function buildChapter(id: string, audio_status = 'ready') {
   };
 }
 
+/** Set when the line holds another cue by the time it is removed. */
+let removedByServer: unknown = null;
+/** Set when the save fails. */
+let nothingSaved = false;
+
+let watchSaved: ((saved: any) => void) | undefined;
+const savePaint = (lines: any[]) => watchSaved?.({
+  body: { assignments: [{ span_ids: lines.map((line) => line.id) }], range_assignments: [] }, before: [], after: [],
+});
+
 function mockStudioChapter(chapterId: string, overrides: Record<string, unknown> = {}) {
   latestStudioChapterState = {
     chapter: { id: chapterId, title: chapterId, text_content: 'text', word_count: 2, char_count: 4, sent_count: 1 } as never,
@@ -226,9 +239,20 @@ function mockStudioChapter(chapterId: string, overrides: Record<string, unknown>
     handleGenerateWithFallback: vi.fn(),
     renderAfterLeaving: vi.fn(),
     handleScriptAssign: vi.fn(),
-    handleScriptAssignRange: vi.fn(),
-    handleScriptAssignEntries: vi.fn(),
-    flushAssignments: vi.fn().mockResolvedValue(undefined),
+    // As the collector does: a saved removal reports the cues it took away.
+    handleScriptAssignRange: vi.fn(async (range: any, _c: unknown, _p: unknown, _o: unknown, extras?: any) => {
+      if (extras?.seen && extras.performanceData === null) extras.onSaved?.(removedByServer ?? cuesUnder({ range }, extras.seen));
+    }),
+    handleScriptAssignEntries: vi.fn(async (entries: any[], _o: unknown, options?: any) => {
+      if (options?.seen && !nothingSaved) options.onSaved?.(removedByServer ?? cuesUnder({ lineIds: entries.flatMap((e) => e.span_ids) }, options.seen));
+    }),
+    watchSaves: vi.fn((watch: (saved: any) => void) => { watchSaved = watch; }),
+    // Every drawn line counts as painted and saved, so what is left to tell them apart is the voice.
+    flushAssignments: vi.fn(async () => {
+      const lines = latestStudioChapterState.scriptViewData?.spans ?? [];
+      savePaint(lines);
+      return lines;
+    }),
     effectiveSelectedVoice: 'voice-1',
     effectivePendingSegmentIds: new Set(),
     chapterRenderRenderingSegmentIds: new Set(),
@@ -492,7 +516,8 @@ describe('CastTool', () => {
       renderCast();
       act(() => shell.exit?.());
       expect(flushAssignments).toHaveBeenCalled();
-      await act(async () => settle(scriptData([span('a', null), span('a2', 'marcus')])));
+      const lines = scriptData([span('a', null), span('a2', 'marcus')]).spans;
+      await act(async () => { savePaint(lines); settle(lines); });
       expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledWith(['a2']);
     });
 
@@ -782,7 +807,7 @@ describe('CastTool painting', () => {
         rendering: {},
         performance: { delivery: { pace: 'slow', pitch: null, volume: null, pause_before_ms: null, pause_after_ms: null, emphasis: [] }, acting_note: 'voice catches' },
       },
-    }], expect.any(Function));
+    }], expect.any(Function), { keepVoice: true, seen: expect.any(Array) });
   });
 
   it('clicking a cue glyph reopens the Cue Editor with that line’s cue', async () => {
@@ -809,7 +834,7 @@ describe('CastTool painting', () => {
     const newer = { kind: 'narration', rendering: {}, performance: { delivery: { volume: 'shout' } } };
     const serverHas = (performance_data: unknown) => vi.mocked(api.fetchScriptView).mockResolvedValue({
       base_revision_id: 'rev-now',
-      spans: [{ id: 's1', character_id: null, speaker_profile_name: 'Fake - A', performance_data }],
+      spans: [{ id: 's1', order_index: 0, text: 's1 text', character_id: null, speaker_profile_name: 'Fake - A', performance_data }],
     } as never);
 
     const removeCue = async () => {
@@ -837,24 +862,112 @@ describe('CastTool painting', () => {
       }));
     });
 
-    it('keeps the voice on a removal from some words, and Undo restores the split-off pieces', async () => {
+    const piece = (id: string, order_index: number, text: string) => ({ id, order_index, text, character_id: null, speaker_profile_name: 'Fake - A', performance_data: null });
+    const restored = (id: string) => expect.objectContaining({
+      assignments: [{ span_ids: [id], character_id: null, speaker_profile_name: 'Fake - A', performance_data: cue }],
+      range_assignments: [],
+    });
+
+    it('keeps the voice on a removal from some words, and Undo restores only those words', async () => {
       toasts.length = 0;
       vi.mocked(api.saveScriptAssignments).mockClear();
-      vi.mocked(api.fetchScriptView).mockResolvedValue({
-        base_revision_id: 'rev-split',
-        spans: ['s1', 'new-1'].map((id) => ({ id, character_id: null, speaker_profile_name: 'Fake - A', performance_data: null })),
-      } as never);
+      const after = { base_revision_id: 'rev-split', spans: [piece('s1', 0, 's1 t'), piece('new-1', 1, 'ext')] } as never;
+      vi.mocked(api.fetchScriptView).mockResolvedValue(after);
+      vi.mocked(api.saveScriptAssignments).mockResolvedValue(after);
       renderPainting([line('s1', null, { speaker_profile_name: 'Fake - A', performance_data: cue })]);
       fireEvent.keyDown(window, { key: 'p' });
       const words = await screen.findByTestId('words-s1');
       fireEvent.click(words);
       fireEvent.click(within(await screen.findByTestId('cue-editor')).getByRole('button', { name: 'Remove cue' }));
-      expect(latestStudioChapterState.handleScriptAssignRange.mock.calls.at(-1)?.[4]).toEqual({ performanceData: null, keepVoice: true });
+      expect(latestStudioChapterState.handleScriptAssignRange.mock.calls.at(-1)?.[4]).toEqual({ performanceData: null, keepVoice: true, seen: expect.any(Array), onLost: expect.any(Function), onSaved: expect.any(Function) });
       toasts[0].action?.onClick();
-      await waitFor(() => expect(api.saveScriptAssignments).toHaveBeenCalledWith('c1', expect.objectContaining({
-        base_revision_id: 'rev-split',
-        assignments: ['s1', 'new-1'].map((id) => ({ span_ids: [id], character_id: null, speaker_profile_name: 'Fake - A', performance_data: cue })),
-      })));
+      await waitFor(() => expect(api.saveScriptAssignments).toHaveBeenCalledWith('c1', restored('s1')));
+      expect(api.saveScriptAssignments).toHaveBeenCalledTimes(1);
+    });
+
+    it('restores the pieces split off a whole line, not only the first', async () => {
+      toasts.length = 0;
+      vi.mocked(api.saveScriptAssignments).mockClear();
+      // A paint that was waiting split the line before the removal saved.
+      const after = { base_revision_id: 'rev-split', spans: [piece('s1', 0, 's1 '), piece('new-1', 1, 'text'), piece('s2', 2, 's2 text')] } as never;
+      vi.mocked(api.fetchScriptView).mockResolvedValue(after);
+      vi.mocked(api.saveScriptAssignments).mockResolvedValue(after);
+      renderPainting([line('s1', null, { performance_data: cue }), line('s2', null, { order_index: 1 })]);
+      fireEvent.click(screen.getByTestId('glyph-s1'));
+      fireEvent.click(within(await screen.findByTestId('cue-editor')).getByRole('button', { name: 'Remove cue' }));
+      toasts[0].action?.onClick();
+      await waitFor(() => expect(api.saveScriptAssignments).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(api.saveScriptAssignments).mock.calls.map((call) => call[1])).toEqual([restored('s1'), restored('new-1')]);
+    });
+
+    it('writes nothing onto a line that has since become a stage direction', async () => {
+      serverHas(STAGE);
+      await removeCue();
+      toasts[0].action?.onClick();
+      await waitFor(() => expect(toasts.at(-1)?.message).toBe('Could not undo. This line has changed.'));
+      expect(api.saveScriptAssignments).not.toHaveBeenCalled();
+    });
+
+    it('keeps the Undo when some lines of the removal saved', async () => {
+      await removeCue();
+      dismissed.length = 0;
+      const options = latestStudioChapterState.handleScriptAssignEntries.mock.calls.at(-1)?.[2];
+      act(() => { options.onSaved?.([]); options.onLost(); });
+      expect(dismissed).toEqual([]);
+    });
+
+    it('tells a conflict what to do now and asks for no reload', async () => {
+      await removeCue();
+      latestStudioChapterState.setConfirmConfig.mockClear();
+      latestStudioChapterState.loadChapter.mockClear();
+      act(() => latestStudioChapterState.handleScriptAssignEntries.mock.calls.at(-1)?.[1]());
+      const dialog = latestStudioChapterState.setConfirmConfig.mock.calls.at(-1)?.[0];
+      expect(dialog.isAlert).toBe(true);
+      expect(dialog.message).toBe('This chapter was changed somewhere else, so your change was not saved. The page now shows the newest version. Paint the named words again.');
+      dialog.onConfirm();
+      expect(latestStudioChapterState.loadChapter).not.toHaveBeenCalled();
+    });
+
+    it('puts back the cue that was on the line when it was removed', async () => {
+      const newer = { kind: 'narration', rendering: {}, performance: { acting_note: 'newer' } };
+      const painted = cuesUnder({ lineIds: ['s1'] }, [line('s1', null, { performance_data: cue })] as never)[0].painted;
+      removedByServer = [{ id: 's1', painted, data: newer }];
+      serverHas(null);
+      await removeCue();
+      removedByServer = null;
+      toasts[0].action?.onClick();
+      await waitFor(() => expect(vi.mocked(api.saveScriptAssignments).mock.calls.at(-1)?.[1].assignments?.[0].performance_data).toEqual(newer));
+    });
+
+    it('takes the Undo back when the removal does not save', async () => {
+      nothingSaved = true;
+      await removeCue();
+      nothingSaved = false;
+      dismissed.length = 0;
+      act(() => latestStudioChapterState.handleScriptAssignEntries.mock.calls.at(-1)?.[2].onLost());
+      expect(dismissed).toContain('cue-undo:s1');
+    });
+
+    it('reads the chapter back when an Undo save fails', async () => {
+      serverHas(null);
+      await removeCue();
+      latestStudioChapterState.loadChapter.mockClear();
+      vi.mocked(api.saveScriptAssignments).mockRejectedValueOnce(new Error('down'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      toasts[0].action?.onClick();
+      await waitFor(() => expect(latestStudioChapterState.loadChapter).toHaveBeenCalledWith('undo-cue-removal'));
+    });
+
+    it('says some words were left when only some can be restored', async () => {
+      toasts.length = 0;
+      const after = { base_revision_id: 'rev-split', spans: [piece('s1', 0, 's1 '), { ...piece('new-1', 1, 'text'), performance_data: STAGE }, piece('s2', 2, 's2 text')] } as never;
+      vi.mocked(api.fetchScriptView).mockResolvedValue(after);
+      vi.mocked(api.saveScriptAssignments).mockResolvedValue(after);
+      renderPainting([line('s1', null, { performance_data: cue }), line('s2', null, { order_index: 1 })]);
+      fireEvent.click(screen.getByTestId('glyph-s1'));
+      fireEvent.click(within(await screen.findByTestId('cue-editor')).getByRole('button', { name: 'Remove cue' }));
+      toasts[0].action?.onClick();
+      await waitFor(() => expect(toasts.at(-1)?.message).toBe('Some words were left as they are.'));
     });
 
     it('changes nothing and says so when the server line has a newer cue', async () => {
@@ -896,6 +1009,72 @@ describe('CastTool painting', () => {
       fireEvent.click(save);
       await waitFor(() => expect(dismissed).toEqual(['cue-undo:s1']));
     });
+  });
+
+  describe('lines that move between a click and the save', () => {
+    const redraw = (spans: unknown[]) => act(() => {
+      mockStudioChapter('c1', {
+        characters: [],
+        scriptViewData: { chapter_id: 'c1', base_revision_id: 'rev-2', paragraphs: [{ id: 'p', span_ids: spans.map((s: any) => s.id) }], spans, render_batches: [], audio_groups: [] },
+        handleScriptAssignEntries: latestStudioChapterState.handleScriptAssignEntries,
+      });
+      shell.setNumbers?.(true);
+    });
+    const saveNote = async () => {
+      const editor = await screen.findByTestId('cue-editor');
+      fireEvent.change(within(editor).getByLabelText('Acting note'), { target: { value: 'firm' } });
+      fireEvent.click(await within(editor).findByRole('button', { name: 'Save cue' }));
+    };
+
+    it.each([
+      ['the line is now another one', [line('s1', null, { text: 'other' }), line('new-1', null, { order_index: 1 })]],
+      ['the line is gone', [line('s9', null)]],
+    ])('a cue is sent with the lines seen when the editor opened: %s', async (_name, after) => {
+      const before = [line('s1', null)];
+      renderPainting(before);
+      fireEvent.keyDown(window, { key: 'p' });
+      fireEvent.click(await screen.findByTestId('paint-s1'));
+      redraw(after);
+      expect(screen.getByTestId('cue-editor')).toHaveTextContent('s1 text');
+      await saveNote();
+
+      const [entries, , options] = latestStudioChapterState.handleScriptAssignEntries.mock.calls.at(-1)!;
+      expect(entries.map((e: any) => e.span_ids)).toEqual([['s1']]);
+      expect(options.seen).toEqual(before);
+    });
+
+    it.each(['voice', 'stage', 'cue'])('a %s paint kept from the press is sent with the lines seen then', async (tool) => {
+      renderPainting([line('s1', null)]);
+      if (tool === 'voice') fireEvent.click(screen.getByTestId('arm-char-1'));
+      else fireEvent.keyDown(window, { key: tool === 'stage' ? 's' : 'p' });
+      fireEvent.click(await screen.findByTestId('held-s1'));
+      if (tool === 'cue') await saveNote();
+      const extras = tool === 'cue'
+        ? latestStudioChapterState.handleScriptAssignEntries.mock.calls.at(-1)?.[2]
+        : latestStudioChapterState.handleScriptAssign.mock.calls.at(-1)?.[4];
+      expect(extras?.seen?.[0].text).toBe('as seen');
+    });
+
+    it('a selection assigned from the toolbar is sent with the lines it was made on', async () => {
+      renderPainting([line('s1', null)]);
+      fireEvent.click(screen.getByTestId('arm-char-1'));
+      fireEvent.click(await screen.findByTestId('selected-s1'));
+      expect(latestStudioChapterState.handleScriptAssignRange.mock.calls.at(-1)?.[4]?.seen?.[0].text).toBe('as seen');
+    });
+  });
+
+  it('says Saving while paints are still waiting', () => {
+    mockBookDataContext();
+    mockStudioChapter('c1', { assignPending: true, hasUnsavedChanges: false, scriptViewData: { chapter_id: 'c1', base_revision_id: 'rev', paragraphs: [], spans: [], render_batches: [], audio_groups: [] } });
+    render(
+      <MemoryRouter initialEntries={['/book/book-1/chapter/c1']}>
+        <WorkspaceHarness>
+          <Routes><Route path="/book/:bookId/chapter/:chapterId" element={<StatefulCast />} /></Routes>
+        </WorkspaceHarness>
+      </MemoryRouter>,
+    );
+
+    expect(shell.status?.saveState).toBe('saving');
   });
 
   it('Match Voice picks up a clicked line’s voice and arms that brush', async () => {

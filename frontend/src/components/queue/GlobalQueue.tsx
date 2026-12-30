@@ -52,6 +52,8 @@ interface GlobalQueueProps {
      * the top of the page, above the section it controls).
      */
     historyFilterControls?: React.ReactNode;
+    /** Shown above the active list; the slide-out never shows it. */
+    attentionSection?: React.ReactNode;
     /** engine_id -> live effective concurrency cap (W-PAR task 014). Passed through to QueueItem's render monitor caption. */
     engineCaps?: Record<string, number>;
     /** Undo state owned by a host that outlives this view (see useGlobalQueue). */
@@ -69,6 +71,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
     engines = [],
     historyFilter = 'All',
     historyFilterControls,
+    attentionSection,
     engineCaps,
     pendingDeletes,
 }) => {
@@ -314,11 +317,12 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
             <header className="global-queue-header" style={{
                 display: 'flex',
                 flexDirection: compact ? 'column' : 'row',
+                flexWrap: 'wrap',
                 justifyContent: 'space-between',
                 alignItems: compact ? 'flex-start' : 'flex-end',
                 paddingBottom: 'var(--space-4)',
                 borderBottom: '1px solid var(--border)',
-                gap: compact ? 'var(--space-4)' : '0'
+                gap: compact ? 'var(--space-4)' : 'var(--space-3)'
             }}>
                 <div className="global-queue-header__title">
                     {/* Only the full-page route shows this heading; a compact host
@@ -377,6 +381,8 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                     />
                 </div>
             </header>
+
+            {!compact && attentionSection}
 
             {chapterJobs.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '5rem var(--space-6)', background: 'var(--surface)', borderRadius: '20px', border: '2px dashed var(--border)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-5)', color: 'var(--text-muted)' }}>

@@ -469,10 +469,10 @@ describe('ChapterTable', () => {
     // Prop must NOT fire yet — modal must appear first.
     expect(onQueueChapter).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Rebuild Chapter Audio?')).toBeInTheDocument();
+    expect(within(dialog).getByText('Render this chapter again?')).toBeInTheDocument();
 
     // Confirm → prop fires.
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Rebuild' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Render again' }));
     // The confirm promises to overwrite the render, so it must ask for a rebuild.
     expect(onQueueChapter).toHaveBeenCalledWith(chapters[1], { rebuild: true });
   });

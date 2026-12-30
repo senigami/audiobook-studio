@@ -89,6 +89,36 @@ def _add_annotated_segment_counts(conn, chapters: List[Dict[str, Any]]) -> None:
             chap["done_segments_count"] = (chap.get("done_segments_count") or 0) + 1
 
 
+def list_chapters_needing_attention() -> List[Dict[str, Any]]:
+    """Chapters that still have a failed render or line, newest first.
+
+    A render that failed without marking any line counts while it is the
+    chapter's newest finished job.
+    """
+    latest = """(SELECT q.{col} FROM processing_queue q
+                 WHERE q.chapter_id = c.id AND q.status IN ('done', 'failed')
+                 ORDER BY q.completed_at DESC, q.rowid DESC LIMIT 1)"""
+    failed_lines = """(SELECT COUNT(*) FROM chapter_segments s
+                       WHERE s.chapter_id = c.id AND s.audio_status IN ('error', 'failed'))"""
+    with _db_lock:
+        with get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(f"""
+                SELECT c.id, c.project_id, c.title,
+                       {failed_lines} AS failed_lines,
+                       COALESCE({latest.format(col="completed_at")}, c.text_last_modified, 0) AS failed_at,
+                       {_segment_counts_sql(alias="c")}
+                FROM chapters c
+                WHERE {failed_lines} > 0
+                   OR c.audio_status IN ('error', 'failed')
+                   OR (COALESCE(c.audio_status, '') != 'done' AND {latest.format(col="status")} = 'failed')
+                ORDER BY failed_at DESC
+            """)
+            chapters = [dict(row) for row in cursor.fetchall()]
+            _add_annotated_segment_counts(conn, chapters)
+    return chapters
+
+
 def create_chapter(project_id: str, title: str, text_content: Optional[str] = None, sort_order: int = 0, predicted_audio_length: float = 0.0, char_count: int = 0, word_count: int = 0) -> str:
     if text_content:
         text_content = normalize_line_endings(text_content)

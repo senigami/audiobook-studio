@@ -37,7 +37,7 @@ export const useToast = () => {
 
   const showToast = useCallback((message: string, action?: ToastAction, options?: ToastOptions) => {
     const id = nextIdRef.current++;
-    const ms = options?.tone === 'error' && action ? TOAST_ERROR_ACTION_MS : action ? TOAST_UNDO_MS : TOAST_VISIBLE_MS;
+    const ms = options?.ms ? options.ms : options?.tone === 'error' && action ? TOAST_ERROR_ACTION_MS : action ? TOAST_UNDO_MS : TOAST_VISIBLE_MS;
     timersRef.current.set(id, setTimeout(() => {
       timersRef.current.delete(id);
       setToasts(prev => prev.filter(t => t.id !== id));

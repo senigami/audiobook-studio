@@ -22,6 +22,7 @@ Rendering happens in the background, so you can keep editing chapter twelve whil
 - **Pause and resume:** pausing keeps every waiting chapter. Resume starts them again. If the queue was paused when Studio closed, chapters stay parked until you resume.
 - **Cancel a running render:** Studio asks first (**Stop Rendering** or **Keep Rendering**), then stops it right away. There is no Undo. Lines already rendered are kept. The chapter's **Stop All** and **...** > **Stop rendering** work the same way.
 - **Remove a waiting row:** a row that hasn't started hides at once with an **Undo** for 10 seconds.
+- **Needs attention:** the full page lists every chapter that still has a failed render or line. A row opens the chapter.
 - **Clear Completed** and **Clear All Jobs** tidy the history.
 - **Retry:** a failed row can retry all of its segments at once.
 

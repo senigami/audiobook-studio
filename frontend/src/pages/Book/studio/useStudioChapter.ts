@@ -28,6 +28,8 @@ export interface StudioConfirmConfig {
   onConfirm: () => void | Promise<void>;
   isDestructive?: boolean;
   confirmText?: string;
+  /** Only the confirm button: there is nothing to cancel. */
+  isAlert?: boolean;
   cancelText?: string;
 }
 
@@ -137,6 +139,9 @@ export function useStudioChapter({
     handleScriptAssignRange,
     handleScriptAssignEntries,
     flushAssignments,
+    watchSaves,
+    assignFailed,
+    assignPending,
     handleUpdateCharacterColor,
     handleGenerate,
     executeQueue,
@@ -1014,6 +1019,9 @@ export function useStudioChapter({
     handleScriptAssignRange,
     handleScriptAssignEntries,
     flushAssignments,
+    watchSaves,
+    assignFailed,
+    assignPending,
     handleUpdateCharacterColor,
     handleGenerate,
     handleGenerateWithFallback,

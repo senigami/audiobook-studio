@@ -5,6 +5,7 @@ import { api } from '@/api';
 import { BookLayout } from '@/pages/Book/BookLayout';
 
 vi.mock('@/api', () => ({ api: {
+  fetchScriptView: vi.fn(() => Promise.resolve({ spans: [] })),
   fetchProject: vi.fn(), fetchChapters: vi.fn(), fetchCharacters: vi.fn(),
   fetchProjectAudiobooks: vi.fn(), fetchProjectBackups: vi.fn(), updateChapter: vi.fn(),
 } }));

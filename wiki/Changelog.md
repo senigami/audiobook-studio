@@ -2,6 +2,41 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-29 (small fixes before 2.0)
+
+- **Failed chapters are easy to find:** the **Queue** page lists them under **Needs attention**, and each row opens the chapter.
+- **Retry stays in view:** the failed-lines bar now sits above the status bar. After the last failed line works, the chapter no longer shows an error.
+- **Switches that are off are easier to see.**
+- **Phone:** each chapter row says its status after the word count.
+- **Plainer words** on Welcome, **Publish** and **Cast**, and every "render again" question now reads the same.
+
+## [Fixed] - 2026-12-29 (small fixes before 2.0)
+
+- Typing right after adding a chapter no longer switches modes or loses letters.
+- Painting words very quickly in **Cast** no longer drops any.
+- A voice in **Cast** that cannot be saved now says which words to paint again, and the page shows what was really saved.
+- Adding or removing a cue changes only the cue, even while another paint is still saving.
+- Painting quickly in **Cast** no longer puts a voice on the wrong word or misses one.
+- A cue or selection now lands on the words you picked, even if the lines change while the editor is open.
+- **Undo** stays when only part of a cue removal fails to save.
+- A click in **Cast** is no longer lost when a save redraws the page during it.
+- **Cast** shows Saving until every paint has been saved.
+- Switching mode or chapter right after painting no longer throws away paints that were still saving.
+- If you change the text in **Write** while paints are still saving, **Cast** names the words to paint again.
+- Leaving **Cast** renders only the lines you painted there, not ones whose paint failed or that you changed in **Write**.
+- Text you delete from a chapter in **Write** stays deleted when you come back.
+- When several paints fail to save, the message names each lost paint by its first few words, five at most. A cue that could not be removed no longer offers Undo.
+- If a chapter was changed somewhere else, **Cast** shows the newest version and asks you to paint the named words again.
+- If Undo cannot bring every removed cue back, Studio says some words were left as they are.
+- **Render error** stays until every failed line has rendered again.
+- Typing in a new chapter is kept even when Studio is slow to add it.
+- The failed-lines bar counts lines the same way **Needs attention** does, and stays until none is failed.
+- **Settings** no longer shows an engine that cannot speak by itself as the default.
+- Retrying failed lines waits while the chapter is already rendering.
+- The header and the **Contents** page now agree on how many chapters are rendered.
+- Queueing just after startup says the engines are still starting.
+- **New voice** no longer offers an engine that cannot speak by itself, and a voice with a missing default version still works.
+
 ## [Changed] - 2026-12-29 (performance cues)
 
 - **Cues change how a cloud voice reads, where the voice can act them:** with a current ElevenLabs engine plugin on Eleven v4, v4 Turbo or v3, Whisper, Shout, Scared and the other cues are sent as audio tags. Volume is now a menu with Whisper and Shout. The cue editor says whether the line's voice will act the cue, offers to switch the model when that helps, names any part it will ignore, and an ignored cue shows in amber. If the new model does not work with your key, Studio goes back to the old one. XTTS does not act cues.

@@ -14,7 +14,8 @@
     "series_position": null,
     "speaker_profile_name": null,
     "status": "casting",
-    "updated_at": 1798585365.906304
+    "updated_at": 1798585365.906304,
+    "needs_attention": []
    },
    {
     "author": "T. Okafor",
@@ -29,7 +30,8 @@
     "series_position": null,
     "speaker_profile_name": null,
     "status": "casting",
-    "updated_at": 1798585365.904555
+    "updated_at": 1798585365.904555,
+    "needs_attention": []
    },
    {
     "author": "J. Marlow",
@@ -44,7 +46,8 @@
     "series_position": null,
     "speaker_profile_name": null,
     "status": "casting",
-    "updated_at": 1798585365.9019022
+    "updated_at": 1798585365.9019022,
+    "needs_attention": []
    },
    {
     "author": "R. Ashby",
@@ -59,7 +62,16 @@
     "series_position": null,
     "speaker_profile_name": null,
     "status": "casting",
-    "updated_at": 1798585365.860459
+    "updated_at": 1798585365.860459,
+    "needs_attention": [
+     {
+      "chapter_id": "ch-vale-4",
+      "title": "Rain on the Hill",
+      "failed_lines": 1,
+      "total_lines": 3,
+      "failed_at": 1798585365.860459
+     }
+    ]
    }
   ],
   "/api/projects/book-vale": {

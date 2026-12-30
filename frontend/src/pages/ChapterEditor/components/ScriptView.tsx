@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
+import { useKeptPress } from './useKeptPress';
 import {
   BookOpen,
   AlignLeft,
@@ -157,7 +158,8 @@ interface ScriptViewProps {
   playingSpanIds?: Set<string>;
   onPlaySpan?: (spanId: string) => void;
   onAssign?: (spanIds: string[]) => void;
-  onAssignRange?: (range: ScriptRangeAssignment) => void;
+  /** `seen` is the lines the selection was made on; the range names words in those. */
+  onAssignRange?: (range: ScriptRangeAssignment, seen: ScriptSpan[]) => void;
   activeCharacterId?: string | null;
   engines?: TtsEngine[];
   speakerProfiles?: SpeakerProfile[];
@@ -188,12 +190,13 @@ interface ScriptViewProps {
    * Receives each paint click resolved to the brush size. When given, clicks
    * route here instead of onAssign.
    */
-  onPaintTarget?: (target: PaintTarget, anchor: LineAnchor | null) => void;
+  /** `seen` is given when the lines were redrawn during the press: the target names those. */
+  onPaintTarget?: (target: PaintTarget, anchor: LineAnchor | null, seen?: ScriptSpan[]) => void;
   /** Match Voice: Alt-click (or any click while armed) samples a line's voice. */
   onMatchVoice?: (span: ScriptSpan) => void;
   matchVoiceArmed?: boolean;
   /** Opens the Cue Editor for a line (gutter glyph or cue capsule). */
-  onOpenCue?: (spanId: string, anchor: LineAnchor | null) => void;
+  onOpenCue?: (spanId: string, anchor: LineAnchor | null, seen?: ScriptSpan[]) => void;
   /** Why a line's cue will be ignored by its voice, or null. */
   cueIgnoredReason?: (span: ScriptSpan) => string | null;
   /** Show the annotation gutter and cue capsules. */
@@ -465,7 +468,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
   const [internalViewMode, setInternalViewMode] = useState<'book' | 'script' | 'stage'>('book');
   const [internalShowSafeText, setInternalShowSafeText] = useState(false);
   const [internalShowNumbers, setInternalShowNumbers] = useState(false);
-  const [pendingSelection, setPendingSelection] = useState<ScriptRangeAssignment | null>(null);
+  const [pendingSelection, setPendingSelection] = useState<{ range: ScriptRangeAssignment; seen: ScriptSpan[] } | null>(null);
   const [popoverPos, setPopoverPos] = useState<{ top: number; left: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const viewMode = controlledViewMode ?? internalViewMode;
@@ -597,6 +600,38 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
     return true;
   }, []);
 
+  /**
+   * What a press on the words or the cue marker means, decided from the lines
+   * on screen as it starts. Other buttons only ever use the browser's click.
+   */
+  const pressAction = (event: React.PointerEvent): (() => void) | null => {
+    const current = latestRef.current;
+    const pressed = event.target as Element;
+    const seen = data.spans;
+    const button = pressed.closest<HTMLElement>('button');
+    if (button) {
+      const markedId = button.dataset.pressSpan;
+      if (!markedId) return null;
+      const anchor = anchorOf(button);
+      return () => onOpenCue?.(markedId, anchor, seen);
+    }
+    const spanEl = pressed.closest<HTMLElement>('[data-span-id]');
+    const spanId = spanEl?.dataset.spanId;
+    if (spanEl && spanId) {
+      if (current.onMatchVoice && (event.altKey || current.matchVoiceArmed)) return null;
+      if (!current.paintArmed || !current.onPaintTarget) return null;
+      const target = resolvePaintTarget(spanId, spanEl, { x: event.clientX, y: event.clientY });
+      const anchor = anchorOf(spanEl);
+      return target && (() => latestRef.current.onPaintTarget?.(target, anchor, seen));
+    }
+    const paragraph = pressed.closest<HTMLElement>('[data-para-id]');
+    const ids = data.paragraphs?.find((para) => para.id === paragraph?.dataset.paraId)?.span_ids;
+    if (!paragraph || !ids?.length || current.matchVoiceArmed || !current.paintArmed || current.brushSize !== 'paragraph') return null;
+    const anchor = anchorOf(paragraph);
+    return () => latestRef.current.onPaintTarget?.({ kind: 'spans', spanIds: ids, anchorSpanId: ids[0] }, anchor, seen);
+  };
+  const keptPress = useKeptPress(data, pressAction);
+
   const roving = useRovingTabindex({
     itemCount: keyboardNav ? orderedSpanIds.length : 0,
     orientation: 'both',
@@ -670,7 +705,9 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
     return null;
   };
 
-  const handleSelection = () => {
+  const handleSelection = (event: React.MouseEvent) => {
+    // Releasing on the popover must not work the selection out again from lines that may have moved.
+    if ((event.target as Element).closest?.('.selection-popover')) return;
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || viewMode !== 'book') {
       setPendingSelection(null);
@@ -711,10 +748,13 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
     const endOffset = snapOffsetForServer(endText, range.endOffset, 'end');
 
     setPendingSelection({
-      start_span_id: startSpanId,
-      start_offset: startOffset,
-      end_span_id: endSpanId,
-      end_offset: endOffset,
+      range: {
+        start_span_id: startSpanId,
+        start_offset: startOffset,
+        end_span_id: endSpanId,
+        end_offset: endOffset,
+      },
+      seen: data.spans,
     });
 
     const rect = range.getBoundingClientRect();
@@ -893,6 +933,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
       return (
         <div
           key={para.id}
+          data-para-id={para.id}
           className={`book-paragraph ${paintable ? 'is-paintable' : ''}`}
           onClick={(event) => {
              // If we have a selection, don't trigger whole-paragraph assignment
@@ -1068,6 +1109,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
         (matchVoiceArmed || (altHeld && onMatchVoice)) ? 'is-matching-voice' : '',
       ].filter(Boolean).join(' ')}
       ref={containerRef}
+      {...keptPress}
       onMouseUp={handleSelection}
       onKeyDown={(event) => {
         const index = navTargetIndex(event);
@@ -1152,9 +1194,9 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
                 e.stopPropagation();
                 if (activeCharacterId) {
                   onAssignRange?.({
-                    ...pendingSelection,
+                    ...pendingSelection.range,
                     character_id: activeCharacterId
-                  });
+                  }, pendingSelection.seen);
                 }
                 setPendingSelection(null);
                 setPopoverPos(null);

@@ -6,7 +6,6 @@
  */
 
 import type { Job } from '@/types';
-import { ACTIVE_STATUSES } from '@/utils/jobStatus';
 
 export type RecoveryStep = 'retry' | 'engine-settings' | 'switch-voice';
 
@@ -44,15 +43,13 @@ export function dominantCode(codes: Array<string | null | undefined>): string | 
   return best;
 }
 
-/**
- * The chapter's newest render, only when it ended in failure and nothing for
- * the chapter is still queued or running. Newest by time, not by status rank:
- * `pickRelevantJob` ranks `done` above `failed`, so an older success would
- * hide a newer failure.
- */
-export function latestFailedRender(candidates: Job[]): Job | undefined {
-  if (candidates.some((job) => ACTIVE_STATUSES.has(job.status))) return undefined;
-  const when = (job: Job) => job.created_at ?? job.started_at ?? job.finished_at ?? 0;
-  const latest = candidates.reduce<Job | undefined>((best, job) => (!best || when(job) > when(best) ? job : best), undefined);
-  return latest?.status === 'failed' ? latest : undefined;
+/** Why lines failed, from this chapter's renders; a newer render's reason wins. */
+export function failureReasons(jobs: Job[]): Record<string, string | undefined> {
+  const reasons: Record<string, string | undefined> = {};
+  [...jobs]
+    .sort((a, b) => (a.created_at || 0) - (b.created_at || 0))
+    .forEach((job) => Object.entries(job.active_segments_map ?? {}).forEach(([id, entry]) => {
+      if (entry.phase === 'failed') reasons[id] = entry.reason_code;
+    }));
+  return reasons;
 }

@@ -18,13 +18,9 @@
   width: 48px;
   height: 26px;
   border-radius: 13px;
-  background: rgba(0, 0, 0, .18);
+  background: var(--switch-off-track);
   transition: background-color var(--dur-fast) var(--ease-standard);
   flex-shrink: 0;
-}
-
-[data-theme="dark"] .switch__track {
-  background: rgba(255, 255, 255, .18);
 }
 
 .switch--on .switch__track {

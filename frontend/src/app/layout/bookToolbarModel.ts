@@ -6,10 +6,14 @@ export const BOOK_STAGE_PANEL_ID = 'book-stage-panel';
 
 export const bookStageTabId = (stage: BookStage): string => `book-stage-tab-${stage}`;
 
+/** The one rule for "N of M chapters rendered": the chapter has its own finished audio. */
+export const isChapterRendered = (chapter: Chapter): boolean => chapter.audio_status === 'done';
+
+export const countRenderedChapters = (chapters: Chapter[]): number => chapters.filter(isChapterRendered).length;
+
 /**
  * "N of M chapters rendered" for the toolbar subtitle: the glance the old
- * sidebar book block gave, moved next to the title. Counts a chapter as
- * rendered on the same rule as the chapter workspace header.
+ * sidebar book block gave, moved next to the title.
  */
 export function summarizeChapterProgress(
   chapters: Chapter[] | undefined,
@@ -17,18 +21,10 @@ export function summarizeChapterProgress(
 ): string | null {
   if (!chapters) return null;
   if (chapters.length === 0) return 'No chapters yet';
-  let done = 0;
+  const done = countRenderedChapters(chapters);
   let rendering = 0;
   for (const chapter of chapters) {
-    const total = chapter.total_segments_count;
-    const doneSegments = chapter.done_segments_count;
-    const fullyRendered =
-      chapter.audio_status === 'done' ||
-      (typeof total === 'number' && typeof doneSegments === 'number' && total > 0 && doneSegments >= total);
-    if (fullyRendered) {
-      done += 1;
-      continue;
-    }
+    if (isChapterRendered(chapter)) continue;
     // Only a job that has started counts as rendering; a paused queue leaves
     // everything waiting, and "1 rendering" would be untrue.
     const started = jobs

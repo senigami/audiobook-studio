@@ -17,7 +17,8 @@ import { LexiconPanel } from '@/pages/Book/components/LexiconPanel';
 import { DirectorsConsole } from '@/pages/ChapterEditor/components/DirectorsConsole';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { pickRelevantJob } from '@/utils/jobSelection';
-import { latestFailedRender } from '@/pages/ChapterEditor/components/DirectorsConsole/failureRecovery';
+import { ACTIVE_STATUSES } from '@/utils/jobStatus';
+import { failureReasons } from '@/pages/ChapterEditor/components/DirectorsConsole/failureRecovery';
 import {
   BOOK_STAGE_LABELS,
   getLastStage,
@@ -131,7 +132,7 @@ function BookIdentityPublisher() {
 
 /** Chapter Workspace — renders when a chapter is opened from Contents. */
 function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: string }) {
-  const { actions, chapters, jobs, reload, project, engines, projectVoiceStatus, speakerProfiles } = useBookDataContext();
+  const { actions, chapters, jobs, reload, project, engines, projectVoiceStatus, speakerProfiles, segmentUpdate, chapterUpdate } = useBookDataContext();
   const navigate = useNavigate();
 
   const chapter = chapters.find((c) => c.id === chapterId);
@@ -152,17 +153,16 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
     [bookId, chapterId, jobs],
   );
 
-  // The newest render for this chapter, only when it ended in failure: a later
-  // successful or running render supersedes it.
-  const failedJob = useMemo(
-    () => latestFailedRender(
-      Object.values(jobs).filter((job) =>
-        job.project_id === bookId &&
-        (job.chapter_id === chapterId || job.chapter_file?.includes(chapterId)),
-      ),
-    ),
-    [bookId, chapterId, jobs],
-  );
+  const chapterJobs = Object.values(jobs).filter((job) =>
+    job.project_id === bookId &&
+    (job.chapter_id === chapterId || job.chapter_file?.includes(chapterId)));
+  // The failed bar reads the chapter's lines again when a render or a line changes.
+  const failedRefreshKey = [
+    ...chapterJobs.map((job) => `${job.id}:${job.status}`),
+    segmentUpdate?.chapterId === chapterId ? segmentUpdate.tick : 0,
+    chapterUpdate?.chapterId === chapterId ? chapterUpdate.tick : 0,
+  ].join('|');
+  const failedReasons = failureReasons(chapterJobs);
 
   // Why Render chapter cannot run, for modes that do not work it out
   // themselves (Cast checks the chapter's own voice).
@@ -217,7 +217,9 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
         }}
         wordCount={chapter?.word_count}
         chapterJob={chapterJob}
-        failedJob={failedJob}
+        failedReasons={failedReasons}
+        failedRefreshKey={failedRefreshKey}
+        renderActive={chapterJobs.some((job) => ACTIVE_STATUSES.has(job.status))}
         onOpenEngineSettings={() => navigate('/engines')}
         chapterAudioUrl={chapterAudioUrl}
         // Until the chapter loads its size and audio are unknown, so a click would skip both confirms.

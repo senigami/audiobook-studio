@@ -106,7 +106,7 @@ def test_update_speed(clean_voices):
     speeds = {profile["name"]: profile["speed"] for profile in response.json()}
     assert speeds == {"Speedy": 1.45}
 
-@patch("app.api.routers.voices_actions.create_orchestrator")
+@patch("app.orchestration.scheduler.orchestrator.create_orchestrator")
 def test_speaker_profile_test_endpoint(mock_orchestrator, clean_voices):
     # Create profile
     name = "Tester"
@@ -136,7 +136,7 @@ def test_speaker_profile_test_endpoint(mock_orchestrator, clean_voices):
     if test_out.exists():
         test_out.unlink()
 
-@patch("app.api.routers.voices_actions.create_orchestrator")
+@patch("app.orchestration.scheduler.orchestrator.create_orchestrator")
 def test_speaker_profile_test_endpoint_allows_latent_without_raw_samples(mock_orchestrator, clean_voices):
     name = "LatentTester"
     profile_dir = _new_voice_profile_dir(name)

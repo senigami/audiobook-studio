@@ -271,3 +271,11 @@ describe('Cast voices as chips (the phone sheet, collapsed)', () => {
     expect(onOpenAddVoice).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Cast inspector headings', () => {
+  it('follows the page title with second-level headings, so none is skipped', () => {
+    render(<Harness />);
+    expect(screen.getByRole('heading', { name: 'In this chapter', level: 2 })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
+  });
+});

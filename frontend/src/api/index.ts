@@ -305,10 +305,14 @@ export const api = {
     return parseApiResponse(res);
   },
   saveScriptAssignments: async (chapterId: string, payload: ScriptAssignmentsUpdate): Promise<ScriptViewResponse> => {
+    const body = JSON.stringify(payload);
     const res = await fetch(`/api/chapters/${chapterId}/script-view/assignments`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body,
+      // So a paint on its way survives the page closing. Browsers refuse a
+      // keepalive body over about 64 KB.
+      keepalive: body.length < 60_000
     });
     if (res.status === 409) {
       const errorData = await res.json();

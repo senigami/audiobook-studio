@@ -54,6 +54,10 @@ interface ChapterTextPanelProps {
    * wrapper to gate rail-tab switches (see DirtyGuardContext.tsx).
    */
   onDirtyChange?: (dirty: boolean) => void;
+  /** A render of the whole chapter is running or waiting. */
+  rendering?: boolean;
+  /** Goes up when the server says this chapter changed. */
+  updateTick?: number;
   /**
    * `'gated'` (default) preserves the Contents/Manuscript-stage behavior:
    * a produced chapter opens read-only behind an "Edit Text" → "Edit
@@ -115,8 +119,8 @@ function SaveChip({ state }: { state: ReturnType<typeof useChapterText>['saveSta
   return <span className="chapter-text-panel__chip">Editing</span>;
 }
 
-export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'gated', showTitle = true, EditorAside }: ChapterTextPanelProps) {
-  const chapterText = useChapterText(chapter, onSaved);
+export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, updateTick, variant = 'gated', showTitle = true, EditorAside }: ChapterTextPanelProps) {
+  const chapterText = useChapterText(chapter, onSaved, updateTick);
   const [showUnlockWarning, setShowUnlockWarning] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -130,10 +134,10 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
   // A new blank chapter takes the cursor, so typing goes into the text rather
   // than to the mode shortcuts.
   useEffect(() => {
-    if (variant === 'immediate' && !chapterText.loading && chapter?.char_count === 0 && !chapterText.text) {
+    if (variant === 'immediate' && chapter?.char_count === 0) {
       textareaRef.current?.focus();
     }
-  }, [chapter?.id, chapterText.loading]);
+  }, [chapter?.id]);
 
   // A draft the server refused (conflict) is unsaved too: autosave is paused,
   // so leaving would drop it.
@@ -223,7 +227,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
     <section className="chapter-text-panel" aria-label="Chapter preview">
       <div className="chapter-text-panel__header">
         <div>
-          <span className="chapter-text-panel__eyebrow">{eyebrowLabel(chapterText.lifecycle)}</span>
+          <span className="chapter-text-panel__eyebrow">{rendering || chapter.audio_status === 'processing' ? 'Rendering' : eyebrowLabel(chapterText.lifecycle)}</span>
           {showTitle && <h2>{chapterText.chapter?.title || chapter.title}</h2>}
         </div>
         {!canEditDirectly && (
@@ -268,7 +272,8 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, variant = 'g
           aria-label="Chapter manuscript text"
           value={chapterText.text}
           onChange={(event) => chapterText.setText(event.target.value)}
-          disabled={chapterText.loading}
+          // A blank chapter takes typing straight away; others stay focusable until loaded.
+          readOnly={chapterText.loading && chapter.char_count !== 0}
           className="chapter-text-panel__textarea"
           placeholder="Start typing your chapter text here…"
         />

@@ -143,7 +143,9 @@ export function AddVoiceSheet({
 
   const libraryVoices = useMemo<VoiceChoice[]>(() => speakers.map((speaker) => {
     const profiles = speakerProfiles.filter((profile) => profile.speaker_id === speaker.id);
-    const profileName = speaker.default_profile_name || getDefaultVoiceProfileName(profiles) || profiles[0]?.name;
+    // A stored default can name a variant that no longer exists.
+    const profileName = profiles.find((p) => p.name === speaker.default_profile_name)?.name
+      || getDefaultVoiceProfileName(profiles) || profiles[0]?.name;
     const profile = profiles.find((p) => p.name === profileName);
     if (!profileName) return null;
     return {
