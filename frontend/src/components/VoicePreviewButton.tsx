@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pause, Play } from 'lucide-react';
 import { useVoicePreview } from '@/hooks/useVoicePreview';
+import '@/components/VoicePreviewButton.css';
 
 interface VoicePreviewButtonProps {
   /** The saved sample; the button renders nothing without one. */
@@ -27,22 +28,10 @@ export const VoicePreviewButton: React.FC<VoicePreviewButtonProps> = ({ url, nam
         event.stopPropagation();
         preview.toggle(url, name);
       }}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: 28,
-        height: 28,
-        flexShrink: 0,
-        borderRadius: '50%',
-        border: '1px solid var(--border)',
-        background: 'var(--surface-light)',
-        color: 'var(--text-primary)',
-        cursor: 'pointer',
-        padding: 0,
-      }}
     >
-      {playing ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
+      <span className="voice-preview-btn__circle">
+        {playing ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
+      </span>
     </button>
   );
 };

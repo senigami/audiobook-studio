@@ -12,6 +12,7 @@ export function CastingStage() {
     actions,
     bookId,
     engines,
+    effectiveProjectVoice,
     mergedVoices,
     projectDefaultVoiceLabel,
     projectVoiceStatus,
@@ -46,6 +47,7 @@ export function CastingStage() {
         speakerProfiles={speakerProfiles}
         engines={engines}
         inheritedVoiceLabel={narratorVoice}
+        inheritedVoiceValue={effectiveProjectVoice}
         pinnedRow={(rollup) => {
           const counts = rollup?.narrator
             ? [plural(rollup.narrator.line_count, 'line'), plural(rollup.narrator.word_count, 'word')]
@@ -59,6 +61,7 @@ export function CastingStage() {
                 onChange={(voice) => void actions.handleProjectVoiceChange(voice)}
                 options={mergedVoices}
                 defaultLabel={projectDefaultVoiceLabel}
+                inheritedValue={effectiveProjectVoice}
                 rowTrigger={{
                   className: 'cast-stage-row__button',
                   ariaLabel: ['Narrator', narratorVoice, ...counts].join(', '),

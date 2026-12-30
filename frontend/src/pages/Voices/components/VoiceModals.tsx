@@ -88,7 +88,7 @@ export const NewVoiceModal: React.FC<NewVoiceModalProps> = ({ isOpen, onClose, v
                         ) : (
                             <>
                                 {engines.filter(canVoice).map((e, idx) => (
-                                    <option key={`${e.engine_id}-${idx}`} value={e.engine_id}>{e.display_name} {e.status !== 'ready' ? '(🚫 Needs Setup)' : ''}</option>
+                                    <option key={`${e.engine_id}-${idx}`} value={e.engine_id}>{e.display_name} {e.status !== 'ready' ? '(Needs setup)' : ''}</option>
                                 ))}
                             </>
                         )}
@@ -250,7 +250,7 @@ export const AddVariantModal: React.FC<AddVariantModalProps> = ({ isOpen, onClos
                         ) : (
                             <>
                                 {engines.filter(canVoice).map((e, idx) => (
-                                    <option key={`${e.engine_id}-${idx}`} value={e.engine_id}>{e.display_name} {e.status !== 'ready' ? '(🚫 Needs Setup)' : ''}</option>
+                                    <option key={`${e.engine_id}-${idx}`} value={e.engine_id}>{e.display_name} {e.status !== 'ready' ? '(Needs setup)' : ''}</option>
                                 ))}
                             </>
                         )}

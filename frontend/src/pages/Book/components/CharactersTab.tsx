@@ -24,6 +24,7 @@ interface CharactersTabProps {
   pinnedRow?: React.ReactNode | ((rollup: CharacterRollup | null) => React.ReactNode);
   /** Name of the voice a character with no voice of its own inherits (the book voice). */
   inheritedVoiceLabel?: string;
+  inheritedVoiceValue?: string;
 }
 
 const plural = (count: number, word: string) => `${count.toLocaleString()} ${word}${count === 1 ? '' : 's'}`;
@@ -40,7 +41,7 @@ function inheritedVoiceName(row: CharacterRollupRow | undefined, bookVoice: stri
   return bookVoice || 'Book default';
 }
 
-export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speakers, speakerProfiles, engines = [], pinnedRow, inheritedVoiceLabel }) => {
+export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speakers, speakerProfiles, engines = [], pinnedRow, inheritedVoiceLabel, inheritedVoiceValue }) => {
   const [characters, setCharacters] = useState<Character[]>([]);
   const [loading, setLoading] = useState(true);
   const [rollup, setRollup] = useState<CharacterRollup | null>(null);
@@ -255,6 +256,7 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
                 onChange={setNewVoice}
                 options={availableVoices}
                 defaultLabel="Unassigned (Default Speaker)"
+                inheritedValue={inheritedVoiceValue}
                 ariaLabel="Speaker"
                 style={{ width: '100%' }}
               />
@@ -343,6 +345,7 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
                         onChange={val => handleUpdateVoice(char.id, val)}
                         options={availableVoices}
                         defaultLabel={`Inherit (${inheritedVoiceLabel || 'Book default'})`}
+                        inheritedValue={inheritedVoiceValue}
                         rowTrigger={{
                           className: 'cast-stage-row__button',
                           ariaLabel: [char.name, voiceName, ...counts, capsule.label].join(', '),

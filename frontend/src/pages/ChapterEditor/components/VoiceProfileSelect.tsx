@@ -4,6 +4,8 @@ import { api } from '@/api';
 import type { VoiceMetadata } from '@/types';
 import type { VoiceOption } from '@/utils/voiceProfiles';
 import { VoicePreviewButton } from '@/components/VoicePreviewButton';
+import { FirstStartSpinner } from '@/components/FirstStartNote';
+import '@/pages/ChapterEditor/components/VoiceProfileSelect.css';
 import { getSnapshot, pause } from '@/store/playerBus';
 
 interface VoiceProfileSelectProps {
@@ -17,6 +19,8 @@ interface VoiceProfileSelectProps {
   /** Names the field, for a picker whose label is only text beside it. The chosen voice is read after it. */
   ariaLabel?: string;
   disabled?: boolean;
+  /** The voice the default row stands for, so that row can say why it can't be used. */
+  inheritedValue?: string;
   /** Voices (option values) heard in the current chapter: listed first under "In this chapter". */
   chapterVoices?: ReadonlySet<string>;
   /**
@@ -103,6 +107,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
   disabled = false,
   chapterVoices,
   rowTrigger,
+  inheritedValue,
 }) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -128,6 +133,9 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
     const bus = getSnapshot();
     if (bus.scope === 'preview' && bus.playing && bus.audioUrl && previewUrls.has(bus.audioUrl)) pause();
   };
+  // One line for the whole list while an engine's first check runs, not a word per voice.
+  const waitingOn = choices.find((opt) => opt.waiting_on)?.waiting_on;
+  const inheritedLabel = choices.find((opt) => opt.value === inheritedValue)?.disabled_label ?? '';
   const selected = choices.find((opt) => opt.value === value) ?? null;
   const triggerLabel = value ? (selected?.name ?? value) : defaultLabel;
 
@@ -142,7 +150,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
     };
     const out: Row[] = [];
     if (active.length === 0 && (!needle || defaultLabel.toLowerCase().includes(needle))) {
-      out.push({ kind: 'option', key: 'default', option: null, label: defaultLabel, subtitle: '', value: '' });
+      out.push({ kind: 'option', key: 'default', option: null, label: defaultLabel, subtitle: inheritedLabel, value: '' });
     }
     const visible = choices.filter(matches);
     const inChapter = visible.filter((opt) => chapterVoices?.has(opt.value));
@@ -154,7 +162,10 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
       key: `${opt.id}-${idx}`,
       option: opt,
       label: opt.character_name ? (opt.profile_name ?? opt.value) : opt.name,
-      subtitle: opt.character_name ? `Used by ${opt.character_name}` : describeVoice(metaFor(metadata, opt)),
+      subtitle: [
+        opt.disabled_label,
+        opt.character_name ? `Used by ${opt.character_name}` : describeVoice(metaFor(metadata, opt)),
+      ].filter(Boolean).join(' · '),
       value: opt.value,
     });
     const add = (heading: string, list: VoiceOption[]) => {
@@ -174,7 +185,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
     add('Library', shown);
     if (shown.length < library.length) out.push({ kind: 'show-all', key: 'show-all', total: libraryTotal });
     return out;
-  }, [choices, defaultLabel, query, filters, metadata, chapterVoices, showAll, value]);
+  }, [choices, defaultLabel, inheritedLabel, query, filters, metadata, chapterVoices, showAll, value]);
 
   const optionRows = rows.filter((row): row is Extract<Row, { kind: 'option' }> => row.kind === 'option');
   const isChoosable = (row: Extract<Row, { kind: 'option' }>) => !row.option?.disabled;
@@ -327,7 +338,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
             overflow: 'hidden',
           }}
         >
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0.5rem 0.75rem', borderBottom: '1px solid var(--border)' }}>
+          <label className="voice-picker__search">
             <Search size={14} aria-hidden="true" />
             <input
               ref={searchRef}
@@ -343,9 +354,15 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
                 setHighlight(0);
               }}
               onKeyDown={onSearchKeyDown}
-              style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--text-primary)', fontSize: 'var(--type-callout)' }}
+              className="voice-picker__search-input"
             />
           </label>
+          {waitingOn && (
+            <p className="voice-picker__waiting" role="status">
+              <FirstStartSpinner size={14} />
+              {waitingOn} is getting ready. Voices turn on by themselves.
+            </p>
+          )}
           {FILTER_FIELDS.some(({ key }) => chipValues[key].length > 0) && (
             <div role="group" aria-label="Filter voices" style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '0.4rem 0.75rem', borderBottom: '1px solid var(--border)' }}>
               {FILTER_FIELDS.filter(({ key }) => chipValues[key].length > 0).map(({ key, label }) => (
@@ -418,6 +435,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
                     aria-disabled={isDisabled || undefined}
                     title={row.option?.disabled_reason || undefined}
                     onClick={() => choose(row)}
+                    className="voice-picker__option"
                     style={{
                       flex: 1,
                       minWidth: 0,
@@ -426,7 +444,6 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
                       color: isDisabled ? 'var(--text-muted)' : 'var(--text-primary)',
                       cursor: isDisabled ? 'not-allowed' : 'pointer',
                       fontWeight: row.value === value ? 600 : 400,
-                      minHeight: 40,
                       display: 'flex',
                       flexDirection: 'column',
                       justifyContent: 'center',
@@ -434,7 +451,7 @@ export const VoiceProfileSelect: React.FC<VoiceProfileSelectProps> = ({
                   >
                     <span style={{ overflowWrap: 'anywhere' }}>{row.label}</span>
                     {row.subtitle && (
-                      <span style={{ fontSize: 'var(--type-caption)', fontWeight: 400, color: 'var(--text-muted)' }}>{row.subtitle}</span>
+                      <span style={{ fontSize: 'var(--type-caption)', fontWeight: 400, color: isDisabled ? 'var(--text-secondary)' : 'var(--text-muted)' }}>{row.subtitle}</span>
                     )}
                   </div>
                   {row.option && <VoicePreviewButton url={row.option.preview_url} name={row.label} />}
