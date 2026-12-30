@@ -61,6 +61,14 @@ export function firstStartReason(engine: TtsEngine | null | undefined): string |
   return null;
 }
 
+/** One sentence for a wait or a missing key; null when the engine is just off, not set up, or fine. */
+export function engineWaitReason(engine: TtsEngine | null | undefined): string | null {
+  const waiting = firstStartReason(engine);
+  if (waiting || !engine) return waiting;
+  if (engine.enabled && engine.status === 'ready') return null;
+  return isMissingKey(engine) ? `${engine.display_name} needs a key. Add it on the Engines page.` : null;
+}
+
 /**
  * The few words saying why a voice on this engine can't be used. A missing key
  * comes before "off", since the engine cannot be turned on without it.

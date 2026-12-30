@@ -1,5 +1,5 @@
 import type { SpeakerProfile, Speaker, TtsEngine, VoiceEngine, Character } from '@/types';
-import { firstStartReason, unusableVoiceWord, voiceEngineEntry } from '@/utils/firstStart';
+import { engineWaitReason, unusableVoiceWord, voiceEngineEntry } from '@/utils/firstStart';
 
 export interface VoiceOption {
     id: string;
@@ -183,7 +183,7 @@ export function buildVoiceOptions(
             let disabledReason = '';
             if (!selectable) {
                 const finalEngineLabel = formatVoiceEngineLabel(finalEngineId);
-                const waiting = firstStartReason(matchingEngine);
+                const waiting = engineWaitReason(matchingEngine);
                 if (!matchingEngine) {
                     disabledReason = `Engine ${finalEngineId} not found`;
                 } else if (waiting) {
@@ -220,7 +220,7 @@ export function buildVoiceOptions(
             let disabledReason = '';
             if (!selectable) {
                 const finalEngineLabel = formatVoiceEngineLabel(finalEngineId);
-                const waiting = firstStartReason(matchingEngine);
+                const waiting = engineWaitReason(matchingEngine);
                 if (!matchingEngine) {
                     disabledReason = `Engine ${finalEngineId} not found`;
                 } else if (waiting) {

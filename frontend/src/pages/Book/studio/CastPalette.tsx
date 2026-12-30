@@ -9,7 +9,7 @@ import { ToolbarMenu } from '@/pages/ChapterEditor/components/DirectorsConsole/T
 import { isStageDirection, type BrushSize, type CastToolKind } from '@/pages/ChapterEditor/castBrush';
 import type { Character, ChapterSegment, ScriptSpan, Speaker, SpeakerProfile, TtsEngine } from '@/types';
 import type { VoiceOption } from '@/utils/voiceProfiles';
-import { firstStartReason } from '@/utils/firstStart';
+import { engineWaitReason } from '@/utils/firstStart';
 import {
   formatVoiceEngineLabel,
   getDefaultEngineId,
@@ -110,7 +110,7 @@ function engineProblem(profile: SpeakerProfile | undefined, engines: TtsEngine[]
   if (engine && engine.enabled && engine.status === 'ready') return undefined;
   const engineLabel = engine?.display_name || formatVoiceEngineLabel(engineId);
   if (!engine) return `Engine ${engineId} not found`;
-  const waiting = firstStartReason(engine);
+  const waiting = engineWaitReason(engine);
   if (waiting) return waiting;
   if (!engine.enabled) return `Engine ${engineLabel} is disabled`;
   return `Engine ${engineLabel} is ${engine.status.replace('_', ' ')}`;

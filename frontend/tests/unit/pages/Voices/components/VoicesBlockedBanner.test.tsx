@@ -117,6 +117,21 @@ describe('VoicesBlockedBanner during first start', () => {
         expect(screen.queryByRole('button')).toBeNull();
     });
 
+    it('still shows the note when another voice is blocked by a different engine', () => {
+        render(
+            <MemoryRouter>
+                <VoicesBlockedBanner
+                    blockedVoices={[voice('A', 'local'), voice('B', 'cloud')]}
+                    engines={[engine('local', { first_start: { version: 1, state: 'checking', error: null } }), engine('cloud')]}
+                    onTurnOnEngine={vi.fn()}
+                    onOpenEngines={vi.fn()}
+                />
+            </MemoryRouter>,
+        );
+        expect(screen.getByRole('status').textContent).toContain('LOCAL is getting ready');
+        expect(screen.queryByText(/Turn them on/)).toBeNull();
+    });
+
     it('shows Open Engines after a failed check', () => {
         banner('failed');
         expect(screen.getByRole('link', { name: 'Open Engines' })).toBeTruthy();

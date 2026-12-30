@@ -1,7 +1,7 @@
 # Design System
 
 ```
-spec_version: 1.42.1
+spec_version: 1.42.2
 status: active
 created: 2026-06-13
 updated: 2026-12-30
@@ -39,6 +39,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.42.2 | 2026-12-30 | A missing key is named in voice details and tooltips too; the Voices page shows the waiting or failed note as soon as one voice waits on that engine. |
 | 1.42.1 | 2026-12-30 | One helper (`utils/firstStart.ts`) words why a voice cannot be used; the chapter editor shows the waiting or failed note where the blocked banner sits. |
 | 1.42.0 | 2026-12-30 | Calm waiting note and amber failed note; voice pickers say why a voice is unusable in words; phone play buttons are 44px around the 28px circle; the voice search row shows the accent focus mark instead of the field shadow. |
 | 1.41.4 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |

@@ -34,6 +34,13 @@ describe('a missing key', () => {
     expect(unusableVoiceWord(cloud)).toBe('Needs a key');
     expect(unusableVoiceWord(engine())).toBe('Engine off');
   });
+
+  it('is named in voice details and in the Settings tooltip too', () => {
+    expect(engineStatus('alpha', cloud).label).toBe('Needs a key');
+    expect(engineStatus('alpha', engine()).label).toBe('Off');
+    expect(buildVoiceOptions(profiles, speakers, [cloud])[0].disabled_reason)
+      .toBe('Alpha (Local) needs a key. Add it on the Engines page.');
+  });
 });
 
 describe('the words for a first check', () => {

@@ -78,12 +78,14 @@ export function summarizeBlockedVoices(blocked: VoiceGroup[], engines: TtsEngine
     };
 }
 
-/** The engine getting ready, when every voice here is waiting on it and nothing else. */
+/**
+ * The engine on its first check, when a voice here waits on it. Its rows say so,
+ * so the banner does too; rows blocked by something else carry their own reason.
+ */
 function blockedFirstStartEngine(blocked: VoiceGroup[], engines: TtsEngine[]): TtsEngine | null {
     const starting = firstStartEngine(engines);
     if (!starting) return null;
-    const onlyIt = blocked.every(voice => [null, starting.engine_id].includes(voiceEngineId(voice)));
-    return onlyIt ? starting : null;
+    return blocked.some(voice => [null, starting.engine_id].includes(voiceEngineId(voice))) ? starting : null;
 }
 
 interface VoicesBlockedBannerProps {
@@ -108,7 +110,7 @@ export const VoicesBlockedBanner: React.FC<VoicesBlockedBannerProps> = ({
     const summary = summarizeBlockedVoices(blockedVoices, engines);
     if (!summary) return null;
     const waiting = blockedFirstStartEngine(blockedVoices, engines);
-    if (waiting) return <FirstStartNote engine={waiting} />;
+    if (waiting) return <div className="voices-blocked-wait"><FirstStartNote engine={waiting} /></div>;
     const { fix } = summary;
 
     const handleFix = async () => {

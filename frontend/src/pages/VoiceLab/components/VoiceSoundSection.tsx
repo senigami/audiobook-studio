@@ -19,9 +19,11 @@ export function engineStatus(engineId: string, engine: TtsEngine | undefined): {
     // No engine named and none on to fall back to.
     if (!engineId) return { label: 'Off', tone: 'warning' };
     if (!engine) return { label: 'Not installed', tone: 'error' };
+    if (engine.enabled && engine.status === 'ready') return { label: 'On', tone: 'success' };
+    const word = unusableVoiceWord(engine);
+    if (word === 'Needs a key') return { label: word, tone: 'warning' };
     if (!engine.enabled) return { label: 'Off', tone: 'warning' };
-    if (engine.status !== 'ready') return { label: 'Not ready', tone: 'warning' };
-    return { label: 'On', tone: 'success' };
+    return { label: 'Not ready', tone: 'warning' };
 }
 
 /**

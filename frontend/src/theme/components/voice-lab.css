@@ -1241,6 +1241,10 @@
   font-size: var(--type-caption);
 }
 
+.voices-blocked-wait {
+  margin: var(--space-3) var(--space-4) 0;
+}
+
 .voices-blocked__icon {
   flex: none;
   color: var(--warning-text);
