@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
@@ -379,6 +379,54 @@ describe('BookLayout', () => {
       await clickRender('Render chapter');
       await waitFor(() => expect(api.addProcessingQueue).toHaveBeenCalledWith('book-1', 'c1', 0, undefined, false));
       expect(api.resetChapter).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('while the first voice check is running', () => {
+    const checking = {
+      engine_id: 'alpha', display_name: 'Alpha (Local)', enabled: false, verified: false,
+      status: 'unverified', resource: {}, behavior: {},
+      first_start: { version: 1, state: 'checking', error: null },
+    } as any;
+    const failed = { ...checking, first_start: { version: 1, state: 'failed', error: 'x' } };
+    const renderAt = (path: string, engines: any[]) => {
+      const layout = (
+        <BookLayout
+          engines={engines}
+          speakerProfiles={[{ name: 'Aria', engine: 'alpha', is_default: true } as any]}
+          settings={{ default_speaker_profile: 'Aria' } as any}
+        />
+      );
+      return render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/book/:bookId/:stage" element={layout} />
+          <Route path="/book/:bookId/chapter/:chapterId" element={layout} />
+        </Routes>
+      </MemoryRouter>,
+      );
+    };
+
+    it('says so on Contents, and in the Queue Remaining tooltip', () => {
+      renderAt('/book/book-1/contents', [checking]);
+      expect(screen.getByTestId('first-start-note')).toHaveTextContent('Alpha (Local) is getting ready');
+      expect(screen.getByRole('button', { name: 'Queue Remaining' })).toHaveAttribute(
+        'title', 'Alpha (Local) is getting ready. Voices turn on by themselves.',
+      );
+    });
+
+    it.each([
+      [checking, 'Alpha (Local) is getting ready', 0],
+      [failed, "Alpha (Local) couldn't get ready", 1],
+    ])('takes the place of Can\'t render yet in the chapter editor', async (engine, words, links) => {
+      vi.mocked(api.fetchChapters).mockResolvedValue([{ id: 'c1', project_id: 'book-1', title: 'One' } as any]);
+      renderAt('/book/book-1/chapter/c1', [engine]);
+
+      const note = await screen.findByTestId('first-start-note');
+      expect(note).toHaveTextContent(words);
+      expect(within(note).queryAllByRole('link', { name: 'Open Engines' })).toHaveLength(links);
+      expect(screen.queryByTestId('render-blocked-banner')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Render chapter' })).toBeDisabled();
     });
   });
 });

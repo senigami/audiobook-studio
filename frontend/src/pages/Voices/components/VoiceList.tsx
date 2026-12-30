@@ -6,6 +6,7 @@ import MultiSelect from '@/components/forms/MultiSelect';
 import { StatusCapsule } from '@/components/ui/StatusCapsule';
 import { getSection } from '@/pages/Voices/components/metadata/taxonomy';
 import { getDefaultEngineId, getVoiceDefaultProfile, getVoiceProfileEngine } from '@/utils/voiceProfiles';
+import { blockedVoiceWord } from '@/utils/voiceProfiles';
 
 interface FacetOption { id: string; label: string; }
 type EngineFilter = 'all' | 'disabled' | VoiceEngine;
@@ -194,7 +195,8 @@ export const VoiceList: React.FC<VoiceListProps> = ({
                         const building = voice.profiles.some(p => buildingProfiles[p.name]);
                         const isAppDefault = voice.profiles.some(p => p.is_default);
                         const subtitle = voiceRowSubtitle(voice, meta, engines);
-                        const state = !voice.canSpeak ? 'Engine off' : building ? 'Building' : null;
+                        const blockedWord = voice.canSpeak ? null : blockedVoiceWord(voice, engines);
+                        const state = blockedWord ?? (building ? 'Building' : null);
                         // One spoken name, the same in every browser: name, subtitle, then state.
                         const rowLabel = [voice.name, subtitle, isAppDefault ? 'app default' : null, state].filter(Boolean).join(', ');
                         return (
@@ -222,8 +224,8 @@ export const VoiceList: React.FC<VoiceListProps> = ({
                                                 <Star size={12} fill="currentColor" aria-hidden="true" />
                                             </span>
                                         )}
-                                        {!voice.canSpeak ? (
-                                            <StatusCapsule tone="warning">Engine off</StatusCapsule>
+                                        {blockedWord ? (
+                                            <StatusCapsule tone={blockedWord === 'Getting ready' ? 'neutral' : 'warning'}>{blockedWord}</StatusCapsule>
                                         ) : building ? (
                                             <StatusCapsule tone="neutral">Building</StatusCapsule>
                                         ) : null}

@@ -1,5 +1,5 @@
 import type { SpeakerProfile, Speaker, TtsEngine, VoiceEngine, Character } from '@/types';
-import { unusableVoiceWord } from '@/utils/firstStart';
+import { firstStartReason, unusableVoiceWord, voiceEngineEntry } from '@/utils/firstStart';
 
 export interface VoiceOption {
     id: string;
@@ -118,6 +118,12 @@ export function isVoiceProfileSelectable(profile: SpeakerProfile, engines?: TtsE
     return Boolean(matchingEngine.enabled && matchingEngine.status === 'ready');
 }
 
+/** Why none of a voice's variants can speak, from the engine of its default one. */
+export function blockedVoiceWord(voice: { profiles: SpeakerProfile[] }, engines?: TtsEngine[]): string {
+    if (!engines?.length) return 'Engine off';
+    return unusableVoiceWord(voiceEngineEntry(getVoiceProfileEngine(getVoiceDefaultProfile(voice.profiles)), engines));
+}
+
 /** The words a picker shows for a voice it can't use; nothing while the list itself is loading. */
 function unusableWords(selectable: boolean, engine: TtsEngine | undefined, engines?: TtsEngine[]) {
     if (selectable || !engines?.length) return {};
@@ -172,13 +178,16 @@ export function buildVoiceOptions(
                 label = `${label} (${statuses.join(', ')})`;
             }
 
-            const finalEngineId = engineId || getDefaultEngineId(engines) || (engines && engines.length > 0 ? engines[0].engine_id : '');
-            const matchingEngine = engines?.find(e => e.engine_id === finalEngineId);
+            const matchingEngine = voiceEngineEntry(engineId, engines);
+            const finalEngineId = engineId || matchingEngine?.engine_id || '';
             let disabledReason = '';
             if (!selectable) {
                 const finalEngineLabel = formatVoiceEngineLabel(finalEngineId);
+                const waiting = firstStartReason(matchingEngine);
                 if (!matchingEngine) {
                     disabledReason = `Engine ${finalEngineId} not found`;
+                } else if (waiting) {
+                    disabledReason = waiting;
                 } else if (!matchingEngine.enabled) {
                     disabledReason = `Engine ${finalEngineLabel} is disabled`;
                 } else {
@@ -206,13 +215,16 @@ export function buildVoiceOptions(
             const label = profile.name;
 
             const engineId = getVoiceProfileEngine(profile);
-            const finalEngineId = engineId || getDefaultEngineId(engines) || (engines && engines.length > 0 ? engines[0].engine_id : '');
-            const matchingEngine = engines?.find(e => e.engine_id === finalEngineId);
+            const matchingEngine = voiceEngineEntry(engineId, engines);
+            const finalEngineId = engineId || matchingEngine?.engine_id || '';
             let disabledReason = '';
             if (!selectable) {
                 const finalEngineLabel = formatVoiceEngineLabel(finalEngineId);
+                const waiting = firstStartReason(matchingEngine);
                 if (!matchingEngine) {
                     disabledReason = `Engine ${finalEngineId} not found`;
+                } else if (waiting) {
+                    disabledReason = waiting;
                 } else if (!matchingEngine.enabled) {
                     disabledReason = `Engine ${finalEngineLabel} is disabled`;
                 } else {

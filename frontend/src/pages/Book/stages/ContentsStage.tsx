@@ -11,7 +11,7 @@ import { ChapterTable } from '@/pages/Book/components/ChapterTable';
 import { BookmarkList } from '@/components/BookmarkList';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import { FirstStartNote } from '@/components/FirstStartNote';
-import { voiceFirstStartEngine } from '@/utils/firstStart';
+import { firstStartReason, voiceFirstStartEngine } from '@/utils/firstStart';
 import { setLastChapter } from '@/pages/Book/lib/stages';
 import { setLastChapterTab } from '@/pages/Book/lib/chapterTab';
 import { setQueueDrawerReturnFocus } from '@/app/queueDrawerStore';
@@ -232,7 +232,7 @@ export function ContentsStage() {
             if (!result?.success) setQueueDrawerReturnFocus(null);
           }}
           disabled={actions.submitting || !projectVoiceStatus.enabled}
-          title={!projectVoiceStatus.enabled ? 'All TTS engines are turned off on the Engines page' : 'Queue all unprocessed chapters'}
+          title={!projectVoiceStatus.enabled ? firstStartReason(waitingEngine) ?? 'All TTS engines are turned off on the Engines page' : 'Queue all unprocessed chapters'}
         >
           Queue Remaining
         </button>

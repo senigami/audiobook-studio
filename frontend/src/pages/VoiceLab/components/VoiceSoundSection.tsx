@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import type { SpeakerProfile, TtsEngine } from '@/types';
 import { StatusCapsule, type StatusCapsuleTone } from '@/components/ui/StatusCapsule';
 import { getDefaultEngineId, getVariantDisplayName, getVoiceDefaultProfile, getVoiceProfileEngine } from '@/utils/voiceProfiles';
+import { firstStartEngine, unusableVoiceWord } from '@/utils/firstStart';
 
 interface VoiceSoundSectionProps {
     profiles: SpeakerProfile[];
@@ -14,6 +15,7 @@ interface VoiceSoundSectionProps {
 
 /** The engine row's capsule: from the engine's own state, never its id. */
 export function engineStatus(engineId: string, engine: TtsEngine | undefined): { label: string; tone: StatusCapsuleTone } {
+    if (engine?.first_start) return { label: unusableVoiceWord(engine), tone: engine.first_start.state === 'checking' ? 'neutral' : 'warning' };
     // No engine named and none on to fall back to.
     if (!engineId) return { label: 'Off', tone: 'warning' };
     if (!engine) return { label: 'Not installed', tone: 'error' };
@@ -30,7 +32,9 @@ export function engineStatus(engineId: string, engine: TtsEngine | undefined): {
  */
 export const VoiceSoundSection: React.FC<VoiceSoundSectionProps> = ({ profiles, engines, onOpenEngines, onOpenVariants }) => {
     const speaking = getVoiceDefaultProfile(profiles);
-    const engineId = getVoiceProfileEngine(speaking) || getDefaultEngineId(engines);
+    const namedEngineId = getVoiceProfileEngine(speaking);
+    const starting = firstStartEngine(engines);
+    const engineId = namedEngineId || getDefaultEngineId(engines) || starting?.engine_id || '';
     const engine = engines.find(e => e.engine_id === engineId);
     const status = engineStatus(engineId, engine);
     const recordings = profiles.reduce((sum, p) => sum + (p.wav_count ?? p.samples?.length ?? 0), 0);

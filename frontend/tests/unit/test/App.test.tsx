@@ -163,6 +163,26 @@ describe('App', () => {
     }) as any
   })
 
+  it('fetches home again when the server says the first check changed', async () => {
+    render(<MemoryRouter><App /></MemoryRouter>)
+    const homeFetches = () => vi.mocked(global.fetch).mock.calls.filter(([url]) => url === '/api/home').length
+    await waitFor(() => expect(homeFetches()).toBeGreaterThan(0))
+    await act(async () => {})
+    const before = homeFetches()
+
+    await act(async () => {
+      publishStudioSocketMessage({
+        type: 'studio_event', topic: 'system.events', eventKind: 'system_event',
+        payload: {
+          eventKind: 'system_event', message: 'Engine first start changed.',
+          details: { version: 1, kind: 'engine_first_start', engineId: 'xtts', state: 'enabled' },
+        },
+      })
+    })
+
+    await waitFor(() => expect(homeFetches()).toBeGreaterThan(before))
+  })
+
   describe('progress clock wiring', () => {
     let serverPaused = false
 

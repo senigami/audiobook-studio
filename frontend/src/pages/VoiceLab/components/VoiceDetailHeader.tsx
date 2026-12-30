@@ -18,7 +18,8 @@ import { VoiceAvatar } from '@/pages/Voices/components/VoiceList';
 import { getPrimaryCta, getVoicePhase } from '@/pages/Voices/voicePhase';
 import { usePlayerBus, loadAndPlay, pause as pauseBus } from '@/store/playerBus';
 import { emitToast } from '@/utils/toast';
-import { isVoiceProfileSelectable } from '@/utils/voiceProfiles';
+import { isVoiceProfileSelectable, getVoiceProfileEngine } from '@/utils/voiceProfiles';
+import { firstStartReason, voiceEngineEntry } from '@/utils/firstStart';
 
 export interface VoiceDetailHeaderProps {
     voiceId: string;
@@ -168,7 +169,7 @@ export const VoiceDetailHeader: React.FC<VoiceDetailHeaderProps> = ({
                         className="btn-primary voice-detail-header__play"
                         onClick={handlePlay}
                         disabled={isBuilding || (!previewUrl && !needsBuild)}
-                        title={!canSpeak ? "This voice's engine is off" : undefined}
+                        title={!canSpeak ? firstStartReason(voiceEngineEntry(getVoiceProfileEngine(speakingProfile), engines)) ?? "This voice's engine is off" : undefined}
                     >
                         <PlayIcon size={14} aria-hidden="true" className={isBuilding ? 'animate-spin' : undefined} />
                         {playLabel}
