@@ -84,6 +84,25 @@ describe('ChapterTextPanel', () => {
     vi.useRealTimers();
   });
 
+  it.each([
+    ['locks the text', 19, true, /You can edit once the chapter loads/],
+    ['still takes typing in a blank chapter', 0, false, /your text saves once it answers/],
+  ])('says it is waiting while Studio is down and %s', async (_name, charCount, readOnly, message) => {
+    vi.useFakeTimers();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const chapter = { ...draftChapter, char_count: charCount, text_content: charCount ? 'Original draft text' : '' };
+    vi.mocked(api.fetchChapter).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue(chapter);
+    render(<ChapterTextPanel chapter={chapter} variant="immediate" />);
+    await act(async () => {});
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Chapter manuscript text').readOnly).toBe(readOnly);
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Chapter manuscript text').readOnly).toBe(false);
+    consoleErrorSpy.mockRestore();
+  });
+
   it('autosaves draft and ready chapter text after the debounce', async () => {
     vi.useFakeTimers();
     const onSaved = vi.fn();
