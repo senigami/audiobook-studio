@@ -13,7 +13,7 @@ This wiki covers setup, the everyday workflow and the parts under the hood.
 
 New to GitHub or the terminal? Start with Pinokio.
 
-![The demo project in the Library](images/demoproject.png)
+![The demo book in the Library](images/demoproject.png)
 
 ## What you get
 

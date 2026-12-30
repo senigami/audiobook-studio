@@ -46,12 +46,18 @@ XTTS is the private local-default engine. Voxtral and ElevenLabs are optional cl
 <details>
 <summary>What's new in Studio 2.0</summary>
 
-- **Engines are plugins**: XTTS ships with the app; cloud engines install from the Engines page. Engines run in a separate TTS server process that the app watches and restarts if it stops.
-- **A chapter editor built for repair**: write, cast, revise and listen to a chapter line by line, and re-render only the lines you changed.
-- **Voices with variants**: one voice can hold several variants (Calm, Angry, Young), each with its own sample, and every line a character speaks follows that character's voice unless you give the line its own.
-- **A queue you can see**: renders show live progress, can be paused and stopped, and pick up where they left off after a restart.
+2.0 is the biggest update Studio has had, almost nine months in the making. It is rebuilt around the slow part of making an audiobook: fixing it.
 
-For the full list of changes, see the [changelog](https://github.com/senigami/audiobook-studio/wiki/Changelog).
+- **A chapter workspace built for repair**: write, cast, revise and listen in one place. Play any line where it is, and only the lines you change are rendered again.
+- **A voice for part of a sentence**: drag across the words you want, so a quote can have its character's voice while the narrator keeps the rest.
+- **Direct the performance**: mark a line whispered, shouted or afraid, and ElevenLabs voices on Eleven v3 and v4 models act it.
+- **Voices with variants**: one voice can be Calm, Angry or Young, each with its own samples and history.
+- **Engines are plugins**: XTTS comes with Studio. Voxtral and ElevenLabs install from the Engines page, and one chapter can mix engines.
+- **A queue you can follow**: live progress, pause, stop, reorder, and pick up after a restart. Several parts of a chapter can render at once.
+- **Publish and backups**: build an `.m4b` from the chapters you pick, and save a backup of a book with or without its audio.
+- **Help inside Studio**: it opens on the topic for the screen you are on and works offline.
+
+For every change, see the [changelog](https://github.com/senigami/audiobook-studio/wiki/Changelog).
 </details>
 
 ## Why People Use It
@@ -169,13 +175,13 @@ If you want a fully local workflow, keep your voices on `XTTS (Local)`. If you w
 
 ## Screenshots
 
-| Project Workflow | Voice Lab |
+| Book Contents | Voices |
 | --- | --- |
-| ![Project view](wiki/images/project-view.jpg) | ![Voice lab](wiki/images/voice-lab-list.jpg) |
+| ![The Contents tab of the demo book, listing its three chapters](wiki/images/project-view.jpg) | ![The Voices page with the Studio Narrator voice open](wiki/images/voice-lab-list.jpg) |
 
-| Chapter Production | Queue and Progress |
+| Casting a Chapter | Queue |
 | --- | --- |
-| ![Chapter editor](wiki/images/chapter-editor.jpg) | ![Queue sidebar](wiki/images/queue-sidebar.jpg) |
+| ![A chapter in Cast mode, with voices assigned to the narrator and two characters](wiki/images/chapter-editor.jpg) | ![The Queue page showing one chapter rendering, with its progress and time remaining, and one complete](wiki/images/queue-sidebar.jpg) |
 
 ## Quick Start
 
@@ -339,6 +345,18 @@ Your manuscript, chapter text, voice samples, latent files, and rendered audio s
 If you install and enable `Voxtral (Cloud)`, preview text, render text, and any selected reference audio for Voxtral requests are sent to Mistral for synthesis. If you install and enable ElevenLabs, the text of each request is sent to ElevenLabs. Both are optional and do nothing until you install them and add your own API key.
 
 ## Release Notes and History
+
+2.0 took almost nine months: work started in April 2026, two days after 1.8.5.
+
+| Version | Released | What it brought |
+| --- | --- | --- |
+| [2.0](https://github.com/senigami/audiobook-studio/releases/tag/v2.0.0) | RELEASE-DATE | The rebuild: a chapter workspace made for repair, voices for part of a sentence, plugin engines and a new queue |
+| [1.8](https://github.com/senigami/audiobook-studio/releases/tag/v1.8.0) | March 30, 2026 | Optional Voxtral cloud voices and a choice of engine for each voice. Updated through 1.8.5 on April 6 |
+| [1.7](https://github.com/senigami/audiobook-studio/releases/tag/v1.7.0) | March 26, 2026 | One-command startup on macOS, Linux and Windows, and starter voices |
+| [1.6](https://github.com/senigami/audiobook-studio/releases/tag/v1.6.0) | March 25, 2026 | Safer chapter editing and rebuilds, and a security pass |
+| [1.5](https://github.com/senigami/audiobook-studio/releases/tag/v1.5.0) | March 19, 2026 | Voice profiles you can move and share, and smarter chapter queueing |
+| [1.4](https://github.com/senigami/audiobook-studio/releases/tag/v1.4.0) | March 13, 2026 | The backend split into modules, with speed and stability fixes |
+| [1.3](https://github.com/senigami/audiobook-studio/releases/tag/v1.3.0) | March 6, 2026 | Clearer chapter status and a redesigned export history |
 
 - [Changelog](https://github.com/senigami/audiobook-studio/wiki/Changelog)
 - [Getting Started](https://github.com/senigami/audiobook-studio/wiki/Getting-Started)

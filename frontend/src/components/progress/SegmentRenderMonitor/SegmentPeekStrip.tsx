@@ -1,6 +1,6 @@
 /**
  * SegmentPeekStrip — Level 2 of the render-monitor progressive-disclosure
- * ladder (`10-phase2-render-monitor.md` "Placement"): a narrow, condensed
+ * ladder: a narrow, condensed
  * block row that auto-appears below the chapter/job header once ≥2 segments
  * are concurrently rendering, and expands inline (no navigation, no modal)
  * to the full `SegmentRenderMonitor` field on click/tap.

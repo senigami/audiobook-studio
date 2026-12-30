@@ -2,7 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Changed] - 2026-12-29 (small fixes before 2.0)
+## [2.0.0] - RELEASE-DATE
+
+The biggest update Studio has had, almost nine months in the making. Work started in April 2026, two days after 1.8.5.
+
+- **A chapter workspace built for repair:** write, cast, revise and listen in one place, and render only the lines you change.
+- **A voice for part of a sentence,** so a quote and its narration can differ.
+- **Performance cues** that ElevenLabs voices act on Eleven v3 and v4 models.
+- **Voices with variants,** each with its own samples and history.
+- **Engines as plugins:** XTTS comes with Studio. Voxtral and ElevenLabs install from the Engines page.
+- **A new queue** with live progress, pause, stop, reorder and recovery after a restart.
+- **Publishing, backups, offline Help** and light and dark themes.
+
+Coming from 1.x: your voices, books and finished chapter audio move to the new layout the first time 2.0 starts, and the database is backed up first.
+
+Everything below, down to 1.8.5, went into 2.0. The dates and build numbers are when each change was made, not separate releases.
+
+### [Changed] - 2026-12-29 (small fixes before 2.0)
 
 - **Failed chapters are easy to find:** the **Queue** page lists them under **Needs attention**, and each row opens the chapter.
 - **Retry stays in view:** the failed-lines bar now sits above the status bar. After the last failed line works, the chapter no longer shows an error.
@@ -10,7 +26,7 @@ All notable changes to this project will be documented in this file.
 - **Phone:** each chapter row says its status after the word count.
 - **Plainer words** on Welcome, **Publish** and **Cast**, and every "render again" question now reads the same.
 
-## [Fixed] - 2026-12-29 (small fixes before 2.0)
+### [Fixed] - 2026-12-29 (small fixes before 2.0)
 
 - Typing right after adding a chapter no longer switches modes or loses letters.
 - Painting words very quickly in **Cast** no longer drops any.
@@ -37,14 +53,14 @@ All notable changes to this project will be documented in this file.
 - Queueing just after startup says the engines are still starting.
 - **New voice** no longer offers an engine that cannot speak by itself, and a voice with a missing default version still works.
 
-## [Changed] - 2026-12-29 (performance cues)
+### [Changed] - 2026-12-29 (performance cues)
 
 - **Cues change how a cloud voice reads, where the voice can act them:** with a current ElevenLabs engine plugin on Eleven v4, v4 Turbo or v3, Whisper, Shout, Scared and the other cues are sent as audio tags. Volume is now a menu with Whisper and Shout. The cue editor says whether the line's voice will act the cue, offers to switch the model when that helps, names any part it will ignore, and an ignored cue shows in amber. If the new model does not work with your key, Studio goes back to the old one. XTTS does not act cues.
 - **The note follows each voice:** a voice with its own model in Voice Lab is judged by that model, and **Use Eleven v4 for this voice** changes only that voice. The editor also names a pace, note or intensity that would send nothing, and after a switch says that rendered lines keep their old sound until you render them again.
 - **No switching in the middle of a render:** changing the model for every voice waits until the renders in the queue have finished, so waiting lines do not fail.
 - **Space works on buttons again:** in the chapter editor, Space now presses the button you reached with the keyboard. Before, it always started playback.
 
-## [Changed] - 2026-12-29 (chapter list and editing)
+### [Changed] - 2026-12-29 (chapter list and editing)
 
 - **Click anywhere on a chapter to open it:** the title no longer starts a rename. **Rename** is in the row's menu.
 - **A simpler chapter list:** each row shows the title, its word count and length, and whether it is rendered or changed. **Book ready** is now a quiet line at the top.
@@ -56,18 +72,18 @@ All notable changes to this project will be documented in this file.
 - The chapter menu's **Queue Chapter** is now **Render chapter**.
 - **Leaving Write while Play is asking keeps your words:** if a line loses its character that way, a message names it so you can set it again in **Cast**.
 
-## [Fixed] - 2026-12-29 (saving and editing text)
+### [Fixed] - 2026-12-29 (saving and editing text)
 
 - **Saving text during a render no longer freezes the app:** saving a chapter while a render was reporting progress could leave every screen waiting until you restarted Studio.
 - **Saving text no longer fails after you gave part of a sentence its own voice:** the save could be refused, or leave lines that could no longer be edited. Each line now keeps its own part of the sentence.
 - **Editing a line no longer damages the chapter:** after saving in **Write**, the next edit in **Revise** could cut words in the wrong place, or fail with "Save failed". Chapters affected only by line breaks or spacing are repaired the next time you edit them, and lines you didn't change keep their voice and audio. If a line's words no longer match the chapter text, Studio now changes nothing instead of guessing; open **Write**, check the text and save it.
 
-## [Fixed] - 2026-12-29 (plugin authors)
+### [Fixed] - 2026-12-29 (plugin authors)
 
 - **The plugin template passes Verify:** a plugin copied from the template can now be verified, tested and turned on. Before, it installed but its switch stayed off. It also no longer uses Studio's internal code.
 - **Clearer engine test errors:** when an engine's test fails, the message gives the reason instead of "None".
 
-## [Fixed] - 2026-12-29
+### [Fixed] - 2026-12-29
 
 - **Part of a sentence can have its own voice:** in **Cast**, drag across the words you want, such as only the quote in "The character voice," said the narrator, then choose **Assign**. The button used to do nothing.
 - **Hugging Face search works again:** the Discover tab and importing a voice failed with an error, because Hugging Face's own library had changed.
@@ -84,23 +100,23 @@ All notable changes to this project will be documented in this file.
 - **Exporting a voice you made:** it works now. Before, Studio refused every voice you had made yourself. If Class, Gender, Age or Language is missing, Studio says which one to fill in.
 - **Voice icons travel:** an exported voice keeps its icon when you import it.
 
-## [Changed] - 2026-12-28
+### [Changed] - 2026-12-28
 
 - **Help is inside Studio:** it is the last row under **Settings** and works with no internet. It opens on the topic for the screen you were on, you can search it, and many topics show a short scene doing the task. **Open this screen** takes you there.
 - **The online handbook shows the same pages:** old links to it still land on the right topic.
 
-## [Fixed] - 2026-12-28
+### [Fixed] - 2026-12-28
 
 - **Leaving Cast keeps your finished chapter:** if you cast lines, rendered the chapter and then left **Cast**, Studio rendered those lines again and the chapter lost its finished audio. It now renders only lines you changed after that render.
 
-## [Changed] - 2026-12-27
+### [Changed] - 2026-12-27
 
 - **The online demo is now Studio itself:** it opens the real screens with a small sample library. Cast lines, render chapters and use the queue; nothing is saved. Fourteen short scenes play common tasks for you.
 - **You can assemble a book with a changed chapter's old audio:** if you edited a chapter after rendering it, it now appears in the chapter list on **Publish**. Tick it to use the audio you already have. If a chapter changes while the list is open, Studio asks before using its old audio.
 - **Assembling a restored book works the first time:** the demo book used to fail because its output folder was missing, and **Publish** still said it had succeeded. Publish now tells you when an assembly fails.
 - **Studio tells you why a book can't be assembled:** the reason now shows on screen, for example a missing audio file, and your chapter choices stay as they were.
 
-## [Fixed] - 2026-12-27
+### [Fixed] - 2026-12-27
 
 - **Chapters that use only a cloud engine render again:** a chapter whose voices all came from an engine such as ElevenLabs failed. It now renders line by line, each line in its own voice.
 - **Rebuild on the Contents page makes new audio:** confirming the rebuild used to reuse the old audio. It now renders every line again.
@@ -113,11 +129,11 @@ All notable changes to this project will be documented in this file.
 - **Render chapter waits until the chapter has loaded:** a very quick click used to skip the warning for long chapters and the question before a rebuild.
 - **Pages fill a small window:** at tablet width and below, some pages stopped short and left a blank strip on the right.
 
-## [Changed] - 2026-12-26
+### [Changed] - 2026-12-26
 
 - **Uninstalling an engine can also delete its downloaded models and caches:** the Uninstall Plugin dialog now includes an "Also delete downloaded models and caches" checkbox (ticked by default) with the reclaimable size (for example, `1.7 GB` for XTTS). Your settings and API keys are always kept so reinstalling the engine picks them back up.
 
-## [Changed] - 2026-12-25
+### [Changed] - 2026-12-25
 
 - **XTTS keeps its model and voice cache in its own plugin data folder:** the 2 GB XTTS model and the speaker cache now live in `plugin_data/xtts/` instead of your user folders (`~/Library/Application Support/tts` and `~/.cache/audiobook-studio`). If you already have the model, Studio moves that one model folder across the next time XTTS starts, with no new download; other models in that folder (Bark, for example) are left where they are, and if the move fails nothing is deleted and XTTS downloads as before. Removing the XTTS engine does not delete `plugin_data/xtts/`; delete that folder yourself to reclaim the space.
 
@@ -125,7 +141,7 @@ All notable changes to this project will be documented in this file.
 - **The Queue item shows when the panel is open:** while the queue panel is open, the sidebar's Queue item is drawn as pressed, so it no longer looks like the page you are on. The count badge keeps its digits steady, shows 99+ for a long queue, and has a ring around it when the sidebar is collapsed.
 - **The text commit dialog says "commit":** after you edit the text of a chapter that has audio, the preview asks "Commit These Changes?" with **Commit Only** (saves the text) and **Commit and Queue** (saves it and renders only the changed lines). What the buttons do has not changed.
 
-## [Fixed] - 2026-12-25
+### [Fixed] - 2026-12-25
 
 - **Install finds Python 3.11 on its own:** with no Python 3.11 on the machine, the launcher now asks `uv` to fetch one first, then falls back to `conda`, and retries `conda` with its classic solver when the default one cannot load (the Pinokio failure on some Macs).
 - **The demo library never replaces your database:** the demo is restored only on a true first run. Deleting every book and voice while keeping your settings, engines or queue history no longer lets the next start overwrite your database.
@@ -143,12 +159,12 @@ All notable changes to this project will be documented in this file.
 - **A cleaner first start:** the launcher no longer prints a stray "restore-needed" or "library-present" line, a brand-new install no longer makes a backup of its empty database, and installing the demo library clears out leftover database files from an earlier install first.
 - **A new demo library for 2.0:** the demo book opens straight away with no upgrade step. It uses only XTTS voices, the book has its narrator voice set, and chapter 2 is rendered with its line audio so you can play it and fix a single line.
 
-## [Changed] - 2026-12-25
+### [Changed] - 2026-12-25
 
 - **Every install gets the same tested package versions:** `run.sh` and `run.ps1` (and so the Pinokio launcher) now install Studio's and XTTS's Python packages at the exact versions pinned in `requirements.lock`, instead of whatever was newest that day. The one exception is the NVIDIA (CUDA) libraries under XTTS, which follow the PyTorch download for your graphics card. The first launch after this update reinstalls the packages once to match the pins.
 - **Pinokio keeps your library when you Reset:** the Pinokio launcher now stores your projects, voices, engine settings and database in a `data` folder next to the app instead of inside it, and moves an existing library there the first time it starts. Reset still reinstalls the app from scratch but no longer deletes your work. If you install with `run.sh` or `run.ps1` yourself, nothing changes: set `AUDIOBOOK_STUDIO_DATA_DIR` to a folder if you want the same separation (move your existing `projects`, `voices`, `plugin_data` and `.db` files there first, with Studio stopped).
 
-## [Changed] - 2026-12-24
+### [Changed] - 2026-12-24
 
 - **For plugin authors, a smaller app adapter (plugin SDK 1.5):** an engine's app adapter no longer needs `validate_environment` or `build_voice_asset`. Nothing ever called them, so every engine had them only to raise an error. Engines that still have them keep loading and working with no change, and you can delete them whenever you like once you test against SDK 1.5 or later.
 
@@ -166,7 +182,7 @@ All notable changes to this project will be documented in this file.
 
 - **One page fade:** opening the Library or a book's Cast stage plays the same short fade as every other page. Before, those pages added a second, slower fade on top.
 
-## [Fixed] - 2026-12-24
+### [Fixed] - 2026-12-24
 
 - **Render chapter does something in Write mode:** on a chapter whose audio is already done, the button at the bottom of the chapter editor now reads **Re-render chapter** in every mode, as it already did in Cast. Pressing it asks before rebuilding, then queues the render. Before, Write showed **Render chapter** and pressing it did nothing.
 
@@ -194,7 +210,7 @@ All notable changes to this project will be documented in this file.
 
 - **A stopped rebuild no longer says "Stopped at 40 of 40":** when you stop a rebuild of a chapter that was already fully rendered, the Queue history now counts only the lines the rebuild rendered again. The queue remembers which jobs were rebuilds, so this holds for older history rows too (rows from before this update keep the old count).
 
-## [Changed] - 2026-12-23
+### [Changed] - 2026-12-23
 
 - **Settings looks like System Settings:** the bottom of the sidebar is now a **Settings** group with General, Engines, Outside apps (the new name for Integrations) and About, and each one is a single column of grouped rows. The big header card, the "Platform" banner and the tabs across the top of Settings are gone. Theme moved from the sidebar into General.
 - **Engines, simpler:** your engines come first as rows with a plain status ("Not checked", "Ready"), a switch and an arrow; click a name for its settings. Engines you can add are listed under **Available to add** with **Get**, and the engine server is last. When no engine is on, a note at the top offers one button to fix it, such as **Turn on XTTS**. Import a plugin file, Refresh plugins, diagnostics and Module settings are in the **...** menu.
@@ -217,9 +233,9 @@ All notable changes to this project will be documented in this file.
 - **Chapter workspace on a phone:** all four modes are in a bar at the bottom, the panel is a sheet above it (Cast shows your voices as buttons), and Render chapter is in **...**.
 - **Wiki and handbook brought up to date:** the wiki pages and the online handbook now describe the book tabs, the chapter workspace modes, Stage view, cloud engines and their voice lists, Undo, and queue recovery as they work today.
 
-## [Fixed] - 2026-12-23
+### [Fixed] - 2026-12-23
 
-### Engines
+#### Engines
 
 - **A just-enabled engine can be used at once:** turning an engine on (or verifying or testing it) and then queueing a chapter straight away no longer says the engine is disabled for a few seconds.
 - **Saving engine settings verifies the engine again:** when a saved change needs a new verification (for example a different ElevenLabs model), the engine card now verifies right away and shows its progress and the result. The settings stay on screen while it is unverified, so you can still see and change them.
@@ -227,7 +243,7 @@ All notable changes to this project will be documented in this file.
 - **Turning an engine on no longer costs its verification:** an engine that was verified and then turned on stayed verified only until Studio restarted; after that it showed as unverified (this is why XTTS asked to be verified again). Turning an engine on or off now keeps its verification.
 - **Refresh Plugins during a render says why:** the server waits until the render ends before refreshing plugins, and the page now says so instead of showing "Plugin refresh failed."
 
-### Chapter editor
+#### Chapter editor
 
 - **Renaming a chapter in Cast no longer saves its text again:** a rename used to send the chapter text along with the title, which could put back older text over edits made in Write or another window. Every chapter text save now names the version it was edited from, and Studio refuses one made from an older version. If that happens you see "This chapter changed somewhere else" with **Load server copy**, your edits stay on screen, and the status bar says Save failed until you choose.
 - **Cast always opens the chapter you picked:** Cast takes the chapter from the address, so it no longer opens chapter 1 for a moment and then switches, and voice assignments can't reach the chapter you just left.
@@ -236,13 +252,13 @@ All notable changes to this project will be documented in this file.
 - **Assigning a voice to selected words after an emoji picks the right words:** selecting words in the book view, or painting a word with the word brush, no longer lands one word off for each emoji or rare CJK character earlier in the line.
 - **No mis-assigned selections in safe text:** while safe text is shown and a line reads differently from its source, selecting part of that line no longer offers Assign (it could assign the wrong words). Turn safe text off to assign part of the line, or use the word brush, which still maps words correctly.
 
-### Playback
+#### Playback
 
 - **Space starts at the top of the chapter:** in the chapter view, pressing Space with nothing playing starts at the first block in the chapter, not at the first rendered group further down. In a partly rendered chapter, Next and the end of a clip now move on to the rendered group that follows instead of stopping.
 - **No flash of the last waveform:** when the player moves to a new clip, the waveform no longer shows the previous clip's shape for a moment before the new one loads.
 - **Clearer messages when the server answers oddly:** if the server or something in front of it answers with a web page instead of data, Studio says the request failed instead of showing a "not valid JSON" parser message.
 
-### Rendering and voices
+#### Rendering and voices
 
 - **The Queue bar follows a mixed chapter to the end:** a chapter that mixes engines (for example XTTS and ElevenLabs) no longer fills its bar to 100% after the first few segments and waits there. Verifying Mixed had saved a made-up speed for it, which gave every mixed chapter a countdown of a few seconds; that speed is now ignored and no longer saved, and the bar shows the chapter's real progress.
 - **Queueing from the book page says when it is refused:** if Studio refuses to queue a chapter from the Contents page (for example its voice's engine is off), you now see the reason, as on the chapter page, instead of nothing.
@@ -273,30 +289,30 @@ All notable changes to this project will be documented in this file.
 - **Assemble warns about changed chapters:** building the audiobook now stops and names any chapter whose lines changed after its audio was rendered, instead of quietly using the old audio. Render those chapters again first. (The option to assemble with the old audio anyway exists on the server but has no button yet.)
 - **Restart recovery agrees with the queue:** after a restart, a render that recovery finished, could not resume, or ended now shows the same state in the queue as everywhere else, instead of staying cancelled.
 
-### Engines
+#### Engines
 
 - **Engine test results stay out of the engine folder:** the result of an engine's "Test" button is saved with the app's plugin data instead of inside the installed engine's folder. Uninstalling an engine clears its test result. A result saved before this update is not shown until the engine is tested again.
 - **Engine settings can show more than one link:** a plugin's settings panel can now show extra links beside its help link, so Voxtral can offer "Open Mistral console" next to its key instructions once its plugin ships the link.
 
-### Voices
+#### Voices
 
 - **New Voice takes WAV samples only:** Studio builds a voice from WAV samples, so the New Voice drop area now takes WAV files and says which other files it skipped. Before, MP3 and other files were accepted and then quietly ignored.
 - **Test voice and Rebuild make real audio for ElevenLabs voices:** for an ElevenLabs voice that already has a sample, Test voice and Rebuild now go through ElevenLabs instead of a handler that could report done without making any audio.
 - **A clearer copy error in the voice details:** when a prompt can't be copied, the message is easier to read and says what to do: "Could not copy. Allow clipboard access and try again."
 
-### Library and books
+#### Library and books
 
 - **Deleting a chapter says you can undo it:** the delete confirmation now says "You can undo for a few seconds." to match the Undo button that follows, instead of "This action cannot be undone."
 - **The old project details screen is gone:** Details in the library now opens the book's Book page (title, author, cover). An old bookmark to `/project/<id>/details` opens the same Book page.
 
-### Accessibility
+#### Accessibility
 
 - **Every "more" menu names its row:** screen readers hear "More actions for Chapter 3" (or the book, voice, variant or cast member) instead of the same "More actions" on every row.
 - **Chapter buttons name their chapter:** previous, next, jump to next unrendered, bookmark and play now say which chapter they act on, for example "Previous chapter: Chapter 3".
 
-## [Fixed] - 2026-12-22
+### [Fixed] - 2026-12-22
 
-### Chapter editor
+#### Chapter editor
 
 - **Autosave no longer overwrites newer text:** if a chapter changed in another tab or window, the editor keeps what you typed, says the chapter changed somewhere else, and offers Load server copy instead of silently replacing the newer text.
 - **Closing the tab keeps your last edits:** a pause under 1.5 seconds before closing no longer loses typing. Very long chapters (roughly 64 KB of text) can still miss that last save, because browsers cap what a closing page may send.
@@ -304,7 +320,7 @@ All notable changes to this project will be documented in this file.
 - **Splitting a line with emoji cuts in the right place:** Revise's "Split in two" no longer lands a few characters off when the line has emoji before the cut.
 - **Word and character counts follow line edits:** editing a line's text in the chapter editor now updates the chapter's word count, character count and estimated length, and the book header and Contents show the new numbers without a reload. Chapters pasted or imported with Windows line endings no longer count an extra character per line.
 
-### Rendering and voices
+#### Rendering and voices
 
 - **A finished render can no longer be put back to "in progress" by a late progress update:** before, one stray update arriving after a render finished could mark it running again until the app restarted. This guards against one possible cause of a finished chapter showing "in progress" again; that report is still being looked into.
 - **Chapters no longer stall on lines with only punctuation:** a line that is just "…" or a bullet is no longer sent to the voice engine (which made the render fail). It becomes a short silent pause (about 0.65 seconds) in the chapter audio, and the chapter finishes and stitches as normal.
@@ -315,31 +331,31 @@ All notable changes to this project will be documented in this file.
 - **A retried line is no longer stopped by an old cancel:** when a line times out and Studio tries it again, the new try runs instead of being stopped by the cancel left over from the first one.
 - **Recovered chapters keep their usual file names:** a chapter finished after a restart saves its audio under the same name as any other render of that chapter.
 
-### Keyboard
+#### Keyboard
 
 - **Escape closes dialogs, one at a time:** the voice dialogs, Edit Project, the cover viewer, Add Chapter and Create Project now close on Escape, and when one dialog sits on top of another, Escape closes only the top one. Focus goes back to the button that opened the dialog, and Tab stays inside the open dialog.
 
-## [Changed] - 2026-12-22
+### [Changed] - 2026-12-22
 
-### Chapter editor
+#### Chapter editor
 
 - **One way to voice lines:** the script view no longer has a voice menu on each line (use Cast to give lines a voice), and Studio no longer makes an `uploads` folder. Leftover code for an older editor that could no longer be opened is gone.
 
-### Chapters
+#### Chapters
 
 - **Drop files onto Add Chapter:** the Add Chapter sheet on a book's Contents page now has a drop zone. Drop several .txt files at once (or use "or browse"), see each one listed with a Ready, Reading or Not supported label, and add them all as chapters with one button. Files of the wrong type are skipped, not blocking.
 
-### Deletes
+#### Deletes
 
 - **Undo instead of confirm for more deletes:** deleting a character, a saved backup, a finished audiobook or a voice sample now hides it at once and shows an Undo for 10 seconds, instead of asking first. If the delete fails, the item comes back with a Try again.
 
-## [Changed] - 2026-12-21
+### [Changed] - 2026-12-21
 
-### Accessibility
+#### Accessibility
 
 - **Accessibility checks now block releases:** the automated axe scan covers the home, Voices, chapter and queue screens in light and dark and has no known issues left. Text is never smaller than 11px, the Studio wordmark and the Ready to go chip are easier to read, every page has a heading screen readers can find, and icon-only buttons are labelled.
 
-### Chapter editor and casting
+#### Chapter editor and casting
 
 - **Failed lines say what broke and how to fix it:** when lines fail to render, the chapter editor shows how many failed and why in plain words (timed out, engine unavailable, voice can't read the text), with one click to retry only those lines, open the engine's settings, or switch voice.
 - **Resync shows what changes and renders only that:** before you apply edited text on a rendered chapter, the preview lists the lines that lose their voice (with the old character) and the lines that get a new render. Apply and render re-renders only those lines; the rest keep their audio. Apply saves without rendering.
@@ -350,7 +366,7 @@ All notable changes to this project will be documented in this file.
 - **Cast shows line and word counts:** every character, and the Narrator, shows how many lines and words it speaks across the book, and where its voice comes from.
 - **Hear a voice in the Stage view:** each speaker in the Stage view has a play button for that voice's sample.
 
-### Front-end fixes
+#### Front-end fixes
 
 - **Removing a job from the queue hides it at once:** Undo brings it back, the removal still happens if you leave the page, and a refusal shows a red message and restores the row. Deleting a book or chapter works the same way, and its book totals leave it out while you can still undo.
 - **Deleting a voice, a variant or a lexicon entry can be undone:** the row hides at once (a voice takes its variants with it, and an Unassigned group deletes all of its loose variants), Undo brings it back, and a refusal shows a red message and restores it. These no longer ask first. Deleting from Voice Lab takes you back to Voices straight away with the same Undo.
@@ -362,18 +378,18 @@ All notable changes to this project will be documented in this file.
 - **Engines page:** an expanded official plugin shows a Website link.
 - **Smaller fixes:** leaving a chapter stops playback, the microphone is released if you leave mid-prompt, a failed reload no longer blanks the book, and the app tour links point at real repositories.
 
-### Polish
+#### Polish
 
 - **Startup shows the shape of the app:** while Studio starts, the library outline appears with placeholder rows and a small note instead of a blank cover.
 - **A first-run checklist:** an empty library shows three steps (pick a voice, add a manuscript, render your first chapter).
 - **Reorder the queue with the keyboard:** focus a row and press Option+Up or Option+Down; the new position is announced.
 - **Plainer resync dialog:** the preview now asks "Apply these changes?" with Apply and Cancel.
 
-### Integrations
+#### Integrations
 
 - **Turn on the outside API from the Integrations page:** the external TTS API is off until you switch it on, and switching it on makes an access key for you (masked, with Show, Copy and Regenerate). An install that already had a key keeps it and stays on.
 
-### Plugins and the TTS Server
+#### Plugins and the TTS Server
 
 - **The Engines page explains when this computer is a poor fit for XTTS:** an Intel Mac or a PC with no NVIDIA graphics card now shows a short note at the top, and says cloud engines like ElevenLabs still work.
 - **The plugin install prompt names the repo:** installing from GitHub now shows where the code comes from next to the Community or Official label.
@@ -384,79 +400,79 @@ All notable changes to this project will be documented in this file.
 - **Upgrade note:** engines installed with pip are no longer discovered. Reinstall them from the Engines page or as a folder plugin.
 - **For plugin authors:** plugins install as folders only (pip entry points are gone), and the SDK ships a fake context so handlers can be tested without Studio.
 
-## [Changed] - 2026-12-19
+### [Changed] - 2026-12-19
 
-### Chapter editor
+#### Chapter editor
 
 - **A clearer workspace:** switch between Cast, Listen, Revise and Write from one toolbar, with your chapter in the center and tools on the right.
 - **Cast voices on the page:** choose a voice and paint words, sentences or paragraphs. Add voices, stage directions and performance cues as you work.
 - **Listen and revise in place:** follow playback in the text, add notes and session pins, adjust speed, and edit or split lines. Write mode offers a focused view and warns before unlocking a cast or rendered chapter.
 - **Stage view:** read and cast chapters in BBC stage-play format with uppercase speaker names, non-default variation labels and parenthesized stage directions.
 
-## [Changed] - 2026-12-18
+### [Changed] - 2026-12-18
 
-### Installing engines
+#### Installing engines
 
 - **The install dialog says where a plugin comes from:** an official engine installs the reviewed version; a pasted GitHub link is a community plugin that is not reviewed and installs the latest code.
 - **Installed engines say so:** the Plugin Registry shows Installed for an engine you already have, instead of an Install button.
 
-## [Fixed] - 2026-12-18
+### [Fixed] - 2026-12-18
 
-### Creating an ElevenLabs voice
+#### Creating an ElevenLabs voice
 
 - **New voices appear right away:** a voice you create now shows in the list without a page refresh, and always keeps the engine you picked.
 - **Pick the ElevenLabs voice when you create it:** for an engine with a voice list, New Voice and Add Variant show the voice picker in place of sample upload. A variant of that engine shows the picker directly, with no Samples or Build steps.
 - **Empty engine is clear:** a profile with no engine shows "Choose an engine" in the Script panel instead of silently showing the first engine.
 
-## [Changed] - 2026-12-17
+### [Changed] - 2026-12-17
 
-### Voxtral and ElevenLabs install from the Engines page
+#### Voxtral and ElevenLabs install from the Engines page
 
 - **Voxtral and ElevenLabs are separate installs:** open Engines, find them in the Plugin Registry and press Install. Studio installs the exact version the project has checked.
 - **Your voices and settings are kept:** a voice assigned to Voxtral or ElevenLabs, and the settings and key you saved for either, are not touched. Until you install the engine the voice says it is not installed and points you to the Engines page; once it is installed the voice works again.
 
-## [Added] - 2026-12-17
+### [Added] - 2026-12-17
 
-### ElevenLabs
+#### ElevenLabs
 
 - **ElevenLabs engine:** add an ElevenLabs API key on the Engines page and Studio can read chapters in ElevenLabs voices. Verify checks the key and shows how many characters your plan has left. The test line uses the first ready-made voice on your account, so no sample file is needed.
 - **Plain ElevenLabs errors:** a wrong key, a used-up plan or too many requests at once now say so in plain words, with ElevenLabs' own message after it. Your key is never shown in a message.
 - **Voice picker:** for an engine that offers a voice list, Voice Lab now shows a searchable list with a play button to hear each voice before you pick it. You can still paste a voice id.
 
-## [Fixed] - 2026-12-17
+### [Fixed] - 2026-12-17
 
-### Voxtral key hidden
+#### Voxtral key hidden
 
 - **Voxtral key hidden:** the Voxtral API key is now masked in settings, like other engine keys.
 
-### Voxtral error messages
+#### Voxtral error messages
 
 - **Clear Voxtral errors:** when Mistral refuses a request because billing is not set up, the key is wrong, or the key is rate limited, verify and rendering now say so plainly instead of showing "HTTP 422".
 
-## [Fixed] - 2026-12-17
+### [Fixed] - 2026-12-17
 
-### Engines
+#### Engines
 
 - **Voxtral can be verified:** Voxtral now comes with a short sample voice, so pressing Verify works without any voice in your library.
 - **Told when an engine needs verifying again:** if an engine you turned on lost its verification (it was updated, or its settings changed), a notice at the top of the app names it, says why, and has a Verify now button that runs the check right there.
 - **Messages point to the Engines page:** when an engine is turned off, needs setup or needs verifying, the message now sends you to the Engines page instead of Settings.
 
-## [Fixed] - 2026-12-15
+### [Fixed] - 2026-12-15
 
-### Keeping your audio safe
+#### Keeping your audio safe
 
 - **Re-rendering a chapter:** your old audio stays until the new one is ready. If the new render fails or you cancel it, the old audio is still there and the chapter shows as done again on the next refresh.
 - **Edited text:** audio for sentences you removed is now cleaned up even if the first attempt to delete it failed.
 - **Leftover temporary files:** temporary audio files from API requests and voice previews are cleaned up after a week.
 - **Rejected renders:** a chapter that is turned away when you queue it no longer leaves an empty entry in the queue.
 
-### Paused and queued chapters
+#### Paused and queued chapters
 
 - **One clear status:** A paused chapter now shows one clear status and no spinning icon. The sidebar says "1 queued" instead of "1 rendering" while nothing is running, and a chapter waiting for the voice server says "Waiting to start" in the queue.
 
-## [Fixed] - 2026-12-15
+### [Fixed] - 2026-12-15
 
-### Recovery after a restart and cancelling a render
+#### Recovery after a restart and cancelling a render
 
 - **Recovered chapters:** chapters that were rendering when Studio closed now rebuild correctly after a restart, including segment re-renders and chapters on the Voxtral voice. Some used to fail on restart with an internal error.
 - **Cancelling at the wrong instant:** cancelling a render in the moment it was being queued no longer leaves a ghost render that runs anyway.
@@ -465,43 +481,43 @@ All notable changes to this project will be documented in this file.
 - **Mixed voices:** cancelling a chapter that uses mixed voices now tells the voice server to stop right away.
 - **Parallel renders:** a low render limit on one voice no longer holds back another voice that shares its slots.
 
-## [Fixed] - 2026-12-15
+### [Fixed] - 2026-12-15
 
-### Queue pause, reorder and long queues
+#### Queue pause, reorder and long queues
 
 - **Pause and resume:** pausing the queue now keeps the chapters that were waiting. Resume starts them again and they finish. They used to be dropped and never ran.
 - **Reordering the queue:** moving a chapter up or down now changes which one renders next.
 - **Long queues:** a long queue of waiting chapters no longer slows the rest of the app.
 
-## [Fixed] - 2026-12-15
+### [Fixed] - 2026-12-15
 
-### Voice server restarts, shutdown and plugin refresh
+#### Voice server restarts, shutdown and plugin refresh
 
 - **Restart voice server:** restarting the voice server from Settings now brings it back. It used to stop it and leave it off until you restarted Studio.
 - **Closing the app:** closing Studio now stops the voice server too, and the voice workers it started exit with it.
 - **Refreshing plugins:** a refresh is refused with a clear message while a render is in progress, and your loaded plugins stay as they were. A plugin that hangs while loading is skipped after two minutes instead of freezing startup.
 - **Paused queue after a restart:** if the queue was paused when Studio closed, chapters that were mid-render stay parked until you resume. They no longer start on their own.
 
-## [Changed] - 2026-12-14
+### [Changed] - 2026-12-14
 
-### Licence and credits
+#### Licence and credits
 
 - **Apache License 2.0:** Audiobook Studio is open source under the Apache License 2.0. The terms are in `LICENSE.txt`, `NOTICE.txt` and `TRADEMARKS.md`. The Studio Narrator voice that comes with it is free to use (CC0 1.0); credit is appreciated, not required.
 - **Credits in Settings > About:** a Credits card links the licence, reminds you that each voice engine has its own terms (check them before using its audio commercially), shows the Studio Narrator credit line with a Copy Credit button, and shows the maker credit.
 
-### Writes from other machines need LAN access turned on
+#### Writes from other machines need LAN access turned on
 
 - **LAN access:** when Studio is reached from another device on your network (a phone, another computer), every change (creating, editing, deleting, rendering) now needs **LAN Access** turned on under Settings > General > Network. Browsing still works without it, and the switch can only be turned on from the machine running Studio. On that machine nothing changes.
 
-## [Changed] - 2026-12-14
+### [Changed] - 2026-12-14
 
-### Voice Lab icon prompt uses the new avatar style
+#### Voice Lab icon prompt uses the new avatar style
 
 - **Copy icon prompt:** the copied text is now the same style prompt used for the new avatar art (vector portrait, charcoal background, studio light from the upper left), with the voice's description on its `Character:` line. An untagged voice gets its name there, and the line reads `[CHARACTER_DESCRIPTION]` to fill in when the prompt is built with no voice.
 
-## [Fixed] - 2026-12-09
+### [Fixed] - 2026-12-09
 
-### Legacy cover route retirement, path validation, and initial job-history refresh
+#### Legacy cover route retirement, path validation, and initial job-history refresh
 
 - **Migrated book covers:** migrated project covers are served from their project URL (`/projects/{project_id}/cover/{filename}`), and the retired `/out/covers/{filename}` route now returns 404 while preserving the shared source file on disk.
 - **Audiobook deletion:** deleting an audiobook applies the same filename validation whether or not a project is specified, and removes only the selected `.m4b`, its `<filename>.description`, and its associated cover sidecars.
@@ -509,7 +525,7 @@ All notable changes to this project will be documented in this file.
 - **Plugin ZIP staging:** plugin ZIP preview and direct import reject Windows-qualified member names (drive letters, backslashes, NUL bytes) before writing staging files, and startup cleans up abandoned `.import_<32 hex>` scratch directories.
 - **Job completion refreshes:** opening the app no longer fires a completion refresh for historical completed jobs in the first snapshot, while live completions and reconnect catch-up completions continue to refresh once per batch.
 
-### Safer upgrades, backups and deletes
+#### Safer upgrades, backups and deletes
 
 - **Upgrading from version 1:** projects stored in the old flat folders are moved into the new layout when the app starts. The app begins serving once the move finishes, and the log shows how many projects need it. A file is only removed from the old place once the new copy is in place, and anything that could not be moved stays where it was. A chapter's recorded audio file is updated when it moves, so it still shows as rendered. A project whose settings file cannot be read is skipped instead of being treated as a version 1 project, and any file the move did not recognise stays where it was and is named in the log.
 - **Backups:** a project with a title in Japanese, Russian, Greek or other non-Latin letters can now be downloaded as a backup. Large backups are written to disk instead of being held in memory, and two saves in the same second end as two separate backups.
@@ -517,7 +533,7 @@ All notable changes to this project will be documented in this file.
 - **Deleting:** deleting a project or chapter now stops its running render first.
 - **Old settings and speed calibration:** your version 1 speed calibration is kept, render history from early 2.0 builds is imported once (the usual 180-day retention then applies), and jobs queued while that happens are kept.
 
-### Cancelling an audiobook assembly now stops it and cleans up
+#### Cancelling an audiobook assembly now stops it and cleans up
 
 - **Before:** cancelling while an audiobook was being assembled did not stop the encoder, and a half-written audiobook file could be left behind.
 - **Now:** cancelling stops the encoder and removes the unfinished audiobook and its temporary audio files. Sending a malformed chapter list to the assemble request now returns a clear error instead of quietly assembling every chapter.
@@ -527,27 +543,27 @@ All notable changes to this project will be documented in this file.
 - **After a restart:** a build that was running when the app stopped is marked as interrupted with a message saying you can start it again, and its leftover temporary files are cleaned up.
 - **Failures say why:** when the audio tool printed an error with a plain reason (for example "Invalid data found when processing input"), the failed message now includes that reason. File and folder names are never included.
 
-### Studio now refuses requests that did not come from its own pages
+#### Studio now refuses requests that did not come from its own pages
 
 - **Before:** a web page open in another browser tab could send changes to Studio running on your computer, such as installing a plugin or deleting a project.
 - **Now:** Studio refuses a change that a browser says came from a different site, and refuses requests addressed to a name that is not this computer. Opening Studio by `localhost`, a name ending in `.localhost`, an IP address, or this computer's own name (its short name, its `.local` name or its full name) still works. For any other name (a router DNS name, for example), the browser shows a page that names the refused host and the setting to change: add the name to the `allowed_hosts` list in your settings (a list of plain host names, saved with `POST /api/settings`; there is no button for it yet), or start Studio with `AUDIOBOOK_STUDIO_ALLOWED_HOSTS` set to a comma-separated list. The plugin engine server and the live-update connection apply the same checks.
 - Voice bundle import now checks the upload size, file names and version before it writes anything, and copies large files in pieces, and the Plugin Registry list is empty until official plugin repositories are published.
 
-### Moving to the next chapter from the Cast tool no longer carries edits across
+#### Moving to the next chapter from the Cast tool no longer carries edits across
 
 - **Before:** renaming a chapter and then using Next or Previous in the Cast tool could rename the next chapter to the same title, and the chapter header kept showing the old chapter.
 - **Now:** the next chapter opens with its own title and text, and the header and its arrows follow along.
 
-## [Fixed] - 2026-12-08
+### [Fixed] - 2026-12-08
 
-### Render errors no longer show file paths or engine text
+#### Render errors no longer show file paths or engine text
 
 - **Before:** a render that failed because a voice sample had been deleted could show the sample's full file path (including your username) in the job message.
 - **Now:** you see a short fixed sentence ("The voice sample for this request could not be found.") and a short reference code. Any other failed render or task shows "The task failed unexpectedly." with a reference code instead of raw error text. The full details stay in the app's log under the same code.
 
-## [Added] - 2026-12-08
+### [Added] - 2026-12-08
 
-### You can put Parallel Segment Rendering back to automatic
+#### You can put Parallel Segment Rendering back to automatic
 
 - **Before:** once you picked a number for Parallel Segment Rendering, there was no way back to letting Studio choose.
 - **Now:** a "Use automatic" button sits beside the number whenever you have saved one. Press it and Studio picks the number from your computer's free memory again. While it is automatic, the page says so.
@@ -555,55 +571,55 @@ All notable changes to this project will be documented in this file.
 - If Studio cannot check free memory, every engine is held to one at a time for now, and the memory note only appears when one at a time is the limit.
 - Backend contract: `design-docs/specs/queue-jobs.md` 1.18.0 (section 7.3d).
 
-### New wiki page on themes and narrow screens, and a Mixed Generation entry
+#### New wiki page on themes and narrow screens, and a Mixed Generation entry
 
 - **Theming and Responsive Layout** explains the three theme choices (System, Light, Dark), where to set them, and what changes on a narrow screen. It is linked from Settings and the Home page.
 - **Concepts** now has a short Mixed Generation entry that points to Queue and Jobs.
 
-## [Fixed] - 2026-12-09
+### [Fixed] - 2026-12-09
 
-### Install and launch fixes
+#### Install and launch fixes
 
 - **CPU and CUDA installs:** the launcher now adds the PyTorch package index next to PyPI instead of replacing it, so `coqui-tts` and the other voice packages resolve.
 - **A failed voice-engine setup no longer blocks the app:** `run.sh` and `run.ps1` print a warning and start Studio, and an existing XTTS install keeps running on the packages it already has while the update is retried on the next launch. A fresh install shows as needing setup. `--setup-only` still stops with an error.
 - **Auto-reload is off by default:** add `--reload` (or `-Reload` on Windows, or set `AUDIOBOOK_STUDIO_RELOAD=1`) to turn it on.
 - **Voice engine packages are capped** at the versions tested together, and the XTTS plugin now also reads `TTS_ENV_DIR` to find its environment.
 
-## [Changed] - 2026-10-06
+### [Changed] - 2026-10-06
 
-### The public demo is now just the app tour
+#### The public demo is now just the app tour
 
 - **Before:** the online demo opened on a menu of five demo screens, and the app tour had a playback bar at the bottom that did nothing useful. Clicking Home in the tour left the open book showing in the left menu.
 - **Now:** the online demo opens straight into the app tour, with no playback bar. Home takes you back to the start with the plain left menu, and Library shows your books again. The demo also loads correctly from any web address, including inside another site's page.
 
-## [Fixed] - 2026-10-04
+### [Fixed] - 2026-10-04
 
-### Edited text keeps its audio if the save fails
+#### Edited text keeps its audio if the save fails
 
 - Audio for lines you removed is now deleted only after the chapter edit is saved. If the save fails, the chapter keeps the audio it had instead of pointing at files that are gone.
 
-### Cancelling a render no longer leaves a red "Failed" card
+#### Cancelling a render no longer leaves a red "Failed" card
 
 - **Before:** cancelling a chapter render, or removing it from the queue, could leave a card reading "Failed" (sometimes titled "Unavailable Synthesis") even though you had stopped it on purpose.
 - **Now:** a chapter render you cancel shows as "Cancelled" while it is still in the queue, and one you remove goes away without a red card.
 
-## [Changed] - 2026-10-04
+### [Changed] - 2026-10-04
 
-### A paused queue now says "Waiting to start"
+#### A paused queue now says "Waiting to start"
 
 - **Before:** a job submitted while the queue was paused showed as "Queued", with no hint that the queue was paused.
 - **Now:** that job reads "Waiting to start". This means the queue is paused. It shows no time estimate and no progress.
 
-## [Fixed] - 2026-10-03
+### [Fixed] - 2026-10-03
 
-### Clearer voice server errors and quieter output
+#### Clearer voice server errors and quieter output
 
 - **Failures say what kind:** when the voice server cannot make a line, it now says whether the engine was unavailable, the request was invalid, it timed out or the voice failed, with a reference code you can find in the log. File paths never appear in the message.
 - **Quieter terminal:** checking an audio file's length no longer prints bare numbers to the server output.
 
-## [Changed] - 2026-10-03
+### [Changed] - 2026-10-03
 
-### Studio now refuses a parallel-rendering setting your computer can't handle
+#### Studio now refuses a parallel-rendering setting your computer can't handle
 
 - **Before:** you could set Parallel Segment Rendering (or an engine's Concurrent Renders) as high as the engine allowed. On a computer without enough free memory, too many at once could freeze the whole machine.
 - **Now:** Studio works out two numbers from the memory that is free when you save: a comfortable number, and a most it can go to (where no free memory would be left). The Settings page and each engine card show both up front. On a new install, until you choose a number, Studio starts at the comfortable number, or 2, whichever is lower; a number saved on an earlier version stays as it was.
@@ -614,116 +630,116 @@ All notable changes to this project will be documented in this file.
 - Lowering a number, or saving any other setting, is never blocked. A number you saved earlier is left exactly as it is.
 - Backend contract: `design-docs/specs/queue-jobs.md` 1.15.0 (section 7.3d), `design-docs/specs/security.md` 1.4.6.
 
-## [Added] - 2026-10-03
+### [Added] - 2026-10-03
 
-### Rolling server log file
+#### Rolling server log file
 
 - Studio now keeps a rolling log at `logs/studio.log` (up to about 30 MB, oldest trimmed automatically), so a crash or freeze leaves something to look at after the terminal closes. Passwords and API keys are masked. Spec: `design-docs/specs/system-architecture.md` 1.8.0.
 
-## [Changed] - 2026-09-03
+### [Changed] - 2026-09-03
 
-### Chapter progress
+#### Chapter progress
 
 - **Progress follows the amount of text:** a chapter's progress is now weighted by how much text each part holds, so a chapter with one long passage and a few short ones no longer jumps ahead early. A render resumed after a restart shows what is already done instead of starting at 0%.
 - **Stored lines are grouped into render blocks:** on upgrade, Studio reorganizes each chapter's stored lines once to match how they are rendered. A backup of the database is made first.
 - **"Preparing" means nothing has started yet:** a batch with some lines already rendered no longer says Preparing, and it no longer counts as rendering when nothing is running.
 
-## [Fixed] - 2026-09-02
+### [Fixed] - 2026-09-02
 
-### Interrupted chapter renders after a restart
+#### Interrupted chapter renders after a restart
 
 - Studio now remembers which book and chapter an interrupted render belongs to, so after a restart it is rebuilt as a chapter render instead of failing straight away.
 
-## [Security] - 2026-09-01
+### [Security] - 2026-09-01
 
-### Dependency updates and settings checks
+#### Dependency updates and settings checks
 
 - **Web dependencies updated:** React Router and several other packages were updated to close 18 known security alerts.
 - **Engine render limits accept only known engines:** saving a per-engine render limit now refuses a name that is not an installed engine, instead of saving a setting that would never apply.
 
-## [Fixed] - 2026-08-31
+### [Fixed] - 2026-08-31
 
-### Database upgrades
+#### Database upgrades
 
 - **The backup holds your latest changes:** the copy Studio saves before an upgrade now includes changes made just before it, and a backup cut short is never left looking complete.
 - **Upgrades before recovery:** upgrades finish before any interrupted render is picked up again.
 
-## [Added] - 2026-08-28
+### [Added] - 2026-08-28
 
-### Safer database upgrades
+#### Safer database upgrades
 
 - **A backup first:** before Studio changes the database layout on startup, it saves a copy next to the database.
 - **Stops instead of half-upgrading:** if an upgrade step fails, Studio undoes that step and stops, rather than starting on a half-changed database.
 
-## [Fixed] - 2026-08-28
+### [Fixed] - 2026-08-28
 
-### Recovering renders after a restart
+#### Recovering renders after a restart
 
 - A voice render that was running when Studio closed now resumes after a restart instead of failing with "engine_id is required". If resuming does fail, the job shows as failed instead of staying stuck with no message.
 
-## [Fixed] - 2026-08-26
+### [Fixed] - 2026-08-26
 
-### Render limits and progress
+#### Render limits and progress
 
 - **Parallel Segment Rendering limits whole chapters too:** queued chapters no longer all start at once. At most the number you set render together, and the rest show as queued.
 - **XTTS shows its Concurrent Renders setting:** the XTTS engine card now shows the per-engine render limit, and it no longer says a change needs a restart (changes apply right away).
 - **The progress count matches the real work:** the "N of M" count in the queue now counts the batches Studio actually renders (lines by the same speaker are rendered together), not single sentences. A failed line no longer adds to the progress bar.
 
-### Security
+#### Security
 
 - **Book names stay inside the book's folder:** a project name can no longer place the finished audiobook, or the files it reads, outside the project's own folder.
 - **Size limits on plugin uploads:** plugin uploads are now size-limited, including archives that misreport their own size.
 - **No file paths in voice icon errors:** a failed voice icon save no longer shows the file path.
 
-## [Fixed] - 2026-08-24
+### [Fixed] - 2026-08-24
 
-### Queue
+#### Queue
 
 - **The queue no longer jams after a setting change during a render:** changing how renders share the voice engine while a chapter was rendering could leave a render slot taken for good. Enough of these and no new render would start until Studio restarted.
 
-## [Fixed] - 2026-07-19
+### [Fixed] - 2026-07-19
 
-### Resync preview
+#### Resync preview
 
 - **No false warning on resync:** the preview no longer says a save will lose voice assignments when nothing would be lost.
 
-## [Fixed] - 2026-07-17
+### [Fixed] - 2026-07-17
 
-### XTTS and the external API
+#### XTTS and the external API
 
 - **XTTS is no longer stuck on "needs setup":** Studio now checks the XTTS environment that `run.sh` sets up, so XTTS renders work once setup has finished. The setup message tells you to run `./run.sh` (or `./run.ps1` on Windows) instead of pointing at an Install Deps button.
 - **External API requests find their voice:** a request to the external TTS API that names a voice profile now uses that voice's sample.
 
-## [Added] - 2026-07-17
+### [Added] - 2026-07-17
 
-### Voice recording guide
+#### Voice recording guide
 
 - **A passage written for your voice:** the recording guide builds a read-aloud passage from the class, tone, timbre, pace and age you pick, instead of one fixed paragraph for every voice.
 - **103 characters to start from:** the character list grew from 39 to 103, with 64 new characters across eight genres. When you have picks selected, the best matches show first and the rest stay below.
 - **Square portrait prompt:** the copied image prompt asks for a square head-and-shoulders portrait shaped by your picks.
 
-### Read-along reader for the Book tab ("player-piano" sync)
+#### Read-along reader for the Book tab ("player-piano" sync)
 
 - The **Book tab** now has a read-along reading view: open it from a chapter's Book workspace or at its own URL (`/book/:bookId/chapter/:chapterId/reader`). While the chapter plays, the currently-spoken passage fades into view and the reader advances automatically — no manual scrolling. Clicking a passage seeks playback to that point, and playback seeking (including scrubbing the waveform) moves the reader to match. It escalates from an embedded card to an expanded view to full OS fullscreen.
 - This uses a new per-chapter **timing sidecar**, written automatically whenever a chapter finishes rendering, that records the exact `[start, end)` time of each rendered passage in the final audio — measured from the actual rendered audio, never estimated. Chapters rendered before this feature (or a chapter whose timing failed to generate) show a clear "sync unavailable" message instead of a guess; re-rendering the chapter regenerates the timing for free.
 - **Backups now restore chapter audio and its timing.** A new restore action can recover a chapter's rendered audio and its read-along timing straight from a saved backup — even for backups that didn't include the underlying per-segment audio files, so a chapter you restore is immediately read-along-ready.
 - Backend contract: `design-docs/specs/data-model.md` 1.12.0 (timing sidecar schema, `/timing` route, backup `bundle_version` + restore).
 
-## [Changed] - 2026-07-17
+### [Changed] - 2026-07-17
 
-### Chapter status orb
+#### Chapter status orb
 
 - **Loading a voice looks different from rendering:** while the voice model loads, a chapter's status orb shows a calm pulse and "Preparing… loading voice model" instead of the spinner. The ring showing finished segments stays visible during a render.
 
-### Word-boundary snapping for sub-sentence speaker assignment
+#### Word-boundary snapping for sub-sentence speaker assignment
 
 - **A drag-selected sub-sentence range now snaps to whole-word boundaries** before it is assigned a speaker, so a selection that starts or ends mid-word no longer splits a word in half. The selection only ever grows outward to the enclosing word(s); trailing punctuation with no space (e.g. `Marcus,`) stays attached to its word.
 - Enforced in **two layers**: the Book-mode script view snaps the selection for an accurate popover preview/posted range, and the backend (`_apply_range_assignment`) snaps **independently and authoritatively** before splitting — so the guarantee holds even for a non-UI caller of `PUT /chapters/{id}/script-view/assignments`. Lossless; the whole-span (non-range) assignment path is unchanged.
 - Known remaining gaps (unbuilt, as scoped at the time): sub-sentence spans do not survive a source-text resync, and the `showSafeText` rendering path can post slightly misaligned offsets (backend re-snapping keeps splits word-aligned regardless).
 
-## [Changed] - 2026-07-16
+### [Changed] - 2026-07-16
 
-### Repo-ready plugin folders: real `studio_plugin_sdk` package + standalone-liftable engines
+#### Repo-ready plugin folders: real `studio_plugin_sdk` package + standalone-liftable engines
 
 - **SDK dependency inversion.** `studio_plugin_sdk/` is now a real top-level package (`SDK_VERSION = "1.0"`, typed); `app/engines/voice/sdk.py`, `app/engines/voice/base.py` (StudioTTSEngine), and `app/studio_plugin_sdk/*` are thin re-export shims, and the loader's `sys.modules` alias hack is gone. Exactly one module object exists per SDK class. Zero behavior change to synthesis, queueing, or engine loading.
 - **`tts_engines/tts_xtts` and `tts_engines/tts_voxtral` are liftable as-is** into standalone GitHub repos: each carries its own LICENSE, `.gitignore`, `pyproject.toml`, standalone README, a validated `distribution` block in `manifest.json`, and a plugin-local test suite runnable outside the monorepo. Import-cleanliness gates enforce the boundary (no `app.*` in engine code; function-body host imports only in `plugin/studio/`).
@@ -731,60 +747,60 @@ All notable changes to this project will be documented in this file.
 - **`tts_mixed` documented as the built-in exception** (in-tree only, may import Studio internals, cannot be uninstalled — the API returns 403). Spec: `engines-and-plugins.md` 1.2.0; plugin manifest contract: `plugin-contract.md` 1.7.0.
 - The legacy GitHub-distribution plan doc is now formally marked SUPERSEDED by the standalone plugin repos plan.
 
-## [Changed] - 2026-07-16
+### [Changed] - 2026-07-16
 
-### Backend namespace rename: `plugins/` → `tts_engines/`
+#### Backend namespace rename: `plugins/` → `tts_engines/`
 
 - The engine-plugin directory has been renamed repo-wide from `plugins/` to `tts_engines/` (`tts_engines/tts_xtts`, `tts_engines/tts_voxtral`, `tts_engines/tts_mixed`). This is a pure rename with no behavior change: every importer, `PLUGINS_DIR`'s default path, `conftest.py`, `pytest.ini` test collection, the TTS Server's plugin discovery root, and manifest-path assumptions were updated in the same change. See `design-docs/specs/code-organization.md` 1.4.0.
 - `plugins/` (the old name) is now reserved for future app-behavior (non-engine) extensions, distinct from TTS engine bundles.
 - HTTP routes under `/plugins/*` (refresh/import/preview/confirm/staging) on the TTS Server sub-app are unaffected — those are API paths, not filesystem paths, and were deliberately left unchanged.
 - If you have local scripts, notebooks, or a forked plugin that imports `plugins.tts_xtts...` or similar, update the import to `tts_engines.tts_xtts...` and update any `plugins/tts_xtts/requirements.txt`-style paths to `tts_engines/tts_xtts/requirements.txt`.
 
-## [Cleanup] - 2026-07-16
+### [Cleanup] - 2026-07-16
 
-### Simplification close-out: plugin loader split, dead-code removal
+#### Simplification close-out: plugin loader split, dead-code removal
 
 - **`app/tts_server/plugin_loader.py` split.** Manifest parsing/validation moved into a new `app/tts_server/plugin_manifest.py` (998 → 738 lines in the original file); plugin instantiation and the registry stay put. Behavior-preserving — see `design-docs/specs/code-organization.md` 1.3.0. (Adversarial review caught and fixed a latent circular-import ordering issue introduced by the split before it shipped.)
 - **`to_bridge_request` divergence documented.** The per-task-type request builders in `api_synthesis.py`/`synthesis.py`/`segment_synthesis.py`, and the xtts short-circuit in `orchestrator_helpers.py`, now carry comments explaining why they differ instead of looking like unintentional duplication. No behavior change.
 - **Dead `app/infra/{subprocess,cache,events,db}` stub packages removed** — all bodies raised `NotImplementedError` with zero live callers. Stale comment references in the xtts/Voxtral `app_adapter.py` files cleaned up alongside.
 - **A second dead CSS selector removed** (`.action-menu-item:focus-visible`, `theme/utilities.css`), confirmed zero usages.
 - **`GhostButton`'s JS hover state was attempted for removal, then reverted** — its inline `style` prop sets `border`/`color`/`background` on every render, which overrides CSS pseudo-classes, so relying on `.btn-ghost:hover` alone silently killed hover feedback. Caught in adversarial review before merge; `GhostButton` is unchanged. A real fix (moving `isActive`'s styling to a CSS class) is tracked separately in U9, out of scope for this cleanup.
-## [Added] - 2026-07-16
+### [Added] - 2026-07-16
 
-### Chapter sample video export
+#### Chapter sample video export
 
 - The per-chapter **"Export Video Sample"** action now produces a real, shareable **MP4** instead of just streaming the raw audio. It pairs the chapter's rendered audio with the **book cover** (the Studio logo stands in when a project has no cover) on a letterboxed dark canvas, and downloads the file for you to post or send. Everything renders **locally** via ffmpeg — nothing is uploaded anywhere.
 - Length is capped (default 30s, max 2 min) and the frame is available as square (1080×1080) or portrait (1080×1920). If ffmpeg isn't installed, the app now says so clearly instead of failing silently.
 - New endpoint `POST /api/chapters/{id}/export-video`; contract in `design-docs/specs/video-sample.md` 1.0.0. Waveform-based clip selection and per-export orientation/length controls are planned follow-ups.
-## [Fixed] - 2026-07-16
+### [Fixed] - 2026-07-16
 
-### External TTS Gateway API — queued-download flow and input hardening
+#### External TTS Gateway API — queued-download flow and input hardening
 
 - **Downloading a queued job's audio now works.** For text ≥ 500 characters the external TTS API (`/api/v1/tts`) enqueues a job and returns a `job_id`; the poll (`GET /jobs/{id}`) and audio (`GET /jobs/{id}/audio`) endpoints previously checked for a job status of `"completed"` that never exists (terminal success is `"done"`) and read a non-existent field for the file path, so a finished job never produced a download link and the audio endpoint always errored. Both endpoints are fixed and covered by tests.
 - **`/preview` is always inline again.** A 500-character preview was being queued instead of returned inline (off-by-one against the inline threshold); it now correctly rejects text of 500+ characters.
 - **Input hardening.** `text` is now length-bounded (1–100,000 chars → `422` otherwise), job-status messages are sanitized so engine errors can't leak internal paths, and the API output paths use the repository's standard containment barrier.
 - **New example.** A self-contained proof-of-concept client (Python + a browser page) lives at `examples/tts-gateway-poc/`, demonstrating the full discover → submit → poll → download loop.
 - Known follow-ups: end-to-end XTTS synthesis through the gateway is currently blocked by two separate core-synthesis bugs (engine readiness gating and voice wiring), tracked separately.
-## [Changed] - 2026-07-16
+### [Changed] - 2026-07-16
 
-### Interactive demo reconciled to the shipping app (North Star demo parity)
+#### Interactive demo reconciled to the shipping app (North Star demo parity)
 
 - The interactive demo (the "Full app tour" stage, served at `/demo`) was walked screen-by-screen against the production app and updated so it honestly resembles the shipped UI — so it can be used in the user guide and promotional material without misleading anyone. Highlights: the Library now uses the real Project-worded copy and time-based greeting; the Book pipeline gained the **Lexicon** stage and real cover art; **Voices**, **Engines**, **Activity** (stats rail), and **Integrations** (narrowed to the `/api/v1/tts/*` public gateway) now match their shipped counterparts; and stale labels/icons were corrected throughout.
 - Aspirational North Star surfaces that aren't in the shipping app yet (the rail's inline chapter tree, the Voice Lab phase stepper, the Integrations request builder / key rotation / LAN toggle) are **kept but badged "Concept"**, so the demo can still show the direction of travel without pretending it ships today.
 - The static demo bundle (`docs/demo/`) was rebuilt from this source.
 
-## [Security] - 2026-07-16
+### [Security] - 2026-07-16
 
-### Coordinated code review — security hardening (cleanup Tier 0)
+#### Coordinated code review — security hardening (cleanup Tier 0)
 
 - **Remote code execution via voice bundles closed.** Imported voice bundles carry a `latent.pth` file that the XTTS engine loaded with `torch.load(..., weights_only=False)` — which unpickles arbitrary objects and would execute attacker code the first time an imported voice was synthesized. All four latent-load sites now use `weights_only=True` (XTTS latents are plain tensor dicts, so legitimate bundles are unaffected). A regression test crafts a malicious pickle and proves it can no longer execute. A `safetensors` migration is tracked as a follow-up.
 - **Management API no longer exposed to the LAN by default.** The app can bind `0.0.0.0`, but the dangerous *mutating* management endpoints — voice-bundle import (the RCE vector above), HuggingFace import, settings writes, and the entire engine-plugin management surface (`/api/engines/*` — importing/installing a plugin executes plugin code in the TTS server) — are now rejected (403) for non-loopback clients unless you enable **LAN access** in Settings (`lan_binding_enabled`). Reads and the UI stay reachable from other machines, so browsing is unaffected; only the admin/write operations require the opt-in. Bind host and socket behavior are unchanged.
 - **External TTS API `voice_ref` hardened.** `/api/v1/tts` now validates a path-style `voice_ref` through the realpath-resolving `safe_join` barrier (the previous lexical check missed symlink escape) and rejects caller-supplied `.pth` references (defense-in-depth for the deserialization fix above).
 - See `design-docs/specs/security.md` 1.3.0 (S13/S14/S15).
 
-## [Fixed] - 2026-07-16
+### [Fixed] - 2026-07-16
 
-### Coordinated code review — correctness & resource fixes (cleanup Tier 1)
+#### Coordinated code review — correctness & resource fixes (cleanup Tier 1)
 
 - **Scheduler recovery is now deterministic across restarts.** The recoverable-status set was an unordered `set`, so which interrupted job resumed for a chapter (running vs. queued vs. waiting) depended on Python's per-process hash seed; it's now an ordered tuple that reliably prefers the most-active row.
 - **Parallel-render progress no longer risks a wrong per-segment character count.** `_segment_char_count` now snapshots the children list under its lock instead of iterating the live list, matching the class's existing lock discipline (`tts_parallel_cap > 1`).
@@ -792,18 +808,18 @@ All notable changes to this project will be documented in this file.
 - **A wedged `ffmpeg` conversion can no longer hang a worker forever** — the Voxtral cloud-synthesis audio conversion and the `audio_ops` helper now time out after 300 s and surface a clear error.
 - **Smaller fixes:** a stale-closure `onQueueUpdate` callback in `useJobs`; a `PredictiveProgressBar` progress-floor cache entry that leaked on unmount and could disturb other live bars; DB-layer broadcast-failure warnings now go through the logger instead of `print()`; and new SQLite indexes (including a composite `processing_queue(chapter_id, status)` and `render_performance_samples(job_id)`) that remove full-table scans on the queue/history and chapter-open paths at large-catalog scale.
 
-## [Added] - 2026-07-15
+### [Added] - 2026-07-15
 
-### Voice-variant version history and A/B playback
+#### Voice-variant version history and A/B playback
 
 - Rebuilding a voice variant (**Build** in the Voice Lab) used to overwrite its sample set and speaker profile in place with no way back. It now keeps a `versions/` history per variant: a snapshot is taken right before the old data is replaced, and another right after the new build finishes.
 - A new **A/B playback panel** in the Voice Lab lets you audition an older version against the current one before deciding whether to keep it.
 - A one-click **Promote** action restores an older version to active without re-running synthesis — it's a fast file copy, not a rebuild.
 - History starts from the first rebuild after this shipped; earlier builds have no snapshot to restore from.
 
-## [Changed] - 2026-07-15
+### [Changed] - 2026-07-15
 
-### Voice variant tagging and catalog redesign
+#### Voice variant tagging and catalog redesign
 
 - Variants now carry their own **performance tags** (tone/pace descriptors like "breathless" or "slow-burn"), separate from the voice-level Class/Gender/Age/Tone/Timbre taxonomy — with an autocomplete input and a filter bar in the Voice Lab.
 - The old stacked full-card variant list is replaced by a compact **switcher**: a tab strip for a few variants, or a filterable rail once a voice has many, sharing one detail editor below it.
@@ -811,19 +827,19 @@ All notable changes to this project will be documented in this file.
 - The catalog card's "Set as App Default" action was relabeled for clarity and a related bug was fixed; secondary variant actions were consolidated into a single overflow menu.
 - Spec: `design-docs/specs/voice-bundles.md` bumped to 1.12.0 to cover both this and the version-history work above.
 
-## [Added] - 2026-07-11
+### [Added] - 2026-07-11
 
-### Series suggestions when creating or editing a project
+#### Series suggestions when creating or editing a project
 
 - The project create/edit form's Series field now suggests existing series names as you type, with a next-number hint for the position field, so a book that continues an existing series doesn't need its name retyped from scratch.
 
-## [Changed] - 2026-07-11
+### [Changed] - 2026-07-11
 
-### Waveform tape appears instantly on freshly rendered long chapters
+#### Waveform tape appears instantly on freshly rendered long chapters
 
 - The waveform "peaks sidecar" (used by the expandable tape for chapters longer than the 600 s browser-decode cap) is now generated **proactively when a chapter finishes rendering**, instead of only lazily on the first waveform request. Long chapters now show their tape immediately on first open with no decode-latency stutter. The generation hook is best-effort and non-blocking — it never delays or fails a render — and runs at the orchestrator's single engine-agnostic completion point, so it covers every engine (XTTS and the local mixed path) without special-casing. The lazy on-request path is retained as the fallback for the existing back-catalog (this change does not backfill already-rendered chapters). See `design-docs/specs/audio-player.md` 1.6.8.
 
-### North Star Screen Parity (13 tasks)
+#### North Star Screen Parity (13 tasks)
 
 - **Welcome page:** CTA row moved up next to the hero, matching the north-star demo instead of sitting below two unrelated sections.
 - **Library:** new "All Books" section header with Recent/A–Z/In Progress quick-filter chips and a grid cover-size slider; grid cards regained an "Open" action plus a hover-reveal play button (plays the assembled audiobook directly when one exists, never a bait-and-switch redirect to Publish); a per-project status pill (Drafting/Casting/Rendered) computed via one new no-schema-change aggregate query; a new "Continue" section surfacing up to 2 most-recently-active in-progress projects with a real (non-fabricated) rendered-fraction progress bar — no ETA, since none exists at book grain without an active render job; a new library-wide bookmarks panel (every bookmark across every book); removed a genuinely unreachable duplicate empty-state code path.
@@ -833,9 +849,9 @@ All notable changes to this project will be documented in this file.
 - **Chapter Workspace bookmarks dropdown:** fixed — it was rendering as an unstyled white box with no dark-mode background (a bespoke, forgotten implementation). Now reuses the same shared, themed `BookmarkList` component as the Contents-tab and library-wide bookmark panels above; also now marks bookmarks that belong to a different book so two identically-titled chapters aren't ambiguous.
 - **Plugin SDK contract (Stage 3 closeout):** fixed the last real `app.*` import residue — `plugins/tts_xtts` and `plugins/tts_voxtral`'s `app_adapter.py` files carried 11 module-level imports that had slipped past the original acceptance tests (those files were never in the tests' target list). `studio_plugin_sdk` gained 5 new exports (`BaseVoiceEngine`, `EngineHealthModel`, `EngineManifestModel`, `EngineExecutionError`, `EngineRequestError`) so both files no longer reach into `app.*` directly; a previously-unguarded context call in `tts_xtts`'s adapter now raises this adapter's own `EngineExecutionError` instead of an unclassified exception on failure. See `design-docs/specs/plugin-contract.md` 1.5.0.
 
-## [Fixed] - 2026-07-11
+### [Fixed] - 2026-07-11
 
-### Waveform tape visual & UX polish
+#### Waveform tape visual & UX polish
 
 - **Zoom controls:** the +/- buttons now show proper magnifying-glass icons (were blank gray boxes); all zoom presets `[3,5,8,15,30,60,120]s` are reachable (the resolution cap previously stranded most of the slider), and the buttons zoom in the correct direction reliably.
 - **Waveform resolution:** peaks sidecar density raised 8→60 samples/sec, and the detail canvas + minimap now scale their rendered bar count to the zoom window's pixel width instead of a fixed 180 — so wide zoom levels look detailed instead of blocky. No fabricated detail (still max-abs-per-bucket, nearest real sample per bar). Cached low-density sidecars auto-regenerate (sidecar version 1→2).
@@ -846,62 +862,62 @@ All notable changes to this project will be documented in this file.
 - **Docked player bar:** the player bar now occupies its own space at the bottom and pushes page content up instead of overlaying and covering it.
 - Specs `audio-player.md` (→1.6.7) and `data-model.md` (→1.10.1) updated.
 
-## [Added] - 2026-07-10
+### [Added] - 2026-07-10
 
-### Director's Console: Cast, Booth, Revise, and Write replace the Studio/Review toggle
+#### Director's Console: Cast, Booth, Revise, and Write replace the Studio/Review toggle
 
 - The Chapter Workspace's old ad-hoc **Studio | Review** toggle is gone. In its place is the **Director's Console** — a persistent left-rail with four tools: **Cast** (paint voice assignments onto text, same workflow as before, relocated), **Booth** (karaoke-style follow-along listening and flagging, also carried over), **Revise** (new — edit a paragraph's text in place without leaving the console), and **Write** (new — a full chapter source editor for larger text changes).
 - Playback state now persists across switching tools, so moving from Booth to Cast mid-listen doesn't reset your position.
 - The old `Studio`/`Review` stage code was removed once every tool was confirmed working with no regressions.
 - The richer version of Cast's tool catalog (brush sizing, stage-direction and performance-cue markup) is intentionally not part of this pass — see the Studio 2.0 roadmap for what's still coming.
 
-### Chapter tabs: small Contents, Cast, and Lexicon fixes
+#### Chapter tabs: small Contents, Cast, and Lexicon fixes
 
 - Contents actions (create, import, export) now show a toast instead of failing silently.
 - The Contents chapter-status pill now reflects Stale and Error states, matching the chapter's actual status orb — and a chapter marked Stale or Error is correctly excluded from Publish/Assembly even if it has a prior valid render.
 - Cast tab changes that fail now toast and revert instead of leaving the UI in a stuck state; a chapter-scoped temporary character can now be "Promoted" to a full cast member.
 - Creating a chapter with a whitespace-only title is now rejected. The Lexicon no longer accepts duplicate words or silently ignores an empty submission.
 
-## [Added] - 2026-07-10
+### [Added] - 2026-07-10
 
-### Audio player completion: waveform tape live, segment block navigation fixed, peaks sidecar
+#### Audio player completion: waveform tape live, segment block navigation fixed, peaks sidecar
 
 - The global player bar now renders the expandable scrubbing "tape" (paged/moving motion, zoom presets, minimap, `m:ss` ruler) for chapters and segments under a 600s duration cap, via the far-right waveform toggle.
 - Fixed a real navigation bug: pressing the global player's Next button mid-way through a multi-segment audio block previously reloaded the same clip instead of advancing; Prev/Next now navigate correctly between distinct rendered blocks, with a "restart current block, then go back" convention on repeated Prev presses.
 - Long chapters (over the 600s cap) can now render the tape too, fed by a peaks sidecar computed lazily on the server the first time it's requested (and cached), instead of requiring a full in-browser audio decode.
 - `audio-player.md` (1.6.2) and `data-model.md` (1.10.0) updated to document the shipped tape/peaks-sidecar mechanism.
 
-## [Added] - 2026-07-10
+### [Added] - 2026-07-10
 
-### Passive "Block N of M" label in the global player bar during segment playback
+#### Passive "Block N of M" label in the global player bar during segment playback
 
 - Segment-scope playback (Cast tool, chapter editor) now surfaces a passive `"Block N of M"` subtitle in the global `PlayerBar` while a block plays, using the block-leader queue index/length the block-queue navigation fix already tracks. `PlayerBar.tsx` required zero changes — it already renders `subtitle` generically.
 - `audio-player.md` bumped to `spec_version: 1.6.1` to document the closed gap.
 
-## [Added] - 2026-07-09
+### [Added] - 2026-07-09
 
-### Book tab front door: description field and Continue Listening
+#### Book tab front door: description field and Continue Listening
 
 - Projects can now have a **description**, editable from the Book tab — Publish's sidebar is now a slim, read-only identity strip, with the Book tab as the one place to edit a project's identity fields.
 - A new **Continue Listening** card picks up playback of the book you were last listening to, wired into the same global player used everywhere else.
 - The Book tab's hero layout was reworked to promote the primary call-to-action and give the new description room, demoting secondary metadata.
 
-## [Fix] - 2026-07-08
+### [Fix] - 2026-07-08
 
-### Library project usability: series position storage and invalid-update handling
+#### Library project usability: series position storage and invalid-update handling
 
 - Projects now persist an optional `series_position` field in the durable SQLite schema, and the library/project edit flows round-trip it for sorting and display.
 - Project update requests now treat an invalid `series_position` value as a structured 400 response instead of allowing a backend `ValueError` to escape as a 500.
 
-### Book import dropzones now reuse drag-state highlight behavior
+#### Book import dropzones now reuse drag-state highlight behavior
 
 - The manuscript and contents import dropzones now visually highlight during file drag-over, matching the reusable sample-upload drag/drop pattern.
 - The contents import bar now sits above the publish CTA, and the drop target exposes a compact mode so the bar can stay narrow instead of expanding into a large card.
 - The shared drag/drop state lives in `useDragDropHighlight`, so the book import dropzones and voice sample uploads now share the same drag-depth handling and reset behavior.
 
-## [Cleanup] - 2026-07-04
+### [Cleanup] - 2026-07-04
 
-### Backlog sweep: dead code, plugin-staging split, timing dedup, test-infra fixes
+#### Backlog sweep: dead code, plugin-staging split, timing dedup, test-infra fixes
 
 Fusion-reasoning-triaged cleanup pass over the remaining `simplification/` and logic-audit (doc 09)
 backlog. Ten independent items landed, each its own commit, full backend suite green throughout
@@ -945,9 +961,9 @@ package rename (plan doc explicitly calls for its own dedicated session, 97 refe
 files); the styling-separation inline-`style`→class conversion (requires per-file owner visual
 sign-off, not something to self-certify).
 
-## [Fix] - 2026-07-04
+### [Fix] - 2026-07-04
 
-### ScriptView crash guard + startup fetch-failure error UI (logic-audit F14/F15)
+#### ScriptView crash guard + startup fetch-failure error UI (logic-audit F14/F15)
 
 - `ScriptView`'s Book/Script render paths (`renderBook`/`renderScript`) now null-guard
   `data.paragraphs`/`data.spans` instead of throwing a `TypeError` when the chapter editor is
@@ -959,9 +975,9 @@ sign-off, not something to self-certify).
   "Retry now" button) in place of the silent spinner while the error is set; the existing
   1s auto-retry poll is unchanged.
 
-## [Fix] - 2026-07-04
+### [Fix] - 2026-07-04
 
-### W-PAR enable-gate: ephemeral child fan-out no longer creates phantom job rows; chapter completion is size-weighted and order-independent
+#### W-PAR enable-gate: ephemeral child fan-out no longer creates phantom job rows; chapter completion is size-weighted and order-independent
 
 - A chapter render's per-child fan-out tasks (`SegmentSynthesisTask` / the synthetic per-child task
   each one dispatches through) are now marked `ephemeral` on their `TaskContext` and the orchestrator's
@@ -978,9 +994,9 @@ sign-off, not something to self-certify).
   truth for resume/recompute call sites; the live fan-out computes the same ratio from in-memory
   segment sizes so it has no dependency on mid-render DB status-write timing.
 
-## [Added] - 2026-07-03
+### [Added] - 2026-07-03
 
-### Voice taxonomy v2: `language` and `style` attributes (007 Phase G1-G6)
+#### Voice taxonomy v2: `language` and `style` attributes (007 Phase G1-G6)
 
 Closes out the last open scope of the voice taxonomy v2 plan (`accent` shipped earlier; this adds
 the two remaining new attributes).
@@ -1002,9 +1018,9 @@ the two remaining new attributes).
   optional array properties; `voice-bundles.md` → 1.4.0. Fully additive — a pre-existing
   `voice.json` with no `language`/`style` fields loads, validates, and exports unchanged.
 
-## [Change] - 2026-07-03
+### [Change] - 2026-07-03
 
-### Global player: scope toggle removed, scrub representation is now duration-driven (audio-player.md 1.6.0, W1)
+#### Global player: scope toggle removed, scrub representation is now duration-driven (audio-player.md 1.6.0, W1)
 
 Closes the spec-ahead-of-code gap between `audio-player.md` 1.6.0 (rewritten 2026-06-16) and the live `PlayerBar`.
 
@@ -1015,9 +1031,9 @@ Closes the spec-ahead-of-code gap between `audio-player.md` 1.6.0 (rewritten 202
 
 Sets up task 006 (the live `WaveformTape` port) on a stable, scope-free foundation.
 
-## [Fix] - 2026-07-03
+### [Fix] - 2026-07-03
 
-### Per-engine concurrency cap silently capped at 1 regardless of manifest (W-PAR)
+#### Per-engine concurrency cap silently capped at 1 regardless of manifest (W-PAR)
 
 Raising an engine's `max_concurrent_workers` in its manifest (e.g. XTTS to 2) had no effect — two separately-queued jobs on the same engine always ran strictly sequentially even with the `ENGINE_CLASS_ADMISSION` parallelism flag enabled.
 
@@ -1026,9 +1042,9 @@ Raising an engine's `max_concurrent_workers` in its manifest (e.g. XTTS to 2) ha
 - **Verified live:** two XTTS jobs queued at once actually overlap now. Regression test `test_xtts_cap2_admits_two_concurrent_via_real_path` added (R1 revert-checked — fails on the pre-fix code for the right reason).
 - **XTTS `max_concurrent_workers` bumped 1 → 2** to exercise this fix. Still fully dark — `ENGINE_CLASS_ADMISSION` defaults off, so this has no production effect until W-PAR 007's toggle lands. A merge-gate review flagged that the admission registry is keyed by engine *class*, not engine *id* — a future second GPU-class plugin with a lower cap than XTTS's could unintentionally inherit XTTS's cap via the shared class semaphore; tracked as a W-PAR 007 follow-up (not a risk today — XTTS is the only "gpu"-class engine).
 
-## [Fix] - 2026-07-02
+### [Fix] - 2026-07-02
 
-### Mixed-render end-game ETA clipping and confidence whipsaw (W-MIX-LA)
+#### Mixed-render end-game ETA clipping and confidence whipsaw (W-MIX-LA)
 
 Diagnosed from a live mixed 4-group render (job-47213119): the chapter ETA at the end of the render was being clipped low, and `eta_confidence` bounced up and down instead of climbing steadily.
 
@@ -1038,9 +1054,9 @@ Diagnosed from a live mixed 4-group render (job-47213119): the chapter ETA at th
 
 Spec `progress-presentation.md` → 1.8.4. Backend orchestration suite (445 tests) + frontend confidence suite green; no backend heartbeat during engine stalls remains a known residual, tracked under W-MIX-LA task 007.
 
-## [Feature] - 2026-07-02
+### [Feature] - 2026-07-02
 
-### Load-aware ETA: the chapter countdown now accounts for cold-engine model load (W-MIX-LA)
+#### Load-aware ETA: the chapter countdown now accounts for cold-engine model load (W-MIX-LA)
 
 Previously, `model_load_seconds` was recorded per render but never factored into the live ETA — a cold-engine dispatch showed a countdown as if the model load wouldn't happen, then the bar stalled through the load window with no honest signal.
 
@@ -1051,9 +1067,9 @@ Previously, `model_load_seconds` was recorded per render but never factored into
 
 No fabricated numbers: if there's no load history for an engine yet, no load term is added and the bar shows the plain busy label until real data exists. Specs: `live-events.md` → 1.8.0, `queue-jobs.md` → 1.7.0, `data-model.md` → 1.5.0, `progress-presentation.md` (already at 1.8.0+ from prior entries in this series).
 
-## [Progress honesty] - 2026-06-29
+### [Progress honesty] - 2026-06-29
 
-### Mixed-render progress: no fabricated numbers, zero is not special (W-MIX-LA)
+#### Mixed-render progress: no fabricated numbers, zero is not special (W-MIX-LA)
 
 Fixed the long-running mixed-render progress bugs (segment pulse missing, bar jumping to ~50%, fake early speed-up) by removing every place the UI invented a number or treated `progress == 0` as a signal.
 
@@ -1065,18 +1081,18 @@ Fixed the long-running mixed-render progress bugs (segment pulse missing, bar ju
 
 Spec `progress-presentation.md` → 1.7.1 (amends invariant B10). Backend orchestration + frontend progress/bar/contract suites green.
 
-## [Changed] - 2026-06-20
+### [Changed] - 2026-06-20
 
-### Quiet Studio visual redesign
+#### Quiet Studio visual redesign
 
 - A full visual refresh: new typography, a re-skinned color-token set (verified for contrast in both light and dark themes), redesigned form fields and switches, and clearer status/progress visuals throughout the app.
 - Existing screenshots and visual descriptions from before this date are stale — the overall look changed, not just individual components.
 - One follow-up item was deliberately left for later: a repo-wide `--accent` → `--action-primary` token rename, gated on owner sign-off since it touches ~94 files.
 - Spec: `design-docs/specs/design-system.md` bumped to 1.17.0.
 
-## [Cleanup] - 2026-06-20
+### [Cleanup] - 2026-06-20
 
-### Foundation cleanup (master fix plan — Milestone 1, W1)
+#### Foundation cleanup (master fix plan — Milestone 1, W1)
 
 Low-risk dead-weight removal and a design-system compliance pass, with no behavior change.
 
@@ -1088,9 +1104,9 @@ Low-risk dead-weight removal and a design-system compliance pass, with no behavi
 
 Verification: `ruff`, `pytest` (1800 passed), frontend `build` + `lint` + `test` (1375 passed) all green.
 
-## [Fix] - 2026-06-19
+### [Fix] - 2026-06-19
 
-### Segment progress bar: confidence-gated ETA decay + per-segment confidence
+#### Segment progress bar: confidence-gated ETA decay + per-segment confidence
 
 The per-segment render bar surged then stalled early in each segment, and the "confidence" value never reset between segments. Both are fixed in the single-source `ProgressService.enrich()` kernel.
 
@@ -1099,7 +1115,7 @@ The per-segment render bar surged then stalled early in each segment, and the "c
 
 Specs: `progress-presentation.md` → 1.5.0 (§4A.10, invariants B11/B12); `live-events.md` → 1.6.0 (segment payload semantics). All new tests R1 revert-checked.
 
-### "Rebuild Audio" now actually re-renders everywhere (force_rerender parity)
+#### "Rebuild Audio" now actually re-renders everywhere (force_rerender parity)
 
 The explicit Rebuild action is meant to delete the existing render and re-synthesize from scratch, never reusing cached segment audio. Two paths didn't honor it:
 
@@ -1108,7 +1124,7 @@ The explicit Rebuild action is meant to delete the existing render and re-synthe
 
 R1-verified tests added/updated for both bake handlers and `handleQueueChapter`.
 
-### Cancelled render can no longer resurrect segment audio (lost-update race)
+#### Cancelled render can no longer resurrect segment audio (lost-update race)
 
 Chapter reset (and "Rebuild") cancels the active render, then clears the chapter's segments to `unprocessed`. But cancellation is cooperative: the engine subprocess keeps emitting `[SEGMENT_SAVED]` for its in-flight segment until it stops. Those straggler saves were re-marking segments `audio_status="done"` *after* the reset committed, so the next render saw every group "done" and reused stale audio instead of re-synthesizing (seen as a no-synthesis re-stitch).
 
@@ -1119,9 +1135,9 @@ Chapter reset (and "Rebuild") cancels the active render, then clears the chapter
 
 This complements the earlier `force_rerender` fix (which made the explicit Rebuild action authoritative) by fixing the underlying race for *all* reset flows (chapter text edit mid-render, clear-audio, etc.). Prompt subprocess-stop (so cancel also stops wasting compute) is tracked as a follow-up (spec G6).
 
-## [Docs] - 2026-06-18
+### [Docs] - 2026-06-18
 
-### Progress-routing unification — single-source contract at the event-builder layer
+#### Progress-routing unification — single-source contract at the event-builder layer
 
 Shipped the complete §4A progress contract. `design-docs/specs/progress-presentation.md` bumped to 1.4.2; `design-docs/specs/live-events.md` bumped to 1.5.2.
 
@@ -1139,9 +1155,9 @@ Shipped the complete §4A progress contract. `design-docs/specs/progress-present
 
 ---
 
-## [Docs] - 2026-06-14
+### [Docs] - 2026-06-14
 
-### Wiki refresh: Studio 2.0 site redesign (R1–R6)
+#### Wiki refresh: Studio 2.0 site redesign (R1–R6)
 
 Updated wiki pages to match the shipped Studio 2.0 UI redesign. All navigation, page structure, and workflow references have been corrected.
 
@@ -1179,9 +1195,9 @@ Screenshots embedded inline in wiki pages were removed where the referenced imag
 
 ---
 
-## [Docs] - 2026-06-11
+### [Docs] - 2026-06-11
 
-### Wiki accuracy pass (W5–W20)
+#### Wiki accuracy pass (W5–W20)
 
 - Settings.md: removed nonexistent global Voxtral settings from General section; corrected Stability Mode name; added API tab, About tab, and Default Engine/Voice sections; added Voxtral pointer under TTS Engines.
 - Troubleshooting-and-FAQ.md: corrected Voxtral enable steps to use TTS Engines tab; replaced nonexistent "Performance tab" reference with Script view.
@@ -1190,9 +1206,9 @@ Screenshots embedded inline in wiki pages were removed where the referenced imag
 - Queue-and-Jobs.md: added voice_build and voice_test job types; clarified baking as a flag; expanded websocket topics table from 6 to all 10 stable topics plus plugin namespace; softened lifecycle ordering to documented-intent.
 - Voices-and-Voice-Profiles.md: added per-voice plugin settings workflow section.
 
-## [2.0.12] - 2026-06-11
+### [Development build 2.0.12] - 2026-06-11
 
-### Highlights
+#### Highlights
 
 - **Dark Theme**: Settings > General now has a Theme selector (System / Light / Dark). System follows your OS preference live. The whole UI switches through semantic design tokens, so every page, the queue, and the chapter editor invert together with no flash of the wrong theme on load.
 - **Developer Mode**: A toggle in Settings > General reveals a Developer tab linking the internal testing pages (progress-bar harness, live event stream, design spec sheet, TTS API docs) and enables the debug copy buttons in the chapter toolbar and queue items. Off by default.
@@ -1204,15 +1220,15 @@ Screenshots embedded inline in wiki pages were removed where the referenced imag
 - **Mobile Navigation**: At narrow widths the navigation collapses behind a burger button with a slide-in drawer; the chapter editor stacks its columns below 1100px; wide tables scroll horizontally instead of overflowing.
 - **Security**: All dependency advisories cleared (react-router 7.17, vitest 3.2.6, plus transitive fixes); `npm audit` reports zero vulnerabilities.
 
-## [2.0.11] - 2026-06-11
+### [Development build 2.0.11] - 2026-06-11
 
-### Highlights
+#### Highlights
 
 - **Interactive Demo on GitHub Pages**: A separate Vite build entry (`npm -C frontend run build:demo`) outputs the real production React components to `docs/demo/`, served under `/audiobook-studio/demo/`. The demo mounts the Global Queue, PredictiveProgressBar, and Live Output Table against a scripted render session replayed through the app's pub/sub bus, with no backend required. Four stages are available: `live-output`, `queue`, `progress`, and `voice-lab`; deep-link via `#/stage/<id>`. The showcase page (`docs/v1.html`) now features a prominent "Try the Interactive Demo" CTA card and an iframe embed of the live-output stage. The `docs/index.html` nav links to both the showcase and the new demo. See [wiki/Live-Demos.md](Live-Demos) for stage deep-links and rebuild instructions.
 
-## [2.0.10] - 2026-06-11
+### [Development build 2.0.10] - 2026-06-11
 
-### Highlights
+#### Highlights
 
 - **No Frames After Terminal (Backend Guarantee)**: The websocket broadcast layer now enforces a per-job terminal latch: after a job reports `done`, `failed`, or `cancelled`, no stale non-terminal frame for that job can reach the UI on any topic. Requeued jobs (`queued`/`preparing`) unlatch and stream normally. This makes the frontend's failure-suppression rules defense-in-depth instead of load-bearing and prevents the class of bug where a trailing progress frame re-mounted UI the app had just cleared.
 - **Settings-Keyed Engines Stay Ready Everywhere**: Every engine readiness check now flows through one shared settings-aware helper. Engines whose `check_env` needs persisted settings (Voxtral's Mistral API key) no longer report "needs setup" after installing dependencies or when installed as pip plugins; the last two call sites that checked the environment without settings are fixed.
@@ -1220,9 +1236,9 @@ Screenshots embedded inline in wiki pages were removed where the referenced imag
 - **Completed Renders Can No Longer Flip to Failed**: All post-success bookkeeping (performance-sample recording, synthesis-duration persistence, timing derivation) is now failure-isolated at every dispatch path. A metrics or state-store error after a successful render is logged and skipped instead of converting the finished job to failed.
 - **Renders Survive TTS Server Restarts**: Engine registry lookups now serve the last-known-good plugin manifests when discovery transiently fails (e.g. while the watchdog restarts the TTS server), instead of resolving valid engines to nothing mid-render ("Voice requests must include engine_id" / "No valid segment audio was available to stitch").
 
-## [2.0.9] - 2026-06-11
+### [Development build 2.0.9] - 2026-06-11
 
-### Highlights
+#### Highlights
 
 - **WAV-First Chapter Synthesis**: Ordinary chapter renders now always finish as WAV. The hidden in-lifecycle MP3 conversion (and its `finalizing` status phase) has been removed from the XTTS and Voxtral engines; MP3 is produced only by explicit export/assembly actions or by format requests on the external TTS API.
 - **MP3 Voice Previews**: Voice samples and previews now follow the standard pipeline: synthesize as WAV, then automatically convert to `sample.mp3` and remove the WAV (with WAV kept as a fallback if conversion fails). Preview URLs prefer the MP3, and exported voice bundles now always carry their `sample.mp3`.
@@ -1232,16 +1248,16 @@ Screenshots embedded inline in wiki pages were removed where the referenced imag
 - **Mixed Render Metrics**: Mixed renders now record the true rendered-segment count in performance history instead of a fallback.
 - **Chapter Editor Polish**: Removed the redundant status pill inside segment progress bars; the script view shows "Narrator" instead of a blank speaker column when no speakers are assigned.
 
-## [2.0.8] - 2026-06-09
+### [Development build 2.0.8] - 2026-06-09
 
-### Highlights
+#### Highlights
 
 - **Enabled Segment Progress Predictive Interpolation**: Enabled predictive ticking animation and smooth interpolation (`predictive: true`) for segment progress bars in the Chapter Editor, so progress advances continuously between socket events.
 - **Disabled Segment Progress Backward Regressions**: Enforced strictly monotonic forward progress (`allowBackwardProgress: false`) on segment progress tracking to prevent visual jumps or regressions from minor backend updates.
 
-## [2.0.7] - 2026-06-08
+### [Development build 2.0.7] - 2026-06-08
 
-### Highlights
+#### Highlights
 
 - **Queue Rows Survive Reloads Across More Job Types**: Bake, segment-generation, voice build/test, mixed-render, and audiobook assembly jobs now use durable queue rows consistently, so active and completed work remains visible after refresh. Split-part chapter queue items also preserve their requested part number when display metadata is added.
 - **Voice Test Event Streams Carry Job Identity**: Voice preview/test telemetry now emits on `voice.test` with a required job id while the actual queue row remains on `queue.items`, which makes the live queue, diagnostics, and event stream easier to reconcile.
@@ -1251,9 +1267,9 @@ Screenshots embedded inline in wiki pages were removed where the referenced imag
 - **Segment Progress Starts Visibly At 0%**: Segment progress now routes through a dedicated progress-bar contract helper. Segment handoffs show the incoming `START_SEGMENT` 0% update immediately, then locally animate between exact plugin progress updates without ETA prediction or confidence-scaling the visual target.
 - **Segment Progress Uses Segment ETA and Monotonic Movement**: Segment progress events now preserve their segment-support capability and active segment ETA through the frontend consumer. The Chapter Editor segment bar uses that segment ETA, defaults new segment starts to a two-minute estimate when no explicit ETA is present, and does not move backward within a segment.
 
-## [2.0.6] - 2026-05-30
+### [Development build 2.0.6] - 2026-05-30
 
-### Highlights
+#### Highlights
 
 - **Replaced Fake Engine Speed Badge With Real Calibration Summary**: Removed the misleading `x Speed` engine badge derived from the fixed `16.7` baseline and replaced it with real calibration metadata on the Settings engine cards. Engine registry responses now expose the current calibration window count and earliest sample date, and the UI shows `N.N characters/sec, from X samples since M/D/YYYY` using the actual filtered calibration history.
 - **Restored Computed CPS Display In Engine Settings**: Engine registry responses now inject the derived `computer_speed_multiplier` back into each plugin's `current_settings` payload from the calibrated SQLite metrics, so the read-only Settings form shows the computed characters-per-second value instead of falling back to "Not yet computed."
@@ -1267,26 +1283,26 @@ Screenshots embedded inline in wiki pages were removed where the referenced imag
 - **Persisted XTTS Synthesis Duration**: XTTS bridge synthesis now reports measured `duration_sec`, allowing `generate_via_bridge()` to persist `synthesis_duration_seconds` before post-render metric training. This prevents successful renders from flipping to failed during `record_engine_sample()`.
 - **Preserved Null Segment ETA Semantics**: Segment websocket consumers no longer coerce `etaSeconds: null` into `0`, preventing `START_SEGMENT` and `SEGMENT_SAVED` frames from creating false zero-ETA progress lanes.
 
-## [2.0.5] - 2026-05-29
+### [Development build 2.0.5] - 2026-05-29
 
-### Highlights
+#### Highlights
 
 - **Decoupled Segment Timing from Job/Chapter State**: Completely isolated segment-level timing (`eta_seconds`, `eta_basis`, and `started_at` / `startedAt`) updates in `segments.progress` frames from mutating overall job-level fields in `useJobs.ts`, preventing segment timing from interfering with chapter/job timers.
 - **Enhanced Segment Progress Debug Provenance**: Updated `segmentProgressSocketProvenance` to capture the segment-level ETA in `active_segment_eta_seconds` and raw segment startedAt in `selectedFields.started_at` for debugging and UI coordination without mutating job state.
 - **Cleaned Up wsAudienceForType Classification**: Removed redundant classification checks for segment topics in `runtimeDebug.ts`, letting them fall back to standard non-queue/non-both `'chapter'` classification (verified as not queue and not both in tests).
 
-## [2.0.4] - 2026-05-26
+### [Development build 2.0.4] - 2026-05-26
 
-### Highlights
+#### Highlights
 
 - **Removed Synthetic 99% Segment Completion Blip**: Previous-segment completion events now emit `progress: 1.0` instead of the legacy synthetic `0.99`, preventing a completed segment from visually dropping back to 99% after the real `segment_saved` frame.
 - **Expanded Chapter Editor Segment Progress debug payload**: Expanded the Segment Progress bar debug telemetry in useChapterStatus to capture the exact raw socket event kind, raw envelope frames, ignore lists, mismatched job flags, and exact render props passed to PredictiveProgressBar.
 - **Improved Clipboard Copy Debug Payload**: Exposed `segmentProgressBarDebug` directly inside the `render` section of the clipboard copy JSON payload.
 - **Persistent Segment Progress Telemetry**: Added `lastTelemetryRef` to ensure the debug state survives unmounting of the visual progress bar, clearly marking whether the telemetry is currently active or persisted after unmount.
 
-## [2.0.3] - 2026-05-25
+### [Development build 2.0.3] - 2026-05-25
 
-### Highlights
+#### Highlights
 
 - **Fixed Chapter Editor Segment Progress Highlights**: Resolved the segment progress highlighting mismatch by tying progress calculations strictly to the canonical segment progress source (without `liveBarSegmentProgress` fallback).
 - **Added Standalone Rendering Span Support**: Enabled rendering of segment-local progress for standalone spans (spans not belonging to any batch) by mapping progress directly to the active span ID.
@@ -1294,9 +1310,9 @@ Screenshots embedded inline in wiki pages were removed where the referenced imag
 - **Expanded Clipboard Copy Diagnostics**: Added `activeSegmentRenderSource`, `activeSegmentResolvedToBatch`, `activeSegmentResolvedBatch`, and `canonicalSegmentProgressSource` to the copied debug snapshot in `ChapterEditorPage`.
 - **Added ScriptView Debug Diagnostics**: Expanded the debug snapshot `useEffect` hook in `ScriptView` to record detailed per-span diagnostics (`spanId`, `spanIndex`, `textLength`, `litCount`, `showCursor`, `progressValueUsed`, `activeSegmentId`, `resolvedSource`) for both batched spans and standalone rendering spans.
 
-## [2.0.2] - 2026-05-20
+### [Development build 2.0.2] - 2026-05-20
 
-### Highlights
+#### Highlights
 
 - **Stabilized XTTS Progress and ETA Projection**: Fixed a bug where progress regressions inside the XTTS standard handler caused the projected ETA to jump erratically. The orchestrator helper's `_get_grouped_progress` calculation is now strictly monotonic by tracking and clamping to the maximum progress seen so far during a task dispatch run, and the database `update_job` ETA projection now correctly uses the clamped/monotonic progress value.
 - **Increased Synthesis Read Timeout**: Increased the synthesis HTTP client read timeout (`_READ_TIMEOUT`) from 60 seconds to 300 seconds to prevent slow synthesis operations (e.g., long chapters or CPU/GPU load spikes) from timing out and failing jobs at the end of the run.
@@ -1304,17 +1320,17 @@ Screenshots embedded inline in wiki pages were removed where the referenced imag
 - **Added Caller Stack-Walking for Websocket Progress Traceability**: Updated `update_job` and `ProgressService` to accept and automatically resolve the true caller's stack frame via stack walking. Websocket payloads now include the calling backend function or trigger callsite as the `source` attribute, allowing full queue chatter and progress updates to be traced back during frontend diagnostics and debugging.
 - **Fixed Premature Segment Progress Jump at Startup**: Resolved an issue where initial engine progress logs (like `[PROGRESS] 100%`) before the first segment started caused `active_segment_progress` to jump to `1.0` while `active_segment_id` was still `None`. Handled by restricting segment progress updates in the orchestrator helpers to only when an active segment is running, and implementing state normalization in `update_job` to force segment and batch progress values back to default when their respective IDs are `None`. Added a new regression unit test to verify this normalization rule.
 
-## [2.0.1] - 2026-05-19
+### [Development build 2.0.1] - 2026-05-19
 
-### Highlights
+#### Highlights
 
 - **Eliminated "finalizing" Job Status**: Sanitized all references to the legacy `"finalizing"` status throughout the backend. The database, orchestrator helpers, and progress service now automatically map any incoming `"finalizing"` status to `"running"` before persistence and websocket broadcasting.
 - **Fixed Legacy Task Translation**: Fixed a translation bug in the legacy job shim (`_context_to_job`) where custom title and narrator metadata were not correctly mapped, resolving audiobook title fallback to filename during assembly.
 - **Integration Test Robustness**: Made the audiobook assembly integration test robust to positional and keyword calling patterns.
 
-## [2.0.0] - 2026-05-11
+### [Development build 2.0.0] - 2026-05-11
 
-### Highlights
+#### Highlights
 
 - **Studio 2.0 Modular Architecture**: Migrated to a decoupled plugin-based architecture where engines (XTTS, Voxtral) operate as independent services through a unified bridge.
 - **Unified Settings Experience**: Redesigned the Settings interface with dedicated tabs for General, TTS Engines, About, and API, featuring a schema-driven engine configuration system.
@@ -1390,7 +1406,7 @@ Screenshots embedded inline in wiki pages were removed where the referenced imag
 - **Chapter Editing Invalidates Less Audio**: A local sentence edit now preserves later unchanged segment audio when it is still valid, while still invalidating shared chunk audio when a changed sentence would make that chunk stale.
 - **Patch-Line Stability Sweep**: This release rolls up the smaller UX, queue, chunking, and segment-state fixes discovered after the 1.8.0 launch into a safer patch release.
 
-## [1.8.0] - 2026-03-28
+## [1.8.0] - 2026-03-30
 
 ### Highlights
 
@@ -1429,7 +1445,7 @@ Screenshots embedded inline in wiki pages were removed where the referenced imag
 - **Consistent Voice UI Behavior**: The voices screen now uses one hover language across play, speed, script, move, samples, and delete controls, with delete keeping the destructive treatment and the other actions sharing the app’s standard subtle hover state.
 - **Production Editing and Stability**: Production queueing now keeps you in place with a clear queued/rebuild flow, duplicate generate clicks are ignored while segments are already pending, and chapter text edits invalidate stale audio more conservatively so shifted text does not keep old file links alive. The backend also gained stronger regression coverage, safer SQLite migration handling, faster XTTS cache checks, and a leaner compatibility layer.
 
-## [1.5.0] - 2026-03-18
+## [1.5.0] - 2026-03-19
 
 ### Highlights
 
