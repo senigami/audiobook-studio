@@ -140,6 +140,7 @@ vi.mock('@/pages/ChapterEditor/components/ScriptView', () => ({
           <button type="button" data-testid={`paint-${span.id}`} onClick={() => onPaintTarget?.({ kind: 'spans', spanIds: [span.id], anchorSpanId: span.id }, null)}>paint</button>
           <button type="button" data-testid={`match-${span.id}`} onClick={() => onMatchVoice?.(span)}>match</button>
           <button type="button" data-testid={`glyph-${span.id}`} onClick={() => onOpenCue?.(span.id, null)}>cue</button>
+          <button type="button" data-testid={`words-${span.id}`} onClick={() => onPaintTarget?.({ kind: 'range', range: { start_span_id: span.id, start_offset: 0, end_span_id: span.id, end_offset: 4 }, anchorSpanId: span.id }, null)}>words</button>
           <button type="button" data-testid={`render-${span.id}`} onClick={() => onGenerateBatch?.([span.id])}>render</button>
         </span>
       ))}
@@ -834,6 +835,26 @@ describe('CastTool painting', () => {
         assignments: [{ span_ids: ['s1'], character_id: null, speaker_profile_name: 'Fake - A', performance_data: cue }],
         range_assignments: [],
       }));
+    });
+
+    it('keeps the voice on a removal from some words, and Undo restores the split-off pieces', async () => {
+      toasts.length = 0;
+      vi.mocked(api.saveScriptAssignments).mockClear();
+      vi.mocked(api.fetchScriptView).mockResolvedValue({
+        base_revision_id: 'rev-split',
+        spans: ['s1', 'new-1'].map((id) => ({ id, character_id: null, speaker_profile_name: 'Fake - A', performance_data: null })),
+      } as never);
+      renderPainting([line('s1', null, { speaker_profile_name: 'Fake - A', performance_data: cue })]);
+      fireEvent.keyDown(window, { key: 'p' });
+      const words = await screen.findByTestId('words-s1');
+      fireEvent.click(words);
+      fireEvent.click(within(await screen.findByTestId('cue-editor')).getByRole('button', { name: 'Remove cue' }));
+      expect(latestStudioChapterState.handleScriptAssignRange.mock.calls.at(-1)?.[4]).toEqual({ performanceData: null, keepVoice: true });
+      toasts[0].action?.onClick();
+      await waitFor(() => expect(api.saveScriptAssignments).toHaveBeenCalledWith('c1', expect.objectContaining({
+        base_revision_id: 'rev-split',
+        assignments: ['s1', 'new-1'].map((id) => ({ span_ids: [id], character_id: null, speaker_profile_name: 'Fake - A', performance_data: cue })),
+      })));
     });
 
     it('changes nothing and says so when the server line has a newer cue', async () => {
