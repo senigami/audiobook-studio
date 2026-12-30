@@ -400,7 +400,7 @@ def _validate_cue_models(value: Any, folder_name: str) -> None:
         )
 
 
-_CUE_FIELDS = ("pace", "pitch", "volume", "emotion", "acting_note", "pause_before_ms", "pause_after_ms")
+_CUE_FIELDS = ("pace", "pitch", "volume", "emotion", "acting_note", "pause_before_ms", "pause_after_ms", "intensity")
 
 
 def _validate_cue_unsupported(value: Any, folder_name: str) -> None:

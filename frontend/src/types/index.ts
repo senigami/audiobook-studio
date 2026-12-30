@@ -42,6 +42,12 @@ export interface CueSupport {
   current_label: string | null;
   recommended: string | null;
   recommended_label: string | null;
+  /** For judging a voice that saves its own value: what can act, names, and the built-in default. */
+  values?: string[] | null;
+  labels?: Record<string, string> | null;
+  default?: string | null;
+  /** Set in the editor when the line's voice saved its own value. */
+  voice?: string;
   /** Cue fields the engine declares it cannot act. */
   unsupported?: string[];
 }

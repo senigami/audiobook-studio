@@ -1,21 +1,54 @@
-import type { Character, ScriptSpan, SpeakerProfile, TtsEngine } from '@/types';
+import type { Character, ScriptSpan, Speaker, SpeakerProfile, TtsEngine } from '@/types';
 import type { PerformanceAnnotation } from '@/types/performanceScript';
 import { getDefaultEngineId, getVoiceProfileEngine } from '@/utils/voiceProfiles';
 
-/** The engine that will read a line: its own voice, else its character's, else the chapter's. */
+/** The profile the render would read for a stored voice name, which may name no variant. */
+function profileForName(name: string, profiles: SpeakerProfile[], speakers: Speaker[]): SpeakerProfile | undefined {
+  const named = (wanted: string) => profiles.find((candidate) => candidate.name === wanted);
+  const exact = named(name);
+  if (exact) return exact;
+  const speaker = speakers.find((candidate) => candidate.id === name || candidate.name === name);
+  const prefix = `${speaker?.name ?? name} - `;
+  return (speaker?.default_profile_name ? named(speaker.default_profile_name) : undefined)
+    ?? profiles.filter((candidate) => candidate.name.startsWith(prefix)).sort((a, b) => a.name.localeCompare(b.name))[0];
+}
+
+/** A voice's own saved value overrides the engine's on every render, even an empty one. */
+function withVoiceSetting(engine: TtsEngine | null, profile: SpeakerProfile | undefined): TtsEngine | null {
+  const support = engine?.cue_support;
+  const key = support?.setting;
+  if (!engine || !support || !key || !profile?.settings || !(key in profile.settings)) return engine;
+  const current = String(profile.settings[key] || support.default || '');
+  return {
+    ...engine,
+    cue_support: {
+      ...support,
+      status: support.values?.includes(current) ? 'acts' : 'needs_setting',
+      current,
+      current_label: support.labels?.[current] || current,
+      voice: profile.name,
+    },
+  };
+}
+
+/**
+ * The engine that will read a line (its own voice, else its character's, else
+ * the chapter's), with cue support as that voice is set up.
+ */
 export function engineForSpan(
   span: ScriptSpan,
   characters: Character[],
   speakerProfiles: SpeakerProfile[],
   fallbackVoice: string | null | undefined,
   engines: TtsEngine[],
+  speakers: Speaker[],
 ): TtsEngine | null {
   const name = span.speaker_profile_name
     || characters.find((character) => character.id === span.character_id)?.speaker_profile_name
     || fallbackVoice;
-  const profile = speakerProfiles.find((candidate) => candidate.name === name);
+  const profile = name ? profileForName(name, speakerProfiles, speakers) : undefined;
   const engineId = getVoiceProfileEngine(profile) || getDefaultEngineId(engines);
-  return engines.find((engine) => engine.engine_id === engineId) ?? null;
+  return withVoiceSetting(engines.find((engine) => engine.engine_id === engineId) ?? null, profile);
 }
 
 const FIELD_NAMES: Record<string, string> = {
@@ -26,7 +59,21 @@ const FIELD_NAMES: Record<string, string> = {
   acting_note: 'the acting note',
   pause_before_ms: 'pauses',
   pause_after_ms: 'pauses',
+  intensity: 'the intensity',
 };
+
+const DEFAULT_INTENSITY = 0.5;
+/** A speed that changes nothing, so no direction is sent for it. */
+const NORMAL_SPEED = /^\s*(1(\.0*)?\s*x?|100\s*%?|[+-]0+(\.0*)?\s*%)\s*$/i;
+const PLAIN_SPEED = /^\s*[+-]?(\d+(\.\d*)?|\.\d+)\s*[x%]*\s*$/i;
+
+/** Typed text no engine can turn into a direction: no letters, or a speed mixed with words. */
+function saysNothing(name: string, value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  if (name === 'pace' && /\d/.test(value)) return !PLAIN_SPEED.test(value) || NORMAL_SPEED.test(value);
+  return ['pace', 'volume', 'emotion', 'acting_note'].includes(name) && !/\p{L}|\d/u.test(value)
+    || name === 'acting_note' && !/\p{L}/u.test(value);
+}
 
 /** The cue's set fields, split by whether the engine declares it can act them. */
 function splitCue(performance: PerformanceAnnotation | null | undefined, unsupported: string[]) {
@@ -39,14 +86,17 @@ function splitCue(performance: PerformanceAnnotation | null | undefined, unsuppo
     pause_after_ms: delivery?.pause_after_ms,
     emotion: performance?.emotion?.primary,
     acting_note: performance?.acting_note,
+    // The editor writes the default with every emotion; only a chosen value is worth a note.
+    intensity: performance?.emotion?.intensity === DEFAULT_INTENSITY ? undefined : performance?.emotion?.intensity,
   };
   const dropped: string[] = [];
   let acted = 0;
   for (const [name, value] of Object.entries(fields)) {
-    if (!value) continue;
-    if (unsupported.includes(name) || (unsupported.includes(`${name}_number`) && /\d/.test(String(value)))) {
-      dropped.push(FIELD_NAMES[name]);
-    } else acted += 1;
+    if (value == null || value === '') continue;
+    const empty = saysNothing(name, value);
+    if (empty || unsupported.includes(name) || (unsupported.includes(`${name}_number`) && /\d/.test(String(value)))) {
+      dropped.push(empty && name === 'pace' ? 'that pace' : FIELD_NAMES[name]);
+    } else if (name !== 'intensity') acted += 1;
   }
   return { dropped: [...new Set(dropped)].join(' or '), acted };
 }
@@ -55,6 +105,9 @@ function splitCue(performance: PerformanceAnnotation | null | undefined, unsuppo
 export function cueIgnoredReason(engine: TtsEngine | null, performance: PerformanceAnnotation | null | undefined): string | null {
   const support = engine?.cue_support;
   if (!engine || !support) return null;
+  if (support.status === 'needs_setting' && support.voice) {
+    return `This voice is set to ${support.current_label}, which can\u2019t act cues, so this line will read normally.`;
+  }
   if (support.status !== 'acts') {
     const subject = support.status === 'needs_setting' ? support.current_label : engine.display_name;
     return `${subject} can\u2019t act cues, so this line will read normally.`;
@@ -81,16 +134,29 @@ export function cueNotReadyNote(engine: TtsEngine | null): string | null {
 interface SwitchCalls {
   updateEngineSettings: (engineId: string, settings: Record<string, string>) => Promise<{ verification_cleared?: boolean }>;
   verifyEngine: (engineId: string) => Promise<{ ok?: boolean }>;
+  updateVoiceSettings: (voiceName: string, settings: Record<string, string>) => Promise<unknown>;
+  fetchEngineBusy: (engineId: string) => Promise<boolean>;
 }
 
+export const BUSY_NOTE = 'Wait for the renders in the queue to finish, or cancel them, before switching.';
+
 /**
- * Saves the recommended setting and verifies it, as the Engines page does. When
- * it does not verify, the old value goes back so nobody is left unable to render.
+ * Switches to the recommended value: on the voice alone when its own saved value
+ * is in the way, else on the engine, verified as the Engines page does. When the
+ * engine does not verify, the old value goes back so nobody is left unable to render.
  */
 export async function switchCueSetting(calls: SwitchCalls, engine: TtsEngine): Promise<void> {
   const support = engine.cue_support;
   if (!support?.setting || !support.recommended) return;
-  const { setting, recommended, recommended_label: wanted, current, current_label: before } = support;
+  const { setting, recommended, recommended_label: wanted, current, current_label: before, voice } = support;
+  if (voice) {
+    await calls.updateVoiceSettings(voice, { [setting]: recommended }).catch(() => {
+      throw new Error('Could not save this voice\u2019s model. Nothing changed.');
+    });
+    return;
+  }
+  // Saving clears verification until the check passes, and waiting lines would fail meanwhile.
+  if (await calls.fetchEngineBusy(engine.engine_id)) throw new Error(BUSY_NOTE);
   const save = async (value: string) => {
     const saved = await calls.updateEngineSettings(engine.engine_id, { [setting]: value });
     if (!saved?.verification_cleared) return true;

@@ -179,15 +179,13 @@ def export_capabilities_for(
     *,
     behavior: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Resolve the W-PERF export-layer capability fields for an engine.
+    """Resolve the performance capability fields for an engine.
 
-    These fields (``export_format``, ``supports_per_span_voice``,
-    ``supports_emotion_style``, ``supports_prosody``, ``supports_break``) are
-    consumed only by the (not-yet-built) export layer -- not by the live
-    render pipeline's ``has_behavior(engine_id, "ssml_directives")`` gate.
-    Absent fields default to no declared capability (``export_format=None``,
-    every ``supports_*`` flag ``False``), matching no plugin declaring these
-    fields today.
+    The render pipeline reads the ``supports_*`` flags to decide which parts of
+    a line's cue travel with its synthesis request, and ``cue_support`` reads
+    them to tell the editor. Absent fields declare no capability
+    (``export_format=None``, every flag ``False``). Separate from the
+    ``has_behavior(engine_id, "ssml_directives")`` gate.
     """
     if behavior is None:
         behavior = _load_full_manifest(engine_id).get("behavior", {})
@@ -219,7 +217,8 @@ def cue_support(
     """
     behavior = behavior if isinstance(behavior, Mapping) else {}
     result: dict[str, Any] = dict.fromkeys(
-        ("status", "setting", "current", "current_label", "recommended", "recommended_label")
+        ("status", "setting", "current", "current_label", "recommended", "recommended_label",
+         "values", "labels", "default")
     )
     result["unsupported"] = list(behavior.get("cue_unsupported") or [])
     if not any(behavior.get(f"supports_{name}") for name in ("emotion_style", "prosody", "break")):
@@ -237,6 +236,10 @@ def cue_support(
         "setting": key,
         "current": current,
         "current_label": (models.get("labels") or {}).get(current) or current,
+        # A voice can save its own value, so the editor judges each line with these.
+        "values": list(models["values"]),
+        "labels": dict(models.get("labels") or {}),
+        "default": str(prop.get("default") or ""),
         "recommended": models["recommended"] if offered else None,
         "recommended_label": models["recommended_label"] if offered else None,
     }

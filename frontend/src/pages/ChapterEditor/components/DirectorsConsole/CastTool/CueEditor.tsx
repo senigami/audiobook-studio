@@ -15,7 +15,7 @@ import {
   type CueFormValues,
   type CuePreset,
 } from './cueFormat';
-import { cueIgnoredReason, cueNotReadyNote, cuePartialNote } from './cueSupport';
+import { BUSY_NOTE, cueIgnoredReason, cueNotReadyNote, cuePartialNote } from './cueSupport';
 import { SegmentedControl } from './SegmentedControl';
 
 export interface CueEditorAnchor {
@@ -33,8 +33,10 @@ interface CueEditorProps {
   onCancel: () => void;
   /** The engine reading this line; it says whether a cue will be acted. */
   engine?: TtsEngine | null;
-  /** Switches the engine to its recommended cue setting. */
+  /** Switches the voice or its engine to the recommended cue setting. */
   onUseRecommended?: () => Promise<void>;
+  /** Whether the engine has lines waiting, which a switch of the engine would fail. */
+  onCheckBusy?: () => Promise<boolean>;
 }
 
 const OTHER = '__other__';
@@ -146,10 +148,12 @@ const POPOVER_GAP = 8;
  * the canonical performance block on the line. Saving with every field empty
  * removes the cue. Opens beside the line it directs.
  */
-export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine = null, onUseRecommended }: CueEditorProps) {
+export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine = null, onUseRecommended, onCheckBusy }: CueEditorProps) {
   // The label being checked; kept here because the engine list may change under the switch.
   const [switching, setSwitching] = useState<string | null>(null);
   const [switchError, setSwitchError] = useState('');
+  const [switched, setSwitched] = useState('');
+  const [busy, setBusy] = useState(false);
   const [form, setForm] = useState<CueFormValues>(() => cueFormFromPerformance(initial));
   const [emotionOther, setEmotionOther] = useState(() => Boolean(form.emotion) && !EMOTION_PRESETS.includes(form.emotion));
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -168,12 +172,23 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
   const partial = cuePartialNote(engine, performance);
   const notReady = cueNotReadyNote(engine);
 
+  // A voice's own setting changes no verification, so only an engine switch can be in the way.
+  const engineSwitch = support?.status === 'needs_setting' && !support.voice ? engine?.engine_id : undefined;
+  useEffect(() => {
+    if (!engineSwitch || !onCheckBusy) return;
+    let open = true;
+    void onCheckBusy().then((value) => { if (open) setBusy(value); }, () => {});
+    return () => { open = false; };
+  }, [engineSwitch]);
+
   const switchToRecommended = async () => {
     if (!onUseRecommended) return;
     setSwitching(support?.recommended_label ?? '');
     setSwitchError('');
+    const done = `${support?.recommended_label} is on${support?.voice ? ' for this voice' : ''}.`;
     try {
       await onUseRecommended();
+      setSwitched(`${done} Lines already rendered keep their old sound until you render them again.`);
     } catch (error) {
       setSwitchError(error instanceof Error && error.message ? error.message : 'Could not switch. Check the Engines page.');
     } finally {
@@ -323,10 +338,11 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
           <div className="cue-editor__support is-ignored">
             <p>{ignored}</p>
             {support.status === 'needs_setting' && support.recommended && onUseRecommended && (
-              <button type="button" className="cue-editor__switch" onClick={() => void switchToRecommended()}>
-                Use {support.recommended_label}
+              <button type="button" className="cue-editor__switch" disabled={busy && !support.voice} onClick={() => void switchToRecommended()}>
+                Use {support.recommended_label}{support.voice ? ' for this voice' : ''}
               </button>
             )}
+            {busy && !support.voice && <p>{BUSY_NOTE}</p>}
           </div>
         ) : notReady ? (
           <p className="cue-editor__support is-ignored">{notReady}</p>
@@ -337,6 +353,7 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
           </>
         ))}
       </div>
+      {switched && <p className="cue-editor__support" role="status">{switched}</p>}
       {switchError && <p className="cue-editor__support is-ignored" role="alert">{switchError}</p>}
 
       <footer className="cue-editor__actions">

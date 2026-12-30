@@ -1,7 +1,7 @@
 # Performance Script Format
 
 ```
-spec_version: 1.2.0
+spec_version: 1.3.0
 status: active
 updated: 2026-12-29
 sources:
@@ -21,6 +21,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.3.0 | 2026-12-29 | The cue editor promises only what is sent: typed text with no letters, a pace mixing words and numbers, a normal speed typed as a number and a chosen intensity the engine cannot act are named as ignored. It judges each line by its voice's own model. |
 | 1.2.0 | 2026-12-29 | Cues reach engines that act them: volume presets `whisper`, `soft`, `loud`, `shout`; the mixed render path now sends the cue as the request `script`. |
 | 1.1.1 | 2026-12-27 | Correction: pause fields are gated by `supports_break`. |
 | 1.1.0   | 2026-12-19 | **First production readers and writers (chapter editor stage directions and cues, #188).** A stage direction is a segment with `performance_data.kind = "stage_direction"`; a performance cue is `performance_data.performance` on the line it directs. No new columns, no character sentinel. Writes: `PUT /api/segments/{id}`, `POST /api/segments/bulk-update` and `PUT /api/chapters/{id}/script-view/assignments` (both `assignments[]` and `range_assignments[]`) accept `performance_data`, validated through `encode_performance_data` (400 on a malformed blob). Reads: script-view spans and `GET /api/chapters/{id}/segments` rows carry it parsed. Render: `rows_as_groups`/`build_chunk_groups` drop any row `resolve_rendering()` does not resolve to `spoken`/`spoken_by_narrator` in `standard_audiobook`. Cue carry: capability-gated via `export_capabilities_for()`, stops at the chunk group and script entry (the export-layer seam). `POST /api/segments/{id}/split` keeps `performance_data` on both halves. See "Production read/write paths" below. |

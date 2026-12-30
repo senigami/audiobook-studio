@@ -641,6 +641,7 @@ button.annotation-gutter__glyph:focus-visible {
   background: var(--warning-tint-bg);
   color: var(--warning-text);
 }
+.cue-editor__switch:disabled { opacity: 0.5; cursor: default; }
 .cue-editor__switch {
   min-height: 44px;
   padding: 0;

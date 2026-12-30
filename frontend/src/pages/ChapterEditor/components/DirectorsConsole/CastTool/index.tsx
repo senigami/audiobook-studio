@@ -685,6 +685,7 @@ const CastToolBody: React.FC = () => {
     speakerProfiles || [],
     selectedChapter?.speaker_profile_name || effectiveProjectVoice || globalDefaultVoice,
     engines || [],
+    speakers || [],
   );
   const cueEngine = cueSpan ? engineFor(cueSpan) : null;
 
@@ -897,6 +898,7 @@ const CastToolBody: React.FC = () => {
           initial={cueSpan ? spanCue(cueSpan) : null}
           engine={cueEngine}
           onUseRecommended={useRecommendedCueSetting}
+          onCheckBusy={cueEngine ? () => api.fetchEngineBusy(cueEngine.engine_id) : undefined}
           anchor={cueTarget.anchor}
           onSave={saveCue}
           onCancel={() => setCueTarget(null)}

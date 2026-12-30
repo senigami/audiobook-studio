@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { CueEditor } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/CueEditor';
-import { cueIgnoredReason, switchCueSetting } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/cueSupport';
+import { cueIgnoredReason, cuePartialNote, engineForSpan, switchCueSetting } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/cueSupport';
 
 const cued = { delivery: { volume: 'whisper' } } as never;
 const engine = (support: object, name = 'ElevenLabs') => ({ engine_id: 'e', display_name: name, cue_support: support }) as never;
@@ -90,6 +90,8 @@ describe('a cue the engine drops', () => {
 describe('switching the model', () => {
   const target = engine(needs) as never;
   const calls = (...verified: boolean[]) => ({
+    fetchEngineBusy: vi.fn().mockResolvedValue(false),
+    updateVoiceSettings: vi.fn(),
     updateEngineSettings: vi.fn().mockResolvedValue({ verification_cleared: true }),
     verifyEngine: vi.fn(async () => ({ ok: verified.shift() })),
   });
@@ -118,5 +120,102 @@ describe('editor layout', () => {
     const body = screen.getByTestId('cue-editor-fields');
     expect(body).toContainElement(screen.getByLabelText('Acting note'));
     expect(body).not.toContainElement(screen.getByTestId('cue-editor-save'));
+  });
+});
+
+describe('a voice with its own model', () => {
+  const support = {
+    setting: 'model', values: ['m4'], default: 'm2', labels: { m2: 'Multilingual v2', m4: 'Eleven v4' },
+    recommended: 'm4', recommended_label: 'Eleven v4',
+  };
+  const on = (current: string) => ({
+    engine_id: 'e', display_name: 'Cloud', enabled: true, status: 'ready',
+    cue_support: { ...support, current, current_label: support.labels[current as 'm2' | 'm4'], status: current === 'm4' ? 'acts' : 'needs_setting' },
+  }) as never;
+  // The shape GET /api/speaker-profiles answers with after a save through the settings route.
+  const voice = (name: string, settings: object) => ({ name, engine: 'e', speaker_id: 's1', settings }) as never;
+  const span = { id: 'l1', speaker_profile_name: 'Reader', character_id: null } as never;
+  const lineEngine = (engineModel: string, settings: object) => engineForSpan(span, [], [voice('Reader', settings)], null, [on(engineModel)], []);
+
+  it('is judged by its own model when the engine would act the cue', () => {
+    const engine = lineEngine('m4', { model: 'm2' });
+    expect(cueIgnoredReason(engine, cued)).toBe('This voice is set to Multilingual v2, which can’t act cues, so this line will read normally.');
+    show({ engine, onUseRecommended: vi.fn() });
+    expect(screen.getByRole('button', { name: 'Use Eleven v4 for this voice' })).toBeInTheDocument();
+  });
+
+  it('is judged by its own model when the engine would not', () => {
+    show({ engine: lineEngine('m2', { model: 'm4' }), onUseRecommended: vi.fn() });
+    expect(note()).toBe('This voice will act the cue.');
+  });
+
+  it('follows the engine when the voice saved nothing', () => {
+    expect(cueIgnoredReason(lineEngine('m2', {}), cued)).toBe('Multilingual v2 can’t act cues, so this line will read normally.');
+  });
+
+  it('reads an empty saved value as the render does, as the built-in default', () => {
+    expect(cueIgnoredReason(lineEngine('m4', { model: '' }), cued)).toContain('This voice is set to Multilingual v2');
+  });
+
+  it('finds the variant the render would use for a voice named without one', () => {
+    const profiles = [voice('Reader - Angry', {}), voice('Reader - Calm', { model: 'm2' })];
+    const speakers = [{ id: 's1', name: 'Reader', default_profile_name: 'Reader - Calm' }] as never;
+    expect(engineForSpan(span, [], profiles, null, [on('m4')], speakers)?.cue_support?.status).toBe('needs_setting');
+  });
+
+  it('switches only the voice, leaving the engine alone', async () => {
+    const api = { updateVoiceSettings: vi.fn().mockResolvedValue({}), updateEngineSettings: vi.fn(), verifyEngine: vi.fn(), fetchEngineBusy: vi.fn() };
+    await switchCueSetting(api, lineEngine('m4', { model: 'm2' })!);
+    expect(api.updateVoiceSettings).toHaveBeenCalledWith('Reader', { model: 'm4' });
+    expect(api.updateEngineSettings).not.toHaveBeenCalled();
+  });
+
+  it('says so when the voice could not be saved', async () => {
+    const api = { updateVoiceSettings: vi.fn().mockRejectedValue(new Error('500')), updateEngineSettings: vi.fn(), verifyEngine: vi.fn(), fetchEngineBusy: vi.fn() };
+    await expect(switchCueSetting(api, lineEngine('m4', { model: 'm2' })!)).rejects.toThrow('Could not save this voice’s model. Nothing changed.');
+  });
+});
+
+describe('switching while lines are waiting', () => {
+  it('changes nothing', async () => {
+    const api = { updateVoiceSettings: vi.fn(), updateEngineSettings: vi.fn(), verifyEngine: vi.fn(), fetchEngineBusy: vi.fn().mockResolvedValue(true) };
+    await expect(switchCueSetting(api, engine(needs))).rejects.toThrow('Wait for the renders in the queue to finish');
+    expect(api.updateEngineSettings).not.toHaveBeenCalled();
+  });
+
+  it('disables the button and says why', async () => {
+    show({ engine: engine(needs), onUseRecommended: vi.fn(), onCheckBusy: () => Promise.resolve(true) });
+    expect(await screen.findByText('Wait for the renders in the queue to finish, or cancel them, before switching.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Use Eleven v4' })).toBeDisabled();
+  });
+});
+
+describe('a cue that would send nothing', () => {
+  const tagged = engine(acts({ unsupported: ['pitch', 'intensity'] }));
+
+  it.each([
+    ['a pace of words and digits', { delivery: { pace: 'a bit 2x' } }, 'that pace'],
+    ['a normal speed typed as a number', { delivery: { pace: '100%' } }, 'that pace'],
+    ['an acting note with no letters', { acting_note: '?!' }, 'the acting note'],
+  ])('is not promised for %s', (_, cue, field) => {
+    expect(cueIgnoredReason(tagged, cue as never)).toBe(`Eleven v4 can’t act ${field}, so this line will read normally.`);
+  });
+
+  it.each(['0.9x', '90', '+10%'])('still promises a typed speed of %s', (pace) => {
+    expect(cueIgnoredReason(tagged, { delivery: { pace } } as never)).toBeNull();
+  });
+
+  it('says a changed intensity is ignored, and nothing about the default', () => {
+    const cue = (intensity: number) => ({ emotion: { primary: 'sad', intensity } }) as never;
+    expect(cuePartialNote(tagged, cue(0.9))).toBe('Eleven v4 can’t act the intensity, so that part is ignored.');
+    expect(cuePartialNote(tagged, cue(0.5))).toBeNull();
+  });
+});
+
+describe('after a switch', () => {
+  it('says earlier audio keeps its old sound', async () => {
+    show({ engine: engine(needs), onUseRecommended: vi.fn().mockResolvedValue(undefined) });
+    fireEvent.click(screen.getByRole('button', { name: 'Use Eleven v4' }));
+    expect(await screen.findByText('Eleven v4 is on. Lines already rendered keep their old sound until you render them again.')).toBeInTheDocument();
   });
 });

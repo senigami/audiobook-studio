@@ -546,6 +546,18 @@ export const api = {
     const res = await fetch('/api/engines/refresh', { method: 'POST' });
     return parseApiResponse(res);
   },
+  fetchEngineBusy: async (engineId: string): Promise<boolean> => {
+    const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/busy`);
+    return Boolean((await parseApiResponse(res)).busy);
+  },
+  updateVoiceSettings: async (voiceName: string, settings: Record<string, any>): Promise<any> => {
+    const res = await fetch(`/api/speaker-profiles/${encodeURIComponent(voiceName)}/settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(settings),
+    });
+    return parseApiResponse(res);
+  },
   verifyEngine: async (engineId: string): Promise<any> => {
     const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/verify`, { method: 'POST' });
     return parseApiResponse(res);
