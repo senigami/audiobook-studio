@@ -28,6 +28,10 @@ export const HAS_LIVE_ETA_STATUSES = new Set(['preparing', 'running', 'finalizin
 export const isPendingJobStatus = (status: string | undefined): boolean =>
     status === 'queued' || status === 'waiting_for_resources';
 
+/** "Is this job over?" Whether it finished, failed or was cancelled. */
+export const isEndedJobStatus = (status: string | undefined): boolean =>
+    status === 'done' || status === 'failed' || status === 'cancelled';
+
 /**
  * "Has this job started rendering?" Stopping one asks first and takes effect at once;
  * a job still waiting to start is removed behind the usual undo window instead.
