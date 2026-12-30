@@ -45,44 +45,34 @@ export function paintedAt(range: ScriptRangeAssignment, spans: ScriptSpan[]): Pa
   return { start, end, words: all.slice(start, end).join(''), text: text.trim(), startText, endText };
 }
 
-/** Each line's place in the chapter, counted the same way as PaintedAt. */
-export function linePositions(spans: ScriptSpan[]): Map<string, { start: number; end: number }> {
-  const positions = new Map<string, { start: number; end: number }>();
-  let at = 0;
-  for (const span of inOrder(spans)) {
-    const end = at + letters(span.text).length;
-    positions.set(span.id, { start: at, end });
-    at = end;
-  }
-  return positions;
-}
-
-/** Where the letters from `start` to `end` sit in `spans`, as range ends. */
-export function rangeAt(start: number, end: number, spans: ScriptSpan[]) {
-  let from: [string, number] | null = null;
-  let to: [string, number] | null = null;
-  let at = 0;
-  for (const span of inOrder(spans)) {
-    Array.from(span.text).forEach((char, offset) => {
-      if (/\s/.test(char)) return;
-      if (at === start) from = [span.id, offset];
-      if (at === end - 1) to = [span.id, offset + 1];
-      at += 1;
-    });
-  }
-  if (!from || !to) return null;
-  const [start_span_id, start_offset] = from as [string, number];
-  const [end_span_id, end_offset] = to as [string, number];
-  return { start_span_id, start_offset, end_span_id, end_offset };
-}
-
 /** The same words as a range over `spans`, or null when they are not there. */
 export function matchRange(range: ScriptRangeAssignment, painted: PaintedAt, spans: ScriptSpan[]): ScriptRangeAssignment | null {
   const textOf = (id: string) => spans.find((span) => span.id === id)?.text;
   if (textOf(range.start_span_id) === painted.startText && textOf(range.end_span_id) === painted.endText) return range;
 
-  const found = rangeAt(painted.start, painted.end, spans);
-  const all = inOrder(spans).flatMap((span) => letters(span.text));
-  if (!found || all.slice(painted.start, painted.end).join('') !== painted.words) return null;
-  return { ...range, ...found };
+  const all: string[] = [];
+  let start: [string, number] | null = null;
+  let end: [string, number] | null = null;
+  for (const span of inOrder(spans)) {
+    Array.from(span.text).forEach((char, offset) => {
+      if (/\s/.test(char)) return;
+      if (all.length === painted.start) start = [span.id, offset];
+      if (all.length === painted.end - 1) end = [span.id, offset + 1];
+      all.push(char);
+    });
+  }
+  if (!start || !end || all.slice(painted.start, painted.end).join('') !== painted.words) return null;
+  return {
+    ...range,
+    start_span_id: (start as [string, number])[0],
+    start_offset: (start as [string, number])[1],
+    end_span_id: (end as [string, number])[0],
+    end_offset: (end as [string, number])[1],
+  };
+}
+
+/** A whole line as a range, so it can be found again the same way. */
+export function wholeLine(id: string, spans: ScriptSpan[]): ScriptRangeAssignment {
+  const text = spans.find((span) => span.id === id)?.text ?? '';
+  return { start_span_id: id, start_offset: 0, end_span_id: id, end_offset: Array.from(text).length };
 }

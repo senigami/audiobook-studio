@@ -4,55 +4,35 @@ import { api } from '@/api';
 import { useChapterAssignments } from '@/hooks/chapter/useChapterAssignments';
 import { APP_TOAST_EVENT } from '@/utils/toast';
 
-vi.mock('@/api', () => ({ api: { saveScriptAssignments: vi.fn(), fetchSegments: vi.fn().mockResolvedValue([]) } }));
+const view = { chapter_id: 'ch-1', base_revision_id: 'rev-0', paragraphs: [], spans: [{ id: 'a', order_index: 0, text: 'sat down' }, { id: 'b', order_index: 1, text: 'two' }], render_batches: [], audio_groups: [] };
 
-const view = { chapter_id: 'ch-1', base_revision_id: 'rev-0', paragraphs: [], spans: [{ id: 'a', order_index: 0, text: 'one' }, { id: 'b', order_index: 1, text: 'two' }], render_batches: [], audio_groups: [] };
+vi.mock('@/api', () => ({ api: { saveScriptAssignments: vi.fn(), fetchScriptView: vi.fn(), fetchSegments: vi.fn().mockResolvedValue([]) } }));
 
 describe('a Cast save that fails', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('says so, stays not saved, and Try again sends the same paint', async () => {
-    const toasts: { message: string; action?: { label: string; onClick: () => void } }[] = [];
+  it('names the words, offers no resend, shows the chapter again and stays failed until a save works', async () => {
+    const toasts: { message: string; action?: unknown }[] = [];
     const listen = (event: Event) => toasts.push((event as CustomEvent).detail);
     window.addEventListener(APP_TOAST_EVENT, listen);
     vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(api.fetchScriptView).mockResolvedValue(view as never);
     vi.mocked(api.saveScriptAssignments)
       .mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 500 }))
       .mockResolvedValueOnce(view as never);
-    const state = { scriptViewData: view, setScriptViewData: vi.fn(), setSegments: vi.fn() } as never;
-    const loadChapter = vi.fn().mockResolvedValue(undefined);
+    const setScriptViewData = vi.fn();
+    const state = { scriptViewData: view, setScriptViewData, setSegments: vi.fn() } as never;
     const visit = { isCurrent: () => true } as never;
-    const { result } = renderHook(() => useChapterAssignments(state, 'ch-1', [], [], [], loadChapter, visit));
+    const { result } = renderHook(() => useChapterAssignments(state, 'ch-1', [], [], [], visit));
 
     await act(() => result.current.handleScriptAssign(['a'], 'char-1', 'Voice'));
     expect(result.current.assignFailed).toBe(true);
-    expect(toasts[0].action?.label).toBe('Try again');
+    expect(toasts.map((t) => [t.message, t.action])).toEqual([["Couldn't save the voice for \u201csat down\u201d. Paint it again.", undefined]]);
+    expect(setScriptViewData).toHaveBeenLastCalledWith(view);
 
-    // A later paint that does save must not hide the one that did not.
-    vi.mocked(api.saveScriptAssignments).mockResolvedValueOnce(view as never);
     await act(() => result.current.handleScriptAssign(['b'], 'char-2', 'Voice'));
-    expect(result.current.assignFailed).toBe(true);
-
-    await act(async () => toasts[0].action?.onClick());
-    expect(api.saveScriptAssignments).toHaveBeenCalledTimes(3);
-    expect(vi.mocked(api.saveScriptAssignments).mock.calls[2][1].assignments[0].span_ids).toEqual(['a']);
     expect(result.current.assignFailed).toBe(false);
+    expect(api.saveScriptAssignments).toHaveBeenCalledTimes(2);
     window.removeEventListener(APP_TOAST_EVENT, listen);
-  });
-
-  it('stops saying Save failed once a later paint of the same line saves', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.mocked(api.saveScriptAssignments)
-      .mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 500 }))
-      .mockResolvedValueOnce(view as never);
-    const state = { scriptViewData: view, setScriptViewData: vi.fn(), setSegments: vi.fn() } as never;
-    const loadChapter = vi.fn().mockResolvedValue(undefined);
-    const visit = { isCurrent: () => true } as never;
-    const { result } = renderHook(() => useChapterAssignments(state, 'ch-1', [], [], [], loadChapter, visit));
-
-    await act(() => result.current.handleScriptAssign(['a'], 'char-1', 'Voice'));
-    await act(() => result.current.handleScriptAssign(['a'], 'char-2', 'Voice'));
-
-    expect(result.current.assignFailed).toBe(false);
   });
 });

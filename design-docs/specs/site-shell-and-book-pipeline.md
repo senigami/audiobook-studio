@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.2
+spec_version: 1.29.3
 status: active
 created: 2026-06-13
 updated: 2026-12-29
@@ -34,6 +34,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.3 | 2026-12-29 | **A failed Cast save is never sent again.** This replaces the Try again and kept paints in the two rows below. The chapter is read back, the message names the words to paint again, and the status says Save failed until a save works. Paints still waiting are matched to the newest lines. Next unrendered chapter uses the same rendered rule as Contents. |
 | 1.29.2 | 2026-12-29 | **Kept paints and one rendered count.** A later paint replaces whatever it covers in a kept, unsent paint, so Try again cannot undo it; a paint refused with 409 is never kept. The header and the Contents page count a chapter as rendered only when it has its own finished audio. |
 | 1.29.1 | 2026-12-29 | **Saves and new chapters.** A failed Cast save says so, keeps the status at Save failed and offers Try again when the same paint can be sent; a paint whose words are gone is named. A blank chapter shows its text box before the server answers, and keeps the text if adding fails. Write drops Render error as soon as the line retry lifts it. Settings never lists a pass-through engine as default. |
 | 1.29.0 | 2026-12-29 | **Small fixes before 2.0.** The Queue page shows **Needs attention** (one row per chapter with a failed render or line, three newest then Show all; never in the slide-out). Phone Contents rows say their status in the subtitle. A blank chapter takes typing at once. Write says Rendering during a chapter render. Every rebuild question reads "Render this chapter again? This replaces the finished audio." A quick paint in Cast that waits is matched to the newest lines by its words. Engines that only pass lines on are never offered for a voice. |

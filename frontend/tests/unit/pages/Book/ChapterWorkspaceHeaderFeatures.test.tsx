@@ -251,26 +251,23 @@ describe('Jump to next unrendered chapter', () => {
     });
   });
 
-  it('uses done_segments_count/total_segments_count to determine fully rendered when audio_status is not done', async () => {
-    // ch-seg-done has all segments complete but audio_status is 'processing' — treat as rendered
+  it('treats a chapter with every line done but no chapter audio as not rendered, as Contents does', async () => {
     const chapters = [
-      makeChapter({ id: 'ch-seg-done', title: 'Seg Done', sort_order: 0, audio_status: 'processing', total_segments_count: 10, done_segments_count: 10 }),
-      makeChapter({ id: 'ch-pending', title: 'Pending', sort_order: 1, audio_status: 'unprocessed' }),
+      makeChapter({ id: 'ch-done', title: 'Done', sort_order: 0, audio_status: 'done' }),
+      makeChapter({ id: 'ch-seg-done', title: 'Seg Done', sort_order: 1, audio_status: 'unprocessed', total_segments_count: 10, done_segments_count: 10 }),
+      makeChapter({ id: 'ch-pending', title: 'Pending', sort_order: 2, audio_status: 'unprocessed' }),
     ];
     vi.mocked(api.fetchChapters).mockResolvedValue(chapters);
-    renderWorkspaceRoute('/book/book-1/chapter/ch-seg-done');
-    await openChapterMenu('Seg Done');
+    renderWorkspaceRoute('/book/book-1/chapter/ch-done');
+    await openChapterMenu('Done');
 
-    // See "navigates to the next unrendered chapter..." above: wait for
-    // enabled, not just present (R4).
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /^Jump to next unrendered chapter/ })).not.toBeDisabled();
     });
-
     fireEvent.click(screen.getByRole('button', { name: /^Jump to next unrendered chapter/ }));
 
     await waitFor(() => {
-      expect(screen.getByTestId('pathname')).toHaveTextContent('/book/book-1/chapter/ch-pending');
+      expect(screen.getByTestId('pathname')).toHaveTextContent('/book/book-1/chapter/ch-seg-done');
     });
   });
 });

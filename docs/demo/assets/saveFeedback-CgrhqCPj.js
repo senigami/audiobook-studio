@@ -1,1 +1,0 @@
-import{e as i}from"./index-Dz7qJb-1.js";async function n(t,a){const e=await fetch(t,a);if(!e.ok)throw new Error(`Request failed (${e.status})`);return e}function s(t,a,e,o){i(t,e?{label:"Try again",onClick:e}:void 0,{tone:"error",detail:a,...o?{key:o}:{}})}export{s as e,n as f};

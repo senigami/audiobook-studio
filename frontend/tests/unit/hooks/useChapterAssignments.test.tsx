@@ -85,7 +85,6 @@ describe('useChapterAssignments — consecutive assignment revision tracking (B2
         [],
         [],
         [],
-        vi.fn(),
         CURRENT_VISIT
       )
     );
@@ -134,7 +133,6 @@ describe('useChapterAssignments — consecutive assignment revision tracking (B2
         [],
         [],
         [],
-        vi.fn(),
         CURRENT_VISIT
       )
     );
@@ -170,7 +168,6 @@ describe('useChapterAssignments — consecutive assignment revision tracking (B2
         [],
         [],
         [],
-        vi.fn(),
         CURRENT_VISIT
       )
     );

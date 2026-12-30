@@ -42,7 +42,6 @@ export const useChapterEditor = (
     state.characters,
     speakers,
     speakerProfiles,
-    loadChapter,
     chapterVisit
   );
 

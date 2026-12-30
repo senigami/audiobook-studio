@@ -56,6 +56,7 @@ function makeCallbacks(start = 'rev-0') {
     onFlushSuccess: vi.fn(),
     onConflict: vi.fn(),
     onError: vi.fn(),
+    reload: vi.fn(async () => [] as ScriptSpan[]),
   } satisfies MutationCollectorCallbacks;
   return callbacks;
 }
@@ -78,7 +79,7 @@ describe('MutationCollector', () => {
     collector.enqueueAssign({ span_ids: ['span-0'], character_id: 'char-A', speaker_profile_name: null });
     await collector.flush();
 
-    expect(callbacks.onError).toHaveBeenCalledWith(refusal);
+    expect(callbacks.onError).toHaveBeenCalledWith(refusal, []);
     expect(callbacks.onConflict).not.toHaveBeenCalled();
   });
 
@@ -146,8 +147,8 @@ describe('MutationCollector', () => {
     expect(save.mock.calls[1][1]).toMatchObject({ assignments: [{ span_ids: ['b'] }], range_assignments: [], base_revision_id: 'rev-1' });
   });
 
-  it('a 409 calls onConflict once and drops what was queued behind it', async () => {
-    save.mockRejectedValueOnce(conflict());
+  it('a 409 calls onConflict once, then reads the chapter back and sends what was queued behind it', async () => {
+    save.mockRejectedValueOnce(conflict()).mockResolvedValueOnce(viewAt('rev-1'));
     const callbacks = makeCallbacks();
     const collector = new MutationCollector('ch-1', callbacks);
     collector.enqueueRangeAssign({ start_span_id: 'a', start_offset: 0, end_span_id: 'a', end_offset: 1 });
@@ -155,8 +156,8 @@ describe('MutationCollector', () => {
     await collector.flush();
     expect(callbacks.onConflict).toHaveBeenCalledTimes(1);
     expect(callbacks.onError).not.toHaveBeenCalled();
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(collector.pending).toBe(0);
+    expect(callbacks.reload).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[1][1].assignments).toEqual([{ span_ids: ['b'] }]);
   });
 
   it('any other failure calls onError, not onConflict', async () => {
@@ -216,34 +217,5 @@ describe('MutationCollector', () => {
 
     expect(save).toHaveBeenCalledTimes(1);
     expect(callbacks.onError).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps the writes a failed save never delivered and sends them again', async () => {
-    const before = [line('a', 0, 'one two')];
-    save.mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 500 }))
-      .mockResolvedValueOnce({ ...viewAt('rev-1'), spans: before })
-      .mockResolvedValueOnce(viewAt('rev-2'));
-    const callbacks = makeCallbacks();
-    const collector = new MutationCollector('ch-1', callbacks);
-
-    collector.enqueueRangeAssign(word('a', 0, 3), before);
-    collector.enqueueRangeAssign(word('a', 4, 7), before);
-    await collector.flush();
-    await collector.retry(before);
-
-    expect(save.mock.calls.slice(1).map((call) => call[1].range_assignments)).toEqual([[word('a', 0, 3)], [word('a', 4, 7)]]);
-  });
-
-  it('names the painted words it could not find again', async () => {
-    const before = [line('a', 0, 'the harbour quiet')];
-    save.mockResolvedValueOnce({ ...viewAt('rev-1'), spans: [line('z', 0, 'other words')] });
-    const callbacks = makeCallbacks();
-    const collector = new MutationCollector('ch-1', callbacks);
-
-    collector.enqueueRangeAssign(word('a', 0, 3), before);
-    collector.enqueueRangeAssign(word('a', 4, 17), before);
-    await collector.flush();
-
-    expect(callbacks.onError.mock.calls[0][1]).toBe('harbour quiet');
   });
 });
