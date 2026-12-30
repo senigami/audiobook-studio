@@ -175,13 +175,13 @@ If you want a fully local workflow, keep your voices on `XTTS (Local)`. If you w
 
 ## Screenshots
 
-| Project Workflow | Voice Lab |
+| Book Contents | Voices |
 | --- | --- |
-| ![Project view](wiki/images/project-view.jpg) | ![Voice lab](wiki/images/voice-lab-list.jpg) |
+| ![The Contents tab of the demo book, listing its three chapters](wiki/images/project-view.jpg) | ![The Voices page with the Studio Narrator voice open](wiki/images/voice-lab-list.jpg) |
 
-| Chapter Production | Queue and Progress |
+| Casting a Chapter | Queue |
 | --- | --- |
-| ![Chapter editor](wiki/images/chapter-editor.jpg) | ![Queue sidebar](wiki/images/queue-sidebar.jpg) |
+| ![A chapter in Cast mode, with voices assigned to the narrator and two characters](wiki/images/chapter-editor.jpg) | ![The Queue page showing chapters rendering, with progress and time remaining](wiki/images/queue-sidebar.jpg) |
 
 ## Quick Start
 
