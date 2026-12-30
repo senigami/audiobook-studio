@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.4
+spec_version: 1.29.5
 status: active
 created: 2026-06-13
 updated: 2026-12-29
@@ -34,6 +34,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.5 | 2026-12-29 | **Waiting cue changes keep the rest of a line.** A waiting cue add or removal sets only the cue on each current line and skips a line that has since become a stage direction. A waiting voice over a stage direction removes the mark and nothing from other lines. A failed multi-line paint names every dropped line, Undo of a cue removal restores split pieces for whole lines too, a failed removal says to remove it again, and a sound or other non-speech line keeps its kind when its cue is removed. |
 | 1.29.4 | 2026-12-29 | **Waiting cues and conflicts.** A cue change changes only the cue: once lines may have moved it goes to each current line under its words with that line's own voice. A revision conflict sends nothing that was waiting. Save failed clears only when a paint made after the failure saves, the message stays 10 seconds and names a cue, a voice or both, and if the chapter cannot be read back the last saved lines are shown. |
 | 1.29.3 | 2026-12-29 | **A failed Cast save is never sent again.** This replaces the Try again and kept paints in the two rows below. The chapter is read back, the message names the words to paint again, and the status says Save failed until a save works. Paints still waiting are matched to the newest lines. Next unrendered chapter uses the same rendered rule as Contents. |
 | 1.29.2 | 2026-12-29 | **Kept paints and one rendered count.** A later paint replaces whatever it covers in a kept, unsent paint, so Try again cannot undo it; a paint refused with 409 is never kept. The header and the Contents page count a chapter as rendered only when it has its own finished audio. |

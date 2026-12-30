@@ -56,7 +56,8 @@ describe('a Cast save that fails', () => {
   });
 
   it.each([
-    ['cue', { keepVoice: true, performanceData: null }, "Couldn't save the cue for \u201csat down\u201d. Add it again."],
+    ['cue', { keepVoice: true, performanceData: { kind: 'narration' as const, rendering: {}, performance: { acting_note: 'soft' } } }, "Couldn't save the cue for \u201csat down\u201d. Add it again."],
+    ['cue removal', { keepVoice: true, performanceData: null }, "Couldn't remove the cue for \u201csat down\u201d. Remove it again."],
     ['voice', undefined, "Couldn't save the voice for \u201csat down\u201d. Paint it again."],
   ])('calls a lost %s by its name', async (_kind, extras, message) => {
     const toasts: { message: string }[] = [];

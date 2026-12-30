@@ -15,7 +15,7 @@ All notable changes to this project will be documented in this file.
 - Typing right after adding a chapter no longer switches modes or loses letters.
 - Painting words very quickly in **Cast** no longer drops any.
 - A voice in **Cast** that cannot be saved now says which words to paint again, and the page shows what was really saved.
-- Adding or removing a cue never changes the voice on a line.
+- Adding or removing a cue changes only the cue, even while another paint is still saving.
 - **Render error** stays until every failed line has rendered again.
 - Typing in a new chapter is kept even when Studio is slow to add it.
 - The failed-lines bar counts lines the same way **Needs attention** does, and stays until none is failed.

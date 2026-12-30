@@ -71,7 +71,8 @@ export function cueData(span: Pick<ScriptSpan, 'performance_data' | 'character_i
     if (!current || current.kind === STAGE_DIRECTION_KIND) return null;
     const rest: PerformanceData = { ...current, performance: null };
     const keepsSomething = Object.entries(rest).some(([key, value]) => key !== 'kind' && key !== 'performance' && value != null && (key !== 'rendering' || Object.keys(value).length > 0));
-    return keepsSomething ? rest : null;
+    // A sound or other non-speech kind is worth keeping even with nothing else on it.
+    return keepsSomething || (rest.kind !== 'dialogue' && rest.kind !== 'narration') ? rest : null;
   }
   return {
     ...(current && current.kind !== STAGE_DIRECTION_KIND ? current : { rendering: {} }),

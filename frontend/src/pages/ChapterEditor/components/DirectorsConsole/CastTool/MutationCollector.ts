@@ -1,5 +1,6 @@
 import { api } from '@/api';
 import type { ScriptAssignment, ScriptRangeAssignment, ScriptSpan, ScriptViewResponse } from '@/types';
+import { cueData, isStageDirection } from '@/pages/ChapterEditor/castBrush';
 import { firstPiece, matchRange, paintedAt, wholeLine, type PaintedAt } from './rangeByPosition';
 
 /**
@@ -18,8 +19,8 @@ import { firstPiece, matchRange, paintedAt, wholeLine, type PaintedAt } from './
  * still waits is matched to those lines. After a revision conflict nothing
  * waiting is sent at all, so another tab's change is not painted over.
  *
- * A cue change changes only the cue: once lines may have changed, it goes to
- * each current line under its words with that line's own voice.
+ * A cue change and "not a stage direction" change only that: once lines may
+ * have changed, they are worked out from each current line under their words.
  *
  * Optimistic UI is the caller's job (it paints before enqueueing). The
  * collector only owns timing and revision handoff.
@@ -48,7 +49,7 @@ export interface MutationCollectorCallbacks {
 /** A paint that was not saved: its words, and whether it was a cue change. */
 export interface LostPaint {
   words: string;
-  cue: boolean;
+  cue: 'add' | 'remove' | false;
 }
 
 type Body = { assignments: ScriptAssignment[]; range_assignments: ScriptRangeAssignment[] };
@@ -57,15 +58,51 @@ type Body = { assignments: ScriptAssignment[]; range_assignments: ScriptRangeAss
 type QueueEntry = { made: number } & (
   | { kind: 'assign'; assignment: ScriptAssignment; lines: { id: string; painted: PaintedAt | null }[] }
   | { kind: 'range'; range: ScriptRangeAssignment; painted: PaintedAt | null }
-  /** `asMade` is what the person saw; `parts` is the words still to be sent by position. */
-  | { kind: 'cue'; asMade: Body; data: ScriptAssignment['performance_data']; parts: PaintedAt[] }
+  /**
+   * A change worked out line by line. `asMade` is what the person saw,
+   * `parts` the words still to be sent by position, and `change` what to write
+   * on a current line (null leaves it alone).
+   */
+  | { kind: 'byLine'; cue: LostPaint['cue']; asMade: Body; parts: PaintedAt[]; change: LineChange }
 );
+
+type LineChange = (span: ScriptSpan, at: { start: number; end: number }) => Omit<ScriptAssignment, 'span_ids'> | null;
+
+/**
+ * A cue change touches only the cue: the line keeps its voice and everything
+ * else it now holds. A line that has become a stage direction since is left
+ * alone; one that already was turns back into speech when a cue is added.
+ */
+function cueChange(data: ScriptAssignment['performance_data'], spans: ScriptSpan[]): LineChange {
+  const annotation = data?.performance ?? null;
+  const directions = spans.filter(isStageDirection)
+    .flatMap((span) => paintedAt(wholeLine(span.id, spans), spans) ?? []);
+  return (span, at) => {
+    const wasDirection = directions.some((d) => d.start <= at.start && at.end <= d.end);
+    if (isStageDirection(span) && !(annotation && wasDirection)) return null;
+    return {
+      character_id: span.character_id,
+      speaker_profile_name: span.speaker_profile_name,
+      performance_data: cueData(span, annotation),
+    };
+  };
+}
+
+/** A voice over a stage direction: it removes the mark, and nothing from other lines. */
+function speechAgain({ character_id, speaker_profile_name }: Omit<ScriptAssignment, 'span_ids'>): LineChange {
+  return (span) => ({
+    character_id,
+    speaker_profile_name,
+    ...(isStageDirection(span) ? { performance_data: null } : {}),
+  });
+}
 
 function lostOf(entry: QueueEntry): LostPaint[] {
   const painted = entry.kind === 'range' ? [entry.painted]
-    : entry.kind === 'cue' ? entry.parts
+    : entry.kind === 'byLine' ? entry.parts
       : entry.lines.map((line) => line.painted);
-  return painted.flatMap((p) => (p ? [{ words: p.text, cue: entry.kind === 'cue' }] : []));
+  const cue = entry.kind === 'byLine' ? entry.cue : false;
+  return painted.flatMap((p) => (p ? [{ words: p.text, cue }] : []));
 }
 
 /** True when every line of a whole-line paint is still the line the person painted. */
@@ -113,22 +150,33 @@ export class MutationCollector {
    */
   enqueueAssign(assignment: ScriptAssignment, spans: ScriptSpan[] = [], cueOnly = false): void {
     const lines = assignment.span_ids.map((id) => ({ id, painted: paintedAt(wholeLine(id, spans), spans) }));
-    this.enqueue(cueOnly
+    const byLine = this.byLine(assignment, spans, cueOnly);
+    this.enqueue(byLine
       ? {
-        kind: 'cue', made: ++this.made, asMade: { assignments: [assignment], range_assignments: [] },
-        data: assignment.performance_data, parts: lines.flatMap(({ painted }) => painted ?? []),
+        ...byLine, made: ++this.made, asMade: { assignments: [assignment], range_assignments: [] },
+        parts: lines.flatMap(({ painted }) => painted ?? []),
       }
       : { kind: 'assign', made: ++this.made, assignment, lines });
   }
 
   enqueueRangeAssign(range: ScriptRangeAssignment, spans: ScriptSpan[] = [], cueOnly = false): void {
     const painted = paintedAt(range, spans);
-    this.enqueue(cueOnly
+    const byLine = this.byLine(range, spans, cueOnly);
+    this.enqueue(byLine
       ? {
-        kind: 'cue', made: ++this.made, asMade: { assignments: [], range_assignments: [range] },
-        data: range.performance_data, parts: painted ? [painted] : [],
+        ...byLine, made: ++this.made, asMade: { assignments: [], range_assignments: [range] },
+        parts: painted ? [painted] : [],
       }
       : { kind: 'range', made: ++this.made, range, painted });
+  }
+
+  private byLine(made: Omit<ScriptAssignment, 'span_ids'>, spans: ScriptSpan[], cueOnly: boolean) {
+    if (cueOnly) {
+      const cue = made.performance_data?.performance ? 'add' as const : 'remove' as const;
+      return { kind: 'byLine' as const, cue, change: cueChange(made.performance_data, spans) };
+    }
+    if (made.performance_data !== null) return null;
+    return { kind: 'byLine' as const, cue: false as const, change: speechAgain(made) };
   }
 
   private enqueue(entry: QueueEntry): void {
@@ -204,38 +252,41 @@ export class MutationCollector {
       if (range) body.range_assignments.push(range);
       return { taken: [first], missed: !range, body };
     }
-    if (first.kind === 'cue' && spans && first.parts.length > 0) {
-      const piece = firstPiece(first.parts[0], spans);
-      if (!piece) {
-        this.queue.shift();
-        return { taken: [first], missed: true, body };
-      }
-      const voice = {
-        character_id: piece.span.character_id,
-        speaker_profile_name: piece.span.speaker_profile_name,
-        performance_data: first.data,
-      };
-      if (piece.whole) body.assignments.push({ span_ids: [piece.span.id], ...voice });
-      else body.range_assignments.push({ ...piece.range, ...voice });
-      const taken = [{ ...first, parts: [...first.parts] }];
-      first.parts.splice(0, 1, ...(piece.rest ? [piece.rest] : []));
-      if (first.parts.length === 0) this.queue.shift();
-      return { taken, missed: false, body };
-    }
+    if (first.kind === 'byLine' && spans && first.parts.length > 0) return this.takeLine(first, spans);
     const taken: QueueEntry[] = [];
     while (this.queue.length > 0) {
       const entry = this.queue[0];
       if (entry.kind === 'assign' && unmoved(entry, spans)) body.assignments.push(entry.assignment);
-      else if (entry.kind === 'cue' && !spans && entry.asMade.assignments.length > 0) body.assignments.push(...entry.asMade.assignments);
+      else if (entry.kind === 'byLine' && !spans && entry.asMade.assignments.length > 0) body.assignments.push(...entry.asMade.assignments);
       else break;
       taken.push(entry);
       this.queue.shift();
     }
-    // A cue on words, or one with no lines to find, goes as it was made.
-    if (taken.length === 0 && first.kind === 'cue') {
+    // A change on words, or one with no lines to find, goes as it was made.
+    if (taken.length === 0 && first.kind === 'byLine') {
       this.queue.shift();
       return { taken: [first], missed: false, body: first.asMade };
     }
+    return { taken, missed: false, body };
+  }
+
+  /** One current line's worth of a by-line change; an empty body when none is left to change. */
+  private takeLine(entry: Extract<QueueEntry, { kind: 'byLine' }>, spans: ScriptSpan[]) {
+    const taken: QueueEntry[] = [{ ...entry, parts: [...entry.parts] }];
+    const body: Body = { assignments: [], range_assignments: [] };
+    while (entry.parts.length > 0 && body.assignments.length + body.range_assignments.length === 0) {
+      const piece = firstPiece(entry.parts[0], spans);
+      if (!piece) {
+        this.queue.shift();
+        return { taken, missed: true, body };
+      }
+      entry.parts.splice(0, 1, ...(piece.rest ? [piece.rest] : []));
+      const change = entry.change(piece.span, piece.at);
+      if (!change) continue;
+      if (piece.whole) body.assignments.push({ span_ids: [piece.span.id], ...change });
+      else body.range_assignments.push({ ...piece.range, ...change });
+    }
+    if (entry.parts.length === 0) this.queue.shift();
     return { taken, missed: false, body };
   }
 
@@ -273,6 +324,14 @@ export class MutationCollector {
         this.callbacks.onError(null, lost);
         continue;
       }
+      if (body.assignments.length + body.range_assignments.length === 0) {
+        // Every line left was skipped: show the server's lines, not the preview.
+        if (this.queue.length === 0) {
+          if (latest) this.callbacks.onFlushSuccess(latest, true, false);
+          else this.stale = true;
+        }
+        continue;
+      }
       try {
         const result = await api.saveScriptAssignments(chapterId, {
           base_revision_id: this.callbacks.getRevisionId(),
@@ -286,17 +345,21 @@ export class MutationCollector {
       } catch (error) {
         if (chapterId !== this.chapterId) return;
         fail();
-        // The rest of a paint sent in pieces goes with the piece that failed.
-        this.queue = this.queue.filter((e) => !taken.some((t) => t.made === e.made));
+        // The rest of a paint sent in pieces goes with the piece that failed,
+        // and is named with it. A by-line change already counts its own rest.
+        const sameGesture = (e: QueueEntry) => taken.some((t) => t.made === e.made);
+        const dropped = this.queue.filter(sameGesture);
+        this.queue = this.queue.filter((e) => !sameGesture(e));
+        const unsaved = [...taken, ...dropped.filter((e) => e.kind !== 'byLine')].flatMap(lostOf);
         // A newer revision names the server's one; any other 409 is a refusal
         // with its own message.
         const refused = error as { status?: number; message?: string; base_revision_id?: string } | null;
         if (refused?.status === 409 && refused.base_revision_id !== undefined) {
           conflicted = true;
-          lost.push(...taken.flatMap(lostOf));
+          lost.push(...unsaved);
           this.callbacks.onConflict();
         } else {
-          if (!(refused?.status === 409 && refused.message)) lost.push(...taken.flatMap(lostOf));
+          if (!(refused?.status === 409 && refused.message)) lost.push(...unsaved);
           this.callbacks.onError(error, lost);
         }
       }

@@ -93,6 +93,7 @@ export function firstPiece(painted: PaintedAt, spans: ScriptSpan[]) {
       : null;
     return {
       span,
+      at: { start, end },
       whole: start === from && end === at,
       range: { start_span_id: span.id, start_offset: offsets[start - from], end_span_id: span.id, end_offset: offsets[end - from - 1] + 1 },
       rest,

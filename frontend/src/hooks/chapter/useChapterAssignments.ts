@@ -100,13 +100,17 @@ export const useChapterAssignments = (
         return;
       }
       const cues = lost.filter((paint) => paint.cue).length;
-      const what = cues === 0 ? 'the voice for' : cues === lost.length ? 'the cue for' : 'the changes to';
-      const named = lost.length === 0 ? 'your change'
-        : `${what} \u201c${lost[0].words}\u201d${lost.length > 1 ? ` and ${lost.length - 1} more` : ''}`;
-      const again = lost.length > 1 ? 'Make those changes again.' : cues ? 'Add it again.' : 'Paint it again.';
+      const removals = lost.filter((paint) => paint.cue === 'remove').length;
+      const more = lost.length > 1 ? ` and ${lost.length - 1} more` : '';
+      const named = lost.length === 0 ? 'your change' : `\u201c${lost[0].words}\u201d${more}`;
+      let text = `Couldn't save the changes to ${named}. Make those changes again.`;
+      if (lost.length === 0) text = `Couldn't save ${named}. Paint it again.`;
+      else if (removals === lost.length) text = `Couldn't remove the cue for ${named}. Remove it again.`;
+      else if (cues === lost.length && removals === 0) text = `Couldn't save the cue for ${named}. Add it again.`;
+      else if (cues === 0) text = `Couldn't save the voice for ${named}. Paint ${lost.length > 1 ? 'them' : 'it'} again.`;
       // One message for the run, naming everything lost so far.
       dismissToastByKey(toastKey);
-      emitToast(`Couldn't save ${named}. ${again}`, undefined, { ...stays, key: toastKey });
+      emitToast(text, undefined, { ...stays, key: toastKey });
     },
     reload: async () => {
       try {

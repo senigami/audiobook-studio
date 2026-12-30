@@ -415,10 +415,10 @@ const CastToolBody: React.FC = () => {
         await flushAssignments?.();
         const view = await api.fetchScriptView(chapter as string);
         const wanted = new Map(before);
-        if (target.kind === 'range') {
-          // Removing from some words splits the line; the pieces follow it.
-          const start = view.spans.findIndex((span) => span.id === target.range.start_span_id);
-          const [data] = before.values();
+        // A line can have been split since, by this removal or by a paint that
+        // was waiting; the pieces follow it.
+        for (const [id, data] of before) {
+          const start = view.spans.findIndex((span) => span.id === id);
           for (let i = start + 1; start >= 0 && i < view.spans.length && !knownIds.has(view.spans[i].id); i += 1) {
             wanted.set(view.spans[i].id, data);
           }
