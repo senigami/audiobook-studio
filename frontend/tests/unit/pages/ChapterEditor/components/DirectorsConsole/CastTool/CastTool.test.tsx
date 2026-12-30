@@ -881,6 +881,12 @@ describe('CastTool painting', () => {
       await waitFor(() => expect(api.fetchScriptView).toHaveBeenCalledWith('c1'));
     });
 
+    it('asks for the toasts at the top while the cue editor is open', async () => {
+      renderPainting([line('s1', null, { performance_data: cue })]);
+      fireEvent.click(screen.getByTestId('glyph-s1'));
+      expect(await screen.findByTestId('cue-editor')).toHaveAttribute('data-toasts', 'top');
+    });
+
     it('takes the toast away once a newer cue is saved on that line', async () => {
       await removeCue();
       fireEvent.click(screen.getByTestId('glyph-s1'));

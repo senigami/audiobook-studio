@@ -205,7 +205,7 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
     const left = Math.max(POPOVER_GAP, Math.min(anchor.left, window.innerWidth - POPOVER_WIDTH - POPOVER_GAP));
     // The editor is at most 70vh tall, so no lower than this keeps Save on screen.
     const top = Math.max(POPOVER_GAP, Math.min(anchor.bottom + POPOVER_GAP, window.innerHeight * 0.3 - POPOVER_GAP));
-    return { top, left };
+    return { '--cue-editor-top': `${top}px`, left } as React.CSSProperties;
   }, [anchor]);
 
   return (
@@ -215,6 +215,7 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
       className="cue-editor"
       aria-labelledby={titleId}
       data-testid="cue-editor"
+      data-toasts="top"
       style={position}
     >
       <header className="cue-editor__header">

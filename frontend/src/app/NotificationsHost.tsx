@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { useToast } from '@/hooks/useToast';
@@ -50,6 +50,19 @@ interface NotificationsHostProps {
 }
 
 export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onDismissToast }: NotificationsHostProps) {
+  const stackRef = useRef<HTMLDivElement>(null);
+
+  // Lets anything that opens under the toasts leave room for them.
+  useEffect(() => {
+    const stack = stackRef.current;
+    if (!stack || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--toast-stack-height', `${stack.offsetHeight}px`);
+    });
+    observer.observe(stack);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <>
       <ConfirmModal
@@ -76,12 +89,10 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onD
         </span>
       </div>
       <div
+        ref={stackRef}
+        className="toast-stack"
         data-testid="toast-stack"
         style={{
-          position: 'fixed',
-          bottom: '24px',
-          left: '50%',
-          transform: 'translateX(-50%)',
           zIndex: 'var(--z-toast)',
           display: 'flex',
           flexDirection: 'column',
@@ -125,6 +136,7 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onD
               </span>
               {toast.action && (
                 <button
+                  className="toast-stack__action"
                   onClick={() => {
                     toast.action?.onClick();
                     onDismissToast(toast.id);

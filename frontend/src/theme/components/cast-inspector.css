@@ -470,6 +470,12 @@
   font-size: var(--type-callout);
 }
 
+/* Toasts sit at the top while this is open, so it starts below them. */
+.cue-editor {
+  top: max(var(--cue-editor-top), calc(var(--toast-stack-height, 0px) + var(--space-4)));
+  max-height: min(70vh, calc(100vh - var(--toast-stack-height, 0px) - 2 * var(--space-4)));
+}
+
 .cue-editor__header {
   display: flex;
   align-items: flex-start;

@@ -233,3 +233,26 @@ input[type="radio"] {
   min-width: 160px;
 }
 
+/* ── Toast stack ───────────────────────────────────────────────────── */
+
+.toast-stack {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* A phone's chapter mode bar owns the bottom edge. */
+body:has(.mobile-mode-switcher) .toast-stack {
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+
+/* A popover with its buttons low on the screen asks for data-toasts="top". */
+body:has([data-toasts='top']) .toast-stack {
+  top: var(--space-2);
+  bottom: auto;
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .toast-stack__action { min-height: 44px; }
+}
