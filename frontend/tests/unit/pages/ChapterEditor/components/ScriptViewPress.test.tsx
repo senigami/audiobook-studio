@@ -37,8 +37,12 @@ const margin = (container: HTMLElement) => container.querySelector<HTMLElement>(
 const press = (el: Element, init: Record<string, unknown> = {}) => fireEvent.pointerDown(el, { button: 0, clientX: 10, clientY: 10, pointerId: 1, ...init });
 /** Release with the line redrawn: the click lands on the paragraph. */
 const release = (el: Element, init: Record<string, unknown> = {}) => {
-  fireEvent.pointerUp(el, { button: 0, clientX: 10, clientY: 10, pointerId: 1, ...init });
+  mouseUp(el, init);
   fireEvent.click(el, { detail: 1 });
+};
+const mouseUp = (el: Element, init: Record<string, unknown> = {}) => {
+  fireEvent.pointerUp(el, { button: 0, clientX: 10, clientY: 10, pointerId: 1, ...init });
+  fireEvent.mouseUp(el, { button: 0, clientX: 10, clientY: 10, ...init });
 };
 
 describe('a press that the page redraws under', () => {
@@ -74,60 +78,108 @@ describe('a press that the page redraws under', () => {
     expect(calls.onPaintTarget.mock.calls[0][0].range).toMatchObject({ start_offset: 4, end_offset: 8 });
   });
 
-  it('matches the voice of the line pressed', () => {
-    const { calls, container, redraw } = setup({ matchVoiceArmed: true });
-    press(screen.getByTestId('script-span-s1'));
+  it('still opens the cue marker once', () => {
+    const { calls, container, redraw } = setup();
+    press(screen.getByTestId('gutter-glyph-cue-s1'));
     redraw();
     release(margin(container));
 
-    expect(calls.onMatchVoice.mock.calls).toEqual([[before.spans[0]]]);
+    expect(calls.onOpenCue.mock.calls).toEqual([['s1', expect.anything(), before.spans]]);
     expect(calls.onPaintTarget).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['Play', () => screen.getByTitle('Play Audio'), 'onPlaySpan', ['s1']],
-    ['Generate', () => screen.getByTestId('generate-span-s1'), 'onGenerateBatch', [['s1']]],
-    ['the cue capsule', () => screen.getByTestId('cue-capsule-s1'), 'onOpenCue', ['s1', expect.anything(), before.spans]],
-    ['the cue marker', () => screen.getByTestId('gutter-glyph-cue-s1'), 'onOpenCue', ['s1', expect.anything(), before.spans]],
-  ] as const)('still presses %s once', (_name, pressed, handler, args) => {
-    const { calls, container, redraw } = setup();
+    ['Play', () => screen.getByTitle('Play Audio'), {}],
+    ['Generate', () => screen.getByTestId('generate-span-s1'), {}],
+    ['the cue capsule', () => screen.getByTestId('cue-capsule-s1'), {}],
+    ['Match Voice', () => screen.getByTestId('script-span-s1'), { matchVoiceArmed: true }],
+  ])('leaves %s to the browser', (_name, pressed, props) => {
+    const { calls, container, redraw } = setup(props);
     press(pressed());
     redraw();
     release(margin(container));
 
-    expect(calls[handler].mock.calls).toEqual([args]);
-    expect(calls.onPaintTarget).not.toHaveBeenCalled();
-  });
-
-  it('paints once when the click still reaches the line', () => {
-    const { calls, redraw } = setup();
-    press(screen.getByTestId('script-span-s1'));
-    redraw();
-    release(screen.getByTestId('script-span-s1'));
-
-    expect(calls.onPaintTarget).toHaveBeenCalledTimes(1);
+    for (const handler of Object.values(calls)) expect(handler).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['released on another word', {}, { clientX: 60 }],
-    ['with the right button', { button: 2 }, { button: 2 }],
-  ])('paints nothing when %s', (_name, down, up) => {
-    const { calls, container, redraw } = setup();
-    press(screen.getByTestId('script-span-s1'), down);
+    ['over a button', () => screen.getAllByTitle('Play Audio')[0]],
+    ['outside the script text', () => document.body],
+  ])('does nothing when released %s', (_name, releasedOn) => {
+    const { calls, redraw } = setup();
+    press(screen.getByTestId('script-span-s1'));
     redraw();
-    release(margin(container), up);
+    mouseUp(releasedOn());
+
+    for (const handler of Object.values(calls)) expect(handler).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['another press anywhere', () => fireEvent.pointerDown(document.body, { button: 0, pointerId: 2 })],
+    ['the window loses focus', () => fireEvent.blur(window)],
+    ['the page is hidden', () => fireEvent(document, new Event('visibilitychange'))],
+  ])('forgets a press when %s', (_name, interrupt) => {
+    const { calls, container, redraw } = setup();
+    press(screen.getByTestId('script-span-s1'));
+    interrupt();
+    redraw();
+    release(margin(container));
 
     expect(calls.onPaintTarget).not.toHaveBeenCalled();
   });
 
-  it('paints nothing when the touch turns into a scroll', () => {
+  // A save can answer between the release and the browser's click.
+  it('paints once when the redraw lands before the click', () => {
+    vi.useFakeTimers();
+    const { calls, container, redraw } = setup();
+    press(screen.getByTestId('script-span-s1'));
+    mouseUp(screen.getByTestId('script-span-s1'));
+    redraw();
+    fireEvent.click(margin(container), { detail: 1 });
+    vi.runAllTimers();
+    vi.useRealTimers();
+
+    expect(calls.onPaintTarget.mock.calls).toEqual([[expect.anything(), expect.anything(), before.spans]]);
+  });
+
+  it('paints once when no click arrives at all', () => {
+    vi.useFakeTimers();
+    const { calls, redraw } = setup();
+    press(screen.getByTestId('script-span-s1'));
+    mouseUp(screen.getByTestId('script-span-s1'));
+    redraw();
+    expect(calls.onPaintTarget).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    vi.useRealTimers();
+
+    expect(calls.onPaintTarget.mock.calls).toEqual([[expect.anything(), expect.anything(), before.spans]]);
+  });
+
+  it('does not swallow a later click that had no press', () => {
+    vi.useFakeTimers();
     const { calls, container, redraw } = setup();
     press(screen.getByTestId('script-span-s1'));
     redraw();
-    fireEvent.pointerCancel(margin(container), { pointerId: 1 });
-    release(margin(container));
+    mouseUp(margin(container));
+    vi.runAllTimers();
+    vi.useRealTimers();
+    fireEvent.click(screen.getByTestId('script-span-s1'), { detail: 1 });
 
-    expect(calls.onPaintTarget).not.toHaveBeenCalled();
+    expect(calls.onPaintTarget).toHaveBeenCalledTimes(2);
+  });
+
+  // A tap's mouse events all come after the finger is up, and a redraw can land among them.
+  it('paints a tap once when the redraw lands among its mouse events', () => {
+    const { calls, container, redraw } = setup();
+    const line = screen.getByTestId('script-span-s1');
+    press(line, { pointerType: 'touch' });
+    fireEvent.pointerUp(line, { button: 0, pointerId: 1, pointerType: 'touch' });
+    fireEvent.mouseDown(line, { button: 0, clientX: 10, clientY: 10 });
+    redraw();
+    fireEvent.mouseUp(margin(container), { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.click(margin(container), { detail: 1 });
+
+    expect(calls.onPaintTarget.mock.calls).toEqual([[expect.anything(), expect.anything(), before.spans]]);
   });
 
   it('leaves a press with nothing redrawn to the click', () => {

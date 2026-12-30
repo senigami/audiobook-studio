@@ -337,7 +337,6 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
           aria-label={cueIgnored ? `${cueText}. ${cueIgnored}` : undefined}
           tabIndex={-1}
           data-testid={`cue-capsule-${span.id}`}
-          data-press="cue"
           title={cueIgnored || 'Edit performance cue'}
           onClick={(e) => {
             e.stopPropagation();
@@ -359,7 +358,6 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
       <div className="span-controls">
         <button
           className="span-control-btn"
-          data-press="play"
           onClick={(e) => {
             e.stopPropagation();
             onPlaySpan?.(span.id);
@@ -373,7 +371,6 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
         <button
           className="span-control-btn"
           data-testid={`generate-span-${span.id}`}
-          data-press="generate"
           onClick={(e) => {
             e.stopPropagation();
             if (batchSpanIds && canGenerate) onGenerateBatch?.(batchSpanIds);
@@ -603,28 +600,25 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
     return true;
   }, []);
 
-  /** What a press means, decided from the lines on screen as it starts. */
+  /**
+   * What a press on the words or the cue marker means, decided from the lines
+   * on screen as it starts. Other buttons only ever use the browser's click.
+   */
   const pressAction = (event: React.PointerEvent): (() => void) | null => {
     const current = latestRef.current;
     const pressed = event.target as Element;
     const seen = data.spans;
-    const button = pressed.closest<HTMLButtonElement>('button');
+    const button = pressed.closest<HTMLElement>('button');
     if (button) {
-      const spanId = button.dataset.pressSpan ?? button.closest<HTMLElement>('[data-span-id]')?.dataset.spanId;
-      if (!spanId || button.disabled) return null;
+      const markedId = button.dataset.pressSpan;
+      if (!markedId) return null;
       const anchor = anchorOf(button);
-      const batchIds = batchMap.get(spanId)?.span_ids;
-      if (button.dataset.press === 'play') return () => onPlaySpan?.(spanId);
-      if (button.dataset.press === 'generate') return () => { if (batchIds) void onGenerateBatch?.(batchIds); };
-      if (button.dataset.press === 'cue') return () => onOpenCue?.(spanId, anchor, seen);
-      return null;
+      return () => onOpenCue?.(markedId, anchor, seen);
     }
     const spanEl = pressed.closest<HTMLElement>('[data-span-id]');
     const spanId = spanEl?.dataset.spanId;
     if (spanEl && spanId) {
-      const span = current.spanMap.get(spanId);
-      if (!span) return null;
-      if (current.onMatchVoice && (event.altKey || current.matchVoiceArmed)) return () => latestRef.current.onMatchVoice?.(span);
+      if (current.onMatchVoice && (event.altKey || current.matchVoiceArmed)) return null;
       if (!current.paintArmed || !current.onPaintTarget) return null;
       const target = resolvePaintTarget(spanId, spanEl, { x: event.clientX, y: event.clientY });
       const anchor = anchorOf(spanEl);
@@ -632,7 +626,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
     }
     const paragraph = pressed.closest<HTMLElement>('[data-para-id]');
     const ids = data.paragraphs?.find((para) => para.id === paragraph?.dataset.paraId)?.span_ids;
-    if (!paragraph || !ids?.length || !current.paintArmed || current.brushSize !== 'paragraph') return null;
+    if (!paragraph || !ids?.length || current.matchVoiceArmed || !current.paintArmed || current.brushSize !== 'paragraph') return null;
     const anchor = anchorOf(paragraph);
     return () => latestRef.current.onPaintTarget?.({ kind: 'spans', spanIds: ids, anchorSpanId: ids[0] }, anchor, seen);
   };

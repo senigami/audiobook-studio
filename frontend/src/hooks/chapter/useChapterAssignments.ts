@@ -22,13 +22,13 @@ const IDLE_CALLBACKS: MutationCollectorCallbacks = {
   reload: async () => null,
 };
 
-/** Each lost paint by its first few words. */
+/** Each lost paint by its first few words, five paints at most. */
 function nameAll(paints: string[]): string {
-  const names = paints.map((words) => {
+  const names = paints.slice(0, 5).map((words) => {
     const all = words.split(/\s+/);
     return `\u201c${all.slice(0, 4).join(' ')}${all.length > 4 ? '\u2026' : ''}\u201d`;
   });
-  const last = names.pop();
+  const last = paints.length > 5 ? `${paints.length - 5} more` : names.pop();
   return names.length > 0 ? `${names.join(', ')} and ${last}` : String(last);
 }
 
@@ -79,6 +79,7 @@ export const useChapterAssignments = (
 
   // Set from a failed save until a paint made after it works.
   const [assignFailed, setAssignFailed] = useState(false);
+  const [assignPending, setAssignPending] = useState(false);
   const toastKey = `assignment-failed-${chapterId}`;
 
   // Each paint passes its own conflict handler; the collector reports a
@@ -98,6 +99,7 @@ export const useChapterAssignments = (
       if (!settled || !isCurrent()) return;
       showView(result);
     },
+    onWaiting: setAssignPending,
     onConflict: () => {
       setAssignFailed(true);
       onConflictRef.current?.();
@@ -123,7 +125,6 @@ export const useChapterAssignments = (
       dismissToastByKey(toastKey);
       emitToast(text, undefined, { ...stays, key: toastKey });
     },
-    onResaved: () => dismissToastByKey(toastKey),
     reload: async () => {
       try {
         const view = await api.fetchScriptView(chapterId);
@@ -211,7 +212,7 @@ export const useChapterAssignments = (
       };
     });
     if (options?.keepVoice) collector.enqueueCue(entries, seen, options.onLost, options.onSaved);
-    else entries.forEach(entry => collector.enqueueAssign(entry, seen, false, options?.onLost, options?.onSaved));
+    else collector.together(() => entries.forEach(entry => collector.enqueueAssign(entry, seen, false, options?.onLost, options?.onSaved)));
     // A click is a whole gesture: flush at its end rather than waiting for the timer.
     await collector.flush();
   }, [scriptViewData, isCurrent, setScriptViewData, collector, noteSaved]);
@@ -297,6 +298,7 @@ export const useChapterAssignments = (
     handleScriptAssignEntries,
     flushAssignments,
     assignFailed,
+    assignPending,
     handleParagraphBulkAssign,
     handleParagraphBulkReset
   };

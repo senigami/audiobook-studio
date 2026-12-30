@@ -349,7 +349,7 @@ describe('a paint of several lines that fails', () => {
     await collector.flush();
 
     expect(callbacks.onError.mock.calls.at(-1)![1].map((p: { words: string }) => p.words))
-      .toEqual(['one two three four five.', 'six seven.']);
+      .toEqual(['one two three four five. six seven.']);
   });
 });
 
@@ -448,7 +448,7 @@ describe('a cue change on lines that are gone', () => {
 
     expect(server.sent).toHaveLength(0);
     expect(callbacks.onError.mock.calls.at(-1)![1].map((p: { words: string }) => p.words))
-      .toEqual(['one two three four five.', 'six seven.']);
+      .toEqual(['one two three four five. six seven.']);
   });
 
   it('says what was saved when a later line of a removal fails', async () => {
@@ -465,28 +465,21 @@ describe('a cue change on lines that are gone', () => {
   });
 });
 
-describe('the words a failure message names', () => {
+describe('one paint sent as more than one change', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('are cleared once a paint of the same words saves, and not by another', async () => {
+  it('is named once', async () => {
     const server = fakeServer();
     const { collector, callbacks } = setup(server);
-    const onResaved = vi.fn();
-    collector.configure('ch-1', { ...callbacks, onResaved });
+    const view = server.spans();
     server.fail(500);
-    paint(collector, server.spans(), 'two', 'anna');
-    await collector.flush();
-    server.fail(500);
-    paint(collector, server.spans(), 'four', 'anna');
-    await collector.flush();
-    paint(collector, server.spans(), 'six', 'ben');
-    await collector.flush();
-    paint(collector, server.spans(), 'two', 'ben');
-    await collector.flush();
-    expect(onResaved).not.toHaveBeenCalled();
-    paint(collector, server.spans(), 'four', 'ben');
+    collector.together(() => {
+      collector.enqueueAssign({ span_ids: ['a'], character_id: 'ben', speaker_profile_name: null }, view);
+      collector.enqueueAssign({ span_ids: ['b'], character_id: 'ben', speaker_profile_name: null, performance_data: null }, view);
+    });
     await collector.flush();
 
-    expect(onResaved).toHaveBeenCalledTimes(1);
+    expect(callbacks.onError.mock.calls.at(-1)![1]).toEqual([{ words: 'one two three four five. six seven.', cue: false }]);
+    expect(server.sent).toHaveLength(1);
   });
 });

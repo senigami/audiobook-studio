@@ -157,6 +157,7 @@ const CastToolBody: React.FC = () => {
     handleScriptAssignEntries,
     flushAssignments,
     assignFailed,
+    assignPending,
     chapterRenderPendingSegmentIds,
     chapterRenderDoneSegmentIds,
     chapterRenderRenderingSegmentIds,
@@ -305,7 +306,7 @@ const CastToolBody: React.FC = () => {
     lines: lineCount,
     byNarrator: narratorCount,
     // A refused stale text save stays "Save failed" until the user loads the server copy.
-    saveState: saving ? 'saving' : saveConflictError || assignFailed ? 'error' : hasUnsavedChanges ? 'unsaved' : 'saved',
+    saveState: saving || assignPending ? 'saving' : saveConflictError || assignFailed ? 'error' : hasUnsavedChanges ? 'unsaved' : 'saved',
   });
 
   const jobActive = Boolean(job && ACTIVE_STATUSES.has(job.status));

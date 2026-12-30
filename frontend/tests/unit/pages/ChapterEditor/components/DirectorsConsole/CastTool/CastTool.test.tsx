@@ -1051,6 +1051,20 @@ describe('CastTool painting', () => {
     });
   });
 
+  it('says Saving while paints are still waiting', () => {
+    mockBookDataContext();
+    mockStudioChapter('c1', { assignPending: true, hasUnsavedChanges: false, scriptViewData: { chapter_id: 'c1', base_revision_id: 'rev', paragraphs: [], spans: [], render_batches: [], audio_groups: [] } });
+    render(
+      <MemoryRouter initialEntries={['/book/book-1/chapter/c1']}>
+        <WorkspaceHarness>
+          <Routes><Route path="/book/:bookId/chapter/:chapterId" element={<StatefulCast />} /></Routes>
+        </WorkspaceHarness>
+      </MemoryRouter>,
+    );
+
+    expect(shell.status?.saveState).toBe('saving');
+  });
+
   it('Match Voice picks up a clicked line’s voice and arms that brush', async () => {
     renderPainting([line('s1', 'char-1')]);
     fireEvent.click(screen.getByTestId('match-s1'));

@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.9
+spec_version: 1.29.10
 status: active
 created: 2026-06-13
 updated: 2026-12-30
@@ -34,7 +34,8 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
-| 1.29.9 | 2026-12-30 | **A press survives a redraw.** A paint, Match Voice, Play, Generate or cue press whose line is redrawn before release still happens once. The save failure message names every lost paint by its first four words and goes away once those words save. The conflict message offers only OK. |
+| 1.29.10 | 2026-12-30 | **Only painting keeps a press.** Words, lines, paragraphs and the cue marker survive a redraw, when released over the script; every other button uses the browser's click. The press is kept until its click, so a redraw between the release and the click loses nothing, and Cast shows Saving until no paint is waiting. The save failure message stays 10 seconds, names each lost paint once, five at most, then "and N more". |
+| 1.29.9 | 2026-12-30 | **A press survives a redraw.** A paint, Match Voice, Play, Generate or cue press (narrowed in 1.29.10) whose line is redrawn before release still happens once. The save failure message names every lost paint by its first four words. The conflict message offers only OK. |
 | 1.29.8 | 2026-12-29 | **The cue editor and selection keep what was seen.** Both save to the words that were on screen when they opened, even after a redraw. A cue on several lines writes none when the words of one are already gone, and its Undo stays when any line of the removal saved. |
 | 1.29.7 | 2026-12-29 | **Paints made before a redraw.** A paint, cue or stage direction is matched by position and words from the lines the person saw to the newest saved lines, also when nothing is in flight. Lost paints stay named until a newer one saves, a failed cue removal shows no Undo, the conflict message asks for no reload, and a partly failed or skipped cue Undo reads the chapter back and says so. |
 | 1.29.6 | 2026-12-29 | **Undo of a removed cue** puts it back only on the words it was removed from, wherever they are now, and skips a line that has a newer cue or is a stage direction. A read-back is never replaced on screen by an older save reply. |

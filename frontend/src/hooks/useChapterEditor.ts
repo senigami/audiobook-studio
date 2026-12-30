@@ -123,6 +123,7 @@ export const useChapterEditor = (
     handleScriptAssignEntries: assignments.handleScriptAssignEntries,
     flushAssignments: assignments.flushAssignments,
     assignFailed: assignments.assignFailed,
+    assignPending: assignments.assignPending,
     
     handleGenerate: queue.handleGenerate,
     executeQueue: queue.executeQueue

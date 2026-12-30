@@ -4,58 +4,94 @@ import type React from 'react';
 /** A release this far from the press was aimed somewhere else. */
 const SLOP_PX = 6;
 
+interface Press {
+  act: () => void;
+  data: unknown;
+  element: Element;
+  marker?: string;
+  x: number;
+  y: number;
+  /** Where the button was let go, once it has been. */
+  up?: { x: number; y: number; target: Element };
+}
+
+/** True when the pointer was let go over the script, or over the cue marker it was pressed on. */
+function releasedOnScript({ up, marker }: Press): boolean {
+  const under = document.elementFromPoint?.(up!.x, up!.y) ?? up!.target;
+  const button = under.closest?.<HTMLElement>('button');
+  if (button) return Boolean(marker) && button.dataset.pressSpan === marker;
+  return Boolean(under.closest?.('.book-paragraph, .script-line-content'));
+}
+
 /**
- * A save can redraw the lines while a press is held. The word moves to another
- * element, and the browser sends the click to whatever holds both, which does
- * nothing with it. So what a press means is worked out when it starts, and done
- * on release if `data` changed or the element went away. Otherwise the
- * browser's own click is left to do it.
+ * A save can redraw the lines at any point between a press and its click. The
+ * word then moves to another element, and the browser's click lands on whatever
+ * holds both, or never comes. So what a press means is worked out when it
+ * starts, and the press is kept until its click: if `data` has changed by then,
+ * or the element has gone, it is done from what was seen. With no click, that
+ * happens right after the release. Otherwise the click is left to act.
  */
 export function useKeptPress(data: unknown, actionFor: (event: React.PointerEvent) => (() => void) | null) {
   const latest = useRef(data);
   useLayoutEffect(() => {
     latest.current = data;
   });
-  const press = useRef<{ act: () => void; data: unknown; element: Element; x: number; y: number; id: number } | null>(null);
-  /** The press has been acted on, so its click must not do it again. */
-  const done = useRef(false);
+  const press = useRef<Press | null>(null);
 
   useEffect(() => {
-    const release = (event: PointerEvent) => {
+    const forget = () => { press.current = null; };
+    /** Ends a released press. True when it was done here, so the click must not be. */
+    const finish = (): boolean => {
       const held = press.current;
-      if (!held || event.pointerId !== held.id) return;
-      press.current = null;
-      if (latest.current === held.data && held.element.isConnected) return;
-      if (Math.hypot(event.clientX - held.x, event.clientY - held.y) > SLOP_PX) return;
+      if (!held?.up) return false;
+      forget();
+      if (latest.current === held.data && held.element.isConnected) return false;
+      if (Math.hypot(held.up.x - held.x, held.up.y - held.y) > SLOP_PX) return false;
       // A selection has its own button.
       const selection = window.getSelection();
-      if (selection && !selection.isCollapsed) return;
-      done.current = true;
+      if (selection && !selection.isCollapsed) return false;
+      if (!releasedOnScript(held)) return false;
       held.act();
+      return true;
     };
-    const cancel = () => { press.current = null; };
-    window.addEventListener('pointerup', release, true);
-    window.addEventListener('pointercancel', cancel, true);
+    const release = (event: MouseEvent) => {
+      const held = press.current;
+      if (!held || event.button !== 0) return;
+      held.up = { x: event.clientX, y: event.clientY, target: event.target as Element };
+      // A click is dispatched with the mouseup, so it comes before this.
+      setTimeout(() => { if (press.current === held) finish(); }, 0);
+    };
+    const click = (event: MouseEvent) => {
+      // A click from the keyboard has no detail and is always its own.
+      if (event.detail === 0 || !finish()) return;
+      event.stopPropagation();
+      event.preventDefault();
+    };
+    // Capture on window runs before the script's own handler records the new press.
+    window.addEventListener('pointerdown', forget, true);
+    window.addEventListener('mouseup', release, true);
+    window.addEventListener('click', click, true);
+    window.addEventListener('pointercancel', forget, true);
+    window.addEventListener('blur', forget);
+    document.addEventListener('visibilitychange', forget);
     return () => {
-      window.removeEventListener('pointerup', release, true);
-      window.removeEventListener('pointercancel', cancel, true);
+      window.removeEventListener('pointerdown', forget, true);
+      window.removeEventListener('mouseup', release, true);
+      window.removeEventListener('click', click, true);
+      window.removeEventListener('pointercancel', forget, true);
+      window.removeEventListener('blur', forget);
+      document.removeEventListener('visibilitychange', forget);
     };
   }, []);
 
   return {
     onPointerDownCapture: (event: React.PointerEvent) => {
-      done.current = false;
-      press.current = null;
       if (event.button !== 0 || event.ctrlKey) return;
       const act = actionFor(event);
-      if (act) press.current = { act, data, element: event.target as Element, x: event.clientX, y: event.clientY, id: event.pointerId };
-    },
-    onClickCapture: (event: React.MouseEvent) => {
-      // A click from the keyboard has no detail and is always its own.
-      if (!done.current || event.detail === 0) return;
-      done.current = false;
-      event.stopPropagation();
-      event.preventDefault();
+      if (!act) return;
+      const element = event.target as Element;
+      const marker = element.closest<HTMLElement>('button')?.dataset.pressSpan;
+      press.current = { act, data, element, marker, x: event.clientX, y: event.clientY };
     },
   };
 }
