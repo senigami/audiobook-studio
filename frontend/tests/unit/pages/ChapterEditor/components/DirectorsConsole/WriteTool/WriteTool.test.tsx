@@ -14,6 +14,7 @@ vi.mock('@/pages/Book/components/ChapterTextPanel', () => ({
   ChapterTextPanel: (props: any) => (
     <section aria-label="Chapter text panel">
       <span data-testid="resolved-chapter-id">{props.chapter?.id ?? 'none'}</span>
+      <span data-testid="chapter-loading">{String(props.chapterLoading)}</span>
       <span data-testid="variant">{props.variant}</span>
       <button type="button" onClick={() => props.onSaved?.()}>Save</button>
       <button type="button" onClick={() => props.onDirtyChange?.(true)}>Simulate dirty</button>
@@ -68,6 +69,12 @@ describe('WriteTool', () => {
       chapters: [makeChapter('ch-1'), makeChapter('ch-2')],
       reload,
     } as any);
+  });
+
+  it('says the chapter is loading while the book is not in yet', () => {
+    vi.mocked(useBookDataContext).mockReturnValue({ chapters: [], loading: true, reload } as any);
+    renderInRouter('/book/book-1/chapter/ch-1');
+    expect(screen.getByTestId('chapter-loading')).toHaveTextContent('true');
   });
 
   // #583: the chapter route is the one source for the chapter.

@@ -416,6 +416,38 @@ describe('useChapterText — base revision, conflicts and pagehide', () => {
     consoleErrorSpy.mockRestore();
   });
 
+  it('sends a failed autosave again without another key press', async () => {
+    vi.useFakeTimers();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = renderHook(() => useChapterText(draftChapter));
+    await act(async () => {});
+    vi.mocked(api.updateChapter).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    act(() => result.current.setText('Updated text'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    expect(result.current.saveState).toBe('error');
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(api.updateChapter).toHaveBeenCalledTimes(2);
+    expect(api.updateChapter).toHaveBeenLastCalledWith('ch-1', { text_content: 'Updated text', base_revision: 'rev-1' });
+    expect(result.current.saveState).toBe('saved');
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('sends the text on leaving when the last autosave failed', async () => {
+    vi.useFakeTimers();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { result, unmount } = renderHook(() => useChapterText(draftChapter));
+    await act(async () => {});
+    vi.mocked(api.updateChapter).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    act(() => result.current.setText('Edited'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    unmount();
+    expect(api.updateChapter).toHaveBeenCalledTimes(2);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+    expect(api.updateChapter).toHaveBeenCalledTimes(2);
+    consoleErrorSpy.mockRestore();
+  });
+
   it('does not keep asking for a deleted chapter, or after leaving', async () => {
     vi.useFakeTimers();
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});

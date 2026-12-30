@@ -20,8 +20,9 @@ function textSave(chapter: Chapter, text: string) {
 }
 
 // Studio may be restarting when the chapter opens. Without the full chapter
-// nothing can be saved, so the read is tried until it lands.
-const LOAD_RETRY_MS = 2000;
+// nothing can be saved, so the read is tried until it lands. A failed autosave
+// is tried again the same way.
+const RETRY_MS = 2000;
 
 const isConflict = (error: unknown) => (error as { status?: number } | null)?.status === 409;
 
@@ -112,7 +113,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
           return;
         }
         setWaitingForServer(true);
-        retryTimer = setTimeout(() => { void load(); }, LOAD_RETRY_MS);
+        retryTimer = setTimeout(() => { void load(); }, RETRY_MS);
       });
     void load();
 
@@ -229,7 +230,8 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     setSaveState('editing');
     pendingSaveRef.current = true;
     let cancelled = false;
-    const timer = setTimeout(async () => {
+    let timer: ReturnType<typeof setTimeout>;
+    const attempt = async () => {
       // A pagehide flush already sent this edit, or an explicit save is about to
       // send the newest text.
       if (!pendingSaveRef.current || holdRef.current) return;
@@ -255,8 +257,14 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
         }
         console.error('Failed to autosave chapter text', error);
         setSaveState('error');
+        // Refused outright (4xx): the same text would be refused again.
+        const status = (error as { status?: number } | null)?.status ?? 0;
+        if (cancelled || (status >= 400 && status < 500)) return;
+        pendingSaveRef.current = true;
+        timer = setTimeout(() => { void attempt(); }, RETRY_MS);
       }
-    }, 1500);
+    };
+    timer = setTimeout(() => { void attempt(); }, 1500);
 
     return () => {
       cancelled = true;

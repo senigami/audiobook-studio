@@ -80,6 +80,8 @@ interface ChapterTextPanelProps {
    * ~140px (design-critique HIG finding).
    */
   showTitle?: boolean;
+  /** The chapter list is still on its way, so `chapter` is not known yet. */
+  chapterLoading?: boolean;
   /** A control beside the text box (Write's paragraph Play). */
   EditorAside?: ComponentType<ChapterEditorHandle>;
 }
@@ -119,7 +121,7 @@ function SaveChip({ state }: { state: ReturnType<typeof useChapterText>['saveSta
   return <span className="chapter-text-panel__chip">Editing</span>;
 }
 
-export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, updateTick, variant = 'gated', showTitle = true, EditorAside }: ChapterTextPanelProps) {
+export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, updateTick, variant = 'gated', showTitle = true, chapterLoading = false, EditorAside }: ChapterTextPanelProps) {
   const chapterText = useChapterText(chapter, onSaved, updateTick);
   const [showUnlockWarning, setShowUnlockWarning] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
@@ -148,7 +150,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
   if (!chapter) {
     return (
       <section className="chapter-text-panel" aria-label="Chapter preview">
-        <div className="chapter-text-panel__empty">Select a chapter to preview its manuscript.</div>
+        <div className="chapter-text-panel__empty">{chapterLoading ? 'Loading chapter…' : 'Select a chapter to preview its manuscript.'}</div>
       </section>
     );
   }

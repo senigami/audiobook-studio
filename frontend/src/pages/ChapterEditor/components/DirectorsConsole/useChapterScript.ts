@@ -3,15 +3,19 @@ import { api } from '@/api';
 import type { ScriptViewResponse } from '@/types';
 import { paintsSaving } from '@/utils/paintsLeftSaving';
 
+const RETRY_MS = 2000;
+
 /**
  * The chapter's script (lines, paragraphs and each line's performance_data)
  * for Listen and Revise. A response that arrives after the chapter changed
- * is dropped, so a quick chapter switch never shows the wrong text.
+ * is dropped, so a quick chapter switch never shows the wrong text. A first
+ * load that fails (Studio restarting) is tried until it lands.
  */
 export function useChapterScript(chapterId: string | null) {
   const [script, setScript] = useState<ScriptViewResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const requestedRef = useRef<string | null>(null);
+  const missingRef = useRef(false);
 
   const load = useCallback(async (id: string) => {
     requestedRef.current = id;
@@ -24,6 +28,7 @@ export function useChapterScript(chapterId: string | null) {
       setScript(data);
       return data;
     } catch (error) {
+      missingRef.current = (error as { status?: number } | null)?.status === 404;
       console.error('Failed to load the chapter script', error);
       return null;
     } finally {
@@ -34,7 +39,18 @@ export function useChapterScript(chapterId: string | null) {
   useEffect(() => {
     if (!chapterId) return;
     setScript(null);
-    void load(chapterId);
+    missingRef.current = false;
+    let ended = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const loadUntilShown = async () => {
+      if (await load(chapterId) || ended || missingRef.current) return;
+      retryTimer = setTimeout(() => { void loadUntilShown(); }, RETRY_MS);
+    };
+    void loadUntilShown();
+    return () => {
+      ended = true;
+      clearTimeout(retryTimer);
+    };
   }, [chapterId, load]);
 
   const reload = useCallback(

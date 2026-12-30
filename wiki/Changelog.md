@@ -20,7 +20,8 @@ Everything below, down to 1.8.5, went into 2.0. The dates and build numbers are 
 
 ### [Fixed] - 2026-12-30 (saving in Write)
 
-- **A chapter opened while Studio restarts can be saved again.** Write says it is waiting, loads the chapter by itself, then lets you edit.
+- **A chapter opened while Studio restarts can be saved again.** Write, Cast, Listen and Revise load the chapter by themselves once Studio answers.
+- **A failed autosave in Write is sent again by itself,** without another key press.
 
 ### [Fixed] - 2026-12-30 (chapter status circle)
 
