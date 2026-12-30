@@ -298,10 +298,15 @@
   font-weight: 600;
 }
 
+.text-width__row {
+  margin-top: var(--space-2);
+}
+
 .text-width__row input {
   flex: 1;
   min-width: 0;
-  height: 28px;
+  height: 24px;
+  border-radius: var(--radius-compact);
   accent-color: var(--action-primary);
 }
 

@@ -17,6 +17,9 @@ import { deriveChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
 import { resolveVoiceEngineStatus } from '@/utils/chapterEditorHelpers';
 import { buildVoiceOptions, getDefaultVoiceProfileName, getVoiceOptionLabel, resolveBookDefaultVoice } from '@/utils/voiceProfiles';
 
+// Studio may be restarting when a book opens or refreshes.
+const RELOAD_RETRY_MS = 2000;
+
 export interface UseBookDataOptions {
   bookId: string;
   jobs?: Record<string, Job>;
@@ -94,6 +97,9 @@ export function useBookData({
   const shownReloadRef = React.useRef(0);
   const currentBookRef = React.useRef(bookId);
   currentBookRef.current = bookId;
+  const retryTimerRef = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  const failedReloadRef = React.useRef(0);
+  const mountedRef = React.useRef(true);
 
   const reload = React.useCallback(
     async (isTransition = false) => {
@@ -109,6 +115,8 @@ export function useBookData({
         ]);
         if (isOutdated()) return;
         shownReloadRef.current = reloadNumber;
+        // An older answer does not make up for a newer reload that failed.
+        if (reloadNumber > failedReloadRef.current) clearTimeout(retryTimerRef.current);
         setProject(projectData);
         setChapters(chaptersData);
         setCharacters(charactersData);
@@ -122,9 +130,15 @@ export function useBookData({
         // A failed reload keeps what is on screen; blanking the book here
         // would turn a transient network error into an empty page.
         console.error(error);
-      } finally {
-        if (currentBookRef.current === bookId) setLoading(false);
+        if (!mountedRef.current || isOutdated()) return;
+        if ((error as { status?: number } | null)?.status !== 404) {
+          failedReloadRef.current = Math.max(failedReloadRef.current, reloadNumber);
+          clearTimeout(retryTimerRef.current);
+          retryTimerRef.current = setTimeout(() => { void reload(false); }, RELOAD_RETRY_MS);
+          return;
+        }
       }
+      if (currentBookRef.current === bookId) setLoading(false);
     },
     [bookId],
   );
@@ -140,6 +154,14 @@ export function useBookData({
     }
     void reload(isTransition);
   }, [bookId, refreshTrigger]);
+
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearTimeout(retryTimerRef.current);
+    };
+  }, [bookId]);
 
   React.useEffect(() => {
     if (!project || speakerProfiles.length === 0) return;

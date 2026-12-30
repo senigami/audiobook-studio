@@ -21,7 +21,7 @@ import { WriteLinePlay } from './WriteLinePlay';
  * restores both when Focus is turned off or the user leaves Write.
  */
 const WriteToolBody: React.FC = () => {
-  const { chapters, reload, jobs, chapterUpdate } = useBookDataContext();
+  const { chapters, loading, reload, jobs, chapterUpdate } = useBookDataContext();
   const { setDirty } = useDirtyGuard();
   const bridge = useWorkspaceBridge();
   const [localFocus, setLocalFocus] = useState(false);
@@ -62,6 +62,7 @@ const WriteToolBody: React.FC = () => {
         onDirtyChange={handleDirtyChange}
         variant="immediate"
         showTitle={false}
+        chapterLoading={loading}
         rendering={rendering}
         updateTick={chapterUpdate?.chapterId === resolvedChapterId ? chapterUpdate?.tick : 0}
         EditorAside={WriteLinePlay}

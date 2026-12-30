@@ -23,6 +23,11 @@ Everything below, down to 1.8.5, went into 2.0. The dates and build numbers are 
 - **Set how wide the chapter text is:** the new **Text width** button in the chapter toolbar opens a slider, from a narrow column to the full space. It applies to every book and mode, and Studio remembers it.
 - **The text starts wider** than before, and **Write** fills the height of the page.
 
+### [Fixed] - 2026-12-30 (saving in Write)
+
+- **A chapter opened while Studio restarts can be saved again.** Write, Cast, Listen and Revise load the chapter by themselves once Studio answers.
+- **A failed autosave in Write is sent again by itself,** without another key press.
+
 ### [Fixed] - 2026-12-30 (chapter status circle)
 
 - **After a cancelled or failed render,** the circle shows what was finished right away, without reloading the page.

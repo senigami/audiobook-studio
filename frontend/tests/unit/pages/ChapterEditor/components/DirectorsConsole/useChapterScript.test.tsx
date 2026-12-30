@@ -31,3 +31,24 @@ describe('useChapterScript with Cast paints still saving', () => {
     vi.useRealTimers();
   });
 });
+
+describe('useChapterScript while Studio is down', () => {
+  it('reads again until the script loads, and stops after leaving', async () => {
+    vi.useFakeTimers();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(api.fetchScriptView).mockClear().mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const { result, unmount } = renderHook(() => useChapterScript('c1'));
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(result.current.script).toEqual({ spans: [] });
+    unmount();
+
+    vi.mocked(api.fetchScriptView).mockClear().mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const left = renderHook(() => useChapterScript('c2'));
+    await act(async () => {});
+    left.unmount();
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(api.fetchScriptView).toHaveBeenCalledTimes(1);
+    consoleErrorSpy.mockRestore();
+    vi.useRealTimers();
+  });
+});
