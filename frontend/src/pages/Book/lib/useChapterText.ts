@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { paintsSaving } from '@/utils/paintsLeftSaving';
 import { api } from '@/api';
 import { emitToast } from '@/utils/toast';
 import { dropDraft, heldDraft } from './newChapterDraft';
@@ -50,7 +51,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   }, []);
   // The save in flight: one started beside it would be refused as stale
   // against our own write. It settles to the saved chapter or the error.
-  const inFlightRef = useRef<{ text: string; done: Promise<{ chapter?: Chapter; error?: unknown }> } | null>(null);
+  const inFlightRef = useRef<{ text: string; waiting: boolean; done: Promise<{ chapter?: Chapter; error?: unknown }> } | null>(null);
   // Set while an explicit save holds autosave. Leaving then still writes the
   // draft, in a produced chapter too: the save was already asked for.
   const holdRef = useRef<object | null>(null);
@@ -164,11 +165,16 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   reportConflictRef.current = reportConflict;
 
   const send = (chapterId: string, save: NonNullable<ReturnType<typeof textSave>>, options?: { keepalive: boolean }) => {
-    const request = options
+    // A text save after older paints: sent first, they would be refused. A
+    // closing page cannot wait.
+    const painting = options ? undefined : paintsSaving(chapterId);
+    const put = () => (options
       ? api.updateChapter(chapterId, save, options)
-      : api.updateChapter(chapterId, save);
+      : api.updateChapter(chapterId, save));
+    const request = painting ? painting.then(put) : put();
     const entry = {
       text: save.text_content,
+      waiting: Boolean(painting),
       done: request.then(
         (saved) => {
           if (latestChapterRef.current?.id === saved.chapter.id) latestChapterRef.current = saved.chapter;
@@ -269,6 +275,8 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
           if (outcome.chapter && earlier.text === pendingText) return;
           base = outcome.chapter ?? base;
         }
+        const painting = paintsSaving(base.id);
+        if (painting) await painting;
         const result = await api.updateChapter(base.id, textSave(base, pendingText)!);
         if (asked) await tellLostCharacter(base.id, base.title, result.lost_assignments_count, asked.voiced);
       };
@@ -296,7 +304,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       const save = pendingChapter ? textSave(pendingChapter, latestTextRef.current) : null;
       if (!pendingChapter || !save || !takeUnsaved()) return;
       // Already on its way.
-      if (inFlightRef.current?.text === save.text_content) return;
+      if (inFlightRef.current?.text === save.text_content && !inFlightRef.current.waiting) return;
       if (askedRef.current?.voiced) {
         keepLostCharacter(pendingChapter.id, { title: pendingChapter.title, sentText: save.text_content, voiced: askedRef.current.voiced });
       }

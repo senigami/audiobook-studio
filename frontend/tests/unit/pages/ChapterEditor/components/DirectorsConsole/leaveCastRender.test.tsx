@@ -118,6 +118,34 @@ describe('leaving Cast, real hooks', () => {
     await waitFor(() => expect(server.rendered).toEqual([['a']]));
   });
 
+  const comeBack = async () => { fireEvent.keyDown(window, { key: 'Escape' }); await settle(); };
+
+  it('renders once, after the last waiting paint is saved', async () => {
+    const save = deferred<void>();
+    server.beforeSave = save.promise;
+    server.afterWordPaint = [[line('a', 'a b', null), line('b2', 'c', null)]];
+    await paint('a');
+    await word('b');
+    await leave();
+    expect(server.rendered).toEqual([]);
+    await act(async () => save.resolve());
+    await waitFor(() => expect(server.rendered).toEqual([['a', 'b2']]));
+    await settle();
+    expect(server.rendered).toHaveLength(1);
+  });
+
+  it('shows the saved lines when Cast is opened again while the paints still save', async () => {
+    const save = deferred<void>();
+    server.beforeSave = save.promise;
+    server.afterWordPaint = [[line('a', 'a', null), line('b9', 'b', 'char-1')]];
+    await word('b');
+    await leave();
+    await comeBack();
+    expect(screen.queryByText('word b9')).toBeNull();
+    await act(async () => save.resolve());
+    await screen.findByText('word b9');
+  });
+
   it('renders only the line cast after the chapter render went out, when that is accepted later', async () => {
     const answer = deferred<any>();
     server.queue = () => answer.promise;

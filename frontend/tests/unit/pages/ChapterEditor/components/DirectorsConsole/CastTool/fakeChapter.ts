@@ -15,8 +15,8 @@ const isMark = (data?: PerformanceData | null) => data?.kind === 'stage_directio
  * A fake chapter that splits lines for range paints and then joins same-voice
  * neighbours, the left line keeping its id, as the server does.
  */
-export function fakeServer(initial: Partial<Row> = {}) {
-  let rows: Row[] = [{ id: 'a', text: 'one two three four five.', voice: null, ...initial }, { id: 'b', text: 'six seven.', voice: null }];
+export function fakeServer(initial: Partial<Row> | Row[] = {}) {
+  let rows: Row[] = Array.isArray(initial) ? initial : [{ id: 'a', text: 'one two three four five.', voice: null, ...initial }, { id: 'b', text: 'six seven.', voice: null }];
   let made = 0;
   const sent: ScriptAssignmentsUpdate[] = [];
   const spans = () => rows.map((row, order_index) => ({ id: row.id, order_index, text: row.text, character_id: row.voice, speaker_profile_name: null, performance_data: row.data ?? null }) as unknown as ScriptSpan);

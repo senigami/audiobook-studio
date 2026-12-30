@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { setOpenChapter } from '@/utils/paintsLeftSaving';
 import { BookOpenText, ClipboardList, Download, Play, Puzzle, Radar, SkipBack, SkipForward, Square, X, Zap, CheckCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Job } from '@/types';
@@ -120,6 +121,10 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   onOpenFullReader,
 }) => {
   const devMode = useDevMode();
+  useEffect(() => {
+    setOpenChapter(chapterId ?? null);
+    return () => setOpenChapter(null);
+  }, [chapterId]);
   // Placeholder tools (Casting Call, Script Supervisor, Plugin) do nothing
   // yet, so they exist only in developer mode (the devMode convention).
   const tools = useMemo(

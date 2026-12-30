@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { useChapterText } from '@/pages/Book/lib/useChapterText';
 import { emitToast } from '@/utils/toast';
+import { leftSaving } from '@/utils/paintsLeftSaving';
 import type { Chapter } from '@/types';
 
 vi.mock('@/utils/toast', () => ({ emitToast: vi.fn() }));
@@ -441,5 +442,30 @@ describe('useChapterText — base revision, conflicts and pagehide', () => {
     act(() => { window.dispatchEvent(new Event('pagehide')); });
     expect(api.updateChapter).not.toHaveBeenCalled();
     unmount();
+  });
+});
+
+describe('useChapterText with Cast paints still saving', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.fetchChapter).mockResolvedValue(draftChapter);
+    vi.mocked(api.updateChapter).mockResolvedValue({ status: 'ok', chapter: { ...draftChapter, text_content: 'Updated text' } });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each(['autosave', 'leaving'])('saves the text after them: %s', async (how) => {
+    vi.useFakeTimers();
+    let done!: () => void;
+    leftSaving('ch-1', new Promise<void>((resolve) => { done = resolve; }));
+    const { result, unmount } = renderHook(() => useChapterText(draftChapter));
+    await act(async () => {});
+    act(() => { result.current.setText('Updated text'); });
+    if (how === 'leaving') unmount();
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(api.updateChapter).not.toHaveBeenCalled();
+    await act(async () => { done(); });
+    expect(api.updateChapter).toHaveBeenCalledWith('ch-1', { text_content: 'Updated text', base_revision: 'rev-0' });
   });
 });

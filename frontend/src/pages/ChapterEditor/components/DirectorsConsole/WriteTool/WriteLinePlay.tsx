@@ -7,6 +7,7 @@ import type { ChapterEditorHandle } from '@/pages/Book/components/ChapterTextPan
 import { useLinePreview } from '../useLinePreview';
 import { isPlayLineKey, lineIdsInRange, lineRangesInText } from '../lineAudio';
 import type { ScriptSpan } from '@/types';
+import { paintsSaving } from '@/utils/paintsLeftSaving';
 
 interface Paragraph {
   number: number;
@@ -85,7 +86,11 @@ export function WriteLinePlay({ textareaRef, text, savedText, save }: ChapterEdi
   const { bookId } = useBookDataContext();
   // The workspace mounts each mode per chapter, from the route.
   const { chapterId = '' } = useParams<{ chapterId?: string }>();
-  const reload = useCallback(() => api.fetchScriptView(chapterId), [chapterId]);
+  const reload = useCallback(async () => {
+    const painting = paintsSaving(chapterId);
+    if (painting) await painting;
+    return api.fetchScriptView(chapterId);
+  }, [chapterId]);
   const preview = useLinePreview({ bookId, chapterId, reload });
   const [spans, setSpans] = useState<ScriptSpan[]>([]);
   const [caret, setCaret] = useState<number | null>(null);

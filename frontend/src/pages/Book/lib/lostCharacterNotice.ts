@@ -1,3 +1,4 @@
+import { paintsSaving } from '@/utils/paintsLeftSaving';
 import { api } from '@/api';
 import { emitToast } from '@/utils/toast';
 
@@ -17,6 +18,8 @@ const shorten = (text: string) => (text.length > 60 ? `${text.slice(0, 57).trimE
 const sameText = (a: string, b: string) => a.replace(/\r\n/g, '\n') === b.replace(/\r\n/g, '\n');
 
 export async function voicedLines(chapterId: string): Promise<VoicedLine[]> {
+  const painting = paintsSaving(chapterId);
+  if (painting) await painting;
   const segments = await api.fetchSegments(chapterId);
   return segments
     .filter((segment) => segment.character_id)

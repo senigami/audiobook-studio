@@ -21,6 +21,7 @@ All notable changes to this project will be documented in this file.
 - **Undo** stays when only part of a cue removal fails to save.
 - A click in **Cast** is no longer lost when a save redraws the page during it.
 - **Cast** shows Saving until every paint has been saved.
+- Switching mode or chapter right after painting no longer throws away paints that were still saving.
 - When several paints fail to save, the message names each lost paint by its first few words, five at most. A cue that could not be removed no longer offers Undo.
 - If a chapter was changed somewhere else, **Cast** shows the newest version and asks you to paint the named words again.
 - If Undo cannot bring every removed cue back, Studio says some words were left as they are.
