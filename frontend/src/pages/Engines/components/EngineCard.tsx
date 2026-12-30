@@ -310,8 +310,8 @@ export const EngineCard: React.FC<{
           <ToggleButton
             ariaLabel={`${displayEngine.display_name} on`}
             enabled={displayEngine.enabled}
-            busy={saving}
-            disabled={saving || gettingReady || (!displayEngine.enabled && !canEnable)}
+            busy={saving || gettingReady}
+            disabled={saving || (!displayEngine.enabled && !canEnable)}
             title={displayEngine.enabled ? 'Turn off' : enablementMessage || (displayEngine.verified ? 'Turn on' : 'Verify this engine before turning it on.')}
             onClick={async (e: React.MouseEvent) => {
               e.preventDefault();

@@ -49,6 +49,7 @@
   color: var(--action-primary);
   font-size: var(--type-callout);
   font-weight: 600;
+  text-decoration: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
