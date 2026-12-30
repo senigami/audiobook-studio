@@ -69,7 +69,7 @@ export function pickRelevantJob(candidates: Job[], includeDone = false): Job | u
       const aIsTerminal = ['done', 'failed', 'cancelled', 'error'].includes(a.status);
       const bIsTerminal = ['done', 'failed', 'cancelled', 'error'].includes(b.status);
 
-      if (aIsTerminal !== bIsTerminal) {
+      if (aIsTerminal || bIsTerminal) {
         const aTime = a.created_at ?? a.started_at ?? 0;
         const bTime = b.created_at ?? b.started_at ?? 0;
         if (aTime !== bTime) {

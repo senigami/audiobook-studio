@@ -79,6 +79,10 @@
   color: var(--text-error);
 }
 
+.assembly-card .assembly-action--delete {
+  color: var(--error-text-strong);
+}
+
 .assembly-item {
   display: flex;
   align-items: center;
