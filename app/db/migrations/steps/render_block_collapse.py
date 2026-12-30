@@ -36,10 +36,9 @@ class CollapseMigrationError(RuntimeError):
     """Raised when a collapse invariant fails to hold for some chapter.
 
     Left to the migration runner's transaction wrapper to roll back the
-    entire migration (all chapters, not just the offending one) -- see the
-    target shape requires this: a partial migration (some chapters
-    collapsed, others not) is worse than none, since nothing else in this
-    plan is designed to handle that mixed state.
+    entire migration (all chapters, not just the offending one). A partial
+    migration (some chapters collapsed, others not) is worse than none,
+    since nothing else is designed to handle that mixed state.
     """
 
 

@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { ScriptView, snapOffsetToWordBoundary } from '@/pages/ChapterEditor/components/ScriptView';
 import type { ScriptViewResponse } from '@/types';
 
-// Word-boundary snapping .
+// Word-boundary snapping.
 // This is the frontend twin of the authoritative backend snapping in
 // app/domain/chapters/operations.py (_apply_range_assignment); the two MUST
 // implement the identical algorithm so a snapped frontend preview never
