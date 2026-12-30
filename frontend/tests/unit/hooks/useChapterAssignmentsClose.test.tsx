@@ -130,4 +130,20 @@ describe('leaving Cast with paints waiting', () => {
     // What was behind the failed one still saves.
     expect(server.words()).toBe('one.:mara two.:- three.:mara four.:-');
   });
+
+  it('says nothing about paints of a chapter that is gone', async () => {
+    const gone = Object.assign(new Error('Chapter not found'), { status: 404 });
+    let refuse!: () => void;
+    const gate = new Promise<void>((resolve) => { refuse = resolve; });
+    vi.mocked(api.saveScriptAssignments).mockImplementation(async () => { await gate; throw gone; });
+    vi.mocked(api.fetchScriptView).mockRejectedValue(gone);
+    const server = { view: () => ({ chapter_id: 'ch-1', base_revision_id: 'r0', spans: [{ id: 'one', order_index: 0, text: 'one.' }, { id: 'two', order_index: 1, text: 'two.' }] }) } as never;
+    const { result, unmount } = cast(server);
+    await act(async () => { void result.current.handleScriptAssign(['one'], 'mara', null); });
+    await act(async () => { void result.current.handleScriptAssign(['two'], 'mara', null); });
+    unmount();
+    await act(async () => { refuse(); });
+    await settle();
+    expect(toasts).toEqual([]);
+  });
 });

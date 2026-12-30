@@ -49,8 +49,8 @@ export interface MutationCollectorCallbacks {
   onWaiting?: (waiting: boolean) => void;
   /** `lost` is every paint that could not be saved, one for each gesture. */
   onError: (error: unknown, lost: LostPaint[]) => void;
-  /** Show the chapter as the server has it; resolves to its lines, or null if unreadable. */
-  reload: () => Promise<ScriptSpan[] | null>;
+  /** Show the chapter as the server has it; resolves to its lines, null if unreadable, or 'gone'. */
+  reload: () => Promise<ScriptSpan[] | 'gone' | null>;
 }
 
 /** A paint that was not saved: its words, and whether it was a cue change. */
@@ -59,10 +59,10 @@ export interface LostPaint {
   cue: 'add' | 'remove' | false;
 }
 
-type Body = { assignments: ScriptAssignment[]; range_assignments: ScriptRangeAssignment[] };
+export type Body = { assignments: ScriptAssignment[]; range_assignments: ScriptRangeAssignment[] };
 
-/** Told which cues the saved part of a change took away. */
-type OnSaved = (removed: RemovedCue[]) => void;
+/** Told which cues the saved part of a change took away, and what was sent against which lines. */
+export type OnSaved = (removed: RemovedCue[], sent: { body: Body; before: ScriptSpan[] }) => void;
 
 /** `made` counts paints in the order the person made them. */
 type QueueEntry = { made: number; onLost?: () => void; onSaved?: OnSaved } & (
@@ -143,6 +143,8 @@ export class MutationCollector {
   private gesture: number | null = null;
   private made = 0;
   private madeAtFailure = 0;
+  /** The chapter was deleted, so there is nothing to report or render. */
+  private gone = false;
 
   private chapterId: string;
   private callbacks: MutationCollectorCallbacks;
@@ -162,6 +164,11 @@ export class MutationCollector {
     }
     this.chapterId = chapterId;
     this.callbacks = callbacks;
+  }
+
+  /** The newest lines the server is known to have; null when none, or the chapter is gone. */
+  get lines(): ScriptSpan[] | null {
+    return this.gone ? null : this.known;
   }
 
   /** The page now shows these lines. */
@@ -369,11 +376,24 @@ export class MutationCollector {
       this.stale = true;
       this.madeAtFailure = this.made;
     };
+    // A save that found nothing there, reported unless the chapter itself is gone.
+    let notFound: unknown;
     while (this.queue.length > 0 || this.stale) {
       const chapterId = this.chapterId;
       if (this.stale) {
         const read = await this.callbacks.reload();
         if (chapterId !== this.chapterId) return;
+        if (read === 'gone') {
+          this.gone = true;
+          this.stale = false;
+          this.queue = [];
+          this.lost.clear();
+          break;
+        }
+        if (notFound) {
+          this.callbacks.onError(notFound, [...this.lost.values()]);
+          notFound = undefined;
+        }
         if (read) this.known = read;
         // Older than what was just read; showing it again would undo the read.
         latest = undefined;
@@ -413,6 +433,7 @@ export class MutationCollector {
         });
         if (chapterId !== this.chapterId) return;
         latest = result;
+        const before = this.known ?? [];
         this.known = result.spans;
         this.callbacks.adoptRevision(result.base_revision_id);
         // Found again in the reply, where a word change has split its line.
@@ -420,7 +441,7 @@ export class MutationCollector {
           const painted = locate(cue.painted, result.spans);
           return painted ? [{ ...cue, painted }] : [];
         });
-        taken.forEach((entry) => entry.onSaved?.(gone));
+        taken.forEach((entry) => entry.onSaved?.(gone, { body, before }));
         const afterFailure = taken.some((e) => e.made > this.madeAtFailure);
         if (afterFailure) this.lost.clear();
         this.callbacks.onFlushSuccess(result, this.queue.length === 0, afterFailure);
@@ -445,7 +466,8 @@ export class MutationCollector {
         } else {
           if (refused?.status === 409 && refused.message) unsaved.forEach((e) => e.onLost?.());
           else lose(unsaved);
-          this.callbacks.onError(error, [...this.lost.values()]);
+          if (refused?.status === 404) notFound = error;
+          else this.callbacks.onError(error, [...this.lost.values()]);
         }
       }
     }

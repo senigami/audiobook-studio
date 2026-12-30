@@ -16,4 +16,18 @@ describe('useChapterScript with Cast paints still saving', () => {
     await act(async () => { done(); });
     expect(result.current.script).toEqual({ spans: [] });
   });
+
+  it('reads anyway after 10 seconds, and later reads do not wait again', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.fetchScriptView).mockClear();
+    leftSaving('hung', new Promise(() => {}));
+    const { result } = renderHook(() => useChapterScript('hung'));
+    await act(() => vi.advanceTimersByTimeAsync(9_999));
+    expect(api.fetchScriptView).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(api.fetchScriptView).toHaveBeenCalledTimes(1);
+    await act(async () => { void result.current.reload(); });
+    expect(api.fetchScriptView).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
 });

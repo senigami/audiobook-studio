@@ -6,10 +6,10 @@ import type { ChapterEditorState } from '@/hooks/chapter/useChapterEditorState';
 import type { ChapterVisit } from '@/hooks/chapter/useChapterLoader';
 import type { Character, Speaker, SpeakerProfile, ScriptAssignment, ScriptRangeAssignment, ScriptSpan, ScriptViewResponse } from '@/types';
 import type { PerformanceData } from '@/types/performanceScript';
-import type { RemovedCue } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/cueUndo';
 import {
   MutationCollector,
   type MutationCollectorCallbacks,
+  type OnSaved as MutationCollectorSaved,
 } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/MutationCollector';
 import { isOpenChapter, leftSaving } from '@/utils/paintsLeftSaving';
 
@@ -56,8 +56,8 @@ export interface AssignExtras {
   keepVoice?: boolean;
   /** Called if the paint cannot be saved. */
   onLost?: () => void;
-  /** Called each time some of the paint is saved, with the cues that save removed. */
-  onSaved?: (removed: RemovedCue[]) => void;
+  /** Called each time some of the paint is saved. */
+  onSaved?: MutationCollectorSaved;
   /** The lines the person saw, when they acted earlier than this call. */
   seen?: ScriptSpan[];
 }
@@ -151,6 +151,7 @@ export const useChapterAssignments = (
         return view.spans;
       } catch (e) {
         console.error('Reload after a failed assignment failed', e);
+        if ((e as { status?: number })?.status === 404) return 'gone';
         // Take back what was shown but never saved.
         if (paints.shown && isCurrent() && paints.savedView) setScriptViewData(paints.savedView);
         return null;
@@ -280,8 +281,8 @@ export const useChapterAssignments = (
     await collector.flush();
   }, [scriptViewData, isCurrent, resolveVoice, paints, noteSaved]);
 
-  /** Send anything still queued (gesture end, leaving Cast). */
-  const flushAssignments = useCallback(() => collector.flush(), [collector]);
+  /** Send anything still queued; resolves to the lines the server is known to have. */
+  const flushAssignments = useCallback(() => collector.flush().then(() => collector.lines), [collector]);
 
   const handleParagraphBulkAssign = useCallback(async (
     segmentIds: string[],

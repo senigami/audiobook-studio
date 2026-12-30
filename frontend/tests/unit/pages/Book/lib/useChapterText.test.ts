@@ -469,3 +469,57 @@ describe('useChapterText with Cast paints still saving', () => {
     expect(api.updateChapter).toHaveBeenCalledWith('ch-1', { text_content: 'Updated text', base_revision: 'rev-0' });
   });
 });
+
+describe('useChapterText when the page closes while a text save waits for paints', () => {
+  const newest = (content: string) => ['ch-1', { text_content: content, base_revision: 'rev-0' }, { keepalive: true }];
+  let done: () => void;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.mocked(api.fetchChapter).mockResolvedValue(draftChapter);
+    vi.mocked(api.updateChapter).mockImplementation(async (_id, data) => ({
+      status: 'ok', chapter: { ...draftChapter, text_content: data.text_content! }, lost_assignments_count: 0,
+    }));
+    leftSaving('ch-1', new Promise<void>((resolve) => { done = resolve; }));
+  });
+  afterEach(async () => {
+    await act(async () => { done(); });
+    vi.useRealTimers();
+  });
+
+  const type = async (result: { current: ReturnType<typeof useChapterText> }, text: string) => {
+    act(() => { result.current.setText(text); });
+    await act(() => vi.advanceTimersByTimeAsync(1600));
+  };
+  const close = () => act(async () => { window.dispatchEvent(new Event('pagehide')); });
+
+  it.each([
+    ['still in Write', false, ['Updated text']],
+    ['after leaving Write', true, ['Updated text']],
+    ['with more typed since', false, ['Updated text', 'Newer text']],
+    ['with more typed since, after leaving Write', true, ['Updated text', 'Newer text']],
+  ])('sends the newest text once, at once: %s', async (_name, leaves, typed) => {
+    const { result, unmount } = renderHook(() => useChapterText(draftChapter));
+    await act(async () => {});
+    for (const text of typed) await type(result, text);
+    if (leaves) unmount();
+    expect(api.updateChapter).not.toHaveBeenCalled();
+    await close();
+    expect(vi.mocked(api.updateChapter).mock.calls).toEqual([newest(typed.at(-1)!)]);
+    await act(async () => { done(); });
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(api.updateChapter).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['autosave', 'leaving'])('stops waiting after 10 seconds: %s', async (how) => {
+    const { result, unmount } = renderHook(() => useChapterText(draftChapter));
+    await act(async () => {});
+    act(() => { result.current.setText('Updated text'); });
+    if (how === 'leaving') unmount();
+    await act(() => vi.advanceTimersByTimeAsync(how === 'leaving' ? 9_999 : 11_499));
+    expect(api.updateChapter).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(api.updateChapter).toHaveBeenCalledTimes(1);
+  });
+});

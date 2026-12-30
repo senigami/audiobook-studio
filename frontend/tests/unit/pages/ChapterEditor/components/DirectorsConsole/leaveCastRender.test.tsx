@@ -15,6 +15,9 @@ const server = vi.hoisted(() => ({
   queue: (async () => ({ status: 'ok' })) as () => Promise<any>,
   beforeSave: null as Promise<void> | null,
   book: null as any,
+  /** What the next saves answer with, in order: an error, or nothing to save. */
+  saves: [] as ({ status: number } | null)[],
+  readError: null as { status: number } | null,
 }));
 
 vi.mock('@/api', () => {
@@ -28,9 +31,14 @@ vi.mock('@/api', () => {
       speaker_profile_name: s.speaker_profile_name, audio_status: 'unprocessed', audio_file_path: null, audio_generated_at: null,
     })),
     fetchCharacters: async () => [{ id: 'char-1', name: 'C', speaker_profile_name: 'P', color: '#111111' }],
-    fetchScriptView: async () => script(),
+    fetchScriptView: async () => {
+      if (server.readError) throw Object.assign(new Error('unreadable'), server.readError);
+      return script();
+    },
     saveScriptAssignments: async (_chapter: string, body: any) => {
       await server.beforeSave;
+      const refusal = server.saves.shift();
+      if (refusal) throw Object.assign(new Error('refused'), refusal);
       if (body.range_assignments?.length) server.spans = server.afterWordPaint.shift()!;
       for (const entry of body.assignments) {
         server.spans = server.spans.map((s) => (entry.span_ids.includes(s.id)
@@ -83,6 +91,8 @@ describe('leaving Cast, real hooks', () => {
   beforeEach(async () => {
     server.rendered = [];
     server.beforeSave = null;
+    server.saves = [];
+    server.readError = null;
     server.queue = async () => ({ status: 'ok' });
     server.spans = ['a', 'b'].map((id, i) => ({
       id, order_index: i, text: id, sanitized_text: id, character_id: null, speaker_profile_name: null, status: 'draft',
@@ -144,6 +154,32 @@ describe('leaving Cast, real hooks', () => {
     expect(screen.queryByText('word b9')).toBeNull();
     await act(async () => save.resolve());
     await screen.findByText('word b9');
+  });
+
+  /** Both paints wait, then the saves answer in the given order after Cast closed. */
+  const paintAndLeave = async (saves: typeof server.saves, readError: typeof server.readError, paints: (() => Promise<void>)[]) => {
+    const save = deferred<void>();
+    server.beforeSave = save.promise;
+    server.afterWordPaint = [[server.spans[0], line('b', 'b', 'char-1')]];
+    for (const one of paints) await one();
+    await leave();
+    server.saves = saves;
+    server.readError = readError;
+    await act(async () => save.resolve());
+    await settle();
+  };
+  const refused = { status: 500 };
+
+  it.each([
+    ['the only line paint fails', [refused], null, [() => paint('a')], []],
+    ['the only word paint fails', [refused], null, [() => word('b')], []],
+    ['the later paint fails', [null, refused], null, [() => paint('a'), () => word('b')], [['a']]],
+    ['the chapter cannot be read after a failure', [null, refused], { status: 500 }, [() => paint('a'), () => word('b')], [['a']]],
+    ['the chapter is gone', [{ status: 404 }], { status: 404 }, [() => paint('a'), () => word('b')], []],
+  ])('renders only what was saved when %s', async (_name, saves, readError, paints, rendered) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await paintAndLeave([...saves], readError, paints);
+    expect(server.rendered).toEqual(rendered);
   });
 
   it('renders only the line cast after the chapter render went out, when that is accepted later', async () => {

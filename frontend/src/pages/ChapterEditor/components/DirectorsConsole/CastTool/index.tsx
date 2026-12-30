@@ -31,6 +31,7 @@ import {
 import { PaintingHud } from '../PaintingHud';
 import { ACTIVE_STATUSES } from '@/utils/jobStatus';
 import { changedSpanIds, markSent, markWordsPainted, trackCast, type CastTracker } from './modeExitRender';
+import { wholeLine } from './rangeByPosition';
 import { castRenderAction, isRenderUpToDate } from './renderAction';
 import { CueEditor } from './CueEditor';
 import { cueIgnoredReason, engineForSpan, switchCueSetting } from './cueSupport';
@@ -290,8 +291,9 @@ const CastToolBody: React.FC = () => {
     // The server decides the new span IDs for a word paint. Wait for the
     // collector before comparing, including when the visible script is unchanged,
     // and for any render still being sent.
-    void Promise.all([flushAssignments?.(), tracker.sending]).then(([settled]) => {
-      const changed = changedSpanIds(tracker, settled?.spans ?? scriptViewData.spans);
+    void Promise.all([flushAssignments?.(), tracker.sending]).then(([saved]) => {
+      // Saved lines only: the screen may still show a paint that failed.
+      const changed = saved ? changedSpanIds(tracker, saved) : [];
       if (changed.length > 0) void renderAfterLeaving(changed);
     });
   });
@@ -342,9 +344,20 @@ const CastToolBody: React.FC = () => {
   const paintArmed = (tool === 'voice' && Boolean(selectedCharacterId)) || tool === 'stage' || tool === 'cue';
   const brushWord = brushSize === 'word' ? 'a word' : brushSize === 'paragraph' ? 'a paragraph' : 'a sentence';
 
-  const paintWords: typeof handleScriptAssignRange = (range, ...rest) => {
-    if (trackerRef.current) markWordsPainted(trackerRef.current, spans ?? [], range, rest[3]?.seen);
-    return handleScriptAssignRange(range, ...rest);
+  const paintWords: typeof handleScriptAssignRange = (range, characterId, profileName, onConflict, extras) => {
+    const tracker = trackerRef.current;
+    return handleScriptAssignRange(range, characterId, profileName, onConflict, {
+      ...extras,
+      // Marked only once saved: a paint that fails leaves the audio as it was.
+      onSaved: (removed, sent) => {
+        const painted = [
+          ...sent.body.range_assignments,
+          ...sent.body.assignments.flatMap((entry) => entry.span_ids).map((id) => ({ ...wholeLine(id, sent.before), character_id: null, speaker_profile_name: null })),
+        ];
+        if (tracker) painted.forEach((one) => markWordsPainted(tracker, sent.before, one));
+        extras?.onSaved?.(removed, sent);
+      },
+    });
   };
 
   // `seen` is given when the words were picked before this click.
