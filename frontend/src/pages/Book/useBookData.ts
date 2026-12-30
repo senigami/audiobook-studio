@@ -88,9 +88,18 @@ export function useBookData({
   const [selectedVoice, setSelectedVoice] = React.useState('');
   const [hasResolvedInitialVoice, setHasResolvedInitialVoice] = React.useState(false);
 
+  // Reloads can overlap and answer out of order. Compare with the last answer
+  // shown, not the last one asked for, so a failed newer reload hides nothing.
+  const reloadCountRef = React.useRef(0);
+  const shownReloadRef = React.useRef(0);
+  const currentBookRef = React.useRef(bookId);
+  currentBookRef.current = bookId;
+
   const reload = React.useCallback(
     async (isTransition = false) => {
       if (!bookId) return;
+      const reloadNumber = ++reloadCountRef.current;
+      const isOutdated = () => currentBookRef.current !== bookId || reloadNumber < shownReloadRef.current;
       if (isTransition) setLoading(true);
       try {
         const [projectData, chaptersData, charactersData] = await Promise.all([
@@ -98,21 +107,23 @@ export function useBookData({
           api.fetchChapters(bookId),
           api.fetchCharacters(bookId),
         ]);
+        if (isOutdated()) return;
+        shownReloadRef.current = reloadNumber;
         setProject(projectData);
         setChapters(chaptersData);
         setCharacters(charactersData);
         try {
           const audiobooksData = await api.fetchProjectAudiobooks(bookId);
-          setAvailableAudiobooks(audiobooksData || []);
+          if (!isOutdated()) setAvailableAudiobooks(audiobooksData || []);
         } catch {
-          setAvailableAudiobooks([]);
+          if (!isOutdated()) setAvailableAudiobooks([]);
         }
       } catch (error) {
         // A failed reload keeps what is on screen; blanking the book here
         // would turn a transient network error into an empty page.
         console.error(error);
       } finally {
-        setLoading(false);
+        if (currentBookRef.current === bookId) setLoading(false);
       }
     },
     [bookId],

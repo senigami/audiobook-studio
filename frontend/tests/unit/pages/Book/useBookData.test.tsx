@@ -86,6 +86,65 @@ describe('useBookData', () => {
     vi.mocked(api.updateProject).mockResolvedValue({ status: 'ok', project });
   });
 
+  describe('overlapping reloads', () => {
+    const deferred = () => {
+      let resolve!: (chapters: Chapter[]) => void;
+      let reject!: (error: Error) => void;
+      const promise = new Promise<Chapter[]>((res, rej) => { resolve = res; reject = rej; });
+      return { promise, resolve, reject };
+    };
+    const render = () => renderHook(
+      ({ bookId, refreshTrigger }) => useBookData({ bookId, refreshTrigger, speakerProfiles: profiles, speakers: [], engines }),
+      { initialProps: { bookId: 'book-1', refreshTrigger: 0 } },
+    );
+
+    it('keeps the newer answer when an older one arrives last', async () => {
+      const { result, rerender } = render();
+      await waitFor(() => expect(result.current.chapters).toHaveLength(1));
+      const older = deferred();
+      const newer = deferred();
+      vi.mocked(api.fetchChapters).mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+      rerender({ bookId: 'book-1', refreshTrigger: 1 });
+      rerender({ bookId: 'book-1', refreshTrigger: 2 });
+
+      await act(async () => { newer.resolve([{ ...chapter, audio_status: 'unprocessed' }]); });
+      await act(async () => { older.resolve([{ ...chapter, audio_status: 'processing' }]); });
+
+      expect(result.current.chapters[0].audio_status).toBe('unprocessed');
+    });
+
+    it('still shows the older answer when the newer reload fails', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { result, rerender } = render();
+      await waitFor(() => expect(result.current.chapters).toHaveLength(1));
+      const older = deferred();
+      const newer = deferred();
+      vi.mocked(api.fetchChapters).mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+      rerender({ bookId: 'book-1', refreshTrigger: 1 });
+      rerender({ bookId: 'book-1', refreshTrigger: 2 });
+
+      await act(async () => { newer.reject(new Error('offline')); });
+      await act(async () => { older.resolve([{ ...chapter, audio_status: 'done' }]); });
+
+      expect(result.current.chapters[0].audio_status).toBe('done');
+    });
+
+    it('never shows the chapters of a book that was left', async () => {
+      const oldBook = deferred();
+      const newBook = deferred();
+      vi.mocked(api.fetchChapters).mockReturnValueOnce(oldBook.promise).mockReturnValueOnce(newBook.promise);
+      const { result, rerender } = render();
+      rerender({ bookId: 'book-2', refreshTrigger: 0 });
+
+      await act(async () => { oldBook.resolve([chapter]); });
+
+      expect(result.current.chapters).toEqual([]);
+      expect(result.current.loading).toBe(true);
+      await act(async () => { newBook.resolve([{ ...chapter, id: 'chapter-2' }]); });
+      expect(result.current.chapters[0].id).toBe('chapter-2');
+    });
+  });
+
   it('hydrates book data from the existing project endpoints', async () => {
     const { result } = renderHook(() =>
       useBookData({
