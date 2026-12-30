@@ -430,6 +430,32 @@ describe('App', () => {
     expect(screen.queryByText(/retrying automatically/i)).toBeFalsy()
   })
 
+  it('reloads the open book once when clearing the queue cancels several jobs', async () => {
+    const chapterReads = () => vi.mocked(global.fetch).mock.calls.filter(([url]) => url === '/api/projects/p1/chapters').length
+    render(
+      <MemoryRouter initialEntries={['/book/p1/contents']}>
+        <App />
+      </MemoryRouter>
+    )
+    await waitFor(() => expect(chapterReads()).toBeGreaterThan(0))
+    await act(async () => {
+      publishStudioSocketMessage({ type: 'jobs_snapshot', jobs: ['a', 'b', 'c', 'd'].map(id => ({ id, status: 'queued', progress: 0 })) })
+    })
+    vi.useFakeTimers()
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    const before = chapterReads()
+
+    for (const left of [3, 2, 1, 0]) {
+      await act(async () => {
+        publishStudioSocketMessage({ type: 'jobs_snapshot', jobs: ['a', 'b', 'c', 'd'].slice(0, left).map(id => ({ id, status: 'queued', progress: 0 })) })
+        await vi.advanceTimersByTimeAsync(50)
+      })
+    }
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+
+    expect(chapterReads() - before).toBe(1)
+  })
+
   it('proves only one websocket transport is mounted from App', async () => {
     mockUseWebSocket.mockClear()
     render(

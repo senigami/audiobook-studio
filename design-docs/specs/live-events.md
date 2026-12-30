@@ -27,6 +27,7 @@ sources:
 | Version | Date       | Change                      |
 |---------|------------|-----------------------------|
 | 1.11.0 | 2026-12-30 | First use of `system.events`: the `engine_first_start` detail, a nudge to refetch the engine list. |
+| 1.10.4  | 2026-12-30 | **Every job end refreshes the book.** `useJobs` reports a job that finishes, fails, is cancelled, or leaves the list while active (`onJobEnd`, was `onJobComplete`, done only), so a cancelled chapter's row shows its finished segments without a reload. Ends within 300 ms of each other cause one book reload. Jobs already over in the first snapshot stay silent. Book reloads that overlap never let an older answer replace a newer one. |
 | 1.10.3 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
 | 1.10.2 | 2026-12-29 | Correction: §`queue_item_status` and `chapter_progress` share one `ActiveSegmentMapEntry` type in the frontend, now with `char_count` and `engine_id`. The unused string `eta_confidence` is gone from the frontend types; the wire value is the number `confidence`. No wire change (#660). |
 | 1.10.1 | 2026-12-27 | Corrections: the queue snapshot route is `/api/processing_queue`; `studio_job_event` is documented as internal, not a wire frame; the removed `stalled_segments` note is gone. |

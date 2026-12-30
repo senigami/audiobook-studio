@@ -28,6 +28,7 @@ Everything below, down to 1.8.5, went into 2.0. The dates and build numbers are 
 
 ### [Fixed] - 2026-12-30 (chapter status circle)
 
+- **After a cancelled or failed render,** the circle shows what was finished right away, without reloading the page.
 - **See how much of a chapter is done:** the status circle is back on every row of the chapter list, with its ring for finished segments.
 
 ### [Changed] - 2026-12-29 (small fixes before 2.0)

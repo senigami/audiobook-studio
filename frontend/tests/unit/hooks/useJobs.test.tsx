@@ -160,6 +160,29 @@ describe('useJobs', () => {
     expect(result.current.jobs.job1.status).toBe('done');
   });
 
+  it.each(['cancelled', 'failed'])('reports a job that ends as %s once, and stays quiet about ones that ended earlier', async (status) => {
+    const onJobEnd = vi.fn();
+    renderHook(() => useJobs(onJobEnd));
+
+    emit({ type: 'jobs_snapshot', jobs: [{ id: 'old', status, progress: 0.2 }, { id: 'job1', status: 'running', progress: 0.4 }] });
+    expect(onJobEnd).not.toHaveBeenCalled();
+
+    emitEvent('queue.items', 'queue_item_status', { status, progress: 0.4 }, { jobId: 'job1' });
+    expect(onJobEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a running job that leaves the list, but not a finished one being cleared', async () => {
+    const onJobEnd = vi.fn();
+    renderHook(() => useJobs(onJobEnd));
+
+    emit({ type: 'jobs_snapshot', jobs: [{ id: 'old', status: 'done', progress: 1 }, { id: 'job1', status: 'running', progress: 0.4 }] });
+    emit({ type: 'jobs_snapshot', jobs: [{ id: 'job1', status: 'running', progress: 0.5 }] });
+    expect(onJobEnd).not.toHaveBeenCalled();
+
+    emit({ type: 'jobs_snapshot', jobs: [] });
+    expect(onJobEnd).toHaveBeenCalledTimes(1);
+  });
+
   it('handles queue_item_invalidated by requesting a new snapshot', async () => {
     const onQueueUpdate = vi.fn();
     renderHook(() => useJobs(undefined, onQueueUpdate));
