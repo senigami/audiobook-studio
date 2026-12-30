@@ -17,13 +17,7 @@ Cutting a release means three things happen together: an entry lands here, a `vX
 created, and any living "current state" document is refreshed to describe that release rather than an
 unspecified "current".
 
-## Unreleased
+## 2.0.0 - RELEASE-DATE
 
-Nothing cut yet on the Studio 2.0 line. The newest tag in this repo is `v1.8.5`, which belongs to the
-v1 line; `studio-2.0` has not had a release cut against it. Establishing the first v2 number is an
-owner decision, not a default, and the component versions currently disagree about what it would be.
-
-- Orchestration layer restored after a branch switch deleted it from disk. The reasoning is in
-  this repo's decision log, which is local to a working copy and not part of a clone.
-- Upgraded to skill-arsenal Release 1.1.0 conventions: record-driven closeout, tracked git hooks,
-  permission-allowlist cleanup, review personas declared as a class.
+The first release of the Studio 2.0 line, following `v1.8.5` (2026-04-06). Tag `v2.0.0`. Work ran from
+2026-04-08, almost nine months. What changed for people using the app is in `wiki/Changelog.md`.
