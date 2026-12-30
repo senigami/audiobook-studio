@@ -60,3 +60,21 @@ def test_an_engine_is_busy_while_a_chapter_that_it_reads_is_queued_or_running(cl
 
     assert client.get("/api/engines/xtts/busy").json() == {"busy": busy}
     assert client.get("/api/engines/other/busy").json() == {"busy": False}
+
+
+def test_a_waiting_render_keeps_its_engine_busy_after_the_default_voice_changes(client, voice, voices_root):
+    from app.db.models import Job
+    from app.db.projects import update_project
+    from app.db.state_jobs import put_job
+
+    _make_variant(voices_root, "CloudReader", "Default", engine="voxtral")
+    text = "A line with no voice of its own."
+    project = create_project("Busy")
+    chapter = create_chapter(project, "C", text)
+    sync_chapter_segments(chapter, text)
+    job = add_to_queue(project, chapter)
+    put_job(Job(id=job, engine="xtts", status="queued", created_at=1.0, chapter_file="", speaker_profile=voice))
+    update_project(project, speaker_profile_name="CloudReader")
+
+    assert client.get("/api/engines/xtts/busy").json() == {"busy": True}
+    assert client.get("/api/engines/voxtral/busy").json() == {"busy": False}
