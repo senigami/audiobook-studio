@@ -1012,6 +1012,7 @@ def test_queue_chapter_mixed_render_runs_end_to_end(clean_db, client, monkeypatc
     # instance (never booted as a live process) is the marker-relay boundary.
     from app.engines.watchdog import TtsServerWatchdog
     test_watchdog = TtsServerWatchdog()
+    test_watchdog._healthy = True  # a server that is up; an unhealthy one refuses renders as restarting
 
     def fake_bridge_synthesize(request):
         out_path = Path(request["output_path"])
