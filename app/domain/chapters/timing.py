@@ -2,7 +2,7 @@
 
 Defines the typed shape of the `<chapter_wav_stem>.timing.json` sidecar written
 alongside a rendered chapter WAV, matching
-`design-docs/plans/active/synced_reader/01-timing-contract.md` (schema version 1).
+`design-docs/specs/data-model.md` "Chapter timing sidecar" (schema version 1).
 
 One timing entry (a "group") exists per rendered chunk group -- the same
 consecutive same-character `chapter_segments` merge unit the stitcher

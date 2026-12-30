@@ -49,7 +49,7 @@ export const formatStatusLabel = (status?: string) => status
 export const ETA_TICK_MS = 250;
 
 // ---------------------------------------------------------------------------
-// ETA Confidence Model — constants and pure helpers (doc 15)
+// ETA Confidence Model — constants and pure helpers
 // ---------------------------------------------------------------------------
 
 /** All tunable constants for the ETA confidence / trust-handoff model. */

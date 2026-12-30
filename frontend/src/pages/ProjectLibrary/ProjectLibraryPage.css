@@ -1,6 +1,5 @@
 /* ProjectLibraryPage — file-local classes for static/repeated inline-style
-   patterns extracted per design-docs/plans/active/simplification/
-   styling_separation_execution/tasks/005-st3-projectlibrarypage.md.
+   patterns.
    Dynamic values (isDragging-driven border/background/opacity/color) stay
    inline on the elements below and are not duplicated here. */
 

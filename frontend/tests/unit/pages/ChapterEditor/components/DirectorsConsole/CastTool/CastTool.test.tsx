@@ -18,8 +18,7 @@ import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import { useStudioChapter } from '@/pages/Book/studio/useStudioChapter';
 
 // Ported from frontend/tests/unit/pages/Book/StudioStage.test.tsx — CastTool's
-// body is a faithful port of StudioStage.tsx (see
-// design-docs/plans/active/directors_console_activation/tasks/003-cast-tool.md).
+// body is a faithful port of StudioStage.tsx.
 // This file exercises the same behavior through the zero-prop DirectorsTool
 // contract (CastTool.component) instead of the old direct export.
 

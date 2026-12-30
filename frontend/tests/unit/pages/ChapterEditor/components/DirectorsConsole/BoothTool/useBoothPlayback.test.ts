@@ -6,8 +6,7 @@ import * as playerBus from '@/store/playerBus';
 
 // Ported from frontend/tests/unit/pages/Book/stages/ReviewStage.test.tsx's
 // "useReviewPlayback hook" describe block. useBoothPlayback is a faithful,
-// unchanged-logic rename of useReviewPlayback (see
-// design-docs/plans/active/directors_console_activation/tasks/004-booth-tool.md)
+// unchanged-logic rename of useReviewPlayback,
 // so this hook-level karaoke-highlight-math coverage moves with it rather
 // than being dropped when ReviewStage.tsx/its folder are deleted (task 007).
 

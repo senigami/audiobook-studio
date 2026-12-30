@@ -718,7 +718,7 @@ All notable changes to this project will be documented in this file.
 
 - **A drag-selected sub-sentence range now snaps to whole-word boundaries** before it is assigned a speaker, so a selection that starts or ends mid-word no longer splits a word in half. The selection only ever grows outward to the enclosing word(s); trailing punctuation with no space (e.g. `Marcus,`) stays attached to its word.
 - Enforced in **two layers**: the Book-mode script view snaps the selection for an accurate popover preview/posted range, and the backend (`_apply_range_assignment`) snaps **independently and authoritatively** before splitting — so the guarantee holds even for a non-UI caller of `PUT /chapters/{id}/script-view/assignments`. Lossless; the whole-span (non-range) assignment path is unchanged. Plan archived at `design-docs/plans/active/archive/span_word_boundary_snapping/`.
-- Known remaining gaps (unbuilt, scoped in `design-docs/plans/proposals/span_resync_preservation.md`): sub-sentence spans do not survive a source-text resync, and the `showSafeText` rendering path can post slightly misaligned offsets (backend re-snapping keeps splits word-aligned regardless).
+- Known remaining gaps (unbuilt, as scoped at the time): sub-sentence spans do not survive a source-text resync, and the `showSafeText` rendering path can post slightly misaligned offsets (backend re-snapping keeps splits word-aligned regardless).
 
 ## [Changed] - 2026-07-16
 
@@ -728,7 +728,7 @@ All notable changes to this project will be documented in this file.
 - **`tts_engines/tts_xtts` and `tts_engines/tts_voxtral` are liftable as-is** into standalone GitHub repos: each carries its own LICENSE, `.gitignore`, `pyproject.toml`, standalone README, a validated `distribution` block in `manifest.json`, and a plugin-local test suite runnable outside the monorepo. Import-cleanliness gates enforce the boundary (no `app.*` in engine code; function-body host imports only in `plugin/studio/`).
 - **Install/trust flow pinned by tests.** New offline E2E tests (local git fixtures, no network) cover the paste-a-GitHub-URL install path end to end: preview/confirm/cancel staging, symlink and manifest rejection, strict URL validation (`https://github.com/<owner>/<repo>` only), and the registry-membership trust model. Spec: `install-distribution.md` 1.3.0.
 - **`tts_mixed` documented as the built-in exception** (in-tree only, may import Studio internals, cannot be uninstalled — the API returns 403). Spec: `engines-and-plugins.md` 1.2.0; plugin manifest contract: `plugin-contract.md` 1.7.0.
-- The legacy GitHub-distribution plan doc is now formally marked SUPERSEDED by `design-docs/plans/active/final_release/05_standalone_plugin_repos.md`.
+- The legacy GitHub-distribution plan doc is now formally marked SUPERSEDED by the standalone plugin repos plan.
 
 ## [Changed] - 2026-07-16
 
@@ -770,7 +770,7 @@ All notable changes to this project will be documented in this file.
 
 - The interactive demo (the "Full app tour" stage, served at `/demo`) was walked screen-by-screen against the production app and updated so it honestly resembles the shipped UI — so it can be used in the user guide and promotional material without misleading anyone. Highlights: the Library now uses the real Project-worded copy and time-based greeting; the Book pipeline gained the **Lexicon** stage and real cover art; **Voices**, **Engines**, **Activity** (stats rail), and **Integrations** (narrowed to the `/api/v1/tts/*` public gateway) now match their shipped counterparts; and stale labels/icons were corrected throughout.
 - Aspirational North Star surfaces that aren't in the shipping app yet (the rail's inline chapter tree, the Voice Lab phase stepper, the Integrations request builder / key rotation / LAN toggle) are **kept but badged "Concept"**, so the demo can still show the direction of travel without pretending it ships today.
-- The static demo bundle (`docs/demo/`) was rebuilt from this source. See `design-docs/plans/active/final_release/19_demo_gap_analysis.md` for the reconciliation status.
+- The static demo bundle (`docs/demo/`) was rebuilt from this source.
 
 ## [Security] - 2026-07-16
 
@@ -869,7 +869,6 @@ All notable changes to this project will be documented in this file.
 - Fixed a real navigation bug: pressing the global player's Next button mid-way through a multi-segment audio block previously reloaded the same clip instead of advancing; Prev/Next now navigate correctly between distinct rendered blocks, with a "restart current block, then go back" convention on repeated Prev presses.
 - Long chapters (over the 600s cap) can now render the tape too, fed by a peaks sidecar computed lazily on the server the first time it's requested (and cached), instead of requiring a full in-browser audio decode.
 - `audio-player.md` (1.6.2) and `data-model.md` (1.10.0) updated to document the shipped tape/peaks-sidecar mechanism.
-- Plan: `design-docs/plans/active/audio_player_completion_004/`.
 
 ## [Added] - 2026-07-10
 
@@ -1135,7 +1134,7 @@ Shipped the complete §4A progress contract. `design-docs/specs/progress-present
 - **LOADING_MODEL UX (§2.6).** During the model-load window (status `preparing`, before the first engine marker), the backend emits `indeterminate: true` + `reasonCode: "LOADING_MODEL"`. The frontend renders a pulsing indeterminate bar and "loading voice model…" copy; reverts to determinate on the next frame.
 - **Two-layer floor clarification (§2.5).** Documented that the server `enrich` provides monotonically-clamped values while the client `progressMemory` is the display floor authority — the two layers are complementary, not contradictory.
 - **New ADR-0012** (`design-docs/decisions/ADR-0012-enrich-kernel-at-event-builder-layer.md`) records the problem, rejected alternative (`broadcast_job_updated` as chokepoint), D7 lock hierarchy, and consequences.
-- Five superseded progress plans marked at their heads. See `design-docs/plans/progress_routing_unification/02-plan-reconciliation.md`.
+- Five superseded progress plans marked at their heads.
 
 ---
 

@@ -12,8 +12,7 @@
  * tone/timbre) are translated into visual descriptors via iconPromptFragments
  * instead of bare keywords, on BOTH the archetype-match and composed paths.
  *
- * Spec reference: design-docs/specs/voice-bundles.md §11.1 "Copy icon prompt (doc 04 C6)"
- * and design-docs/plans/final_release/04_voice_metadata_and_tagging.md item C6.
+ * Spec reference: design-docs/specs/voice-bundles.md §11.2 "Copy icon prompt".
  */
 
 import type { VoiceMetadata, VoiceAttributes } from '@/types';

@@ -166,9 +166,7 @@
 }
 
 /* ==========================================================================
-   Shared label patterns (ST-2 — confirmed-repeated inline-style patterns,
-   see design-docs/plans/active/simplification/styling_separation_execution/
-   01-map.md Part 2; consumed by Workload C conversion tasks)
+   Shared label patterns (ST-2 — confirmed-repeated inline-style patterns)
    ========================================================================== */
 
 .label-micro-muted {

@@ -117,8 +117,7 @@ def test_delete_project_no_path(db_conn, tmp_path):
 # with audio_status == 'done') — no per-project round-trip, no filesystem scan.
 # Owner-approved partial scope: only 3 states (drafting/casting/rendered) —
 # Studio (actively rendering) and Published (assembled) are out of scope for
-# this pass (see design-docs/plans/active/north_star_screen_parity/tasks/
-# 005-library-project-status.md).
+# this pass.
 
 def test_list_projects_status_drafting_when_no_chapters(db_conn):
     pid = create_project("Empty Book")

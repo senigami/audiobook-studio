@@ -14,8 +14,7 @@ export interface UseFullscreenResult {
  * `document.exitFullscreen()` / `document.fullscreenElement` /
  * `fullscreenchange`) for a single ref'd element (synced-reader plan, Task 8
  * — the "OS fullscreen" display state of `ReaderContainer`). Net-new code:
- * confirmed no existing fullscreen helper anywhere in this frontend
- * (design-docs/plans/active/synced_reader/01-findings.md).
+ * confirmed no existing fullscreen helper anywhere in this frontend.
  *
  * `document.fullscreenElement === elementRef.current` is the single source
  * of truth for `isFullscreen`, kept in sync purely by listening for the

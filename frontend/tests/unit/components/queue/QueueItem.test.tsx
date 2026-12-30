@@ -299,7 +299,7 @@ describe('QueueItem Stable ETA TDD', () => {
     expect(progressBar.getAttribute('data-updatedat')).toBe('2000');
   });
 
-  // Note: the PredictiveProgressBar no longer receives confidence as a prop (doc 15 — the
+  // Note: the PredictiveProgressBar no longer receives confidence as a prop ( the
   // confidence model is internal). The selection logic is now observed via the debug-copy payload.
   const copyDebugPayload = async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);

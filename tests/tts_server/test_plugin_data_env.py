@@ -1,4 +1,4 @@
-"""#648 / doc 02 section 4.5: the host hands every engine its own STUDIO_PLUGIN_DATA_DIR."""
+"""#648: the host hands every engine its own STUDIO_PLUGIN_DATA_DIR."""
 
 from __future__ import annotations
 

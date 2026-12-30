@@ -9,7 +9,7 @@
  * > floor, do not split — let the segment run long instead.
  *
  * No React, no I/O — a plain function so it's trivially unit-testable in
- * isolation (see design-docs/plans/active/directors_console_activation/tasks/005-revise-tool.md).
+ * isolation.
  * The "passive (non-blocking) indicator" the design doc calls for when a
  * segment runs long is a `ReviseToolBody`/UI-level concern, not this
  * function's job — this function only decides whether/where to split.

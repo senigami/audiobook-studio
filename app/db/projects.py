@@ -77,8 +77,7 @@ def get_project(project_id: str) -> Optional[Dict[str, Any]]:
 # chunked into segments yet), "casting" (some progress but not fully
 # rendered), "rendered" (every chapter's audio_status is 'done'). "Studio"
 # (actively rendering) and "Published" (assembled into an audiobook) are out
-# of scope for this pass — see design-docs/plans/active/
-# north_star_screen_parity/tasks/005-library-project-status.md.
+# of scope for this pass.
 _PROJECT_STATUS_AGGREGATE_SQL = """
     SELECT
         p.*,

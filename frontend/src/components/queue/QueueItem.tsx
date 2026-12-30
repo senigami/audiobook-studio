@@ -20,9 +20,8 @@ import { emitToast } from '@/utils/toast';
 // W-PAR task 011 (moved to per-row scope by task 015): the auto-appear
 // threshold for the Level-2 peek strip — a job with fewer than this many
 // segments concurrently *rendering* isn't yet showing the parallelism the
-// strip exists to surface. Owner-decided default (see
-// design-docs/plans/active/parallel-segment-rendering/tasks/011-monitor-peek-strip.md);
-// not a settings-exposed threshold (out of scope per that task's "Out of scope").
+// strip exists to surface. Owner-decided default;
+// deliberately not a settings-exposed threshold.
 const PEEK_STRIP_ACTIVE_THRESHOLD = 2;
 // Fallback only (task 008 default, superseded by task 014's live cap
 // admission): used for the monitor's caption text when `engineCaps` (the

@@ -5,7 +5,7 @@
 // (app/api/routers/chapters_assets.py `api_get_chapter_timing`)).
 //
 // One entry per rendered chunk group (not per raw chapter_segments row) --
-// see design-docs/plans/active/synced_reader/01-timing-contract.md. The
+// see design-docs/specs/data-model.md "Chapter timing sidecar". The
 // route already validates schema/version/tiling/staleness server-side and
 // 404s on any mismatch, so this file only needs to describe the accepted
 // shape for typed consumption on this side, mirroring peaksSidecar.ts's

@@ -1,6 +1,6 @@
 """Tests for Phase E — HF-aligned voice bundle export/import.
 
-Phase E acceptance criteria (doc 04 §Phase E):
+Phase E acceptance criteria (voice metadata Phase E):
 
 E1-a  Export of a fully-tagged voice produces a voice.json that passes strict
        jsonschema validation against design-docs/specs/voice.schema.json.

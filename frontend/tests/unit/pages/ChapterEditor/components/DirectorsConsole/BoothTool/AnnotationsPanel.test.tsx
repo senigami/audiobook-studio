@@ -4,8 +4,7 @@ import { AnnotationsPanel } from '@/pages/ChapterEditor/components/DirectorsCons
 import { saveAnnotation } from '@/store/annotations';
 
 // Ported from frontend/tests/unit/pages/Book/stages/ReviewStage/AnnotationsPanel.test.tsx —
-// AnnotationsPanel.tsx was relocated verbatim into BoothTool/ (see
-// design-docs/plans/active/directors_console_activation/tasks/004-booth-tool.md);
+// AnnotationsPanel.tsx was relocated verbatim into BoothTool/;
 // this file keeps its dedicated component-level coverage alive against the
 // new location (task 007 deletes the old ReviewStage/ folder + its tests).
 //

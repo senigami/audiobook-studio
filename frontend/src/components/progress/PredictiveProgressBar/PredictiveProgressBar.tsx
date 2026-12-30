@@ -171,7 +171,7 @@ export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
         isBackwardMigration: false,
     });
 
-    // ETA confidence model state (doc 15)
+    // ETA confidence model state
     const etaConfidence = useEtaConfidence({ persistenceKey, startedAt, status: presentationState });
     const etaConfidenceStateRef = useRef<{
         w: number;

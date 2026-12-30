@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 
-// D2 (design-docs/plans/active/final_release/04_voice_metadata_and_tagging.md):
+// D2:
 // "1:1 image upload with crop UI (or error if non-square)". The backend still
 // enforces 1:1 server-side (defense in depth) — this modal just gives the
 // user a way to produce a square crop client-side instead of hitting that

@@ -233,5 +233,5 @@ if (legacyVars.length > 0) {
   console.log("  No legacy fallbacks needed — all used vars are defined in tokens.css");
 }
 
-console.log("\n  Note: screenshots in plan doc 14 step 7 remain unchecked (manual verification required).");
+console.log("\n  Note: showcase screenshots remain unchecked (manual verification required).");
 console.log("  Brace balance check: PASSED");

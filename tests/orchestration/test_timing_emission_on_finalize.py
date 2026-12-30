@@ -5,8 +5,7 @@ The orchestrator writes a `<chapter_wav_stem>.timing.json` reader-sync sidecar
 next to a chapter's canonical WAV the moment a chapter synthesis job
 finalizes as completed -- the sibling hook to `_emit_chapter_peaks_sidecar`,
 fired at the same single engine-agnostic completion point in
-`TaskOrchestrator.submit()` (`task_type == "synthesis"`, `scope == "chapter"`),
-per `design-docs/plans/active/synced_reader/01-findings.md` §1-4.
+`TaskOrchestrator.submit()` (`task_type == "synthesis"`, `scope == "chapter"`).
 
 Per R2 (mock boundaries only), these tests never mock the orchestrator hook
 itself (the unit under test) or `build_chunk_groups`/`get_chapter_segments`/

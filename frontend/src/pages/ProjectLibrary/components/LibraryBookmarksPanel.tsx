@@ -8,8 +8,7 @@ import type { Project } from '@/types';
 
 /**
  * Library-wide bookmarks panel — every bookmark across every book (unlike
- * ContentsStage's book-scoped panel, this one is intentionally cross-book;
- * see design-docs/plans/active/north_star_screen_parity task 010, Gate 2).
+ * ContentsStage's book-scoped panel, this one is intentionally cross-book).
  * Reuses the same store/bookmarks.ts data source and BookmarkList UI.
  */
 export function LibraryBookmarksPanel({ projects }: { projects: Project[] }) {

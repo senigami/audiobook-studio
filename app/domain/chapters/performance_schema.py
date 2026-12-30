@@ -1,19 +1,18 @@
 """Canonical `performance_data` JSON schema (W-PERF safe foundation, task 002).
 
 Defines the typed shape of the JSON blob stored in `chapter_segments.performance_data`,
-matching `design-docs/plans/proposals/performance_script_model/01-canonical-json-format.md`
+matching `design-docs/specs/performance-script-format.md`
 (the "Audiobook Performance Script JSON" format).
 
-Several doc-01 segment fields are already promoted to dedicated `chapter_segments`
+Several canonical segment fields are already promoted to dedicated `chapter_segments`
 columns by W-PERF task 001 (`speaker.confidence`->`speaker_confidence`,
 `speaker.evidence`->`speaker_evidence`, `review.needs_human_review`->`needs_review`,
-`review.locked`->`locked`). `performance_data` holds everything doc-01 puts on a
+`review.locked`->`locked`). `performance_data` holds everything the format puts on a
 segment that is NOT one of those promoted columns: `kind`, the `performance`
 sub-object, the `rendering` overrides, and kind-specific extension fields.
 
-Review sub-object decision (doc 01 SS10): `speaker_reviewed`, `performance_reviewed`,
-and `review_notes` are NOT promoted to columns anywhere in
-`03-db-schema-changes.md`'s column list, so they live inside
+Review sub-object decision: `speaker_reviewed`, `performance_reviewed`,
+and `review_notes` are NOT promoted to columns, so they live inside
 `performance_data.review` (this module's `ReviewAnnotation`) rather than
 triggering another `ALTER TABLE`. `needs_human_review`/`locked` are deliberately
 NOT duplicated on `ReviewAnnotation` -- the promoted `needs_review`/`locked`

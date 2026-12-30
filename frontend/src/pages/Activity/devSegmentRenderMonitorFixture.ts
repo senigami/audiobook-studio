@@ -1,6 +1,6 @@
 /**
  * TEMPORARY dev fixture for the SegmentRenderMonitor foundation slice
- * (W-PAR Phase 2, design-docs/plans/TASKS.md).
+ * (W-PAR Phase 2).
  *
  * There is no real per-segment character-count hydration path into the
  * Activity page yet — that's a separate, out-of-scope backend/hydration

@@ -3,7 +3,7 @@
  *
  * Companion to recordingPromptSuggester.test.ts, covering two behaviors that
  * were flagged as untested in an adversarial review of the "Suggest from
- * voice qualities" feature (design-docs/plans/active/dynamic_recording_guide/):
+ * voice qualities" feature:
  *
  * (a) Tie-break: when two archetypes score identically, `suggestRecordingPrompt`
  *     must deterministically pick the first one in array order (the scoring

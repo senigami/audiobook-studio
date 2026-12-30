@@ -1,7 +1,7 @@
 """Hugging Face voice import/export flow.
 
-Implements the module described in
-``design-docs/plans/active/v2_huggingface_voice_interface.md``: browse/search the
+Implements the Hugging Face flow (layout in
+``design-docs/specs/voice-bundles.md``): browse/search the
 Hub, inspect a voice card, gate on explicit consent, download, build a voice
 asset from the downloaded files, annotate metadata, export to a portable
 ``.asvoice.zip`` bundle, and upload loose files back to the Hub.

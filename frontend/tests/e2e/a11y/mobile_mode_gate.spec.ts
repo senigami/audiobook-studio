@@ -13,7 +13,7 @@
  *     `/queue`, which the Activity page folded into. The Queue items open the
  *     queue slide-out (scanned in axe.spec.ts); its "Show all" opens this page.
  *
- * An axe scan (serious/critical + color-contrast, per doc 07 §4.2 / the a11y-axe
+ * An axe scan (serious/critical + color-contrast, per the a11y-axe
  * CI job) runs per page/theme. The voices page empty state is scanned in
  * axe.spec.ts.
  *
@@ -29,7 +29,7 @@ import { expect, test, type Page } from '@playwright/test';
 const THEMES = ['light', 'dark'] as const;
 
 // Same tag set as axe.spec.ts — serious/critical + color-contrast, not the
-// full wcag2aa gate (that remains a future step per doc 07 §4.3).
+// full wcag2aa gate (that remains a future step).
 const AXE_TAGS = ['color-contrast', 'wcag2a', 'wcag2aa'];
 
 const fulfillJson = async (route: import('@playwright/test').Route, payload: unknown) => {

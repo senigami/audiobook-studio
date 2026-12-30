@@ -19,7 +19,7 @@ export type JobKind =
 
 /**
  * Per-segment lifecycle entry within an `active_segments_map` (W-PAR 006).
- * Frozen contract (C2, design-docs/plans/active/parallel-segment-rendering):
+ * Frozen contract (C2, live-events.md):
  * consumed verbatim from the chapter progress frame.
  */
 export interface ActiveSegmentMapEntry {
@@ -107,8 +107,7 @@ export type Status = 'queued' | 'waiting_for_resources' | 'preparing' | 'running
 // Task 005 (north_star_screen_parity) — partial 3-state workflow status,
 // derived server-side (app/db/projects.py::list_projects) from chapter
 // lifecycle aggregates. "Studio" (actively rendering) and "Published"
-// (assembled) are intentionally not represented — see design-docs/plans/
-// active/north_star_screen_parity/tasks/005-library-project-status.md.
+// (assembled) are intentionally not represented.
 export type ProjectStatus = 'drafting' | 'casting' | 'rendered';
 
 export interface Project {

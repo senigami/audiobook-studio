@@ -1,7 +1,5 @@
 /* ==========================================================================
-   Engines domain (ST-3 task 015 — EngineCard.tsx + its split children, see
-   design-docs/plans/active/simplification/styling_separation_execution/
-   01-map.md Part 3). No dedicated Engines-domain file existed in
+   Engines domain (ST-3 task 015 — EngineCard.tsx + its split children). No dedicated Engines-domain file existed in
    theme/components/*.css, so this is a co-located stylesheet per
    000-conversion-procedure.md step 2 — imported by EngineCard.tsx,
    EngineCalibrationSection.tsx, EngineSettingsForm.tsx and

@@ -1,6 +1,6 @@
 """Tests for the Hugging Face voice import/export scaffold (foundation-only).
 
-Covers (per the task spec, ``design-docs/plans/active/v2_huggingface_voice_interface.md``):
+Covers:
 
 - Card inspection parses the license correctly.
 - A restrictive license is flagged, never blocked.

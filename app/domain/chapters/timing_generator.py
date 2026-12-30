@@ -1,7 +1,7 @@
 """Chapter timing sidecar generation (synced-reader task 003).
 
 Builds and writes the `<chapter_wav_stem>.timing.json` sidecar described by
-`design-docs/plans/active/synced_reader/01-timing-contract.md`, using the
+`design-docs/specs/data-model.md` "Chapter timing sidecar", using the
 `chapter_segment_timing` schema (version 1) validated by
 `app.domain.chapters.timing.validate_timing_sidecar`.
 

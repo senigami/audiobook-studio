@@ -1,6 +1,4 @@
-/* GlobalQueue — file-local classes (ST-3 styling separation).
-   See design-docs/plans/active/simplification/styling_separation_execution/
-   tasks/007-st3-globalqueue.md */
+/* GlobalQueue — file-local classes (ST-3 styling separation). */
 
 .queue-section-label {
   font-size: var(--type-callout);

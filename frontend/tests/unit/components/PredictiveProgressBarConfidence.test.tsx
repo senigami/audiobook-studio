@@ -1,5 +1,5 @@
 /**
- * Tests for the ETA confidence model (doc 15).
+ * Tests for the ETA confidence model.
  *
  * (a) Jittery ETA at p≈0.3 — rendered velocity changes stay within slope cap ratio.
  * (b) Stable ETA — base > 0.8 within 3 samples.
