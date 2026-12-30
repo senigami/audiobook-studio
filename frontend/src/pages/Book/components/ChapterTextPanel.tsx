@@ -80,6 +80,8 @@ interface ChapterTextPanelProps {
    * ~140px (design-critique HIG finding).
    */
   showTitle?: boolean;
+  /** The chapter list is still on its way, so `chapter` is not known yet. */
+  chapterLoading?: boolean;
   /** A control beside the text box (Write's paragraph Play). */
   EditorAside?: ComponentType<ChapterEditorHandle>;
 }
@@ -119,7 +121,7 @@ function SaveChip({ state }: { state: ReturnType<typeof useChapterText>['saveSta
   return <span className="chapter-text-panel__chip">Editing</span>;
 }
 
-export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, updateTick, variant = 'gated', showTitle = true, EditorAside }: ChapterTextPanelProps) {
+export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, updateTick, variant = 'gated', showTitle = true, chapterLoading = false, EditorAside }: ChapterTextPanelProps) {
   const chapterText = useChapterText(chapter, onSaved, updateTick);
   const [showUnlockWarning, setShowUnlockWarning] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
@@ -148,7 +150,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
   if (!chapter) {
     return (
       <section className="chapter-text-panel" aria-label="Chapter preview">
-        <div className="chapter-text-panel__empty">Select a chapter to preview its manuscript.</div>
+        <div className="chapter-text-panel__empty">{chapterLoading ? 'Loading chapter…' : 'Select a chapter to preview its manuscript.'}</div>
       </section>
     );
   }
@@ -169,13 +171,13 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
     : null;
   const estimatedGeneration = analysisChapter?.predicted_audio_length ?? null;
 
-  const finishPlaySave = (saved: boolean) => {
+  const finishPlaySave = (outcome: 'saved' | 'failed' | 'cancelled') => {
     const resolve = playSaveRef.current;
     playSaveRef.current = null;
     setSavingForPlay(false);
     setPreviewOpen(false);
-    if (!saved) chapterText.releaseAutosave();
-    resolve?.(saved);
+    if (outcome !== 'saved') chapterText.releaseAutosave({ sendSoon: outcome === 'failed' });
+    resolve?.(outcome === 'saved');
   };
 
   const saveForPlay = async () => {
@@ -186,12 +188,12 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
     if (!chapterText.isHolding()) return false;
     if (!preview) {
       emitToast("Couldn't check what would change. Nothing was saved.", undefined, { tone: 'error' });
-      chapterText.releaseAutosave();
+      chapterText.releaseAutosave({ sendSoon: true });
       return false;
     }
     if (preview.lost_assignments_count === 0) {
       const saved = await chapterText.confirmResync(false);
-      if (!saved) chapterText.releaseAutosave();
+      if (!saved) chapterText.releaseAutosave({ sendSoon: true });
       return saved;
     }
     setSavingForPlay(true);
@@ -206,7 +208,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
 
   const handleConfirmResync = async (render: boolean) => {
     if (savingForPlay) {
-      finishPlaySave(await chapterText.confirmResync(false));
+      finishPlaySave(await chapterText.confirmResync(false) ? 'saved' : 'failed');
       return;
     }
     const saved = await chapterText.confirmResync(render);
@@ -235,7 +237,14 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
             Edit text
           </button>
         )}
-        {canEditDirectly && !chapterText.isProduced && <SaveChip state={chapterText.saveState} />}
+        {chapterText.waitingForServer && (
+          <span role="status" className="chapter-text-panel__chip">
+            {chapter.char_count === 0
+              ? 'Waiting for Studio. Keep this page open; your text saves once it answers.'
+              : 'Waiting for Studio. You can edit once the chapter loads.'}
+          </span>
+        )}
+        {canEditDirectly && !chapterText.isProduced && !chapterText.waitingForServer && <SaveChip state={chapterText.saveState} />}
       </div>
 
       {showUnlockWarning && !unlocked && (
@@ -340,7 +349,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
         onConfirm={() => void handleConfirmResync(true)}
         onApply={savingForPlay ? undefined : () => void handleConfirmResync(false)}
         confirmLabel={savingForPlay ? 'Commit and Play' : undefined}
-        onCancel={() => (savingForPlay ? finishPlaySave(false) : setPreviewOpen(false))}
+        onCancel={() => (savingForPlay ? finishPlaySave('cancelled') : setPreviewOpen(false))}
         loading={chapterText.previewLoading || chapterText.resyncing}
       />
     </section>

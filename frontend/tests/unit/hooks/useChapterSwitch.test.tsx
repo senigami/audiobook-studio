@@ -75,6 +75,30 @@ describe('chapter editor chapter switching', () => {
     expect(api.updateChapter).not.toHaveBeenCalled();
   });
 
+  it('loads the chapter by itself once Studio answers, and stops trying after leaving', async () => {
+    vi.useFakeTimers();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      (api.fetchChapter as any)
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValue(chapterFixture('A', 'Ch 1'));
+      const { result, unmount } = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+      expect(result.current.state.chapter?.id).toBe('A');
+      unmount();
+
+      (api.fetchChapter as any).mockReset().mockRejectedValue(new TypeError('Failed to fetch'));
+      const left = renderHook(useEditor, { initialProps: { chapterId: 'A' } });
+      await act(async () => {});
+      left.unmount();
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+      expect(api.fetchChapter).toHaveBeenCalledTimes(1);
+    } finally {
+      consoleErrorSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('drops a chapter A load that resolves after the switch to chapter B', async () => {
     let resolveA: (value: unknown) => void = () => {};
     (api.fetchChapter as any).mockImplementation((id: string) => (

@@ -18,6 +18,11 @@ Coming from 1.x: your voices, books and finished chapter audio move to the new l
 
 Everything below, down to 1.8.5, went into 2.0. The dates and build numbers are when each change was made, not separate releases.
 
+### [Fixed] - 2026-12-30 (saving in Write)
+
+- **A chapter opened while Studio restarts can be saved again.** Write, Cast, Listen and Revise load the chapter by themselves once Studio answers.
+- **A failed autosave in Write is sent again by itself,** without another key press.
+
 ### [Fixed] - 2026-12-30 (chapter status circle)
 
 - **After a cancelled or failed render,** the circle shows what was finished right away, without reloading the page.

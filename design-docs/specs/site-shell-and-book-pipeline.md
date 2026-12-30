@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.16
+spec_version: 1.29.18
 status: active
 created: 2026-06-13
 updated: 2026-12-30
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.18 | 2026-12-30 | A chapter opened while Studio restarts loads by itself once Studio answers, so it can be saved without a reload. |
 | 1.29.16 | 2026-12-30 | **The status orb is back on the Contents row,** between the number and the title, with its segment ring. 1.28.0 had removed it. |
 | 1.29.15 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
 | 1.29.14 | 2026-12-30 | **Leaving Cast renders only lines a saved paint changed**, kept from each save's reply, so an edit or paste in Write renders nothing extra. **A chapter that is blank on the server shows blank:** the box outlasts it only with what was typed in this visit or held from the new-chapter draft. |
@@ -299,6 +300,7 @@ Studio is the chapter editing and per-line voice assignment workspace.
 - Listen highlights the playing line in the canvas and clicking a line seeks to it. The inspector offers session-only pins and notes in one list. F pins the current line and N focuses its note. Rendered lines play in order when there is no stitched chapter audio.
 - Revise shows each spoken line on its own row with a Play button ("Play line 3") at its left, and opens an inline editor with Cancel, Done and Play. Done saves and re-renders only that line. Long segments can be split. The inspector quotes the selected line.
 - Write edits the chapter text in the same reading face as the other modes, with no card around it and sentence-case labels. It opens editable for every chapter, and a new blank chapter has the cursor in the text. Draft and Ready chapters autosave. Changes to a Cast or Rendered chapter are committed with Commit changes, through the preview. A Play button follows the paragraph (a line of the text box) that holds the caret, and another the paragraph under the pointer. When a stored line holds several paragraphs, the button names them all ("Play paragraphs 1 to 4"), and those are what play. Focus hides the inspector and collapses the app rail.
+- When Studio cannot be reached (restarting), the book, the chapter (Write, Cast) and the script (Listen, Revise) are read again every 2 seconds until they load; a 404 stops the retries. Until the book is in, Write says "Loading chapter…"; until the chapter is in, its text is read-only and a status line says it is waiting. A blank chapter still takes typing, and its line says to keep the page open because the text saves once Studio answers. A failed autosave is sent again every 2 seconds, unless the server refused it (4xx). If the failed save had landed after all, the next one carries on from the server's revision instead of reporting a conflict.
 
 **Line preview (Revise and Write).** `useLinePreview` is the one place that decides whether a press plays or renders first.
 
