@@ -6,6 +6,7 @@ import { ActionMenu } from '@/components/ui/ActionMenu';
 import { StatusCapsule, type StatusCapsuleTone } from '@/components/ui/StatusCapsule';
 import { formatChapterRange } from '@/utils/chapterRange';
 import { ColorSwatchPicker } from '@/components/forms/ColorSwatchPicker';
+import '@/pages/Book/components/CharactersTab.css';
 import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 import { CastingSuggestionsModal } from '@/components/CastingSuggestionsModal';
 import { VoiceProfileSelect } from '@/pages/ChapterEditor/components/VoiceProfileSelect';
@@ -225,14 +226,14 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
 
       {/* Add New */}
       <div style={{ background: 'var(--surface-light)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1rem', marginBottom: '2rem' }}>
-        <form onSubmit={handleAdd} style={{ display: 'flex', gap: '1rem', alignItems: 'flex-end' }}>
-          <div style={{ width: '60px' }}>
+        <form onSubmit={handleAdd} className="add-character-form">
+          <div className="add-character-form__color">
             <label style={{ display: 'block', fontSize: 'var(--type-caption)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Color
             </label>
             <ColorSwatchPicker value={newColor} onChange={setNewColor} />
           </div>
-          <div style={{ flex: 2 }}>
+          <div className="add-character-form__name">
             <label style={{ display: 'block', fontSize: 'var(--type-caption)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Character Name
             </label>
@@ -246,7 +247,7 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
               style={{ width: '100%' }}
             />
           </div>
-          <div className="flex-1">
+          <div className="add-character-form__speaker">
             <label style={{ display: 'block', fontSize: 'var(--type-caption)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               SPEAKER
             </label>

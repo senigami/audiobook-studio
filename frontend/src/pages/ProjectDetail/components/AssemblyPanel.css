@@ -1,0 +1,166 @@
+.assembly-table,
+.assembly-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.assembly-table {
+  overflow: hidden;
+}
+
+.assembly-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.assembly-table th,
+.assembly-table td {
+  padding: var(--space-4);
+}
+
+.assembly-table th {
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.assembly-table thead tr {
+  background: var(--surface-light);
+}
+
+.assembly-table tr:not(:last-child),
+.assembly-table thead tr {
+  border-bottom: 1px solid var(--border);
+}
+
+.assembly-table td {
+  color: var(--text-primary);
+  font-size: var(--type-callout);
+}
+
+.assembly-table .assembly-table__stats {
+  color: var(--text-secondary);
+}
+
+.assembly-table__stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.assembly-table__stats span + span {
+  font-size: var(--type-caption);
+  opacity: 0.8;
+}
+
+.assembly-table .assembly-table__end {
+  text-align: right;
+}
+
+.assembly-table__end > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.assembly-table .assembly-action {
+  padding: var(--space-2);
+}
+
+.assembly-action--download {
+  color: var(--action-primary);
+}
+
+.assembly-action--delete {
+  color: var(--text-error);
+}
+
+.assembly-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.assembly-item__cover {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface-light);
+  color: var(--text-muted);
+}
+
+.assembly-item__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.assembly-item__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.assembly-item__title {
+  color: var(--text-primary);
+  font-size: var(--type-callout);
+  font-weight: 600;
+}
+
+.assembly-table .assembly-item__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assembly-item__stats {
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
+}
+
+.assembly-item__file {
+  color: var(--text-muted);
+  font-family: monospace;
+  font-size: var(--type-micro);
+  overflow-wrap: anywhere;
+}
+
+.assembly-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assembly-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.assembly-card__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.assembly-card__actions .assembly-action {
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  border: 1px solid var(--border);
+}

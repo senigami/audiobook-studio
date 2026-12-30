@@ -38,8 +38,6 @@ export const ColorSwatchPicker: React.FC<ColorSwatchPickerProps> = ({ value, onC
         };
     }, [isOpen]);
 
-    const swatchSize = size === 'sm' ? '18px' : '24px';
-
     return (
         <div ref={containerRef} className="color-swatch-picker">
             {/* Active Color Trigger */}
@@ -64,9 +62,8 @@ export const ColorSwatchPicker: React.FC<ColorSwatchPickerProps> = ({ value, onC
                     e.stopPropagation();
                     setIsOpen(!isOpen);
                 }}
+                className={`color-swatch-picker__square color-swatch-picker__square--${size}`}
                 style={{
-                    width: swatchSize,
-                    height: swatchSize,
                     borderRadius: '4px',
                     background: value || 'var(--action-primary)',
                     border: '1px solid var(--border)',
