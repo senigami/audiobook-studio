@@ -1,68 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { cueData, stageDirectionData } from '@/pages/ChapterEditor/castBrush';
+import { fakeServer, cued } from './fakeChapter';
 import { MutationCollector } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/MutationCollector';
 import type { PerformanceData } from '@/types/performanceScript';
-import type { ScriptAssignmentsUpdate, ScriptSpan, ScriptViewResponse } from '@/types';
+import type { ScriptSpan } from '@/types';
 
 vi.mock('@/api', () => ({ api: { saveScriptAssignments: vi.fn() } }));
 const save = vi.mocked(api.saveScriptAssignments);
-
-type Row = { id: string; text: string; voice: string | null; data?: PerformanceData | null };
-
-const cued = (note: string | null): PerformanceData => ({ kind: 'narration', rendering: {}, performance: note ? { acting_note: note } : null });
-const noteOf = (data?: PerformanceData | null) => data?.performance?.acting_note;
-const isMark = (data?: PerformanceData | null) => data?.kind === 'stage_direction';
-
-/**
- * A fake chapter that splits lines for range paints and then joins same-voice
- * neighbours, the left line keeping its id, as the server does.
- */
-function fakeServer(initial: Partial<Row> = {}) {
-  let rows: Row[] = [{ id: 'a', text: 'one two three four five.', voice: null, ...initial }, { id: 'b', text: 'six seven.', voice: null }];
-  let made = 0;
-  const sent: ScriptAssignmentsUpdate[] = [];
-  const spans = () => rows.map((row, order_index) => ({ id: row.id, order_index, text: row.text, character_id: row.voice, speaker_profile_name: null, performance_data: row.data ?? null }) as unknown as ScriptSpan);
-  const join = () => {
-    for (let i = 0; i < rows.length - 1;) {
-      const [left, right] = [rows[i], rows[i + 1]];
-      if (left.voice === right.voice && JSON.stringify(left.data ?? null) === JSON.stringify(right.data ?? null) && !/[.!?]\s*$/.test(left.text)) rows.splice(i, 2, { ...left, text: left.text + right.text });
-      else i += 1;
-    }
-  };
-  const apply = (payload: ScriptAssignmentsUpdate) => {
-    for (const range of payload.range_assignments ?? []) {
-      const first = rows.findIndex((r) => r.id === range.start_span_id);
-      const last = rows.findIndex((r) => r.id === range.end_span_id);
-      if (first < 0 || last < 0) throw Object.assign(new Error('gone'), { status: 409 });
-      rows = rows.flatMap((row, i) => {
-        if (i < first || i > last) return [row];
-        const from = i === first ? range.start_offset : 0;
-        const to = i === last ? range.end_offset : row.text.length;
-        return [
-          { ...row, text: row.text.slice(0, from) },
-          { ...row, text: row.text.slice(from, to), voice: range.character_id || null, ...('performance_data' in range ? { data: range.performance_data } : {}) },
-          { ...row, text: row.text.slice(to) },
-        ].filter((part) => part.text.length > 0).map((part, n) => (n === 0 ? part : { ...part, id: `n${(made += 1)}` }));
-      });
-    }
-    for (const entry of payload.assignments ?? []) {
-      rows = rows.map((row) => (entry.span_ids.includes(row.id) ? { ...row, voice: entry.character_id ?? null, ...('performance_data' in entry ? { data: entry.performance_data } : {}) } : row));
-    }
-    join();
-    return { chapter_id: 'ch-1', base_revision_id: 'r', paragraphs: [], spans: spans() } as unknown as ScriptViewResponse;
-  };
-  save.mockImplementation(async (_id, payload) => {
-    sent.push(payload);
-    return apply(payload);
-  });
-  const fail = (status?: number, message = 'no') => save.mockImplementationOnce(async (_id, payload) => {
-    sent.push(payload);
-    throw Object.assign(new Error(message), { status });
-  });
-  const words = () => rows.flatMap((row) => row.text.split(' ').filter(Boolean).map((w) => `${w}:${row.voice ?? '-'}${noteOf(row.data) ? `+${noteOf(row.data)}` : ''}${isMark(row.data) ? '#' : ''}`)).join(' ');
-  return { spans, sent, fail, words };
-}
 
 type Server = ReturnType<typeof fakeServer>;
 
@@ -398,5 +343,31 @@ describe('a paint of several lines that fails', () => {
 
     expect(callbacks.onError.mock.calls.at(-1)![1].map((p: { words: string }) => p.words))
       .toEqual(['one two three four five.', 'six seven.']);
+  });
+});
+
+describe('after a save whose reply was lost', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('never shows the copy from before the read-back again', async () => {
+    const server = fakeServer({ data: stageDirectionData() });
+    const { collector, callbacks } = setup(server);
+    const view = server.spans();
+    const real = save.getMockImplementation()!;
+    // The second save reaches the server, but its reply does not reach us.
+    save.mockImplementationOnce(real);
+    save.mockImplementationOnce(async (id, payload) => {
+      await real(id, payload);
+      throw new Error('lost');
+    });
+    paint(collector, view, 'one', 'anna');
+    void collector.flush();
+    paint(collector, view, 'two', 'ben');
+    // A cue on a line that was not a direction when seen is skipped, sending nothing.
+    cueWords(collector, view.map((s) => ({ ...s, performance_data: null })), 'four', 'soft');
+    await collector.flush();
+
+    const shown = callbacks.onFlushSuccess.mock.calls.map((call) => call[0].base_revision_id);
+    expect(shown).toEqual(['r1']);
   });
 });

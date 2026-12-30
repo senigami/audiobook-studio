@@ -305,6 +305,8 @@ export class MutationCollector {
       if (this.stale) {
         spans = await this.callbacks.reload();
         if (chapterId !== this.chapterId) return;
+        // Older than what was just read; showing it again would undo the read.
+        latest = undefined;
         // Nothing waiting can be sent against lines we cannot read, and after
         // a conflict it would paint over the other change.
         if ((!spans || conflicted) && (this.queue.length > 0 || conflicted)) {

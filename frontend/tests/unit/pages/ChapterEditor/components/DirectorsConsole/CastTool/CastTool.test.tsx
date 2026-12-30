@@ -809,7 +809,7 @@ describe('CastTool painting', () => {
     const newer = { kind: 'narration', rendering: {}, performance: { delivery: { volume: 'shout' } } };
     const serverHas = (performance_data: unknown) => vi.mocked(api.fetchScriptView).mockResolvedValue({
       base_revision_id: 'rev-now',
-      spans: [{ id: 's1', character_id: null, speaker_profile_name: 'Fake - A', performance_data }],
+      spans: [{ id: 's1', order_index: 0, text: 's1 text', character_id: null, speaker_profile_name: 'Fake - A', performance_data }],
     } as never);
 
     const removeCue = async () => {
@@ -837,13 +837,18 @@ describe('CastTool painting', () => {
       }));
     });
 
-    it('keeps the voice on a removal from some words, and Undo restores the split-off pieces', async () => {
+    const piece = (id: string, order_index: number, text: string) => ({ id, order_index, text, character_id: null, speaker_profile_name: 'Fake - A', performance_data: null });
+    const restored = (id: string) => expect.objectContaining({
+      assignments: [{ span_ids: [id], character_id: null, speaker_profile_name: 'Fake - A', performance_data: cue }],
+      range_assignments: [],
+    });
+
+    it('keeps the voice on a removal from some words, and Undo restores only those words', async () => {
       toasts.length = 0;
       vi.mocked(api.saveScriptAssignments).mockClear();
-      vi.mocked(api.fetchScriptView).mockResolvedValue({
-        base_revision_id: 'rev-split',
-        spans: ['s1', 'new-1'].map((id) => ({ id, character_id: null, speaker_profile_name: 'Fake - A', performance_data: null })),
-      } as never);
+      const after = { base_revision_id: 'rev-split', spans: [piece('s1', 0, 's1 t'), piece('new-1', 1, 'ext')] } as never;
+      vi.mocked(api.fetchScriptView).mockResolvedValue(after);
+      vi.mocked(api.saveScriptAssignments).mockResolvedValue(after);
       renderPainting([line('s1', null, { speaker_profile_name: 'Fake - A', performance_data: cue })]);
       fireEvent.keyDown(window, { key: 'p' });
       const words = await screen.findByTestId('words-s1');
@@ -851,27 +856,31 @@ describe('CastTool painting', () => {
       fireEvent.click(within(await screen.findByTestId('cue-editor')).getByRole('button', { name: 'Remove cue' }));
       expect(latestStudioChapterState.handleScriptAssignRange.mock.calls.at(-1)?.[4]).toEqual({ performanceData: null, keepVoice: true });
       toasts[0].action?.onClick();
-      await waitFor(() => expect(api.saveScriptAssignments).toHaveBeenCalledWith('c1', expect.objectContaining({
-        base_revision_id: 'rev-split',
-        assignments: ['s1', 'new-1'].map((id) => ({ span_ids: [id], character_id: null, speaker_profile_name: 'Fake - A', performance_data: cue })),
-      })));
+      await waitFor(() => expect(api.saveScriptAssignments).toHaveBeenCalledWith('c1', restored('s1')));
+      expect(api.saveScriptAssignments).toHaveBeenCalledTimes(1);
     });
 
     it('restores the pieces split off a whole line, not only the first', async () => {
       toasts.length = 0;
       vi.mocked(api.saveScriptAssignments).mockClear();
       // A paint that was waiting split the line before the removal saved.
-      vi.mocked(api.fetchScriptView).mockResolvedValue({
-        base_revision_id: 'rev-split',
-        spans: ['s1', 'new-1', 's2'].map((id) => ({ id, character_id: null, speaker_profile_name: null, performance_data: null })),
-      } as never);
+      const after = { base_revision_id: 'rev-split', spans: [piece('s1', 0, 's1 '), piece('new-1', 1, 'text'), piece('s2', 2, 's2 text')] } as never;
+      vi.mocked(api.fetchScriptView).mockResolvedValue(after);
+      vi.mocked(api.saveScriptAssignments).mockResolvedValue(after);
       renderPainting([line('s1', null, { performance_data: cue }), line('s2', null, { order_index: 1 })]);
       fireEvent.click(screen.getByTestId('glyph-s1'));
       fireEvent.click(within(await screen.findByTestId('cue-editor')).getByRole('button', { name: 'Remove cue' }));
       toasts[0].action?.onClick();
-      await waitFor(() => expect(api.saveScriptAssignments).toHaveBeenCalledWith('c1', expect.objectContaining({
-        assignments: ['s1', 'new-1'].map((id) => ({ span_ids: [id], character_id: null, speaker_profile_name: null, performance_data: cue })),
-      })));
+      await waitFor(() => expect(api.saveScriptAssignments).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(api.saveScriptAssignments).mock.calls.map((call) => call[1])).toEqual([restored('s1'), restored('new-1')]);
+    });
+
+    it('writes nothing onto a line that has since become a stage direction', async () => {
+      serverHas(STAGE);
+      await removeCue();
+      toasts[0].action?.onClick();
+      await waitFor(() => expect(toasts.at(-1)?.message).toBe('Could not undo. This line has changed.'));
+      expect(api.saveScriptAssignments).not.toHaveBeenCalled();
     });
 
     it('changes nothing and says so when the server line has a newer cue', async () => {

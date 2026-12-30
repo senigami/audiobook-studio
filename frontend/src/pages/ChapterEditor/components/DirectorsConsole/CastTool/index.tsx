@@ -47,6 +47,7 @@ import {
 import { ENGINES_CHANGED_EVENT } from '@/utils/engineEvents';
 import type { ScriptAssignment, ScriptSpan } from '@/types';
 import { emitChapterConflictToast } from '@/hooks/chapter/useChapterPersistence';
+import { cuesUnder, restoreCues } from './cueUndo';
 import type { PerformanceAnnotation } from '@/types/performanceScript';
 
 interface CueTarget {
@@ -401,10 +402,8 @@ const CastToolBody: React.FC = () => {
   // current lines and writes through the same revision check as a paint, so it
   // works after Cast closes and never replaces a newer cue.
   const prepareCueUndo = (target: PaintTarget) => {
-    const before = new Map(targetIds(target).flatMap((id) => {
-      const span = spanById.get(id);
-      return span && spanCue(span) ? [[id, span.performance_data ?? null] as const] : [];
-    }));
+    const before = cuesUnder(target.kind === 'range' ? { range: target.range } : { lineIds: target.spanIds }, spans ?? []);
+    const ids = before.map((cue) => cue.id);
     const knownIds = new Set(spanById.keys());
     const chapter = activeChapterId;
 
@@ -413,36 +412,9 @@ const CastToolBody: React.FC = () => {
         await removal;
         // Paints made since are sent first, so this cannot cross them.
         await flushAssignments?.();
-        const view = await api.fetchScriptView(chapter as string);
-        const wanted = new Map(before);
-        // A line can have been split since, by this removal or by a paint that
-        // was waiting; the pieces follow it.
-        for (const [id, data] of before) {
-          const start = view.spans.findIndex((span) => span.id === id);
-          for (let i = start + 1; start >= 0 && i < view.spans.length && !knownIds.has(view.spans[i].id); i += 1) {
-            wanted.set(view.spans[i].id, data);
-          }
-        }
-        const entries: ScriptAssignment[] = [];
-        for (const [id, data] of wanted) {
-          const span = view.spans.find((candidate) => candidate.id === id);
-          const now = span ? spanCue(span) : null;
-          const refusal = !span
-            ? 'Could not undo. This line has changed.'
-            : now && JSON.stringify(now) !== JSON.stringify(data?.performance)
-              ? 'Could not undo. This line has a newer cue.'
-              : null;
-          if (refusal) {
-            emitToast(refusal, undefined, { tone: 'error' });
-            return;
-          }
-          if (span && !now) {
-            entries.push({ span_ids: [id], character_id: span.character_id, speaker_profile_name: span.speaker_profile_name, performance_data: data });
-          }
-        }
-        if (entries.length === 0) return;
-        await api.saveScriptAssignments(chapter as string, { base_revision_id: view.base_revision_id, assignments: entries, range_assignments: [] });
-        await loadChapter('undo-cue-removal');
+        const { restored, refusal } = await restoreCues(chapter as string, before);
+        if (restored > 0) await loadChapter('undo-cue-removal');
+        else if (refusal) emitToast(refusal, undefined, { tone: 'error' });
       } catch (error) {
         console.error('Failed to restore the cue', error);
         emitToast('Could not undo. Try adding the cue again.', undefined, { tone: 'error' });
@@ -450,9 +422,9 @@ const CastToolBody: React.FC = () => {
     };
 
     return (removal: Promise<unknown>) => {
-      if (before.size === 0) return;
-      const key = `cue-undo:${[...before.keys()].join(',')}`;
-      cueUndosRef.current.set(key, { ids: [...before.keys()], knownIds });
+      if (before.length === 0) return;
+      const key = `cue-undo:${ids.join(',')}`;
+      cueUndosRef.current.set(key, { ids, knownIds });
       emitToast('Cue removed', { label: 'Undo', onClick: () => void restore(removal) }, { key });
     };
   };
