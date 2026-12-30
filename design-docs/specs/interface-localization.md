@@ -1,9 +1,9 @@
 # Interface Localization
 
 ```
-spec_version: 1.0.5
+spec_version: 1.0.6
 status: active
-updated: 2026-12-27
+updated: 2026-12-30
 created: 2026-06-14
 sources:
   - frontend/src/app/layout/AppShell.tsx
@@ -14,8 +14,7 @@ sources:
   - frontend/src/pages/Voices/
   - frontend/src/pages/Activity/
   - frontend/src/pages/Settings/
-  - design-docs/plans/proposals/localization_interface_plan.md
-  - design-docs/plans/proposals/localization_interface_examples/
+  - design-docs/reference/localization/
   - design-docs/specs/site-shell-and-book-pipeline.md
   - design-docs/specs/design-system.md
 ```
@@ -32,6 +31,7 @@ sources:
 
 | Version | Date | Change |
 |---------|------|--------|
+| 1.0.6 | 2026-12-30 | The text inventory moved to `design-docs/reference/localization/`. |
 | 1.0.5 | 2026-12-27 | Status note: target contract, scaffold only; wiring is #451. |
 | 1.0.4 | 2026-06-16 | Corrected `sources` path: `frontend/src/pages/Library/` → `frontend/src/pages/ProjectLibrary/` (`ProjectLibraryPage.tsx`). |
 | 1.0.3 | 2026-06-14 | Set locale release policy: AI may seed complete draft translations, but only complete reviewed locales are user-selectable; partial locales are preview/review artifacts only. |
@@ -252,7 +252,7 @@ expansion beyond the English source length.
 
 The working inventory for the current site lives in:
 
-- `design-docs/plans/proposals/localization_interface_examples/`
+- `design-docs/reference/localization/`
 
 That folder is a review aid, not runtime code. It contains:
 
@@ -273,7 +273,7 @@ The implementation plan for localization MUST include:
 
 ## 8. References
 
-- `design-docs/plans/proposals/localization_interface_plan.md`
-- `design-docs/plans/proposals/localization_interface_examples/`
+- #451 (wiring the interface to locale catalogs)
+- `design-docs/reference/localization/`
 - `design-docs/specs/site-shell-and-book-pipeline.md`
 - `design-docs/specs/design-system.md`

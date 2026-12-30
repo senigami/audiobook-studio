@@ -1,6 +1,6 @@
 # Voice Archetypes — Recording Guide Reference Data
 
-Source data for the voice archetype → appearance → recording-prompt mapping. Delivered originally as `Voice_Archetype_Recording_Guide.xlsx` (still on the owner's Desktop) with 39 rows; this folder held those rows as machine-readable CSV/JSON so future planning/build work (the dynamic recording-guide feature, see `design-docs/plans/active/dynamic_recording_guide/`) could read it back without re-parsing the spreadsheet.
+Source data for the voice archetype → appearance → recording-prompt mapping. Delivered originally as `Voice_Archetype_Recording_Guide.xlsx` (still on the owner's Desktop) with 39 rows; this folder held those rows as machine-readable CSV/JSON so future planning/build work (the dynamic recording-guide feature) could read it back without re-parsing the spreadsheet.
 
 Expanded from 39 to 103 archetypes on 2026-07-17 (owner request: broader, genuinely distinct character-type coverage — gothic/horror, sci-fi, mythic creatures, folklore, historical/period, pulp/superhero, adventure archetypes, post-apocalyptic/cyberpunk — not job-title reskins). The 64 new rows are original content authored directly in JSON/CSV/TS; they have no corresponding rows in the source xlsx.
 

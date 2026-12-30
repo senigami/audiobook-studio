@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.13
+spec_version: 1.29.14
 status: active
 created: 2026-06-13
 updated: 2026-12-30
@@ -24,8 +24,6 @@ sources:
   - frontend/src/pages/Help/
   - frontend/src/components/layout/Layout.tsx
   - frontend/src/pages/Book/
-  - design-docs/plans/reference/site_redesign_rollout/
-  - design-docs/plans/reference/site_experience_north_star.md
 ```
 
 > **TL;DR:** The app shares one standard shell for every page, and book work lives in routed stages under `/book/:bookId/...`. Global chrome belongs in the shell; book workflow belongs in the stage routes; legacy deep links redirect into the book pipeline instead of owning their own page chrome.
@@ -34,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.14 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
 | 1.29.13 | 2026-12-30 | **Text saves never wait for paints** (withdraws that part of 1.29.11 and 1.29.12). Write saves, undoes and closes as it did before. A paint still waiting when the text saves is refused by the server, and the message names its words. Loading the script and Write's line buttons still wait, 10 seconds at most. |
 | 1.29.12 | 2026-12-30 | **The wait for left-behind paints is limited.** Loading a chapter's script and saving its text wait 10 seconds at most; a paint refused after that is named. A closing or hidden page sends a waiting text save at once, newest text only, with keepalive. Leaving Cast renders only lines whose change the server has, by the lines last read or saved. A deleted chapter or project gets no render call and no failure message. |
 | 1.29.11 | 2026-12-30 | **Waiting paints are saved after Cast closes.** A mode or chapter change sends them on, each to its own chapter and never to the screen of another. Reading that chapter's script, and saving its text, wait for them. Leaving Cast renders once, after the last save. A later failure still names the words, and the chapter when it is not the open one. A closing page keeps only the save already on its way (keepalive); paints behind it are lost. |
@@ -333,7 +332,7 @@ Review is the follow-along player workspace.
 
 **Current (shipping):** there is no Review stage or route. Listen mode in the chapter editor (§3.2 Studio) replaced it.
 
-**Not built (kept as the intended review contract, binding if built — tracking phase R4, `design-docs/plans/reference/site_redesign_rollout/06_phase_r4_player_review.md`):**
+**Not built (kept as the intended review contract, binding if built — tracked in #450):**
 
 - **Follow-along text panel.** The text panel highlights the currently-playing sentence/section; past sections are dimmed; the current section auto-scrolls into view; tapping a section seeks playback to it ("play from here").
 - **Transport row** with replay and skip-back controls, scoped to the chapter being reviewed.

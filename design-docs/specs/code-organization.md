@@ -1,10 +1,10 @@
 # SP10 — Code Organization Spec
 
 ```
-spec_version: 1.7.0
+spec_version: 1.7.1
 status: active
 created: 2026-06-10
-updated: 2026-12-28
+updated: 2026-12-30
 sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
          app/core/boot.py, app/core/config.py, app/core/security.py,
          app/db/state.py, app/engines/bridge.py, app/engines/registry.py,
@@ -21,6 +21,7 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 
 | Version | Date       | Summary                                                     |
 |---------|------------|-------------------------------------------------------------|
+| 1.7.1 | 2026-12-30 | Plans and open work live on the GitHub board and in issues. |
 | 1.7.0 | 2026-12-28 | **Help in the app, and the handbook is the same pages (#675).** `frontend/src/help/` holds the pages (Markdown), their order and the one reader; §5.1 gains `#/handbook` and how a scene figure is addressed. The jQuery handbook, its JSON content and its build script are deleted; `docs/handbook/index.html` only forwards. |
 | 1.6.2 | 2026-12-28 | §5.1: the public build also aliases out the dev routes and developer mode; a scene page takes `theme=` in its address. |
 | 1.6.1 | 2026-12-27 | §5.1: a scene page is a stage frame plus a caption bar at every width, and a step's target must be visible. |
@@ -32,7 +33,7 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 | 1.5.2   | 2026-12-09 | **Legacy and v1 surface cleanup.** Retired `app/infra/`, the four duplicate `app/studio_plugin_sdk/{_import_utils,context,errors,plugin_utils}.py` shims (only `app/studio_plugin_sdk/__init__.py` remains as a host-compatibility shim), the unused `app/jobs/worker_metrics.py` module, `app/domain/voices/{preview,samples}.py`, the shadowed chapter-cancel route, and the frontend marker/stub factories (`editor-session.ts`, `notifications.ts`, throwing `api/client.ts` and `api/queries/index.ts` factories, null route/provider/shell factories) plus the eleven unprefixed v1 Vite proxies. `app.jobs.worker_voice` remains only as the live host dispatch target for `tts_xtts`'s `voice_adapter`. |
 | 1.5.1   | 2026-10-06 | **§5.1 clarified.** The file allowlist applies to the tour build only; `build:demo:full` still uses all of `frontend/public`. The stage index also sits behind the `demoExtras` seam, so the tour bundle carries no index or styleguide text, and `check_demo_build.py` flags it. |
 | 1.5.0   | 2026-10-06 | **Public demo is the app tour only.** New §5.1: `build:demo` is tour-only by default (other stages, scenes and the styleguide are aliased out via `demoExtras`), `build:demo:full` keeps the internal showcase; demo images resolve through `demoAsset()` (no root-absolute asset paths); the tour build ships only the files in `frontend/demo-public-allowlist.json`; the app tour stage has no transport bar; `scripts/check_demo_build.py` and `scripts/demo_subpath_crawl.mjs` are the checks. |
-| 1.4.0   | 2026-07-16 | **Namespace rename: `plugins/` → `tts_engines/` (PR brief 006).** The engine-plugin directory (§2, §4) is renamed repo-wide: `plugins/tts_xtts`, `plugins/tts_voxtral`, `plugins/tts_mixed` are now `tts_engines/tts_xtts`, `tts_engines/tts_voxtral`, `tts_engines/tts_mixed`. Pure rename — every importer (`app/core/config.py`'s `PLUGINS_DIR` default, `conftest.py`, `pytest.ini` `testpaths`, `plugin_loader.py`/`plugin_manifest.py` discovery-root docstrings) updated in the same change; `plugins/` is reserved going forward for app-behavior (non-engine) extensions per `design-docs/plans/active/master_agnostic_tasks.md`'s namespace-block item. No behavior change; HTTP routes under `/plugins/*` (refresh/import/preview/confirm/staging) are unaffected — those are API paths, not filesystem paths, and keep their existing names. |
+| 1.4.0   | 2026-07-16 | **Namespace rename: `plugins/` → `tts_engines/` (PR brief 006).** The engine-plugin directory (§2, §4) is renamed repo-wide: `plugins/tts_xtts`, `plugins/tts_voxtral`, `plugins/tts_mixed` are now `tts_engines/tts_xtts`, `tts_engines/tts_voxtral`, `tts_engines/tts_mixed`. Pure rename — every importer (`app/core/config.py`'s `PLUGINS_DIR` default, `conftest.py`, `pytest.ini` `testpaths`, `plugin_loader.py`/`plugin_manifest.py` discovery-root docstrings) updated in the same change; `plugins/` is reserved going forward for app-behavior (non-engine) extensions. No behavior change; HTTP routes under `/plugins/*` (refresh/import/preview/confirm/staging) are unaffected — those are API paths, not filesystem paths, and keep their existing names. |
 | 1.3.0   | 2026-07-16 | **`app/tts_server/plugin_loader.py` split.** Documented the new `plugin_manifest.py` module (§3.6): manifest load/validate/dependency-check/concurrency-limit surface extracted; `plugin_loader.py` retains plugin instantiation and the registry. |
 | 1.2.0   | 2026-07-10 | **Styling-separation plan complete (ST-1–ST-4).** Documented the `theme/components.css` monolith split into `theme/components/` (11 domain-scoped files: `core.css`, `nav.css`, `book.css`, `book-tabs.css`, `publish.css`, `activity.css`, `shared.css`, `player.css`, `voice-lab.css`, `review-tools.css`, `misc.css`), assembled via `@import` in `theme/index.css` in load-bearing cascade order. Added `theme/` subtree detail to the frontend layout tree. Recorded the new CI regression guard (`scripts/check_hardcoded_styles.py`, wired into `.github/workflows/ci.yml`) that rejects new hardcoded hex/rgb color literals in `style={{}}` blocks repo-wide, in `theme/components/*.css`, and in 5 named co-located stylesheets this plan added, plus raw px spacing literals that exactly match a `--space-*` token (scoped to the ST-3-converted file set) — a targeted, named-file guard, not a blanket repo-wide CSS scan (adversarial review, 2026-07-10). |
 | 1.1.0   | 2026-06-16 | Fix page entry convention to `<Page>Route.tsx`; describe actual `api/` shape; add missing `frontend/src/` dirs; carve out `app.jobs.registry` from import ban |
@@ -66,7 +67,6 @@ audiobook-factory/
   docs/                  # Public GitHub Pages site (landing page, demo, handbook)
   design-docs/specs/     # Canonical specs (this directory)
   design-docs/decisions/ # Architecture Decision Records
-  design-docs/plans/active/final_release/   # Release execution plan (doc 08 = execution order)
   wiki/                  # End-user documentation + Changelog
   run.py                 # App entry point (exposes `app` from app/api/web.py)
   tts_server.py          # TTS Server subprocess entry point
@@ -377,9 +377,7 @@ attempts MUST be rejected, not silently corrected.
   decision with date and status.
 - `wiki/` — end-user documentation.  `wiki/Changelog.md` MUST receive a dated
   entry for every shipped behavior change.
-- `design-docs/plans/active/final_release/` — release execution plan.  Doc 08 is the execution
-  order.  Where `design-docs/plans/active/final_release/` conflicts with older `design-docs/plans/` docs,
-  `final_release/` wins.
+- Plans and open work live on the GitHub project board and in issues, not in the repository.
 
 ---
 

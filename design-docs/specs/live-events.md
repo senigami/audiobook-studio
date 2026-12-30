@@ -1,9 +1,9 @@
 # Live Event Stream Contract
 
 ```
-spec_version: 1.10.2
+spec_version: 1.10.3
 status: active
-updated: 2026-12-29
+updated: 2026-12-30
 sources:
   - app/api/ws.py
   - app/api/contracts/events.py
@@ -26,6 +26,7 @@ sources:
 
 | Version | Date       | Change                      |
 |---------|------------|-----------------------------|
+| 1.10.3 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
 | 1.10.2 | 2026-12-29 | Correction: §`queue_item_status` and `chapter_progress` share one `ActiveSegmentMapEntry` type in the frontend, now with `char_count` and `engine_id`. The unused string `eta_confidence` is gone from the frontend types; the wire value is the number `confidence`. No wire change (#660). |
 | 1.10.1 | 2026-12-27 | Corrections: the queue snapshot route is `/api/processing_queue`; `studio_job_event` is documented as internal, not a wire frame; the removed `stalled_segments` note is gone. |
 | 1.10.0  | 2026-12-23 | **`queue_item_status` gains `kind`; the first terminal status is final (#337, #336).** (1) Every `queue.items` / `queue_item_status` payload carries `kind` (what the job does: `synthesis`, `mixed`, `assembly`, `voice_build`, `voice_test`, `voice_ab_test`, `api_synthesis`); `engine` is the engine id and is display only. A gateway job's first frame carries its real engine id and `kind: "api_synthesis"` instead of `engine: null`. The frontend files History chips, labels and the finalizing hold by `kind`. Additive field; envelope `version` stays 1. (2) The terminal latch moves into `ProgressService` and is shared with the orchestrated publish path: after a job's first terminal only a re-entry or a repeat of the same terminal passes, so `done`/`failed` after `cancelled` (and `cancelled` after `done`) are dropped on every path; `delete_jobs` no longer clears it. See queue-jobs.md 1.31.0. |
@@ -213,8 +214,7 @@ interface QueueItemPayload {
 `active_segments_map` (added 1.9.0, W-PAR 003) is **snake_case on the wire** —
 deliberately inconsistent with the rest of this camelCase payload — because
 the frontend adapter (`jobEventAdapters.ts`) reads it directly with no
-camelCase variant (see the C2 contract in
-`design-docs/plans/active/parallel-segment-rendering/tasks/003-per-segment-dispatch-isolation.md`).
+camelCase variant.
 It is **additive and optional**: absent whenever the orchestrator has no
 concurrent-segment snapshot to publish (this includes today's cap=1 path,
 where `_dispatch_segment`'s single active-segment entry rides the map, but
@@ -894,7 +894,7 @@ Rules:
    `eta_display` (see the `chapters.progress` payload shape above and
    `progress-presentation.md` §4A.11). No client type currently reads these
    fields yet — the render-monitor bracket-display UI is separate follow-up
-   work, tracked in `design-docs/plans/active/parallel-segment-rendering/`.
+   work.
    Known limitation (flagged, not silently worked around): the pool key is
    the job's `engine_id` (now threaded through `ProgressService.publish` and
    `orchestrator_publish._publish`), but declared-cap resolution for a pool

@@ -23,7 +23,7 @@
 
 ## Top friction points *(INFERRED)*
 - **F1 — No automated spec-version check:** There is no CI gate that enforces "if you changed a file covered by spec X, you must have bumped X's `spec_version`"; catching this requires manual PR review
-- **F2 — Duplicated planning docs masking the canonical spec:** Multiple files in `design-docs/plans/` describe the same system in different stages; future maintainers (and agents) cannot easily determine which document is authoritative without reading `design-docs/specs/README.md` first
+- **F2 — Duplicated planning docs masking the canonical spec:** Multiple planning documents describe the same system in different stages; future maintainers (and agents) cannot easily determine which document is authoritative without reading `design-docs/specs/README.md` first
 - **F3 — Changelog entries written after the fact:** When a changelog entry is added in a follow-up commit, the spec bump and the behavior change are in different commits, making it impossible to verify consistency via a single diff
 - **F4 — ADR/spec boundary is blurry:** Some decisions that belong in `design-docs/decisions/` (ADRs) are written into specs, and some behavioral contracts that belong in specs are written into planning docs; finding the authoritative source requires reading multiple files
 - **F5 — Verification steps are not standardized:** Some specs include a "how to verify" section; others do not. When a future agent or operator needs to confirm a behavior, the verification path may not exist in the spec

@@ -111,7 +111,7 @@ Both forms are recognized by CodeQL's `py/path-injection` model as sanitizers wh
 
 `verify_api_key()` is an HTTPBearer FastAPI dependency applied to the external TTS API sub-app (`/api/v1/tts`) only. It is NOT applied to Studio's own internal routes.
 
-This scope includes the sub-app's own OpenAPI docs (`/api/v1/tts/docs`) and schema (`/api/v1/tts/openapi`). FastAPI's `docs_url`/`openapi_url` auto-registered routes are added via plain Starlette `add_route()`, which bypasses the FastAPI dependency-injection system — `dependencies=[...]` passed to the `FastAPI()` constructor does **not** protect them. `app/api/tts_api.py` therefore disables the auto-generated routes (`docs_url=None`, `openapi_url=None`, `redoc_url=None`) and serves `/docs`/`/openapi` itself as ordinary routes on the sub-app's router, so they inherit `verify_api_key` + `rate_limit` like every other route (found + fixed 2026-07-09; see `design-docs/plans/active/final_release/12_security_and_opportunities.md` S12).
+This scope includes the sub-app's own OpenAPI docs (`/api/v1/tts/docs`) and schema (`/api/v1/tts/openapi`). FastAPI's `docs_url`/`openapi_url` auto-registered routes are added via plain Starlette `add_route()`, which bypasses the FastAPI dependency-injection system — `dependencies=[...]` passed to the `FastAPI()` constructor does **not** protect them. `app/api/tts_api.py` therefore disables the auto-generated routes (`docs_url=None`, `openapi_url=None`, `redoc_url=None`) and serves `/docs`/`/openapi` itself as ordinary routes on the sub-app's router, so they inherit `verify_api_key` + `rate_limit` like every other route (found + fixed 2026-07-09).
 
 ### Behavior
 

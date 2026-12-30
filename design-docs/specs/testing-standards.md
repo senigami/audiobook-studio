@@ -1,22 +1,22 @@
 # Testing Standards
 
 ```
-spec_version: 1.0.13
+spec_version: 1.0.14
 status: active
 created: 2026-06-10
-updated: 2026-12-27
+updated: 2026-12-30
 sources:
   - design-docs/engineering-rules/verification.md
   - pytest.ini
   - conftest.py
   - frontend/tests/
-  - design-docs/plans/active/final_release/audits/
 ```
 
 ## Changelog
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.0.14 | 2026-12-30 | Removed the classification-table section and the audit-plan references, which pointed at deleted planning records. |
 | 1.0.13 | 2026-12-27 | Layout overflow check adds a 768x1024 case: Voices and the queue page fill the window once the sidebar is hidden (#664). |
 | 1.0.12 | 2026-12-27 | Correction: layout overflow check covers the laptop size and card text containment. |
 | 1.0.11  | 2026-12-24 | Backend: on CPython 3.11 the fixed-/tmp guard also retries `sys.settrace`/`sys.setprofile`, because its Python audit hook let a thread that coverage made install its tracer during another thread's install die before its target ran (#587). E2E: `frontend/tests/e2e/tsconfig.json` type-checks the Playwright specs (`npx tsc -p tests/e2e`, in the `a11y-axe` CI job), and the a11y specs wait for their mocked socket's snapshot reply before scanning (#600) |
@@ -283,21 +283,6 @@ When reviewing a new test, verify all five items:
 
 ---
 
-## Classification Tables & Audit Records
-
-Test classification tables live under `design-docs/plans/active/final_release/audits/`:
-- `test_audit_backend_queue_jobs.md` — Queue/job lifecycle tests (T1)
-- `test_audit_progress_segments.md` — Segment/progress tests (T2)
-- `test_audit_frontend_components.md` — Frontend websocket/socket tests (T3 scope)
-- `test_audit_api_part1.md`, `test_audit_api_part2.md` — API tests (T4)
-- `test_audit_backend_misc.md` — Remaining backend suites (T4)
-
-Each table documents the file, test name, classification, action taken (KEEP/DELETE/REWRITE), and notes. Use these tables as the record of audit decisions and reference them in code review.
-
----
-
 ## See Also
 
 - **`conftest.py`** — isolation setup (conftest, timeouts).
-- **doc 17** (`design-docs/plans/active/final_release/17_test_quality_audit.md`) — Full audit strategy and priority sequencing.
-- **doc 18** (`design-docs/plans/active/final_release/18_canonical_specs.md`) — Spec versioning and conformance conventions.

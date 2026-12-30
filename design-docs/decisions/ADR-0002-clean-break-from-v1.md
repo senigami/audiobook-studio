@@ -43,4 +43,4 @@ The single exception is the v1→v2 data migration path, which is preserved in
 ### Neutral
 - The migration router is the only place that knows about v1 layout; it can be
   removed after the transition window closes.
-- `design-docs/plans/` holds the v1→v2 conversion roadmap for reference.
+- `design-docs/plans/` holds the v1→v2 conversion roadmap for reference. (Removed before 2.0; see git history.)
