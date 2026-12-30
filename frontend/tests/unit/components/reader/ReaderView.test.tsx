@@ -1,8 +1,8 @@
 /**
  * ReaderView.test.tsx
  *
- * Tests for frontend/src/components/reader/ReaderView.tsx (synced-reader
- * plan, Task 8) — the "player-piano" focal block. Covers the LOGIC branches
+ * Tests for frontend/src/components/reader/ReaderView.tsx (synced
+ * reader) — the "player-piano" focal block. Covers the LOGIC branches
  * only (idle / unavailable / tracking-with-text / reduced-motion path), per
  * this task's brief ("test the logic, not pixel-perfect animation").
  *
@@ -158,7 +158,7 @@ describe('ReaderView', () => {
     expect(active.getAttribute('data-animated')).toBe('true');
   });
 
-  // ── Bidirectional seek (03-reader-frontend.md — reader-block-click fallback) ──
+  // ── Bidirectional seek (reader-block-click fallback) ──
   it('calls onActiveBlockClick when the active block is clicked', () => {
     mockMatchMedia(false);
     const onActiveBlockClick = vi.fn();

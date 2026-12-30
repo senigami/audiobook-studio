@@ -1,5 +1,5 @@
 """Proactive chapter-timing sidecar emission at chapter render finalization
-(synced-reader Task 4).
+(synced reader).
 
 The orchestrator writes a `<chapter_wav_stem>.timing.json` reader-sync sidecar
 next to a chapter's canonical WAV the moment a chapter synthesis job

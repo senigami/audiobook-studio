@@ -1,9 +1,9 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.46.1
+spec_version: 1.46.2
 status: active
-updated: 2026-12-29
+updated: 2026-12-30
 created: 2026-06-10
 sources: app/db/lock_order.py, app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/state_job_guards.py, app/db/state_job_audio.py, app/db/queue.py, app/db/reconcile.py,
          app/domain/chapters/render_output.py,
@@ -44,6 +44,7 @@ sources: app/db/lock_order.py, app/db/models.py, app/db/job_kind.py, app/db/stat
 
 ## Changelog
 
+| 1.46.2 | 2026-12-30 | Removed a pointer to the deleted planning folder; no contract change. |
 | 1.45.0  | 2026-12-29 | **One lock order: the state lock before the database lock (§1.1).** Saving chapter text while a job reported progress could deadlock the server. `app/db/lock_order.py` now refuses the reverse order: it raises in tests and warns once per call site in production. |
 | 1.44.1  | 2026-12-29 | **Queueing keeps finished audio when a line was left processing (#190).** A line stuck in `processing` no longer makes `add_to_queue` delete the chapter audio, and a rebuild is not refused for its engine once its audio is gone. Corrections: which requests run one at a time, and which queue frames carry `kind`. |
 | 1.44.0  | 2026-12-28 | **Queueing a chapter that already has a job says so (#688).** `POST /api/processing_queue` still answers `ok` with the existing `queue_id`, and now adds `already_queued: true`. Nothing new was queued, and that job may cover other lines, so a caller must not read it as its render being accepted. |

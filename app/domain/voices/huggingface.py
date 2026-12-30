@@ -22,7 +22,7 @@ Design notes:
 - Exported bundles are MP3 for voice samples, per this repo's binding
   audio-format convention (voice bundles = MP3; only chapter/book render
   audio is WAV).
-- License handling is "warn, don't block" per the plan (§7/§9): restrictive
+- License handling is "warn, don't block": restrictive
   licenses are flagged in the parsed metadata, never used to refuse an
   import.
 - The HF token is modeled the same way ``app/core/security.py`` models other
@@ -59,7 +59,7 @@ logger = logging.getLogger(__name__)
 HF_VOICE_TAG = "audiobook-studio-voice"
 
 # Licenses considered restrictive enough to flag in the UI. Flagging never
-# blocks an import — the user decides (plan §7).
+# blocks an import — the user decides.
 RESTRICTIVE_LICENSE_MARKERS = (
     "nc",  # non-commercial (e.g. cc-by-nc-4.0)
     "nd",  # no-derivatives (e.g. cc-by-nd-4.0)
@@ -156,8 +156,7 @@ class HFToken:
 # HF card metadata (local to this module — NOT VoiceProvenance)
 # ---------------------------------------------------------------------------
 #
-# The plan doc describes a shared `VoiceProvenance` shape also consumed by a
-# parallel AI-casting task. That field does not exist yet and this module
+# A shared `VoiceProvenance` shape is meant to be consumed by AI casting too. That field does not exist yet and this module
 # must not define it. `HFVoiceCardMetadata` below is this module's own,
 # self-contained representation of a scraped Hub card; a future integration
 # pass will map it onto `VoiceProfile.provenance` once `VoiceProvenance`
@@ -195,7 +194,7 @@ class HFSearchResult:
 
 @dataclass
 class HFConsentDecision:
-    """Result of the consent-gate check (plan §4 step 3, §7 Consent)."""
+    """Result of the consent-gate check."""
 
     granted: bool
     consent_ack: bool
@@ -443,7 +442,7 @@ def search_voices(
 ) -> list[HFSearchResult]:
     """Search the Hub for voice cards tagged ``audiobook-studio-voice``.
 
-    Public, read-only; no token required (plan §4 step 1, §9 decided).
+    Public, read-only; no token required.
     """
     raw_results = client.search_models(tag=HF_VOICE_TAG, query=query)
     return [
@@ -463,7 +462,7 @@ def search_voices(
 
 
 def _is_restrictive_license(license_id: Optional[str]) -> bool:
-    """Flag (never block) restrictive licenses — plan §7 "warn, don't block"."""
+    """Flag (never block) restrictive licenses: "warn, don't block"."""
     if not license_id:
         return False
     normalized = license_id.lower()
@@ -478,8 +477,8 @@ def inspect_card(
 ) -> HFVoiceCardMetadata:
     """Fetch and parse a Hub card into ``HFVoiceCardMetadata``.
 
-    License and consent-relevant terms must be visible before download (plan
-    §4 step 2); this function surfaces the license and flags restrictive
+    License and consent-relevant terms must be visible before download; this
+    function surfaces the license and flags restrictive
     ones without acting as a gate.
     """
     card = client.get_model_card(hub_id, revision=revision)
@@ -531,8 +530,7 @@ def download_voice_files(
 ) -> list[Path]:
     """Download the repo's files to a local cache dir.
 
-    ``token`` is optional — required only for private repos (plan §9
-    decided: "Token ... required only to upload or to read private repos").
+    ``token`` is optional — required only to upload or to read private repos.
     """
     return client.download_files(hub_id, revision=revision, token=token)
 
@@ -551,7 +549,7 @@ def build_voice_asset_from_download(
     A real implementation locates the voice bundle (if the repo follows the
     Audiobook Studio voice bundle shape) or the reference audio, then runs
     the engine's clone path. The app-adapter contract no longer has a
-    ``build_voice_asset`` method (dropped in SDK 1.5, plan 06 PL-5), so wiring
+    ``build_voice_asset`` method (dropped in SDK 1.5), so wiring
     this up means adding a real path through ``VoiceBridge`` first. This
     scaffold returns a plain dict describing what a caller would need,
     without touching the engine registry or voice bridge.
@@ -570,7 +568,7 @@ def build_voice_asset_from_download(
 
 
 def annotate_from_card(card: HFVoiceCardMetadata) -> dict[str, Any]:
-    """Pre-fill voice metadata fields from the HF card (plan §4 step 6).
+    """Pre-fill voice metadata fields from the HF card.
 
     Returns a plain dict — this module does not call
     ``app.domain.voices.metadata.update_voice_metadata`` directly to stay
@@ -692,7 +690,7 @@ def upload_voice_to_hub(
 ) -> str:
     """Push a voice bundle folder to ``hub_id``, auto-setting the anchor tag + ``as-*`` tags.
 
-    ``token`` is required for upload (plan §9 decided). The token value is
+    ``token`` is required for upload. The token value is
     never included in the returned commit id, in any log line, or in the
     files pushed — it is used only as a call-time credential handed to the
     client.

@@ -94,7 +94,7 @@ def test_char_count_uses_stripped_text_matching_render_pipeline_weight(db_conn):
 
 
 def test_segments_ordered_by_start_offset_not_segment_order(db_conn):
-    """Per 01-map.md's ordering decision: segment_order is a derived
+    """Ordering decision: segment_order is a derived
     convenience column, not authoritative -- ORDER BY start_offset is.
     Insert rows whose segment_order and start_offset disagree and confirm
     the summary orders by start_offset.

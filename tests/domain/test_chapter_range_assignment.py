@@ -65,7 +65,7 @@ def _text_to_character(chapter_id: str) -> dict[str, str | None]:
 
 
 # --------------------------------------------------------------------------- #
-# Unit-level: the snapping helper itself (boundary cases from 01-map.md risks)
+# Unit-level: the snapping helper itself (boundary cases)
 # --------------------------------------------------------------------------- #
 
 def test_snap_offset_zero_unchanged():

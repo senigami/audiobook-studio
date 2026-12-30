@@ -7,7 +7,7 @@
  * 1.6.0 §5.2). Reuses the Library cover-size slider CSS classes (`ns-size-*`) so the zoom
  * control matches that look without any new CSS for the slider chrome.
  *
- * Bounded discrete presets (spec §5.2, 00-audit-report.md §F decision 4):
+ * Bounded discrete presets (audio-player.md §5.2):
  * zoom-in is capped by available peak resolution (`availablePeaks`,
  * `duration`); zoom-out is always capped at the widest preset (120s) — the
  * minimap, not this control, owns whole-clip navigation.

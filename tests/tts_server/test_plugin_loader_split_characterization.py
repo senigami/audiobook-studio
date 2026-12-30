@@ -1,6 +1,6 @@
 """Characterization tests for the plugin_loader.py -> plugin_manifest.py split.
 
-Written BEFORE the split (Task 001 of simplification-005) to pin down the
+Written BEFORE the split  to pin down the
 current observable behavior of ``discover_plugins``, ``_load_plugin``,
 ``_validate_manifest``, and ``_import_engine_class``. These must pass
 identically before and after the functions are moved: the manifest-parsing

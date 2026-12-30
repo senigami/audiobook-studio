@@ -1,7 +1,7 @@
 # Performance Script Format
 
 ```
-spec_version: 1.4.0
+spec_version: 1.4.1
 status: active
 updated: 2026-12-30
 sources:
@@ -21,6 +21,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.4.1 | 2026-12-30 | Correction: a `rendering` override can send a stage direction to an engine. |
 | 1.4.0 | 2026-12-30 | Added the annotation rules (sparse, provider-neutral) and one line per segment kind. Removed pointers to the deleted planning folder. |
 | 1.3.0 | 2026-12-29 | The cue editor promises only what is sent: typed text with no letters, a pace mixing words and numbers, a normal speed typed as a number and a chosen intensity the engine cannot act are named as ignored. It judges each line by its voice's own model. |
 | 1.2.0 | 2026-12-29 | Cues reach engines that act them: volume presets `whisper`, `soft`, `loud`, `shout`; the mixed render path now sends the cue as the request `script`. |
@@ -63,7 +64,7 @@ Validation: `validate_performance_data(raw: dict) -> PerformanceData` (`app/doma
 | `narration` | Spoken by the narrator. |
 | `dialogue` | A line spoken by a character. |
 | `attribution` | "Marcus whispered" text; may be spoken or left out by rendering mode. |
-| `stage_direction` | A direction to the performer; never sent to an engine in the standard audiobook. |
+| `stage_direction` | A direction to the performer; not sent to an engine in the standard audiobook unless the line's own `rendering` override says so. |
 | `action_context` | Action text that may be narrated or used as context for nearby lines. |
 | `vocalization` | A non-verbal human sound (laugh, sob, gasp, sigh, scream, cough). |
 | `sfx` | A sound effect. |

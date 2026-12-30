@@ -31,7 +31,7 @@ export interface SuggestionResult {
     sampleText: string | null;
 }
 
-// --- Scoring weights (task spec, "Algorithm" step 2) ---------------------
+// --- Scoring weights ---------------------
 const CLASS_MATCH_POINTS = 3;
 const GENDER_MATCH_POINTS = 1;
 const AGE_MATCH_POINTS = 1;

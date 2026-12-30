@@ -10,10 +10,10 @@ through (INV-2) -- no exporter is allowed its own ad-hoc interpretation of
 raw `performance_data`. This task builds resolution only; it does not
 produce engine-specific output (SSML, provider JSON, etc. -- task 011).
 
-Two doc-01 inconsistencies resolved here, with reasoning:
+Two inconsistencies resolved here, with reasoning:
 
 1. `convert_or_omit` (an action_context example value) is not
-   one of the 8 canonical RenderingValues (SS8). It resolves to
+   one of the 8 canonical RenderingValues. It resolves to
    `use_as_context_only`, matching the segment's own `inferred_state`
    mechanism: the segment isn't spoken, but its content still informs how
    neighboring segments render.
@@ -115,7 +115,7 @@ _DEFAULT_MATRIX: dict[SegmentKind, dict[RenderingMode, RenderingValue]] = {
 @dataclass
 class CanonicalSegment:
     """A segment's kind, parsed performance_data, and provenance flags needed
-    to walk the SS9 precedence chain (ai_suggested/locked come from the
+    to walk the precedence chain (ai_suggested/locked come from the
     dedicated chapter_segments columns task 001 added, not performance_data)."""
 
     kind: SegmentKind
@@ -127,7 +127,7 @@ class CanonicalSegment:
 
 @dataclass
 class RenderingDefaults:
-    """Caller-supplied default tiers for SS9's precedence chain. Any tier left
+    """Caller-supplied default tiers for the precedence chain. Any tier left
     as None simply falls through to the next tier, ending at the built-in
     kind x mode default matrix. No new DB tables back these tiers in this PR
     (owner decision) -- callers that have scene/chapter/book defaults pass

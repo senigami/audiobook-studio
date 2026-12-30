@@ -1,7 +1,7 @@
 # Plugin Contract
 
 ```
-spec_version: 1.28.0
+spec_version: 1.28.1
 updated: 2026-12-30
 status: active
 sources:
@@ -35,6 +35,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.28.1 | 2026-12-30 | Corrections to the StudioPluginContext table: the bridge error type, forced job writes, and `update_queue_row` and `update_queue_item` defaults. |
 | 1.28.0 | 2026-12-30 | New "StudioPluginContext" section: every context method, written from `context.py`. |
 | 1.27.0 | 2026-12-29 | `cue_support` adds `values`, `labels` and `default`, so a voice that saves its own value can be judged; `cue_unsupported` accepts `intensity`. New `GET /api/engines/{id}/busy`. |
 | 1.26.0 | 2026-12-29 | Optional `behavior.cue_unsupported`; an engine already on may change a setting while unverified (turning one on still needs a passed check). |
@@ -366,15 +367,15 @@ context. Each method is a thin wrapper over a host function;
 
 | Area | Method | Does |
 |---|---|---|
-| Job | `update_job_progress(job_id, ...)` | Writes the job fields passed (`None` means unchanged). Listeners are told whenever a field changes. `broadcast=True` (the default) is a forced write: it also tells them when nothing changed, and it skips the guards against updating a finished job or moving status or progress backwards. |
+| Job | `update_job_progress(job_id, ...)` | Writes the job fields passed (`None` means unchanged). Listeners are told whenever a field changes. `broadcast=True` (the default) is a forced write: it also tells them when nothing changed, and it skips the guards against moving status or progress backwards. On a finished job it can change fields or the final status, but it never puts the job back to running (a `queued` or `preparing` status resets a finished job, forced or not). |
 | Job | `update_job_fields(job_id, broadcast=False, ...)` | Writes any job fields, for render tracking that `update_job_progress` does not cover. |
 | Job | `is_cancelled(job_id)` | True when the job's status is `cancelled`; poll it at the top of each render loop. |
 | Job | `run_voice_job(job)` | Runs the shared voice build/test handler, passing it `job.extra`, and returns a `JobResult`. |
 | Events | `emit_segment_progress(chapter_id, segment_id, job_id, progress)` | Sends a `segments.progress` frame (0.0 to 1.0 within the segment). |
 | Events | `emit_segment_started(chapter_id, segment_id, job_id)`, `emit_segment_saved(..., audio_file_path, duration_sec)` | Pass an `event` field to the job broadcaster. They do not send a `segments.progress` frame: they send `jobs.lifecycle` and `chapters.progress` frames with status `queued`. No bundled plugin calls them. |
 | Events | `broadcast_segments_updated(chapter_id)` | Tells browsers to reload the chapter's segments. |
-| Events | `update_queue_row(job_id, status, progress, ...)` | Sends a queue invalidation only. Nothing is persisted, and `progress` and `eta_seconds` are not sent. |
-| Events | `update_queue_item(job_id, ...)` | Writes the queue row (`status`, `audio_length_seconds`, `force_chapter_id`, `output_file`, `error`, `chapter_scoped`). |
+| Events | `update_queue_row(job_id, status, progress, ...)` | Sends a queue invalidation only. Nothing is persisted. `message` is the reason text; without one, the reason text is built from `progress` and `status`. `eta_seconds` is not sent. |
+| Events | `update_queue_item(job_id, ...)` | Writes the queue row (`status`, `audio_length_seconds`, `force_chapter_id`, `output_file`, `error`, `chapter_scoped`). Leaving out `status` writes an empty status. |
 | Voice | `get_speaker_wavs(profile)` | Reference WAV paths as a list, empty when there are none. |
 | Voice | `get_voice_profile_dir(profile)` | The profile folder as a string. |
 | Voice | `get_voice_settings(profile)` | The profile's saved voice settings. |
@@ -388,7 +389,7 @@ context. Each method is a thin wrapper over a host function;
 | Segments | `update_segments_status_bulk(segment_ids, status)` | Sets the status of several rows without a broadcast. |
 | Segments | `cleanup_orphaned_segments(chapter_id)` | Deletes audio files in the chapter's segments folder that no row names. It deletes no rows. |
 | Segments | `get_chapter_segments_counts(chapter_id)` | `(done, total)`. |
-| Synthesis | `generate_via_bridge(engine, text, out_wav, ...)` | Synthesizes through the TTS Server; returns 0 on success, raises `BridgeError`. |
+| Synthesis | `generate_via_bridge(engine, text, out_wav, ...)` | Synthesizes through the TTS Server; returns 0 on success, raises `EngineBridgeError`. |
 | Synthesis | `get_behavior(engine_id)` | The manifest's normalized `behavior` dict. |
 | Text | `get_text_chunk_limit(engine_id)`, `get_sanitize_categories(engine_id)` | The engine's chunk limit and safe-mode categories. |
 | Text | `sanitize_text(text, categories=None)`, `split_long_sentences(text, char_limit)` | Safe-mode cleanup; both return a string. |

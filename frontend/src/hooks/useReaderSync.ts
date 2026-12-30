@@ -55,8 +55,7 @@ function findActiveGroupIndex(groups: ChapterTimingGroup[], positionMs: number):
 
 /**
  * Derives the active reading position from the player bus, gated to this
- * chapter's own playback (synced-reader plan, `03-reader-frontend.md` "Sync
- * engine" + `01-findings.md` §5).
+ * chapter's own playback (synced reader).
  *
  * Gate first: if the bus isn't scoped to `'chapter'` and playing THIS
  * chapter's audio URL, this returns the all-null/not-tracking shape

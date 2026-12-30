@@ -245,7 +245,7 @@ def api_get_chapter_timing(project_id: str, chapter_id: str):
     Unlike the ``peaks`` asset above, this route never lazily recomputes: a
     missing, corrupt, version-mismatched, or stale (audio re-rendered since
     the sidecar was written) sidecar is always a 404 — timing sidecars are a
-    finalization-time product only (synced-reader plan, Task 5).
+    finalization-time product only.
     """
     # Rule 9: Early validation of user-provided ID. Unlike the generic asset
     # route above, this dedicated route must not let an invalid id surface as

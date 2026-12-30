@@ -1,7 +1,7 @@
 """Re-export shim — the SDK contract types moved to ``studio_plugin_sdk.types``.
 
 Kept so every existing ``app.engines.voice.sdk`` importer keeps working with
-identical object identity (plan 010 invariant 1). New code should import from
+identical object identity. New code should import from
 ``studio_plugin_sdk`` directly.
 """
 

@@ -5,7 +5,7 @@
  *
  * Count-based variant switcher: renders a horizontal roving-tabindex
  * strip when a character has <=4 variants, or a vertical roving-tabindex
- * rail otherwise (see 01-map.md "Parts" > Variant switcher, Connection 7).
+ * rail otherwise.
  * Both modes share one row subcomponent (name, engine·speed, performance-tag
  * chips, play/pause, default-star) so the two layouts can never drift apart
  * on default-star/tag-chip behavior.

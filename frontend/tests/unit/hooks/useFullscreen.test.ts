@@ -3,7 +3,7 @@
  *
  * Mocks: the Fullscreen API (`element.requestFullscreen`, `document.exitFullscreen`,
  * `document.fullscreenElement`, the `fullscreenchange` event) — jsdom does not
- * implement it (confirmed by Task 1's findings, 01-findings.md). Does NOT mock
+ * implement it. Does NOT mock
  * the hook under test.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';

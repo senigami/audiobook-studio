@@ -110,7 +110,7 @@ def test_delete_project_no_path(db_conn, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Task 005 (north_star_screen_parity) — derived project status.
+# Derived project status.
 #
 # list_projects() must return a "status" field computed from chapter-lifecycle
 # aggregates already in the DB (chapter count, chapters with segments, chapters
@@ -161,7 +161,7 @@ def test_list_projects_status_casting_when_one_of_two_chapters_rendered(db_conn)
 
 
 # ---------------------------------------------------------------------------
-# Task 006 (north_star_screen_parity) — Library "Continue" section.
+# Library "Continue" section.
 #
 # list_projects() already computes chapter_count/chapters_rendered_count in
 # its aggregate SQL to derive `status`, but previously discarded (popped) them

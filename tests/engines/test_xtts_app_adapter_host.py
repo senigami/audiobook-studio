@@ -143,6 +143,6 @@ def test_xtts_adapter_satisfies_the_sdk_protocol_without_inheriting():
 
 
 def test_xtts_adapter_drops_the_stubs_removed_in_sdk_1_5():
-    """Plan 06 PL-5: the two raising stubs are gone from the bundled adapter."""
+    """PL-5: the two raising stubs are gone from the bundled adapter."""
     assert not hasattr(XttsVoiceEngine, "validate_environment")
     assert not hasattr(XttsVoiceEngine, "build_voice_asset")

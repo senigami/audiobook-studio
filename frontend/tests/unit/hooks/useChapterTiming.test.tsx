@@ -1,8 +1,8 @@
 /**
  * useChapterTiming.test.tsx
  *
- * Tests for frontend/src/hooks/useChapterTiming.ts (synced-reader plan,
- * Task 7) — fetches GET /api/projects/{projectId}/chapters/{chapterId}/timing
+ * Tests for frontend/src/hooks/useChapterTiming.ts (synced
+ * reader) — fetches GET /api/projects/{projectId}/chapters/{chapterId}/timing
  * and returns `{ groups, audioDurationMs } | null`.
  *
  * Mocks (R2 — boundaries outside the unit): `fetch` only. The hook's own

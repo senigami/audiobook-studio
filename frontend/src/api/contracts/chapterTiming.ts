@@ -1,5 +1,5 @@
-// Contract for the `chapter_segment_timing` sidecar (synced-reader plan,
-// backend Tasks 2-5: app/domain/chapters/timing.py `ChapterGroupTiming` +
+// Contract for the `chapter_segment_timing` sidecar (synced reader,
+// backend: app/domain/chapters/timing.py `ChapterGroupTiming` +
 // `validate_timing_sidecar`, served at
 // GET /api/projects/{project_id}/chapters/{chapter_id}/timing
 // (app/api/routers/chapters_assets.py `api_get_chapter_timing`)).

@@ -1,7 +1,7 @@
 /**
  * recordingPromptSuggester.test.ts — Task 002
  *
- * Note on file location: the task spec named `frontend/src/pages/Voices/components/metadata/
+ * Note on file location: the original spec named `frontend/src/pages/Voices/components/metadata/
  * recordingPromptSuggester.test.ts` as the exact file, but `frontend/vitest.config.ts`'s
  * `include` only globs `tests/unit/**\/*.test.{ts,tsx}` (no test file anywhere in this repo
  * is colocated under `src/`) — a test placed under `src/` would silently never run. This

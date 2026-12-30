@@ -406,7 +406,7 @@ class StudioPluginContext:
     ) -> int:
         """Send a synthesis request to the TTS Server via the bridge.
 
-        Returns 0 on success.  Raises ``BridgeError`` on failure.
+        Returns 0 on success.  Raises ``EngineBridgeError`` on failure.
 
         ``voice_profile_dir``, ``voice_asset_id``, ``reference_sample`` and
         ``model`` carry per-voice inputs for engines that read them (cloud

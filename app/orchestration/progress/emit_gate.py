@@ -1,6 +1,6 @@
 """Emit rate-limit gate for the progress service.
 
-Split out of ``ProgressService`` (LF-6, simplification/04_large_file_splits.md).
+Split out of ``ProgressService`` (LF-6).
 Mixed into ``ProgressService`` via ``EmitGateMixin`` so ``self._lock``,
 ``self.monotonic_clock``, ``self.min_progress_delta``, ``self.max_silence_seconds``,
 ``self._last_payload_by_job``, and ``self._last_emit_tick_by_job`` stay

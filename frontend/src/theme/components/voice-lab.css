@@ -502,8 +502,7 @@
 }
 
 /* ---------------------------------------------------------------------------
- * Voice modals (New/Rename/Add Variant/Move Variant) — styling_separation_execution
- * task 006, shared patterns extracted from VoiceModals.tsx
+ * Voice modals (New/Rename/Add Variant/Move Variant) — shared patterns extracted from VoiceModals.tsx
  * --------------------------------------------------------------------------- */
 
 .voice-modal-overlay {

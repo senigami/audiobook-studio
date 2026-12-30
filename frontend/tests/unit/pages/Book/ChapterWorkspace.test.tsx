@@ -121,7 +121,7 @@ describe('ChapterWorkspace', () => {
 
   // ── Director's Console ──────────────────────────────────────────────────────
 
-  // ── Embedded read-along reader (synced-reader plan, Task 9) ─────────────────
+  // ── Embedded read-along reader (synced reader) ─────────────────
 
   // ── Chapter title shown in header ───────────────────────────────────────────
 

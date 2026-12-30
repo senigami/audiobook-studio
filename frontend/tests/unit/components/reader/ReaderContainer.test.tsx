@@ -1,8 +1,8 @@
 /**
  * ReaderContainer.test.tsx
  *
- * Tests for frontend/src/components/reader/ReaderContainer.tsx (synced-reader
- * plan, Task 8) — the embedded / expanded (full browser) / OS-fullscreen
+ * Tests for frontend/src/components/reader/ReaderContainer.tsx (synced
+ * reader) — the embedded / expanded (full browser) / OS-fullscreen
  * display-state escalation. `ReaderView` is rendered for real (not mocked —
  * R2: this file is named for ReaderContainer, and ReaderView is its own
  * collaborator, not an external boundary); the external boundary mocked here
@@ -160,7 +160,7 @@ describe('ReaderContainer', () => {
     expect(screen.queryByLabelText(/enter fullscreen/i)).toBeNull();
   });
 
-  // ── startExpanded (synced-reader plan, Task 9 — standalone reader route) ───
+  // ── startExpanded (standalone reader route) ───
   it('starts directly in the expanded (dialog) state when startExpanded is true', () => {
     render(<ReaderContainer {...baseProps()} startExpanded />);
     const dialog = screen.getByRole('dialog');

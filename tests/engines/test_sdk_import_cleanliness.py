@@ -1,4 +1,4 @@
-"""SDK cleanliness gate (plan 010): studio_plugin_sdk/ must not depend on app.*.
+"""SDK cleanliness gate: studio_plugin_sdk/ must not depend on app.*.
 
 Confirmed boundary:
 - ZERO module-level ``app.*`` imports anywhere in ``studio_plugin_sdk/``.

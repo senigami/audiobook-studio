@@ -341,7 +341,7 @@ def api_delete_project_backup(project_id: str, filename: str):
 def api_restore_project_backup(project_id: str, filename: str):
     """Restore chapter WAV + timing sidecar from a previously saved backup.
 
-    Scoped recovery (synced_reader plan Task 6b, owner-approved addition):
+    Scoped recovery (synced reader, owner-approved addition):
     writes the chapter WAV and its paired timing sidecar back into a
     chapter's audio directory so the reader works immediately post-restore,
     even when the archive contains no segment WAVs. This restores audio

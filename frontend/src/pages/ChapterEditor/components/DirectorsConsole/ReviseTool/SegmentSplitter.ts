@@ -10,7 +10,7 @@
  *
  * No React, no I/O — a plain function so it's trivially unit-testable in
  * isolation.
- * The "passive (non-blocking) indicator" the design doc calls for when a
+ * The "passive (non-blocking) indicator" wanted when a
  * segment runs long is a `ReviseToolBody`/UI-level concern, not this
  * function's job — this function only decides whether/where to split.
  */

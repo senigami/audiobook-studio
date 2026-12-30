@@ -1,4 +1,4 @@
-"""Tests for the check_output QA hook (Item 2 of plugin_contract_qa_hooks_plan).
+"""Tests for the check_output QA hook.
 
 Covers:
 - StudioTTSEngine ABC default accepts all (T1)

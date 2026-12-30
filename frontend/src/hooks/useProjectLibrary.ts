@@ -31,7 +31,7 @@ export const useProjectLibrary = (onSelectProject?: (projectId: string) => void)
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
     const [sortOption, setSortOption] = useState<'updated-desc' | 'created-desc' | 'series-asc' | 'title-asc' | 'title-desc'>('updated-desc');
 
-    // "In Progress" quick filter (task 005, north_star_screen_parity): a
+    // "In Progress" quick filter (task 005): a
     // separate filter dimension from sort — narrows to projects whose
     // derived status is 'drafting' or 'casting' (not yet fully rendered).
     // Projects without a status field (e.g. stale caches) are treated as not

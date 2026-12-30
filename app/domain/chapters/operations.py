@@ -603,7 +603,7 @@ def compact_script_view(chapter_id: str, base_revision_id: str | None = None) ->
 
     #232 Task 006: also maintains start_offset/end_offset/text_hash for the
     merged row (derived from the two halves' own offsets), tombstones both
-    invalidated audio files (the task file names only the right segment's,
+    invalidated audio files (not only the right segment's,
     but the merge's own UPDATE also nulls the LEFT segment's audio_file_path
     -- confirmed against the code, not assumed), refuses a merge that would
     exceed the target engine's chunk limit, bumps chapters.render_epoch once
@@ -873,7 +873,7 @@ def _snap_offset_to_word_boundary(text: str, offset: int, boundary: Literal["sta
     A ``start`` offset landing mid-word snaps backward to the word's start; an
     ``end`` offset landing mid-word snaps forward to the word's end (including
     any trailing punctuation with no space, since punctuation attaches to the
-    preceding word per the design doc's snapping rule). Offsets already at 0,
+    preceding word per the snapping rule). Offsets already at 0,
     at ``len(text)``, or sitting on a whitespace boundary are returned unchanged.
 
     Whitespace is Python's ``str.isspace()``; the frontend twin uses JS ``/\\s/``.

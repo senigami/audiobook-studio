@@ -6,8 +6,7 @@ persisted segment state.
 
 INV-6 (character-weight-not-sentence-count): every percent/progress
 calculation here is weighted by character count, never by segment/sentence
-count. See the owner's explicit requirement in
-``tasks/007-chapter-summary-function.md``: "we don't care about sentences,
+count. The owner's explicit requirement: "we don't care about sentences,
 ever."
 
 Character-count unit is pinned to the STRIPPED text length
@@ -59,7 +58,7 @@ def get_chapter_summary(conn, chapter_id: str) -> ChapterSummary:
     """Return the canonical progress/status summary for one chapter.
 
     Reads `chapter_segments` ordered by `start_offset` (the authoritative
-    ordering per 01-map.md -- `segment_order` is a derived convenience
+    ordering; `segment_order` is a derived convenience
     column, not read here). A single query; no in-memory caching across
     calls -- this is meant to be cheap enough to call on every relevant
     read.

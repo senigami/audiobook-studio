@@ -13,8 +13,7 @@ export interface ReaderViewProps {
   /** Resolves a segment id to its display text; ReaderView doesn't fetch/own segment text itself. */
   segmentTextById: (segmentId: string) => string;
   /**
-   * Optional convenience seek-to-start of the active group (03-reader-frontend.md
-   * "Bidirectional seek" — "Clicking the active reader block MAY be a
+   * Optional convenience seek-to-start of the active group (bidirectional seek: "Clicking the active reader block MAY be a
    * convenience seek-to-start of that group"). ReaderView stays display-driven:
    * it never seeks itself, it only reports the click — the caller decides what
    * "seek" means (e.g. `playerBus.seek(activeGroup.start_ms / 1000)`).
@@ -69,8 +68,7 @@ function groupText(group: ChapterTimingGroup, segmentTextById: (segmentId: strin
 }
 
 /**
- * The "player-piano" focal block (synced-reader plan, `03-reader-frontend.md`
- * "ReaderView"). Shows a small scoped window, not the whole chapter: the
+ * The "player-piano" focal block (synced reader). Shows a small scoped window, not the whole chapter: the
  * active group as the focal block with prev/next rendered faint for
  * continuity. `ReaderContainer` renders this identically across all three
  * display states — only the surrounding chrome/size changes there.

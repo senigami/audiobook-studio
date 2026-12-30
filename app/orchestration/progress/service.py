@@ -106,7 +106,7 @@ class ProgressService(EmitGateMixin, EnrichMixin):
         self._segment_start_wall: dict[str, float] = {}
         # RLock guards per-job state R-M-W (leaf lock — MUST NOT be held while
         # calling into app.db.state_jobs or any function that acquires _STATE_LOCK;
-        # see D7 deadlock constraint in the task spec).
+        # the D7 deadlock constraint).
         self._lock = threading.RLock()
         # #336 terminal latch: job_id -> first terminal status (EmitGateMixin).
         self._terminal_latch: OrderedDict[str, object] = OrderedDict()

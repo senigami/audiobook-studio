@@ -4,8 +4,8 @@ A tombstone row records that a segment audio filename was intentionally
 invalidated (by resync, or by the write-back guard discarding a stale
 render) and has become a GC deletion candidate. Writing one on invalidation
 and clearing one on a successful re-render belong to those call sites
-(Task 002/003, per ``01-map.md``'s Locking/GC parts and this task's own
-"Who writes tombstones"/"Who clears tombstones" sections) — this module is
+(Task 002/003, see data-model.md on segment
+audio artifacts) — this module is
 just the shared SQL so neither call site hand-rolls it.
 """
 from __future__ import annotations

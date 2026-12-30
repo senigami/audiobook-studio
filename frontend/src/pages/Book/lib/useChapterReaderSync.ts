@@ -17,12 +17,12 @@ export interface UseChapterReaderSyncResult {
 }
 
 /**
- * Shared read-along wiring (synced-reader plan, Task 9 "entry points"): fetches
+ * Shared read-along wiring (synced reader): fetches
  * this chapter's segments (for `segmentTextById`) and combines
  * `useChapterTiming` + the global `playerBus` + `useReaderSync` into the
  * props `ReaderContainer`/`ReaderView` need — plus a click-to-seek handler
- * for the reader's own focal block (03-reader-frontend.md's "Bidirectional
- * seek": no existing per-segment list lives in the Book tab outside the
+ * for the reader's own focal block (bidirectional
+ * seek: no existing per-segment list lives in the Book tab outside the
  * chapter editor, so the reader block itself is the click-to-seek surface).
  *
  * Used by both entry points (`ChapterReaderCard`'s embedded card and the
@@ -66,7 +66,7 @@ export function useChapterReaderSync(
   const sync = useReaderSync(timing, playerBus, chapterAudioUrl ?? '');
 
   // Bidirectional seek (convenience seek-to-start of the active group): the
-  // bus position stays the single source of truth (03-reader-frontend.md) —
+  // bus position stays the single source of truth —
   // this handler's only job is to call `seek`, never to touch reader state
   // directly. The reader then reacts automatically via `useReaderSync`.
   const onActiveBlockClick = useCallback(() => {

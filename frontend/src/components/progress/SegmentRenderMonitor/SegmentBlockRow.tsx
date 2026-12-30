@@ -76,7 +76,7 @@ function blockStyle(s: SegmentRenderMonitorSegment): React.CSSProperties {
 export interface SegmentBlockRowProps {
   segments: SegmentRenderMonitorSegment[];
   /** Row height in px — the full field uses 10, the condensed peek strip uses a
-   * few px per the design doc's "a narrow (a few px tall) condensed block row". */
+   * few px: "a narrow (a few px tall) condensed block row". */
   height: number;
   ariaLabel: string;
   /**

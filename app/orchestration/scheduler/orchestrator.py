@@ -601,7 +601,7 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
 
     def _emit_chapter_timing_sidecar(self, context: TaskContext) -> None:
         """Proactively write the reader-sync timing sidecar for a just-finalized
-        chapter (synced-reader Task 4).
+        chapter (synced reader).
 
         Sibling of ``_emit_chapter_peaks_sidecar``, fired at the same single
         engine-agnostic completion point in ``submit()`` so it covers the XTTS

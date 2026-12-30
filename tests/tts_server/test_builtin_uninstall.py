@@ -1,4 +1,4 @@
-"""Built-in plugin uninstall protection (plan 05 Group 4 / M2).
+"""Built-in plugin uninstall protection.
 
 ``DELETE /engines/{engine_id}`` must refuse to uninstall a plugin whose
 engine id is on Studio's built-in allow-list (mixed is the shipped case), must

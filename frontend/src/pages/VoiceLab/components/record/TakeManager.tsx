@@ -8,8 +8,8 @@
  * to WAV (`transcodeToWav.ts`) and hands the resulting `File[]` — each with
  * a unique filename — to the existing `uploadFiles` sink via `onFinalize`.
  *
- * Keyboard shortcuts (documented here per task 009's completion report,
- * since the full set is split across two task files):
+ * Keyboard shortcuts (documented here
+ * since the full set is split across files):
  *   - Space: start/stop recording (task 008, wired at the record-mode
  *     container level above this component -- originally `SamplesTab`,
  *     migrated to `VariantEditor` by voices-variants-round2 task 009)
@@ -19,7 +19,7 @@
  * Both Enter and R are ignored while focus is on a text input/select so
  * typing "r" or submitting a form field doesn't accidentally trigger them.
  *
- * Note (R1 from 01-map.md, left as an explicit open call, not resolved
+ * Note (R1, left as an explicit open call, not resolved
  * here): this task does not merge or retire `RecordingGuide.tsx` — that
  * disposition call belongs to task 007/P7, not P8.
  */

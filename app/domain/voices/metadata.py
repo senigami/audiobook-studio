@@ -346,7 +346,7 @@ def cast_voices(
         contract_version: Declared by caller; unknown major → ValueError.
 
     Returns:
-        Recommendation output dict matching the casting contract (§2.2).
+        Recommendation output dict matching the casting card contract (voice-bundles.md §9).
 
     Raises:
         ValueError: Unknown contract_version or card_version major.

@@ -9,8 +9,8 @@ export type ReaderDisplayState = 'embedded' | 'expanded' | 'fullscreen';
 export interface ReaderContainerProps extends ReaderViewProps {
   /**
    * Mount straight into the "expanded" (full-browser overlay) display state
-   * instead of "embedded" — used by the standalone reader route (synced-reader
-   * plan, Task 9 "entry points"), where a small 320px embedded card floating
+   * instead of "embedded" — used by the standalone reader route (synced
+   * reader), where a small 320px embedded card floating
    * alone on an otherwise-blank page reads oddly; the existing full-browser
    * overlay chrome (close/fullscreen controls) already IS the "full page"
    * presentation, so this reuses it rather than adding a fourth display state.
@@ -49,8 +49,8 @@ const TOOLBAR_STYLE: CSSProperties = {
 const READER_BODY_STYLE: CSSProperties = { flex: 1, minHeight: 0 };
 
 /**
- * `ReaderContainer` — display-state escalation (synced-reader plan,
- * `03-reader-frontend.md` "Display-state escalation"): embedded (compact
+ * `ReaderContainer` — display-state escalation (synced
+ * reader): embedded (compact
  * card) -> expanded (full-browser overlay) -> OS fullscreen. `ReaderView` is
  * rendered identically across all three; only the surrounding chrome/size
  * changes here.

@@ -140,7 +140,7 @@ class CastingBriefModel(BaseModel):
 def cast_voices_endpoint(body: CastingBriefModel):
     """Casting recommendation: rank voices for a character brief.
 
-    Input and output match the casting contract (plan §2.2).
+    Input and output match the casting card contract (voice-bundles.md §9).
     Unknown ``contract_version`` major or ``card_version`` major → 422.
     """
     try:

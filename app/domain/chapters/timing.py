@@ -1,4 +1,4 @@
-"""Canonical `chapter_segment_timing` sidecar JSON schema (synced-reader task 002).
+"""Canonical `chapter_segment_timing` sidecar JSON schema (synced reader).
 
 Defines the typed shape of the `<chapter_wav_stem>.timing.json` sidecar written
 alongside a rendered chapter WAV, matching

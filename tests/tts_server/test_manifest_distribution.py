@@ -1,4 +1,4 @@
-"""Tests for the optional manifest ``distribution`` block (plan 05 §1.2).
+"""Tests for the optional manifest ``distribution`` block.
 
 The block is OPTIONAL (absent → valid) but when present it must be shaped:
 a dict whose known fields carry the right types. Free-form garbage in a

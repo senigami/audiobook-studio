@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { LibraryContinueSection } from '@/pages/ProjectLibrary/components/LibraryContinueSection';
 import type { Project } from '@/types';
 
-// Task 006 (north_star_screen_parity) — Library "Continue" section.
+// Library "Continue" section.
 //
 // Scoped-down per the task's Step 1.3 allowance: status line + a *static*
 // rendered-fraction progress bar (chapters_rendered_count / chapter_count,

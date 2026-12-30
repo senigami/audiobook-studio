@@ -1,6 +1,6 @@
 """§4A progress-contract math kernel for the progress service.
 
-Split out of ``ProgressService`` (LF-6, simplification/04_large_file_splits.md),
+Split out of ``ProgressService`` (LF-6),
 the second half after ``emit_gate.py``. Mixed into ``ProgressService`` via
 ``EnrichMixin``; the code moved verbatim, so ``self._lock`` and every ring,
 cache and tracker dict stay ``ProgressService`` instance attributes set in its
