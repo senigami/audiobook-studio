@@ -171,13 +171,13 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
     : null;
   const estimatedGeneration = analysisChapter?.predicted_audio_length ?? null;
 
-  const finishPlaySave = (saved: boolean) => {
+  const finishPlaySave = (outcome: 'saved' | 'failed' | 'cancelled') => {
     const resolve = playSaveRef.current;
     playSaveRef.current = null;
     setSavingForPlay(false);
     setPreviewOpen(false);
-    if (!saved) chapterText.releaseAutosave();
-    resolve?.(saved);
+    if (outcome !== 'saved') chapterText.releaseAutosave({ sendSoon: outcome === 'failed' });
+    resolve?.(outcome === 'saved');
   };
 
   const saveForPlay = async () => {
@@ -188,12 +188,12 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
     if (!chapterText.isHolding()) return false;
     if (!preview) {
       emitToast("Couldn't check what would change. Nothing was saved.", undefined, { tone: 'error' });
-      chapterText.releaseAutosave();
+      chapterText.releaseAutosave({ sendSoon: true });
       return false;
     }
     if (preview.lost_assignments_count === 0) {
       const saved = await chapterText.confirmResync(false);
-      if (!saved) chapterText.releaseAutosave();
+      if (!saved) chapterText.releaseAutosave({ sendSoon: true });
       return saved;
     }
     setSavingForPlay(true);
@@ -208,7 +208,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
 
   const handleConfirmResync = async (render: boolean) => {
     if (savingForPlay) {
-      finishPlaySave(await chapterText.confirmResync(false));
+      finishPlaySave(await chapterText.confirmResync(false) ? 'saved' : 'failed');
       return;
     }
     const saved = await chapterText.confirmResync(render);
@@ -349,7 +349,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
         onConfirm={() => void handleConfirmResync(true)}
         onApply={savingForPlay ? undefined : () => void handleConfirmResync(false)}
         confirmLabel={savingForPlay ? 'Commit and Play' : undefined}
-        onCancel={() => (savingForPlay ? finishPlaySave(false) : setPreviewOpen(false))}
+        onCancel={() => (savingForPlay ? finishPlaySave('cancelled') : setPreviewOpen(false))}
         loading={chapterText.previewLoading || chapterText.resyncing}
       />
     </section>

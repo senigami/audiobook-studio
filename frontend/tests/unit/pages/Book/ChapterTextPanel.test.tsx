@@ -578,6 +578,18 @@ describe('ChapterTextPanel save for Play', () => {
     expect(sent()).toEqual([{ text_content: `${typed} and more`, base_revision: 'rev-0' }]);
   });
 
+  it('does not save by itself after Cancel, only on leaving', async () => {
+    vi.useFakeTimers();
+    const view = await typeAndPlay();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(sent()).toEqual([]);
+    view.unmount();
+    await act(async () => {});
+    expect(sent()).toHaveLength(1);
+  });
+
   it('autosaves again after a Play save that failed', async () => {
     vi.useFakeTimers();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);

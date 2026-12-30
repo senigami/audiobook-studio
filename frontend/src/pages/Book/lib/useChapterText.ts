@@ -202,25 +202,29 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
    * When the server holds a text we sent, carry on from its revision.
    */
   const putText = async (chapterId: string, save: NonNullable<ReturnType<typeof textSave>>, options?: { keepalive: boolean }) => {
-    const put = (body: typeof save) => (options ? api.updateChapter(chapterId, body, options) : api.updateChapter(chapterId, body));
     const unanswered = unansweredRef.current.get(chapterId) ?? [];
-    const settle = <T,>(saved: T) => {
-      unansweredRef.current.delete(chapterId);
-      return saved;
-    };
-    try {
-      return settle(await put(save));
-    } catch (error) {
-      if (!isConflict(error)) {
-        if (!unanswered.includes(save.text_content)) unansweredRef.current.set(chapterId, [...unanswered, save.text_content]);
+    const put = async (body: typeof save) => {
+      try {
+        const saved = await (options ? api.updateChapter(chapterId, body, options) : api.updateChapter(chapterId, body));
+        unansweredRef.current.delete(chapterId);
+        return saved;
+      } catch (error) {
+        if (!isConflict(error) && !unanswered.includes(body.text_content)) {
+          unansweredRef.current.set(chapterId, [...unanswered, body.text_content]);
+        }
         throw error;
       }
-      if (unanswered.length === 0) throw error;
+    };
+    try {
+      return await put(save);
+    } catch (error) {
+      if (!isConflict(error) || unanswered.length === 0) throw error;
       const server = await api.fetchChapter(chapterId);
       const held = server.text_content || '';
       if (!server.text_revision || !unanswered.some((sent) => sameText(sent, held))) throw error;
-      if (sameText(held, save.text_content)) return settle({ status: 'ok', chapter: server, lost_assignments_count: 0 });
-      return settle(await put({ ...save, base_revision: server.text_revision }));
+      if (!sameText(held, save.text_content)) return put({ ...save, base_revision: server.text_revision });
+      unansweredRef.current.delete(chapterId);
+      return { status: 'ok', chapter: server, lost_assignments_count: 0 };
     }
   };
 
@@ -417,11 +421,15 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   /** False once the screen was left: the explicit save must not happen. */
   const isHolding = () => holdRef.current !== null;
 
-  /** The explicit save did not happen: the edit is waiting again, as before. */
-  const releaseAutosave = () => {
+  /**
+   * The explicit save did not happen: the edit is waiting again, as before.
+   * `sendSoon` restarts autosave after a failure. Cancel leaves it out: the
+   * person just said no to this save, so it waits for the next key or leaving.
+   */
+  const releaseAutosave = ({ sendSoon }: { sendSoon: boolean }) => {
     holdRef.current = null;
     pendingSaveRef.current = !isProduced && !conflictRef.current && draftDiffers();
-    if (pendingSaveRef.current) setReleasedTick((tick) => tick + 1);
+    if (sendSoon && pendingSaveRef.current) setReleasedTick((tick) => tick + 1);
   };
 
   const requestResyncPreview = async (): Promise<ResyncPreviewData | null> => {
