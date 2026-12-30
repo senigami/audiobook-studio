@@ -18,7 +18,7 @@ describe('words before release', () => {
     const start = vi.fn();
     render(<AssemblyPanel availableAudiobooks={[]} onStartAssembly={start} onDeleteAudiobook={vi.fn()} onUpdateMetadata={vi.fn()} />);
     expect(screen.getByText('Assemblies are made here, from your rendered chapters.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Assemble project' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Assemble Project' })[1]);
     expect(start).toHaveBeenCalled();
   });
 

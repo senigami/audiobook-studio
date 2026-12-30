@@ -183,7 +183,7 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
                 </p>
             </div>
             <button onClick={onStartAssembly} className="btn-ghost" style={{ border: '1px solid var(--border)', marginTop: '0.5rem' }}>
-                Assemble project
+                Assemble Project
             </button>
         </div>
       )}
