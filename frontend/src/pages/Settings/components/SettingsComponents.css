@@ -217,6 +217,12 @@ a.inset-nav-row {
   display: none;
 }
 
+/* Nothing for the person to do: a plain card, not a warning. */
+.settings-callout--calm {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
 .settings-callout--error {
   border-color: var(--error-tint-border);
   background: var(--error-tint-bg);

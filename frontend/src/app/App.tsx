@@ -1,4 +1,5 @@
 import { ENGINES_CHANGED_EVENT } from '@/utils/engineEvents';
+import { useEngineFirstStartEvents } from '@/hooks/useEngineFirstStartEvents';
 import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { AppShell } from '@/app/layout/AppShell';
@@ -205,6 +206,8 @@ function App() {
   // the page: the queue slide-out, at every width.
   const openQueue = openQueueDrawer;
 
+  useEngineFirstStartEvents();
+
   useEffect(() => {
     const reload = () => { void refetchHome(); };
     window.addEventListener(ENGINES_CHANGED_EVENT, reload);
@@ -279,7 +282,7 @@ function App() {
                 {...routeTransition}
               >
                 <Routes location={location}>
-              <Route path="/" element={<WelcomePage />} />
+              <Route path="/" element={<WelcomePage engines={initialData?.engines} />} />
               <Route path="/library" element={<ProjectLibrary onSelectProject={(id) => navigate(`/project/${id}`)} speakerProfiles={initialData?.speaker_profiles || []} onOpenVoices={() => navigate('/voices')} />} />
               <Route path="/book/:bookId" element={<BookIndexRedirect />} />
               <Route path="/book/:bookId/:stage" element={

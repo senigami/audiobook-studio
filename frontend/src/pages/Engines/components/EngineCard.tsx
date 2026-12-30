@@ -123,6 +123,8 @@ export const EngineCard: React.FC<{
   const shownOutcome = verifyOutcome && verifyOutcome.ok === Boolean(displayEngine.verified) ? verifyOutcome : null;
   // One sentence-case capsule says how ready the engine is (M5).
   const statusCapsule = engineStatusCapsule(displayEngine);
+  // Studio is checking it itself: a switch or a Verify now would only queue behind that check.
+  const gettingReady = displayEngine.first_start?.state === 'checking';
   const [open, setOpen] = useState(false);
   const rowId = useId();
   const bodyId = `${rowId}-body`;
@@ -309,7 +311,7 @@ export const EngineCard: React.FC<{
             ariaLabel={`${displayEngine.display_name} on`}
             enabled={displayEngine.enabled}
             busy={saving}
-            disabled={saving || (!displayEngine.enabled && !canEnable)}
+            disabled={saving || gettingReady || (!displayEngine.enabled && !canEnable)}
             title={displayEngine.enabled ? 'Turn off' : enablementMessage || (displayEngine.verified ? 'Turn on' : 'Verify this engine before turning it on.')}
             onClick={async (e: React.MouseEvent) => {
               e.preventDefault();
@@ -406,6 +408,10 @@ export const EngineCard: React.FC<{
           </div>
         )}
 
+        {displayEngine.first_start?.state === 'failed' && displayEngine.first_start.error && (
+          <p className="inset-footnote">First check: {displayEngine.first_start.error}</p>
+        )}
+
         <EngineSettingsForm
           engine={displayEngine}
           // Busy while verifying too: a second save during a verification
@@ -478,7 +484,7 @@ export const EngineCard: React.FC<{
               title={verifying
                 ? `Verifying… ${verifyElapsedSec}s elapsed. A cold engine may take up to a minute to load its model.`
                 : 'Verify this engine using the Studio default voice reference sample. A cold engine may take up to a minute to load its model.'}
-              disabled={saving || verifying || displayEngine.verified}
+              disabled={saving || verifying || gettingReady || displayEngine.verified}
               onClick={async () => {
                 if (activeScenario) {
                   addDevLog(activeScenario.dev_logs?.verify || `Simulated: Verification requested for ${displayEngine.display_name}.`);

@@ -13,6 +13,8 @@ import { useEngineConcurrency } from '@/hooks/useEngineConcurrency';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { ToolbarActions } from '@/app/layout/ToolbarActions';
 import { SettingsGroup, SettingsRow } from '@/pages/Settings/components/SettingsComponents';
+import { ENGINES_CHANGED_EVENT } from '@/utils/engineEvents';
+import { useStudioSocketConnection } from '@/hooks/useStudioSocketConnection';
 import { NoEngineBanner } from '@/pages/Engines/components/NoEngineBanner';
 import { ServerDiagnostics } from '@/pages/Engines/components/ServerDiagnostics';
 
@@ -93,6 +95,25 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
       loadEngines();
     }
   }, [startupReady, loadEngines]);
+
+  // An engine can turn itself on while this page is open.
+  useEffect(() => {
+    const reload = () => { void loadEngines(); };
+    window.addEventListener(ENGINES_CHANGED_EVENT, reload);
+    return () => window.removeEventListener(ENGINES_CHANGED_EVENT, reload);
+  }, [loadEngines]);
+
+  // A change announced while the socket was down is picked up when it is back.
+  const connected = useStudioSocketConnection();
+  const wasDisconnected = useRef(false);
+  useEffect(() => {
+    if (!connected) {
+      wasDisconnected.current = true;
+    } else if (wasDisconnected.current) {
+      wasDisconnected.current = false;
+      void loadEngines();
+    }
+  }, [connected, loadEngines]);
 
   const refreshAppState = async () => {
     await Promise.all([
@@ -290,6 +311,15 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
   // The "No engine is on" fix. An engine that was never checked is verified
   // first (the same verify the row runs), then switched on. Each step says
   // which one failed, and the rows are refreshed either way.
+  const retryFirstStart = async (engine: TtsEngine) => {
+    try {
+      await api.retryFirstStart(engine.engine_id);
+      await refreshAppState();
+    } catch {
+      onShowNotification?.(`Couldn't try ${engine.display_name} again.`);
+    }
+  };
+
   const turnOnEngine = async (engine: TtsEngine, verifyFirst: boolean) => {
     const name = engine.display_name || engine.engine_id;
     if (verifyFirst) {
@@ -383,7 +413,7 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
         </div>
       )}
       {/* After a failed load the list is empty for the wrong reason; say nothing about it. */}
-      {!error && <NoEngineBanner engines={engines} onTurnOn={turnOnEngine} />}
+      {!error && <NoEngineBanner engines={engines} onTurnOn={turnOnEngine} onRetry={retryFirstStart} />}
       {/* Same rule and wording as the app-wide banner, from this page's live list (#568). */}
       <EngineVerifyNotice engines={engines} onRefresh={refreshAppState} onEnginesPage />
 

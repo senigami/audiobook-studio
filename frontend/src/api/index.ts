@@ -566,6 +566,11 @@ export const api = {
     const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/verify`, { method: 'POST' });
     return parseApiResponse(res);
   },
+  /** Runs the engine's first-start check again; answers before it finishes. */
+  retryFirstStart: async (engineId: string): Promise<any> => {
+    const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/first-start/retry`, { method: 'POST' });
+    return parseApiResponse(res);
+  },
   installEngineDependencies: async (engineId: string): Promise<any> => {
     const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/install`, { method: 'POST' });
     return parseApiResponse(res);

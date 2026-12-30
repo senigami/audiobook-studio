@@ -2,6 +2,8 @@ import { AlertTriangle, ChevronRight, Mic } from 'lucide-react';
 import { CharactersTab } from '@/pages/Book/components/CharactersTab';
 import { VoiceProfileSelect } from '@/pages/ChapterEditor/components/VoiceProfileSelect';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
+import { FirstStartNote } from '@/components/FirstStartNote';
+import { voiceFirstStartEngine } from '@/utils/firstStart';
 
 const plural = (count: number, word: string) => `${count.toLocaleString()} ${word}${count === 1 ? '' : 's'}`;
 
@@ -24,9 +26,11 @@ export function CastingStage() {
     ? (narratorOption && !narratorOption.character_name ? narratorOption.name : selectedVoice)
     : projectDefaultVoiceLabel;
 
+  const waitingEngine = voiceFirstStartEngine(projectVoiceStatus, engines);
+
   return (
     <section className="casting-stage" aria-label="Casting">
-      {!projectVoiceStatus.enabled && projectVoiceStatus.message && (
+      {waitingEngine ? <FirstStartNote engine={waitingEngine} /> : !projectVoiceStatus.enabled && projectVoiceStatus.message && (
         <div className="casting-stage__warning" role="alert">
           <AlertTriangle size={18} />
           <div>

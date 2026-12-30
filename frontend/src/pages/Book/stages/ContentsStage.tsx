@@ -10,6 +10,8 @@ import { AddChapterModal } from '@/pages/Book/components/AddChapterModal';
 import { ChapterTable } from '@/pages/Book/components/ChapterTable';
 import { BookmarkList } from '@/components/BookmarkList';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
+import { FirstStartNote } from '@/components/FirstStartNote';
+import { voiceFirstStartEngine } from '@/utils/firstStart';
 import { setLastChapter } from '@/pages/Book/lib/stages';
 import { setLastChapterTab } from '@/pages/Book/lib/chapterTab';
 import { setQueueDrawerReturnFocus } from '@/app/queueDrawerStore';
@@ -81,6 +83,7 @@ export function ContentsStage() {
     projectVoiceStatus,
     effectiveProjectVoice,
     reload,
+    engines,
   } = useBookDataContext();
   const { bookId } = useParams<{ bookId: string }>();
   const navigate = useNavigate();
@@ -191,9 +194,11 @@ export function ContentsStage() {
     );
   }
 
+  const waitingEngine = voiceFirstStartEngine(projectVoiceStatus, engines);
+
   return (
     <section className="manuscript-stage" aria-label="Contents">
-      {!projectVoiceStatus.enabled && projectVoiceStatus.message && (
+      {waitingEngine ? <FirstStartNote engine={waitingEngine} /> : !projectVoiceStatus.enabled && projectVoiceStatus.message && (
         <div className="manuscript-stage__engine-warning" role="alert">
           <AlertTriangle size={18} aria-hidden="true" />
           <div>

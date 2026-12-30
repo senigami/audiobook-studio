@@ -6,6 +6,7 @@
 .welcome-status-chip {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-1);
   padding: 3px 10px;
   border-radius: var(--radius-round);
   font-size: var(--type-micro);
@@ -168,6 +169,17 @@
   color: var(--text-secondary);
   line-height: 1.6;
   max-width: 480px;
+}
+
+.welcome-first-start {
+  max-width: 420px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: var(--type-callout);
+}
+
+.welcome-first-start p {
+  margin: 0;
 }
 
 .welcome-hero__chips {

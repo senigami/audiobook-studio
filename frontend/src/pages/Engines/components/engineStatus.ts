@@ -7,8 +7,10 @@ import { canTurnOn } from '@/utils/engineVerification';
  * engine's own status and verification fields, never by its id.
  */
 export function engineStatusCapsule(
-  engine: Pick<TtsEngine, 'status' | 'verified' | 'enabled'>,
+  engine: Pick<TtsEngine, 'status' | 'verified' | 'enabled' | 'first_start'>,
 ): { label: string; tone: StatusCapsuleTone } {
+  if (engine.first_start?.state === 'checking') return { label: 'Getting ready', tone: 'neutral' };
+  if (engine.first_start?.state === 'failed') return { label: 'Check failed', tone: 'error' };
   switch (engine.status) {
     case 'ready':
       return engine.verified ? { label: 'Ready', tone: 'success' } : { label: 'Not checked', tone: 'warning' };

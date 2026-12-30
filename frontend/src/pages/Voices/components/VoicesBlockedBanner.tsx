@@ -4,6 +4,8 @@ import type { TtsEngine } from '@/types';
 import type { VoiceGroup } from '@/hooks/useVoicesData';
 import { getVoiceDefaultProfile, getVoiceProfileEngine } from '@/utils/voiceProfiles';
 import { canTurnOn } from '@/utils/engineVerification';
+import { FirstStartNote } from '@/components/FirstStartNote';
+import { firstStartEngine } from '@/utils/firstStart';
 
 export type BlockedVoicesFix =
     | { kind: 'turn-on'; engineId: string; label: string }
@@ -76,6 +78,14 @@ export function summarizeBlockedVoices(blocked: VoiceGroup[], engines: TtsEngine
     };
 }
 
+/** The engine getting ready, when every voice here is waiting on it and nothing else. */
+function blockedFirstStartEngine(blocked: VoiceGroup[], engines: TtsEngine[]): TtsEngine | null {
+    const starting = firstStartEngine(engines);
+    if (!starting) return null;
+    const onlyIt = blocked.every(voice => [null, starting.engine_id].includes(voiceEngineId(voice)));
+    return onlyIt ? starting : null;
+}
+
 interface VoicesBlockedBannerProps {
     blockedVoices: VoiceGroup[];
     engines: TtsEngine[];
@@ -97,6 +107,8 @@ export const VoicesBlockedBanner: React.FC<VoicesBlockedBannerProps> = ({
     const [busy, setBusy] = useState(false);
     const summary = summarizeBlockedVoices(blockedVoices, engines);
     if (!summary) return null;
+    const waiting = blockedFirstStartEngine(blockedVoices, engines);
+    if (waiting) return <FirstStartNote engine={waiting} />;
     const { fix } = summary;
 
     const handleFix = async () => {
