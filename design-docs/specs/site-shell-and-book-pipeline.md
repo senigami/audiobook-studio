@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.14
+spec_version: 1.29.15
 status: active
 created: 2026-06-13
 updated: 2026-12-30
@@ -32,7 +32,8 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
-| 1.29.14 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
+| 1.29.15 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
+| 1.29.14 | 2026-12-30 | **Leaving Cast renders only lines a saved paint changed**, kept from each save's reply, so an edit or paste in Write renders nothing extra. **A chapter that is blank on the server shows blank:** the box outlasts it only with what was typed in this visit or held from the new-chapter draft. |
 | 1.29.13 | 2026-12-30 | **Text saves never wait for paints** (withdraws that part of 1.29.11 and 1.29.12). Write saves, undoes and closes as it did before. A paint still waiting when the text saves is refused by the server, and the message names its words. Loading the script and Write's line buttons still wait, 10 seconds at most. |
 | 1.29.12 | 2026-12-30 | **The wait for left-behind paints is limited.** Loading a chapter's script and saving its text wait 10 seconds at most; a paint refused after that is named. A closing or hidden page sends a waiting text save at once, newest text only, with keepalive. Leaving Cast renders only lines whose change the server has, by the lines last read or saved. A deleted chapter or project gets no render call and no failure message. |
 | 1.29.11 | 2026-12-30 | **Waiting paints are saved after Cast closes.** A mode or chapter change sends them on, each to its own chapter and never to the screen of another. Reading that chapter's script, and saving its text, wait for them. Leaving Cast renders once, after the last save. A later failure still names the words, and the chapter when it is not the open one. A closing page keeps only the save already on its way (keepalive); paints behind it are lost. |

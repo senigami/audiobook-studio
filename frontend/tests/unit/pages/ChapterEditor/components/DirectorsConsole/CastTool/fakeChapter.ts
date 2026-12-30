@@ -67,11 +67,6 @@ export function fakeServer(initial: Partial<Row> | Row[] = {}) {
     throw Object.assign(new Error(message), { status });
   });
   const words = () => rows.flatMap((row) => row.text.split(' ').filter(Boolean).map((w) => `${w}:${row.voice ?? '-'}${noteOf(row.data) ? `+${noteOf(row.data)}` : ''}${isMark(row.data) ? '#' : ''}`)).join(' ');
-  /** A text save: the line's words change under any paint still waiting. */
-  const edit = (id: string, text: string) => {
-    rows = rows.map((row) => (row.id === id ? { ...row, text } : row));
-    revision += 1;
-  };
-  return { spans, sent, fail, words, view, apply, edit };
+  return { spans, sent, fail, words, view, apply };
 }
 

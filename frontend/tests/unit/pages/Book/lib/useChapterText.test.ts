@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { useChapterText } from '@/pages/Book/lib/useChapterText';
+import { holdDraft } from '@/pages/Book/lib/newChapterDraft';
 import { emitToast } from '@/utils/toast';
 import { leftSaving } from '@/utils/paintsLeftSaving';
 import type { Chapter } from '@/types';
@@ -507,5 +508,43 @@ describe('useChapterText while Cast paints are still saving', () => {
     await leave(hook);
     await act(() => vi.advanceTimersByTimeAsync(20_000));
     expect(stored.text_content).toBe('Original text');
+  });
+});
+
+describe('useChapterText when the server holds a blank chapter', () => {
+  const blank = { ...draftChapter, text_content: '', char_count: 0, text_revision: 'rev-1' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.mocked(api.updateChapter).mockResolvedValue({ status: 'ok', chapter: blank });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it.each(['on the first visit', 'cleared in another tab since the last visit'])('shows it blank over an older list copy and saves nothing: %s', async (when) => {
+    if (when !== 'on the first visit') {
+      vi.mocked(api.fetchChapter).mockResolvedValueOnce(draftChapter);
+      const first = renderHook(() => useChapterText(draftChapter));
+      await act(async () => {});
+      first.unmount();
+    }
+    vi.mocked(api.fetchChapter).mockResolvedValue(blank);
+    const { result, unmount } = renderHook(() => useChapterText(draftChapter));
+    await act(async () => {});
+    expect(result.current.text).toBe('');
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    unmount();
+    await act(async () => {});
+    expect(api.updateChapter).not.toHaveBeenCalled();
+  });
+
+  it.each(['typed while it loads', 'from the new-chapter draft'])('keeps every letter %s', async (how) => {
+    let load!: (chapter: Chapter) => void;
+    vi.mocked(api.fetchChapter).mockReturnValue(new Promise((resolve) => { load = resolve; }));
+    if (how !== 'typed while it loads') holdDraft(blank.id, 'Once upon');
+    const { result } = renderHook(() => useChapterText({ ...blank, text_content: null } as never));
+    if (how === 'typed while it loads') act(() => { result.current.setText('Once upon'); });
+    await act(async () => { load(blank); });
+    expect(result.current.text).toBe('Once upon');
   });
 });
