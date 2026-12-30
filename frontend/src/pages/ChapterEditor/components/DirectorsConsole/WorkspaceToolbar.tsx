@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Ellipsis, Pause, PanelRight, PencilLine, Play } from 'lucide-react';
+import { TextWidthControl } from './TextWidthControl';
 import { ToolbarMenu, type ToolbarMenuEntry } from './ToolbarMenu';
 
 export interface ModeTab {
@@ -32,12 +33,14 @@ interface WorkspaceToolbarProps {
   inspectorOpen: boolean;
   onToggleInspector: () => void;
   showDesktopControls?: boolean;
+  /** The canvas whose text the Text width slider sizes. */
+  canvas?: HTMLElement | null;
 }
 
 /**
  * The chapter workspace's single toolbar row (M3): the title with its
  * chapter menu on the left, the Cast / Listen / Revise / Write switch in the
- * middle, then Play, one More menu and the inspector toggle on the right.
+ * middle, then Play, Text width, one More menu and the inspector toggle on the right.
  * Rename replaces the title with a field until it is saved or cancelled.
  */
 export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
@@ -56,6 +59,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
   inspectorOpen,
   onToggleInspector,
   showDesktopControls = true,
+  canvas = null,
 }) => {
   const [renaming, setRenaming] = useState(false);
   const [titleDraft, setTitleDraft] = useState(chapterTitle);
@@ -148,6 +152,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
         >
           {isPlaying ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
         </button>
+        {showDesktopControls && <TextWidthControl canvas={canvas} />}
         <ToolbarMenu label="More" trigger={<Ellipsis size={16} aria-hidden="true" />} entries={overflowEntries} />
         {showDesktopControls && (
           <button

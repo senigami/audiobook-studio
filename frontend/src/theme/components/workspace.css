@@ -156,7 +156,8 @@
   color: var(--action-primary);
 }
 
-.workspace-toolbar__icon-btn:disabled {
+.workspace-toolbar__icon-btn:disabled,
+.workspace-toolbar__icon-btn[aria-disabled='true'] {
   opacity: 0.35;
   cursor: not-allowed;
 }
@@ -277,6 +278,33 @@
   background: var(--hairline);
 }
 
+/* Text width: a small panel with one slider. */
+.text-width {
+  width: 260px;
+  padding: var(--space-3);
+}
+
+.text-width__top,
+.text-width__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+}
+
+.text-width__top {
+  font-size: var(--type-caption);
+  font-weight: 600;
+}
+
+.text-width__row input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  accent-color: var(--action-primary);
+}
+
 /* ── Body: canvas + inspector ──────────────────────────────────────── */
 
 .workspace__body {
@@ -293,14 +321,44 @@
   background: var(--surface-reading);
 }
 
-/* Centered reading column: serif face, comfortable measure and leading. */
+/* Centered reading column. The text runs from the reading measure (0) to all
+   the room there is (1), set by the Text width slider. The side margin that
+   Play and the note marks hang in grows in between 596px and 700px, so the
+   text never gets narrower as the window gets wider. TextWidthControl measures
+   the canvas: a container query there would trap the canvas's fixed dialogs
+   and pop-ups in some browsers. On a phone nothing is set. */
 .workspace-canvas__column {
-  max-width: var(--measure-reading);
+  --text-margin: clamp(0px, (var(--canvas-room, 0px) - 596px) / 2, 52px);
+  --text-room: calc(var(--canvas-room, 0px) - 2 * var(--text-margin));
+  box-sizing: border-box;
+  max-width: calc(
+    var(--measure-reading) + 2 * var(--text-margin)
+    + max(0px, var(--text-room) - var(--measure-reading)) * var(--text-width, 0.5)
+  );
+  padding-inline: var(--text-margin);
   margin: 0 auto;
   font-family: var(--font-reading);
   font-size: var(--type-reading);
   line-height: var(--leading-reading);
   color: var(--text-primary);
+}
+
+/* Write fills the canvas, so there is no dead space under a short chapter. */
+.workspace-canvas:has(.write-tool) {
+  display: flex;
+  flex-direction: column;
+}
+
+.workspace-canvas__column:has(> .write-tool) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  width: 100%;
+}
+
+.workspace-canvas__column > .write-tool {
+  flex: 1 1 auto;
+  height: auto;
 }
 
 /* Floating capsule slot at the top of the canvas (painting HUD). */

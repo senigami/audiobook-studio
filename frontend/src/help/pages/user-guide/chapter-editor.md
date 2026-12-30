@@ -21,6 +21,10 @@ screen: chapter
 | **Revise** (E) | Fix one line: edit it, hear it with **Play** (or Option+Space), split it in two, or render it again. The rest keeps its audio. |
 | **Listen** (R) | Play the chapter and follow along in the text. Add notes and session pins, and change the speed. |
 
+## Text width
+
+**Drag the Text width slider to make the text as wide as you like.** The button is in the toolbar, next to the More menu. 0% is a narrow column like a printed page, and 100% uses all the space. Studio remembers it for every book and mode. The button is dimmed when the window has no room for wider text.
+
 ## Playing one line
 
 **In Revise every line has a Play button, and in Write it sits beside the paragraph your cursor is in or you point at** (Option+Space does the same). A line with audio plays at once. A changed or missing one is saved and rendered first, then played. Press again to stop. A cloud voice uses credits for each line it renders this way.

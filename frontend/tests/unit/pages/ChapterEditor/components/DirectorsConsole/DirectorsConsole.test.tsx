@@ -124,18 +124,19 @@ describe('DirectorsConsole workspace', () => {
     vi.mocked(useBookDataContext).mockReturnValue({ chapters: [{ id: 'c1', title: 'One' }], reload: vi.fn() } as any);
   });
 
-  it('shows one toolbar with the title, the four modes, Play, More and the inspector toggle, and nothing else', () => {
+  it('shows one toolbar with the title, the four modes, Play, Text width, More and the inspector toggle, and nothing else', () => {
     renderConsole();
     const toolbar = screen.getByTestId('workspace-toolbar');
     expect(within(toolbar).getByText('Chapter nav')).toBeInTheDocument();
     expect(within(screen.getByTestId('mode-switch')).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Cast', 'Listen', 'Revise', 'Write']);
     expect(within(toolbar).getByRole('button', { name: 'Play chapter' })).toBeDisabled();
+    expect(within(toolbar).getByRole('button', { name: 'Text width' })).toBeInTheDocument();
     expect(within(toolbar).getByRole('button', { name: 'More' })).toBeInTheDocument();
     expect(screen.getByTestId('inspector-toggle')).toBeInTheDocument();
     // View options and the chapter-actions menu moved into More and the title menu.
     expect(within(toolbar).queryByRole('button', { name: 'View options' })).not.toBeInTheDocument();
     expect(within(toolbar).queryByRole('button', { name: /^Chapter actions/ })).not.toBeInTheDocument();
-    expect(within(toolbar).getAllByRole('button')).toHaveLength(3);
+    expect(within(toolbar).getAllByRole('button')).toHaveLength(4);
     expect(screen.queryByRole('tablist', { name: "Director's Console tools" })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Casting Call' })).not.toBeInTheDocument();
   });
