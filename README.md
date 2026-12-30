@@ -181,7 +181,7 @@ If you want a fully local workflow, keep your voices on `XTTS (Local)`. If you w
 
 | Casting a Chapter | Queue |
 | --- | --- |
-| ![A chapter in Cast mode, with voices assigned to the narrator and two characters](wiki/images/chapter-editor.jpg) | ![The Queue page showing chapters rendering, with progress and time remaining](wiki/images/queue-sidebar.jpg) |
+| ![A chapter in Cast mode, with voices assigned to the narrator and two characters](wiki/images/chapter-editor.jpg) | ![The Queue page showing one chapter rendering, with its progress and time remaining, and one complete](wiki/images/queue-sidebar.jpg) |
 
 ## Quick Start
 

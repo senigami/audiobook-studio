@@ -1406,7 +1406,7 @@ Screenshots embedded inline in wiki pages were removed where the referenced imag
 - **Chapter Editing Invalidates Less Audio**: A local sentence edit now preserves later unchanged segment audio when it is still valid, while still invalidating shared chunk audio when a changed sentence would make that chunk stale.
 - **Patch-Line Stability Sweep**: This release rolls up the smaller UX, queue, chunking, and segment-state fixes discovered after the 1.8.0 launch into a safer patch release.
 
-## [1.8.0] - 2026-03-28
+## [1.8.0] - 2026-03-30
 
 ### Highlights
 
@@ -1445,7 +1445,7 @@ Screenshots embedded inline in wiki pages were removed where the referenced imag
 - **Consistent Voice UI Behavior**: The voices screen now uses one hover language across play, speed, script, move, samples, and delete controls, with delete keeping the destructive treatment and the other actions sharing the app’s standard subtle hover state.
 - **Production Editing and Stability**: Production queueing now keeps you in place with a clear queued/rebuild flow, duplicate generate clicks are ignored while segments are already pending, and chapter text edits invalidate stale audio more conservatively so shifted text does not keep old file links alive. The backend also gained stronger regression coverage, safer SQLite migration handling, faster XTTS cache checks, and a leaner compatibility layer.
 
-## [1.5.0] - 2026-03-18
+## [1.5.0] - 2026-03-19
 
 ### Highlights
 
