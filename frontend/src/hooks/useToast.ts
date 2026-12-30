@@ -8,6 +8,7 @@ export interface ToastState {
   action?: ToastAction;
   tone?: 'error';
   detail?: string;
+  key?: string;
 }
 
 /** Toasts shown at once; a fourth pushes the oldest out. */
@@ -42,7 +43,7 @@ export const useToast = () => {
       setToasts(prev => prev.filter(t => t.id !== id));
     }, ms));
     setToasts(prev => {
-      const next = [{ id, message, visible: true, action, tone: options?.tone, detail: options?.detail }, ...prev];
+      const next = [{ id, message, visible: true, action, tone: options?.tone, detail: options?.detail, key: options?.key }, ...prev];
       for (const dropped of next.slice(MAX_TOASTS)) {
         const timer = timersRef.current.get(dropped.id);
         if (timer !== undefined) clearTimeout(timer);
@@ -50,6 +51,11 @@ export const useToast = () => {
       }
       return next.slice(0, MAX_TOASTS);
     });
+  }, []);
+
+  // The toast's own timer still runs out; it then finds nothing to remove.
+  const dismissByKey = useCallback((key: string) => {
+    setToasts(prev => prev.filter(t => t.key !== key));
   }, []);
 
   useEffect(() => {
@@ -61,5 +67,5 @@ export const useToast = () => {
     };
   }, []);
 
-  return { toasts, toast: toasts[0] ?? null, showToast, dismissToast };
+  return { toasts, toast: toasts[0] ?? null, showToast, dismissToast, dismissByKey };
 };

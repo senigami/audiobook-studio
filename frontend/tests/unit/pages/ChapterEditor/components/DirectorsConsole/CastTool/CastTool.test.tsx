@@ -65,16 +65,19 @@ vi.mock('@/pages/Book/studio/CastPalette', () => ({
 }));
 
 const toasts: Array<{ message: string; action?: { label: string; onClick: () => void } }> = [];
+const dismissed: string[] = [];
 vi.mock('@/utils/toast', () => ({
   TOAST_UNDO_MS: 10000,
   emitToast: (message: string, action?: { label: string; onClick: () => void }) => { toasts.push({ message, action }); },
+  dismissToastByKey: (key: string) => { dismissed.push(key); },
 }));
 
 vi.mock('@/api', () => ({
   api: {
     createCharacter: vi.fn().mockResolvedValue({ status: 'ok', character_id: 'new-char' }),
     promoteCharacter: vi.fn().mockResolvedValue({ status: 'ok' }),
-    updateSegment: vi.fn().mockResolvedValue({ status: 'ok' }),
+    fetchScriptView: vi.fn(),
+    saveScriptAssignments: vi.fn().mockResolvedValue({}),
     fetchEngineVoices: vi.fn().mockResolvedValue({ voices: [] }),
   },
 }));
@@ -792,7 +795,7 @@ describe('CastTool painting', () => {
     expect(screen.queryByTestId('cue-editor')).toBeNull();
   });
 
-  it.each(['open', 'left'])('Remove cue offers Undo that puts the exact cue back (Cast %s)', async (cast) => {
+  describe('Undo after Remove cue', () => {
     const cue = {
       kind: 'narration',
       rendering: {},
@@ -802,19 +805,70 @@ describe('CastTool painting', () => {
         delivery: { pace: '0.9x', pitch: 'low', volume: 'murmured', pause_before_ms: 300, pause_after_ms: 900, emphasis: [] },
       },
     };
-    toasts.length = 0;
-    const view = renderPainting([line('s1', null, { performance_data: cue })]);
-    fireEvent.click(screen.getByTestId('glyph-s1'));
-    fireEvent.click(within(await screen.findByTestId('cue-editor')).getByRole('button', { name: 'Remove cue' }));
+    const newer = { kind: 'narration', rendering: {}, performance: { delivery: { volume: 'shout' } } };
+    const serverHas = (performance_data: unknown) => vi.mocked(api.fetchScriptView).mockResolvedValue({
+      base_revision_id: 'rev-now',
+      spans: [{ id: 's1', character_id: null, speaker_profile_name: 'Fake - A', performance_data }],
+    } as never);
 
-    expect(screen.queryByTestId('cue-editor')).toBeNull();
-    expect(toasts).toHaveLength(1);
-    expect(toasts[0].message).toBe('Cue removed');
-    expect(toasts[0].action?.label).toBe('Undo');
-    if (cast === 'left') view.unmount();
-    toasts[0].action?.onClick();
+    const removeCue = async () => {
+      toasts.length = 0;
+      dismissed.length = 0;
+      vi.mocked(api.saveScriptAssignments).mockClear();
+      vi.mocked(api.fetchScriptView).mockClear();
+      const view = renderPainting([line('s1', null, { performance_data: cue })]);
+      fireEvent.click(screen.getByTestId('glyph-s1'));
+      fireEvent.click(within(await screen.findByTestId('cue-editor')).getByRole('button', { name: 'Remove cue' }));
+      expect(toasts[0].message).toBe('Cue removed');
+      expect(toasts[0].action?.label).toBe('Undo');
+      return view;
+    };
 
-    await waitFor(() => expect(api.updateSegment).toHaveBeenCalledWith('s1', { performance_data: cue }));
+    it.each(['open', 'left'])('puts the exact cue back at the newest revision (Cast %s)', async (cast) => {
+      serverHas(null);
+      const view = await removeCue();
+      if (cast === 'left') view.unmount();
+      toasts[0].action?.onClick();
+      await waitFor(() => expect(api.saveScriptAssignments).toHaveBeenCalledWith('c1', {
+        base_revision_id: 'rev-now',
+        assignments: [{ span_ids: ['s1'], character_id: null, speaker_profile_name: 'Fake - A', performance_data: cue }],
+        range_assignments: [],
+      }));
+    });
+
+    it('changes nothing and says so when the server line has a newer cue', async () => {
+      serverHas(newer);
+      await removeCue();
+      toasts[0].action?.onClick();
+      await waitFor(() => expect(toasts.at(-1)?.message).toBe('Could not undo. This line has a newer cue.'));
+      expect(api.saveScriptAssignments).not.toHaveBeenCalled();
+    });
+
+    it('waits for the removal to save before reading the line', async () => {
+      serverHas(null);
+      let saved: () => void = () => {};
+      toasts.length = 0;
+      renderPainting([line('s1', null, { performance_data: cue })]);
+      latestStudioChapterState.handleScriptAssignEntries.mockReturnValue(new Promise<void>((resolve) => { saved = resolve; }));
+      vi.mocked(api.fetchScriptView).mockClear();
+      fireEvent.click(screen.getByTestId('glyph-s1'));
+      fireEvent.click(within(await screen.findByTestId('cue-editor')).getByRole('button', { name: 'Remove cue' }));
+      toasts[0].action?.onClick();
+      await act(async () => {});
+      expect(api.fetchScriptView).not.toHaveBeenCalled();
+      saved();
+      await waitFor(() => expect(api.fetchScriptView).toHaveBeenCalledWith('c1'));
+    });
+
+    it('takes the toast away once a newer cue is saved on that line', async () => {
+      await removeCue();
+      fireEvent.click(screen.getByTestId('glyph-s1'));
+      const editor = await screen.findByTestId('cue-editor');
+      const save = within(editor).getByRole('button', { name: 'Save cue' });
+      fireEvent.change(within(editor).getByLabelText('Acting note'), { target: { value: 'firm' } });
+      fireEvent.click(save);
+      await waitFor(() => expect(dismissed).toEqual(['cue-undo:s1']));
+    });
   });
 
   it('Match Voice picks up a clicked line’s voice and arms that brush', async () => {

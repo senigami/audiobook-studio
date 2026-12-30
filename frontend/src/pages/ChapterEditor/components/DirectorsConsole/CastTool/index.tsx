@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { api } from '@/api';
 import { AddVoiceSheet, type NewCharacterRequest, type SheetAnchor, type VoiceChoice } from '@/pages/Book/studio/AddVoiceSheet';
 import { ensureProfileForVoice } from '@/pages/Book/studio/addVoiceActions';
-import { emitToast, TOAST_UNDO_MS } from '@/utils/toast';
+import { dismissToastByKey, emitToast, TOAST_UNDO_MS } from '@/utils/toast';
 import { nextCharacterColor } from '@/utils/characterColors';
 import { formatVoiceEngineLabel, getVoiceProfileEngine } from '@/utils/voiceProfiles';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -383,33 +383,75 @@ const CastToolBody: React.FC = () => {
     setCueTarget({ target: { kind: 'spans', spanIds: [spanId], anchorSpanId: spanId }, anchor });
   };
 
-  // A removal saves at once, so the way back is an Undo that writes the line's
-  // earlier data. It goes straight to the server, so it works after Cast closes.
-  const offerCueUndo = (target: PaintTarget) => {
-    const ids = target.kind === 'range' ? [target.range.start_span_id] : target.spanIds;
-    const before = new Map(ids.flatMap((id) => {
+  // Toasts still offering an Undo, with the lines each one covers.
+  const cueUndosRef = useRef(new Map<string, { ids: string[]; knownIds: Set<string> }>());
+  const targetIds = (target: PaintTarget) => (target.kind === 'range' ? [target.range.start_span_id] : target.spanIds);
+
+  const withdrawCueUndo = (target: PaintTarget) => {
+    cueUndosRef.current.forEach(({ ids, knownIds }, key) => {
+      // An unknown id is a piece split off since, so it may be the same line.
+      if (!targetIds(target).some((id) => ids.includes(id) || !knownIds.has(id))) return;
+      dismissToastByKey(key);
+      cueUndosRef.current.delete(key);
+    });
+  };
+
+  // A removal saves at once, so the way back is an Undo. It reads the server's
+  // current lines and writes through the same revision check as a paint, so it
+  // works after Cast closes and never replaces a newer cue.
+  const prepareCueUndo = (target: PaintTarget) => {
+    const before = new Map(targetIds(target).flatMap((id) => {
       const span = spanById.get(id);
-      return span && spanCue(span) ? [[id, span.performance_data] as const] : [];
+      return span && spanCue(span) ? [[id, span.performance_data ?? null] as const] : [];
     }));
-    if (before.size === 0) return;
     const knownIds = new Set(spanById.keys());
-    const restore = async () => {
-      // Removing from some words of a line splits it, so its new pieces count too.
-      const latest = latestSpansRef.current ?? [];
-      const added = target.kind === 'range' ? latest.filter((span) => !knownIds.has(span.id) && !spanCue(span)) : [];
-      const [first] = before.values();
-      const wanted = new Map([...before, ...added.map((span) => [span.id, first] as const)]);
+    const chapter = activeChapterId;
+
+    const restore = async (removal: Promise<unknown>) => {
       try {
-        for (const [id, data] of wanted) {
-          await api.updateSegment(id, { performance_data: data });
+        await removal;
+        const view = await api.fetchScriptView(chapter as string);
+        const wanted = new Map(before);
+        if (target.kind === 'range') {
+          // Removing from some words splits the line; the pieces follow it.
+          const start = view.spans.findIndex((span) => span.id === target.range.start_span_id);
+          const [data] = before.values();
+          for (let i = start + 1; start >= 0 && i < view.spans.length && !knownIds.has(view.spans[i].id); i += 1) {
+            wanted.set(view.spans[i].id, data);
+          }
         }
+        const entries: ScriptAssignment[] = [];
+        for (const [id, data] of wanted) {
+          const span = view.spans.find((candidate) => candidate.id === id);
+          const now = span ? spanCue(span) : null;
+          const refusal = !span
+            ? 'Could not undo. This line has changed.'
+            : now && JSON.stringify(now) !== JSON.stringify(data?.performance)
+              ? 'Could not undo. This line has a newer cue.'
+              : null;
+          if (refusal) {
+            emitToast(refusal, undefined, { tone: 'error' });
+            return;
+          }
+          if (span && !now) {
+            entries.push({ span_ids: [id], character_id: span.character_id, speaker_profile_name: span.speaker_profile_name, performance_data: data });
+          }
+        }
+        if (entries.length === 0) return;
+        await api.saveScriptAssignments(chapter as string, { base_revision_id: view.base_revision_id, assignments: entries, range_assignments: [] });
         await loadChapter('undo-cue-removal');
       } catch (error) {
         console.error('Failed to restore the cue', error);
-        emitToast('Could not restore the cue', undefined, { tone: 'error' });
+        emitToast('Could not undo. Try adding the cue again.', undefined, { tone: 'error' });
       }
     };
-    emitToast('Cue removed', { label: 'Undo', onClick: () => void restore() });
+
+    return (removal: Promise<unknown>) => {
+      if (before.size === 0) return;
+      const key = `cue-undo:${[...before.keys()].join(',')}`;
+      cueUndosRef.current.set(key, { ids: [...before.keys()], knownIds });
+      emitToast('Cue removed', { label: 'Undo', onClick: () => void restore(removal) }, { key });
+    };
   };
 
   const saveCue = (performance: PerformanceAnnotation | null) => {
@@ -417,17 +459,18 @@ const CastToolBody: React.FC = () => {
     setCueTarget(null);
     if (!current) return;
     const { target } = current;
-    if (!performance) offerCueUndo(target);
+    if (performance) withdrawCueUndo(target);
+    const offerUndo = performance ? () => {} : prepareCueUndo(target);
     if (target.kind === 'range') {
       const span = spanById.get(target.range.start_span_id);
       if (!span) return;
-      void paintWords(
+      offerUndo(paintWords(
         target.range,
         span.character_id ?? CLEAR_ASSIGNMENT,
         span.speaker_profile_name,
         showConflict,
-        { performanceData: cueData(span, performance) },
-      );
+        { performanceData: cueData(span, performance), keepVoice: true },
+      ));
       return;
     }
     // A cue directs a line; the voice on it stays as it is.
@@ -440,7 +483,7 @@ const CastToolBody: React.FC = () => {
         speaker_profile_name: span.speaker_profile_name,
         performance_data: cueData(span, performance),
       }));
-    void handleScriptAssignEntries(entries, showConflict);
+    offerUndo(handleScriptAssignEntries(entries, showConflict));
   };
 
   const matchVoice = (span: ScriptSpan) => {

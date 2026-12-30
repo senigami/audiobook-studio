@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { useToast } from '@/hooks/useToast';
-import { APP_TOAST_EVENT, type ToastAction, type ToastOptions } from '@/utils/toast';
+import { APP_TOAST_DISMISS_EVENT, APP_TOAST_EVENT, type ToastAction, type ToastOptions } from '@/utils/toast';
 import type { ToastState } from '@/hooks/useToast';
 
 export interface ConfirmConfig {
@@ -20,13 +20,19 @@ export interface ConfirmConfig {
  */
 export function useNotifications() {
   const [confirmConfig, setConfirmConfig] = useState<ConfirmConfig | null>(null);
-  const { toasts, showToast, dismissToast } = useToast();
+  const { toasts, showToast, dismissToast, dismissByKey } = useToast();
+
+  useEffect(() => {
+    const handler = (event: Event) => dismissByKey((event as CustomEvent<{ key: string }>).detail.key);
+    window.addEventListener(APP_TOAST_DISMISS_EVENT, handler);
+    return () => window.removeEventListener(APP_TOAST_DISMISS_EVENT, handler);
+  }, [dismissByKey]);
 
   useEffect(() => {
     const handler = (event: Event) => {
       const detail = (event as CustomEvent<{ message?: string; action?: ToastAction } & ToastOptions>).detail;
       if (detail?.message) {
-        showToast(detail.message, detail.action, { tone: detail.tone, detail: detail.detail });
+        showToast(detail.message, detail.action, { tone: detail.tone, detail: detail.detail, key: detail.key });
       }
     };
     window.addEventListener(APP_TOAST_EVENT, handler);
