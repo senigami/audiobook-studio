@@ -35,6 +35,14 @@ describe('a missing key', () => {
     expect(unusableVoiceWord(engine())).toBe('Engine off');
   });
 
+  it.each([[{}], ['api_key'], [5], [true], [null]])('a plugin that declares its required settings as %o breaks nothing', (shape) => {
+    const odd = engine({
+      behavior: { required_settings: shape },
+      settings_schema: { required: shape, properties: { api_key: { secret: true } } },
+    });
+    expect(buildVoiceOptions(profiles, speakers, [odd])[0].disabled_label).toBe('Engine off');
+  });
+
   it('is named in voice details and in the Settings tooltip too', () => {
     expect(engineStatus('alpha', cloud).label).toBe('Needs a key');
     expect(engineStatus('alpha', engine()).label).toBe('Off');

@@ -2,13 +2,13 @@ import { useMemo, useCallback } from 'react';
 import type { Speaker, SpeakerProfile, VoiceEngine, TtsEngine, VoiceMetadata } from '@/types';
 import { formatVoiceEngineLabel, getVariantDisplayName, getVoiceProfileEngine, blockedVoiceWord } from '@/utils/voiceProfiles';
 
-/** One voice in the list: a speaker and its variant profiles. */
 /** The filter's name: the one reason every blocked voice shares, else a general one. */
 function sharedWord(voices: Array<{ profiles: SpeakerProfile[] }>, engines: TtsEngine[]): string {
     const words = new Set(voices.map(voice => blockedVoiceWord(voice, engines)));
     return words.size === 1 ? [...words][0] : "Can't speak";
 }
 
+/** One voice in the list: a speaker and its variant profiles. */
 export interface VoiceGroup {
     id: string;
     name: string;

@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.21.1
+spec_version: 1.21.2
 updated: 2026-12-30
 status: active
 sources:
@@ -29,6 +29,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.21.2 | 2026-12-30 | A startup check leaves a running Try again alone, and the check is claimed and shown as checking in one step. |
 | 1.21.1 | 2026-12-30 | Only the newest first check changes anything; a passed Verify by hand clears a failed one; render and voice refusals name the check instead of calling the engine off, and a restarting engine server is reported as starting. |
 | 1.21.0 | 2026-12-30 | **First start is visible.** Engine lists carry `first_start` (checking or failed), each change is announced on `system.events`, the first check waits up to two hours for a slow download, and `POST /api/engines/{id}/first-start/retry` runs it again. |
 | 1.20.1 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |

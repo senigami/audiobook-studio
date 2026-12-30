@@ -652,6 +652,44 @@ def test_an_older_check_changes_nothing_after_try_again(held_grace, events):
     assert _record()["engines"]["xtts"]["outcome"] == "enabled"
 
 
+def test_the_startup_check_leaves_a_running_try_again_alone(events):
+    for _ in range(3):
+        run_first_start(FakeBridge([_xtts()], verify_ok=False))
+    gate = threading.Event()
+    retry = FakeBridge([_xtts()], verify_gate=gate)
+    startup = FakeBridge([_xtts()])
+    try:
+        first_start.retry_first_start("xtts", bridge_factory=lambda: retry)
+        assert retry.verify_started.wait(timeout=5)
+        run_first_start(startup)
+
+        assert _shown()["state"] == "checking"
+    finally:
+        gate.set()
+        _join_first_start()
+
+    assert startup.verify_calls == []
+    assert retry.settings_calls == [("xtts", {"enabled": True})]
+    assert _record()["engines"]["xtts"]["outcome"] == "enabled"
+
+
+def test_a_second_startup_check_does_not_replace_the_running_one():
+    gate = threading.Event()
+    first = FakeBridge([_xtts()], verify_gate=gate)
+    second = FakeBridge([_xtts()])
+    worker = threading.Thread(target=run_first_start, args=(first,))
+    worker.start()
+    try:
+        assert first.verify_started.wait(timeout=5)
+        assert run_first_start(second) == {"xtts": "skip:already_checking"}
+    finally:
+        gate.set()
+        worker.join(timeout=5)
+
+    assert second.verify_calls == []
+    assert first.settings_calls == [("xtts", {"enabled": True})]
+
+
 def _verify_by_hand(ok=True):
     from fastapi.testclient import TestClient
     from app.api.web import app as fastapi_app

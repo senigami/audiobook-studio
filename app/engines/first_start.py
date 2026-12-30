@@ -157,6 +157,19 @@ def _claim(engine_id: str) -> int:
         return _tokens[engine_id]
 
 
+def _claim_idle(engine_id: str, *, show: bool = True) -> int | None:
+    """Claim the check unless one is running, and show it as checking in the same step.
+
+    Call with ``_choice_lock`` held, so a manual verify cannot land in between.
+    """
+    if _is_checking(engine_id):
+        return None
+    token = _claim(engine_id)
+    if show:
+        _set_state(engine_id, STATE_CHECKING)
+    return token
+
+
 def _is_newest(engine_id: str, token: int) -> bool:
     with _state_lock:
         return _tokens.get(engine_id) == token
@@ -268,9 +281,8 @@ def _read_record() -> dict[str, Any]:
     return parse_record(get_settings().get(RECORD_KEY))
 
 
-def _first_start_one(
-    bridge: Any, entry: dict[str, Any], record: dict[str, Any], token: int, *, retry: bool = False,
-) -> str:
+def _settled_without_check(entry: dict[str, Any], record: dict[str, Any], *, retry: bool) -> str | None:
+    """The outcome when this engine needs no check now, or None when it does."""
     engine_id = str(entry.get("engine_id") or "")
     engine_version = str(entry.get("version") or "")
     stored = record["engines"].get(engine_id, {})
@@ -292,10 +304,15 @@ def _first_start_one(
     if str(entry.get("status") or "") not in _RUNNABLE_STATUSES:
         # Not installed or not set up yet: nothing recorded, the next start looks again.
         return "skip:not_ready"
+    return None
+
+
+def _verify_and_turn_on(bridge: Any, entry: dict[str, Any], token: int) -> str:
+    engine_id = str(entry["engine_id"])
+    engine_version = str(entry.get("version") or "")
 
     if not entry.get("verified"):
         logger.info("First start: verifying %s in the background.", engine_id)
-        _set_state(engine_id, STATE_CHECKING)
         result = bridge.verify_engine(engine_id, timeout=CHECK_TIMEOUT_SECONDS)
         if not (isinstance(result, dict) and result.get("ok")):
             error = result.get("error") if isinstance(result, dict) else None
@@ -329,15 +346,21 @@ def _check_engine(
 ) -> str:
     """One engine's first start. Never raises, and never leaves it shown as checking."""
     engine_id = str(entry["engine_id"])
-    token = _claim(engine_id) if token is None else token
     outcome = "error"
     try:
-        outcome = _first_start_one(bridge, entry, record, token, retry=retry)
+        settled = _settled_without_check(entry, record, retry=retry)
+        if settled is None and token is None:
+            with _choice_lock:
+                token = _claim_idle(engine_id, show=not entry.get("verified"))
+            if token is None:
+                settled = "skip:already_checking"
+        outcome = settled if settled is not None else _verify_and_turn_on(bridge, entry, token)
     except Exception:
         # Nothing recorded, so the next start tries again.
         logger.warning("First start: %s could not be verified or turned on.", engine_id, exc_info=True)
     finally:
-        _end_check(engine_id, outcome, token)
+        if token is not None:
+            _end_check(engine_id, outcome, token)
     return outcome
 
 
@@ -407,10 +430,9 @@ def retry_first_start(engine_id: str, bridge_factory: Callable[[], Any] | None =
     if not is_first_start_engine(engine_id):
         return
     with _choice_lock:
-        if _is_checking(engine_id):
-            return
-        token = _claim(engine_id)
-        _set_state(engine_id, STATE_CHECKING)
+        token = _claim_idle(engine_id)
+    if token is None:
+        return
 
     def _run(bridge: Any) -> None:
         entry = next(e for e in bridge.describe_registry() if e.get("engine_id") == engine_id)

@@ -29,4 +29,19 @@ describe('EnginesPanel during first start', () => {
     expect(screen.queryByText('Alpha (Local) is getting ready')).toBeNull();
     expect(fetch).toHaveBeenCalledTimes(2);
   });
+
+  it('keeps the newest answer when an older reload lands last', async () => {
+    let answerOld!: (list: unknown) => void;
+    vi.spyOn(api, 'fetchEngines')
+      .mockImplementationOnce(() => new Promise((resolve) => { answerOld = resolve; }) as never)
+      .mockResolvedValue([entry({ enabled: true, verified: true, status: 'ready', first_start: null })] as never);
+    render(<EnginesPanel />);
+    act(() => { window.dispatchEvent(new Event(ENGINES_CHANGED_EVENT)); });
+    expect(await screen.findByText('Ready')).toBeTruthy();
+
+    await act(async () => { answerOld([entry({ first_start: { version: 1, state: 'checking', error: null } })]); });
+
+    expect(screen.getByText('Ready')).toBeTruthy();
+    expect(screen.queryByText('Alpha (Local) is getting ready')).toBeNull();
+  });
 });

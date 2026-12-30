@@ -14,6 +14,7 @@ import { WelcomePage } from '@/pages/Welcome/WelcomePage';
 import { publishStudioSocketMessage } from '@/store/studioSocketBus';
 import type { TtsEngine } from '@/types';
 import { ENGINES_CHANGED_EVENT } from '@/utils/engineEvents';
+import { resolveVoiceEngineStatus } from '@/utils/chapterEditorHelpers';
 import { downloadSizeText, voiceFirstStartEngine } from '@/utils/firstStart';
 
 const engine = (over: Partial<TtsEngine> = {}): TtsEngine => ({
@@ -86,6 +87,13 @@ describe('Cast, Contents and Voices note', () => {
     expect(voiceFirstStartEngine({ enabled: false, engineId: 'alpha' }, engines)?.engine_id).toBe('alpha');
     expect(voiceFirstStartEngine({ enabled: false, engineId: 'beta' }, engines)).toBeNull();
     expect(voiceFirstStartEngine({ enabled: true, engineId: 'alpha' }, engines)).toBeNull();
+  });
+
+  it('leaves a deleted voice to ask for another voice', () => {
+    const others = [{ name: 'Aria', engine: 'alpha' }] as never[];
+    const status = resolveVoiceEngineStatus('Gone', [checking()], others);
+    expect(status.message).toContain('Choose an available voice');
+    expect(voiceFirstStartEngine(status, [checking()])).toBeNull();
   });
 });
 

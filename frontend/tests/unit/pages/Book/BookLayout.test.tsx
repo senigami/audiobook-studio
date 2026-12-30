@@ -389,12 +389,12 @@ describe('BookLayout', () => {
       first_start: { version: 1, state: 'checking', error: null },
     } as any;
     const failed = { ...checking, first_start: { version: 1, state: 'failed', error: 'x' } };
-    const renderAt = (path: string, engines: any[]) => {
+    const renderAt = (path: string, engines: any[], defaultVoice: string | null = 'Aria') => {
       const layout = (
         <BookLayout
           engines={engines}
           speakerProfiles={[{ name: 'Aria', engine: 'alpha', is_default: true } as any]}
-          settings={{ default_speaker_profile: 'Aria' } as any}
+          settings={{ default_speaker_profile: defaultVoice } as any}
         />
       );
       return render(
@@ -413,6 +413,13 @@ describe('BookLayout', () => {
       expect(screen.getByRole('button', { name: 'Queue Remaining' })).toHaveAttribute(
         'title', 'Alpha (Local) is getting ready. Voices turn on by themselves.',
       );
+    });
+
+    it('says so in the chapter editor when no default voice is set', async () => {
+      vi.mocked(api.fetchChapters).mockResolvedValue([{ id: 'c1', project_id: 'book-1', title: 'One' } as any]);
+      renderAt('/book/book-1/chapter/c1', [checking], null);
+
+      expect(await screen.findByTestId('first-start-note')).toHaveTextContent('Alpha (Local) is getting ready');
     });
 
     it.each([

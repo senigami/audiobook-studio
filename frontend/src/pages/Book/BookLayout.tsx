@@ -33,7 +33,7 @@ import { getLastChapterTab, setLastChapterTab } from '@/pages/Book/lib/chapterTa
 import { directorsConsoleTools } from '@/pages/ChapterEditor/components/DirectorsConsole/registry';
 import { hostRenderBlockedReason, hostRenderState, isLargeChapter, isRenderUpToDate, largeChapterConfirm, REBUILD_CONFIRM } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
 import { resolveVoiceEngineStatus } from '@/utils/chapterEditorHelpers';
-import { voiceFirstStartEngine } from '@/utils/firstStart';
+import { firstStartEngine, voiceFirstStartEngine } from '@/utils/firstStart';
 
 const CHAPTER_TAB_IDS = directorsConsoleTools.map((tool) => tool.id);
 
@@ -178,7 +178,7 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
       ? resolveVoiceEngineStatus(chapter.speaker_profile_name, engines, speakerProfiles)
       : projectVoiceStatus,
     engines,
-  );
+  ) ?? (engines?.some((e) => e.enabled && e.status === 'ready') ? null : firstStartEngine(engines));
 
   // Render chapter for modes that report no render of their own (Write,
   // Revise, Listen): the same label as Cast, and a chapter that already has

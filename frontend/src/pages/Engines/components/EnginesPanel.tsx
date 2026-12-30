@@ -72,10 +72,14 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
   const pendingStagingTokenRef = useRef<string | null>(null);
   const { liveLines, markRefreshStart, resetCursor: resetLiveCursor } = useLiveTtsLogLines(showLogs);
 
+  // Reloads can overlap; only the newest answer is shown.
+  const newestLoad = useRef(0);
   const loadEngines = useCallback(async () => {
+    const load = ++newestLoad.current;
     try {
       setLoading(true);
       const data = await api.fetchEngines();
+      if (load !== newestLoad.current) return;
       if (Array.isArray(data)) {
         setEngines(data);
         setError(null);
@@ -84,9 +88,10 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
         setError('Unexpected engine payload received from the server.');
       }
     } catch (err) {
+      if (load !== newestLoad.current) return;
       setError('Failed to load engines. Ensure the TTS Server is running if enabled.');
     } finally {
-      setLoading(false);
+      if (load === newestLoad.current) setLoading(false);
     }
   }, []);
 

@@ -41,6 +41,7 @@ export const resolveVoiceEngineStatus = (
       engineId: null,
       engineLabel,
       enabled: false,
+      missing: !profile && speakerProfiles.length > 0,
       message: `${targetVoice} is unavailable. Choose an available voice or enable its engine on the Engines page.`,
     };
   }

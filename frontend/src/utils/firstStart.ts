@@ -16,10 +16,11 @@ export function firstStartEngine(engines: TtsEngine[] | undefined): TtsEngine | 
  * A voice that names no engine waits on whichever one is getting ready.
  */
 export function voiceFirstStartEngine(
-  voice: { enabled: boolean; engineId: string | null },
+  voice: { enabled: boolean; engineId: string | null; missing?: boolean },
   engines: TtsEngine[] | undefined,
 ): TtsEngine | null {
-  if (voice.enabled) return null;
+  // A voice that is gone needs another voice, not patience.
+  if (voice.enabled || voice.missing) return null;
   if (!voice.engineId) return firstStartEngine(engines);
   const engine = engines?.find((e) => e.engine_id === voice.engineId);
   return engine?.first_start ? engine : null;
@@ -35,10 +36,11 @@ export function downloadSizeText(engine: Pick<TtsEngine, 'resource'>): string | 
 /** A secret the engine cannot work without (its API key) is still empty. */
 function isMissingKey(engine: TtsEngine): boolean {
   const properties: Record<string, { secret?: boolean }> = engine.settings_schema?.properties ?? {};
-  const declared: unknown[] = engine.behavior?.required_settings ?? [];
+  // A plugin's manifest can hold any shape here; the server treats a non-list as empty.
+  const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
   const required = new Set<unknown>([
-    ...(engine.settings_schema?.required ?? []),
-    ...declared.map((item) => (typeof item === 'string' ? item : (item as { name?: string })?.name)),
+    ...list(engine.settings_schema?.required),
+    ...list(engine.behavior?.required_settings).map((item) => (typeof item === 'string' ? item : (item as { name?: string })?.name)),
   ]);
   return Object.entries(properties).some(
     ([key, property]) => property?.secret === true && required.has(key) && !engine.current_settings?.[key],
