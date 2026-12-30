@@ -212,6 +212,11 @@ let removedByServer: unknown = null;
 /** Set when the save fails. */
 let nothingSaved = false;
 
+let watchSaved: ((saved: any) => void) | undefined;
+const savePaint = (lines: any[]) => watchSaved?.({
+  body: { assignments: [{ span_ids: lines.map((line) => line.id) }], range_assignments: [] }, before: [], after: [],
+});
+
 function mockStudioChapter(chapterId: string, overrides: Record<string, unknown> = {}) {
   latestStudioChapterState = {
     chapter: { id: chapterId, title: chapterId, text_content: 'text', word_count: 2, char_count: 4, sent_count: 1 } as never,
@@ -236,17 +241,18 @@ function mockStudioChapter(chapterId: string, overrides: Record<string, unknown>
     handleScriptAssign: vi.fn(),
     // As the collector does: a saved removal reports the cues it took away.
     handleScriptAssignRange: vi.fn(async (range: any, _c: unknown, _p: unknown, _o: unknown, extras?: any) => {
-      const removal = extras?.seen && extras.performanceData === null;
-      extras?.onSaved?.(
-        removal ? removedByServer ?? cuesUnder({ range }, extras.seen) : [],
-        { body: { assignments: [], range_assignments: [range] }, before: latestStudioChapterState.scriptViewData.spans },
-      );
+      if (extras?.seen && extras.performanceData === null) extras.onSaved?.(removedByServer ?? cuesUnder({ range }, extras.seen));
     }),
     handleScriptAssignEntries: vi.fn(async (entries: any[], _o: unknown, options?: any) => {
       if (options?.seen && !nothingSaved) options.onSaved?.(removedByServer ?? cuesUnder({ lineIds: entries.flatMap((e) => e.span_ids) }, options.seen));
     }),
-    // The lines the server is known to have; here, the ones drawn.
-    flushAssignments: vi.fn(async () => latestStudioChapterState.scriptViewData?.spans ?? null),
+    watchSaves: vi.fn((watch: (saved: any) => void) => { watchSaved = watch; }),
+    // Every drawn line counts as painted and saved, so what is left to tell them apart is the voice.
+    flushAssignments: vi.fn(async () => {
+      const lines = latestStudioChapterState.scriptViewData?.spans ?? [];
+      savePaint(lines);
+      return lines;
+    }),
     effectiveSelectedVoice: 'voice-1',
     effectivePendingSegmentIds: new Set(),
     chapterRenderRenderingSegmentIds: new Set(),
@@ -510,7 +516,8 @@ describe('CastTool', () => {
       renderCast();
       act(() => shell.exit?.());
       expect(flushAssignments).toHaveBeenCalled();
-      await act(async () => settle(scriptData([span('a', null), span('a2', 'marcus')]).spans));
+      const lines = scriptData([span('a', null), span('a2', 'marcus')]).spans;
+      await act(async () => { savePaint(lines); settle(lines); });
       expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledWith(['a2']);
     });
 

@@ -10,6 +10,7 @@ import {
   MutationCollector,
   type MutationCollectorCallbacks,
   type OnSaved as MutationCollectorSaved,
+  type SavedChange,
 } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/MutationCollector';
 import { isOpenChapter, leftSaving } from '@/utils/paintsLeftSaving';
 
@@ -33,6 +34,8 @@ function newPaints(chapterId: string) {
     /** The chapter as the server last had it, to show again when it cannot be read. */
     savedView: null as ScriptViewResponse | null,
     onConflict: undefined as (() => void) | undefined,
+    /** Told what each save changed, also after Cast has left. */
+    watch: undefined as ((saved: SavedChange) => void) | undefined,
     /** False once Cast has left this chapter: nothing may touch the screen then. */
     shown: false,
     title: undefined as string | undefined,
@@ -113,6 +116,7 @@ export const useChapterAssignments = (
     onWaiting: (waiting) => {
       if (paints.shown) setAssignPending(waiting);
     },
+    onSaved: (saved) => paints.watch?.(saved),
     onConflict: () => {
       // With Cast gone there is no dialog to raise; onError still names the words.
       if (!paints.shown) return;
@@ -281,6 +285,8 @@ export const useChapterAssignments = (
     await collector.flush();
   }, [scriptViewData, isCurrent, resolveVoice, paints, noteSaved]);
 
+  const watchSaves = useCallback((watch: (saved: SavedChange) => void) => { paints.watch = watch; }, [paints]);
+
   /** Send anything still queued; resolves to the lines the server is known to have. */
   const flushAssignments = useCallback(() => collector.flush().then(() => collector.lines), [collector]);
 
@@ -319,6 +325,7 @@ export const useChapterAssignments = (
     handleScriptAssignRange,
     handleScriptAssignEntries,
     flushAssignments,
+    watchSaves,
     assignFailed,
     assignPending,
     handleParagraphBulkAssign,

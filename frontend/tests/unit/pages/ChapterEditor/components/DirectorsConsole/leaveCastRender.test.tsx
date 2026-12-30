@@ -18,6 +18,8 @@ const server = vi.hoisted(() => ({
   /** What the next saves answer with, in order: an error, or nothing to save. */
   saves: [] as ({ status: number } | null)[],
   readError: null as { status: number } | null,
+  /** The lines a read-back finds, when the text was changed meanwhile. */
+  readSpans: null as any[] | null,
 }));
 
 vi.mock('@/api', () => {
@@ -33,7 +35,7 @@ vi.mock('@/api', () => {
     fetchCharacters: async () => [{ id: 'char-1', name: 'C', speaker_profile_name: 'P', color: '#111111' }],
     fetchScriptView: async () => {
       if (server.readError) throw Object.assign(new Error('unreadable'), server.readError);
-      return script();
+      return server.readSpans ? { ...script(), base_revision_id: 'later', spans: server.readSpans } : script();
     },
     saveScriptAssignments: async (_chapter: string, body: any) => {
       await server.beforeSave;
@@ -93,6 +95,7 @@ describe('leaving Cast, real hooks', () => {
     server.beforeSave = null;
     server.saves = [];
     server.readError = null;
+    server.readSpans = null;
     server.queue = async () => ({ status: 'ok' });
     server.spans = ['a', 'b'].map((id, i) => ({
       id, order_index: i, text: id, sanitized_text: id, character_id: null, speaker_profile_name: null, status: 'draft',
@@ -180,6 +183,26 @@ describe('leaving Cast, real hooks', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await paintAndLeave([...saves], readError, paints);
     expect(server.rendered).toEqual(rendered);
+  });
+
+  const stale = { status: 409, base_revision_id: 'later' };
+
+  it.each([
+    ['one line was reworded and two added', [['b', 'b reworded'], ['c', 'new'], ['d', 'newer']]],
+    ['a long text was pasted in', Array.from({ length: 60 }, (_, i) => [`p${i}`, `pasted ${i}`])],
+  ])('renders only the painted, saved line when %s in Write', async (_name, written) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const save = deferred<void>();
+    server.beforeSave = save.promise;
+    server.afterWordPaint = [[line('a', 'a', null), line('b', 'b', 'char-1')]];
+    await paint('a');
+    await word('b');
+    await leave();
+    server.saves = [null, stale];
+    server.readSpans = [line('a', 'a', 'char-1'), ...written.map(([id, text]) => line(id, text, null))];
+    await act(async () => save.resolve());
+    await settle();
+    expect(server.rendered).toEqual([['a']]);
   });
 
   it('renders only the line cast after the chapter render went out, when that is accepted later', async () => {
