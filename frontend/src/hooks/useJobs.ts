@@ -14,6 +14,7 @@ import {
   adaptEventToJobUpdates,
 } from '@/utils/jobEventAdapters';
 import { applyTerminalLifecycleReset } from '@/utils/jobEventUtils';
+import { isEndedJobStatus } from '@/utils/jobStatus';
 import { applyJobUpdated } from '@/utils/jobUpdateReducer';
 import { buildSegmentsProgressProjection } from '@/utils/segmentsProgressProjector';
 
@@ -40,7 +41,7 @@ export const resetGlobalSegmentProgressUpdates = () => {
   nextSequenceNumber = 1;
 };
 
-export const useJobs = (onJobComplete?: () => void, onQueueUpdate?: () => void, onPauseUpdate?: (paused: boolean) => void, onSegmentsUpdate?: (chapterId: string) => void, onChapterUpdate?: (chapterId: string) => void) => {
+export const useJobs = (onJobEnd?: () => void, onQueueUpdate?: () => void, onPauseUpdate?: (paused: boolean) => void, onSegmentsUpdate?: (chapterId: string) => void, onChapterUpdate?: (chapterId: string) => void) => {
   const [{ jobs, initialHistory }, setJobState] = useState<{
     jobs: Record<string, Job>;
     initialHistory: Set<string> | null;
@@ -60,9 +61,9 @@ export const useJobs = (onJobComplete?: () => void, onQueueUpdate?: () => void, 
   // Keep callbacks in a ref so the subscribe effect below doesn't need them as deps.
   // This prevents the subscription from tearing down and re-creating on every render
   // when callers pass inline functions.
-  const callbacksRef = useRef({ onJobComplete, onQueueUpdate, onPauseUpdate, onSegmentsUpdate, onChapterUpdate });
+  const callbacksRef = useRef({ onJobEnd, onQueueUpdate, onPauseUpdate, onSegmentsUpdate, onChapterUpdate });
   useEffect(() => {
-    callbacksRef.current = { onJobComplete, onQueueUpdate, onPauseUpdate, onSegmentsUpdate, onChapterUpdate };
+    callbacksRef.current = { onJobEnd, onQueueUpdate, onPauseUpdate, onSegmentsUpdate, onChapterUpdate };
   });
 
   const refreshJobs = useCallback(() => {
@@ -133,7 +134,7 @@ export const useJobs = (onJobComplete?: () => void, onQueueUpdate?: () => void, 
         }
 
         const history = new Set(Object.values(jobMap)
-          .filter((job: Job) => job.status === 'done' && !state.jobs[job.id])
+          .filter((job: Job) => isEndedJobStatus(job.status) && !state.jobs[job.id])
           .map((job: Job) => job.id));
         const hydrated = { ...jobMap };
         // A completion can arrive while the first snapshot is in flight.
@@ -325,17 +326,19 @@ export const useJobs = (onJobComplete?: () => void, onQueueUpdate?: () => void, 
   }, [applyJobUpdatedEvent, refreshJobs]);
 
 
-  // Monitor jobs for completions to trigger global data refresh
+  // Any end changes what the chapter list shows: a cancelled render keeps its
+  // finished lines. A cancelled job may also just leave the list.
   useEffect(() => {
     const history = historySeededRef.current ? null : initialHistory;
-    const hasNewCompletion = Object.values(jobs).some(job =>
-      job.status === 'done' && prevJobsRef.current[job.id]?.status !== 'done' && !history?.has(job.id)
-    );
+    const before = prevJobsRef.current;
+    const someJobEnded = Object.values(jobs).some(job =>
+      isEndedJobStatus(job.status) && before[job.id]?.status !== job.status && !history?.has(job.id)
+    ) || Object.values(before).some(job => !jobs[job.id] && !isEndedJobStatus(job.status));
 
     historySeededRef.current = initialHistory !== null;
     prevJobsRef.current = jobs;
-    if (hasNewCompletion) {
-      callbacksRef.current.onJobComplete?.();
+    if (someJobEnded) {
+      callbacksRef.current.onJobEnd?.();
     }
   }, [jobs, initialHistory]);
 

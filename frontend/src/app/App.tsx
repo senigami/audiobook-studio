@@ -164,12 +164,12 @@ function App() {
   // Topic ownership for queue refresh:
   //   - useQueueSync owns queue-visible live overlays from jobs.lifecycle,
   //     queue.items, chapters.lifecycle, chapters.progress, and voice.test.
-  //   - Job completion (status=done) is the only signal that warrants a book stage
+  //   - A job ending (done, failed or cancelled) is the only signal that warrants a book stage
   //     reload via queueRefreshTrigger, because that is when chapter status actually changes.
   //   - queue-visible socket frames must NOT bump the trigger directly, otherwise every
   //     update triggers a fetchProject/Chapters/Characters/Audiobooks burst on top of the
   //     completion bump. That overlap is what inflates the live update count.
-  const handleJobComplete = useCallback(() => {
+  const handleJobEnd = useCallback(() => {
     refetchHome();
     setQueueRefreshTrigger(prev => prev + 1);
   }, [refetchHome]);
@@ -193,7 +193,7 @@ function App() {
   }, []);
 
   const { jobs, refreshJobs, testProgress, segmentProgress } = useJobs(
-    handleJobComplete,
+    handleJobEnd,
     undefined,
     handlePauseUpdate,
     handleSegmentsUpdate,
