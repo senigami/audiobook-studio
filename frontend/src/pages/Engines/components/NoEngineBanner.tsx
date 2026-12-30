@@ -18,7 +18,12 @@ interface NoEngineBannerProps {
   onRetry: (engine: TtsEngine) => Promise<void>;
 }
 
-const FirstStartBanner: React.FC<{ engine: TtsEngine; onRetry: (engine: TtsEngine) => Promise<void> }> = ({ engine, onRetry }) => {
+const FirstStartBanner: React.FC<{
+  engine: TtsEngine;
+  /** Another engine is on, so some voices can speak already. */
+  othersSpeak: boolean;
+  onRetry: (engine: TtsEngine) => Promise<void>;
+}> = ({ engine, othersSpeak, onRetry }) => {
   const failed = engine.first_start?.state === 'failed';
   const size = downloadSizeText(engine);
   return (
@@ -34,7 +39,7 @@ const FirstStartBanner: React.FC<{ engine: TtsEngine; onRetry: (engine: TtsEngin
         </strong>
         <span className="settings-callout__detail">
           {failed
-            ? "Its first check failed, so voices can't speak yet. Check your internet connection and free disk space, then try again."
+            ? `Its first check failed${othersSpeak ? '' : ", so voices can't speak yet"}. Check your internet connection and free disk space, then try again.`
             : `It turns on by itself.${size ? ` The first time, it downloads a voice model of ${size}.` : ''} You can add books and text while you wait.`}
         </span>
       </div>
@@ -56,7 +61,7 @@ export const NoEngineBanner: React.FC<NoEngineBannerProps> = ({ engines, onTurnO
   const [busy, setBusy] = useState(false);
   const starting = firstStartEngine(engines);
   // Studio is already turning this one on, so there is nothing to offer but waiting or trying again.
-  if (starting) return <FirstStartBanner engine={starting} onRetry={onRetry} />;
+  if (starting) return <FirstStartBanner engine={starting} othersSpeak={!summarizeNoEngine(engines)} onRetry={onRetry} />;
   const summary = summarizeNoEngine(engines);
   if (!summary) return null;
   const { fix, verifyFirst } = summary;

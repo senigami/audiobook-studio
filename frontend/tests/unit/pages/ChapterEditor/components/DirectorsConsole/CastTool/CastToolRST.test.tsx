@@ -252,6 +252,16 @@ describe('RST-7 — CastTool engine-unavailable banner', () => {
     expect(alert).toHaveTextContent('XTTS is disabled.');
   });
 
+  it('says the engine is getting ready, not to turn it on, during its first check', () => {
+    renderCastTool({
+      engines: [{ engine_id: 'alpha', display_name: 'Alpha (Local)', enabled: false, status: 'unverified', first_start: { version: 1, state: 'checking', error: null } }],
+      projectVoiceStatus: { enabled: false, engineId: 'alpha', message: 'Alpha is turned off. Turn it on.' },
+    });
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByTestId('first-start-note')).toHaveTextContent('Alpha (Local) is getting ready');
+  });
+
   it('leaves the reason to the workspace banner when the render itself is blocked', () => {
     renderCastTool(
       { projectVoiceStatus: { enabled: false, message: 'XTTS is disabled.' } },

@@ -8,6 +8,8 @@ import { formatVoiceEngineLabel, getVoiceProfileEngine } from '@/utils/voiceProf
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Mic2 } from 'lucide-react';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
+import { FirstStartNote } from '@/components/FirstStartNote';
+import { voiceFirstStartEngine } from '@/utils/firstStart';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import { selectChapterEditorJobs } from '@/pages/Book/lib/chapterJobs';
 import { AnalysisStrip } from '@/pages/Book/studio/AnalysisStrip';
@@ -93,6 +95,7 @@ const CastToolBody: React.FC = () => {
     projectVoiceStatus,
     effectiveProjectVoice,
   } = useBookDataContext();
+  const waitingEngine = voiceFirstStartEngine(projectVoiceStatus, engines);
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   // The chapter route is the one source for the active chapter (#366): the
@@ -712,7 +715,7 @@ const CastToolBody: React.FC = () => {
     <section className="book-stage-studio" data-testid="stage-studio" aria-label="Studio">
       {/* A blocked render is explained by the workspace banner; this note is
           for the book's default voice when this chapter can still render. */}
-      {!renderAction.blockedReason && !projectVoiceStatus.enabled && projectVoiceStatus.message && (
+      {!renderAction.blockedReason && (waitingEngine ? <FirstStartNote engine={waitingEngine} /> : !projectVoiceStatus.enabled && projectVoiceStatus.message && (
         <div className="studio-stage__engine-warning" role="alert">
           <AlertTriangle size={18} aria-hidden="true" />
           <div>
@@ -720,7 +723,7 @@ const CastToolBody: React.FC = () => {
             <span>{projectVoiceStatus.message}</span>
           </div>
         </div>
-      )}
+      ))}
 
       <AnalysisStrip
         hideCaption

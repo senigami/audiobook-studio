@@ -108,6 +108,13 @@ describe('Engines banner', () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(engineStatusCapsule(failed()).label).toBe('Check failed');
   });
+
+  it('does not say voices are silent when another engine is on', () => {
+    const other = engine({ engine_id: 'beta', display_name: 'Beta', enabled: true, status: 'ready' });
+    render(<NoEngineBanner engines={[failed(), other]} onTurnOn={vi.fn()} onRetry={vi.fn()} />);
+    expect(screen.getByRole('status')).toHaveTextContent("Alpha (Local) couldn't get ready");
+    expect(screen.getByRole('status')).not.toHaveTextContent("voices can't speak");
+  });
 });
 
 describe('a change on an open page', () => {
