@@ -26,6 +26,11 @@ Everything below, down to 1.8.5, went into 2.0. The dates and build numbers are 
 - **Phone:** **Download** and **Delete** on Publish and **Add** on Cast are on screen.
 - **After a crash:** a failed job no longer shows as finalizing, the bar left by a finished retry goes away, and a refused retry gives the real reason.
 
+### [Fixed] - 2026-12-30 (saving in Write)
+
+- **A chapter opened while Studio restarts can be saved again.** Write, Cast, Listen and Revise load the chapter by themselves once Studio answers.
+- **A failed autosave in Write is sent again by itself,** without another key press.
+
 ### [Fixed] - 2026-12-30 (chapter status circle)
 
 - **After a cancelled or failed render,** the circle shows what was finished right away, without reloading the page.

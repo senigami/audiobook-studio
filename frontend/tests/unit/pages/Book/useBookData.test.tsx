@@ -145,6 +145,76 @@ describe('useBookData', () => {
     });
   });
 
+  it('loads the book by itself once Studio answers', async () => {
+    vi.useFakeTimers();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      vi.mocked(api.fetchChapters).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      const { result } = renderHook(() => useBookData({ bookId: 'book-1', speakerProfiles: profiles, speakers: [], engines }));
+      await act(async () => {});
+      expect(result.current.loading).toBe(true);
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+      expect(result.current.chapters).toEqual([chapter]);
+      expect(result.current.loading).toBe(false);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+      expect(api.fetchChapters).toHaveBeenCalledTimes(2);
+    } finally {
+      consoleErrorSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('still asks again after a failed reload when an older answer lands late', async () => {
+    vi.useFakeTimers();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const { result, rerender } = renderHook(
+        ({ refreshTrigger }) => useBookData({ bookId: 'book-1', refreshTrigger, speakerProfiles: profiles, speakers: [], engines }),
+        { initialProps: { refreshTrigger: 0 } },
+      );
+      await act(async () => {});
+      let answerOlder!: (chapters: Chapter[]) => void;
+      vi.mocked(api.fetchChapters)
+        .mockReturnValueOnce(new Promise((resolve) => { answerOlder = resolve; }))
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValue([{ ...chapter, audio_status: 'done' }]);
+      rerender({ refreshTrigger: 1 });
+      rerender({ refreshTrigger: 2 });
+      await act(async () => {});
+      await act(async () => { answerOlder([{ ...chapter, audio_status: 'processing' }]); });
+      expect(result.current.chapters[0].audio_status).toBe('processing');
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+      expect(result.current.chapters[0].audio_status).toBe('done');
+    } finally {
+      consoleErrorSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops asking for a deleted book, and after leaving', async () => {
+    vi.useFakeTimers();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const open = () => renderHook(() => useBookData({ bookId: 'book-1', speakerProfiles: profiles, speakers: [], engines }));
+    try {
+      vi.mocked(api.fetchProject).mockRejectedValue(Object.assign(new Error('gone'), { status: 404 }));
+      const deleted = open();
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+      expect(api.fetchProject).toHaveBeenCalledTimes(1);
+      expect(deleted.result.current.loading).toBe(false);
+      deleted.unmount();
+
+      vi.mocked(api.fetchProject).mockRejectedValue(new TypeError('Failed to fetch'));
+      const left = open();
+      await act(async () => {});
+      left.unmount();
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+      expect(api.fetchProject).toHaveBeenCalledTimes(2);
+    } finally {
+      consoleErrorSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('hydrates book data from the existing project endpoints', async () => {
     const { result } = renderHook(() =>
       useBookData({

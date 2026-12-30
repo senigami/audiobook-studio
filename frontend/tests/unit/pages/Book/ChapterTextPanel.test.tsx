@@ -84,6 +84,25 @@ describe('ChapterTextPanel', () => {
     vi.useRealTimers();
   });
 
+  it.each([
+    ['locks the text', 19, true, /You can edit once the chapter loads/],
+    ['still takes typing in a blank chapter', 0, false, /your text saves once it answers/],
+  ])('says it is waiting while Studio is down and %s', async (_name, charCount, readOnly, message) => {
+    vi.useFakeTimers();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const chapter = { ...draftChapter, char_count: charCount, text_content: charCount ? 'Original draft text' : '' };
+    vi.mocked(api.fetchChapter).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue(chapter);
+    render(<ChapterTextPanel chapter={chapter} variant="immediate" />);
+    await act(async () => {});
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Chapter manuscript text').readOnly).toBe(readOnly);
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Chapter manuscript text').readOnly).toBe(false);
+    consoleErrorSpy.mockRestore();
+  });
+
   it('autosaves draft and ready chapter text after the debounce', async () => {
     vi.useFakeTimers();
     const onSaved = vi.fn();
@@ -557,6 +576,18 @@ describe('ChapterTextPanel save for Play', () => {
     await act(async () => finish(answer(1)));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Commit and Play' })); });
     expect(sent()).toEqual([{ text_content: `${typed} and more`, base_revision: 'rev-0' }]);
+  });
+
+  it('does not save by itself after Cancel, only on leaving', async () => {
+    vi.useFakeTimers();
+    const view = await typeAndPlay();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(sent()).toEqual([]);
+    view.unmount();
+    await act(async () => {});
+    expect(sent()).toHaveLength(1);
   });
 
   it('autosaves again after a Play save that failed', async () => {
