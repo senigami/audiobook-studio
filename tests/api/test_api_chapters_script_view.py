@@ -190,3 +190,24 @@ def test_script_view_empty_chapter(clean_db, client):
     assert data["paragraphs"] == []
     assert data["spans"] == []
     assert data["render_batches"] == []
+
+
+def test_reading_a_script_never_asks_the_engine_server_to_plan(clean_db, client, caplog):
+    """A line with no voice used to ask for a plan for engine "unknown" and log its refusal."""
+    from unittest.mock import patch
+
+    pid = create_project("No voice")
+    text = "A line with no voice."
+    cid = create_chapter(pid, "Chapter 1", text)
+    sync_chapter_segments(cid, text)
+
+    class Server:
+        def plan_synthesis(self, *, engine_id, **_kwargs):
+            raise RuntimeError(f"Engine not found: {engine_id}")
+
+    with patch("app.engines.bridge_remote.RemoteBridgeHandler._get_tts_client", return_value=Server()):
+        response = client.get(f"/api/chapters/{cid}/script-view")
+
+    assert response.status_code == 200
+    assert len(response.json()["render_batches"]) == 1
+    assert "Engine not found" not in caplog.text
