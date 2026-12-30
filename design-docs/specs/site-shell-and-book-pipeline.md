@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.15
+spec_version: 1.29.16
 status: active
 created: 2026-06-13
 updated: 2026-12-30
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.16 | 2026-12-30 | **The status orb is back on the Contents row,** between the number and the title, with its segment ring. 1.28.0 had removed it. |
 | 1.29.15 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
 | 1.29.14 | 2026-12-30 | **Leaving Cast renders only lines a saved paint changed**, kept from each save's reply, so an edit or paste in Write renders nothing extra. **A chapter that is blank on the server shows blank:** the box outlasts it only with what was typed in this visit or held from the new-chapter draft. |
 | 1.29.13 | 2026-12-30 | **Text saves never wait for paints** (withdraws that part of 1.29.11 and 1.29.12). Write saves, undoes and closes as it did before. A paint still waiting when the text saves is refused by the server, and the message names its words. Loading the script and Write's line buttons still wait, 10 seconds at most. |
@@ -252,7 +253,7 @@ The stages MUST be real routes. The route itself is authoritative for which stag
 Manuscript owns chapter organization and source-text editing:
 
 - Chapter list with reorder, rename, add/import, render, reset audio, delete, and export-sample actions. There are no column headers.
-- Each row shows the chapter number, the title over a subtitle (word count, and the audio length when there is audio), a status capsule ("Rendered", "Changed", "Error") or plain "Not rendered", a Play button when there is audio, the row menu and a chevron. While a job is active the progress bar takes the capsule and Play place and the menu offers only Rename. At narrow widths (≤640px) the capsule is hidden.
+- Each row shows the chapter number, its `StatusOrb` (state icon, and a ring for finished segments out of all of them, also while a job is active), the title over a subtitle (word count, and the audio length when there is audio), a status capsule ("Rendered", "Changed", "Error") or plain "Not rendered", a Play button when there is audio, the row menu and a chevron. While a job is active the progress bar takes the capsule and Play place and the menu offers only Rename. At narrow widths (≤640px) the capsule is hidden.
 - A click anywhere on the row opens the chapter; Play, the menu and the progress bar do not. The title is the row's one keyboard control for opening, so no button is nested in another. The pointer passes through it to the row, because a drag cannot start on a button.
 - Dragging any part of a row that is not a button or field reorders it. A drag never opens the chapter and selects no text.
 - Rename is in the row menu. The title becomes a field: Enter or leaving it saves, Escape cancels, and Enter and Escape return focus to the menu button.

@@ -48,6 +48,8 @@ Click anywhere on a row to open the chapter. Each row shows the title, its word 
 - **Error:** the last render failed.
 - **Not rendered:** there is no finished chapter audio yet.
 
+The circle beside the chapter number shows how far along it is. Its blue ring fills as segments finish, so a half-finished chapter is easy to spot. Hover over it for the percentage.
+
 While a chapter renders, a progress bar takes the place of its status. When every chapter is rendered, **Book ready** at the top opens Publish.
 
 ## Cast

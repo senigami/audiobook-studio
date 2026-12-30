@@ -187,6 +187,22 @@ describe('ChapterTable', () => {
     expect(row.querySelector('button button')).toBeNull();
   });
 
+  it('shows how much of a chapter is done on its orb, and the orb opens the chapter', () => {
+    const partial = { ...chapters[0], total_segments_count: 4, done_segments_count: 1 };
+    const { props, row } = renderTable({ chapters: [partial, chapters[1]] });
+
+    fireEvent.click(within(row).getByRole('img', { name: /^25% of segments rendered/ }));
+    expect(props.onOpenChapter).toHaveBeenCalledWith('chapter-b');
+    expect(within(screen.getByTestId('chapter-table-row-chapter-a')).getByRole('img', { name: /^WAV rendered/ })).toBeInTheDocument();
+  });
+
+  it('keeps the orb beside the progress bar while a chapter renders', () => {
+    const running = { id: 'job-1', project_id: 'book-1', chapter_id: 'chapter-b', status: 'running', progress: 0.4, created_at: 1 } as unknown as Job;
+    const { row } = renderTable({ jobs: { 'job-1': running } });
+    expect(within(row).getByRole('img', { name: /^Rendering/ })).toBeInTheDocument();
+    expect(within(row).getByTestId('chapter-list-progress-bar-chapter-b')).toBeInTheDocument();
+  });
+
   it('does not open the chapter from Play, the menu or the progress bar', async () => {
     const running = { id: 'job-1', project_id: 'book-1', chapter_id: 'chapter-b', status: 'running', progress: 0.4, created_at: 1 } as unknown as Job;
     const { props, row } = renderTable({ jobs: { 'job-1': running } });

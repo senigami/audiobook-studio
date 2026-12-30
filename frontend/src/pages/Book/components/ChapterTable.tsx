@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Reorder } from 'framer-motion';
 import { ChevronRight, Download, Pause, Pencil, Play, RefreshCw, Trash2, Video, MoreHorizontal } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { StatusOrb } from '@/components/ui/StatusOrb';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { PredictiveProgressBar } from '@/components/progress/PredictiveProgressBar/PredictiveProgressBar';
 import { usePlayerBus, loadAndPlay, play, pause } from '@/store/playerBus';
@@ -258,6 +259,13 @@ export function ChapterTable({
               onClick={() => { if (!draggedRef.current) (onOpenChapter ?? onSelectChapter)(chapter.id); }}
             >
               <span className="chapter-table__number" aria-hidden="true">{index + 1}</span>
+              <StatusOrb
+                chap={chapter}
+                activeJob={activeJob}
+                queuePending={!activeJob && chapter.audio_status === 'processing'}
+                doneSegments={chapter.done_segments_count}
+                totalSegments={chapter.total_segments_count}
+              />
 
               <div className="chapter-table__title">
                 {renamingId === chapter.id ? (
