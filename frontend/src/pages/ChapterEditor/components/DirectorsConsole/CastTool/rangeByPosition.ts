@@ -71,6 +71,36 @@ export function matchRange(range: ScriptRangeAssignment, painted: PaintedAt, spa
   };
 }
 
+/**
+ * The first current line holding some of `painted`: the part of the words on
+ * it, and what is left after that part. Null when the words are not there.
+ */
+export function firstPiece(painted: PaintedAt, spans: ScriptSpan[]) {
+  const ordered = inOrder(spans);
+  const all = ordered.flatMap((span) => letters(span.text));
+  if (all.slice(painted.start, painted.end).join('') !== painted.words) return null;
+  let at = 0;
+  for (const span of ordered) {
+    const from = at;
+    at += letters(span.text).length;
+    const start = Math.max(from, painted.start);
+    const end = Math.min(at, painted.end);
+    if (end <= start) continue;
+    const offsets: number[] = [];
+    Array.from(span.text).forEach((char, offset) => { if (!/\s/.test(char)) offsets.push(offset); });
+    const rest: PaintedAt | null = end < painted.end
+      ? { ...painted, start: end, words: Array.from(painted.words).slice(end - painted.start).join('') }
+      : null;
+    return {
+      span,
+      whole: start === from && end === at,
+      range: { start_span_id: span.id, start_offset: offsets[start - from], end_span_id: span.id, end_offset: offsets[end - from - 1] + 1 },
+      rest,
+    };
+  }
+  return null;
+}
+
 /** A whole line as a range, so it can be found again the same way. */
 export function wholeLine(id: string, spans: ScriptSpan[]): ScriptRangeAssignment {
   const text = spans.find((span) => span.id === id)?.text ?? '';

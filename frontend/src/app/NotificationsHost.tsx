@@ -32,7 +32,7 @@ export function useNotifications() {
     const handler = (event: Event) => {
       const detail = (event as CustomEvent<{ message?: string; action?: ToastAction } & ToastOptions>).detail;
       if (detail?.message) {
-        showToast(detail.message, detail.action, { tone: detail.tone, detail: detail.detail, key: detail.key });
+        showToast(detail.message, detail.action, { tone: detail.tone, detail: detail.detail, key: detail.key, ms: detail.ms });
       }
     };
     window.addEventListener(APP_TOAST_EVENT, handler);

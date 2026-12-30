@@ -1,6 +1,6 @@
 import { useCallback, useRef, useEffect, useLayoutEffect, useState } from 'react';
 import { api } from '@/api';
-import { emitToast } from '@/utils/toast';
+import { dismissToastByKey, emitToast, TOAST_ERROR_ACTION_MS } from '@/utils/toast';
 import { resolveDefaultVariantName } from '@/utils/chapterEditorHelpers';
 import type { ChapterEditorState } from '@/hooks/chapter/useChapterEditorState';
 import type { ChapterVisit } from '@/hooks/chapter/useChapterLoader';
@@ -65,21 +65,24 @@ export const useChapterAssignments = (
     latestRevisionIdRef.current = scriptViewData?.base_revision_id ?? null;
   }, [scriptViewData?.base_revision_id]);
 
-  // Set from a failed save until the next one works.
+  // Set from a failed save until a paint made after it works.
   const [assignFailed, setAssignFailed] = useState(false);
   const toastKey = `assignment-failed-${chapterId}`;
 
   // Each paint passes its own conflict handler; the collector reports a
   // conflict once, for whichever paint was latest.
   const onConflictRef = useRef<(() => void) | undefined>(undefined);
+  // The chapter as the server last had it, to show again when it cannot be read.
+  const savedViewRef = useRef<ScriptViewResponse | null>(null);
 
   const buildCallbacks = (): MutationCollectorCallbacks => ({
     getRevisionId: () => latestRevisionIdRef.current,
     adoptRevision: (revisionId) => {
       latestRevisionIdRef.current = revisionId;
     },
-    onFlushSuccess: (result, settled) => {
-      setAssignFailed(false);
+    onFlushSuccess: (result, settled, afterFailure) => {
+      savedViewRef.current = result;
+      if (afterFailure) setAssignFailed(false);
       if (!settled || !isCurrent()) return;
       showView(result);
     },
@@ -91,24 +94,32 @@ export const useChapterAssignments = (
       console.error('Script assignment failed', e);
       const { status, message } = (e ?? {}) as { status?: number; message?: string };
       setAssignFailed(true);
+      const stays = { tone: 'error', ms: TOAST_ERROR_ACTION_MS } as const;
       if (status === 409 && message) {
-        emitToast(message, undefined, { tone: 'error' });
+        emitToast(message, undefined, stays);
         return;
       }
+      const cues = lost.filter((paint) => paint.cue).length;
+      const what = cues === 0 ? 'the voice for' : cues === lost.length ? 'the cue for' : 'the changes to';
       const named = lost.length === 0 ? 'your change'
-        : `the voice for \u201c${lost[0]}\u201d${lost.length > 1 ? ` and ${lost.length - 1} more` : ''}`;
-      const again = lost.length > 1 ? 'Paint them again.' : 'Paint it again.';
-      emitToast(`Couldn't save ${named}. ${again}`, undefined, { tone: 'error', key: toastKey });
+        : `${what} \u201c${lost[0].words}\u201d${lost.length > 1 ? ` and ${lost.length - 1} more` : ''}`;
+      const again = lost.length > 1 ? 'Make those changes again.' : cues ? 'Add it again.' : 'Paint it again.';
+      // One message for the run, naming everything lost so far.
+      dismissToastByKey(toastKey);
+      emitToast(`Couldn't save ${named}. ${again}`, undefined, { ...stays, key: toastKey });
     },
     reload: async () => {
       try {
         const view = await api.fetchScriptView(chapterId);
         if (!isCurrent()) return null;
         latestRevisionIdRef.current = view.base_revision_id;
+        savedViewRef.current = view;
         showView(view);
         return view.spans;
       } catch (e) {
         console.error('Reload after a failed assignment failed', e);
+        // Take back what was shown but never saved.
+        if (isCurrent() && savedViewRef.current) setScriptViewData(savedViewRef.current);
         return null;
       }
     },
@@ -132,6 +143,11 @@ export const useChapterAssignments = (
     setAssignFailed(false);
   }, [collector]);
 
+  // With nothing in flight, what is on screen is what the server has.
+  const noteSaved = useCallback(() => {
+    if (!collector.busy && collector.pending === 0) savedViewRef.current = scriptViewData;
+  }, [collector, scriptViewData]);
+
   const resolveVoice = useCallback((selectedCharacterId: string | null, selectedProfileName: string | null) => {
     const isClearing = !selectedCharacterId || selectedCharacterId === 'CLEAR_ASSIGNMENT';
     return {
@@ -143,10 +159,12 @@ export const useChapterAssignments = (
   /** Paint several entries as one gesture: optimistic now, written in order. */
   const handleScriptAssignEntries = useCallback(async (
     entries: ScriptAssignment[],
-    onConflict?: () => void
+    onConflict?: () => void,
+    options?: { keepVoice?: boolean }
   ) => {
     if (!scriptViewData || !isCurrent() || entries.length === 0) return;
     onConflictRef.current = onConflict;
+    noteSaved();
     setScriptViewData(prev => {
       if (!prev) return prev;
       return {
@@ -160,10 +178,10 @@ export const useChapterAssignments = (
         }),
       };
     });
-    entries.forEach(entry => collector.enqueueAssign(entry, scriptViewData.spans));
+    entries.forEach(entry => collector.enqueueAssign(entry, scriptViewData.spans, options?.keepVoice));
     // A click is a whole gesture: flush at its end rather than waiting for the timer.
     await collector.flush();
-  }, [scriptViewData, isCurrent, setScriptViewData, collector]);
+  }, [scriptViewData, isCurrent, setScriptViewData, collector, noteSaved]);
 
   const handleScriptAssign = useCallback(async (
     spanIds: string[],
@@ -179,7 +197,7 @@ export const useChapterAssignments = (
       speaker_profile_name: profileName,
     };
     if (extras && 'performanceData' in extras) entry.performance_data = extras.performanceData ?? null;
-    await handleScriptAssignEntries([entry], onConflict);
+    await handleScriptAssignEntries([entry], onConflict, { keepVoice: extras?.keepVoice });
   }, [resolveVoice, handleScriptAssignEntries]);
 
   const handleScriptAssignRange = useCallback(async (
@@ -202,9 +220,10 @@ export const useChapterAssignments = (
     if (extras && 'performanceData' in extras) entry.performance_data = extras.performanceData ?? null;
     onConflictRef.current = onConflict;
     // No optimistic paint: the server decides where the split lands.
-    collector.enqueueRangeAssign(entry, scriptViewData.spans);
+    noteSaved();
+    collector.enqueueRangeAssign(entry, scriptViewData.spans, extras?.keepVoice);
     await collector.flush();
-  }, [scriptViewData, isCurrent, resolveVoice, collector]);
+  }, [scriptViewData, isCurrent, resolveVoice, collector, noteSaved]);
 
   /** Send anything still queued (gesture end, leaving Cast). */
   const flushAssignments = useCallback(() => collector.flush(), [collector]);

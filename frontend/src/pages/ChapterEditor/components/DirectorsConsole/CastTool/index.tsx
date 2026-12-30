@@ -411,6 +411,8 @@ const CastToolBody: React.FC = () => {
     const restore = async (removal: Promise<unknown>) => {
       try {
         await removal;
+        // Paints made since are sent first, so this cannot cross them.
+        await flushAssignments?.();
         const view = await api.fetchScriptView(chapter as string);
         const wanted = new Map(before);
         if (target.kind === 'range') {
@@ -484,7 +486,7 @@ const CastToolBody: React.FC = () => {
         speaker_profile_name: span.speaker_profile_name,
         performance_data: cueData(span, performance),
       }));
-    offerUndo(handleScriptAssignEntries(entries, showConflict));
+    offerUndo(handleScriptAssignEntries(entries, showConflict, { keepVoice: true }));
   };
 
   const matchVoice = (span: ScriptSpan) => {

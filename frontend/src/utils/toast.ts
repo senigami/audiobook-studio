@@ -26,6 +26,8 @@ export interface ToastOptions {
   detail?: string;
   /** Names the toast so whoever made it can take it away again. */
   key?: string;
+  /** How long it stays up, when the default is too short to read it. */
+  ms?: number;
 }
 
 /** How long an error toast that offers an action ("Try again") stays up. */

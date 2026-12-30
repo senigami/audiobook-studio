@@ -402,6 +402,12 @@
   opacity: 1;
 }
 
+/* The hover tint takes muted text below 4.5 to 1. */
+.script-span:hover .script-span-text-muted,
+.script-span.is-stage-direction:hover .script-span-text {
+  color: var(--text-secondary);
+}
+
 .script-span-text-ready {
   color: var(--text-primary);
 }

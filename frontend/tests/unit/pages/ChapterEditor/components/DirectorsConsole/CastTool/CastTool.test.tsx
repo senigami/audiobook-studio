@@ -782,7 +782,7 @@ describe('CastTool painting', () => {
         rendering: {},
         performance: { delivery: { pace: 'slow', pitch: null, volume: null, pause_before_ms: null, pause_after_ms: null, emphasis: [] }, acting_note: 'voice catches' },
       },
-    }], expect.any(Function));
+    }], expect.any(Function), { keepVoice: true });
   });
 
   it('clicking a cue glyph reopens the Cue Editor with that line’s cue', async () => {

@@ -105,7 +105,7 @@ describe('MutationCollector', () => {
     server.received.forEach((payload, index) => {
       expect(payload.base_revision_id).toBe(`rev-${index}`);
     });
-    expect(callbacks.onFlushSuccess).toHaveBeenLastCalledWith(expect.objectContaining({ base_revision_id: `rev-${server.revision()}` }), true);
+    expect(callbacks.onFlushSuccess).toHaveBeenLastCalledWith(expect.objectContaining({ base_revision_id: `rev-${server.revision()}` }), true, true);
   });
 
   it('enqueue then flush sends exactly one request with one entry', async () => {
@@ -121,7 +121,7 @@ describe('MutationCollector', () => {
       range_assignments: [],
     });
     expect(callbacks.adoptRevision).toHaveBeenCalledWith('rev-1');
-    expect(callbacks.onFlushSuccess).toHaveBeenCalledWith(expect.anything(), true);
+    expect(callbacks.onFlushSuccess).toHaveBeenCalledWith(expect.anything(), true, true);
   });
 
   it('batches assignments queued before the timer fires into one request', async () => {
@@ -147,17 +147,17 @@ describe('MutationCollector', () => {
     expect(save.mock.calls[1][1]).toMatchObject({ assignments: [{ span_ids: ['b'] }], range_assignments: [], base_revision_id: 'rev-1' });
   });
 
-  it('a 409 calls onConflict once, then reads the chapter back and sends what was queued behind it', async () => {
-    save.mockRejectedValueOnce(conflict()).mockResolvedValueOnce(viewAt('rev-1'));
+  it('a 409 calls onConflict once, reads the chapter back and drops what was queued behind it', async () => {
+    save.mockRejectedValueOnce(conflict());
     const callbacks = makeCallbacks();
     const collector = new MutationCollector('ch-1', callbacks);
     collector.enqueueRangeAssign({ start_span_id: 'a', start_offset: 0, end_span_id: 'a', end_offset: 1 });
     collector.enqueueAssign({ span_ids: ['b'] });
     await collector.flush();
     expect(callbacks.onConflict).toHaveBeenCalledTimes(1);
-    expect(callbacks.onError).not.toHaveBeenCalled();
     expect(callbacks.reload).toHaveBeenCalledTimes(1);
-    expect(save.mock.calls[1][1].assignments).toEqual([{ span_ids: ['b'] }]);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(collector.pending).toBe(0);
   });
 
   it('any other failure calls onError, not onConflict', async () => {

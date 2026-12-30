@@ -81,6 +81,41 @@ def test_line_retry_lifts_the_chapter_error_only_when_no_line_is_failed():
     assert chapter["audio_file_path"] is None
 
 
+def _queue_line(segment_id):
+    from app.api.routers import generation_segments
+
+    with patch.object(generation_segments, "create_orchestrator"), \
+         patch.object(generation_segments, "_validate_generation_engines", return_value=None), \
+         patch.object(generation_segments, "_ensure_engines_enabled", return_value=None):
+        response = client.post("/api/segments/generate", data={"segment_ids": segment_id, "speaker_profile": "Voice"})
+    return response.json()["job_id"]
+
+
+def test_queueing_one_failed_line_keeps_the_error_until_none_is_failed():
+    _, cid, ids = _errored_chapter("queue-retry")
+
+    first = _queue_line(ids[0])
+    assert get_chapter(cid)["audio_status"] == "error"
+    update_segments_status_bulk(ids[:1], cid, "done")
+    update_queue_item(first, "done", chapter_scoped=False)
+    assert get_chapter(cid)["audio_status"] == "error"
+
+    second = _queue_line(ids[1])
+    update_segments_status_bulk(ids[1:], cid, "done")
+    update_queue_item(second, "done", chapter_scoped=False)
+    assert get_chapter(cid)["audio_status"] == "unprocessed"
+
+
+def test_an_errored_chapter_with_no_failed_line_is_lifted_when_a_line_renders():
+    _, cid, ids = _errored_chapter("queue-fine")
+    update_segments_status_bulk(ids, cid, "done")
+
+    job = _queue_line(ids[0])
+    update_queue_item(job, "done", chapter_scoped=False)
+
+    assert get_chapter(cid)["audio_status"] == "unprocessed"
+
+
 def _attention(pid):
     project = next(p for p in client.get("/api/projects").json() if p["id"] == pid)
     return [{k: v for k, v in c.items() if k != "failed_at"} for c in project["needs_attention"]]

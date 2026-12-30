@@ -35,4 +35,43 @@ describe('a Cast save that fails', () => {
     expect(api.saveScriptAssignments).toHaveBeenCalledTimes(2);
     window.removeEventListener(APP_TOAST_EVENT, listen);
   });
+
+  it('puts the saved lines back when the chapter cannot be read, and keeps the message up', async () => {
+    const toasts: { message: string; ms?: number }[] = [];
+    const listen = (event: Event) => toasts.push((event as CustomEvent).detail);
+    window.addEventListener(APP_TOAST_EVENT, listen);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(api.fetchScriptView).mockRejectedValue(new Error('down'));
+    vi.mocked(api.saveScriptAssignments).mockRejectedValue(new Error('down'));
+    const setScriptViewData = vi.fn();
+    const state = { scriptViewData: view, setScriptViewData, setSegments: vi.fn() } as never;
+    const visit = { isCurrent: () => true } as never;
+    const { result } = renderHook(() => useChapterAssignments(state, 'ch-1', [], [], [], visit));
+
+    await act(() => result.current.handleScriptAssign(['a'], 'char-1', 'Voice'));
+
+    expect(setScriptViewData).toHaveBeenLastCalledWith(view);
+    expect(toasts.at(-1)?.ms).toBeGreaterThanOrEqual(10000);
+    window.removeEventListener(APP_TOAST_EVENT, listen);
+  });
+
+  it.each([
+    ['cue', { keepVoice: true, performanceData: null }, "Couldn't save the cue for \u201csat down\u201d. Add it again."],
+    ['voice', undefined, "Couldn't save the voice for \u201csat down\u201d. Paint it again."],
+  ])('calls a lost %s by its name', async (_kind, extras, message) => {
+    const toasts: { message: string }[] = [];
+    const listen = (event: Event) => toasts.push((event as CustomEvent).detail);
+    window.addEventListener(APP_TOAST_EVENT, listen);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(api.fetchScriptView).mockResolvedValue(view as never);
+    vi.mocked(api.saveScriptAssignments).mockRejectedValue(new Error('boom'));
+    const state = { scriptViewData: view, setScriptViewData: vi.fn(), setSegments: vi.fn() } as never;
+    const visit = { isCurrent: () => true } as never;
+    const { result } = renderHook(() => useChapterAssignments(state, 'ch-1', [], [], [], visit));
+
+    await act(() => result.current.handleScriptAssign(['a'], 'char-1', 'Voice', undefined, extras));
+
+    expect(toasts.at(-1)?.message).toBe(message);
+    window.removeEventListener(APP_TOAST_EVENT, listen);
+  });
 });
