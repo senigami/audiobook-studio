@@ -47,6 +47,8 @@ export interface MutationCollectorCallbacks {
   onConflict: () => void;
   /** True while any paint is still to be answered. */
   onWaiting?: (waiting: boolean) => void;
+  /** After each save: what was sent, the lines it was made against and the reply's. */
+  onSaved?: (saved: SavedChange) => void;
   /** `lost` is every paint that could not be saved, one for each gesture. */
   onError: (error: unknown, lost: LostPaint[]) => void;
   /** Show the chapter as the server has it; resolves to its lines, null if unreadable, or 'gone'. */
@@ -59,10 +61,12 @@ export interface LostPaint {
   cue: 'add' | 'remove' | false;
 }
 
-export type Body = { assignments: ScriptAssignment[]; range_assignments: ScriptRangeAssignment[] };
+type Body = { assignments: ScriptAssignment[]; range_assignments: ScriptRangeAssignment[] };
 
-/** Told which cues the saved part of a change took away, and what was sent against which lines. */
-export type OnSaved = (removed: RemovedCue[], sent: { body: Body; before: ScriptSpan[] }) => void;
+export type SavedChange = { body: Body; before: ScriptSpan[]; after: ScriptSpan[] };
+
+/** Told which cues the saved part of a change took away. */
+export type OnSaved = (removed: RemovedCue[]) => void;
 
 /** `made` counts paints in the order the person made them. */
 type QueueEntry = { made: number; onLost?: () => void; onSaved?: OnSaved } & (
@@ -441,7 +445,8 @@ export class MutationCollector {
           const painted = locate(cue.painted, result.spans);
           return painted ? [{ ...cue, painted }] : [];
         });
-        taken.forEach((entry) => entry.onSaved?.(gone, { body, before }));
+        taken.forEach((entry) => entry.onSaved?.(gone));
+        this.callbacks.onSaved?.({ body, before, after: result.spans });
         const afterFailure = taken.some((e) => e.made > this.madeAtFailure);
         if (afterFailure) this.lost.clear();
         this.callbacks.onFlushSuccess(result, this.queue.length === 0, afterFailure);

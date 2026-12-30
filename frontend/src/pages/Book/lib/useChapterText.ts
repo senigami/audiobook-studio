@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/api';
 import { emitToast } from '@/utils/toast';
 import { dropDraft, heldDraft } from './newChapterDraft';
@@ -24,6 +24,13 @@ const isConflict = (error: unknown) => (error as { status?: number } | null)?.st
 export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<void> | void, updateTick = 0) {
   const [loadedChapter, setLoadedChapter] = useState<Chapter | null>(chapter);
   const [text, setText] = useState(chapter?.text_content || '');
+  // Set once the person types in this visit: only then may the box outlast a
+  // blank server copy. The list copy it starts from may be old.
+  const typedRef = useRef(false);
+  const type = useCallback((value: string) => {
+    typedRef.current = true;
+    setText(value);
+  }, []);
   const [loading, setLoading] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [previewData, setPreviewData] = useState<ResyncPreviewData | null>(null);
@@ -71,7 +78,9 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     }
 
     setLoadedChapter(chapter);
-    setText(heldDraft(chapter.id) ?? (chapter.text_content || ''));
+    const draft = heldDraft(chapter.id);
+    typedRef.current = draft !== undefined;
+    setText(draft ?? (chapter.text_content || ''));
     setSaveState('idle');
     setConflict(false);
     setLoading(true);
@@ -80,7 +89,8 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
         if (cancelled) return;
         setLoadedChapter(fullChapter);
         // Words typed into a blank chapter while it loaded stay.
-        setText((typed) => (!fullChapter.text_content && typed ? typed : fullChapter.text_content || ''));
+        const keep = !fullChapter.text_content && typedRef.current;
+        setText((box) => (keep ? box : fullChapter.text_content || ''));
         dropDraft(fullChapter.id);
         void showKeptLostCharacter(fullChapter.id, fullChapter.text_content || '');
       })
@@ -431,7 +441,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   return {
     chapter: loadedChapter,
     text,
-    setText,
+    setText: type,
     loading,
     lifecycle,
     isProduced,

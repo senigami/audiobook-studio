@@ -30,8 +30,7 @@ import {
 } from '../WorkspaceContext';
 import { PaintingHud } from '../PaintingHud';
 import { ACTIVE_STATUSES } from '@/utils/jobStatus';
-import { changedSpanIds, markSent, markWordsPainted, trackCast, type CastTracker } from './modeExitRender';
-import { wholeLine } from './rangeByPosition';
+import { changedSpanIds, markSent, markSaved, trackCast, type CastTracker } from './modeExitRender';
 import { castRenderAction, isRenderUpToDate } from './renderAction';
 import { CueEditor } from './CueEditor';
 import { cueIgnoredReason, engineForSpan, switchCueSetting } from './cueSupport';
@@ -156,6 +155,7 @@ const CastToolBody: React.FC = () => {
     handleScriptAssignRange,
     handleScriptAssignEntries,
     flushAssignments,
+    watchSaves,
     assignFailed,
     assignPending,
     chapterRenderPendingSegmentIds,
@@ -253,8 +253,10 @@ const CastToolBody: React.FC = () => {
   useEffect(() => {
     if (!scriptViewData || !activeChapterId) return;
     if (trackerRef.current?.chapterId === activeChapterId) return;
-    trackerRef.current = trackCast(activeChapterId, scriptViewData.spans);
-  }, [scriptViewData, activeChapterId]);
+    const tracker = trackCast(activeChapterId, scriptViewData.spans);
+    trackerRef.current = tracker;
+    watchSaves?.((saved) => markSaved(tracker, saved));
+  }, [scriptViewData, activeChapterId, watchSaves]);
 
   // Without this, leaving Cast renders the same lines a second time, which
   // throws away the chapter audio the first render just finished.
@@ -343,22 +345,6 @@ const CastToolBody: React.FC = () => {
   const paintArmed = (tool === 'voice' && Boolean(selectedCharacterId)) || tool === 'stage' || tool === 'cue';
   const brushWord = brushSize === 'word' ? 'a word' : brushSize === 'paragraph' ? 'a paragraph' : 'a sentence';
 
-  const paintWords: typeof handleScriptAssignRange = (range, characterId, profileName, onConflict, extras) => {
-    const tracker = trackerRef.current;
-    return handleScriptAssignRange(range, characterId, profileName, onConflict, {
-      ...extras,
-      // Marked only once saved: a paint that fails leaves the audio as it was.
-      onSaved: (removed, sent) => {
-        const painted = [
-          ...sent.body.range_assignments,
-          ...sent.body.assignments.flatMap((entry) => entry.span_ids).map((id) => ({ ...wholeLine(id, sent.before), character_id: null, speaker_profile_name: null })),
-        ];
-        if (tracker) painted.forEach((one) => markWordsPainted(tracker, sent.before, one));
-        extras?.onSaved?.(removed, sent);
-      },
-    });
-  };
-
   // `seen` is given when the words were picked before this click.
   const paintVoice = (target: PaintTarget, seen?: ScriptSpan[]) => {
     if (!selectedCharacterId) return;
@@ -366,7 +352,7 @@ const CastToolBody: React.FC = () => {
       // A voice over a stage direction makes it speech again.
       const start = (seen ?? spans ?? []).find((span) => span.id === target.range.start_span_id);
       const extras = { ...(isStageDirection(start ?? {}) ? { performanceData: null } : {}), ...(seen ? { seen } : {}) };
-      void paintWords(target.range, selectedCharacterId, selectedProfileName, showConflict, Object.keys(extras).length ? extras : undefined);
+      void handleScriptAssignRange(target.range, selectedCharacterId, selectedProfileName, showConflict, Object.keys(extras).length ? extras : undefined);
       return;
     }
     const lineById = seen ? new Map(seen.map((span) => [span.id, span])) : spanById;
@@ -390,7 +376,7 @@ const CastToolBody: React.FC = () => {
   const paintStage = (target: PaintTarget, seen?: ScriptSpan[]) => {
     const extras = { performanceData: stageDirectionData(), ...(seen ? { seen } : {}) };
     if (target.kind === 'range') {
-      void paintWords(target.range, CLEAR_ASSIGNMENT, null, showConflict, extras);
+      void handleScriptAssignRange(target.range, CLEAR_ASSIGNMENT, null, showConflict, extras);
       return;
     }
     void handleScriptAssign(target.spanIds, CLEAR_ASSIGNMENT, null, showConflict, extras);
@@ -478,7 +464,7 @@ const CastToolBody: React.FC = () => {
     if (target.kind === 'range') {
       const span = seenById.get(target.range.start_span_id);
       if (!span) return;
-      offer(paintWords(
+      offer(handleScriptAssignRange(
         target.range,
         span.character_id ?? CLEAR_ASSIGNMENT,
         span.speaker_profile_name,
