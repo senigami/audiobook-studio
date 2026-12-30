@@ -1,3 +1,4 @@
+import { cuesUnder } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/cueUndo';
 import { api } from '@/api';
 import type React from 'react';
 import { useMemo, useState } from 'react';
@@ -205,6 +206,11 @@ function buildChapter(id: string, audio_status = 'ready') {
   };
 }
 
+/** Set when the line holds another cue by the time it is removed. */
+let removedByServer: unknown = null;
+/** Set when the save fails. */
+let nothingSaved = false;
+
 function mockStudioChapter(chapterId: string, overrides: Record<string, unknown> = {}) {
   latestStudioChapterState = {
     chapter: { id: chapterId, title: chapterId, text_content: 'text', word_count: 2, char_count: 4, sent_count: 1 } as never,
@@ -227,8 +233,13 @@ function mockStudioChapter(chapterId: string, overrides: Record<string, unknown>
     handleGenerateWithFallback: vi.fn(),
     renderAfterLeaving: vi.fn(),
     handleScriptAssign: vi.fn(),
-    handleScriptAssignRange: vi.fn(),
-    handleScriptAssignEntries: vi.fn(),
+    // As the collector does: a saved removal reports the cues it took away.
+    handleScriptAssignRange: vi.fn(async (range: any, _c: unknown, _p: unknown, _o: unknown, extras?: any) => {
+      if (extras?.seen && extras.performanceData === null) extras.onSaved?.(removedByServer ?? cuesUnder({ range }, extras.seen));
+    }),
+    handleScriptAssignEntries: vi.fn(async (entries: any[], _o: unknown, options?: any) => {
+      if (options?.seen && !nothingSaved) options.onSaved?.(removedByServer ?? cuesUnder({ lineIds: entries.flatMap((e) => e.span_ids) }, options.seen));
+    }),
     flushAssignments: vi.fn().mockResolvedValue(undefined),
     effectiveSelectedVoice: 'voice-1',
     effectivePendingSegmentIds: new Set(),
@@ -888,7 +899,7 @@ describe('CastTool painting', () => {
       await removeCue();
       dismissed.length = 0;
       const options = latestStudioChapterState.handleScriptAssignEntries.mock.calls.at(-1)?.[2];
-      act(() => { options.onSaved?.(); options.onLost(); });
+      act(() => { options.onSaved?.([]); options.onLost(); });
       expect(dismissed).toEqual([]);
     });
 
@@ -903,8 +914,21 @@ describe('CastTool painting', () => {
       expect(latestStudioChapterState.loadChapter).not.toHaveBeenCalled();
     });
 
-    it('takes the Undo back when the removal does not save', async () => {
+    it('puts back the cue that was on the line when it was removed', async () => {
+      const newer = { kind: 'narration', rendering: {}, performance: { acting_note: 'newer' } };
+      const painted = cuesUnder({ lineIds: ['s1'] }, [line('s1', null, { performance_data: cue })] as never)[0].painted;
+      removedByServer = [{ id: 's1', painted, data: newer }];
+      serverHas(null);
       await removeCue();
+      removedByServer = null;
+      toasts[0].action?.onClick();
+      await waitFor(() => expect(vi.mocked(api.saveScriptAssignments).mock.calls.at(-1)?.[1].assignments?.[0].performance_data).toEqual(newer));
+    });
+
+    it('takes the Undo back when the removal does not save', async () => {
+      nothingSaved = true;
+      await removeCue();
+      nothingSaved = false;
       dismissed.length = 0;
       act(() => latestStudioChapterState.handleScriptAssignEntries.mock.calls.at(-1)?.[2].onLost());
       expect(dismissed).toContain('cue-undo:s1');

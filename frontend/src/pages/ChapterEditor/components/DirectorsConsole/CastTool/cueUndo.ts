@@ -25,10 +25,9 @@ export function cuesUnder(target: { lineIds: string[] } | { range: ScriptRangeAs
   while (left) {
     const piece = firstPiece(left, spans);
     if (!piece) break;
-    const { span, at } = piece;
+    const { span } = piece;
     if (spanCue(span) && span.performance_data) {
-      const words = Array.from(left.words).slice(at.start - left.start, at.end - left.start).join('');
-      cues.push({ id: span.id, painted: { ...left, ...at, words }, data: span.performance_data });
+      cues.push({ id: span.id, painted: paintedAt(piece.range, spans)!, data: span.performance_data });
     }
     left = piece.rest;
   }

@@ -47,7 +47,7 @@ import {
 import { ENGINES_CHANGED_EVENT } from '@/utils/engineEvents';
 import type { ScriptAssignment, ScriptSpan } from '@/types';
 import { emitChapterConflictToast } from '@/hooks/chapter/useChapterPersistence';
-import { cuesUnder, restoreCues } from './cueUndo';
+import { cuesUnder, restoreCues, type RemovedCue } from './cueUndo';
 import type { PerformanceAnnotation } from '@/types/performanceScript';
 
 interface CueTarget {
@@ -418,7 +418,7 @@ const CastToolBody: React.FC = () => {
         await removal;
         // Paints made since are sent first, so this cannot cross them.
         await flushAssignments?.();
-        const { restored, refusal } = await restoreCues(chapter as string, before);
+        const { restored, refusal } = await restoreCues(chapter as string, removed);
         if (restored > 0) await loadChapter('undo-cue-removal');
         if (refusal) emitToast(restored > 0 ? 'Some words were left as they are.' : refusal, undefined, { tone: 'error' });
       } catch (error) {
@@ -430,8 +430,10 @@ const CastToolBody: React.FC = () => {
     };
 
     let saved = false;
+    // What Undo puts back: the cues the save really took away.
+    const removed: RemovedCue[] = [];
     return {
-      saved: () => { saved = true; },
+      saved: (cues: RemovedCue[]) => { saved = true; removed.push(...cues); },
       offer: (removal: Promise<unknown>) => {
         if (before.length === 0) return;
         cueUndosRef.current.set(key, { ids, knownIds });

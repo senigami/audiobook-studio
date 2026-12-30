@@ -1,5 +1,5 @@
 import type { ScriptRangeAssignment, ScriptSpan } from '@/types';
-import { matchRange, paintedAt } from './rangeByPosition';
+import { locate, paintedAt } from './rangeByPosition';
 
 /**
  * What leaving Cast has to render: every line's voice when Cast opened,
@@ -53,7 +53,7 @@ export function markWordsPainted(tracker: CastTracker, spans: ScriptSpan[], pain
   tracker.wordsPainted = true;
   // `painted` names lines as the person saw them.
   const words = paintedAt(painted, seen);
-  const range = (words && matchRange(painted, words, spans)) || painted;
+  const range = (words && locate(words, spans)?.range) || painted;
   const start = spans.findIndex((span) => span.id === range.start_span_id);
   const end = spans.findIndex((span) => span.id === range.end_span_id);
   if (start < 0 || end < start) return;

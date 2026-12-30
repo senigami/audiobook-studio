@@ -1,7 +1,8 @@
 import { api } from '@/api';
 import type { ScriptAssignment, ScriptRangeAssignment, ScriptSpan, ScriptViewResponse } from '@/types';
-import { cueData, isStageDirection } from '@/pages/ChapterEditor/castBrush';
-import { firstPiece, matchRange, paintedAt, wholeLine, type PaintedAt } from './rangeByPosition';
+import { cueData, isStageDirection, spanCue } from '@/pages/ChapterEditor/castBrush';
+import type { RemovedCue } from './cueUndo';
+import { firstPiece, locate, paintedAt, wholeLine, type PaintedAt } from './rangeByPosition';
 
 /**
  * Serializes Cast's assignment writes for one chapter.
@@ -58,8 +59,11 @@ export interface LostPaint {
 
 type Body = { assignments: ScriptAssignment[]; range_assignments: ScriptRangeAssignment[] };
 
+/** Told which cues the saved part of a change took away. */
+type OnSaved = (removed: RemovedCue[]) => void;
+
 /** `made` counts paints in the order the person made them. */
-type QueueEntry = { made: number; onLost?: () => void; onSaved?: () => void } & (
+type QueueEntry = { made: number; onLost?: () => void; onSaved?: OnSaved } & (
   | { kind: 'assign'; assignment: ScriptAssignment; lines: { id: string; painted: PaintedAt | null }[] }
   | { kind: 'range'; range: ScriptRangeAssignment; painted: PaintedAt | null }
   /**
@@ -70,7 +74,7 @@ type QueueEntry = { made: number; onLost?: () => void; onSaved?: () => void } & 
   | { kind: 'byLine'; cue: LostPaint['cue']; asMade: Body; parts: PaintedAt[]; change: LineChange }
 );
 
-type LineChange = (span: ScriptSpan, at: { start: number; end: number }) => Omit<ScriptAssignment, 'span_ids'> | null;
+type LineChange = (span: ScriptSpan, at: { start: number; end: number }, spans: ScriptSpan[]) => Omit<ScriptAssignment, 'span_ids'> | null;
 
 /**
  * A cue change touches only the cue: the line keeps its voice and everything
@@ -81,8 +85,11 @@ function cueChange(data: ScriptAssignment['performance_data'], spans: ScriptSpan
   const annotation = data?.performance ?? null;
   const directions = spans.filter(isStageDirection)
     .flatMap((span) => paintedAt(wholeLine(span.id, spans), spans) ?? []);
-  return (span, at) => {
-    const wasDirection = directions.some((d) => d.start <= at.start && at.end <= d.end);
+  return (span, at, current) => {
+    const wasDirection = directions.some((d) => {
+      const now = locate(d, current);
+      return Boolean(now && now.start <= at.start && at.end <= now.end);
+    });
     if (isStageDirection(span) && !(annotation && wasDirection)) return null;
     return {
       character_id: span.character_id,
@@ -111,9 +118,11 @@ function lostOf(entry: QueueEntry): LostPaint[] {
 
 /** True when every line of a whole-line paint is still the line the person painted. */
 function unmoved(entry: Extract<QueueEntry, { kind: 'assign' }>, spans: ScriptSpan[] | null): boolean {
-  return !spans || entry.lines.every(({ id, painted }) => (
-    !painted || spans.find((span) => span.id === id)?.text === painted.startText
-  ));
+  return !spans || entry.lines.every(({ id, painted }) => {
+    if (!painted) return true;
+    const found = locate(painted, spans);
+    return found?.range.start_span_id === id && found.startText === painted.startText;
+  });
 }
 
 /** Held drags flush on this cadence; discrete clicks flush at once. */
@@ -162,7 +171,7 @@ export class MutationCollector {
    * again if lines move. `cueOnly` leaves every voice as it is. `onLost` is
    * called if the paint cannot be saved.
    */
-  enqueueAssign(assignment: ScriptAssignment, spans: ScriptSpan[] = [], cueOnly = false, onLost?: () => void, onSaved?: () => void): void {
+  enqueueAssign(assignment: ScriptAssignment, spans: ScriptSpan[] = [], cueOnly = false, onLost?: () => void, onSaved?: OnSaved): void {
     if (cueOnly) {
       this.enqueueCue([assignment], spans, onLost, onSaved);
       return;
@@ -181,7 +190,7 @@ export class MutationCollector {
    * One cue added to, or removed from, several lines. It is one change, so no
    * line is written when the words of another are already gone.
    */
-  enqueueCue(assignments: ScriptAssignment[], spans: ScriptSpan[], onLost?: () => void, onSaved?: () => void): void {
+  enqueueCue(assignments: ScriptAssignment[], spans: ScriptSpan[], onLost?: () => void, onSaved?: OnSaved): void {
     this.enqueue({
       ...this.byLine(assignments[0], spans, true)!, made: ++this.made, onLost, onSaved,
       asMade: { assignments, range_assignments: [] },
@@ -189,7 +198,7 @@ export class MutationCollector {
     });
   }
 
-  enqueueRangeAssign(range: ScriptRangeAssignment, spans: ScriptSpan[] = [], cueOnly = false, onLost?: () => void, onSaved?: () => void): void {
+  enqueueRangeAssign(range: ScriptRangeAssignment, spans: ScriptSpan[] = [], cueOnly = false, onLost?: () => void, onSaved?: OnSaved): void {
     const painted = paintedAt(range, spans);
     const byLine = this.byLine(range, spans, cueOnly);
     this.enqueue(byLine
@@ -266,7 +275,7 @@ export class MutationCollector {
    * The next request, matched to the newest lines (null before any are
    * known). `missed` is a paint whose words are gone.
    */
-  private takeBatch(spans: ScriptSpan[] | null): { taken: QueueEntry[]; missed: boolean; body: Body } {
+  private takeBatch(spans: ScriptSpan[] | null): { taken: QueueEntry[]; missed: boolean; body: Body; removed?: RemovedCue[] } {
     const body: Body = { assignments: [], range_assignments: [] };
     let first = this.queue[0];
     if (first.kind === 'assign' && !unmoved(first, spans)) {
@@ -280,7 +289,11 @@ export class MutationCollector {
     }
     if (first.kind === 'range') {
       this.queue.shift();
-      const range = spans && first.painted ? matchRange(first.range, first.painted, spans) : first.range;
+      let range: ScriptRangeAssignment | null = first.range;
+      if (spans && first.painted) {
+        const found = locate(first.painted, spans);
+        range = found && { ...first.range, ...found.range };
+      }
       if (range) body.range_assignments.push(range);
       return { taken: [first], missed: !range, body };
     }
@@ -306,6 +319,7 @@ export class MutationCollector {
   private takeLine(entry: Extract<QueueEntry, { kind: 'byLine' }>, spans: ScriptSpan[]) {
     const taken: QueueEntry[] = [{ ...entry, parts: [...entry.parts] }];
     const body: Body = { assignments: [], range_assignments: [] };
+    const removed: RemovedCue[] = [];
     if (!entry.parts.every((part) => firstPiece(part, spans))) {
       this.queue.shift();
       return { taken, missed: true, body };
@@ -313,13 +327,15 @@ export class MutationCollector {
     while (entry.parts.length > 0 && body.assignments.length + body.range_assignments.length === 0) {
       const piece = firstPiece(entry.parts[0], spans)!;
       entry.parts.splice(0, 1, ...(piece.rest ? [piece.rest] : []));
-      const change = entry.change(piece.span, piece.at);
+      const change = entry.change(piece.span, piece.at, spans);
       if (!change) continue;
+      const { id, performance_data: data } = piece.span;
+      if (entry.cue === 'remove' && data && spanCue(piece.span)) removed.push({ id, data, painted: paintedAt(piece.range, spans)! });
       if (piece.whole) body.assignments.push({ span_ids: [piece.span.id], ...change });
       else body.range_assignments.push({ ...piece.range, ...change });
     }
     if (entry.parts.length === 0) this.queue.shift();
-    return { taken, missed: false, body };
+    return { taken, missed: false, body, removed };
   }
 
   private async drain(): Promise<ScriptViewResponse | undefined> {
@@ -355,7 +371,7 @@ export class MutationCollector {
         this.stale = false;
         continue;
       }
-      const { taken, missed, body } = this.takeBatch(this.known);
+      const { taken, missed, body, removed = [] } = this.takeBatch(this.known);
       if (missed) {
         fail();
         lose(taken);
@@ -379,7 +395,12 @@ export class MutationCollector {
         latest = result;
         this.known = result.spans;
         this.callbacks.adoptRevision(result.base_revision_id);
-        taken.forEach((entry) => entry.onSaved?.());
+        // Found again in the reply, where a word change has split its line.
+        const gone = removed.flatMap((cue) => {
+          const painted = locate(cue.painted, result.spans);
+          return painted ? [{ ...cue, painted }] : [];
+        });
+        taken.forEach((entry) => entry.onSaved?.(gone));
         const afterFailure = taken.some((e) => e.made > this.madeAtFailure);
         if (afterFailure) this.lost = [];
         this.callbacks.onFlushSuccess(result, this.queue.length === 0, afterFailure);

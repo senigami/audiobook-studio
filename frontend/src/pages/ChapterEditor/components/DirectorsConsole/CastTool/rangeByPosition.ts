@@ -12,6 +12,8 @@ export interface PaintedAt {
   text: string;
   startText: string;
   endText: string;
+  /** The lines and offsets as the person saw them. */
+  range: ScriptRangeAssignment;
 }
 
 const letters = (text: string) => Array.from(text).filter((c) => !/\s/.test(c));
@@ -42,33 +44,47 @@ export function paintedAt(range: ScriptRangeAssignment, spans: ScriptSpan[]): Pa
     all.push(...letters(span.text));
   }
   if (start < 0 || end <= start) return null;
-  return { start, end, words: all.slice(start, end).join(''), text: text.trim(), startText, endText };
+  const { start_span_id, start_offset, end_span_id, end_offset } = range;
+  return {
+    start, end, words: all.slice(start, end).join(''), text: text.trim(), startText, endText,
+    range: { start_span_id, start_offset, end_span_id, end_offset },
+  };
 }
 
-/** The same words as a range over `spans`, or null when they are not there. */
-export function matchRange(range: ScriptRangeAssignment, painted: PaintedAt, spans: ScriptSpan[]): ScriptRangeAssignment | null {
-  const textOf = (id: string) => spans.find((span) => span.id === id)?.text;
-  if (textOf(range.start_span_id) === painted.startText && textOf(range.end_span_id) === painted.endText) return range;
-
-  const all: string[] = [];
-  let start: [string, number] | null = null;
-  let end: [string, number] | null = null;
+/** The range covering the letters from `start` to `end`. */
+function rangeAt(start: number, end: number, spans: ScriptSpan[]): ScriptRangeAssignment | null {
+  let at = 0;
+  let first: [string, number] | null = null;
+  let last: [string, number] | null = null;
   for (const span of inOrder(spans)) {
     Array.from(span.text).forEach((char, offset) => {
       if (/\s/.test(char)) return;
-      if (all.length === painted.start) start = [span.id, offset];
-      if (all.length === painted.end - 1) end = [span.id, offset + 1];
-      all.push(char);
+      if (at === start) first = [span.id, offset];
+      if (at === end - 1) last = [span.id, offset + 1];
+      at += 1;
     });
   }
-  if (!start || !end || all.slice(painted.start, painted.end).join('') !== painted.words) return null;
-  return {
-    ...range,
-    start_span_id: (start as [string, number])[0],
-    start_offset: (start as [string, number])[1],
-    end_span_id: (end as [string, number])[0],
-    end_offset: (end as [string, number])[1],
-  };
+  if (!first || !last) return null;
+  const [start_span_id, start_offset] = first as [string, number];
+  const [end_span_id, end_offset] = last as [string, number];
+  return { start_span_id, start_offset, end_span_id, end_offset };
+}
+
+/**
+ * The painted words as they sit in `spans`: the one rule for finding anything
+ * the person clicked. A line that still has its id and text is the line, even
+ * when lines were added before it; only otherwise do position and words decide.
+ */
+export function locate(painted: PaintedAt, spans: ScriptSpan[]): PaintedAt | null {
+  const textOf = (id: string) => spans.find((span) => span.id === id)?.text;
+  const { start_span_id, end_span_id } = painted.range;
+  if (textOf(start_span_id) === painted.startText && textOf(end_span_id) === painted.endText) {
+    const there = paintedAt(painted.range, spans);
+    if (there?.words === painted.words) return there;
+  }
+  const range = rangeAt(painted.start, painted.end, spans);
+  const moved = range && paintedAt(range, spans);
+  return moved && moved.words === painted.words ? moved : null;
 }
 
 /**
@@ -76,20 +92,21 @@ export function matchRange(range: ScriptRangeAssignment, painted: PaintedAt, spa
  * it, and what is left after that part. Null when the words are not there.
  */
 export function firstPiece(painted: PaintedAt, spans: ScriptSpan[]) {
+  const found = locate(painted, spans);
+  if (!found) return null;
   const ordered = inOrder(spans);
-  const all = ordered.flatMap((span) => letters(span.text));
-  if (all.slice(painted.start, painted.end).join('') !== painted.words) return null;
   let at = 0;
-  for (const span of ordered) {
+  for (const [index, span] of ordered.entries()) {
     const from = at;
     at += letters(span.text).length;
-    const start = Math.max(from, painted.start);
-    const end = Math.min(at, painted.end);
+    const start = Math.max(from, found.start);
+    const end = Math.min(at, found.end);
     if (end <= start) continue;
     const offsets: number[] = [];
     Array.from(span.text).forEach((char, offset) => { if (!/\s/.test(char)) offsets.push(offset); });
-    const rest: PaintedAt | null = end < painted.end
-      ? { ...painted, start: end, words: Array.from(painted.words).slice(end - painted.start).join('') }
+    const next = end < found.end ? ordered.slice(index + 1).find((later) => letters(later.text).length > 0) : undefined;
+    const rest = next
+      ? paintedAt({ ...found.range, start_span_id: next.id, start_offset: Array.from(next.text).findIndex((c) => !/\s/.test(c)) }, spans)
       : null;
     return {
       span,

@@ -6,6 +6,7 @@ import type { ChapterEditorState } from '@/hooks/chapter/useChapterEditorState';
 import type { ChapterVisit } from '@/hooks/chapter/useChapterLoader';
 import type { Character, Speaker, SpeakerProfile, ScriptAssignment, ScriptRangeAssignment, ScriptSpan, ScriptViewResponse } from '@/types';
 import type { PerformanceData } from '@/types/performanceScript';
+import type { RemovedCue } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/cueUndo';
 import {
   MutationCollector,
   type MutationCollectorCallbacks,
@@ -28,8 +29,8 @@ export interface AssignExtras {
   keepVoice?: boolean;
   /** Called if the paint cannot be saved. */
   onLost?: () => void;
-  /** Called each time some of the paint is saved. */
-  onSaved?: () => void;
+  /** Called each time some of the paint is saved, with the cues that save removed. */
+  onSaved?: (removed: RemovedCue[]) => void;
   /** The lines the person saw, when they acted earlier than this call. */
   seen?: ScriptSpan[];
 }
