@@ -35,11 +35,14 @@ class ResourceProfile:
         gpu: Whether the engine requires exclusive GPU access.
         vram_mb: Estimated VRAM usage in megabytes (0 when gpu is False).
         cpu_heavy: Whether the engine does sustained heavy CPU work.
+        download_mb: Size of the first-use model download in whole megabytes,
+            0 when unknown. Shown to people; scheduling never reads it.
     """
 
     gpu: bool = False
     vram_mb: int = 0
     cpu_heavy: bool = False
+    download_mb: int = 0
 
 
 @dataclass(frozen=True)

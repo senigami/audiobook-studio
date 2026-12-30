@@ -28,11 +28,13 @@ class FakeBridge:
         self.verify_calls: list[str] = []
         self.settings_calls: list[tuple[str, dict]] = []
         self.guard_held: list[bool] = []
+        self.verify_timeouts: list[float | None] = []
 
     def describe_registry(self):
         return [dict(e) for e in self.entries]
 
-    def verify_engine(self, engine_id):
+    def verify_engine(self, engine_id, timeout=None):
+        self.verify_timeouts.append(timeout)
         self.verify_calls.append(engine_id)
         self.verify_started.set()
         if self.verify_gate is not None:
@@ -68,6 +70,7 @@ def _record():
 @pytest.fixture(autouse=True)
 def clean_record(monkeypatch):
     monkeypatch.setattr(first_start, "QUIT_GRACE_SECONDS", 0)
+    monkeypatch.setattr(first_start, "_states", {}, raising=False)
     update_settings({RECORD_KEY: None})
     yield
     update_settings({RECORD_KEY: None})
@@ -396,3 +399,211 @@ def test_unmarked_tests_never_start_the_first_start_thread():
         boot.run_engine_first_start()
 
     start.assert_not_called()
+
+
+# --- the state the pages read ------------------------------------------------
+
+
+def _shown(bridge_entry=None):
+    """What an engine list carries for XTTS right now."""
+    return first_start.attach_first_start([bridge_entry or _xtts()])[0]["first_start"]
+
+
+@pytest.fixture
+def events(monkeypatch):
+    sent: list[dict] = []
+    monkeypatch.setattr("app.api.ws.broadcast_studio_event", sent.append)
+    return sent
+
+
+def _states_sent(events):
+    return [event["payload"]["details"]["state"] for event in events]
+
+
+def test_state_is_checking_while_the_verify_runs_then_clears(events):
+    gate = threading.Event()
+    bridge = FakeBridge([_xtts()], verify_gate=gate)
+    worker = threading.Thread(target=run_first_start, args=(bridge,))
+    worker.start()
+    try:
+        assert bridge.verify_started.wait(timeout=5)
+        assert _shown() == {"version": 1, "state": "checking", "error": None}
+    finally:
+        gate.set()
+        worker.join(timeout=5)
+
+    assert _shown(_xtts(enabled=True)) is None
+    assert _states_sent(events) == ["checking", "enabled"]
+    assert events[0]["topic"] == "system.events"
+    assert events[0]["payload"]["details"] == {
+        "version": 1, "kind": "engine_first_start", "engineId": "xtts", "state": "checking",
+    }
+
+
+def test_state_is_failed_before_the_grace_wait(monkeypatch, events):
+    seen = []
+    monkeypatch.setattr(first_start.time, "sleep", lambda _s: seen.append(_shown()))
+
+    run_first_start(FakeBridge([_xtts()], verify_ok=False))
+
+    assert seen == [{"version": 1, "state": "failed", "error": "model failed to load"}]
+    assert _states_sent(events) == ["checking", "failed"]
+
+
+def test_an_exception_ends_as_failed_never_checking():
+    class Boom(FakeBridge):
+        def verify_engine(self, engine_id, timeout=None):
+            raise RuntimeError("request timed out")
+
+    assert run_first_start(Boom([_xtts()])) == {"xtts": "error"}
+
+    assert _shown() == {"version": 1, "state": "failed", "error": None}
+
+
+def test_user_switching_clears_the_state_and_a_late_failure_stays_quiet(events):
+    gate = threading.Event()
+    bridge = FakeBridge([_xtts()], verify_ok=False, verify_gate=gate)
+    worker = threading.Thread(target=run_first_start, args=(bridge,))
+    worker.start()
+    try:
+        assert bridge.verify_started.wait(timeout=5)
+        first_start.record_user_enable_choice("xtts", False)
+        assert _shown() is None
+    finally:
+        gate.set()
+        worker.join(timeout=5)
+
+    assert _shown() is None
+    assert _states_sent(events) == ["checking", "cleared"]
+
+
+def test_repeated_failures_still_show_as_failed_after_a_restart(monkeypatch):
+    for _ in range(3):
+        run_first_start(FakeBridge([_xtts()], verify_ok=False))
+    monkeypatch.setattr(first_start, "_states", {})  # a new process
+
+    assert run_first_start(FakeBridge([_xtts()])) == {"xtts": "skip:already_ran"}
+
+    assert _shown() == {"version": 1, "state": "failed", "error": None}
+    assert _shown(_xtts(enabled=True)) is None
+    assert _shown(_xtts(version="1.1.0")) is None
+
+
+def test_every_engine_carries_the_field():
+    entries = first_start.attach_first_start([_xtts(engine_id="voxtral"), _xtts(engine_id="mixed")])
+
+    assert [e["first_start"] for e in entries] == [None, None]
+
+
+def test_first_start_waits_longer_than_five_minutes_for_the_download():
+    """Only the HTTP boundary is faked; the model arrives after 20 minutes."""
+    import httpx
+
+    from app.engines.bridge import VoiceBridge
+    from app.engines.tts_client import TtsClient
+
+    timeouts: dict[str, float] = {}
+
+    def reply(method, url, body):
+        return httpx.Response(200, json=body, request=httpx.Request(method, url))
+
+    def get(url, **_kwargs):
+        return reply("GET", url, [_xtts()])
+
+    def post(url, *, json, timeout):
+        timeouts["verify"] = timeout
+        if timeout < 20 * 60:
+            raise httpx.ReadTimeout("still downloading")
+        return reply("POST", url, {"ok": True, "error": None})
+
+    def put(url, **_kwargs):
+        return reply("PUT", url, {"ok": True})
+
+    bridge = VoiceBridge(registry_loader=lambda: {}, tts_client_factory=lambda: TtsClient("http://tts.test"))
+    with patch.object(httpx, "get", get), patch.object(httpx, "post", post), patch.object(httpx, "put", put):
+        result = run_first_start(bridge)
+
+    assert result == {"xtts": "enabled"}
+    assert timeouts["verify"] == 2 * 60 * 60
+
+
+def test_an_ordinary_verify_keeps_the_five_minute_limit():
+    import httpx
+
+    from app.engines.tts_client import TtsClient
+
+    seen = []
+
+    def post(url, *, json, timeout):
+        seen.append(timeout)
+        return httpx.Response(200, json={"ok": True}, request=httpx.Request("POST", url))
+
+    with patch.object(httpx, "post", post):
+        TtsClient("http://tts.test").verify_engine("xtts")
+
+    assert seen == [300.0]
+
+
+def test_both_engine_lists_carry_first_start():
+    from fastapi.testclient import TestClient
+    from app.api.web import app as fastapi_app
+
+    bridge = FakeBridge([_xtts(), _xtts(engine_id="voxtral")])
+    client = TestClient(fastapi_app)
+    with patch("app.api.routers.engines_registry.create_voice_bridge", return_value=bridge), \
+         patch("app.engines.bridge.create_voice_bridge", return_value=bridge):
+        listed = client.get("/api/engines").json()
+        home = client.get("/api/home").json()["engines"]
+
+    assert [e["first_start"] for e in listed] == [None, None]
+    assert [e["first_start"] for e in home] == [None, None]
+
+
+def _join_first_start():
+    for thread in threading.enumerate():
+        if thread.name == first_start.THREAD_NAME:
+            thread.join(timeout=5)
+
+
+def test_try_again_checks_again_after_three_failures_and_returns_at_once():
+    from fastapi.testclient import TestClient
+    from app.api.web import app as fastapi_app
+
+    for _ in range(3):
+        run_first_start(FakeBridge([_xtts()], verify_ok=False))
+    gate = threading.Event()
+    bridge = FakeBridge([_xtts()], verify_gate=gate)
+    try:
+        with patch("app.engines.bridge.create_voice_bridge", return_value=bridge):
+            response = TestClient(fastapi_app).post("/api/engines/xtts/first-start/retry")
+            assert response.status_code == 200
+            assert _shown()["state"] == "checking"  # answered while the verify is held
+            assert bridge.verify_started.wait(timeout=5)
+            gate.set()
+            _join_first_start()
+    finally:
+        gate.set()
+
+    assert bridge.settings_calls == [("xtts", {"enabled": True})]
+    assert bridge.verify_timeouts == [2 * 60 * 60]
+    assert _shown(_xtts(enabled=True)) is None
+
+
+def test_try_again_ends_as_failed_when_the_engine_list_is_down():
+    class Down(FakeBridge):
+        def describe_registry(self):
+            raise RuntimeError("TTS Server is unavailable")
+
+    first_start.retry_first_start("xtts", bridge_factory=lambda: Down([]))
+    _join_first_start()
+
+    assert _shown()["state"] == "failed"
+
+
+def test_try_again_is_refused_for_an_engine_first_start_does_not_own():
+    from fastapi.testclient import TestClient
+    from app.api.web import app as fastapi_app
+
+    response = TestClient(fastapi_app).post("/api/engines/voxtral/first-start/retry")
+
+    assert response.status_code == 404

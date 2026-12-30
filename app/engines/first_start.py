@@ -19,6 +19,10 @@ What has happened is kept in the ``engine_first_start`` Studio setting::
                                  "failed_checks": 1,
                                  "at": "2026-12-25T12:00:00Z"}}}
 
+While a check runs, or after one failed, the engine lists carry
+``first_start: {"version": 1, "state": "checking" | "failed", "error": ...}``.
+That state lives in memory here; every change is announced on ``system.events``.
+
 Importing this module starts nothing; ``app.core.boot`` starts the thread.
 """
 
@@ -48,11 +52,24 @@ MAX_FAILED_CHECKS = 3
 # itself stops. This thread is a daemon, so it never gets past this wait then.
 QUIT_GRACE_SECONDS = 30
 
+STATE_VERSION = 1
+STATE_CHECKING = "checking"
+STATE_FAILED = "failed"
+
+# The first verify can include a model download of several gigabytes. The thread
+# is a daemon and holds no lock while it waits, so a long limit costs nothing.
+CHECK_TIMEOUT_SECONDS = 2 * 60 * 60
+
 _RUNNABLE_STATUSES = frozenset({"ready", "unverified"})
 
 # Held across "has the user chosen?" plus the switch-on, and across the settings
 # route's save plus its record, so a user's switch never lands in between.
 _choice_lock = threading.Lock()
+
+
+# Guards ``_states`` only; nothing else is locked or read while it is held.
+_state_lock = threading.Lock()
+_states: dict[str, dict[str, Any]] = {}
 
 
 def user_choice_guard() -> threading.Lock:
@@ -104,6 +121,63 @@ def _update_engine_entry(engine_id: str, mutate: Callable[[dict[str, Any]], dict
     return update_setting_entry(RECORD_KEY, _apply) is not None
 
 
+def _announce(engine_id: str, state: str) -> None:
+    """Nudge open pages to fetch the engine list again."""
+    try:
+        from app.api.contracts.events import build_system_event  # noqa: PLC0415
+        from app.api.ws import broadcast_studio_event  # noqa: PLC0415
+
+        broadcast_studio_event(build_system_event(
+            "system_event",
+            "Engine first start changed.",
+            {"version": STATE_VERSION, "kind": "engine_first_start", "engineId": engine_id, "state": state},
+        ))
+    except Exception:
+        logger.warning("First start: could not announce the change for %s.", engine_id, exc_info=True)
+
+
+def _set_state(engine_id: str, state: str, error: str | None = None) -> None:
+    with _state_lock:
+        _states[engine_id] = {"state": state, "error": error}
+    _announce(engine_id, state)
+
+
+def _clear_state(engine_id: str) -> bool:
+    with _state_lock:
+        return _states.pop(engine_id, None) is not None
+
+
+def _is_checking(engine_id: str) -> bool:
+    with _state_lock:
+        return _states.get(engine_id, {}).get("state") == STATE_CHECKING
+
+
+def _stored_failure(entry: dict[str, Any]) -> bool:
+    """True when an earlier run left this engine version failed and the user has not chosen."""
+    try:
+        stored = _read_record()["engines"].get(str(entry["engine_id"]), {})
+    except FirstStartRecordError:
+        return False
+    return "user_choice" not in stored and _failed_checks(stored, str(entry.get("version") or "")) > 0
+
+
+def _state_for(entry: dict[str, Any]) -> dict[str, Any] | None:
+    if not is_first_start_engine(entry.get("engine_id")) or entry.get("enabled"):
+        return None
+    with _state_lock:
+        current = _states.get(str(entry["engine_id"]))
+    if current is None:
+        if not _stored_failure(entry):
+            return None
+        current = {"state": STATE_FAILED, "error": None}
+    return {"version": STATE_VERSION, **current}
+
+
+def attach_first_start(entries: list[Any]) -> list[Any]:
+    """Copies of the engine list entries, each with its ``first_start`` field."""
+    return [{**e, "first_start": _state_for(e)} if isinstance(e, dict) else e for e in entries or []]
+
+
 def record_user_enable_choice(engine_id: str, enabled: bool) -> None:
     """Remember that the user switched an engine on or off, so first start leaves it alone."""
     if not is_valid_engine_id(engine_id):
@@ -114,6 +188,8 @@ def record_user_enable_choice(engine_id: str, enabled: bool) -> None:
         return entry
 
     _update_engine_entry(engine_id, _set)
+    if _clear_state(engine_id):
+        _announce(engine_id, "enabled" if enabled else "cleared")
 
 
 def _failed_checks(entry: dict[str, Any], engine_version: str) -> int:
@@ -143,14 +219,14 @@ def _read_record() -> dict[str, Any]:
     return parse_record(get_settings().get(RECORD_KEY))
 
 
-def _first_start_one(bridge: Any, entry: dict[str, Any], record: dict[str, Any]) -> str:
+def _first_start_one(bridge: Any, entry: dict[str, Any], record: dict[str, Any], *, retry: bool = False) -> str:
     engine_id = str(entry.get("engine_id") or "")
     engine_version = str(entry.get("version") or "")
     stored = record["engines"].get(engine_id, {})
 
     if "user_choice" in stored:
         return "skip:user_decided"
-    if stored.get("engine_version") == engine_version and not (
+    if not retry and stored.get("engine_version") == engine_version and not (
         0 < _failed_checks(stored, engine_version) < MAX_FAILED_CHECKS
     ):
         return "skip:already_ran"
@@ -168,10 +244,15 @@ def _first_start_one(bridge: Any, entry: dict[str, Any], record: dict[str, Any])
 
     if not entry.get("verified"):
         logger.info("First start: verifying %s in the background.", engine_id)
-        result = bridge.verify_engine(engine_id)
+        _set_state(engine_id, STATE_CHECKING)
+        result = bridge.verify_engine(engine_id, timeout=CHECK_TIMEOUT_SECONDS)
         if not (isinstance(result, dict) and result.get("ok")):
             error = result.get("error") if isinstance(result, dict) else None
             logger.warning("First start: %s failed verification and stays off: %s", engine_id, error)
+            with _choice_lock:
+                if "user_choice" not in _read_record()["engines"].get(engine_id, {}):
+                    # Shown now; the stored record waits out the quit grace below.
+                    _set_state(engine_id, STATE_FAILED, str(error) if error else None)
             time.sleep(QUIT_GRACE_SECONDS)
             _record_outcome(engine_id, engine_version, OUTCOME_VERIFY_FAILED)
             return OUTCOME_VERIFY_FAILED
@@ -182,8 +263,34 @@ def _first_start_one(bridge: Any, entry: dict[str, Any], record: dict[str, Any])
             return "skip:user_decided"
         bridge.update_engine_settings(engine_id, {"enabled": True})
         _record_outcome(engine_id, engine_version, OUTCOME_ENABLED)
+        _clear_state(engine_id)
+    _announce(engine_id, "enabled")
     logger.info("First start: %s verified and turned on.", engine_id)
     return OUTCOME_ENABLED
+
+
+def _check_engine(bridge: Any, entry: dict[str, Any], record: dict[str, Any], *, retry: bool = False) -> str:
+    """One engine's first start. Never raises, and never leaves it shown as checking."""
+    engine_id = str(entry["engine_id"])
+    outcome = "error"
+    try:
+        outcome = _first_start_one(bridge, entry, record, retry=retry)
+    except Exception:
+        # Nothing recorded, so the next start tries again.
+        logger.warning("First start: %s could not be verified or turned on.", engine_id, exc_info=True)
+    finally:
+        _end_check(engine_id, outcome)
+    return outcome
+
+
+def _end_check(engine_id: str, outcome: str) -> None:
+    if not _is_checking(engine_id):
+        return
+    if outcome in (OUTCOME_ENABLED, OUTCOME_ALREADY_ON, OUTCOME_USER_OFF, "skip:user_decided"):
+        _clear_state(engine_id)
+        _announce(engine_id, "cleared")
+    else:
+        _set_state(engine_id, STATE_FAILED)
 
 
 def run_first_start(bridge: Any) -> dict[str, str]:
@@ -206,19 +313,12 @@ def run_first_start(bridge: Any) -> dict[str, str]:
     for entry in entries or []:
         if not isinstance(entry, dict) or not is_first_start_engine(entry.get("engine_id")):
             continue
-        engine_id = str(entry["engine_id"])
-        try:
-            results[engine_id] = _first_start_one(bridge, entry, record)
-        except Exception:
-            # Nothing recorded, so the next start tries again.
-            logger.warning("First start: %s could not be verified or turned on.", engine_id, exc_info=True)
-            results[engine_id] = "error"
+        results[str(entry["engine_id"])] = _check_engine(bridge, entry, record)
     return results
 
 
-def start_first_start_thread(bridge_factory: Callable[[], Any] | None = None) -> threading.Thread:
-    """Run ``run_first_start`` on a daemon thread and return at once."""
-
+def _start_thread(run: Callable[[Any], None], bridge_factory: Callable[[], Any] | None,
+                  done: Callable[[], None] | None = None) -> threading.Thread:
     def _target() -> None:
         try:
             if bridge_factory is None:
@@ -227,10 +327,31 @@ def start_first_start_thread(bridge_factory: Callable[[], Any] | None = None) ->
                 bridge = create_voice_bridge()
             else:
                 bridge = bridge_factory()
-            run_first_start(bridge)
+            run(bridge)
         except Exception:
             logger.warning("First start: the background check failed.", exc_info=True)
+        finally:
+            if done is not None:
+                done()
 
     thread = threading.Thread(target=_target, name=THREAD_NAME, daemon=True)
     thread.start()
     return thread
+
+
+def start_first_start_thread(bridge_factory: Callable[[], Any] | None = None) -> threading.Thread:
+    """Run ``run_first_start`` on a daemon thread and return at once."""
+    return _start_thread(run_first_start, bridge_factory)
+
+
+def retry_first_start(engine_id: str, bridge_factory: Callable[[], Any] | None = None) -> None:
+    """Run one engine's check again on a thread; it shows as checking before this returns."""
+    if not is_first_start_engine(engine_id) or _is_checking(engine_id):
+        return
+    _set_state(engine_id, STATE_CHECKING)
+
+    def _run(bridge: Any) -> None:
+        entry = next(e for e in bridge.describe_registry() if e.get("engine_id") == engine_id)
+        _check_engine(bridge, entry, _read_record(), retry=True)
+
+    _start_thread(_run, bridge_factory, done=lambda: _end_check(engine_id, "error"))

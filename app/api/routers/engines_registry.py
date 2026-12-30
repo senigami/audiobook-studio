@@ -28,11 +28,24 @@ def list_engines():
     """List all registered TTS engines and their health/manifests."""
     from ...engines.errors import EngineUnavailableError
     bridge = create_voice_bridge()
+    from ...engines import first_start
     try:
-        return bridge.describe_registry()
+        return first_start.attach_first_start(bridge.describe_registry())
     except EngineUnavailableError:
         logger.warning("TTS Server unavailable while listing engines", exc_info=True)
         return JSONResponse({"status": "error", "message": "TTS Server is unavailable"}, status_code=503)
+
+
+@router.post("/{engine_id}/first-start/retry")
+def retry_engine_first_start(engine_id: str):
+    """Run the first-start check again in the background and return at once."""
+    if err := _check_engine_id(engine_id):
+        return err
+    from ...engines import first_start
+    if not first_start.is_first_start_engine(engine_id):
+        return JSONResponse({"status": "error", "message": "This engine has no first-start check"}, status_code=404)
+    first_start.retry_first_start(engine_id)
+    return {"ok": True}
 
 
 @router.get("/registry")
