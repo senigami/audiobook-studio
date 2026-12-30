@@ -35,9 +35,20 @@ def _engines_starting_error() -> Optional[JSONResponse]:
     from app.engines.watchdog import get_watchdog  # noqa: PLC0415
 
     watchdog = get_watchdog()
-    if watchdog is None or watchdog.is_circuit_open() or load_engine_registry():
+    if watchdog is None or watchdog.is_circuit_open():
+        return None
+    # An unhealthy server is restarting, even while the engine list is still cached.
+    if watchdog.is_healthy() and load_engine_registry():
         return None
     return JSONResponse({"status": "error", "message": ENGINES_STARTING_MESSAGE}, status_code=503)
+
+
+def _first_start_error(entry: Optional[dict[str, Any]]) -> Optional[JSONResponse]:
+    """An engine still on its first check is neither off nor something to turn on."""
+    from app.engines.first_start import not_ready_message  # noqa: PLC0415
+
+    message = not_ready_message(entry) if entry else None
+    return JSONResponse({"status": "error", "message": message}, status_code=400) if message else None
 
 
 def _engine_usable_error(engine_id: str):
@@ -55,6 +66,10 @@ def _engine_usable_error(engine_id: str):
     registry = {entry.get("engine_id"): entry for entry in bridge.describe_registry()}
     entry = registry.get(engine_id)
     display_name = (entry.get("display_name") if entry else None) or engine_id.capitalize() or "this engine"
+
+    # The server may have stopped since the caller looked; that is not "off".
+    if starting := _engines_starting_error():
+        return starting
 
     return JSONResponse(
         {
@@ -86,6 +101,8 @@ def _ensure_engines_enabled(engine_ids: list[str]) -> Optional[JSONResponse]:
         if not engine_id:
             return _engine_usable_error(engine_id)
         entry = registry.get(engine_id)
+        if waiting := _first_start_error(entry):
+            return waiting
         if not entry:
             if not bridge.is_engine_enabled(engine_id):
                 return _engine_usable_error(engine_id)
@@ -123,12 +140,11 @@ def _validate_generation_engines(
         if p:
             profiles.add(p)
 
+    # Asked before the engine list: a restarting server cannot answer it.
+    if profiles and (starting := _engines_starting_error()):
+        return starting
     bridge = create_voice_bridge()
     registry = {entry.get("engine_id"): entry for entry in bridge.describe_registry()}
-    if profiles:
-        starting = _engines_starting_error()
-        if starting:
-            return starting
 
     for profile in profiles:
         engine_id = resolve_profile_engine(profile, fallback_engine=settings.get("default_engine"))
@@ -144,6 +160,9 @@ def _validate_generation_engines(
         entry = registry.get(engine_id)
         display_name = (entry.get("display_name") if entry else None) or engine_id.capitalize() or "this engine"
 
+        if waiting := _first_start_error(entry):
+            return waiting
+
         # Check if can_enable is False
         if entry and entry.get("can_enable") is False:
             return JSONResponse(
@@ -156,7 +175,7 @@ def _validate_generation_engines(
 
         # Check if disabled
         if not bridge.is_engine_enabled(engine_id) or (entry and not entry.get("enabled")):
-            return JSONResponse(
+            return _engines_starting_error() or JSONResponse(
                 {
                     "status": "error",
                     "message": f"Engine {display_name} is disabled. Enable {display_name} on the Engines page to use these voices."

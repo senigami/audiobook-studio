@@ -67,9 +67,12 @@ _RUNNABLE_STATUSES = frozenset({"ready", "unverified"})
 _choice_lock = threading.Lock()
 
 
-# Guards ``_states`` only; nothing else is locked or read while it is held.
+# Guards ``_states`` and ``_tokens``; nothing else is locked or read while it is held.
 _state_lock = threading.Lock()
 _states: dict[str, dict[str, Any]] = {}
+# The newest check per engine. An older one still waiting out its quit grace
+# must not overwrite what happened after it.
+_tokens: dict[str, int] = {}
 
 
 def user_choice_guard() -> threading.Lock:
@@ -147,6 +150,18 @@ def _clear_state(engine_id: str) -> bool:
         return _states.pop(engine_id, None) is not None
 
 
+def _claim(engine_id: str) -> int:
+    """Make this the newest check; every earlier one stops counting."""
+    with _state_lock:
+        _tokens[engine_id] = _tokens.get(engine_id, 0) + 1
+        return _tokens[engine_id]
+
+
+def _is_newest(engine_id: str, token: int) -> bool:
+    with _state_lock:
+        return _tokens.get(engine_id) == token
+
+
 def _is_checking(engine_id: str) -> bool:
     with _state_lock:
         return _states.get(engine_id, {}).get("state") == STATE_CHECKING
@@ -176,6 +191,40 @@ def _state_for(entry: dict[str, Any]) -> dict[str, Any] | None:
 def attach_first_start(entries: list[Any]) -> list[Any]:
     """Copies of the engine list entries, each with its ``first_start`` field."""
     return [{**e, "first_start": _state_for(e)} if isinstance(e, dict) else e for e in entries or []]
+
+
+def not_ready_message(entry: dict[str, Any]) -> str | None:
+    """Why a render cannot use this engine yet, in the words the pages show, or None."""
+    state = _state_for(entry)
+    if state is None:
+        return None
+    name = entry.get("display_name") or entry.get("engine_id")
+    if state["state"] == STATE_CHECKING:
+        return f"{name} is getting ready. Voices turn on by themselves."
+    return f"{name} couldn't get ready. Voices can't speak yet."
+
+
+def record_manual_verify(engine_id: str) -> None:
+    """A Verify by hand passed, so an earlier failed first check no longer stands."""
+    if not is_first_start_engine(engine_id):
+        return
+
+    def _forget_failure(entry: dict[str, Any]) -> dict[str, Any] | None:
+        if entry.get("outcome") != OUTCOME_VERIFY_FAILED:
+            return None
+        # As if not run, so the next start turns the verified engine on.
+        for key in ("engine_version", "outcome", "failed_checks", "at"):
+            entry.pop(key, None)
+        return entry
+
+    with _choice_lock:
+        if _is_checking(engine_id):
+            return  # the running check reports its own result
+        _claim(engine_id)
+        cleared = _clear_state(engine_id)
+        forgotten = _update_engine_entry(engine_id, _forget_failure)
+    if cleared or forgotten:
+        _announce(engine_id, "cleared")
 
 
 def record_user_enable_choice(engine_id: str, enabled: bool) -> None:
@@ -219,7 +268,9 @@ def _read_record() -> dict[str, Any]:
     return parse_record(get_settings().get(RECORD_KEY))
 
 
-def _first_start_one(bridge: Any, entry: dict[str, Any], record: dict[str, Any], *, retry: bool = False) -> str:
+def _first_start_one(
+    bridge: Any, entry: dict[str, Any], record: dict[str, Any], token: int, *, retry: bool = False,
+) -> str:
     engine_id = str(entry.get("engine_id") or "")
     engine_version = str(entry.get("version") or "")
     stored = record["engines"].get(engine_id, {})
@@ -250,14 +301,18 @@ def _first_start_one(bridge: Any, entry: dict[str, Any], record: dict[str, Any],
             error = result.get("error") if isinstance(result, dict) else None
             logger.warning("First start: %s failed verification and stays off: %s", engine_id, error)
             with _choice_lock:
-                if "user_choice" not in _read_record()["engines"].get(engine_id, {}):
+                if _is_newest(engine_id, token) and "user_choice" not in _read_record()["engines"].get(engine_id, {}):
                     # Shown now; the stored record waits out the quit grace below.
                     _set_state(engine_id, STATE_FAILED, str(error) if error else None)
             time.sleep(QUIT_GRACE_SECONDS)
-            _record_outcome(engine_id, engine_version, OUTCOME_VERIFY_FAILED)
+            with _choice_lock:
+                if _is_newest(engine_id, token):
+                    _record_outcome(engine_id, engine_version, OUTCOME_VERIFY_FAILED)
             return OUTCOME_VERIFY_FAILED
 
     with _choice_lock:
+        if not _is_newest(engine_id, token):
+            return "skip:superseded"
         if "user_choice" in _read_record()["engines"].get(engine_id, {}):
             # The user switched it while the verify ran; their choice stands.
             return "skip:user_decided"
@@ -269,22 +324,25 @@ def _first_start_one(bridge: Any, entry: dict[str, Any], record: dict[str, Any],
     return OUTCOME_ENABLED
 
 
-def _check_engine(bridge: Any, entry: dict[str, Any], record: dict[str, Any], *, retry: bool = False) -> str:
+def _check_engine(
+    bridge: Any, entry: dict[str, Any], record: dict[str, Any], *, retry: bool = False, token: int | None = None,
+) -> str:
     """One engine's first start. Never raises, and never leaves it shown as checking."""
     engine_id = str(entry["engine_id"])
+    token = _claim(engine_id) if token is None else token
     outcome = "error"
     try:
-        outcome = _first_start_one(bridge, entry, record, retry=retry)
+        outcome = _first_start_one(bridge, entry, record, token, retry=retry)
     except Exception:
         # Nothing recorded, so the next start tries again.
         logger.warning("First start: %s could not be verified or turned on.", engine_id, exc_info=True)
     finally:
-        _end_check(engine_id, outcome)
+        _end_check(engine_id, outcome, token)
     return outcome
 
 
-def _end_check(engine_id: str, outcome: str) -> None:
-    if not _is_checking(engine_id):
+def _end_check(engine_id: str, outcome: str, token: int) -> None:
+    if not _is_newest(engine_id, token) or not _is_checking(engine_id):
         return
     if outcome in (OUTCOME_ENABLED, OUTCOME_ALREADY_ON, OUTCOME_USER_OFF, "skip:user_decided"):
         _clear_state(engine_id)
@@ -346,12 +404,16 @@ def start_first_start_thread(bridge_factory: Callable[[], Any] | None = None) ->
 
 def retry_first_start(engine_id: str, bridge_factory: Callable[[], Any] | None = None) -> None:
     """Run one engine's check again on a thread; it shows as checking before this returns."""
-    if not is_first_start_engine(engine_id) or _is_checking(engine_id):
+    if not is_first_start_engine(engine_id):
         return
-    _set_state(engine_id, STATE_CHECKING)
+    with _choice_lock:
+        if _is_checking(engine_id):
+            return
+        token = _claim(engine_id)
+        _set_state(engine_id, STATE_CHECKING)
 
     def _run(bridge: Any) -> None:
         entry = next(e for e in bridge.describe_registry() if e.get("engine_id") == engine_id)
-        _check_engine(bridge, entry, _read_record(), retry=True)
+        _check_engine(bridge, entry, _read_record(), retry=True, token=token)
 
-    _start_thread(_run, bridge_factory, done=lambda: _end_check(engine_id, "error"))
+    _start_thread(_run, bridge_factory, done=lambda: _end_check(engine_id, "error", token))

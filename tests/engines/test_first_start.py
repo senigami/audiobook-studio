@@ -7,6 +7,7 @@ data dir from conftest.
 
 from __future__ import annotations
 
+import json
 import sys
 import threading
 from typing import Any
@@ -71,6 +72,7 @@ def _record():
 def clean_record(monkeypatch):
     monkeypatch.setattr(first_start, "QUIT_GRACE_SECONDS", 0)
     monkeypatch.setattr(first_start, "_states", {}, raising=False)
+    monkeypatch.setattr(first_start, "_tokens", {}, raising=False)
     update_settings({RECORD_KEY: None})
     yield
     update_settings({RECORD_KEY: None})
@@ -607,3 +609,117 @@ def test_try_again_is_refused_for_an_engine_first_start_does_not_own():
     response = TestClient(fastapi_app).post("/api/engines/voxtral/first-start/retry")
 
     assert response.status_code == 404
+
+
+# --- only the newest check counts --------------------------------------------
+
+
+@pytest.fixture
+def held_grace(monkeypatch):
+    """The quit grace as a clock the test controls: the wait ends when released."""
+    entered, release = threading.Event(), threading.Event()
+
+    def wait(_seconds):
+        entered.set()
+        release.wait(timeout=5)
+
+    monkeypatch.setattr(first_start.time, "sleep", wait)
+    yield entered, release
+    release.set()
+
+
+def test_an_older_check_changes_nothing_after_try_again(held_grace, events):
+    entered, release = held_grace
+    old = threading.Thread(target=run_first_start, args=(FakeBridge([_xtts()], verify_ok=False),))
+    old.start()
+    assert entered.wait(timeout=5)
+    gate = threading.Event()
+    retry = FakeBridge([_xtts()], verify_gate=gate)
+    try:
+        first_start.retry_first_start("xtts", bridge_factory=lambda: retry)
+        assert retry.verify_started.wait(timeout=5)
+        release.set()  # the first check's grace ends while the new one still runs
+        old.join(timeout=5)
+
+        assert _shown() == {"version": 1, "state": "checking", "error": None}
+        assert _record() is None
+        assert _states_sent(events).count("failed") == 1
+        assert _states_sent(events)[-1] == "checking"
+    finally:
+        gate.set()
+        _join_first_start()
+
+    assert _record()["engines"]["xtts"]["outcome"] == "enabled"
+
+
+def _verify_by_hand(ok=True):
+    from fastapi.testclient import TestClient
+    from app.api.web import app as fastapi_app
+
+    with patch("app.api.routers.engines_test.create_voice_bridge", return_value=FakeBridge([], verify_ok=ok)):
+        return TestClient(fastapi_app).post("/api/engines/xtts/verify")
+
+
+def test_a_verify_by_hand_clears_a_failed_first_check(events):
+    for _ in range(3):
+        run_first_start(FakeBridge([_xtts()], verify_ok=False))
+    events.clear()
+
+    assert _verify_by_hand().status_code == 200
+
+    assert _shown(_xtts(verified=True, status="ready")) is None
+    assert _states_sent(events) == ["cleared"]
+    # The next start turns the verified engine on without checking it again.
+    bridge = FakeBridge([_xtts(verified=True, status="ready")])
+    assert run_first_start(bridge) == {"xtts": "enabled"}
+    assert bridge.verify_calls == []
+
+
+def test_a_verify_by_hand_that_fails_leaves_the_failed_state():
+    run_first_start(FakeBridge([_xtts()], verify_ok=False))
+
+    _verify_by_hand(ok=False)
+
+    assert _shown()["state"] == "failed"
+
+
+def test_a_verify_by_hand_during_the_quit_grace_wins(held_grace):
+    entered, release = held_grace
+    old = threading.Thread(target=run_first_start, args=(FakeBridge([_xtts()], verify_ok=False),))
+    old.start()
+    assert entered.wait(timeout=5)
+
+    _verify_by_hand()
+    release.set()
+    old.join(timeout=5)
+
+    assert _shown() is None
+    assert _record() is None
+
+
+@pytest.mark.parametrize("ok, words", [
+    (None, "XTTS (Local) is getting ready. Voices turn on by themselves."),
+    (False, "XTTS (Local) couldn't get ready. Voices can't speak yet."),
+])
+def test_refusals_during_a_first_check_never_say_to_turn_the_engine_on(ok, words):
+    from app.api.routers import generation_shared, voices_helpers
+
+    entry = _xtts(display_name="XTTS (Local)", can_enable=False, enablement_message="Verify this engine first.")
+    if ok is None:
+        first_start._set_state("xtts", "checking")
+    else:
+        first_start._set_state("xtts", "failed")
+    bridge = FakeBridge([entry])
+    bridge.is_engine_enabled = lambda _engine_id: False
+    with patch.object(generation_shared, "create_voice_bridge", return_value=bridge), \
+         patch("app.engines.bridge.create_voice_bridge", return_value=bridge), \
+         patch.object(voices_helpers, "create_voice_bridge", return_value=bridge), \
+         patch("app.engines.voice_engines.resolve_profile_engine", return_value="xtts"):
+        errors = [
+            generation_shared._validate_generation_engines("c", "Voice", []),
+            generation_shared._ensure_engines_enabled(["xtts"]),
+        ]
+        messages = [json.loads(error.body)["message"] for error in errors]
+        messages.append(voices_helpers._engine_off_message("xtts"))
+
+    assert messages == [words] * 3
