@@ -90,7 +90,7 @@ vi.mock('@/hooks/useChapterEditor', () => ({
 import { useStudioChapter } from '@/pages/Book/studio/useStudioChapter';
 import type { Job } from '@/types';
 
-/** Minimal valid Job shape for testing — cast to any to allow overlay-only fields. */
+/** Minimal valid Job shape for testing: cast to any to allow overlay-only fields. */
 function makeJob(overrides: Record<string, unknown>): Job {
   return {
     id: 'job-1',
