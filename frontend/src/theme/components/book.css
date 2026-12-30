@@ -590,6 +590,22 @@
   background: var(--glass-hover);
 }
 
+.chapter-table__subtitle-status {
+  display: none;
+}
+
+.chapter-table__subtitle-status--done {
+  color: var(--success-on-tint);
+}
+
+.chapter-table__subtitle-status--changed {
+  color: var(--warning-text);
+}
+
+.chapter-table__subtitle-status--error {
+  color: var(--error-text);
+}
+
 .chapter-table__status {
   position: relative;
   z-index: 1;
@@ -629,6 +645,10 @@
 
   .chapter-table__capsule {
     display: none;
+  }
+
+  .chapter-table__subtitle-status {
+    display: inline;
   }
 
   .chapter-table__status {

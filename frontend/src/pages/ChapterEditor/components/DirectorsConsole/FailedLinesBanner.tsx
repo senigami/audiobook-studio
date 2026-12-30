@@ -1,4 +1,4 @@
-import React, { useCallback, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { api } from '@/api';
 import type { Job } from '@/types';
@@ -14,6 +14,8 @@ interface FailedLinesBannerProps {
   onSwitchVoice?: () => void;
   /** Opens the engines page, where the engine's settings live. */
   onOpenEngineSettings?: () => void;
+  /** Says whether the bar is on screen, so its next step can be the only filled button. */
+  onShownChange?: (shown: boolean) => void;
 }
 
 function plural(count: number, one: string, many: string): string {
@@ -25,7 +27,7 @@ function plural(count: number, one: string, many: string): string {
  * many lines failed and why in plain words, then offers one-click next steps
  * (retry only the failed lines, open the engine's settings, switch voice).
  */
-export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwitchVoice, onOpenEngineSettings }) => {
+export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwitchVoice, onOpenEngineSettings, onShownChange }) => {
   const { segments, batchSpanIds, spans } = useSegmentInventory(job);
   const [retrying, setRetrying] = useState(false);
   const [showLines, setShowLines] = useState(false);
@@ -77,7 +79,13 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
       .finally(() => setRetrying(false));
   }, [failedLineIds]);
 
-  if (!job || failedLineIds.length === 0) return null;
+  const shown = Boolean(job) && failedLineIds.length > 0;
+  useEffect(() => {
+    onShownChange?.(shown);
+    return () => onShownChange?.(false);
+  }, [shown, onShownChange]);
+
+  if (!shown) return null;
 
   const retryLabel = `Retry ${plural(failedLineIds.length, 'line', 'lines')}`;
   const retryButton = (

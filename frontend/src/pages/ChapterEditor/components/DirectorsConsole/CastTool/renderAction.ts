@@ -64,9 +64,9 @@ export function hostRenderBlockedReason({ engines, speakerProfiles, projectVoice
 
 /** What the confirm asks before a rebuild; Cast's useStudioChapter asks the same. */
 export const REBUILD_CONFIRM = {
-  title: 'Requeue Completed Chapter',
-  message: 'All audio for this chapter is already complete. Rebuilding will delete the existing final render and regenerate from the current segments. Continue?',
-  confirmText: 'Yes, Rebuild It',
+  title: 'Render this chapter again?',
+  message: 'This replaces the finished audio.',
+  confirmText: 'Render again',
 } as const;
 
 /** Characters above which a render asks first (#619); the same in every mode. */

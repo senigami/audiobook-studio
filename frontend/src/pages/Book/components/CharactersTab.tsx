@@ -217,7 +217,7 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
             Characters & Voices
           </h2>
           <p style={{ color: 'var(--text-muted)', fontSize: 'var(--type-callout)', marginTop: '0.25rem' }}>
-            Map character names to specific speakers. You can then assign sentences to these characters in the Production editor.
+            Map character names to specific speakers. You can then assign sentences to these characters in the chapter editor.
           </p>
         </div>
       </div>

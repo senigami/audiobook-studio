@@ -1,3 +1,4 @@
+import { isDelegationOnly } from '@/pages/Engines/components/engineStatus';
 import React from 'react';
 import { RotateCcw, Loader2, Sparkles } from 'lucide-react';
 import { GlassInput } from '@/components/forms/GlassInput';
@@ -83,7 +84,7 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = ({
                         )}
                         {engines.map((e, idx) => {
                             const isSelected = engine === e.engine_id;
-                            if (!e.enabled && !isSelected) return null;
+                            if ((!e.enabled || isDelegationOnly(e)) && !isSelected) return null;
                             return (
                                 <option key={`${e.engine_id}-${idx}`} value={e.engine_id}>
                                     {e.enabled ? e.display_name : `${e.display_name} (turned off on the Engines page)`}

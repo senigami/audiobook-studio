@@ -1,7 +1,7 @@
 # Design System
 
 ```
-spec_version: 1.40.7
+spec_version: 1.41.0
 status: active
 created: 2026-06-13
 updated: 2026-12-29
@@ -41,6 +41,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.41.0 | 2026-12-29 | **Switches and failed lines.** An off switch uses `--switch-off-track` (3:1 with its card in both themes) and Settings toggles share the Switch look. The failed-lines bar sticks above the status bar (above the tools sheet on a phone); while it shows, its next step is the only filled button and Render chapter is secondary. |
 | 1.40.7 | 2026-12-29 | **Write has no focus frame.** The chapter text area no longer draws the keyboard ring around the whole chapter; the text cursor shows the focus (see the focus ring rule). |
 | 1.40.6 | 2026-12-29 | §StatusOrb: the Contents chapter row shows a worded status capsule instead of the orb (owner-approved mockup). |
 | 1.40.5 | 2026-12-29 | **No undefined button classes (#646).** Five buttons used `btn-secondary`, which had no CSS rule, so they kept the browser's black text in dark mode. They use `btn-glass`, the secondary button, now. `tests/unit/theme/buttonClasses.test.ts` fails on any `btn-` class with no rule. |

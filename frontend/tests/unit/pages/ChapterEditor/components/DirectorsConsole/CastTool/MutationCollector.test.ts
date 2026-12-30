@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { MutationCollector, type MutationCollectorCallbacks } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/MutationCollector';
-import type { ScriptAssignmentsUpdate, ScriptViewResponse } from '@/types';
+import type { ScriptAssignmentsUpdate, ScriptSpan, ScriptViewResponse } from '@/types';
 
 // Only the network boundary is mocked (R2).
 vi.mock('@/api', () => ({
@@ -182,5 +182,39 @@ describe('MutationCollector', () => {
     collector.configure('ch-2', callbacks);
     await collector.flush();
     expect(save).not.toHaveBeenCalled();
+  });
+
+  const line = (id: string, order_index: number, text: string) => ({ id, order_index, text }) as ScriptSpan;
+  const word = (id: string, start: number, end: number) => ({
+    start_span_id: id, start_offset: start, end_span_id: id, end_offset: end, character_id: 'char-A',
+  });
+
+  it('finds a waiting paint by its words after the first paint split the line', async () => {
+    const before = [line('a', 0, '🌙 one two three')];
+    const after = [line('a', 0, '🌙'), line('b', 1, 'one'), line('c', 2, 'two three')];
+    save.mockResolvedValueOnce({ ...viewAt('rev-1'), spans: after }).mockResolvedValueOnce(viewAt('rev-2'));
+    const callbacks = makeCallbacks();
+    const collector = new MutationCollector('ch-1', callbacks);
+
+    collector.enqueueRangeAssign(word('a', 2, 5), before);
+    collector.enqueueRangeAssign(word('a', 10, 15), before);
+    await collector.flush();
+
+    expect(save.mock.calls[1][1].range_assignments).toEqual([word('c', 4, 9)]);
+    expect(callbacks.onError).not.toHaveBeenCalled();
+  });
+
+  it('shows the save error for a waiting paint whose words are gone', async () => {
+    const before = [line('a', 0, 'one two')];
+    save.mockResolvedValueOnce({ ...viewAt('rev-1'), spans: [line('z', 0, 'something else')] });
+    const callbacks = makeCallbacks();
+    const collector = new MutationCollector('ch-1', callbacks);
+
+    collector.enqueueRangeAssign(word('a', 0, 3), before);
+    collector.enqueueRangeAssign(word('a', 4, 7), before);
+    await collector.flush();
+
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(callbacks.onError).toHaveBeenCalledTimes(1);
   });
 });

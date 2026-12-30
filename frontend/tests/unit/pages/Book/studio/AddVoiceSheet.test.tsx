@@ -187,3 +187,29 @@ describe('AddVoiceSheet', () => {
   });
 });
 
+
+describe('AddVoiceSheet with a stored default that no longer exists', () => {
+  it('offers the variant that does exist', () => {
+    const onPickNarratorVoice = vi.fn();
+    fetchEngineVoices.mockResolvedValue({ voices: [] });
+    render(
+      <AddVoiceSheet
+        mode="narrator"
+        anchor={{ top: 10, left: 10, bottom: 30 }}
+        characters={[]}
+        currentChapterId={CHAPTER}
+        chapterNumberById={new Map()}
+        speakers={[{ id: 'sp-9', name: 'Male', default_profile_name: 'Male' } as Speaker]}
+        speakerProfiles={[{ name: 'Male - Young', speaker_id: 'sp-9', variant_name: 'Young', engine: 'xtts', preview_url: null } as SpeakerProfile]}
+        engines={engines}
+        onPickCharacter={vi.fn()}
+        onPromote={vi.fn()}
+        onCreate={vi.fn()}
+        onPickNarratorVoice={onPickNarratorVoice}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByText('Male'));
+    expect(onPickNarratorVoice).toHaveBeenCalledWith(expect.objectContaining({ profileName: 'Male - Young' }));
+  });
+});

@@ -121,33 +121,12 @@ export const ToggleButton: React.FC<{ id?: string; enabled: boolean; busy: boole
     disabled={busy || disabled}
     onClick={onClick}
     title={title}
-    style={{
-      position: 'relative',
-      flexShrink: 0,
-      width: 44,
-      height: 26,
-      padding: 0,
-      borderRadius: 'var(--radius-round)',
-      border: enabled ? 'none' : '1px solid var(--border)',
-      background: enabled ? 'var(--action-primary)' : 'var(--surface)',
-      cursor: busy || disabled ? 'not-allowed' : 'pointer',
-      opacity: busy ? 0.6 : 1,
-      transition: 'background 0.15s ease',
-    }}
+    className={`switch ${enabled ? 'switch--on' : 'switch--off'}`}
+    style={{ flexShrink: 0, cursor: busy || disabled ? 'not-allowed' : 'pointer', opacity: busy ? 0.6 : 1 }}
   >
-    <span
-      style={{
-        position: 'absolute',
-        top: 2,
-        left: enabled ? 20 : 2,
-        width: 20,
-        height: 20,
-        borderRadius: '50%',
-        background: '#fff',
-        boxShadow: '0 1px 2px rgba(0,0,0,0.3)',
-        transition: 'left 0.15s ease',
-      }}
-    />
+    <span className="switch__track" aria-hidden="true">
+      <span className="switch__knob" />
+    </span>
   </button>
 );
 

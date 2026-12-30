@@ -15,7 +15,7 @@ const names = (text: string, pattern: RegExp) => new Set(Array.from(text.matchAl
 describe('button classes', () => {
   // A class with no rule leaves the browser's own button, which has black text in dark mode.
   it('has a CSS rule for every btn- class', () => {
-    const used = names(read(/\.tsx$/), /(?<=['"`\s])(btn-[a-z-]+)(?=['"`\s])/g);
+    const used = names(read(/\.tsx?$/), /(?<=['"`\s])(btn-[a-z-]+)(?=['"`\s])/g);
     const defined = names(read(/\.css$/), /\.(btn-[a-z-]+)/g);
 
     expect(used.size).toBeGreaterThan(3);

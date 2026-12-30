@@ -78,7 +78,8 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       .then((fullChapter) => {
         if (cancelled) return;
         setLoadedChapter(fullChapter);
-        setText(fullChapter.text_content || '');
+        // Words typed into a blank chapter while it loaded stay.
+        setText((typed) => (!fullChapter.text_content && typed ? typed : fullChapter.text_content || ''));
         void showKeptLostCharacter(fullChapter.id, fullChapter.text_content || '');
       })
       .catch((error) => {

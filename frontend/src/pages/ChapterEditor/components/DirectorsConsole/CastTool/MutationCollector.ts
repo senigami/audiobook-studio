@@ -1,5 +1,6 @@
 import { api } from '@/api';
-import type { ScriptAssignment, ScriptRangeAssignment, ScriptViewResponse } from '@/types';
+import type { ScriptAssignment, ScriptRangeAssignment, ScriptSpan, ScriptViewResponse } from '@/types';
+import { matchRange, paintedAt, type PaintedAt } from './rangeByPosition';
 
 /**
  * Serializes Cast's assignment writes for one chapter.
@@ -35,7 +36,7 @@ export interface MutationCollectorCallbacks {
 
 type QueueEntry =
   | { kind: 'assign'; assignment: ScriptAssignment }
-  | { kind: 'range'; range: ScriptRangeAssignment };
+  | { kind: 'range'; range: ScriptRangeAssignment; painted: PaintedAt | null };
 
 /** Held drags flush on this cadence; discrete clicks flush at once. */
 const DEFAULT_FLUSH_INTERVAL_MS = 120;
@@ -70,8 +71,9 @@ export class MutationCollector {
     this.scheduleFlush();
   }
 
-  enqueueRangeAssign(range: ScriptRangeAssignment): void {
-    this.queue.push({ kind: 'range', range });
+  /** `spans` are the lines the person painted on, so the words can be found again after a split. */
+  enqueueRangeAssign(range: ScriptRangeAssignment, spans: ScriptSpan[] = []): void {
+    this.queue.push({ kind: 'range', range, painted: paintedAt(range, spans) });
     this.scheduleFlush();
   }
 
@@ -120,11 +122,13 @@ export class MutationCollector {
     }, this.flushIntervalMs);
   }
 
-  private takeBatch(): { assignments: ScriptAssignment[]; range_assignments: ScriptRangeAssignment[] } {
+  /** The next request, or null for a waiting paint whose words can no longer be found. */
+  private takeBatch(newest: ScriptSpan[] | null): { assignments: ScriptAssignment[]; range_assignments: ScriptRangeAssignment[] } | null {
     const first = this.queue[0];
     if (first.kind === 'range') {
       this.queue.shift();
-      return { assignments: [], range_assignments: [first.range] };
+      const range = newest && first.painted ? matchRange(first.range, first.painted, newest) : first.range;
+      return range && { assignments: [], range_assignments: [range] };
     }
     const assignments: ScriptAssignment[] = [];
     while (this.queue.length > 0 && this.queue[0].kind === 'assign') {
@@ -138,7 +142,11 @@ export class MutationCollector {
     let latest: ScriptViewResponse | undefined;
     while (this.queue.length > 0) {
       const chapterId = this.chapterId;
-      const batch = this.takeBatch();
+      const batch = this.takeBatch(latest?.spans ?? null);
+      if (!batch) {
+        this.callbacks.onError(new Error('A waiting paint no longer matches the chapter text.'));
+        continue;
+      }
       try {
         const result = await api.saveScriptAssignments(chapterId, {
           base_revision_id: this.callbacks.getRevisionId(),

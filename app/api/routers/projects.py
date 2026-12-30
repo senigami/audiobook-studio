@@ -14,6 +14,7 @@ from ...db import (
     delete_project,
     reorder_chapters,
 )
+from ...db.chapters import list_chapters_needing_attention
 from ...core.config import get_project_dir
 from ...core.constants import DEFAULT_VOICE_SENTINEL
 
@@ -50,6 +51,19 @@ router.include_router(assembly_router)
 @router.get("")
 def api_list_projects():
     projects = list_projects()
+    attention: dict = {}
+    for chapter in list_chapters_needing_attention():
+        attention.setdefault(chapter["project_id"], []).append(
+            {
+                "chapter_id": chapter["id"],
+                "title": chapter["title"],
+                "failed_lines": chapter["failed_lines"],
+                "total_lines": chapter["total_segments_count"],
+                "failed_at": chapter["failed_at"],
+            }
+        )
+    for project in projects:
+        project["needs_attention"] = attention.get(project["id"], [])
     return JSONResponse(projects)
 
 

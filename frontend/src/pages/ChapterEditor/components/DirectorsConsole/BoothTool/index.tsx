@@ -244,7 +244,7 @@ const BoothToolBody: React.FC = () => {
       <InspectorContent>
         <div className="listen-inspector" data-testid="listen-inspector">
           {!hasAudio && <p className="listen-inspector__hint">Nothing to play yet. Render this chapter to listen.</p>}
-          <h3 className="workspace-inspector__caption">Pins and notes</h3>
+          <h2 className="workspace-inspector__caption">Pins and notes</h2>
           <p className="listen-inspector__hint">Press F to pin the playing line, N to add a note.</p>
           <button
             type="button"

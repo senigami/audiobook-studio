@@ -1,3 +1,4 @@
+import { isDelegationOnly } from '@/pages/Engines/components/engineStatus';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import type { Speaker, SpeakerProfile, VoiceEngine, TtsEngine } from '@/types';
 import { isVoiceProfileSelectable } from '@/utils/voiceProfiles';
@@ -22,7 +23,10 @@ export function useVoicesTabState({ speakerProfiles, engines }: { speakerProfile
     );
 
     // --- Component Local State ---
-    const firstReadyEngine = useMemo(() => engines.find(e => e.enabled && e.status === 'ready')?.engine_id || engines?.[0]?.engine_id || '', [engines]);
+    const firstReadyEngine = useMemo(() => {
+        const speaking = engines.filter(e => !isDelegationOnly(e));
+        return speaking.find(e => e.enabled && e.status === 'ready')?.engine_id || speaking[0]?.engine_id || '';
+    }, [engines]);
     const [showGuide, setShowGuide] = useState(false);
 
     // --- Voice Management Modals State ---
@@ -64,7 +68,7 @@ export function useVoicesTabState({ speakerProfiles, engines }: { speakerProfile
     useEffect(() => {
         const isEngineActive = (eid: string) => {
             const engine = engines.find(e => e.engine_id === eid);
-            return Boolean(engine?.enabled && engine.status === 'ready');
+            return Boolean(engine?.enabled && engine.status === 'ready' && !isDelegationOnly(engine));
         };
 
         if (!isEngineActive(newVoiceEngine)) setNewVoiceEngine(firstReadyEngine);

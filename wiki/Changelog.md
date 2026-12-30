@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-29 (small fixes before 2.0)
+
+- **Failed chapters are easy to find:** the **Queue** page lists them under **Needs attention**, and each row opens the chapter.
+- **Retry stays in view:** the failed-lines bar now sits above the status bar. After the last failed line works, the chapter no longer shows an error.
+- **Switches that are off are easier to see.**
+- **Phone:** each chapter row says its status after the word count.
+- **Plainer words** on Welcome, **Publish** and **Cast**, and every "render again" question now reads the same.
+
+## [Fixed] - 2026-12-29 (small fixes before 2.0)
+
+- Typing right after adding a chapter no longer switches modes or loses letters.
+- Painting words very quickly in **Cast** no longer drops any.
+- Queueing just after startup says the engines are still starting.
+- **New voice** no longer offers an engine that cannot speak by itself, and a voice with a missing default version still works.
+
 ## [Changed] - 2026-12-29 (performance cues)
 
 - **Cues change how a cloud voice reads, where the voice can act them:** with a current ElevenLabs engine plugin on Eleven v4, v4 Turbo or v3, Whisper, Shout, Scared and the other cues are sent as audio tags. Volume is now a menu with Whisper and Shout. The cue editor says whether the line's voice will act the cue, offers to switch the model when that helps, names any part it will ignore, and an ignored cue shows in amber. If the new model does not work with your key, Studio goes back to the old one. XTTS does not act cues.

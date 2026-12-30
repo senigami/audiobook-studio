@@ -4,6 +4,7 @@ import { GlobalQueue } from '@/components/queue/GlobalQueue';
 import { QueueStats } from '@/components/queue/QueueStats';
 import { EngineCalibrationCard } from '@/pages/Activity/components/EngineCalibrationCard';
 import { ProductionTallyCard } from '@/pages/Activity/components/ProductionTallyCard';
+import { NeedsAttention } from '@/pages/Activity/components/NeedsAttention';
 import { SystemResourceStrip } from '@/pages/Activity/components/SystemResourceStrip';
 import { useSystemResourceSamples } from '@/hooks/useSystemResourceSamples';
 import { useEngineConcurrency } from '@/hooks/useEngineConcurrency';
@@ -101,6 +102,7 @@ const ActivityPage: React.FC<ActivityPageProps> = ({
             pageHeading={false}
             historyFilter={historyFilter}
             historyFilterControls={historyFilterControls}
+            attentionSection={<NeedsAttention queue={queue} />}
             engineCaps={engineCaps}
           />
         </div>

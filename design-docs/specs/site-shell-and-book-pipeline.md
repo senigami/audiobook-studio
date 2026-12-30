@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.28.2
+spec_version: 1.29.0
 status: active
 created: 2026-06-13
 updated: 2026-12-29
@@ -34,6 +34,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.0 | 2026-12-29 | **Small fixes before 2.0.** The Queue page shows **Needs attention** (one row per chapter with a failed render or line, three newest then Show all; never in the slide-out). Phone Contents rows say their status in the subtitle. A blank chapter takes typing at once. Write says Rendering during a chapter render. Every rebuild question reads "Render this chapter again? This replaces the finished audio." A quick paint in Cast that waits is matched to the newest lines by its words. Engines that only pass lines on are never offered for a voice. |
 | 1.28.2 | 2026-12-29 | **Lost character message.** §3.2: leaving Write while Play is asking names a line whose character the save dropped. |
 | 1.28.1 | 2026-12-29 | **Line preview faults.** §3.2: a draft held by Write's Play is still saved when the screen or tab is left, autosave waits for a save in flight, one press asks for one render and a held Option+Space counts once, a job that leaves the queue with no result stops the wait, and a line whose audio file is gone reads as not rendered. |
 | 1.28.0 | 2026-12-29 | **Chapter row and line preview.** §3.2: the whole Contents row opens its chapter, rename moves to the row menu, the column headers and status orb give way to a subtitle and a status capsule, and "Book ready" is a quiet header line. Revise has a Play button on every spoken line and in the open editor, Write one beside the paragraph with the caret (Option+Space in both); a press renders only what has no current audio. Write opens editable. Render chapter is quiet while the render is up to date. A row drags to reorder from anywhere, its title included, and a drag never opens it. The row menu says "Render chapter". Write also shows Play under the pointer and names every paragraph a stored line holds. Revise keeps the focus in the line while it saves and shows the server's reason when an edit is refused, as Cast does. A line plays only from its own file, to the end when the file holds it alone; editing it stops the audio; closing the editor returns focus to it. A row whose render just finished reads "Rendered" until its refreshed data arrives. |

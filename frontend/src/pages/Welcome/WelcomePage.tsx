@@ -109,7 +109,7 @@ export const WelcomePage: React.FC = () => {
               <span className="text-accent">Studio</span>
             </h1>
             <p className="welcome-hero__subtitle">
-              Everything runs on this machine. Add a voice, import a manuscript, and
+              Studio runs on your computer. Add a voice, import a manuscript, and
               start rendering — the three steps below get you there.
             </p>
           </div>
@@ -118,7 +118,7 @@ export const WelcomePage: React.FC = () => {
           <div className="welcome-hero__chips">
             <StatusChip variant="success">Ready to go</StatusChip>
             <StatusChip variant="accent">Your engines, your rules</StatusChip>
-            <StatusChip variant="neutral">Nothing leaves this machine</StatusChip>
+            <StatusChip variant="neutral">Cloud voices are optional</StatusChip>
           </div>
         </div>
 

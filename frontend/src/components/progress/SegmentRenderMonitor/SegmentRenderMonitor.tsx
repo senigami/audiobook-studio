@@ -166,6 +166,7 @@ const SegmentAccessibleTable: React.FC<{
                     borderRadius: 6,
                     border: '1px solid var(--border)',
                     background: 'var(--surface)',
+                    color: 'var(--text-primary)',
                     cursor: 'pointer',
                   }}
                 >

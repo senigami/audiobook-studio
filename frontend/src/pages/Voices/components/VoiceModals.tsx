@@ -1,3 +1,4 @@
+import { isDelegationOnly } from '@/pages/Engines/components/engineStatus';
 import React, { useRef } from 'react';
 import { motion } from 'framer-motion';
 import { GlassInput } from '@/components/forms/GlassInput';
@@ -6,6 +7,9 @@ import SearchableSelect from '@/components/forms/SearchableSelect';
 import type { TtsEngine, VoiceEngine } from '@/types';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { StockVoicePicker } from './StockVoicePicker';
+
+/** Engines a voice can be made with. */
+const canVoice = (e: TtsEngine): boolean => e.enabled && !isDelegationOnly(e);
 
 const hasStockVoices = (engines: TtsEngine[], engine: VoiceEngine): boolean =>
     Boolean(engines.find(e => e.engine_id === engine)?.behavior?.features?.includes('stock_voices'));
@@ -79,11 +83,11 @@ export const NewVoiceModal: React.FC<NewVoiceModalProps> = ({ isOpen, onClose, v
                 <div className="voice-modal-field-group">
                     <label htmlFor="new-voice-engine" className="voice-modal-field-label">ENGINE</label>
                     <select id="new-voice-engine" value={engine} onChange={(e) => onEngineChange(e.target.value as VoiceEngine)} style={engineSelectStyle}>
-                        {engines.filter(e => e.enabled).length === 0 ? (
+                        {engines.filter(canVoice).length === 0 ? (
                             <option value="">No enabled engines available</option>
                         ) : (
                             <>
-                                {engines.filter(e => e.enabled).map((e, idx) => (
+                                {engines.filter(canVoice).map((e, idx) => (
                                     <option key={`${e.engine_id}-${idx}`} value={e.engine_id}>{e.display_name} {e.status !== 'ready' ? '(🚫 Needs Setup)' : ''}</option>
                                 ))}
                             </>
@@ -241,11 +245,11 @@ export const AddVariantModal: React.FC<AddVariantModalProps> = ({ isOpen, onClos
                 <div className="voice-modal-field-group">
                     <label htmlFor="add-variant-engine" className="voice-modal-field-label">ENGINE</label>
                     <select id="add-variant-engine" value={engine} onChange={(e) => onEngineChange(e.target.value as VoiceEngine)} style={engineSelectStyle}>
-                        {engines.filter(e => e.enabled).length === 0 ? (
+                        {engines.filter(canVoice).length === 0 ? (
                             <option value="">No enabled engines available</option>
                         ) : (
                             <>
-                                {engines.filter(e => e.enabled).map((e, idx) => (
+                                {engines.filter(canVoice).map((e, idx) => (
                                     <option key={`${e.engine_id}-${idx}`} value={e.engine_id}>{e.display_name} {e.status !== 'ready' ? '(🚫 Needs Setup)' : ''}</option>
                                 ))}
                             </>

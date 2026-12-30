@@ -222,6 +222,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   // The inspector is a sheet at phone width; it starts collapsed and
   // collapses again on a mode change.
   const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [failedShown, setFailedShown] = useState(false);
   useEffect(() => { setSheetExpanded(false); }, [activeToolId]);
 
   useEffect(() => {
@@ -334,6 +335,15 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
     </section>
   ) : undefined;
 
+  const failedBanner = (
+    <FailedLinesBanner
+      job={failedJob}
+      onSwitchVoice={() => requestSwitch(HOME_TOOL_ID)}
+      onOpenEngineSettings={onOpenEngineSettings}
+      onShownChange={setFailedShown}
+    />
+  );
+
   return (
     <WorkspaceProvider value={bridge}>
       <div className={`workspace${focusMode ? ' workspace--focus' : ''}${isMobile ? ' workspace--phone' : ''}`} data-testid="directors-console" data-mode={activeTool?.id}>
@@ -376,36 +386,42 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
               </DirtyGuardProvider>
             </div>
           </div>
-          <Inspector
-            hidden={inspectorHidden}
-            slotRef={setInspectorTarget}
-            overlay={lexiconOverlay}
-            label={lexiconOpen ? 'Pronunciation' : `${activeTool?.label ?? ''} inspector`}
-            presentation={isMobile ? 'sheet' : 'column'}
-            expanded={sheetExpanded || Boolean(lexiconOverlay)}
-            onExpandedChange={(next) => {
-              // Pronunciation holds the sheet open; collapsing it closes the panel.
-              if (!next && lexiconOverlay) setLexiconOpen(false);
-              setSheetExpanded(next);
-            }}
-          />
+          {/* On a phone the failed bar and the tools sheet stick as one stack. */}
+          <div className="workspace-dock">
+            {isMobile && failedBanner}
+            <Inspector
+              hidden={inspectorHidden}
+              slotRef={setInspectorTarget}
+              overlay={lexiconOverlay}
+              label={lexiconOpen ? 'Pronunciation' : `${activeTool?.label ?? ''} inspector`}
+              presentation={isMobile ? 'sheet' : 'column'}
+              expanded={sheetExpanded || Boolean(lexiconOverlay)}
+              onExpandedChange={(next) => {
+                // Pronunciation holds the sheet open; collapsing it closes the panel.
+                if (!next && lexiconOverlay) setLexiconOpen(false);
+                setSheetExpanded(next);
+              }}
+            />
+          </div>
         </div>
 
-        <FailedLinesBanner job={failedJob} onSwitchVoice={() => requestSwitch(HOME_TOOL_ID)} onOpenEngineSettings={onOpenEngineSettings} />
-
-        {!isMobile && (
-          <StatusBar
-            words={wordCount}
-            lines={status?.lines}
-            byNarrator={status?.byNarrator}
-            saveState={status?.saveState ?? (dirty.isDirty ? 'unsaved' : undefined)}
-            onAir={<OnAirIndicator job={chapterJob} />}
-            onRender={renderAction}
-            renderLabel={renderLabel}
-            renderDisabled={renderDisabled}
-            renderQuiet={renderQuiet}
-          />
-        )}
+        <div className="workspace-foot">
+          {!isMobile && failedBanner}
+          {!isMobile && (
+            <StatusBar
+              words={wordCount}
+              lines={status?.lines}
+              byNarrator={status?.byNarrator}
+              saveState={status?.saveState ?? (dirty.isDirty ? 'unsaved' : undefined)}
+              onAir={<OnAirIndicator job={chapterJob} />}
+              onRender={renderAction}
+              renderLabel={renderLabel}
+              renderDisabled={renderDisabled}
+              renderQuiet={renderQuiet}
+              renderSecondary={failedShown}
+            />
+          )}
+        </div>
 
         {isMobile && (
           <div className="workspace-phone-status"><OnAirIndicator job={chapterJob} /></div>

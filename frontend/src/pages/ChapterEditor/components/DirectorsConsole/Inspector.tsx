@@ -42,7 +42,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   ].filter(Boolean).join(' ');
 
   return (
-    <aside className={className} aria-label={label} data-testid="inspector" hidden={hidden}>
+    <section className={className} aria-label={label} data-testid="inspector" hidden={hidden}>
       {isSheet && (
         <button
           type="button"
@@ -61,6 +61,6 @@ export const Inspector: React.FC<InspectorProps> = ({
         {overlay}
         <div className="workspace-inspector__slot" ref={slotRef} hidden={Boolean(overlay)} />
       </div>
-    </aside>
+    </section>
   );
 };

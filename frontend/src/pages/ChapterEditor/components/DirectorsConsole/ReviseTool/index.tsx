@@ -433,7 +433,7 @@ const ReviseToolBody: React.FC = () => {
           )}
           {selectedSpan && (
             <>
-              <h3 className="workspace-inspector__caption">{editingSpan ? 'Editing' : 'Selected line'}</h3>
+              <h2 className="workspace-inspector__caption">{editingSpan ? 'Editing' : 'Selected line'}</h2>
               <div className="listen-now">
                 <PenLine size={14} aria-hidden="true" className="listen-now__icon" />
                 <div className="listen-now__text">

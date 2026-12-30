@@ -697,6 +697,9 @@
 
 .span-control-btn {
   padding: 4px;
+  /* Without these the browser's own button shows: a white tile in dark mode. */
+  border: 0;
+  background: transparent;
   color: var(--text-secondary);
   border-radius: 4px;
   transition: all 0.2s ease;

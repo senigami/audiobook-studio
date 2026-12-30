@@ -1,4 +1,4 @@
-import{j as s,r as f,R as D,$ as B}from"./index-6WcJWOoD.js";const R=({page:o,links:i,children:a,...t})=>s.jsx("a",{...t,href:i.href(o),onClick:n=>{n.metaKey||n.ctrlKey||n.shiftKey||n.altKey||(n.preventDefault(),i.open(o))},children:a}),N=`---
+import{j as s,r as f,R as D,$ as B}from"./index-DTMCaPe7.js";const R=({page:o,links:i,children:a,...t})=>s.jsx("a",{...t,href:i.href(o),onClick:n=>{n.metaKey||n.ctrlKey||n.shiftKey||n.altKey||(n.preventDefault(),i.open(o))},children:a}),N=`---
 title: Authentication & Rate Limiting
 summary: Every gateway route needs the key, and every caller is rate-limited.
 ---
@@ -1807,6 +1807,7 @@ screen: /queue
 
 - **Queued** and **Waiting to start** (held until the queue resumes or the voice server is ready).
 - **Running**, with progress and a time estimate.
+- **Needs attention** on the full page lists chapters with a failed render or line; a row opens the chapter.
 - **Done** in green, **Failed** in red with the reason, **Cancelled** in grey with where it stopped ("Stopped at 12 of 40 segments").
 
 ## Controls

@@ -14,6 +14,8 @@ interface StatusBarProps {
   renderDisabled?: boolean;
   /** Nothing has changed since the last render, so the button is not the primary one. */
   renderQuiet?: boolean;
+  /** Another button on screen is the recommended step. */
+  renderSecondary?: boolean;
 }
 
 const SAVE_LABEL: Record<WorkspaceSaveState, string> = {
@@ -41,6 +43,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   renderLabel = 'Render chapter',
   renderDisabled,
   renderQuiet,
+  renderSecondary,
 }) => {
   const counts: string[] = [];
   if (typeof words === 'number') counts.push(plural(words, 'word', 'words'));
@@ -62,7 +65,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
       )}
       <button
         type="button"
-        className={`${renderQuiet ? 'btn-ghost' : 'btn-primary'} workspace-status__render`}
+        className={`${renderSecondary ? 'btn-glass' : renderQuiet ? 'btn-ghost' : 'btn-primary'} workspace-status__render`}
         onClick={onRender}
         disabled={!onRender || renderDisabled}
         data-testid="render-chapter"

@@ -1,7 +1,7 @@
 # API Conventions
 
 ```
-spec_version: 1.8.0
+spec_version: 1.9.0
 status: active
 updated: 2026-12-27
 sources:
@@ -20,6 +20,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.9.0 | 2026-12-29 | **`GET /api/projects` adds `needs_attention`** to each project: `[{chapter_id, title, failed_lines, total_lines, failed_at}]`. Generation routes answer 503 while engines are still starting. |
 | 1.8.0 | 2026-12-27 | **`POST /api/projects/{id}/assemble` takes `allow_stale_ids` (#575).** See §2. |
 | 1.7.1 | 2026-12-27 | Corrections: `artifact.mp3`, path helper behavior, `jobs_snapshot` wire shape, source references. |
 | 1.7.0   | 2026-12-23 | **Every chapter text save carries its base revision (#360 P2-12).** `PUT /api/chapters/{id}` with `text_content` and no (or an empty) `base_revision` is refused with `428 {status: "error", message}` and nothing written; a title or voice save needs none. Reverses the 1.5.0 "no `base_revision` keeps the old unconditional write": what is new is that the Cast editor was found saving text with no base (and re-sending unchanged text on every rename), so "the editor never sends one" could not be left to convention. Restore writes through the db layer and is unaffected. The Cast editor now sends the revision its draft was edited from, sends text only when it changed, and on a 409 keeps the draft, shows "This chapter changed somewhere else" with Load server copy, and pauses its text saves until the server copy has loaded; Save and prev/next refused for that reason shows the same toast again. |

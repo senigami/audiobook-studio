@@ -19,7 +19,7 @@ import { WriteLinePlay } from './WriteLinePlay';
  * restores both when Focus is turned off or the user leaves Write.
  */
 const WriteToolBody: React.FC = () => {
-  const { chapters, reload } = useBookDataContext();
+  const { chapters, reload, jobs } = useBookDataContext();
   const { setDirty } = useDirtyGuard();
   const bridge = useWorkspaceBridge();
   const [localFocus, setLocalFocus] = useState(false);
@@ -30,6 +30,11 @@ const WriteToolBody: React.FC = () => {
   const { chapterId: routeChapterId } = useParams<{ chapterId?: string }>();
   const resolvedChapterId = routeChapterId || null;
   const selectedChapter = chapters.find((chapter) => chapter.id === resolvedChapterId) || null;
+
+  const rendering = Object.values(jobs ?? {}).some((job) =>
+    job.chapter_id === resolvedChapterId
+    && !job.segment_ids?.length
+    && ['queued', 'preparing', 'running', 'finalizing', 'waiting_for_resources'].includes(job.status));
 
   const handleDirtyChange = useCallback((dirty: boolean) => {
     setDirty(dirty, dirty ? 'Uncommitted chapter text edit' : undefined);
@@ -48,6 +53,7 @@ const WriteToolBody: React.FC = () => {
         onDirtyChange={handleDirtyChange}
         variant="immediate"
         showTitle={false}
+        rendering={rendering}
         EditorAside={WriteLinePlay}
       />
 

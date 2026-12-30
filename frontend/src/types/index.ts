@@ -128,6 +128,16 @@ export interface Project {
   chapter_count?: number;
   /** Chapters whose audio_status is 'done', for the same rendered-fraction calc. */
   chapters_rendered_count?: number;
+  /** Chapters with a failed render or line (projects list only). */
+  needs_attention?: AttentionChapter[];
+}
+
+export interface AttentionChapter {
+  chapter_id: string;
+  title: string;
+  failed_lines: number;
+  total_lines: number;
+  failed_at: number;
 }
 
 export interface Character {

@@ -179,11 +179,11 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
             <div>
                 <h4 style={{ fontSize: 'var(--type-headline)', fontWeight: 600, color: 'var(--text-primary)' }}>No assemblies yet</h4>
                 <p style={{ color: 'var(--text-secondary)', fontSize: 'var(--type-callout)', maxWidth: '300px', margin: '0.5rem auto 0' }}>
-                    Assemblies are created from the Chapters tab.
+                    Assemblies are made here, from your rendered chapters.
                 </p>
             </div>
             <button onClick={onStartAssembly} className="btn-ghost" style={{ border: '1px solid var(--border)', marginTop: '0.5rem' }}>
-                Go to Chapters to Assemble
+                Assemble project
             </button>
         </div>
       )}

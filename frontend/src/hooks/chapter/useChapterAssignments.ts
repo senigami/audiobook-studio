@@ -168,7 +168,7 @@ export const useChapterAssignments = (
     if (extras && 'performanceData' in extras) entry.performance_data = extras.performanceData ?? null;
     onConflictRef.current = onConflict;
     // No optimistic paint: the server decides where the split lands.
-    collector.enqueueRangeAssign(entry);
+    collector.enqueueRangeAssign(entry, scriptViewData.spans);
     await collector.flush();
   }, [scriptViewData, isCurrent, resolveVoice, collector]);
 

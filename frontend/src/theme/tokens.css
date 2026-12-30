@@ -26,6 +26,7 @@
   --success: #10b981;
   --success-muted: #d1fae5;
   --error: #ef4444;
+  --switch-off-track: #7c889c;
   --error-text: #991b1b;
   --warning: #f59e0b;
   --glass-hover: rgba(0, 0, 0, 0.04);
@@ -385,6 +386,7 @@
   --warning-tint-border:  rgba(245, 158, 11, 0.3);
 
   /* Error */
+  --switch-off-track:     #6b7a92;
   --error:                #f87171;
   --error-text:           #fca5a5;
   --error-text-strong:    #f87171;
