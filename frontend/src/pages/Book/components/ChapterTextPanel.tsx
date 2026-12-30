@@ -235,7 +235,10 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
             Edit text
           </button>
         )}
-        {canEditDirectly && !chapterText.isProduced && <SaveChip state={chapterText.saveState} />}
+        {chapterText.waitingForServer && (
+          <span role="status" className="chapter-text-panel__chip">Waiting for Studio. You can edit once the chapter loads.</span>
+        )}
+        {canEditDirectly && !chapterText.isProduced && !chapterText.waitingForServer && <SaveChip state={chapterText.saveState} />}
       </div>
 
       {showUnlockWarning && !unlocked && (

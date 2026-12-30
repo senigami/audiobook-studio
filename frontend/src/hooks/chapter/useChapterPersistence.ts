@@ -6,7 +6,7 @@ import type { ChapterVisit, SavedValues } from '@/hooks/chapter/useChapterLoader
 
 /** What persistence needs from the loader. */
 export interface ChapterLoaderLink {
-  loadChapter: (source?: string) => Promise<void>;
+  loadChapter: (source?: string) => Promise<unknown>;
   loadServerCopy: () => Promise<void>;
   chapterVisit: ChapterVisit;
   markSaved: (saved: SavedValues) => void;

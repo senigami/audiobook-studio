@@ -7,6 +7,8 @@ import type { ChapterEditorState } from '@/hooks/chapter/useChapterEditorState';
 import type { Job } from '@/types';
 import { paintsSaving } from '@/utils/paintsLeftSaving';
 
+const LOAD_RETRY_MS = 2000;
+
 export type ChapterVisit = { visit: number; isCurrent: () => boolean };
 
 /** What a save tells the loader: the title it wrote, and the text with the revision the server gave it. */
@@ -133,7 +135,7 @@ export const useChapterLoader = (
   useEffect(() => { liveSegmentJobIdsRef.current = liveSegmentJobIds; }, [liveSegmentJobIds]);
   const shouldLogLoadTimings = import.meta.env.DEV || shouldEnableStudioDebugLogging();
 
-  const loadOnce = useCallback(async (source: string): Promise<'done' | 'overtaken'> => {
+  const loadOnce = useCallback(async (source: string): Promise<'done' | 'overtaken' | 'failed'> => {
     const loadStartedAt = performance.now();
     const isStale = () => !chapterVisit.isCurrent();
     const saveSequenceAtStart = saveSequenceRef.current;
@@ -247,7 +249,9 @@ export const useChapterLoader = (
         setSegments([]);
         setCharacters([]);
         setScriptViewData(null);
+        return 'done';
       }
+      return 'failed';
     } finally {
       if (!isStale()) {
         if (shouldLogLoadTimings) {
@@ -268,7 +272,8 @@ export const useChapterLoader = (
   // A load a save overtook is run once more so the refresh below the chapter
   // fetch still happens.
   const loadChapter = useCallback(async (source: string = 'unknown') => {
-    if (await loadOnce(source) === 'overtaken') await loadOnce(source);
+    const outcome = await loadOnce(source);
+    return outcome === 'overtaken' ? loadOnce(source) : outcome;
   }, [loadOnce]);
 
   // The user chose to drop a text draft the server refused: forget it, so the
@@ -281,7 +286,20 @@ export const useChapterLoader = (
     if (chapterVisit.isCurrent() && lastLoadedTextRef.current !== undefined) setSaveConflictError(null);
   }, [chapterVisit, loadChapter, setSaveConflictError]);
 
-  useEffect(() => { loadChapter('mount'); }, [loadChapter]);
+  // Studio may be restarting when the editor opens; try until the chapter is in.
+  useEffect(() => {
+    let ended = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const load = async (source: string) => {
+      if (await loadChapter(source) !== 'failed' || ended) return;
+      retryTimer = setTimeout(() => { void load('mount-retry'); }, LOAD_RETRY_MS);
+    };
+    void load('mount');
+    return () => {
+      ended = true;
+      clearTimeout(retryTimer);
+    };
+  }, [loadChapter]);
 
   // Websocket updates
   useEffect(() => {

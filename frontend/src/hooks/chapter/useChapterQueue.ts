@@ -15,7 +15,7 @@ export const useChapterQueue = (
   speakerProfiles: SpeakerProfile[],
   engines: TtsEngine[],
   chapterJobs: Job[],
-  loadChapter: (source?: string) => Promise<void>,
+  loadChapter: (source?: string) => Promise<unknown>,
   liveSegmentJobIds: Set<string>,
   chapterVisit: ChapterVisit
 ) => {

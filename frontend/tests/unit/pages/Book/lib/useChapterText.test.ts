@@ -391,6 +391,50 @@ describe('useChapterText — base revision, conflicts and pagehide', () => {
     consoleErrorSpy.mockRestore();
   });
 
+  it('keeps loading while Studio is down, then saves without a reload', async () => {
+    vi.useFakeTimers();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const listRow: Chapter = { ...producedChapter, text_revision: undefined };
+    vi.mocked(api.fetchChapter)
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue({ ...producedChapter, text_revision: 'rev-7' });
+    const { result } = renderHook(() => useChapterText(listRow));
+    await act(async () => {});
+    expect(result.current.loading).toBe(true);
+    expect(result.current.waitingForServer).toBe(true);
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.waitingForServer).toBe(false);
+
+    act(() => result.current.setText('Edited'));
+    let saved: boolean | undefined;
+    await act(async () => { saved = await result.current.confirmResync(false); });
+    expect(saved).toBe(true);
+    expect(api.updateChapter).toHaveBeenCalledWith('ch-produced', { text_content: 'Edited', base_revision: 'rev-7' });
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('does not keep asking for a deleted chapter, or after leaving', async () => {
+    vi.useFakeTimers();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(api.fetchChapter).mockRejectedValue(Object.assign(new Error('gone'), { status: 404 }));
+    const deleted = renderHook(() => useChapterText(draftChapter));
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+    expect(api.fetchChapter).toHaveBeenCalledTimes(1);
+    expect(deleted.result.current.waitingForServer).toBe(false);
+    deleted.unmount();
+
+    vi.mocked(api.fetchChapter).mockRejectedValue(new TypeError('Failed to fetch'));
+    const left = renderHook(() => useChapterText(draftChapter));
+    await act(async () => {});
+    left.unmount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+    expect(api.fetchChapter).toHaveBeenCalledTimes(2);
+    consoleErrorSpy.mockRestore();
+  });
+
   it('adopts the revision a pagehide flush wrote, so a restored page does not conflict with itself', async () => {
     vi.useFakeTimers();
     const { result } = renderHook(() => useChapterText(revised));

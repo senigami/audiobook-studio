@@ -19,6 +19,10 @@ function textSave(chapter: Chapter, text: string) {
     : null;
 }
 
+// Studio may be restarting when the chapter opens. Without the full chapter
+// nothing can be saved, so the read is tried until it lands.
+const LOAD_RETRY_MS = 2000;
+
 const isConflict = (error: unknown) => (error as { status?: number } | null)?.status === 409;
 
 export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<void> | void, updateTick = 0) {
@@ -32,6 +36,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     setText(value);
   }, []);
   const [loading, setLoading] = useState(false);
+  const [waitingForServer, setWaitingForServer] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [previewData, setPreviewData] = useState<ResyncPreviewData | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -69,6 +74,8 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
 
   useEffect(() => {
     let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    setWaitingForServer(false);
 
     if (!chapter) {
       setLoadedChapter(null);
@@ -84,9 +91,11 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     setSaveState('idle');
     setConflict(false);
     setLoading(true);
-    void api.fetchChapter(chapter.id, chapter.project_id)
+    const load = () => api.fetchChapter(chapter.id, chapter.project_id)
       .then((fullChapter) => {
         if (cancelled) return;
+        setLoading(false);
+        setWaitingForServer(false);
         setLoadedChapter(fullChapter);
         // Words typed into a blank chapter while it loaded stay.
         const keep = !fullChapter.text_content && typedRef.current;
@@ -95,14 +104,21 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
         void showKeptLostCharacter(fullChapter.id, fullChapter.text_content || '');
       })
       .catch((error) => {
-        if (!cancelled) console.error('Failed to load chapter text', error);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (cancelled) return;
+        console.error('Failed to load chapter text', error);
+        if ((error as { status?: number } | null)?.status === 404) {
+          setLoading(false);
+          setWaitingForServer(false);
+          return;
+        }
+        setWaitingForServer(true);
+        retryTimer = setTimeout(() => { void load(); }, LOAD_RETRY_MS);
       });
+    void load();
 
     return () => {
       cancelled = true;
+      clearTimeout(retryTimer);
     };
   }, [chapter?.id]);
 
@@ -443,6 +459,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     text,
     setText: type,
     loading,
+    waitingForServer,
     lifecycle,
     isProduced,
     saveState,
