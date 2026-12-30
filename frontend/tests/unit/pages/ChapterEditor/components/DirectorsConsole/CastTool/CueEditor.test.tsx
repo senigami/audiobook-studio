@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CueEditor } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/CueEditor';
 
 // #620: the arrow keys select in the Pace, Pitch and Volume controls (#610),
@@ -44,5 +44,51 @@ describe('CueEditor Other value (#620)', () => {
     fireEvent.click(screen.getByTestId('cue-editor-save'));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0]?.delivery?.pace).toBe('+10%');
+  });
+});
+
+describe('CueEditor with an engine that says what it acts', () => {
+  const engine = (status: 'acts' | 'needs_setting') => ({
+    engine_id: 'cloud', display_name: 'Cloud', status: 'ready', enabled: true,
+    cue_support: {
+      status, setting: 'model', values: ['new'], labels: { old: 'Old', new: 'New' },
+      current: status === 'acts' ? 'new' : 'old', current_label: status === 'acts' ? 'New' : 'Old',
+      recommended: 'new', recommended_label: 'New', unsupported: [],
+    },
+  }) as never;
+  const open = (props: Partial<Parameters<typeof CueEditor>[0]>) => render(
+    <CueEditor lineText="A line." initial={null} anchor={null} onSave={vi.fn()} onCancel={vi.fn()} {...props} />,
+  );
+  afterEach(() => vi.useRealTimers());
+
+  it.each(['1', '01', '+1', '+1x', '100', '100.0', '100.0%', '+0%'])('does not promise a pace of %s, which is normal speed', (pace) => {
+    open({ engine: engine('acts'), initial: { delivery: { pace } } as never });
+    expect(screen.getByTestId('cue-editor-support')).not.toHaveTextContent('will act the cue');
+  });
+
+  it.each(['0.9x', '90', '+10%', '10x', '+100%'])('promises a pace of %s', (pace) => {
+    open({ engine: engine('acts'), initial: { delivery: { pace } } as never });
+    expect(screen.getByTestId('cue-editor-support')).toHaveTextContent('will act the cue');
+  });
+
+  it('frees the switch once the waiting renders end', async () => {
+    vi.useFakeTimers();
+    let busy = true;
+    open({ engine: engine('needs_setting'), initial: { acting_note: 'softly' } as never, onUseRecommended: vi.fn(), onCheckBusy: async () => busy });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(screen.getByRole('button', { name: 'Use New' })).toBeDisabled();
+    busy = false;
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(screen.getByRole('button', { name: 'Use New' })).toBeEnabled();
+  });
+
+  it('keeps focus in the editor when the switch button goes away', async () => {
+    open({ engine: engine('needs_setting'), initial: { acting_note: 'softly' } as never, onUseRecommended: async () => {} });
+    const use = screen.getByRole('button', { name: 'Use New' });
+    use.focus();
+    fireEvent.click(use);
+    await screen.findByText(/New is on/);
+    // Not on a button, or a second Enter would save and close the editor.
+    expect(screen.getByTestId('cue-editor')).toHaveFocus();
   });
 });

@@ -6,7 +6,7 @@
     "chapter_count": 1,
     "chapters_rendered_count": 0,
     "cover_image_path": "demo-covers/silver-thread.jpg",
-    "created_at": 1798424919.553011,
+    "created_at": 1798585365.906304,
     "description": null,
     "id": "book-thread",
     "name": "The Silver Thread",
@@ -14,14 +14,14 @@
     "series_position": null,
     "speaker_profile_name": null,
     "status": "casting",
-    "updated_at": 1798424919.553011
+    "updated_at": 1798585365.906304
    },
    {
     "author": "T. Okafor",
     "chapter_count": 1,
     "chapters_rendered_count": 0,
     "cover_image_path": "demo-covers/iron-meridian.jpg",
-    "created_at": 1798424919.551341,
+    "created_at": 1798585365.904555,
     "description": null,
     "id": "book-meridian",
     "name": "Iron Meridian",
@@ -29,14 +29,14 @@
     "series_position": null,
     "speaker_profile_name": null,
     "status": "casting",
-    "updated_at": 1798424919.551341
+    "updated_at": 1798585365.904555
    },
    {
     "author": "J. Marlow",
     "chapter_count": 2,
     "chapters_rendered_count": 0,
     "cover_image_path": "demo-covers/echoes-of-ember.jpg",
-    "created_at": 1798424919.548823,
+    "created_at": 1798585365.9019022,
     "description": null,
     "id": "book-ember",
     "name": "Echoes of Ember",
@@ -44,14 +44,14 @@
     "series_position": null,
     "speaker_profile_name": null,
     "status": "casting",
-    "updated_at": 1798424919.548823
+    "updated_at": 1798585365.9019022
    },
    {
     "author": "R. Ashby",
     "chapter_count": 4,
     "chapters_rendered_count": 1,
     "cover_image_path": "demo-covers/whispering-vale.jpg",
-    "created_at": 1798424919.495911,
+    "created_at": 1798585365.860459,
     "description": null,
     "id": "book-vale",
     "name": "The Whispering Vale",
@@ -59,25 +59,25 @@
     "series_position": null,
     "speaker_profile_name": null,
     "status": "casting",
-    "updated_at": 1798424919.495911
+    "updated_at": 1798585365.860459
    }
   ],
   "/api/projects/book-vale": {
    "author": "R. Ashby",
    "cover_image_path": "demo-covers/whispering-vale.jpg",
-   "created_at": 1798424919.495911,
+   "created_at": 1798585365.860459,
    "description": null,
    "id": "book-vale",
    "name": "The Whispering Vale",
    "series": null,
    "series_position": null,
    "speaker_profile_name": null,
-   "updated_at": 1798424919.495911
+   "updated_at": 1798585365.860459
   },
   "/api/projects/book-vale/audiobooks": [
    {
     "cover_url": null,
-    "created_at": 1798424919.5651736,
+    "created_at": 1798585365.918979,
     "download_filename": "The Whispering Vale.m4b",
     "filename": "The Whispering Vale.m4b",
     "size_bytes": 48000000,
@@ -89,7 +89,7 @@
   "/api/projects/book-vale/chapters": [
    {
     "audio_file_path": "chapter.wav",
-    "audio_generated_at": 1798424920.4956129,
+    "audio_generated_at": 1798585366.860202,
     "audio_length_seconds": 9.0,
     "audio_status": "done",
     "char_count": 110,
@@ -104,7 +104,7 @@
     "sort_order": 0,
     "speaker_profile_name": null,
     "text_content": "The gate stood open. A thin light lay across the path. \"You came back,\" said Mara. \"I said I would,\" said Tom.",
-    "text_last_modified": 1798424919.4975061,
+    "text_last_modified": 1798585365.862026,
     "title": "The Gate in the Hedge",
     "total_segments_count": 4,
     "word_count": 22
@@ -126,7 +126,7 @@
     "sort_order": 1,
     "speaker_profile_name": null,
     "text_content": "Tom set the lantern on the wall. \"Do you hear that?\" Mara asked. \"Only the wind,\" he said. Below them the whole valley was waking.",
-    "text_last_modified": 1798424919.546186,
+    "text_last_modified": 1798585365.898886,
     "title": "Lantern Light",
     "total_segments_count": 5,
     "word_count": 25
@@ -148,7 +148,7 @@
     "sort_order": 2,
     "speaker_profile_name": null,
     "text_content": "The stair went down further than either of them had guessed. Each step was worn hollow in the middle.",
-    "text_last_modified": 1798424919.547092,
+    "text_last_modified": 1798585365.89989,
     "title": "The Long Stair",
     "total_segments_count": 2,
     "word_count": 19
@@ -170,29 +170,53 @@
     "sort_order": 3,
     "speaker_profile_name": null,
     "text_content": "Rain came over the hill before noon. \"We should wait,\" said Tom. Mara was already walking.",
-    "text_last_modified": 1798424919.547945,
+    "text_last_modified": 1798585365.900876,
     "title": "Rain on the Hill",
     "total_segments_count": 3,
     "word_count": 16
    }
   ],
-  "/api/projects/book-vale/chapters/ch-vale-3/render_groups": {
-   "count": 2,
+  "/api/projects/book-vale/chapters/ch-vale-2/render_groups": {
+   "count": 5,
    "groups": [
     {
-     "char_count": 60,
+     "char_count": 32,
      "engine": "xtts",
      "index": 0,
      "segment_ids": [
-      "seg-vale-3-01"
+      "seg-vale-2-01"
      ]
     },
     {
-     "char_count": 40,
+     "char_count": 19,
      "engine": "xtts",
      "index": 1,
      "segment_ids": [
-      "seg-vale-3-02"
+      "seg-vale-2-02"
+     ]
+    },
+    {
+     "char_count": 11,
+     "engine": "xtts",
+     "index": 2,
+     "segment_ids": [
+      "seg-vale-2-03"
+     ]
+    },
+    {
+     "char_count": 25,
+     "engine": "xtts",
+     "index": 3,
+     "segment_ids": [
+      "seg-vale-2-04"
+     ]
+    },
+    {
+     "char_count": 39,
+     "engine": "xtts",
+     "index": 4,
+     "segment_ids": [
+      "seg-vale-2-05"
      ]
     }
    ]
@@ -263,47 +287,23 @@
     }
    ]
   },
-  "/api/projects/book-vale/chapters/ch-vale-2/render_groups": {
-   "count": 5,
+  "/api/projects/book-vale/chapters/ch-vale-3/render_groups": {
+   "count": 2,
    "groups": [
     {
-     "char_count": 32,
+     "char_count": 60,
      "engine": "xtts",
      "index": 0,
      "segment_ids": [
-      "seg-vale-2-01"
+      "seg-vale-3-01"
      ]
     },
     {
-     "char_count": 19,
+     "char_count": 40,
      "engine": "xtts",
      "index": 1,
      "segment_ids": [
-      "seg-vale-2-02"
-     ]
-    },
-    {
-     "char_count": 11,
-     "engine": "xtts",
-     "index": 2,
-     "segment_ids": [
-      "seg-vale-2-03"
-     ]
-    },
-    {
-     "char_count": 25,
-     "engine": "xtts",
-     "index": 3,
-     "segment_ids": [
-      "seg-vale-2-04"
-     ]
-    },
-    {
-     "char_count": 39,
-     "engine": "xtts",
-     "index": 4,
-     "segment_ids": [
-      "seg-vale-2-05"
+      "seg-vale-3-02"
      ]
     }
    ]
@@ -388,7 +388,7 @@
   "/api/projects/book-vale/lexicon": {
    "entries": [
     {
-     "created_at": 1798424919.5550752,
+     "created_at": 1798585365.9087412,
      "id": "lex-ashby",
      "project_id": "book-vale",
      "replacement": "Ash-bee",
@@ -400,14 +400,14 @@
   "/api/projects/book-meridian": {
    "author": "T. Okafor",
    "cover_image_path": "demo-covers/iron-meridian.jpg",
-   "created_at": 1798424919.551341,
+   "created_at": 1798585365.904555,
    "description": null,
    "id": "book-meridian",
    "name": "Iron Meridian",
    "series": null,
    "series_position": null,
    "speaker_profile_name": null,
-   "updated_at": 1798424919.551341
+   "updated_at": 1798585365.904555
   },
   "/api/projects/book-meridian/audiobooks": [],
   "/api/projects/book-meridian/backups": [],
@@ -429,7 +429,7 @@
     "sort_order": 0,
     "speaker_profile_name": null,
     "text_content": "The survey ship left the dock without any ceremony.",
-    "text_last_modified": 1798424919.552275,
+    "text_last_modified": 1798585365.905528,
     "title": "Departure",
     "total_segments_count": 1,
     "word_count": 9
@@ -469,14 +469,14 @@
   "/api/projects/book-ember": {
    "author": "J. Marlow",
    "cover_image_path": "demo-covers/echoes-of-ember.jpg",
-   "created_at": 1798424919.548823,
+   "created_at": 1798585365.9019022,
    "description": null,
    "id": "book-ember",
    "name": "Echoes of Ember",
    "series": null,
    "series_position": null,
    "speaker_profile_name": null,
-   "updated_at": 1798424919.548823
+   "updated_at": 1798585365.9019022
   },
   "/api/projects/book-ember/audiobooks": [],
   "/api/projects/book-ember/backups": [],
@@ -498,7 +498,7 @@
     "sort_order": 0,
     "speaker_profile_name": null,
     "text_content": "The harbour smelled of ash and salt.",
-    "text_last_modified": 1798424919.5498161,
+    "text_last_modified": 1798585365.902977,
     "title": "Ash and Salt",
     "total_segments_count": 1,
     "word_count": 7
@@ -520,25 +520,12 @@
     "sort_order": 1,
     "speaker_profile_name": null,
     "text_content": "Nobody remembered who had hung the bell.",
-    "text_last_modified": 1798424919.550621,
+    "text_last_modified": 1798585365.903807,
     "title": "The Bell",
     "total_segments_count": 1,
     "word_count": 7
    }
   ],
-  "/api/projects/book-ember/chapters/ch-ember-1/render_groups": {
-   "count": 1,
-   "groups": [
-    {
-     "char_count": 36,
-     "engine": "xtts",
-     "index": 0,
-     "segment_ids": [
-      "seg-ember-1-01"
-     ]
-    }
-   ]
-  },
   "/api/projects/book-ember/chapters/ch-ember-2/render_groups": {
    "count": 1,
    "groups": [
@@ -548,6 +535,19 @@
      "index": 0,
      "segment_ids": [
       "seg-ember-2-01"
+     ]
+    }
+   ]
+  },
+  "/api/projects/book-ember/chapters/ch-ember-1/render_groups": {
+   "count": 1,
+   "groups": [
+    {
+     "char_count": 36,
+     "engine": "xtts",
+     "index": 0,
+     "segment_ids": [
+      "seg-ember-1-01"
      ]
     }
    ]
@@ -573,14 +573,14 @@
   "/api/projects/book-thread": {
    "author": "L. Varga",
    "cover_image_path": "demo-covers/silver-thread.jpg",
-   "created_at": 1798424919.553011,
+   "created_at": 1798585365.906304,
    "description": null,
    "id": "book-thread",
    "name": "The Silver Thread",
    "series": null,
    "series_position": null,
    "speaker_profile_name": null,
-   "updated_at": 1798424919.553011
+   "updated_at": 1798585365.906304
   },
   "/api/projects/book-thread/audiobooks": [],
   "/api/projects/book-thread/backups": [],
@@ -602,7 +602,7 @@
     "sort_order": 0,
     "speaker_profile_name": null,
     "text_content": "Her grandmother kept the spindle in a tin box.",
-    "text_last_modified": 1798424919.553926,
+    "text_last_modified": 1798585365.90725,
     "title": "The Spindle",
     "total_segments_count": 1,
     "word_count": 9
@@ -640,6 +640,6 @@
    "status": "ok"
   }
  },
- "recordedAt": 1798424920,
+ "recordedAt": 1798585367,
  "version": 1
 }

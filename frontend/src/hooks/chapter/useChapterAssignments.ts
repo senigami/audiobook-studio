@@ -24,6 +24,7 @@ const IDLE_CALLBACKS: MutationCollectorCallbacks = {
 export interface AssignExtras {
   /** Left undefined, the line keeps its annotation; null clears it. */
   performanceData?: PerformanceData | null;
+  keepVoice?: boolean;
 }
 
 function applyEntryOptimistically(span: ScriptSpan, entry: ScriptAssignment): ScriptSpan {
@@ -155,7 +156,10 @@ export const useChapterAssignments = (
     extras?: AssignExtras
   ) => {
     if (!scriptViewData || !selectedCharacterId || !isCurrent()) return;
-    const { characterId, profileName } = resolveVoice(selectedCharacterId, selectedProfileName);
+    // A cue change keeps the line's voice as it is, including a voice with no character.
+    const { characterId, profileName } = extras?.keepVoice
+      ? { characterId: selectedCharacterId === 'CLEAR_ASSIGNMENT' ? null : selectedCharacterId, profileName: selectedProfileName }
+      : resolveVoice(selectedCharacterId, selectedProfileName);
     const entry: ScriptRangeAssignment = {
       ...range,
       character_id: characterId,

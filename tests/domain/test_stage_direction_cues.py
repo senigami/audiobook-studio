@@ -312,4 +312,5 @@ def test_mixed_group_forwards_capability_filtered_performance_to_bridge(tmp_path
          patch.object(handler, "_is_valid_segment_artifact", return_value=True), \
          patch.object(handler, "update_segments_bulk"):
         handler.render_one_group(group, tmp_path, lambda _: None, lambda: False, "job", False)
-    assert bridge.call_args.kwargs["performance"] == performance
+    # The script is what travels to the engine; a bare performance key was dropped on the way.
+    assert bridge.call_args.kwargs["script"] == [{"text": "Hello", "performance": performance}]

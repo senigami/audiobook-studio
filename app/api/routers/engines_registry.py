@@ -267,6 +267,13 @@ def clear_engine_setting(engine_id: str, setting_key: str):
         return JSONResponse({"status": "error", "message": "Failed to reset engine setting"}, status_code=500)
 
 
+@router.get("/{engine_id}/busy")
+def get_engine_busy(engine_id: str):
+    """Whether lines this engine would read are queued or rendering."""
+    from ...domain.chapters.engine_usage import engine_has_pending_work
+    return {"busy": engine_has_pending_work(engine_id)}
+
+
 @router.get("/{engine_id}/requirements")
 def get_engine_requirements(engine_id: str):
     """Return the requirements.txt lines for an installed engine."""

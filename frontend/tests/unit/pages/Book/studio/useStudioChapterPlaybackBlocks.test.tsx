@@ -115,6 +115,31 @@ describe('useStudioChapter Space shortcut uses the shared block definition', () 
     playerBus.resetPlayerBusForTests();
   });
 
+  it('leaves Space to a button in a dialog, and to one reached by keyboard', async () => {
+    const { result } = renderHook(() =>
+      useStudioChapter({ chapterId, projectId: 'project-1', speakerProfiles: [], speakers: [] }),
+    );
+    const dialog = document.createElement('dialog');
+    const inDialog = dialog.appendChild(document.createElement('button'));
+    const byKeyboard = document.createElement('button');
+    byKeyboard.matches = (selector) => selector === ':focus-visible';
+    const byMouse = document.createElement('button');
+    byMouse.matches = () => false;
+    document.body.append(dialog, byKeyboard, byMouse);
+
+    for (const button of [inDialog, byKeyboard]) {
+      // fireEvent returns false when the shortcut took the key.
+      let left = false;
+      await act(async () => { left = fireEvent.keyDown(button, { code: 'Space' }); });
+      expect(left).toBe(true);
+    }
+    expect(result.current.playingSegmentId).toBeNull();
+
+    await act(async () => { fireEvent.keyDown(byMouse, { code: 'Space' }); });
+    expect(result.current.playingSegmentId).toBe('s1');
+    [dialog, byKeyboard, byMouse].forEach((node) => node.remove());
+  });
+
   it('starts at the first block in chapter order, not at the first AudioGroup', async () => {
     const { result } = renderHook(() =>
       useStudioChapter({

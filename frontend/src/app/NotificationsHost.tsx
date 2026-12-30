@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useRef, useEffect, useState } from 'react';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { useToast } from '@/hooks/useToast';
-import { APP_TOAST_EVENT, type ToastAction, type ToastOptions } from '@/utils/toast';
+import { APP_TOAST_DISMISS_EVENT, APP_TOAST_EVENT, type ToastAction, type ToastOptions } from '@/utils/toast';
 import type { ToastState } from '@/hooks/useToast';
 
 export interface ConfirmConfig {
@@ -20,13 +20,19 @@ export interface ConfirmConfig {
  */
 export function useNotifications() {
   const [confirmConfig, setConfirmConfig] = useState<ConfirmConfig | null>(null);
-  const { toasts, showToast, dismissToast } = useToast();
+  const { toasts, showToast, dismissToast, dismissByKey } = useToast();
+
+  useEffect(() => {
+    const handler = (event: Event) => dismissByKey((event as CustomEvent<{ key: string }>).detail.key);
+    window.addEventListener(APP_TOAST_DISMISS_EVENT, handler);
+    return () => window.removeEventListener(APP_TOAST_DISMISS_EVENT, handler);
+  }, [dismissByKey]);
 
   useEffect(() => {
     const handler = (event: Event) => {
       const detail = (event as CustomEvent<{ message?: string; action?: ToastAction } & ToastOptions>).detail;
       if (detail?.message) {
-        showToast(detail.message, detail.action, { tone: detail.tone, detail: detail.detail });
+        showToast(detail.message, detail.action, { tone: detail.tone, detail: detail.detail, key: detail.key });
       }
     };
     window.addEventListener(APP_TOAST_EVENT, handler);
@@ -44,6 +50,19 @@ interface NotificationsHostProps {
 }
 
 export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onDismissToast }: NotificationsHostProps) {
+  const stackRef = useRef<HTMLDivElement>(null);
+
+  // Lets anything that opens under the toasts leave room for them.
+  useEffect(() => {
+    const stack = stackRef.current;
+    if (!stack || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--toast-stack-height', `${stack.offsetHeight}px`);
+    });
+    observer.observe(stack);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <>
       <ConfirmModal
@@ -70,12 +89,10 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onD
         </span>
       </div>
       <div
+        ref={stackRef}
+        className="toast-stack"
         data-testid="toast-stack"
         style={{
-          position: 'fixed',
-          bottom: '24px',
-          left: '50%',
-          transform: 'translateX(-50%)',
           zIndex: 'var(--z-toast)',
           display: 'flex',
           flexDirection: 'column',
@@ -85,6 +102,8 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onD
           pointerEvents: 'none',
         }}
       >
+        {/* With reduced motion on, messages only fade. */}
+        <MotionConfig reducedMotion="user">
         <AnimatePresence initial={false}>
           {toasts.filter(t => t.visible).map(toast => (
             <motion.div
@@ -119,6 +138,7 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onD
               </span>
               {toast.action && (
                 <button
+                  className="toast-stack__action"
                   onClick={() => {
                     toast.action?.onClick();
                     onDismissToast(toast.id);
@@ -139,6 +159,7 @@ export function NotificationsHost({ confirmConfig, onDismissConfirm, toasts, onD
             </motion.div>
           ))}
         </AnimatePresence>
+        </MotionConfig>
       </div>
     </>
   );

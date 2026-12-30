@@ -194,6 +194,8 @@ interface ScriptViewProps {
   matchVoiceArmed?: boolean;
   /** Opens the Cue Editor for a line (gutter glyph or cue capsule). */
   onOpenCue?: (spanId: string, anchor: LineAnchor | null) => void;
+  /** Why a line's cue will be ignored by its voice, or null. */
+  cueIgnoredReason?: (span: ScriptSpan) => string | null;
   /** Show the annotation gutter and cue capsules. */
   showAnnotations?: boolean;
   /** One tab stop for all lines; arrow keys move, Enter paints. */
@@ -241,6 +243,7 @@ interface ScriptSpanItemProps {
   navIndex?: number;
   itemRef?: (el: HTMLElement | null) => void;
   onSpanClick?: (spanId: string, event: React.MouseEvent<HTMLElement>) => boolean;
+  cueIgnored?: string | null;
   onOpenCue?: (spanId: string, anchor: LineAnchor | null) => void;
   onAssign?: (spanIds: string[]) => void;
   onPlaySpan?: (spanId: string) => void;
@@ -277,6 +280,7 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
   itemRef,
   onSpanClick,
   onOpenCue,
+  cueIgnored,
   onAssign,
   onPlaySpan,
   onGenerateBatch,
@@ -326,10 +330,11 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
       {cueText && (
         <button
           type="button"
-          className="script-cue-capsule"
+          className={`script-cue-capsule ${cueIgnored ? 'is-ignored' : ''}`}
+          aria-label={cueIgnored ? `${cueText}. ${cueIgnored}` : undefined}
           tabIndex={-1}
           data-testid={`cue-capsule-${span.id}`}
-          title="Edit performance cue"
+          title={cueIgnored || 'Edit performance cue'}
           onClick={(e) => {
             e.stopPropagation();
             onOpenCue?.(span.id, anchorOf(e.currentTarget));
@@ -451,6 +456,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
   onMatchVoice,
   matchVoiceArmed = false,
   onOpenCue,
+  cueIgnoredReason,
   showAnnotations = false,
   keyboardNav = false,
   groupNumberForSpan,
@@ -813,6 +819,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
         paintable={paintable}
         stageDirection={isStageDirection(span)}
         cueText={cue ? formatCueDisplay(cue) : ''}
+        cueIgnored={cue ? cueIgnoredReason?.(span) ?? null : null}
         tabIndex={itemProps?.tabIndex}
         navIndex={navIndex}
         itemRef={itemProps?.ref}

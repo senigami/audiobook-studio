@@ -1,323 +1,52 @@
 {
  "answers": {
-  "/api/chapters/ch-ember-1": {
+  "/api/chapters/ch-thread-1": {
    "audio_file_path": null,
    "audio_generated_at": null,
    "audio_length_seconds": null,
    "audio_status": "unprocessed",
-   "char_count": 36,
+   "char_count": 46,
    "done_segments_count": 0,
    "has_m4a": false,
    "has_mp3": false,
    "has_wav": false,
-   "id": "ch-ember-1",
-   "predicted_audio_length": 2.4,
-   "project_id": "book-ember",
+   "id": "ch-thread-1",
+   "predicted_audio_length": 3.07,
+   "project_id": "book-thread",
    "render_epoch": 1,
    "sort_order": 0,
    "speaker_profile_name": null,
-   "text_content": "The harbour smelled of ash and salt.",
-   "text_last_modified": 1798424919.5498161,
-   "text_revision": "23a8e1505ac751fb",
-   "title": "Ash and Salt",
-   "total_segments_count": 1,
-   "word_count": 7
-  },
-  "/api/chapters/ch-ember-1/script-view": {
-   "audio_groups": [
-    {
-     "asset_url": null,
-     "audio_file_path": null,
-     "estimated_work_weight": 36,
-     "id": "batch_afd0e9970a92",
-     "order_index": 0,
-     "segment_ids": [
-      "seg-ember-1-01"
-     ],
-     "span_ids": [
-      "seg-ember-1-01"
-     ],
-     "status": "draft"
-    }
-   ],
-   "base_revision_id": "rev_486bd2e1f581e4d7",
-   "chapter_id": "ch-ember-1",
-   "paragraphs": [
-    {
-     "id": "para_seg-ember-1-01",
-     "span_ids": [
-      "seg-ember-1-01"
-     ]
-    }
-   ],
-   "render_batches": [
-    {
-     "asset_url": null,
-     "audio_file_path": null,
-     "estimated_work_weight": 36,
-     "id": "batch_afd0e9970a92",
-     "order_index": 0,
-     "segment_ids": [
-      "seg-ember-1-01"
-     ],
-     "span_ids": [
-      "seg-ember-1-01"
-     ],
-     "status": "draft"
-    }
-   ],
-   "spans": [
-    {
-     "audio_file_path": null,
-     "audio_generated_at": null,
-     "char_count": 36,
-     "character_id": null,
-     "id": "seg-ember-1-01",
-     "order_index": 0,
-     "paragraph_id": "p_seg-ember-1-01",
-     "performance_data": null,
-     "sanitized_char_count": 36,
-     "sanitized_text": "The harbour smelled of ash and salt.",
-     "speaker_profile_name": null,
-     "status": "draft",
-     "text": "The harbour smelled of ash and salt."
-    }
-   ]
-  },
-  "/api/chapters/ch-ember-1/segments": {
-   "segments": [
-    {
-     "ai_suggested": 0,
-     "audio_file_path": null,
-     "audio_generated_at": null,
-     "audio_status": "unprocessed",
-     "chapter_id": "ch-ember-1",
-     "character_color": null,
-     "character_id": null,
-     "character_name": null,
-     "character_speaker_profile_name": null,
-     "end_offset": 36,
-     "id": "seg-ember-1-01",
-     "locked": 0,
-     "needs_review": 0,
-     "performance_data": null,
-     "review_reasons": null,
-     "sanitized_text": null,
-     "speaker_basis": null,
-     "speaker_confidence": null,
-     "speaker_evidence": null,
-     "speaker_profile_name": null,
-     "start_offset": 0,
-     "text_content": "The harbour smelled of ash and salt.",
-     "text_hash": "23a8e1505ac751fbf70675bd3307d0242858a3427ccfca932435dba92d2f6c59"
-    }
-   ]
-  },
-  "/api/chapters/ch-vale-3": {
-   "audio_file_path": null,
-   "audio_generated_at": null,
-   "audio_length_seconds": null,
-   "audio_status": "unprocessed",
-   "char_count": 101,
-   "done_segments_count": 0,
-   "has_m4a": false,
-   "has_mp3": false,
-   "has_wav": false,
-   "id": "ch-vale-3",
-   "predicted_audio_length": 6.73,
-   "project_id": "book-vale",
-   "render_epoch": 1,
-   "sort_order": 2,
-   "speaker_profile_name": null,
-   "text_content": "The stair went down further than either of them had guessed. Each step was worn hollow in the middle.",
-   "text_last_modified": 1798424919.547092,
-   "text_revision": "ede59c33ef5f6d45",
-   "title": "The Long Stair",
-   "total_segments_count": 2,
-   "word_count": 19
-  },
-  "/api/chapters/ch-vale-3/script-view": {
-   "audio_groups": [
-    {
-     "asset_url": null,
-     "audio_file_path": null,
-     "estimated_work_weight": 100,
-     "id": "batch_5eba7878dc76",
-     "order_index": 0,
-     "segment_ids": [
-      "seg-vale-3-01",
-      "seg-vale-3-02"
-     ],
-     "span_ids": [
-      "seg-vale-3-01",
-      "seg-vale-3-02"
-     ],
-     "status": "draft"
-    }
-   ],
-   "base_revision_id": "rev_8f8cd57f70aaa3c0",
-   "chapter_id": "ch-vale-3",
-   "paragraphs": [
-    {
-     "id": "para_seg-vale-3-01",
-     "span_ids": [
-      "seg-vale-3-01",
-      "seg-vale-3-02"
-     ]
-    }
-   ],
-   "render_batches": [
-    {
-     "asset_url": null,
-     "audio_file_path": null,
-     "estimated_work_weight": 100,
-     "id": "batch_5eba7878dc76",
-     "order_index": 0,
-     "segment_ids": [
-      "seg-vale-3-01",
-      "seg-vale-3-02"
-     ],
-     "span_ids": [
-      "seg-vale-3-01",
-      "seg-vale-3-02"
-     ],
-     "status": "draft"
-    }
-   ],
-   "spans": [
-    {
-     "audio_file_path": null,
-     "audio_generated_at": null,
-     "char_count": 61,
-     "character_id": null,
-     "id": "seg-vale-3-01",
-     "order_index": 0,
-     "paragraph_id": "p_seg-vale-3-01",
-     "performance_data": null,
-     "sanitized_char_count": 60,
-     "sanitized_text": "The stair went down further than either of them had guessed.",
-     "speaker_profile_name": null,
-     "status": "draft",
-     "text": "The stair went down further than either of them had guessed. "
-    },
-    {
-     "audio_file_path": null,
-     "audio_generated_at": null,
-     "char_count": 40,
-     "character_id": null,
-     "id": "seg-vale-3-02",
-     "order_index": 1,
-     "paragraph_id": "p_seg-vale-3-02",
-     "performance_data": null,
-     "sanitized_char_count": 40,
-     "sanitized_text": "Each step was worn hollow in the middle.",
-     "speaker_profile_name": null,
-     "status": "draft",
-     "text": "Each step was worn hollow in the middle."
-    }
-   ]
-  },
-  "/api/chapters/ch-vale-3/segments": {
-   "segments": [
-    {
-     "ai_suggested": 0,
-     "audio_file_path": null,
-     "audio_generated_at": null,
-     "audio_status": "unprocessed",
-     "chapter_id": "ch-vale-3",
-     "character_color": null,
-     "character_id": null,
-     "character_name": null,
-     "character_speaker_profile_name": null,
-     "end_offset": 61,
-     "id": "seg-vale-3-01",
-     "locked": 0,
-     "needs_review": 0,
-     "performance_data": null,
-     "review_reasons": null,
-     "sanitized_text": null,
-     "speaker_basis": null,
-     "speaker_confidence": null,
-     "speaker_evidence": null,
-     "speaker_profile_name": null,
-     "start_offset": 0,
-     "text_content": "The stair went down further than either of them had guessed. ",
-     "text_hash": "7ddc82c292446c05fb27fb29654275a9fb7e2a3fa518b2b8a145de797d032931"
-    },
-    {
-     "ai_suggested": 0,
-     "audio_file_path": null,
-     "audio_generated_at": null,
-     "audio_status": "unprocessed",
-     "chapter_id": "ch-vale-3",
-     "character_color": null,
-     "character_id": null,
-     "character_name": null,
-     "character_speaker_profile_name": null,
-     "end_offset": 101,
-     "id": "seg-vale-3-02",
-     "locked": 0,
-     "needs_review": 0,
-     "performance_data": null,
-     "review_reasons": null,
-     "sanitized_text": null,
-     "speaker_basis": null,
-     "speaker_confidence": null,
-     "speaker_evidence": null,
-     "speaker_profile_name": null,
-     "start_offset": 61,
-     "text_content": "Each step was worn hollow in the middle.",
-     "text_hash": "4b222fa155cfc23f3bb3869e9a92415dc8490b735f02d4acdac3bc851c4ce1eb"
-    }
-   ]
-  },
-  "/api/chapters/ch-meridian-1": {
-   "audio_file_path": null,
-   "audio_generated_at": null,
-   "audio_length_seconds": null,
-   "audio_status": "unprocessed",
-   "char_count": 51,
-   "done_segments_count": 0,
-   "has_m4a": false,
-   "has_mp3": false,
-   "has_wav": false,
-   "id": "ch-meridian-1",
-   "predicted_audio_length": 3.4,
-   "project_id": "book-meridian",
-   "render_epoch": 1,
-   "sort_order": 0,
-   "speaker_profile_name": null,
-   "text_content": "The survey ship left the dock without any ceremony.",
-   "text_last_modified": 1798424919.552275,
-   "text_revision": "92e244a9e8115fe6",
-   "title": "Departure",
+   "text_content": "Her grandmother kept the spindle in a tin box.",
+   "text_last_modified": 1798585365.90725,
+   "text_revision": "f619c4ba650e0b40",
+   "title": "The Spindle",
    "total_segments_count": 1,
    "word_count": 9
   },
-  "/api/chapters/ch-meridian-1/script-view": {
+  "/api/chapters/ch-thread-1/script-view": {
    "audio_groups": [
     {
      "asset_url": null,
      "audio_file_path": null,
-     "estimated_work_weight": 51,
-     "id": "batch_2077bf9f036f",
+     "estimated_work_weight": 46,
+     "id": "batch_864dfd4fcb72",
      "order_index": 0,
      "segment_ids": [
-      "seg-meridian-1-01"
+      "seg-thread-1-01"
      ],
      "span_ids": [
-      "seg-meridian-1-01"
+      "seg-thread-1-01"
      ],
      "status": "draft"
     }
    ],
-   "base_revision_id": "rev_e1fb4d5c45ad78a1",
-   "chapter_id": "ch-meridian-1",
+   "base_revision_id": "rev_0d2b182f1e274949",
+   "chapter_id": "ch-thread-1",
    "paragraphs": [
     {
-     "id": "para_seg-meridian-1-01",
+     "id": "para_seg-thread-1-01",
      "span_ids": [
-      "seg-meridian-1-01"
+      "seg-thread-1-01"
      ]
     }
    ],
@@ -325,14 +54,14 @@
     {
      "asset_url": null,
      "audio_file_path": null,
-     "estimated_work_weight": 51,
-     "id": "batch_2077bf9f036f",
+     "estimated_work_weight": 46,
+     "id": "batch_864dfd4fcb72",
      "order_index": 0,
      "segment_ids": [
-      "seg-meridian-1-01"
+      "seg-thread-1-01"
      ],
      "span_ids": [
-      "seg-meridian-1-01"
+      "seg-thread-1-01"
      ],
      "status": "draft"
     }
@@ -341,34 +70,34 @@
     {
      "audio_file_path": null,
      "audio_generated_at": null,
-     "char_count": 51,
+     "char_count": 46,
      "character_id": null,
-     "id": "seg-meridian-1-01",
+     "id": "seg-thread-1-01",
      "order_index": 0,
-     "paragraph_id": "p_seg-meridian-1-01",
+     "paragraph_id": "p_seg-thread-1-01",
      "performance_data": null,
-     "sanitized_char_count": 51,
-     "sanitized_text": "The survey ship left the dock without any ceremony.",
+     "sanitized_char_count": 46,
+     "sanitized_text": "Her grandmother kept the spindle in a tin box.",
      "speaker_profile_name": null,
      "status": "draft",
-     "text": "The survey ship left the dock without any ceremony."
+     "text": "Her grandmother kept the spindle in a tin box."
     }
    ]
   },
-  "/api/chapters/ch-meridian-1/segments": {
+  "/api/chapters/ch-thread-1/segments": {
    "segments": [
     {
      "ai_suggested": 0,
      "audio_file_path": null,
      "audio_generated_at": null,
      "audio_status": "unprocessed",
-     "chapter_id": "ch-meridian-1",
+     "chapter_id": "ch-thread-1",
      "character_color": null,
      "character_id": null,
      "character_name": null,
      "character_speaker_profile_name": null,
-     "end_offset": 51,
-     "id": "seg-meridian-1-01",
+     "end_offset": 46,
+     "id": "seg-thread-1-01",
      "locked": 0,
      "needs_review": 0,
      "performance_data": null,
@@ -379,668 +108,8 @@
      "speaker_evidence": null,
      "speaker_profile_name": null,
      "start_offset": 0,
-     "text_content": "The survey ship left the dock without any ceremony.",
-     "text_hash": "92e244a9e8115fe689a922301298ea564d2f52d683be9af4242239cd65ad1afe"
-    }
-   ]
-  },
-  "/api/chapters/ch-vale-1": {
-   "audio_file_path": "chapter.wav",
-   "audio_generated_at": 1798424920.4956129,
-   "audio_length_seconds": 9.0,
-   "audio_status": "done",
-   "char_count": 110,
-   "done_segments_count": 4,
-   "has_m4a": false,
-   "has_mp3": false,
-   "has_wav": true,
-   "id": "ch-vale-1",
-   "predicted_audio_length": 7.33,
-   "project_id": "book-vale",
-   "render_epoch": 1,
-   "sort_order": 0,
-   "speaker_profile_name": null,
-   "text_content": "The gate stood open. A thin light lay across the path. \"You came back,\" said Mara. \"I said I would,\" said Tom.",
-   "text_last_modified": 1798424919.4975061,
-   "text_revision": "e8ff47bcd270659b",
-   "title": "The Gate in the Hedge",
-   "total_segments_count": 4,
-   "word_count": 22
-  },
-  "/api/chapters/ch-vale-1/script-view": {
-   "audio_groups": [
-    {
-     "asset_url": "/api/projects/book-vale/chapters/ch-vale-1/assets/segment/seg-vale-1-01.wav",
-     "audio_file_path": "seg-vale-1-01.wav",
-     "estimated_work_weight": 53,
-     "id": "batch_4969b2554966",
-     "order_index": 0,
-     "segment_ids": [
-      "seg-vale-1-01",
-      "seg-vale-1-02"
-     ],
-     "span_ids": [
-      "seg-vale-1-01",
-      "seg-vale-1-02"
-     ],
-     "status": "rendered"
-    },
-    {
-     "asset_url": "/api/projects/book-vale/chapters/ch-vale-1/assets/segment/seg-vale-1-03.wav",
-     "audio_file_path": "seg-vale-1-03.wav",
-     "estimated_work_weight": 25,
-     "id": "batch_2a1d2c6cc4a2",
-     "order_index": 1,
-     "segment_ids": [
-      "seg-vale-1-03"
-     ],
-     "span_ids": [
-      "seg-vale-1-03"
-     ],
-     "status": "rendered"
-    },
-    {
-     "asset_url": "/api/projects/book-vale/chapters/ch-vale-1/assets/segment/seg-vale-1-04.wav",
-     "audio_file_path": "seg-vale-1-04.wav",
-     "estimated_work_weight": 25,
-     "id": "batch_19449b6a811b",
-     "order_index": 2,
-     "segment_ids": [
-      "seg-vale-1-04"
-     ],
-     "span_ids": [
-      "seg-vale-1-04"
-     ],
-     "status": "rendered"
-    }
-   ],
-   "base_revision_id": "rev_be86999f192e339b",
-   "chapter_id": "ch-vale-1",
-   "paragraphs": [
-    {
-     "id": "para_seg-vale-1-01",
-     "span_ids": [
-      "seg-vale-1-01",
-      "seg-vale-1-02",
-      "seg-vale-1-03",
-      "seg-vale-1-04"
-     ]
-    }
-   ],
-   "render_batches": [
-    {
-     "asset_url": "/api/projects/book-vale/chapters/ch-vale-1/assets/segment/seg-vale-1-01.wav",
-     "audio_file_path": "seg-vale-1-01.wav",
-     "estimated_work_weight": 53,
-     "id": "batch_4969b2554966",
-     "order_index": 0,
-     "segment_ids": [
-      "seg-vale-1-01",
-      "seg-vale-1-02"
-     ],
-     "span_ids": [
-      "seg-vale-1-01",
-      "seg-vale-1-02"
-     ],
-     "status": "rendered"
-    },
-    {
-     "asset_url": "/api/projects/book-vale/chapters/ch-vale-1/assets/segment/seg-vale-1-03.wav",
-     "audio_file_path": "seg-vale-1-03.wav",
-     "estimated_work_weight": 25,
-     "id": "batch_2a1d2c6cc4a2",
-     "order_index": 1,
-     "segment_ids": [
-      "seg-vale-1-03"
-     ],
-     "span_ids": [
-      "seg-vale-1-03"
-     ],
-     "status": "rendered"
-    },
-    {
-     "asset_url": "/api/projects/book-vale/chapters/ch-vale-1/assets/segment/seg-vale-1-04.wav",
-     "audio_file_path": "seg-vale-1-04.wav",
-     "estimated_work_weight": 25,
-     "id": "batch_19449b6a811b",
-     "order_index": 2,
-     "segment_ids": [
-      "seg-vale-1-04"
-     ],
-     "span_ids": [
-      "seg-vale-1-04"
-     ],
-     "status": "rendered"
-    }
-   ],
-   "spans": [
-    {
-     "audio_file_path": "seg-vale-1-01.wav",
-     "audio_generated_at": 1798424919.4956129,
-     "char_count": 21,
-     "character_id": null,
-     "id": "seg-vale-1-01",
-     "order_index": 0,
-     "paragraph_id": "p_seg-vale-1-01",
-     "performance_data": null,
-     "sanitized_char_count": 20,
-     "sanitized_text": "The gate stood open.",
-     "speaker_profile_name": null,
-     "status": "rendered",
-     "text": "The gate stood open. "
-    },
-    {
-     "audio_file_path": "seg-vale-1-02.wav",
-     "audio_generated_at": 1798424919.4956129,
-     "char_count": 34,
-     "character_id": null,
-     "id": "seg-vale-1-02",
-     "order_index": 1,
-     "paragraph_id": "p_seg-vale-1-02",
-     "performance_data": null,
-     "sanitized_char_count": 33,
-     "sanitized_text": "A thin light lay across the path.",
-     "speaker_profile_name": null,
-     "status": "rendered",
-     "text": "A thin light lay across the path. "
-    },
-    {
-     "audio_file_path": "seg-vale-1-03.wav",
-     "audio_generated_at": 1798424919.4956129,
-     "char_count": 28,
-     "character_id": "char-mara",
-     "id": "seg-vale-1-03",
-     "order_index": 2,
-     "paragraph_id": "p_seg-vale-1-03",
-     "performance_data": null,
-     "sanitized_char_count": 25,
-     "sanitized_text": "You came back, said Mara.",
-     "speaker_profile_name": "Mara Bright",
-     "status": "rendered",
-     "text": "\"You came back,\" said Mara. "
-    },
-    {
-     "audio_file_path": "seg-vale-1-04.wav",
-     "audio_generated_at": 1798424919.4956129,
-     "char_count": 27,
-     "character_id": "char-tom",
-     "id": "seg-vale-1-04",
-     "order_index": 3,
-     "paragraph_id": "p_seg-vale-1-04",
-     "performance_data": null,
-     "sanitized_char_count": 25,
-     "sanitized_text": "I said I would, said Tom.",
-     "speaker_profile_name": "Old Tom",
-     "status": "rendered",
-     "text": "\"I said I would,\" said Tom."
-    }
-   ]
-  },
-  "/api/chapters/ch-vale-1/segments": {
-   "segments": [
-    {
-     "ai_suggested": 0,
-     "audio_file_path": "seg-vale-1-01.wav",
-     "audio_generated_at": 1798424919.4956129,
-     "audio_status": "done",
-     "chapter_id": "ch-vale-1",
-     "character_color": null,
-     "character_id": null,
-     "character_name": null,
-     "character_speaker_profile_name": null,
-     "end_offset": 21,
-     "id": "seg-vale-1-01",
-     "locked": 0,
-     "needs_review": 0,
-     "performance_data": null,
-     "review_reasons": null,
-     "sanitized_text": null,
-     "speaker_basis": null,
-     "speaker_confidence": null,
-     "speaker_evidence": null,
-     "speaker_profile_name": null,
-     "start_offset": 0,
-     "text_content": "The gate stood open. ",
-     "text_hash": "732d555d68d39cbe6ef04515a84a8595eff191e4befe0071aaa0956d578ae5c2"
-    },
-    {
-     "ai_suggested": 0,
-     "audio_file_path": "seg-vale-1-02.wav",
-     "audio_generated_at": 1798424919.4956129,
-     "audio_status": "done",
-     "chapter_id": "ch-vale-1",
-     "character_color": null,
-     "character_id": null,
-     "character_name": null,
-     "character_speaker_profile_name": null,
-     "end_offset": 55,
-     "id": "seg-vale-1-02",
-     "locked": 0,
-     "needs_review": 0,
-     "performance_data": null,
-     "review_reasons": null,
-     "sanitized_text": null,
-     "speaker_basis": null,
-     "speaker_confidence": null,
-     "speaker_evidence": null,
-     "speaker_profile_name": null,
-     "start_offset": 21,
-     "text_content": "A thin light lay across the path. ",
-     "text_hash": "906d29c94b698d4358a73ca6396f36c59eb2fbd056d0760e9a5f5716e461b10e"
-    },
-    {
-     "ai_suggested": 0,
-     "audio_file_path": "seg-vale-1-03.wav",
-     "audio_generated_at": 1798424919.4956129,
-     "audio_status": "done",
-     "chapter_id": "ch-vale-1",
-     "character_color": "#c02a55",
-     "character_id": "char-mara",
-     "character_name": "Mara",
-     "character_speaker_profile_name": "Mara Bright",
-     "end_offset": 83,
-     "id": "seg-vale-1-03",
-     "locked": 0,
-     "needs_review": 0,
-     "performance_data": null,
-     "review_reasons": null,
-     "sanitized_text": null,
-     "speaker_basis": null,
-     "speaker_confidence": null,
-     "speaker_evidence": null,
-     "speaker_profile_name": "Mara Bright",
-     "start_offset": 55,
-     "text_content": "\"You came back,\" said Mara. ",
-     "text_hash": "6ecd1c4684afae93170b70777b9a49f250dd285619ded623aaf3229555b3da84"
-    },
-    {
-     "ai_suggested": 0,
-     "audio_file_path": "seg-vale-1-04.wav",
-     "audio_generated_at": 1798424919.4956129,
-     "audio_status": "done",
-     "chapter_id": "ch-vale-1",
-     "character_color": "#1e4fd8",
-     "character_id": "char-tom",
-     "character_name": "Tom",
-     "character_speaker_profile_name": "Old Tom",
-     "end_offset": 110,
-     "id": "seg-vale-1-04",
-     "locked": 0,
-     "needs_review": 0,
-     "performance_data": null,
-     "review_reasons": null,
-     "sanitized_text": null,
-     "speaker_basis": null,
-     "speaker_confidence": null,
-     "speaker_evidence": null,
-     "speaker_profile_name": "Old Tom",
-     "start_offset": 83,
-     "text_content": "\"I said I would,\" said Tom.",
-     "text_hash": "69c4f76448696de6c604035abf4c9324dbc4b97d5dea430cecefbbe51a8c58f7"
-    }
-   ]
-  },
-  "/api/chapters/ch-vale-4": {
-   "audio_file_path": null,
-   "audio_generated_at": null,
-   "audio_length_seconds": null,
-   "audio_status": "error",
-   "char_count": 90,
-   "done_segments_count": 0,
-   "has_m4a": false,
-   "has_mp3": false,
-   "has_wav": false,
-   "id": "ch-vale-4",
-   "predicted_audio_length": 6.0,
-   "project_id": "book-vale",
-   "render_epoch": 1,
-   "sort_order": 3,
-   "speaker_profile_name": null,
-   "text_content": "Rain came over the hill before noon. \"We should wait,\" said Tom. Mara was already walking.",
-   "text_last_modified": 1798424919.547945,
-   "text_revision": "aaa88b5cdb107582",
-   "title": "Rain on the Hill",
-   "total_segments_count": 3,
-   "word_count": 16
-  },
-  "/api/chapters/ch-vale-4/script-view": {
-   "audio_groups": [
-    {
-     "asset_url": null,
-     "audio_file_path": null,
-     "estimated_work_weight": 36,
-     "id": "batch_3dd831de0f3c",
-     "order_index": 0,
-     "segment_ids": [
-      "seg-vale-4-01"
-     ],
-     "span_ids": [
-      "seg-vale-4-01"
-     ],
-     "status": "draft"
-    },
-    {
-     "asset_url": null,
-     "audio_file_path": null,
-     "estimated_work_weight": 25,
-     "id": "batch_624d235843c3",
-     "order_index": 1,
-     "segment_ids": [
-      "seg-vale-4-02"
-     ],
-     "span_ids": [
-      "seg-vale-4-02"
-     ],
-     "status": "failed"
-    },
-    {
-     "asset_url": null,
-     "audio_file_path": null,
-     "estimated_work_weight": 25,
-     "id": "batch_017a3ace1938",
-     "order_index": 2,
-     "segment_ids": [
-      "seg-vale-4-03"
-     ],
-     "span_ids": [
-      "seg-vale-4-03"
-     ],
-     "status": "draft"
-    }
-   ],
-   "base_revision_id": "rev_2a21d9b2d8b39a27",
-   "chapter_id": "ch-vale-4",
-   "paragraphs": [
-    {
-     "id": "para_seg-vale-4-01",
-     "span_ids": [
-      "seg-vale-4-01",
-      "seg-vale-4-02",
-      "seg-vale-4-03"
-     ]
-    }
-   ],
-   "render_batches": [
-    {
-     "asset_url": null,
-     "audio_file_path": null,
-     "estimated_work_weight": 36,
-     "id": "batch_3dd831de0f3c",
-     "order_index": 0,
-     "segment_ids": [
-      "seg-vale-4-01"
-     ],
-     "span_ids": [
-      "seg-vale-4-01"
-     ],
-     "status": "draft"
-    },
-    {
-     "asset_url": null,
-     "audio_file_path": null,
-     "estimated_work_weight": 25,
-     "id": "batch_624d235843c3",
-     "order_index": 1,
-     "segment_ids": [
-      "seg-vale-4-02"
-     ],
-     "span_ids": [
-      "seg-vale-4-02"
-     ],
-     "status": "failed"
-    },
-    {
-     "asset_url": null,
-     "audio_file_path": null,
-     "estimated_work_weight": 25,
-     "id": "batch_017a3ace1938",
-     "order_index": 2,
-     "segment_ids": [
-      "seg-vale-4-03"
-     ],
-     "span_ids": [
-      "seg-vale-4-03"
-     ],
-     "status": "draft"
-    }
-   ],
-   "spans": [
-    {
-     "audio_file_path": null,
-     "audio_generated_at": null,
-     "char_count": 37,
-     "character_id": null,
-     "id": "seg-vale-4-01",
-     "order_index": 0,
-     "paragraph_id": "p_seg-vale-4-01",
-     "performance_data": null,
-     "sanitized_char_count": 36,
-     "sanitized_text": "Rain came over the hill before noon.",
-     "speaker_profile_name": null,
-     "status": "draft",
-     "text": "Rain came over the hill before noon. "
-    },
-    {
-     "audio_file_path": null,
-     "audio_generated_at": null,
-     "char_count": 28,
-     "character_id": "char-tom",
-     "id": "seg-vale-4-02",
-     "order_index": 1,
-     "paragraph_id": "p_seg-vale-4-02",
-     "performance_data": null,
-     "sanitized_char_count": 25,
-     "sanitized_text": "We should wait, said Tom.",
-     "speaker_profile_name": "Old Tom",
-     "status": "failed",
-     "text": "\"We should wait,\" said Tom. "
-    },
-    {
-     "audio_file_path": null,
-     "audio_generated_at": null,
-     "char_count": 25,
-     "character_id": null,
-     "id": "seg-vale-4-03",
-     "order_index": 2,
-     "paragraph_id": "p_seg-vale-4-03",
-     "performance_data": null,
-     "sanitized_char_count": 25,
-     "sanitized_text": "Mara was already walking.",
-     "speaker_profile_name": null,
-     "status": "draft",
-     "text": "Mara was already walking."
-    }
-   ]
-  },
-  "/api/chapters/ch-vale-4/segments": {
-   "segments": [
-    {
-     "ai_suggested": 0,
-     "audio_file_path": null,
-     "audio_generated_at": null,
-     "audio_status": "unprocessed",
-     "chapter_id": "ch-vale-4",
-     "character_color": null,
-     "character_id": null,
-     "character_name": null,
-     "character_speaker_profile_name": null,
-     "end_offset": 37,
-     "id": "seg-vale-4-01",
-     "locked": 0,
-     "needs_review": 0,
-     "performance_data": null,
-     "review_reasons": null,
-     "sanitized_text": null,
-     "speaker_basis": null,
-     "speaker_confidence": null,
-     "speaker_evidence": null,
-     "speaker_profile_name": null,
-     "start_offset": 0,
-     "text_content": "Rain came over the hill before noon. ",
-     "text_hash": "89587b9d5044907c789ac40e981ed0155e3e1e17b2387ec0da955d78cb086b59"
-    },
-    {
-     "ai_suggested": 0,
-     "audio_file_path": null,
-     "audio_generated_at": null,
-     "audio_status": "error",
-     "chapter_id": "ch-vale-4",
-     "character_color": "#1e4fd8",
-     "character_id": "char-tom",
-     "character_name": "Tom",
-     "character_speaker_profile_name": "Old Tom",
-     "end_offset": 65,
-     "id": "seg-vale-4-02",
-     "locked": 0,
-     "needs_review": 0,
-     "performance_data": null,
-     "review_reasons": null,
-     "sanitized_text": null,
-     "speaker_basis": null,
-     "speaker_confidence": null,
-     "speaker_evidence": null,
-     "speaker_profile_name": "Old Tom",
-     "start_offset": 37,
-     "text_content": "\"We should wait,\" said Tom. ",
-     "text_hash": "28522b5132924ecf9628d4a860ae83ac7040d2b5787171be8bbfb787f2680efb"
-    },
-    {
-     "ai_suggested": 0,
-     "audio_file_path": null,
-     "audio_generated_at": null,
-     "audio_status": "unprocessed",
-     "chapter_id": "ch-vale-4",
-     "character_color": null,
-     "character_id": null,
-     "character_name": null,
-     "character_speaker_profile_name": null,
-     "end_offset": 90,
-     "id": "seg-vale-4-03",
-     "locked": 0,
-     "needs_review": 0,
-     "performance_data": null,
-     "review_reasons": null,
-     "sanitized_text": null,
-     "speaker_basis": null,
-     "speaker_confidence": null,
-     "speaker_evidence": null,
-     "speaker_profile_name": null,
-     "start_offset": 65,
-     "text_content": "Mara was already walking.",
-     "text_hash": "31ca11032699f3aa1e4fa4e472235911b25fd62b3fbbe77ec933d44e816a7917"
-    }
-   ]
-  },
-  "/api/chapters/ch-ember-2": {
-   "audio_file_path": null,
-   "audio_generated_at": null,
-   "audio_length_seconds": null,
-   "audio_status": "unprocessed",
-   "char_count": 40,
-   "done_segments_count": 0,
-   "has_m4a": false,
-   "has_mp3": false,
-   "has_wav": false,
-   "id": "ch-ember-2",
-   "predicted_audio_length": 2.67,
-   "project_id": "book-ember",
-   "render_epoch": 1,
-   "sort_order": 1,
-   "speaker_profile_name": null,
-   "text_content": "Nobody remembered who had hung the bell.",
-   "text_last_modified": 1798424919.550621,
-   "text_revision": "44ccd8706eaf1bb2",
-   "title": "The Bell",
-   "total_segments_count": 1,
-   "word_count": 7
-  },
-  "/api/chapters/ch-ember-2/script-view": {
-   "audio_groups": [
-    {
-     "asset_url": null,
-     "audio_file_path": null,
-     "estimated_work_weight": 40,
-     "id": "batch_d6acb61ff4af",
-     "order_index": 0,
-     "segment_ids": [
-      "seg-ember-2-01"
-     ],
-     "span_ids": [
-      "seg-ember-2-01"
-     ],
-     "status": "draft"
-    }
-   ],
-   "base_revision_id": "rev_dff8b2b6a7d07d07",
-   "chapter_id": "ch-ember-2",
-   "paragraphs": [
-    {
-     "id": "para_seg-ember-2-01",
-     "span_ids": [
-      "seg-ember-2-01"
-     ]
-    }
-   ],
-   "render_batches": [
-    {
-     "asset_url": null,
-     "audio_file_path": null,
-     "estimated_work_weight": 40,
-     "id": "batch_d6acb61ff4af",
-     "order_index": 0,
-     "segment_ids": [
-      "seg-ember-2-01"
-     ],
-     "span_ids": [
-      "seg-ember-2-01"
-     ],
-     "status": "draft"
-    }
-   ],
-   "spans": [
-    {
-     "audio_file_path": null,
-     "audio_generated_at": null,
-     "char_count": 40,
-     "character_id": null,
-     "id": "seg-ember-2-01",
-     "order_index": 0,
-     "paragraph_id": "p_seg-ember-2-01",
-     "performance_data": null,
-     "sanitized_char_count": 40,
-     "sanitized_text": "Nobody remembered who had hung the bell.",
-     "speaker_profile_name": null,
-     "status": "draft",
-     "text": "Nobody remembered who had hung the bell."
-    }
-   ]
-  },
-  "/api/chapters/ch-ember-2/segments": {
-   "segments": [
-    {
-     "ai_suggested": 0,
-     "audio_file_path": null,
-     "audio_generated_at": null,
-     "audio_status": "unprocessed",
-     "chapter_id": "ch-ember-2",
-     "character_color": null,
-     "character_id": null,
-     "character_name": null,
-     "character_speaker_profile_name": null,
-     "end_offset": 40,
-     "id": "seg-ember-2-01",
-     "locked": 0,
-     "needs_review": 0,
-     "performance_data": null,
-     "review_reasons": null,
-     "sanitized_text": null,
-     "speaker_basis": null,
-     "speaker_confidence": null,
-     "speaker_evidence": null,
-     "speaker_profile_name": null,
-     "start_offset": 0,
-     "text_content": "Nobody remembered who had hung the bell.",
-     "text_hash": "44ccd8706eaf1bb2c7230f0db0242df9ce798609d09542fbc4d9474f419f94a9"
+     "text_content": "Her grandmother kept the spindle in a tin box.",
+     "text_hash": "f619c4ba650e0b40a51c58580b9b7d9096036f5d4ccbc6ab4954c4b5fe56b60b"
     }
    ]
   },
@@ -1061,7 +130,7 @@
    "sort_order": 1,
    "speaker_profile_name": null,
    "text_content": "Tom set the lantern on the wall. \"Do you hear that?\" Mara asked. \"Only the wind,\" he said. Below them the whole valley was waking.",
-   "text_last_modified": 1798424919.546186,
+   "text_last_modified": 1798585365.898886,
    "text_revision": "86e1de0ba5b13ca5",
    "title": "Lantern Light",
    "total_segments_count": 5,
@@ -1073,7 +142,7 @@
      "asset_url": null,
      "audio_file_path": null,
      "estimated_work_weight": 122,
-     "id": "batch_9f67308431d5",
+     "id": "batch_3dfab3a77fee",
      "order_index": 0,
      "segment_ids": [
       "seg-vale-2-01",
@@ -1092,7 +161,7 @@
      "status": "draft"
     }
    ],
-   "base_revision_id": "rev_b141433292078a9d",
+   "base_revision_id": "rev_c254d7af0e5a8c06",
    "chapter_id": "ch-vale-2",
    "paragraphs": [
     {
@@ -1111,7 +180,7 @@
      "asset_url": null,
      "audio_file_path": null,
      "estimated_work_weight": 122,
-     "id": "batch_9f67308431d5",
+     "id": "batch_3dfab3a77fee",
      "order_index": 0,
      "segment_ids": [
       "seg-vale-2-01",
@@ -1337,53 +406,53 @@
     }
    ]
   },
-  "/api/chapters/ch-thread-1": {
+  "/api/chapters/ch-meridian-1": {
    "audio_file_path": null,
    "audio_generated_at": null,
    "audio_length_seconds": null,
    "audio_status": "unprocessed",
-   "char_count": 46,
+   "char_count": 51,
    "done_segments_count": 0,
    "has_m4a": false,
    "has_mp3": false,
    "has_wav": false,
-   "id": "ch-thread-1",
-   "predicted_audio_length": 3.07,
-   "project_id": "book-thread",
+   "id": "ch-meridian-1",
+   "predicted_audio_length": 3.4,
+   "project_id": "book-meridian",
    "render_epoch": 1,
    "sort_order": 0,
    "speaker_profile_name": null,
-   "text_content": "Her grandmother kept the spindle in a tin box.",
-   "text_last_modified": 1798424919.553926,
-   "text_revision": "f619c4ba650e0b40",
-   "title": "The Spindle",
+   "text_content": "The survey ship left the dock without any ceremony.",
+   "text_last_modified": 1798585365.905528,
+   "text_revision": "92e244a9e8115fe6",
+   "title": "Departure",
    "total_segments_count": 1,
    "word_count": 9
   },
-  "/api/chapters/ch-thread-1/script-view": {
+  "/api/chapters/ch-meridian-1/script-view": {
    "audio_groups": [
     {
      "asset_url": null,
      "audio_file_path": null,
-     "estimated_work_weight": 46,
-     "id": "batch_1c26a04d558d",
+     "estimated_work_weight": 51,
+     "id": "batch_30ff723565ac",
      "order_index": 0,
      "segment_ids": [
-      "seg-thread-1-01"
+      "seg-meridian-1-01"
      ],
      "span_ids": [
-      "seg-thread-1-01"
+      "seg-meridian-1-01"
      ],
      "status": "draft"
     }
    ],
-   "base_revision_id": "rev_54514a83d3082c8f",
-   "chapter_id": "ch-thread-1",
+   "base_revision_id": "rev_aef6d1c29e59f3ee",
+   "chapter_id": "ch-meridian-1",
    "paragraphs": [
     {
-     "id": "para_seg-thread-1-01",
+     "id": "para_seg-meridian-1-01",
      "span_ids": [
-      "seg-thread-1-01"
+      "seg-meridian-1-01"
      ]
     }
    ],
@@ -1391,14 +460,14 @@
     {
      "asset_url": null,
      "audio_file_path": null,
-     "estimated_work_weight": 46,
-     "id": "batch_1c26a04d558d",
+     "estimated_work_weight": 51,
+     "id": "batch_30ff723565ac",
      "order_index": 0,
      "segment_ids": [
-      "seg-thread-1-01"
+      "seg-meridian-1-01"
      ],
      "span_ids": [
-      "seg-thread-1-01"
+      "seg-meridian-1-01"
      ],
      "status": "draft"
     }
@@ -1407,34 +476,34 @@
     {
      "audio_file_path": null,
      "audio_generated_at": null,
-     "char_count": 46,
+     "char_count": 51,
      "character_id": null,
-     "id": "seg-thread-1-01",
+     "id": "seg-meridian-1-01",
      "order_index": 0,
-     "paragraph_id": "p_seg-thread-1-01",
+     "paragraph_id": "p_seg-meridian-1-01",
      "performance_data": null,
-     "sanitized_char_count": 46,
-     "sanitized_text": "Her grandmother kept the spindle in a tin box.",
+     "sanitized_char_count": 51,
+     "sanitized_text": "The survey ship left the dock without any ceremony.",
      "speaker_profile_name": null,
      "status": "draft",
-     "text": "Her grandmother kept the spindle in a tin box."
+     "text": "The survey ship left the dock without any ceremony."
     }
    ]
   },
-  "/api/chapters/ch-thread-1/segments": {
+  "/api/chapters/ch-meridian-1/segments": {
    "segments": [
     {
      "ai_suggested": 0,
      "audio_file_path": null,
      "audio_generated_at": null,
      "audio_status": "unprocessed",
-     "chapter_id": "ch-thread-1",
+     "chapter_id": "ch-meridian-1",
      "character_color": null,
      "character_id": null,
      "character_name": null,
      "character_speaker_profile_name": null,
-     "end_offset": 46,
-     "id": "seg-thread-1-01",
+     "end_offset": 51,
+     "id": "seg-meridian-1-01",
      "locked": 0,
      "needs_review": 0,
      "performance_data": null,
@@ -1445,12 +514,957 @@
      "speaker_evidence": null,
      "speaker_profile_name": null,
      "start_offset": 0,
-     "text_content": "Her grandmother kept the spindle in a tin box.",
-     "text_hash": "f619c4ba650e0b40a51c58580b9b7d9096036f5d4ccbc6ab4954c4b5fe56b60b"
+     "text_content": "The survey ship left the dock without any ceremony.",
+     "text_hash": "92e244a9e8115fe689a922301298ea564d2f52d683be9af4242239cd65ad1afe"
+    }
+   ]
+  },
+  "/api/chapters/ch-ember-2": {
+   "audio_file_path": null,
+   "audio_generated_at": null,
+   "audio_length_seconds": null,
+   "audio_status": "unprocessed",
+   "char_count": 40,
+   "done_segments_count": 0,
+   "has_m4a": false,
+   "has_mp3": false,
+   "has_wav": false,
+   "id": "ch-ember-2",
+   "predicted_audio_length": 2.67,
+   "project_id": "book-ember",
+   "render_epoch": 1,
+   "sort_order": 1,
+   "speaker_profile_name": null,
+   "text_content": "Nobody remembered who had hung the bell.",
+   "text_last_modified": 1798585365.903807,
+   "text_revision": "44ccd8706eaf1bb2",
+   "title": "The Bell",
+   "total_segments_count": 1,
+   "word_count": 7
+  },
+  "/api/chapters/ch-ember-2/script-view": {
+   "audio_groups": [
+    {
+     "asset_url": null,
+     "audio_file_path": null,
+     "estimated_work_weight": 40,
+     "id": "batch_f7c7d5eb5aa6",
+     "order_index": 0,
+     "segment_ids": [
+      "seg-ember-2-01"
+     ],
+     "span_ids": [
+      "seg-ember-2-01"
+     ],
+     "status": "draft"
+    }
+   ],
+   "base_revision_id": "rev_52bd2b3ab9a6d086",
+   "chapter_id": "ch-ember-2",
+   "paragraphs": [
+    {
+     "id": "para_seg-ember-2-01",
+     "span_ids": [
+      "seg-ember-2-01"
+     ]
+    }
+   ],
+   "render_batches": [
+    {
+     "asset_url": null,
+     "audio_file_path": null,
+     "estimated_work_weight": 40,
+     "id": "batch_f7c7d5eb5aa6",
+     "order_index": 0,
+     "segment_ids": [
+      "seg-ember-2-01"
+     ],
+     "span_ids": [
+      "seg-ember-2-01"
+     ],
+     "status": "draft"
+    }
+   ],
+   "spans": [
+    {
+     "audio_file_path": null,
+     "audio_generated_at": null,
+     "char_count": 40,
+     "character_id": null,
+     "id": "seg-ember-2-01",
+     "order_index": 0,
+     "paragraph_id": "p_seg-ember-2-01",
+     "performance_data": null,
+     "sanitized_char_count": 40,
+     "sanitized_text": "Nobody remembered who had hung the bell.",
+     "speaker_profile_name": null,
+     "status": "draft",
+     "text": "Nobody remembered who had hung the bell."
+    }
+   ]
+  },
+  "/api/chapters/ch-ember-2/segments": {
+   "segments": [
+    {
+     "ai_suggested": 0,
+     "audio_file_path": null,
+     "audio_generated_at": null,
+     "audio_status": "unprocessed",
+     "chapter_id": "ch-ember-2",
+     "character_color": null,
+     "character_id": null,
+     "character_name": null,
+     "character_speaker_profile_name": null,
+     "end_offset": 40,
+     "id": "seg-ember-2-01",
+     "locked": 0,
+     "needs_review": 0,
+     "performance_data": null,
+     "review_reasons": null,
+     "sanitized_text": null,
+     "speaker_basis": null,
+     "speaker_confidence": null,
+     "speaker_evidence": null,
+     "speaker_profile_name": null,
+     "start_offset": 0,
+     "text_content": "Nobody remembered who had hung the bell.",
+     "text_hash": "44ccd8706eaf1bb2c7230f0db0242df9ce798609d09542fbc4d9474f419f94a9"
+    }
+   ]
+  },
+  "/api/chapters/ch-vale-1": {
+   "audio_file_path": "chapter.wav",
+   "audio_generated_at": 1798585366.860202,
+   "audio_length_seconds": 9.0,
+   "audio_status": "done",
+   "char_count": 110,
+   "done_segments_count": 4,
+   "has_m4a": false,
+   "has_mp3": false,
+   "has_wav": true,
+   "id": "ch-vale-1",
+   "predicted_audio_length": 7.33,
+   "project_id": "book-vale",
+   "render_epoch": 1,
+   "sort_order": 0,
+   "speaker_profile_name": null,
+   "text_content": "The gate stood open. A thin light lay across the path. \"You came back,\" said Mara. \"I said I would,\" said Tom.",
+   "text_last_modified": 1798585365.862026,
+   "text_revision": "e8ff47bcd270659b",
+   "title": "The Gate in the Hedge",
+   "total_segments_count": 4,
+   "word_count": 22
+  },
+  "/api/chapters/ch-vale-1/script-view": {
+   "audio_groups": [
+    {
+     "asset_url": "/api/projects/book-vale/chapters/ch-vale-1/assets/segment/seg-vale-1-01.wav",
+     "audio_file_path": "seg-vale-1-01.wav",
+     "estimated_work_weight": 53,
+     "id": "batch_53eaad756bbf",
+     "order_index": 0,
+     "segment_ids": [
+      "seg-vale-1-01",
+      "seg-vale-1-02"
+     ],
+     "span_ids": [
+      "seg-vale-1-01",
+      "seg-vale-1-02"
+     ],
+     "status": "rendered"
+    },
+    {
+     "asset_url": "/api/projects/book-vale/chapters/ch-vale-1/assets/segment/seg-vale-1-03.wav",
+     "audio_file_path": "seg-vale-1-03.wav",
+     "estimated_work_weight": 25,
+     "id": "batch_f5818c97aa15",
+     "order_index": 1,
+     "segment_ids": [
+      "seg-vale-1-03"
+     ],
+     "span_ids": [
+      "seg-vale-1-03"
+     ],
+     "status": "rendered"
+    },
+    {
+     "asset_url": "/api/projects/book-vale/chapters/ch-vale-1/assets/segment/seg-vale-1-04.wav",
+     "audio_file_path": "seg-vale-1-04.wav",
+     "estimated_work_weight": 25,
+     "id": "batch_6bbd2b9b7dc1",
+     "order_index": 2,
+     "segment_ids": [
+      "seg-vale-1-04"
+     ],
+     "span_ids": [
+      "seg-vale-1-04"
+     ],
+     "status": "rendered"
+    }
+   ],
+   "base_revision_id": "rev_dcf965df441a20df",
+   "chapter_id": "ch-vale-1",
+   "paragraphs": [
+    {
+     "id": "para_seg-vale-1-01",
+     "span_ids": [
+      "seg-vale-1-01",
+      "seg-vale-1-02",
+      "seg-vale-1-03",
+      "seg-vale-1-04"
+     ]
+    }
+   ],
+   "render_batches": [
+    {
+     "asset_url": "/api/projects/book-vale/chapters/ch-vale-1/assets/segment/seg-vale-1-01.wav",
+     "audio_file_path": "seg-vale-1-01.wav",
+     "estimated_work_weight": 53,
+     "id": "batch_53eaad756bbf",
+     "order_index": 0,
+     "segment_ids": [
+      "seg-vale-1-01",
+      "seg-vale-1-02"
+     ],
+     "span_ids": [
+      "seg-vale-1-01",
+      "seg-vale-1-02"
+     ],
+     "status": "rendered"
+    },
+    {
+     "asset_url": "/api/projects/book-vale/chapters/ch-vale-1/assets/segment/seg-vale-1-03.wav",
+     "audio_file_path": "seg-vale-1-03.wav",
+     "estimated_work_weight": 25,
+     "id": "batch_f5818c97aa15",
+     "order_index": 1,
+     "segment_ids": [
+      "seg-vale-1-03"
+     ],
+     "span_ids": [
+      "seg-vale-1-03"
+     ],
+     "status": "rendered"
+    },
+    {
+     "asset_url": "/api/projects/book-vale/chapters/ch-vale-1/assets/segment/seg-vale-1-04.wav",
+     "audio_file_path": "seg-vale-1-04.wav",
+     "estimated_work_weight": 25,
+     "id": "batch_6bbd2b9b7dc1",
+     "order_index": 2,
+     "segment_ids": [
+      "seg-vale-1-04"
+     ],
+     "span_ids": [
+      "seg-vale-1-04"
+     ],
+     "status": "rendered"
+    }
+   ],
+   "spans": [
+    {
+     "audio_file_path": "seg-vale-1-01.wav",
+     "audio_generated_at": 1798585365.860202,
+     "char_count": 21,
+     "character_id": null,
+     "id": "seg-vale-1-01",
+     "order_index": 0,
+     "paragraph_id": "p_seg-vale-1-01",
+     "performance_data": null,
+     "sanitized_char_count": 20,
+     "sanitized_text": "The gate stood open.",
+     "speaker_profile_name": null,
+     "status": "rendered",
+     "text": "The gate stood open. "
+    },
+    {
+     "audio_file_path": "seg-vale-1-02.wav",
+     "audio_generated_at": 1798585365.860202,
+     "char_count": 34,
+     "character_id": null,
+     "id": "seg-vale-1-02",
+     "order_index": 1,
+     "paragraph_id": "p_seg-vale-1-02",
+     "performance_data": null,
+     "sanitized_char_count": 33,
+     "sanitized_text": "A thin light lay across the path.",
+     "speaker_profile_name": null,
+     "status": "rendered",
+     "text": "A thin light lay across the path. "
+    },
+    {
+     "audio_file_path": "seg-vale-1-03.wav",
+     "audio_generated_at": 1798585365.860202,
+     "char_count": 28,
+     "character_id": "char-mara",
+     "id": "seg-vale-1-03",
+     "order_index": 2,
+     "paragraph_id": "p_seg-vale-1-03",
+     "performance_data": null,
+     "sanitized_char_count": 25,
+     "sanitized_text": "You came back, said Mara.",
+     "speaker_profile_name": "Mara Bright",
+     "status": "rendered",
+     "text": "\"You came back,\" said Mara. "
+    },
+    {
+     "audio_file_path": "seg-vale-1-04.wav",
+     "audio_generated_at": 1798585365.860202,
+     "char_count": 27,
+     "character_id": "char-tom",
+     "id": "seg-vale-1-04",
+     "order_index": 3,
+     "paragraph_id": "p_seg-vale-1-04",
+     "performance_data": null,
+     "sanitized_char_count": 25,
+     "sanitized_text": "I said I would, said Tom.",
+     "speaker_profile_name": "Old Tom",
+     "status": "rendered",
+     "text": "\"I said I would,\" said Tom."
+    }
+   ]
+  },
+  "/api/chapters/ch-vale-1/segments": {
+   "segments": [
+    {
+     "ai_suggested": 0,
+     "audio_file_path": "seg-vale-1-01.wav",
+     "audio_generated_at": 1798585365.860202,
+     "audio_status": "done",
+     "chapter_id": "ch-vale-1",
+     "character_color": null,
+     "character_id": null,
+     "character_name": null,
+     "character_speaker_profile_name": null,
+     "end_offset": 21,
+     "id": "seg-vale-1-01",
+     "locked": 0,
+     "needs_review": 0,
+     "performance_data": null,
+     "review_reasons": null,
+     "sanitized_text": null,
+     "speaker_basis": null,
+     "speaker_confidence": null,
+     "speaker_evidence": null,
+     "speaker_profile_name": null,
+     "start_offset": 0,
+     "text_content": "The gate stood open. ",
+     "text_hash": "732d555d68d39cbe6ef04515a84a8595eff191e4befe0071aaa0956d578ae5c2"
+    },
+    {
+     "ai_suggested": 0,
+     "audio_file_path": "seg-vale-1-02.wav",
+     "audio_generated_at": 1798585365.860202,
+     "audio_status": "done",
+     "chapter_id": "ch-vale-1",
+     "character_color": null,
+     "character_id": null,
+     "character_name": null,
+     "character_speaker_profile_name": null,
+     "end_offset": 55,
+     "id": "seg-vale-1-02",
+     "locked": 0,
+     "needs_review": 0,
+     "performance_data": null,
+     "review_reasons": null,
+     "sanitized_text": null,
+     "speaker_basis": null,
+     "speaker_confidence": null,
+     "speaker_evidence": null,
+     "speaker_profile_name": null,
+     "start_offset": 21,
+     "text_content": "A thin light lay across the path. ",
+     "text_hash": "906d29c94b698d4358a73ca6396f36c59eb2fbd056d0760e9a5f5716e461b10e"
+    },
+    {
+     "ai_suggested": 0,
+     "audio_file_path": "seg-vale-1-03.wav",
+     "audio_generated_at": 1798585365.860202,
+     "audio_status": "done",
+     "chapter_id": "ch-vale-1",
+     "character_color": "#c02a55",
+     "character_id": "char-mara",
+     "character_name": "Mara",
+     "character_speaker_profile_name": "Mara Bright",
+     "end_offset": 83,
+     "id": "seg-vale-1-03",
+     "locked": 0,
+     "needs_review": 0,
+     "performance_data": null,
+     "review_reasons": null,
+     "sanitized_text": null,
+     "speaker_basis": null,
+     "speaker_confidence": null,
+     "speaker_evidence": null,
+     "speaker_profile_name": "Mara Bright",
+     "start_offset": 55,
+     "text_content": "\"You came back,\" said Mara. ",
+     "text_hash": "6ecd1c4684afae93170b70777b9a49f250dd285619ded623aaf3229555b3da84"
+    },
+    {
+     "ai_suggested": 0,
+     "audio_file_path": "seg-vale-1-04.wav",
+     "audio_generated_at": 1798585365.860202,
+     "audio_status": "done",
+     "chapter_id": "ch-vale-1",
+     "character_color": "#1e4fd8",
+     "character_id": "char-tom",
+     "character_name": "Tom",
+     "character_speaker_profile_name": "Old Tom",
+     "end_offset": 110,
+     "id": "seg-vale-1-04",
+     "locked": 0,
+     "needs_review": 0,
+     "performance_data": null,
+     "review_reasons": null,
+     "sanitized_text": null,
+     "speaker_basis": null,
+     "speaker_confidence": null,
+     "speaker_evidence": null,
+     "speaker_profile_name": "Old Tom",
+     "start_offset": 83,
+     "text_content": "\"I said I would,\" said Tom.",
+     "text_hash": "69c4f76448696de6c604035abf4c9324dbc4b97d5dea430cecefbbe51a8c58f7"
+    }
+   ]
+  },
+  "/api/chapters/ch-vale-4": {
+   "audio_file_path": null,
+   "audio_generated_at": null,
+   "audio_length_seconds": null,
+   "audio_status": "error",
+   "char_count": 90,
+   "done_segments_count": 0,
+   "has_m4a": false,
+   "has_mp3": false,
+   "has_wav": false,
+   "id": "ch-vale-4",
+   "predicted_audio_length": 6.0,
+   "project_id": "book-vale",
+   "render_epoch": 1,
+   "sort_order": 3,
+   "speaker_profile_name": null,
+   "text_content": "Rain came over the hill before noon. \"We should wait,\" said Tom. Mara was already walking.",
+   "text_last_modified": 1798585365.900876,
+   "text_revision": "aaa88b5cdb107582",
+   "title": "Rain on the Hill",
+   "total_segments_count": 3,
+   "word_count": 16
+  },
+  "/api/chapters/ch-vale-4/script-view": {
+   "audio_groups": [
+    {
+     "asset_url": null,
+     "audio_file_path": null,
+     "estimated_work_weight": 36,
+     "id": "batch_05bc79f7081c",
+     "order_index": 0,
+     "segment_ids": [
+      "seg-vale-4-01"
+     ],
+     "span_ids": [
+      "seg-vale-4-01"
+     ],
+     "status": "draft"
+    },
+    {
+     "asset_url": null,
+     "audio_file_path": null,
+     "estimated_work_weight": 25,
+     "id": "batch_bcba6a871195",
+     "order_index": 1,
+     "segment_ids": [
+      "seg-vale-4-02"
+     ],
+     "span_ids": [
+      "seg-vale-4-02"
+     ],
+     "status": "failed"
+    },
+    {
+     "asset_url": null,
+     "audio_file_path": null,
+     "estimated_work_weight": 25,
+     "id": "batch_a85f19280709",
+     "order_index": 2,
+     "segment_ids": [
+      "seg-vale-4-03"
+     ],
+     "span_ids": [
+      "seg-vale-4-03"
+     ],
+     "status": "draft"
+    }
+   ],
+   "base_revision_id": "rev_ee3e0d3c03b8633b",
+   "chapter_id": "ch-vale-4",
+   "paragraphs": [
+    {
+     "id": "para_seg-vale-4-01",
+     "span_ids": [
+      "seg-vale-4-01",
+      "seg-vale-4-02",
+      "seg-vale-4-03"
+     ]
+    }
+   ],
+   "render_batches": [
+    {
+     "asset_url": null,
+     "audio_file_path": null,
+     "estimated_work_weight": 36,
+     "id": "batch_05bc79f7081c",
+     "order_index": 0,
+     "segment_ids": [
+      "seg-vale-4-01"
+     ],
+     "span_ids": [
+      "seg-vale-4-01"
+     ],
+     "status": "draft"
+    },
+    {
+     "asset_url": null,
+     "audio_file_path": null,
+     "estimated_work_weight": 25,
+     "id": "batch_bcba6a871195",
+     "order_index": 1,
+     "segment_ids": [
+      "seg-vale-4-02"
+     ],
+     "span_ids": [
+      "seg-vale-4-02"
+     ],
+     "status": "failed"
+    },
+    {
+     "asset_url": null,
+     "audio_file_path": null,
+     "estimated_work_weight": 25,
+     "id": "batch_a85f19280709",
+     "order_index": 2,
+     "segment_ids": [
+      "seg-vale-4-03"
+     ],
+     "span_ids": [
+      "seg-vale-4-03"
+     ],
+     "status": "draft"
+    }
+   ],
+   "spans": [
+    {
+     "audio_file_path": null,
+     "audio_generated_at": null,
+     "char_count": 37,
+     "character_id": null,
+     "id": "seg-vale-4-01",
+     "order_index": 0,
+     "paragraph_id": "p_seg-vale-4-01",
+     "performance_data": null,
+     "sanitized_char_count": 36,
+     "sanitized_text": "Rain came over the hill before noon.",
+     "speaker_profile_name": null,
+     "status": "draft",
+     "text": "Rain came over the hill before noon. "
+    },
+    {
+     "audio_file_path": null,
+     "audio_generated_at": null,
+     "char_count": 28,
+     "character_id": "char-tom",
+     "id": "seg-vale-4-02",
+     "order_index": 1,
+     "paragraph_id": "p_seg-vale-4-02",
+     "performance_data": null,
+     "sanitized_char_count": 25,
+     "sanitized_text": "We should wait, said Tom.",
+     "speaker_profile_name": "Old Tom",
+     "status": "failed",
+     "text": "\"We should wait,\" said Tom. "
+    },
+    {
+     "audio_file_path": null,
+     "audio_generated_at": null,
+     "char_count": 25,
+     "character_id": null,
+     "id": "seg-vale-4-03",
+     "order_index": 2,
+     "paragraph_id": "p_seg-vale-4-03",
+     "performance_data": null,
+     "sanitized_char_count": 25,
+     "sanitized_text": "Mara was already walking.",
+     "speaker_profile_name": null,
+     "status": "draft",
+     "text": "Mara was already walking."
+    }
+   ]
+  },
+  "/api/chapters/ch-vale-4/segments": {
+   "segments": [
+    {
+     "ai_suggested": 0,
+     "audio_file_path": null,
+     "audio_generated_at": null,
+     "audio_status": "unprocessed",
+     "chapter_id": "ch-vale-4",
+     "character_color": null,
+     "character_id": null,
+     "character_name": null,
+     "character_speaker_profile_name": null,
+     "end_offset": 37,
+     "id": "seg-vale-4-01",
+     "locked": 0,
+     "needs_review": 0,
+     "performance_data": null,
+     "review_reasons": null,
+     "sanitized_text": null,
+     "speaker_basis": null,
+     "speaker_confidence": null,
+     "speaker_evidence": null,
+     "speaker_profile_name": null,
+     "start_offset": 0,
+     "text_content": "Rain came over the hill before noon. ",
+     "text_hash": "89587b9d5044907c789ac40e981ed0155e3e1e17b2387ec0da955d78cb086b59"
+    },
+    {
+     "ai_suggested": 0,
+     "audio_file_path": null,
+     "audio_generated_at": null,
+     "audio_status": "error",
+     "chapter_id": "ch-vale-4",
+     "character_color": "#1e4fd8",
+     "character_id": "char-tom",
+     "character_name": "Tom",
+     "character_speaker_profile_name": "Old Tom",
+     "end_offset": 65,
+     "id": "seg-vale-4-02",
+     "locked": 0,
+     "needs_review": 0,
+     "performance_data": null,
+     "review_reasons": null,
+     "sanitized_text": null,
+     "speaker_basis": null,
+     "speaker_confidence": null,
+     "speaker_evidence": null,
+     "speaker_profile_name": "Old Tom",
+     "start_offset": 37,
+     "text_content": "\"We should wait,\" said Tom. ",
+     "text_hash": "28522b5132924ecf9628d4a860ae83ac7040d2b5787171be8bbfb787f2680efb"
+    },
+    {
+     "ai_suggested": 0,
+     "audio_file_path": null,
+     "audio_generated_at": null,
+     "audio_status": "unprocessed",
+     "chapter_id": "ch-vale-4",
+     "character_color": null,
+     "character_id": null,
+     "character_name": null,
+     "character_speaker_profile_name": null,
+     "end_offset": 90,
+     "id": "seg-vale-4-03",
+     "locked": 0,
+     "needs_review": 0,
+     "performance_data": null,
+     "review_reasons": null,
+     "sanitized_text": null,
+     "speaker_basis": null,
+     "speaker_confidence": null,
+     "speaker_evidence": null,
+     "speaker_profile_name": null,
+     "start_offset": 65,
+     "text_content": "Mara was already walking.",
+     "text_hash": "31ca11032699f3aa1e4fa4e472235911b25fd62b3fbbe77ec933d44e816a7917"
+    }
+   ]
+  },
+  "/api/chapters/ch-vale-3": {
+   "audio_file_path": null,
+   "audio_generated_at": null,
+   "audio_length_seconds": null,
+   "audio_status": "unprocessed",
+   "char_count": 101,
+   "done_segments_count": 0,
+   "has_m4a": false,
+   "has_mp3": false,
+   "has_wav": false,
+   "id": "ch-vale-3",
+   "predicted_audio_length": 6.73,
+   "project_id": "book-vale",
+   "render_epoch": 1,
+   "sort_order": 2,
+   "speaker_profile_name": null,
+   "text_content": "The stair went down further than either of them had guessed. Each step was worn hollow in the middle.",
+   "text_last_modified": 1798585365.89989,
+   "text_revision": "ede59c33ef5f6d45",
+   "title": "The Long Stair",
+   "total_segments_count": 2,
+   "word_count": 19
+  },
+  "/api/chapters/ch-vale-3/script-view": {
+   "audio_groups": [
+    {
+     "asset_url": null,
+     "audio_file_path": null,
+     "estimated_work_weight": 100,
+     "id": "batch_06ae13370a47",
+     "order_index": 0,
+     "segment_ids": [
+      "seg-vale-3-01",
+      "seg-vale-3-02"
+     ],
+     "span_ids": [
+      "seg-vale-3-01",
+      "seg-vale-3-02"
+     ],
+     "status": "draft"
+    }
+   ],
+   "base_revision_id": "rev_1b80599a0b33084d",
+   "chapter_id": "ch-vale-3",
+   "paragraphs": [
+    {
+     "id": "para_seg-vale-3-01",
+     "span_ids": [
+      "seg-vale-3-01",
+      "seg-vale-3-02"
+     ]
+    }
+   ],
+   "render_batches": [
+    {
+     "asset_url": null,
+     "audio_file_path": null,
+     "estimated_work_weight": 100,
+     "id": "batch_06ae13370a47",
+     "order_index": 0,
+     "segment_ids": [
+      "seg-vale-3-01",
+      "seg-vale-3-02"
+     ],
+     "span_ids": [
+      "seg-vale-3-01",
+      "seg-vale-3-02"
+     ],
+     "status": "draft"
+    }
+   ],
+   "spans": [
+    {
+     "audio_file_path": null,
+     "audio_generated_at": null,
+     "char_count": 61,
+     "character_id": null,
+     "id": "seg-vale-3-01",
+     "order_index": 0,
+     "paragraph_id": "p_seg-vale-3-01",
+     "performance_data": null,
+     "sanitized_char_count": 60,
+     "sanitized_text": "The stair went down further than either of them had guessed.",
+     "speaker_profile_name": null,
+     "status": "draft",
+     "text": "The stair went down further than either of them had guessed. "
+    },
+    {
+     "audio_file_path": null,
+     "audio_generated_at": null,
+     "char_count": 40,
+     "character_id": null,
+     "id": "seg-vale-3-02",
+     "order_index": 1,
+     "paragraph_id": "p_seg-vale-3-02",
+     "performance_data": null,
+     "sanitized_char_count": 40,
+     "sanitized_text": "Each step was worn hollow in the middle.",
+     "speaker_profile_name": null,
+     "status": "draft",
+     "text": "Each step was worn hollow in the middle."
+    }
+   ]
+  },
+  "/api/chapters/ch-vale-3/segments": {
+   "segments": [
+    {
+     "ai_suggested": 0,
+     "audio_file_path": null,
+     "audio_generated_at": null,
+     "audio_status": "unprocessed",
+     "chapter_id": "ch-vale-3",
+     "character_color": null,
+     "character_id": null,
+     "character_name": null,
+     "character_speaker_profile_name": null,
+     "end_offset": 61,
+     "id": "seg-vale-3-01",
+     "locked": 0,
+     "needs_review": 0,
+     "performance_data": null,
+     "review_reasons": null,
+     "sanitized_text": null,
+     "speaker_basis": null,
+     "speaker_confidence": null,
+     "speaker_evidence": null,
+     "speaker_profile_name": null,
+     "start_offset": 0,
+     "text_content": "The stair went down further than either of them had guessed. ",
+     "text_hash": "7ddc82c292446c05fb27fb29654275a9fb7e2a3fa518b2b8a145de797d032931"
+    },
+    {
+     "ai_suggested": 0,
+     "audio_file_path": null,
+     "audio_generated_at": null,
+     "audio_status": "unprocessed",
+     "chapter_id": "ch-vale-3",
+     "character_color": null,
+     "character_id": null,
+     "character_name": null,
+     "character_speaker_profile_name": null,
+     "end_offset": 101,
+     "id": "seg-vale-3-02",
+     "locked": 0,
+     "needs_review": 0,
+     "performance_data": null,
+     "review_reasons": null,
+     "sanitized_text": null,
+     "speaker_basis": null,
+     "speaker_confidence": null,
+     "speaker_evidence": null,
+     "speaker_profile_name": null,
+     "start_offset": 61,
+     "text_content": "Each step was worn hollow in the middle.",
+     "text_hash": "4b222fa155cfc23f3bb3869e9a92415dc8490b735f02d4acdac3bc851c4ce1eb"
+    }
+   ]
+  },
+  "/api/chapters/ch-ember-1": {
+   "audio_file_path": null,
+   "audio_generated_at": null,
+   "audio_length_seconds": null,
+   "audio_status": "unprocessed",
+   "char_count": 36,
+   "done_segments_count": 0,
+   "has_m4a": false,
+   "has_mp3": false,
+   "has_wav": false,
+   "id": "ch-ember-1",
+   "predicted_audio_length": 2.4,
+   "project_id": "book-ember",
+   "render_epoch": 1,
+   "sort_order": 0,
+   "speaker_profile_name": null,
+   "text_content": "The harbour smelled of ash and salt.",
+   "text_last_modified": 1798585365.902977,
+   "text_revision": "23a8e1505ac751fb",
+   "title": "Ash and Salt",
+   "total_segments_count": 1,
+   "word_count": 7
+  },
+  "/api/chapters/ch-ember-1/script-view": {
+   "audio_groups": [
+    {
+     "asset_url": null,
+     "audio_file_path": null,
+     "estimated_work_weight": 36,
+     "id": "batch_9286c9e4bb17",
+     "order_index": 0,
+     "segment_ids": [
+      "seg-ember-1-01"
+     ],
+     "span_ids": [
+      "seg-ember-1-01"
+     ],
+     "status": "draft"
+    }
+   ],
+   "base_revision_id": "rev_75a295809d16812e",
+   "chapter_id": "ch-ember-1",
+   "paragraphs": [
+    {
+     "id": "para_seg-ember-1-01",
+     "span_ids": [
+      "seg-ember-1-01"
+     ]
+    }
+   ],
+   "render_batches": [
+    {
+     "asset_url": null,
+     "audio_file_path": null,
+     "estimated_work_weight": 36,
+     "id": "batch_9286c9e4bb17",
+     "order_index": 0,
+     "segment_ids": [
+      "seg-ember-1-01"
+     ],
+     "span_ids": [
+      "seg-ember-1-01"
+     ],
+     "status": "draft"
+    }
+   ],
+   "spans": [
+    {
+     "audio_file_path": null,
+     "audio_generated_at": null,
+     "char_count": 36,
+     "character_id": null,
+     "id": "seg-ember-1-01",
+     "order_index": 0,
+     "paragraph_id": "p_seg-ember-1-01",
+     "performance_data": {
+      "kind": "narration",
+      "performance": {
+       "delivery": {
+        "volume": "whisper"
+       }
+      }
+     },
+     "sanitized_char_count": 36,
+     "sanitized_text": "The harbour smelled of ash and salt.",
+     "speaker_profile_name": null,
+     "status": "draft",
+     "text": "The harbour smelled of ash and salt."
+    }
+   ]
+  },
+  "/api/chapters/ch-ember-1/segments": {
+   "segments": [
+    {
+     "ai_suggested": 0,
+     "audio_file_path": null,
+     "audio_generated_at": null,
+     "audio_status": "unprocessed",
+     "chapter_id": "ch-ember-1",
+     "character_color": null,
+     "character_id": null,
+     "character_name": null,
+     "character_speaker_profile_name": null,
+     "end_offset": 36,
+     "id": "seg-ember-1-01",
+     "locked": 0,
+     "needs_review": 0,
+     "performance_data": {
+      "kind": "narration",
+      "performance": {
+       "delivery": {
+        "volume": "whisper"
+       }
+      }
+     },
+     "review_reasons": null,
+     "sanitized_text": null,
+     "speaker_basis": null,
+     "speaker_confidence": null,
+     "speaker_evidence": null,
+     "speaker_profile_name": null,
+     "start_offset": 0,
+     "text_content": "The harbour smelled of ash and salt.",
+     "text_hash": "23a8e1505ac751fbf70675bd3307d0242858a3427ccfca932435dba92d2f6c59"
     }
    ]
   }
  },
- "recordedAt": 1798424920,
+ "recordedAt": 1798585367,
  "version": 1
 }

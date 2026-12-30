@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Changed] - 2026-12-29 (performance cues)
+
+- **Cues change how a cloud voice reads, where the voice can act them:** with a current ElevenLabs engine plugin on Eleven v4, v4 Turbo or v3, Whisper, Shout, Scared and the other cues are sent as audio tags. Volume is now a menu with Whisper and Shout. The cue editor says whether the line's voice will act the cue, offers to switch the model when that helps, names any part it will ignore, and an ignored cue shows in amber. If the new model does not work with your key, Studio goes back to the old one. XTTS does not act cues.
+- **The note follows each voice:** a voice with its own model in Voice Lab is judged by that model, and **Use Eleven v4 for this voice** changes only that voice. The editor also names a pace, note or intensity that would send nothing, and after a switch says that rendered lines keep their old sound until you render them again.
+- **No switching in the middle of a render:** changing the model for every voice waits until the renders in the queue have finished, so waiting lines do not fail.
+- **Space works on buttons again:** in the chapter editor, Space now presses the button you reached with the keyboard. Before, it always started playback.
+
 ## [Changed] - 2026-12-29 (chapter list and editing)
 
 - **Click anywhere on a chapter to open it:** the title no longer starts a rename. **Rename** is in the row's menu.
@@ -12,6 +19,7 @@ All notable changes to this project will be documented in this file.
 - **A calmer Render button:** it stands out only when there is something new to render.
 - **Clearer refusals:** when Studio cannot apply an edit in **Revise** or **Cast**, it now says why.
 - The chapter menu's **Queue Chapter** is now **Render chapter**.
+- **Leaving Write while Play is asking keeps your words:** if a line loses its character that way, a message names it so you can set it again in **Cast**.
 
 ## [Fixed] - 2026-12-29 (saving and editing text)
 

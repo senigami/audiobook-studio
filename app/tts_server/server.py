@@ -437,7 +437,10 @@ def update_engine_settings(
             plugin.engine_id,
             current_settings=merged,
             built_in=is_built_in(plugin.engine_id),
-            verified=bool(getattr(plugin, "verified", False)),
+            # Changing a setting on an engine already on is not turning it on. Saving clears
+            # verification, so asking for it here left no way back to a working setting.
+            verified=bool(getattr(plugin, "verified", False))
+            or (bool(current.get("enabled")) and "enabled" not in body.settings),
             status=engine_status(plugin, current_settings=merged),
             behavior=plugin.manifest.get("behavior"),
         )

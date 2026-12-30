@@ -179,15 +179,13 @@ def export_capabilities_for(
     *,
     behavior: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Resolve the W-PERF export-layer capability fields for an engine.
+    """Resolve the performance capability fields for an engine.
 
-    These fields (``export_format``, ``supports_per_span_voice``,
-    ``supports_emotion_style``, ``supports_prosody``, ``supports_break``) are
-    consumed only by the (not-yet-built) export layer -- not by the live
-    render pipeline's ``has_behavior(engine_id, "ssml_directives")`` gate.
-    Absent fields default to no declared capability (``export_format=None``,
-    every ``supports_*`` flag ``False``), matching no plugin declaring these
-    fields today.
+    The render pipeline reads the ``supports_*`` flags to decide which parts of
+    a line's cue travel with its synthesis request, and ``cue_support`` reads
+    them to tell the editor. Absent fields declare no capability
+    (``export_format=None``, every flag ``False``). Separate from the
+    ``has_behavior(engine_id, "ssml_directives")`` gate.
     """
     if behavior is None:
         behavior = _load_full_manifest(engine_id).get("behavior", {})
@@ -204,6 +202,46 @@ def export_capabilities_for(
         "supports_emotion_style": bool(behavior.get("supports_emotion_style", False)),
         "supports_prosody": bool(behavior.get("supports_prosody", False)),
         "supports_break": bool(behavior.get("supports_break", False)),
+    }
+
+
+def cue_support(
+    behavior: Mapping[str, Any] | None,
+    settings_schema: Mapping[str, Any] | None,
+    settings: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    """Whether an engine, as configured now, acts performance cues.
+
+    ``status`` is ``acts``, ``needs_setting`` or ``none``. ``recommended`` is
+    only filled when the setting's schema offers it, so it can be saved.
+    """
+    behavior = behavior if isinstance(behavior, Mapping) else {}
+    result: dict[str, Any] = dict.fromkeys(
+        ("status", "setting", "current", "current_label", "recommended", "recommended_label",
+         "values", "labels", "default")
+    )
+    result["unsupported"] = list(behavior.get("cue_unsupported") or [])
+    if not any(behavior.get(f"supports_{name}") for name in ("emotion_style", "prosody", "break")):
+        return {**result, "status": "none"}
+    models = behavior.get("cue_models")
+    if not models:
+        return {**result, "status": "acts"}
+    key = models["setting"]
+    prop = ((settings_schema or {}).get("properties") or {}).get(key) or {}
+    current = str((settings or {}).get(key) or prop.get("default") or "")
+    offered = models["recommended"] in (prop.get("enum") or [])
+    return {
+        **result,
+        "status": "acts" if current in models["values"] else "needs_setting",
+        "setting": key,
+        "current": current,
+        "current_label": (models.get("labels") or {}).get(current) or current,
+        # A voice can save its own value, so the editor judges each line with these.
+        "values": list(models["values"]),
+        "labels": dict(models.get("labels") or {}),
+        "default": str(prop.get("default") or ""),
+        "recommended": models["recommended"] if offered else None,
+        "recommended_label": models["recommended_label"] if offered else None,
     }
 
 

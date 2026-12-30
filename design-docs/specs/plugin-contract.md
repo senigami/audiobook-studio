@@ -1,7 +1,7 @@
 # Plugin Contract
 
 ```
-spec_version: 1.24.3
+spec_version: 1.27.0
 updated: 2026-12-29
 status: active
 sources:
@@ -35,6 +35,9 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.27.0 | 2026-12-29 | `cue_support` adds `values`, `labels` and `default`, so a voice that saves its own value can be judged; `cue_unsupported` accepts `intensity`. New `GET /api/engines/{id}/busy`. |
+| 1.26.0 | 2026-12-29 | Optional `behavior.cue_unsupported`; an engine already on may change a setting while unverified (turning one on still needs a passed check). |
+| 1.25.0 | 2026-12-29 | New optional `behavior.cue_models` and the engine detail field `cue_support`. |
 | 1.24.3 | 2026-12-29 | Correction: `run_test` takes the engine's saved settings (`settings`) and writes `assets/test_output.wav`, which the Engines page plays. The template implements it and imports only `studio_plugin_sdk`, so a copy passes **Verify** (#190). No contract change. |
 | 1.24.2 | 2026-12-29 | The loader now rejects a manifest whose `text_split_target` exceeds `text_chunk_limit`, or where either is not a whole number of 1 or more. The rule was already written here but not checked (#660). |
 | 1.24.1 | 2026-12-27 | Corrections: the four version fields are listed as required; SDK source paths; `SDK_VERSION` is 1.6. |
@@ -121,11 +124,13 @@ All keys live inside an optional `behavior` object:
 | `sanitize_categories`| array   | Ordered subset of sanitization category names to apply (absent → all; unknown name → load error). Valid names: `quotes`, `acronyms`, `fractions`, `dashes`, `punct_spacing`, `ascii`, `terminal` |
 | `required_settings`  | array   | `[{name, message}]` — settings that must be populated before synthesis |
 | `synthesis_settings` | array   | Names of settings that are switchable per-synthesis call |
-| `export_format`      | string  | W-PERF: one of `ssml_w3c` \| `ssml_azure` \| `elevenlabs_text` \| `ssml_polly` \| `plain_text`. Optional; absent = no export capability declared. Consumed only by the export layer (not yet built) via `app.engines.behavior.export_capabilities_for()` — **not** by the live render pipeline. No plugin declares this today. |
-| `supports_per_span_voice` | bool | W-PERF: export-layer capability flag, default `false` when absent. Not consumed by any code path yet beyond `export_capabilities_for()`. |
-| `supports_emotion_style` | bool | W-PERF: export-layer capability flag, default `false` when absent. Not consumed by any code path yet beyond `export_capabilities_for()`. |
-| `supports_prosody`   | bool    | W-PERF: export-layer capability flag, default `false` when absent. Not consumed by any code path yet beyond `export_capabilities_for()`. |
-| `supports_break`     | bool    | W-PERF: export-layer capability flag, default `false` when absent. Not consumed by any code path yet beyond `export_capabilities_for()`. |
+| `cue_models`         | object  | Optional: which values of one setting act performance cues: `{setting, values[], recommended, recommended_label, labels?}`. `recommended` must be in `values`; `labels` names other values for people. Absent means every value acts what `supports_*` declares. A wrong shape is refused at load. The engine detail payload carries the result as `cue_support`: `{status: acts|needs_setting|none, setting, current, current_label, recommended, recommended_label}`; `recommended` is null when the setting's schema enum does not offer it. Additive, no contract version bump. It also carries `values`, `labels` and `default` (the schema default). A voice profile that saved the same setting overrides the engine on every render, even with an empty value (which reads as the built-in default), so the editor judges each line with its voice's value, and a switch there saves that voice only (`POST /api/speaker-profiles/{name}/settings`). A switch of the engine is refused while `GET /api/engines/{id}/busy` answers `{"busy": true}` (a queued or running job has lines for it), because saving clears verification and those lines would fail. |
+| `cue_unsupported`    | array   | Optional: cue fields the engine cannot act: `pace`, `pitch`, `volume`, `emotion`, `acting_note`, `pause_before_ms`, `pause_after_ms`, `intensity`, or `<field>_number` for a typed number only. Any other entry is refused at load. Carried as `cue_support.unsupported`. |
+| `export_format`      | string  | W-PERF: one of `ssml_w3c` \| `ssml_azure` \| `elevenlabs_text` \| `ssml_polly` \| `plain_text`. Optional; absent = no export capability declared. Read via `app.engines.behavior.export_capabilities_for()`; a live render carries it with the line's cue. The ElevenLabs plugin declares `elevenlabs_text`. |
+| `supports_per_span_voice` | bool | Export-layer capability flag, default `false` when absent. Nothing consumes it yet. |
+| `supports_emotion_style` | bool | Default `false`. A live render carries the line's emotion and acting note to an engine that declares it. |
+| `supports_prosody`   | bool    | Default `false`. A live render carries pace, pitch and volume to an engine that declares it. |
+| `supports_break`     | bool    | Default `false`. A live render carries the pauses before and after to an engine that declares it. |
 
 ### Optional fields — resource profile
 

@@ -323,6 +323,9 @@ def _validate_manifest(*, manifest: dict[str, Any], folder_name: str) -> None:
                     f"behavior.{supports_field} must be a boolean in {folder_name}, got {value!r}"
                 )
 
+        _validate_cue_models(behavior.get("cue_models"), folder_name)
+        _validate_cue_unsupported(behavior.get("cue_unsupported"), folder_name)
+
         sanitize_cats = behavior.get("sanitize_categories")
         _validate_sanitize_categories(sanitize_cats, folder_name)
 
@@ -369,6 +372,44 @@ def _validate_distribution(distribution: Any, folder_name: str) -> None:
         raise PluginLoadError(
             f"distribution.official must be a boolean in {folder_name}, got {official!r}"
         )
+
+
+def _validate_cue_models(value: Any, folder_name: str) -> None:
+    """Which values of one engine setting can act performance cues. Absent is valid."""
+    if value is None:
+        return
+
+    def _text(item: Any) -> bool:
+        return isinstance(item, str) and bool(item.strip())
+
+    ok = (
+        isinstance(value, dict)
+        and _text(value.get("setting"))
+        and isinstance(value.get("values"), list)
+        and bool(value["values"])
+        and all(_text(v) for v in value["values"])
+        and value.get("recommended") in value["values"]
+        and _text(value.get("recommended_label"))
+        and isinstance(value.get("labels", {}), dict)
+        and all(_text(v) for v in value.get("labels", {}).values())
+    )
+    if not ok:
+        raise PluginLoadError(
+            f"behavior.cue_models in {folder_name} needs a setting name, a list of values, a recommended "
+            f"value from that list and its recommended_label (labels is optional)"
+        )
+
+
+_CUE_FIELDS = ("pace", "pitch", "volume", "emotion", "acting_note", "pause_before_ms", "pause_after_ms", "intensity")
+
+
+def _validate_cue_unsupported(value: Any, folder_name: str) -> None:
+    """Cue fields an engine cannot act; ``<field>_number`` means only a typed number. Absent is valid."""
+    if value is None:
+        return
+    allowed = {*_CUE_FIELDS, *(f"{name}_number" for name in _CUE_FIELDS)}
+    if not isinstance(value, list) or not all(isinstance(v, str) and v in allowed for v in value):
+        raise PluginLoadError(f"behavior.cue_unsupported in {folder_name} must be a list from {sorted(allowed)}")
 
 
 def _validate_sanitize_categories(sanitize_cats: Any, folder_name: str) -> None:

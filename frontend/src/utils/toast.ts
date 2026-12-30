@@ -24,6 +24,8 @@ export interface ToastOptions {
   tone?: 'error';
   /** Second line under the message, e.g. what still holds after a failure. */
   detail?: string;
+  /** Names the toast so whoever made it can take it away again. */
+  key?: string;
 }
 
 /** How long an error toast that offers an action ("Try again") stays up. */
@@ -31,4 +33,10 @@ export const TOAST_ERROR_ACTION_MS = 10000;
 
 export function emitToast(message: string, action?: ToastAction, options?: ToastOptions): void {
   window.dispatchEvent(new CustomEvent(APP_TOAST_EVENT, { detail: { message, action, ...options } }));
+}
+
+export const APP_TOAST_DISMISS_EVENT = 'studio-toast-dismiss';
+
+export function dismissToastByKey(key: string): void {
+  window.dispatchEvent(new CustomEvent(APP_TOAST_DISMISS_EVENT, { detail: { key } }));
 }

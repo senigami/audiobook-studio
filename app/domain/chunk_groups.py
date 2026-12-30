@@ -228,9 +228,9 @@ def engine_performance(performance: PerformanceData | None, engine_id: str) -> d
 
     Gated by the manifest's export capabilities, never by engine id:
     delivery needs ``supports_prosody``; emotion and the acting note need
-    ``supports_emotion_style``. Returns None when nothing applies, which is
-    every bundled engine today. Turning this into engine markup is the
-    export layer's job; this only carries the resolved decision.
+    ``supports_emotion_style``. Returns None when nothing applies, as for
+    every bundled engine. The plugin turns this into its own markup; this only
+    carries the resolved decision.
     """
     if performance is None or performance.performance is None:
         return None

@@ -130,7 +130,7 @@ export function useFocusTrap(
       const last = focusable[focusable.length - 1];
 
       if (e.shiftKey) {
-        if (document.activeElement === first) {
+        if (document.activeElement === first || document.activeElement === ref.current) {
           e.preventDefault();
           last.focus();
         }

@@ -1,7 +1,7 @@
 # Global Audio Player
 
 ```
-spec_version: 1.6.16
+spec_version: 1.6.17
 status: active
 created: 2026-06-13
 updated: 2026-12-29
@@ -19,6 +19,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.6.17 | 2026-12-29 | Space in the chapter editor presses a control reached by keyboard and anything in a dialog or menu; elsewhere, also on a button that only kept focus from a mouse click, it plays or pauses. |
 | 1.6.16 | 2026-12-29 | §4.1 adds the Revise line and Write paragraph Play buttons. No bus change. |
 | 1.6.15 | 2026-12-27 | Provenance only: references to the deleted site mockup removed. |
 | 1.6.14 | 2026-12-27 | Corrections: playback speed and autoplay, tape state across tracks, zoom presets, timing sidecar, removed panel. |

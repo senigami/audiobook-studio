@@ -237,7 +237,8 @@ def _render_segment(engine_id: str, text: str, profile_name: str | None, out_wav
         cancel_check=cancel_check,
         task_id=task_id,
         voice_profile_dir=pdir,
-        **({"performance": performance} if performance else {}),
+        # The script is what reaches the engine; a bare request key would be dropped.
+        **({"script": [{"text": text, "performance": performance}]} if performance else {}),
         **settings
     )
 
