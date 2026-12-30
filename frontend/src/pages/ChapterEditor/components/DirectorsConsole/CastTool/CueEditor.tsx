@@ -158,7 +158,6 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
   const [form, setForm] = useState<CueFormValues>(() => cueFormFromPerformance(initial));
   const [emotionOther, setEmotionOther] = useState(() => Boolean(form.emotion) && !EMOTION_PRESETS.includes(form.emotion));
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const saveRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const emotionId = useId();
   const intensityId = useId();
@@ -188,8 +187,8 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
 
   const switchToRecommended = async () => {
     if (!onUseRecommended) return;
-    // The switch button goes away while checking; keep focus in the editor.
-    saveRef.current?.focus();
+    // The switch button goes away while checking. The dialog itself takes focus, so a second Enter presses nothing.
+    dialogRef.current?.focus();
     setSwitching(support?.recommended_label ?? '');
     setSwitchError('');
     const done = `${support?.recommended_label} is on${support?.voice ? ' for this voice' : ''}.`;
@@ -234,6 +233,7 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
     <dialog
       open
       ref={dialogRef}
+      tabIndex={-1}
       className="cue-editor"
       aria-labelledby={titleId}
       data-testid="cue-editor"
@@ -371,7 +371,7 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
         )}
         <span className="cue-editor__spacer" />
         <button type="button" className="btn-ghost cue-editor__cancel" onClick={onCancel}>Cancel</button>
-        <button type="button" ref={saveRef} className="btn-primary" onClick={() => onSave(performance)} data-testid="cue-editor-save">
+        <button type="button" className="btn-primary" onClick={() => onSave(performance)} data-testid="cue-editor-save">
           Save cue
         </button>
       </footer>

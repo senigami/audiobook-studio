@@ -88,6 +88,7 @@ describe('CueEditor with an engine that says what it acts', () => {
     use.focus();
     fireEvent.click(use);
     await screen.findByText(/New is on/);
-    expect(screen.getByTestId('cue-editor')).toContainElement(document.activeElement as HTMLElement);
+    // Not on a button, or a second Enter would save and close the editor.
+    expect(screen.getByTestId('cue-editor')).toHaveFocus();
   });
 });

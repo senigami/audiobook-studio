@@ -47,6 +47,17 @@ export interface UseStudioChapterProps {
   chapterUpdate?: { chapterId: string; tick: number };
 }
 
+/**
+ * Space belongs to a control reached by keyboard, and to everything in a dialog.
+ * A button that only kept focus from a mouse click still plays.
+ */
+function spacePressesTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (target.closest('dialog, [role="dialog"], [role="alertdialog"], [role="menu"]')) return true;
+  return Boolean(target.closest('button, select, summary, [role="button"], [role="radio"], [role="switch"], [role="tab"]'))
+    && target.matches(':focus-visible');
+}
+
 export function useStudioChapter({
   chapterId,
   projectId,
@@ -521,6 +532,7 @@ export function useStudioChapter({
         return;
       }
       if (e.code === 'Space') {
+        if (spacePressesTarget(e.target)) return;
         e.preventDefault();
         if (isPlaying) {
           togglePause();
