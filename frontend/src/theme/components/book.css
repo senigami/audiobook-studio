@@ -482,6 +482,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.chapter-table__orb {
+  flex: none;
+}
+
 .chapter-table__title {
   display: flex;
   flex: 1 1 0;
@@ -653,6 +657,11 @@
 
   .chapter-table__status {
     flex-basis: 8rem;
+  }
+
+  /* The bar already says how far along it is; the title needs the room. */
+  .chapter-table__row:has(.chapter-table__progress-bar) > .chapter-table__orb {
+    display: none;
   }
 }
 
