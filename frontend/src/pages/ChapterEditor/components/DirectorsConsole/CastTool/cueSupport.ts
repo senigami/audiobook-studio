@@ -63,14 +63,21 @@ const FIELD_NAMES: Record<string, string> = {
 };
 
 const DEFAULT_INTENSITY = 0.5;
-/** A speed that changes nothing, so no direction is sent for it. */
-const NORMAL_SPEED = /^\s*(1(\.0*)?\s*x?|100\s*%?|[+-]0+(\.0*)?\s*%)\s*$/i;
 const PLAIN_SPEED = /^\s*[+-]?(\d+(\.\d*)?|\.\d+)\s*[x%]*\s*$/i;
+
+/** A speed that changes nothing, so no direction is sent for it. A bare number from 10 up is a percent. */
+function isNormalSpeed(value: string): boolean {
+  const raw = value.trim();
+  const number = parseFloat(raw);
+  const percent = raw.endsWith('%') || (!/x$/i.test(raw) && Math.abs(number) >= 10);
+  if (!percent) return number === 1;
+  return /^[+-]/.test(raw) ? number === 0 : number === 100;
+}
 
 /** Typed text no engine can turn into a direction: no letters, or a speed mixed with words. */
 function saysNothing(name: string, value: unknown): boolean {
   if (typeof value !== 'string') return false;
-  if (name === 'pace' && /\d/.test(value)) return !PLAIN_SPEED.test(value) || NORMAL_SPEED.test(value);
+  if (name === 'pace' && /\d/.test(value)) return !PLAIN_SPEED.test(value) || isNormalSpeed(value);
   return ['pace', 'volume', 'emotion', 'acting_note'].includes(name) && !/\p{L}|\d/u.test(value)
     || name === 'acting_note' && !/\p{L}/u.test(value);
 }

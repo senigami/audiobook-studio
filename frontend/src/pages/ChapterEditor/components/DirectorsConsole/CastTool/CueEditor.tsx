@@ -141,6 +141,7 @@ function PresetMenu({ label, presets, value, onChange }: PresetFieldProps) {
 
 const POPOVER_WIDTH = 360;
 const POPOVER_GAP = 8;
+const BUSY_RECHECK_MS = 3000;
 
 /**
  * Performance Cue editor: emotion (primary and intensity), delivery (pace,
@@ -157,6 +158,7 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
   const [form, setForm] = useState<CueFormValues>(() => cueFormFromPerformance(initial));
   const [emotionOther, setEmotionOther] = useState(() => Boolean(form.emotion) && !EMOTION_PRESETS.includes(form.emotion));
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const saveRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const emotionId = useId();
   const intensityId = useId();
@@ -177,12 +179,17 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
   useEffect(() => {
     if (!engineSwitch || !onCheckBusy) return;
     let open = true;
-    void onCheckBusy().then((value) => { if (open) setBusy(value); }, () => {});
-    return () => { open = false; };
-  }, [engineSwitch]);
+    const check = () => void onCheckBusy().then((value) => { if (open) setBusy(value); }, () => {});
+    check();
+    // Only while the switch is held back, so it frees itself when the renders end.
+    const timer = busy ? window.setInterval(check, BUSY_RECHECK_MS) : undefined;
+    return () => { open = false; window.clearInterval(timer); };
+  }, [engineSwitch, busy]);
 
   const switchToRecommended = async () => {
     if (!onUseRecommended) return;
+    // The switch button goes away while checking; keep focus in the editor.
+    saveRef.current?.focus();
     setSwitching(support?.recommended_label ?? '');
     setSwitchError('');
     const done = `${support?.recommended_label} is on${support?.voice ? ' for this voice' : ''}.`;
@@ -364,7 +371,7 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
         )}
         <span className="cue-editor__spacer" />
         <button type="button" className="btn-ghost cue-editor__cancel" onClick={onCancel}>Cancel</button>
-        <button type="button" className="btn-primary" onClick={() => onSave(performance)} data-testid="cue-editor-save">
+        <button type="button" ref={saveRef} className="btn-primary" onClick={() => onSave(performance)} data-testid="cue-editor-save">
           Save cue
         </button>
       </footer>
