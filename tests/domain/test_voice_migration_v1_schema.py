@@ -1,6 +1,6 @@
 """Tests for Phase B — migration of existing voices to v1 bundle schema.
 
-Phase B acceptance criteria (doc 04 §Phase B):
+Phase B acceptance criteria (voice metadata Phase B):
 
 B1-a  Migration adds spec/spec_version/taxonomy_version to voice.json.
 B1-b  Integer `version` field is dropped (superseded by spec_version).

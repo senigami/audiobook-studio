@@ -19,7 +19,7 @@ settled = true
 
 [[item]]
 id = "ai-casting-per-studio-agent-proposal"
-text = "#429 AI casting is built as the AI studio agent proposal (design-docs/plans/proposals/ai_studio_agent/) scopes it"
+text = "#429 AI casting is built as the AI studio agent proposal in issue #429 scopes it"
 done_when = "#429 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
 proof = "run"
 check = "gh issue view 429 --json state -q .state | grep -qx CLOSED"

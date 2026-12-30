@@ -1,8 +1,8 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.20.0
-updated: 2026-12-29
+spec_version: 1.20.1
+updated: 2026-12-30
 status: active
 sources:
   - app/tts_server/server.py
@@ -29,6 +29,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.20.1 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
 | 1.20.0 | 2026-12-29 | **A failed first-start check runs again (#716).** It used to be final for that engine version, so closing Studio while the model was still downloading left XTTS off. It now runs again at the next start, up to 3 failed checks per version, counted in the optional `failed_checks`. A check cut off by quitting isn't counted. |
 | 1.19.1 | 2026-12-27 | Corrections: verification state path, `SDK_VERSION` 1.6, which settings writes clear verification. |
 | 1.19.0  | 2026-12-26 | **Uninstalling an engine can also delete its downloaded models and caches (#654).** `DELETE /engines/{engine_id}` and `DELETE /api/engines/{engine_id}` accept `delete_data=true|false` (default `false`); `DELETE /api/engines/{engine_id}` refuses with 409 while any job is active. `GET /engines/{engine_id}/data-size` and `GET /api/engines/{engine_id}/data-size` return `{"bytes": int}` for deletable data under `plugin_data/<engine_id>/` (always keeping `settings.json`, `settings.json.bak`, `state.json`, `state.json.bak`, even when symlinked, and skipping other symlinks). `delete_engine_data` never follows symlinks and a data-delete failure never fails the uninstall (`data_deleted`, `data_error_count`, generic `data_errors`, with paths logged server-side). The Engines page uninstall dialog defaults the checkbox to ticked, shows the formatted size capsule (omitted for non-finite or negative values), hides the row when size is 0, and notifies on partial data-delete failure. Tests: `tests/tts_server/test_engine_data_delete.py`, `tests/api/test_engines_data_routes.py`, `frontend/tests/unit/EngineCardUninstall.test.tsx`. |
@@ -333,10 +334,7 @@ manage the TTS Server process. All lifecycle control flows through the watchdog.
 > from the TTS Server's `GET /engines` — engine code never runs in Studio's process),
 > distinct from the owner-controlled marketplace/catalog registry
 > (`app/engines/official_registry.py`; browse/install of not-yet-installed
-> engine plugins) specified in
-> `design-docs/plans/active/final_release/05_standalone_plugin_repos.md`. Prior-art research
-> for the marketplace UI is at
-> `design-docs/plans/proposals/research_voice_engine_marketplace_ui_prior_art.md`.
+> engine plugins), covered by this spec and `plugin-contract.md`.
 
 `app/engines/registry.py` maintains a Studio-side cache of the engine list fetched
 from `GET /engines`.

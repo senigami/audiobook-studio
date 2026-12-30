@@ -3,8 +3,7 @@
    (INV-7: token-only colors). `.book-stage-review` and `.review-chapter-rail*`
    were the old ReviewStage's outer 2-column shell + left chapter-picker rail;
    both are dead now that BoothTool (its replacement) has no rendered rail —
-   ChapterWorkspaceHeader is the single chapter switcher. Removed in
-   design-docs/plans/active/directors_console_activation/tasks/007-cleanup-and-green-gate.md.
+   ChapterWorkspaceHeader is the single chapter switcher. 
    ========================================================================== */
 
 /* ── DirectorsConsole mobile mode switcher: persistent bottom tab bar ────

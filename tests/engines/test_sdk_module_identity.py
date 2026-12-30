@@ -1,6 +1,6 @@
 """Module-identity invariant for the real top-level ``studio_plugin_sdk`` package.
 
-Plan 010 invariant 1 (00-overview.md): after the SDK dependency inversion there
+After the SDK dependency inversion there
 must be exactly ONE module object per SDK class. The app-side modules
 (``app.engines.voice.sdk``, ``app.engines.voice.base``, ``app.studio_plugin_sdk``)
 are re-export shims over the real top-level ``studio_plugin_sdk`` package, so

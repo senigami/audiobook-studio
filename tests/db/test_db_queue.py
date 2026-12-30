@@ -76,7 +76,7 @@ def test_queue_lifecycle(db_conn):
     assert len(get_queue()) == 0
 
 def test_update_queue_item_failed_resets_chapter_to_unprocessed(db_conn):
-    """T5 coverage gap (17_test_quality_audit.md): a failed chapter-scoped job
+    """T5 coverage gap: a failed chapter-scoped job
     must reset the chapter's audio_status back to 'unprocessed' so the UI
     offers a retry rather than leaving it stuck at 'processing'."""
     pid = create_project("P1")

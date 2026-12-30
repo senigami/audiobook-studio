@@ -1,4 +1,4 @@
-"""E2E install-flow + trust tests for the GitHub plugin install path (plan 05 §5.3).
+"""E2E install-flow + trust tests for the GitHub plugin install path.
 
 Uses a LOCAL bare git repository fixture (tmp_path) — no network. The URL
 validator (``_normalize_github_repo_url``) only accepts
@@ -7,7 +7,7 @@ the post-validation clone/stage body ``_clone_and_stage`` directly with a
 ``file://`` URL, and separately pin the validator's rejection of ``file://``
 and ``http://`` URLs as a security property.
 
-Trust model pinned here (plan 05 §5.3, backend surface):
+Trust model pinned here (backend surface):
 - No code is loaded until consent: preview stages under ``.preview_<token>``
   only; the plugin reaches ``plugins_dir/tts_<engine_id>`` and the loader only
   after the explicit confirm step.

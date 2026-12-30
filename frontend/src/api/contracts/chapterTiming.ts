@@ -1,11 +1,11 @@
-// Contract for the `chapter_segment_timing` sidecar (synced-reader plan,
-// backend Tasks 2-5: app/domain/chapters/timing.py `ChapterGroupTiming` +
+// Contract for the `chapter_segment_timing` sidecar (synced reader,
+// backend: app/domain/chapters/timing.py `ChapterGroupTiming` +
 // `validate_timing_sidecar`, served at
 // GET /api/projects/{project_id}/chapters/{chapter_id}/timing
 // (app/api/routers/chapters_assets.py `api_get_chapter_timing`)).
 //
 // One entry per rendered chunk group (not per raw chapter_segments row) --
-// see design-docs/plans/active/synced_reader/01-timing-contract.md. The
+// see design-docs/specs/data-model.md "Chapter timing sidecar". The
 // route already validates schema/version/tiling/staleness server-side and
 // 404s on any mismatch, so this file only needs to describe the accepted
 // shape for typed consumption on this side, mirroring peaksSidecar.ts's

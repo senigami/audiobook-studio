@@ -153,7 +153,7 @@ export const ProgressBarDebugPanel: React.FC<ProgressBarDebugPanelProps> = ({
           ['migrationProgress', 'Visual blending percent between the old and new lanes.', debugSnapshot?.migrationProgress != null ? `${Math.round(debugSnapshot.migrationProgress * 100)}%` : 'none'],
           ['migrationElapsed', 'Wall-clock time that has passed since migration started.', debugSnapshot?.migrationElapsedMs != null ? `${debugSnapshot.migrationElapsedMs}ms` : 'n/a'],
           ['migrationTicks', 'Progress through the transition in discrete physics ticks.', debugSnapshot?.migrationTicksElapsed != null ? `${debugSnapshot.migrationTicksElapsed} / ${debugSnapshot.migrationTicksTotal}` : 'n/a'],
-          ['confidenceW', 'Auto-computed ETA trust weight w (doc 15). Ramps up with progress and ETA stability.', debugSnapshot?.etaConfidenceW != null ? debugSnapshot.etaConfidenceW.toFixed(3) : 'n/a'],
+          ['confidenceW', 'Auto-computed ETA trust weight w. Ramps up with progress and ETA stability.', debugSnapshot?.etaConfidenceW != null ? debugSnapshot.etaConfidenceW.toFixed(3) : 'n/a'],
           ['confidenceBase', 'Adaptive base trust from ETA sample stability (cv-derived). Starts at BASE_FLOOR=0.2.', debugSnapshot?.etaConfidenceBase != null ? debugSnapshot.etaConfidenceBase.toFixed(3) : 'n/a'],
           ['confidenceCv', 'Coefficient of variation of recent end-time samples (lower=more stable).', debugSnapshot?.etaConfidenceCv != null ? debugSnapshot.etaConfidenceCv.toFixed(3) : 'n/a'],
           ['etaEndSmoothed', 'EMA-smoothed end-time estimate used for blending (ms since epoch).', debugSnapshot?.etaEndSmoothed != null ? new Date(debugSnapshot.etaEndSmoothed).toLocaleTimeString() : 'n/a'],

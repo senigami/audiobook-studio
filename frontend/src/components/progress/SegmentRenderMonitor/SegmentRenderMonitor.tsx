@@ -233,7 +233,7 @@ const SegmentAccessibleTable: React.FC<{
 };
 
 /**
- * Anchored per-segment detail popover (task 010, design doc "Select block →
+ * Anchored per-segment detail popover (task 010, "Select block →
  * inline popover detail"). Positioning follows the same lightweight,
  * container-relative `getBoundingClientRect` pattern as the selection popover
  * in `ScriptView.tsx` (no dedicated popover primitive exists in this repo to

@@ -39,7 +39,7 @@ export interface PredictiveProgressDebugSnapshot {
     incomingProgress: number | null;
     effectiveTargetProgress: number | null;
     currentVisualAtUpdate: number | null;
-    // ETA confidence model fields (doc 15)
+    // ETA confidence model fields
     etaConfidenceW: number | null;
     etaConfidenceBase: number | null;
     etaConfidenceCv: number | null;

@@ -10,16 +10,15 @@ interface ChapterReaderCardProps {
 }
 
 /**
- * Embedded read-along reader — entry point #2 of the synced-reader plan
- * (Task 9, `03-reader-frontend.md` "Entry points"): the compact
+ * Embedded read-along reader — entry point #2 of the synced
+ * reader: the compact
  * `ReaderContainer` card (display state 1, "embedded") wired to this
  * chapter's own timing + the global player bus, plus a link out to the
  * standalone full-page reader route (entry point #1).
  *
  * Lands in the Chapter Workspace (`BookLayout.tsx`, near
  * `ChapterWorkspaceHeader`) rather than inside `DirectorsConsole`/Booth —
- * the chapter editor is out of scope for this whole plan (owner decision,
- * `03-reader-frontend.md` "Chapter editor / Booth: explicitly untouched").
+ * the chapter editor is out of scope for it (owner decision).
  */
 export function ChapterReaderCard({ bookId, chapter }: ChapterReaderCardProps) {
   const navigate = useNavigate();

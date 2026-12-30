@@ -63,8 +63,7 @@ def load_settings_schema(schema_path: Path, *, engine_name: str, cache: bool = T
 #
 # Extracted from four near-identical ``on_output`` closures (``bake_on_output``
 # / ``gen_on_output`` / ``seg_on_output``) duplicated across xtts and voxtral's
-# ``studio/bake.py`` and ``studio/segments.py`` — see
-# ``design-docs/plans/active/simplification/06_plugin_consolidation.md`` PL-2.
+# ``studio/bake.py`` and ``studio/segments.py`` (PL-2).
 #
 # Before unifying, every marker branch of all four originals was enumerated
 # (docs/checklists/code-review.md "Suppressing or Gating a Shared Chokepoint")

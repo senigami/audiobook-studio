@@ -4,7 +4,7 @@ Written per this repo's testing-standards R1 (revert-check): stash the wiring
 edit in app/orchestration/progress/service.py + app/api/contracts/events.py
 and these tests fail (no eta_low_seconds/eta_high_seconds/eta_display on any
 chapters.progress frame; before the fix `BracketedEtaTracker` is pure dead
-code, per the task file).
+code).
 """
 
 from __future__ import annotations

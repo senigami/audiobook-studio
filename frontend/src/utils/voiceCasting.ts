@@ -7,7 +7,7 @@ import { getDefaultVoiceProfileName } from '@/utils/voiceProfiles';
  * already has in memory. Pure, side-effect-free — no network calls here.
  */
 
-/** Build one casting-card catalog entry (plan §2.2) from a voice's installed metadata. */
+/** Build one casting-card catalog entry (voice-bundles.md §9) from a voice's installed metadata. */
 export function voiceMetadataToCastingCard(voice: VoiceMetadata): Record<string, unknown> {
   return {
     voice_id: voice.id,

@@ -1,8 +1,8 @@
 """Studio Plugin SDK — context and job dataclasses.
 
 ``StudioPluginContext`` is injected into every plugin job handler at
-dispatch time.  It exposes all 13 §3.3 service groups from doc 02 as
-thin wrappers over the existing ``app.*`` internals.
+dispatch time.  Its service groups are thin wrappers over the existing ``app.*`` internals
+(``design-docs/specs/plugin-contract.md``, "StudioPluginContext").
 
 **Import discipline**: every ``app.*`` import is done *inside* its
 wrapper method (late import) so that importing this module has zero
@@ -127,7 +127,7 @@ class StudioPluginContext:
         self._engine_id = engine_id
 
     # ------------------------------------------------------------------
-    # §3.3.1 Job Progress
+    # Job Progress
     # ------------------------------------------------------------------
 
     def update_job_progress(
@@ -178,7 +178,7 @@ class StudioPluginContext:
         update_job(job_id, force_broadcast=broadcast, **updates)
 
     # ------------------------------------------------------------------
-    # §3.3.2 Segment Progress Events
+    # Segment Progress Events
     # ------------------------------------------------------------------
 
     def emit_segment_started(
@@ -240,7 +240,7 @@ class StudioPluginContext:
         broadcast_segments_updated(chapter_id=chapter_id)
 
     # ------------------------------------------------------------------
-    # §3.3.3 Queue Row Updates
+    # Queue Row Updates
     # ------------------------------------------------------------------
 
     def update_queue_row(
@@ -261,7 +261,7 @@ class StudioPluginContext:
         )
 
     # ------------------------------------------------------------------
-    # §3.3.4 Speaker / Voice Settings Lookup
+    # Speaker / Voice Settings Lookup
     # ------------------------------------------------------------------
 
     def get_speaker_wavs(self, profile_name: str) -> list[str]:
@@ -287,7 +287,7 @@ class StudioPluginContext:
         return get_speaker_settings(profile_name)
 
     # ------------------------------------------------------------------
-    # §3.3.5 Chunk-Group Derivation
+    # Chunk-Group Derivation
     # ------------------------------------------------------------------
 
     def get_chapter_segments(self, chapter_id: str) -> list[dict[str, Any]]:
@@ -383,7 +383,7 @@ class StudioPluginContext:
         return _is_valid_segment_artifact(path)
 
     # ------------------------------------------------------------------
-    # §3.3.6 Bridge Synthesis Call
+    # Bridge Synthesis Call
     # ------------------------------------------------------------------
 
     def generate_via_bridge(
@@ -406,7 +406,7 @@ class StudioPluginContext:
     ) -> int:
         """Send a synthesis request to the TTS Server via the bridge.
 
-        Returns 0 on success.  Raises ``BridgeError`` on failure.
+        Returns 0 on success.  Raises ``EngineBridgeError`` on failure.
 
         ``voice_profile_dir``, ``voice_asset_id``, ``reference_sample`` and
         ``model`` carry per-voice inputs for engines that read them (cloud
@@ -432,7 +432,7 @@ class StudioPluginContext:
         )
 
     # ------------------------------------------------------------------
-    # §3.3.7 Engine Behavior Parameters
+    # Engine Behavior Parameters
     # ------------------------------------------------------------------
 
     def get_behavior(self, engine_id: str) -> Any:
@@ -456,7 +456,7 @@ class StudioPluginContext:
         return normalize_behavior(None)
 
     # ------------------------------------------------------------------
-    # §3.3.8 Cancellation Check
+    # Cancellation Check
     # ------------------------------------------------------------------
 
     def is_cancelled(self, job_id: str) -> bool:
@@ -473,7 +473,7 @@ class StudioPluginContext:
         return status == "cancelled"
 
     # ------------------------------------------------------------------
-    # §3.3.9 Structured Logging
+    # Structured Logging
     # ------------------------------------------------------------------
 
     def log(
@@ -503,7 +503,7 @@ class StudioPluginContext:
         )
 
     # ------------------------------------------------------------------
-    # §3.3.10 Segment Persistence
+    # Segment Persistence
     # ------------------------------------------------------------------
 
     def update_segment(self, segment_id: str, **fields: Any) -> None:
@@ -594,7 +594,7 @@ class StudioPluginContext:
         return copy.deepcopy(get_settings().get(name, default))
 
     # ------------------------------------------------------------------
-    # §3.3.11 Path and Directory Resolution
+    # Path and Directory Resolution
     # ------------------------------------------------------------------
 
     def get_plugin_data_dir(self, engine_id: str | None = None) -> str:
@@ -608,7 +608,7 @@ class StudioPluginContext:
         """Environment for a subprocess this engine launches.
 
         A copy of ``base`` (default ``os.environ``) with ``STUDIO_PLUGIN_DATA_DIR``
-        set to this engine's ``plugin_data/<engine_id>/`` (doc 02 section 4.5).
+        set to this engine's ``plugin_data/<engine_id>/`` (plugin-contract.md).
         Engines that spawn a child process build its ``env=`` from this.
         """
         from app.tts_server.settings_store import engine_subprocess_env  # noqa: PLC0415
@@ -636,7 +636,7 @@ class StudioPluginContext:
         return str(VOICES_DIR)
 
     # ------------------------------------------------------------------
-    # §3.3.12 Audio Operations
+    # Audio Operations
     # ------------------------------------------------------------------
 
     def stitch_segments(
@@ -711,7 +711,7 @@ class StudioPluginContext:
         return finalize_sample_artifact(wav_path)
 
     # ------------------------------------------------------------------
-    # §3.3.13 Text Preparation
+    # Text Preparation
     # ------------------------------------------------------------------
 
     def get_lexicon(self, project_id: str) -> list[dict[str, Any]]:
@@ -771,7 +771,7 @@ class StudioPluginContext:
         return get_chapter_segments_counts(chapter_id)
 
     # ------------------------------------------------------------------
-    # Extra methods mentioned in doc 02 text (outside the tables)
+    # Voice job delegation
     # ------------------------------------------------------------------
 
     def run_voice_job(self, job: JobSpec) -> JobResult:
@@ -780,9 +780,6 @@ class StudioPluginContext:
         Wraps ``app.jobs.worker_voice.handle_voice_job``.  Plugin handlers
         for voice_build / voice_test / voice_task kinds should call this
         rather than importing the worker directly.
-
-        NOTE: doc 02 §3.3 tables do not yet list this method; it will be
-        added in S10 when the spec is synced to 1.3.0.
         """
         from app.jobs.worker_voice import handle_voice_job  # noqa: PLC0415
         # handle_voice_job(jid, j, on_output, cancel_check) is the legacy sig.
@@ -816,9 +813,6 @@ class StudioPluginContext:
         Wraps ``app.engines.voice_engines.resolve_voice_preview_inputs``.
         Returns a dict with keys ``voice_ref`` (str|None) and
         ``voice_profile_dir`` (str|None).
-
-        NOTE: doc 02 §3.3 tables do not yet list this method; it will be
-        added in S10 when the spec is synced to 1.3.0.
         """
         from app.engines.voice_engines import resolve_voice_preview_inputs  # noqa: PLC0415
         voice_ref, profile_dir = resolve_voice_preview_inputs(profile_name)

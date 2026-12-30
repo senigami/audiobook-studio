@@ -6,7 +6,7 @@
  * writes bytes verbatim, so this repo's WAV requirement is satisfied
  * entirely before `uploadFiles` is called, never on the server.
  *
- * Approach (R4 from 01-map.md): decode via `OfflineAudioContext.
+ * Approach (R4): decode via `OfflineAudioContext.
  * decodeAudioData`, then hand-roll a 44-byte RIFF/WAVE header + 16-bit PCM
  * data. A hand-rolled encoder was chosen over pulling in a WAV-encoding
  * library — the container format is small and fixed (mono/stereo PCM), this

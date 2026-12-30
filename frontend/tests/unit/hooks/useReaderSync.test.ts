@@ -1,7 +1,7 @@
 /**
  * useReaderSync.test.ts
  *
- * Tests for frontend/src/hooks/useReaderSync.ts (synced-reader plan, Task 7)
+ * Tests for frontend/src/hooks/useReaderSync.ts (synced reader)
  * — derives the active reading group + intra-group progress from a fixed
  * timing fixture and a fake player-bus snapshot, gated to this chapter's own
  * playback.

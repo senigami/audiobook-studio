@@ -4,10 +4,7 @@ Destructive, one-way collapse of every chapter's sentence-grain
 ``chapter_segments`` rows into render-block-grain rows: one surviving row per
 group of sentences that was actually synthesized together (or, for
 never-rendered content, per group the live ``build_chunk_groups`` decision
-would produce today). See the task file's "Target shape" section
-(``~/.claude/plans/audiobook-factory/segment-render-block-redesign/tasks/
-005-destructive-collapse-migration.md``) for the full numbered contract this
-module implements -- read that before changing this file.
+would produce today). Read the whole module docstring before changing this file.
 
 Two entry points:
 
@@ -18,7 +15,7 @@ Two entry points:
   rolls back whole.
 - ``build_collapse_dry_run_report`` -- a read-only report over the same
   grouping/offset logic, callable standalone against an isolated copy of a
-  database (never the live path -- see the task file's hard requirement).
+  database (never the live path -- a hard requirement).
   Never executes a write statement.
 
 Both share ``_process_chapter``, parameterized by ``dry_run``, so the report
@@ -39,10 +36,9 @@ class CollapseMigrationError(RuntimeError):
     """Raised when a collapse invariant fails to hold for some chapter.
 
     Left to the migration runner's transaction wrapper to roll back the
-    entire migration (all chapters, not just the offending one) -- see the
-    task file's Target shape step 5: a partial migration (some chapters
-    collapsed, others not) is worse than none, since nothing else in this
-    plan is designed to handle that mixed state.
+    entire migration (all chapters, not just the offending one). A partial
+    migration (some chapters collapsed, others not) is worse than none,
+    since nothing else is designed to handle that mixed state.
     """
 
 
@@ -369,14 +365,14 @@ def _run_post_collapse_duplicate_check(conn: sqlite3.Connection) -> None:
 
 def migrate_002_render_block_collapse(conn: sqlite3.Connection) -> None:
     """Real, destructive ``up()`` for migration version 2. See module
-    docstring and the task file's Target shape for the full contract.
+    docstring for the full contract.
 
     NOTE (flagged, not resolved, by this task's own implementer -- see the
     accompanying task report): this function deliberately does NOT attempt
     to add a ``CHECK (end_offset > start_offset)`` constraint via
     ``ALTER TABLE`` -- SQLite has never supported adding a table-level CHECK
     constraint to an existing table without a full table rebuild (a
-    separate, higher-risk operation this task file does not itself
+    separate, higher-risk operation this migration does not
     describe). The two real, addable constraints (``ux_seg_start``,
     ``ux_seg_end``, plus the partial ``ux_seg_audio_file`` index) are added;
     the CHECK is left as an explicit open item for the owner to decide
@@ -420,7 +416,7 @@ def build_collapse_dry_run_report(conn: sqlite3.Connection) -> CollapseReport:
     database, never the live path -- this function itself never executes a
     write statement, but the operational safety property ("dry-run" as
     something other than a name) is the caller's responsibility to
-    preserve by choosing what connection to open. See the task file's
+    preserve by choosing what connection to open. See the
     "hard requirement" note and this task's test suite for how that is
     verified mechanically.
     """

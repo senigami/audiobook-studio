@@ -1,4 +1,4 @@
-"""S4 acceptance tests: tts_xtts is app-import-free per the plan-010 boundary.
+"""S4 acceptance tests: tts_xtts is app-import-free per the SDK boundary.
 
 Confirmed boundary:
 - ZERO ``app.*`` imports at ANY position in ``plugin/server/``, ``plugin/core/``,

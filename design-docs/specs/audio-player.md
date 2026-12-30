@@ -1,12 +1,11 @@
 # Global Audio Player
 
 ```
-spec_version: 1.6.17
+spec_version: 1.6.18
 status: active
 created: 2026-06-13
-updated: 2026-12-29
+updated: 2026-12-30
 sources:
-  - design-docs/plans/reference/site_experience_north_star.md
   - wiki/Changelog.md (2026-07-10 "Audio player completion: waveform tape live", 2026-07-11 tape polish)
   - frontend/src/store/playerBus.ts
   - frontend/src/app/layout/PlayerBar.tsx
@@ -19,6 +18,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.6.18 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
 | 1.6.17 | 2026-12-29 | Space in the chapter editor presses a control reached by keyboard and anything in a dialog or menu; elsewhere, also on a button that only kept focus from a mouse click, it plays or pauses. |
 | 1.6.16 | 2026-12-29 | §4.1 adds the Revise line and Write paragraph Play buttons. No bus change. |
 | 1.6.15 | 2026-12-27 | Provenance only: references to the deleted site mockup removed. |
@@ -34,7 +34,7 @@ sources:
 | 1.5.0   | 2026-06-16 | Transport + toggle icons standardized on `lucide-react`; mock PlayerBar migrated off glyphs. Canonical control→icon mapping owned by `design-system.md` §9. |
 | 1.5.1   | 2026-06-16 | Visibility/persistence contract clarified (§3): keys solely on `audioUrl !== null`, mounted once in the global `AppShell`, persists across **all** routes. Added §4.1 (content-owned play affordances). |
 | 1.6.0   | 2026-06-16 | **Scope-agnostic player + scrubbing-waveform tape (§3, §5).** Removed the segment/chapter scope toggle entirely (`altScope`/`switchScope` retired from the bus): representation is now **duration-driven**, not scope-driven, and time is the loaded clip's position/duration. The `AudioLines` toggle, in bar mode, opens an **expandable tape** — paged (default) or moving motion, click+drag scrub, bounded discrete zoom presets (cover-slider style: 8/15/30/60/120 s), a whole-clip minimap, and a smart `m:ss` ruler. Peaks are **browser-decoded below a duration cap, server-sidecar above it** (§5.4; a `data-model.md` change). Annotation is post-V2. Reference implementation: the North-Star mock; live port completed and shipped (see `wiki/Changelog.md`). |
-| 1.6.2   | 2026-07-10 | **Tape + scope-agnostic representation shipped live (§1, §5.4).** The live `PlayerBar` now renders the expandable tape (`WaveformTape`/`WaveformTapeZoom`/`WaveformTapeMinimap`) — plan `design-docs/plans/active/audio_player_completion_004/` closed out the remaining port work. §5.4 corrected: peaks above the duration cap are computed **lazily on first request** by the chapter-asset serving route (`GET .../assets/peaks`), not emitted eagerly at production time by synthesis/assembly — that chokepoint was found to miss this app's default-engine render path entirely. Removed the "long windows use virtualized rendering" line — verified false premise (the tape's fixed-grid sampler and the minimap sampler are already O(visible-bars) regardless of total peak-array length; no windowing is needed or implemented). |
+| 1.6.2   | 2026-07-10 | **Tape + scope-agnostic representation shipped live (§1, §5.4).** The live `PlayerBar` now renders the expandable tape (`WaveformTape`/`WaveformTapeZoom`/`WaveformTapeMinimap`) — a follow-up plan closed out the remaining port work. §5.4 corrected: peaks above the duration cap are computed **lazily on first request** by the chapter-asset serving route (`GET .../assets/peaks`), not emitted eagerly at production time by synthesis/assembly — that chokepoint was found to miss this app's default-engine render path entirely. Removed the "long windows use virtualized rendering" line — verified false premise (the tape's fixed-grid sampler and the minimap sampler are already O(visible-bars) regardless of total peak-array length; no windowing is needed or implemented). |
 | 1.6.3   | 2026-07-10 | **Peaks sidecar density raised 8→60 peaks/sec (§5.4).** Fixed the tightest-zoom "low resolution" complaint: at 8/sec the 3 s zoom preset only had ~24 real samples to stretch across the tape's 180-bar render budget; at 60/sec it has 180, one real sample per bar. `PEAKS_PER_SEC`/`SIDECAR_VERSION` (1→2) in `app/engines/audio_ops.py`; the version bump makes already-cached low-density sidecars auto-recompute via the existing loader staleness check — no separate migration needed. Confirmed the max-abs-per-bucket aggregation (not RMS/mean) was already correct on both the sidecar and browser-decode paths; density, not algorithm, was the bottleneck. |
 | 1.6.1   | 2026-07-10 | Segment-scope playback (`useChapterPlayback.ts`) now sets a plain passive `subtitle` — `"Block N of M"` — on every `loadAndPlay` call, using the block-leader queue index/length the block-queue navigation fix (task 004) already computes. Closes the gap where `PlayerBar`'s generic subtitle rendering (§3) had no data feeding it during segment playback. No PlayerBar changes; richer speaker-labeled text was considered and explicitly deferred (would require threading character/speaker data into the hook). |
 | 1.6.4   | 2026-07-10 | **Tape bar count (visual resolution) now scales with the zoom window, not a fixed 180 (§5.3).** Owner report: widening the zoom showed the *same* blocky bar count even though far more real peak detail was available in the wider window (e.g. 7200 real peaks at 120s vs. 180 at 3s, both rendered as 180 bars) — the fixed `TAPE_BAR_COUNT` constant discarded exactly the extra detail a wider zoom exposes. `computeTapeBarCount` (`WaveformTape.tsx`) now grows the rendered bar count toward one real peak per bar as `windowSec` widens, capped by the tape canvas's actual measured pixel width (`containerWidthPx / MIN_SLOT_PX`, floor 2px per bar+gap — never sub-pixel/aliased bars) and a hard ceiling (900) for render cost. Falls back to the old fixed 180 whenever the container width isn't measured yet (first paint, and every jsdom test, which never lays out real pixel widths) — verified live: 180 bars at the 3s preset (unchanged parity) vs. 640 bars at the 120s preset on a 1280px-wide canvas (real chapter, 231s duration). Aggregation stays max-abs-per-bucket and every bar still nearest-neighbor-samples a real peak value — no interpolation, no invented detail — so §5.2's "never fabricate detail" invariant is unaffected; only the lossiness of the existing downsampling changes. |
@@ -49,7 +49,7 @@ sources:
 
 This spec is the **binding contract** for the global audio player: a single `playerBus` store, a single `<audio>` element inside a global `PlayerBar`, and the conversion of every ad-hoc player into a bus client.
 
-**Implementation status.** The single-owner model, transport, collapse-when-empty, global persistence, Review delegation, content-owned play affordances, the scope-agnostic representation, and the expandable tape (§3, §5 — including the duration-cap-gated peaks sidecar, §5.4) are all **shipped live**, see `wiki/Changelog.md` for the port's history, and completed by `design-docs/plans/active/audio_player_completion_004/` (remaining W2 port + W3 peaks sidecar + the segment/block-navigation fix, §6 excepted). Segment-aware **intra-section** follow-along timing (§6) remains explicitly future backend work — see §6.
+**Implementation status.** The single-owner model, transport, collapse-when-empty, global persistence, Review delegation, content-owned play affordances, the scope-agnostic representation, and the expandable tape (§3, §5 — including the duration-cap-gated peaks sidecar, §5.4) are all **shipped live**, see `wiki/Changelog.md` for the port's history. Segment-aware **intra-section** follow-along timing (§6) remains explicitly future backend work — see §6.
 
 Specs and code are jointly authoritative. If they disagree, resolve the drift explicitly by changing one or the other, and note it in the changelog.
 
@@ -226,7 +226,6 @@ Cross-reference: the Review stage contract lives in [site-shell-and-book-pipelin
 - Shell composition / where the bar mounts: [site-shell-and-book-pipeline.md](site-shell-and-book-pipeline.md)
 - Iconography (control→icon map): [design-system.md](design-system.md) §9
 - Peaks sidecar artifact metadata: [data-model.md](data-model.md)
-- Owner decisions (U16 bar, Q6 collapse-when-empty): `design-docs/plans/reference/site_experience_north_star.md`
 - Chapter audio status driving availability: [progress-presentation.md](progress-presentation.md)
 - Job/queue state behind rendered audio: [queue-jobs.md](queue-jobs.md)
 - Single-owner decision: [ADR-0010](../decisions/ADR-0010-single-owner-audio-player.md)

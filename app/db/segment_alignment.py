@@ -264,8 +264,8 @@ def _find_fragment_run(
 # several sentences, so this layer re-splits every existing row's ``text_content``
 # back into sentence-level anchors (never persisted -- computed on demand), runs the
 # sentence matcher unchanged at that anchor granularity, then translates the
-# anchor-level result back into row-level outcomes. See 01-map.md / task 002 for the
-# full design; this docstring only orients the code below.
+# anchor-level result back into row-level outcomes. The docstring below
+# orients the code.
 #
 # Still a pure function: no DB access, no side effects. ``render_epoch_bumped`` is a
 # signal for the caller (Task 005's DB-integration layer) to perform the actual
@@ -497,7 +497,7 @@ def align_render_blocks(
 
     # Cross-row merge groups, source 2 -- the actual RISK-1 boundary case: the
     # LAST anchor of a row and the FIRST anchor of the next row are both left
-    # globally unresolved by the core matcher. Per the task spec, the dividing
+    # globally unresolved by the core matcher. The dividing
     # line between Shape A (boundary/paragraph-break disappears, no real merge)
     # and Shape B (a genuine sentence-level merge) is a SENTENCE-COUNT check at
     # that specific two-anchor boundary, never a content-equality check: Shape B

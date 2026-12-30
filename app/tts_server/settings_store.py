@@ -83,7 +83,7 @@ def engine_subprocess_env(engine_id: str, base: "dict[str, str] | None" = None) 
     """Environment for a subprocess an engine launches, with ``STUDIO_PLUGIN_DATA_DIR`` set.
 
     The value is the engine's own ``plugin_data/<engine_id>/`` (created), as
-    doc 02 section 4.5 requires. ``base`` defaults to a copy of ``os.environ``.
+    plugin-contract.md requires. ``base`` defaults to a copy of ``os.environ``.
     """
     import os  # noqa: PLC0415
 

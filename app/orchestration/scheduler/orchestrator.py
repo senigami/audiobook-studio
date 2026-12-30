@@ -601,13 +601,12 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
 
     def _emit_chapter_timing_sidecar(self, context: TaskContext) -> None:
         """Proactively write the reader-sync timing sidecar for a just-finalized
-        chapter (synced-reader Task 4).
+        chapter (synced reader).
 
         Sibling of ``_emit_chapter_peaks_sidecar``, fired at the same single
         engine-agnostic completion point in ``submit()`` so it covers the XTTS
         remote-synthesis path, the local ``mixed`` path, and crash-recovery
-        re-submits alike, without branching on engine id
-        (``design-docs/plans/active/synced_reader/01-findings.md`` §1-4).
+        re-submits alike, without branching on engine id.
 
         The ordered chunk-group list is rebuilt fresh here from the same
         ``get_chapter_segments`` + ``build_chunk_groups`` call every

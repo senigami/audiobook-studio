@@ -4,16 +4,14 @@ import { describe, it, expect, vi } from 'vitest';
 import { LibraryContinueSection } from '@/pages/ProjectLibrary/components/LibraryContinueSection';
 import type { Project } from '@/types';
 
-// Task 006 (north_star_screen_parity) — Library "Continue" section.
+// Library "Continue" section.
 //
 // Scoped-down per the task's Step 1.3 allowance: status line + a *static*
 // rendered-fraction progress bar (chapters_rendered_count / chapter_count,
 // both genuinely returned by app/db/projects.py::list_projects()), with NO
 // ETA — the progress/ETA subsystem (app/orchestration/progress/) only
 // computes ETA for a single currently-active job, not a book-level
-// aggregate, so a numeric ETA here would be fabricated. See
-// design-docs/plans/active/north_star_screen_parity/tasks/
-// 006-library-continue-section.md's Research outcome.
+// aggregate, so a numeric ETA here would be fabricated.
 
 const makeProject = (overrides: Partial<Project> = {}): Project => ({
     id: 'p1',

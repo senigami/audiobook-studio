@@ -68,7 +68,7 @@ class TestLoadingModelFrame:
     def test_preparing_loading_model_no_determinate_eta(self):
         """LOADING_MODEL frame must NOT carry a determinate ETA (no model_load_seconds).
 
-        The task spec explicitly forbids fabricating a determinate ETA during
+        The design forbids fabricating a determinate ETA during
         model load; engine_activity_started_at is used for elapsed-only, not ETA.
         """
         svc, events, _, _ = _make_service()

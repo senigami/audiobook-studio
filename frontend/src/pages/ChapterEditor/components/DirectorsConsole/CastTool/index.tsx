@@ -67,8 +67,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 /**
  * Cast mode — voice/speaker paint assignment. Ported from
- * `frontend/src/pages/Book/stages/StudioStage.tsx` (see
- * design-docs/plans/active/directors_console_activation/tasks/003-cast-tool.md).
+ * `frontend/src/pages/Book/stages/StudioStage.tsx`.
  *
  * This resolves chapter/book context internally (INV-1, no props from
  * DirectorsConsole) exactly like StudioStage did.
@@ -915,8 +914,7 @@ const CastToolBody: React.FC = () => {
 /**
  * Cast mode — voice assignment (character swatch selection, span
  * click/drag assign, cast sidebar, analysis strip, render controls).
- * Ported from `StudioStage.tsx`; see
- * design-docs/plans/active/directors_console_activation/tasks/003-cast-tool.md.
+ * Ported from `StudioStage.tsx`.
  */
 export const CastTool: DirectorsTool = {
   id: 'cast',

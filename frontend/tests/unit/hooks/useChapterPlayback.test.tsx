@@ -413,9 +413,6 @@ describe('useChapterPlayback', () => {
   // fixed the underlying bug by normalizing the playback queue to
   // block-leader ids (see buildBlockQueue in useChapterPlayback.ts) and
   // updated these assertions to match the corrected, post-fix behavior.
-  // See design-docs/plans/active/audio_player_completion_004/tasks/
-  // 003-characterize-segment-playback.md and
-  // 004-block-queue-navigation-fix.md.
   // -------------------------------------------------------------------------
   describe('block-navigation (post-fix)', () => {
     // Two segments, s1+s2, that only share playback identity via an AudioGroup

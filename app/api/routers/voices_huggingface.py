@@ -28,8 +28,8 @@ end-to-end "import" call:
   the domain module remains an explicit, documented stub
   (``status: "not_built"``).
 
-This granularity call was made by the implementer, not the plan doc; flagged
-in the delivery report as something the owner may want to revisit (e.g. an
+This granularity call was made by the implementer; flagged
+as something the owner may want to revisit (e.g. an
 end-to-end async job that also triggers the build).
 """
 

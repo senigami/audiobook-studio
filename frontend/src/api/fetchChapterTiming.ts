@@ -2,7 +2,7 @@ import { parseChapterTimingPayload, type ChapterTimingPayload } from './contract
 
 /**
  * Fetches and validates the `chapter_segment_timing` sidecar for a chapter
- * (synced-reader plan, Task 5 serving route:
+ * (synced reader; serving route:
  * GET /api/projects/{project_id}/chapters/{chapter_id}/timing). Returns null
  * (never throws) on a 404 (no sidecar / stale / invalid — the route treats
  * all of these as "no usable timing", not as an error to surface), a

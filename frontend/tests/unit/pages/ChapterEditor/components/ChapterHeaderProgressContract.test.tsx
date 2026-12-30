@@ -566,7 +566,7 @@ describe('ChapterHeader progress contract', () => {
     expect(capturedCheckpointMode).toBe('segment');
     expect(capturedTransitionTickCount).toBe(3);
     expect(capturedStatus.segmentProgressBarSelection.evidenceWeightFraction).toBeCloseTo(0.16);
-    // Per doc 15 the bar no longer receives an evidenceWeightFraction prop; confidence is internal.
+    // The bar no longer receives an evidenceWeightFraction prop; confidence is internal.
     expect(capturedEvidenceWeightFraction).toBeUndefined();
   });
 

@@ -1,8 +1,6 @@
 /**
  * Tests for RST-5 and RST-7 — features restored to StudioStage, now ported to
- * exercise CastTool (the DirectorsConsole port of StudioStage; see
- * design-docs/plans/active/directors_console_activation/tasks/003-cast-tool.md
- * and tasks/007-cleanup-and-green-gate.md).
+ * exercise CastTool (the DirectorsConsole port of StudioStage).
  *
  * Ported from frontend/tests/unit/pages/Book/StudioStageRST.test.tsx, which
  * exercised StudioStage directly. StudioStage.tsx was deleted once CastTool

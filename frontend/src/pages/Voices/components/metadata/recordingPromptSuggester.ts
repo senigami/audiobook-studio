@@ -9,9 +9,6 @@
  * archetypes in `recordingArchetypes.ts` and reuse a hand-authored prompt
  * verbatim, or (b) compose a fallback read-aloud passage with the mad-lib
  * slot composer (`cueComposer.ts`) driven by Class/Tone/Timbre/Pace/Age.
- *
- * design-docs/plans/active/dynamic_recording_guide/01-map.md — map + invariants.
- * design-docs/plans/active/dynamic_recording_guide/tasks/002-suggester-function.md — spec.
  */
 
 import type { VoiceAttributes } from '@/types';
@@ -34,7 +31,7 @@ export interface SuggestionResult {
     sampleText: string | null;
 }
 
-// --- Scoring weights (task spec, "Algorithm" step 2) ---------------------
+// --- Scoring weights ---------------------
 const CLASS_MATCH_POINTS = 3;
 const GENDER_MATCH_POINTS = 1;
 const AGE_MATCH_POINTS = 1;

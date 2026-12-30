@@ -28,7 +28,7 @@ interface EtaConfidenceRef {
 }
 
 /**
- * Hook that maintains the ETA confidence model (doc 15).
+ * Hook that maintains the ETA confidence model.
  *
  * Call `update(etaEndRaw, progress, nowMs)` on each incoming ETA update.
  * Returns the current state (etaEndSmoothed, w, base, cv).

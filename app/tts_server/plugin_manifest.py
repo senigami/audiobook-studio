@@ -329,7 +329,7 @@ def _validate_manifest(*, manifest: dict[str, Any], folder_name: str) -> None:
         sanitize_cats = behavior.get("sanitize_categories")
         _validate_sanitize_categories(sanitize_cats, folder_name)
 
-    # Optional distribution block (plan 05 §1.2). Absent → valid. Present →
+    # Optional distribution block (plugin-contract.md). Absent → valid. Present →
     # must be a shaped dict (versioned-contract rule: validated shape, never
     # free-form). No field inside it is required — lenient but typed.
     _validate_distribution(manifest.get("distribution"), folder_name)

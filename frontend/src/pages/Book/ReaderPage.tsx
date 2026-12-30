@@ -7,8 +7,8 @@ import { useChapterReaderSync } from '@/pages/Book/lib/useChapterReaderSync';
 import type { Chapter } from '@/types';
 
 /**
- * Standalone full-page reader route — entry point #1 of the synced-reader
- * plan (Task 9, `03-reader-frontend.md` "Entry points": "A link/button on
+ * Standalone full-page reader route — entry point #1 of the synced
+ * reader ("A link/button on
  * the main Book page opening the standalone reader (its own route ... )").
  *
  * Mounted at `/book/:bookId/chapter/:chapterId/reader`. Fetches this

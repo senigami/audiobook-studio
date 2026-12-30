@@ -78,7 +78,7 @@ def test_finalize_sample_artifact_exception_keeps_wav(tmp_path):
 
 # --- _ffmpeg_concat_entry quoting (S11 regression guard) -------------------
 #
-# Context: the security audit (final_release/12 S11) claimed the shell-style
+# Context: the security audit (S11) claimed the shell-style
 # `'\''` escaping was invalid for ffmpeg's concat demuxer and recommended
 # switching to double-quoted paths. Empirically (ffmpeg 8.0.1) the OPPOSITE is
 # true: the current `'\''` escaping is the documented ffmpeg-utils quoting and

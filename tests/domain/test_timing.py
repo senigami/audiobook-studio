@@ -1,6 +1,6 @@
 """Synced-reader Task 2: chapter timing sidecar schema (version 1) + validator.
 
-Every payload shape in design-docs/plans/active/synced_reader/01-timing-contract.md
+Every payload shape in the "Chapter timing sidecar" contract (data-model.md)
 must round-trip through validate_timing_sidecar() unmodified when valid; malformed
 input (wrong schema/version, gaps/overlaps in the [start_ms, end_ms) tiling, internal
 duration_ms inconsistency, unknown fields, etc.) must be rejected with a typed,

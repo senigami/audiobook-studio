@@ -7,9 +7,8 @@ guard never has to special-case a NULL hash).
 
 start_offset/end_offset are intentionally left NULL for existing rows here —
 they are populated by Task 005's destructive collapse migration, which also
-adds the ux_seg_start/ux_seg_end unique indexes once real values exist (see
-01-map.md's schema section for why a unique index over the nullable columns
-is deferred rather than added now).
+adds the ux_seg_start/ux_seg_end unique indexes once real values exist (a unique
+index over the nullable columns is deferred rather than added now).
 """
 from __future__ import annotations
 
@@ -65,8 +64,8 @@ def migrate_001_render_block_foundations(conn: sqlite3.Connection) -> None:
 
     # Backfill text_hash for every existing row. Done in Python (SELECT +
     # executemany), not raw SQL — SQLite registers no `segment_text_hash`
-    # function (see the task file's correction after the frontier-tier pass
-    # caught a prior draft trying to call it as if it were one). Runs inside
+    # function (it is a
+    # Python helper only). Runs inside
     # the runner's single BEGIN IMMEDIATE transaction for this migration
     # entry, so atomicity is unaffected.
     rows = conn.execute(

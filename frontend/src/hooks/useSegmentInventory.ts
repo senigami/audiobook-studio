@@ -8,7 +8,7 @@ import type { SegmentRenderMonitorSegment, SegmentRenderPhase } from '@/componen
  * — every segment in the chapter's script (not just in-flight ones), merged
  * with the live `active_segments_map`.
  *
- * Pattern to imitate (per the task file): `useStudioChapter.ts`'s merge of
+ * Pattern to imitate: `useStudioChapter.ts`'s merge of
  * `job.active_segments_map` with a client-side fallback — this hook applies
  * the same shape of merge at a different grain (the whole chapter's static
  * segment list from the script-view endpoint, not a per-segment fallback).

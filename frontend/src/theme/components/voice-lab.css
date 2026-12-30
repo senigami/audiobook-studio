@@ -110,8 +110,7 @@
 }
 
 /* ---------------------------------------------------------------------------
- * ScriptEditor — ST-3 conversion (task 012, see design-docs/plans/active/
- * simplification/styling_separation_execution/tasks/012-st3-scripteditor.md)
+ * ScriptEditor — ST-3 conversion (task 012)
  * --------------------------------------------------------------------------- */
 
 .voice-field-label {
@@ -233,8 +232,7 @@
 }
 
 /* ---------------------------------------------------------------------------
- * Metadata editor modal + fields — ST-3 conversion (task 014, see
- * design-docs/plans/active/simplification/styling_separation_execution/)
+ * Metadata editor modal + fields — ST-3 conversion (task 014)
  * Shared field-pattern classes below are reused by the voice editor's
  * metadata/{IconUpload,ManySelect,OneSelect,TagsInput,chip}.tsx fields.
  * --------------------------------------------------------------------------- */
@@ -504,8 +502,7 @@
 }
 
 /* ---------------------------------------------------------------------------
- * Voice modals (New/Rename/Add Variant/Move Variant) — styling_separation_execution
- * task 006, shared patterns extracted from VoiceModals.tsx
+ * Voice modals (New/Rename/Add Variant/Move Variant) — shared patterns extracted from VoiceModals.tsx
  * --------------------------------------------------------------------------- */
 
 .voice-modal-overlay {
@@ -566,8 +563,7 @@
 
 
 /* ==========================================================================
-   VariantEditor (ST-3 task 010 — see design-docs/plans/active/simplification/
-   styling_separation_execution/tasks/010-st3-varianteditor.md)
+   VariantEditor (ST-3 task 010)
    ========================================================================== */
 
 .variant-editor__shell {

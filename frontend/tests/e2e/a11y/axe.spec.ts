@@ -1,9 +1,8 @@
 /**
  * Accessibility scan — axe-core via @axe-core/playwright
  *
- * Owner decision 2026-06-11 (doc 07 §4.2): run axe now; visual snapshots later.
- * Owner decision 2026-07-09 (design-docs/plans/active/final_release/08_release_sequence.md
- * Stage 5) set CI to non-blocking while violations were triaged. Release J (#321) fixed
+ * Owner decision 2026-06-11: run axe now; visual snapshots later.
+ * Owner decision 2026-07-09 set CI to non-blocking while violations were triaged. Release J (#321) fixed
  * them: the known-violations list is empty, no `test.fixme` remains, and the `a11y-axe`
  * job in `.github/workflows/ci.yml` is blocking. A new violation fails the build.
  *
@@ -35,7 +34,7 @@ import { expect, test, type Page } from '@playwright/test';
 const THEMES = ['light', 'dark'] as const;
 
 // Axe rule tags that map to "serious" and "critical" severity plus color-contrast.
-// We do NOT run the full wcag2aa suite as a gate here — that is a future step (doc 07 §4.3).
+// We do NOT run the full wcag2aa suite as a gate here — that is a future step.
 const AXE_TAGS = ['color-contrast', 'wcag2a', 'wcag2aa'];
 
 const fulfillJson = async (route: import('@playwright/test').Route, payload: unknown) => {

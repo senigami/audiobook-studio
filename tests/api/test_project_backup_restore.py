@@ -1,5 +1,5 @@
 """Tests for POST /api/projects/{project_id}/backups/{filename}/restore
-(synced_reader plan, Task 6b).
+(synced reader).
 
 Mirrors tests/domain/test_project_backup_bundle.py's fixture conventions
 (clean_db + TestClient). Per R2 (mock boundaries only), no mocking is

@@ -3,8 +3,7 @@ Tests for app/db/segment_alignment.align_render_blocks -- Task 002 of the
 segment-render-block redesign (#232). Extends align_segments' proven three-pass
 matcher to render-block grain: existing rows may contain multiple sentences each.
 
-See ~/.claude/plans/audiobook-factory/segment-render-block-redesign/tasks/
-002-resync-alignment-extension.md for the full spec this implements.
+See app/db/segment_alignment.py for the contract under test.
 
 Fixtures build fresh_sentences with split_into_sentences(preserve_gap=True) so
 concatenating them reproduces the "new" chapter text exactly, matching what the

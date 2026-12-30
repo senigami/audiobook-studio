@@ -125,7 +125,7 @@ def test_chapter_segments_sync_and_update(clean_db, client):
     sid = segs[0]["id"]
 
     # #232 Task 009: segment_order is a derived-on-write convenience column
-    # now (ordering authority is start_offset, per 01-map.md) with zero
+    # now (ordering authority is start_offset) with zero
     # frontend readers -- the API stops serving it even though the DB column
     # itself stays (segment_order remains a real, populated column; this is
     # a payload-shape change, not a schema change).

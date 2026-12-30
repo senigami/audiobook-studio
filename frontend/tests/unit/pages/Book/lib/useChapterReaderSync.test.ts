@@ -1,8 +1,8 @@
 /**
  * useChapterReaderSync.test.ts
  *
- * Tests for frontend/src/pages/Book/lib/useChapterReaderSync.ts (synced-reader
- * plan, Task 9 "entry points") — the shared wiring behind both the embedded
+ * Tests for frontend/src/pages/Book/lib/useChapterReaderSync.ts (synced
+ * reader) — the shared wiring behind both the embedded
  * ChapterReaderCard and the standalone ReaderPage.
  *
  * Mocks (R2 — boundaries outside the unit): `@/api` (fetchSegments — network),

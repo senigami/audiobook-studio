@@ -1,7 +1,7 @@
-"""Chapter timing sidecar generation (synced-reader task 003).
+"""Chapter timing sidecar generation (synced reader).
 
 Builds and writes the `<chapter_wav_stem>.timing.json` sidecar described by
-`design-docs/plans/active/synced_reader/01-timing-contract.md`, using the
+`design-docs/specs/data-model.md` "Chapter timing sidecar", using the
 `chapter_segment_timing` schema (version 1) validated by
 `app.domain.chapters.timing.validate_timing_sidecar`.
 
@@ -9,7 +9,7 @@ Duration measurement reads WAV headers directly via the stdlib `wave` module
 (frames / framerate * 1000, rounded to the nearest ms) -- no ffprobe subprocess
 per group. This module is pure computation plus one atomic file write: it does
 not touch the DB and does not reconstruct the ordered group/WAV-path list
-itself (that is the caller's job -- see Task 4 / `01-findings.md` §3).
+itself (that is the caller's job).
 """
 from __future__ import annotations
 

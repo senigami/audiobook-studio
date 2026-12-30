@@ -750,7 +750,7 @@ def sync_chapter_segments(chapter_id: str, text_content: str, conn=None):
         # granularity, then translates the result into per-row outcomes
         # (unchanged / split / deleted / re-homed) carrying fresh, whole-chapter
         # -recomputed start_offset/end_offset -- see app/db/segment_alignment.py
-        # and tasks/002-resync-alignment-extension.md for the full contract.
+        # for the full contract.
         alignment = align_render_blocks(existing, sentences)
 
         fresh_offsets = _fresh_offsets(sentences)

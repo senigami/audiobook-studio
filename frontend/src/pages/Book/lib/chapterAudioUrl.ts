@@ -6,7 +6,7 @@ import type { Chapter } from '@/types';
  * play button (`loadAndPlay({ scope: 'chapter', audioUrl, ... })`) and the
  * synced-reader wiring (`useReaderSync`'s `chapterAudioUrl` gate).
  *
- * Extracted to a shared function (synced-reader plan, Task 9) rather than
+ * Extracted to a shared function (synced reader) rather than
  * two independent inline expressions: `useReaderSync` gates on an exact
  * string match against `playerBus.audioUrl`, so a copy that drifts even
  * slightly (encoding, path shape) would silently break the reader's sync

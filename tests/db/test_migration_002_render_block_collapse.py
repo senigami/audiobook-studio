@@ -135,7 +135,7 @@ class TestUnrenderedGroupCollapse:
 
 
 class TestMixedRenderedUnrenderedBoundary:
-    """The trickiest case per the task file: a rendered group directly
+    """The trickiest case: a rendered group directly
     adjacent to unrendered content must not merge across that boundary."""
 
     def test_rendered_and_unrendered_runs_do_not_merge_across_the_boundary(self, db_path):
@@ -339,7 +339,7 @@ class TestCrlfCanonicalTextVsLfSegments:
 
 
 class TestDryRunIsolationSafety:
-    """Hard requirement from the task file: dry-run must run against a
+    """Hard requirement: dry-run must run against a
     filesystem copy, never the live path. Verified mechanically here by
     checksumming/mtime-checking the ORIGINAL file after running the report
     against an isolated copy."""

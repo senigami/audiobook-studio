@@ -197,7 +197,7 @@ def test_dispatch_seeds_completed_weight_from_persisted_done_segments():
 def test_dispatch_partial_scope_job_never_exceeds_full_progress():
     """A job whose script covers only PART of the chapter must never seed a
     percentage over 100% by crediting OTHER chapter segments outside its
-    own script's scope (the frontier-tier correction in the task file).
+    own script's scope.
     """
     run_schema_migrations()
     with get_connection() as conn:

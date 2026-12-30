@@ -1,8 +1,8 @@
 # Plugin Contract
 
 ```
-spec_version: 1.27.0
-updated: 2026-12-29
+spec_version: 1.28.1
+updated: 2026-12-30
 status: active
 sources:
   - app/engines/voice/sdk.py
@@ -35,6 +35,8 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.28.1 | 2026-12-30 | Corrections to the StudioPluginContext table: the bridge error type, forced job writes, and `update_queue_row` and `update_queue_item` defaults. |
+| 1.28.0 | 2026-12-30 | New "StudioPluginContext" section: every context method, written from `context.py`. |
 | 1.27.0 | 2026-12-29 | `cue_support` adds `values`, `labels` and `default`, so a voice that saves its own value can be judged; `cue_unsupported` accepts `intensity`. New `GET /api/engines/{id}/busy`. |
 | 1.26.0 | 2026-12-29 | Optional `behavior.cue_unsupported`; an engine already on may change a setting while unverified (turning one on still needs a passed check). |
 | 1.25.0 | 2026-12-29 | New optional `behavior.cue_models` and the engine detail field `cue_support`. |
@@ -346,6 +348,58 @@ version but are easy to get wrong when migrating an app_adapter off a direct
   wrapped function explicitly by keyword, filling the same defaults the real
   signature declares. Behaviour is identical, but a test asserting the old
   positional `(job_id, status)` call shape will fail and needs updating.
+
+---
+
+## StudioPluginContext
+
+`studio_plugin_sdk.StudioPluginContext` is how Studio-side plugin code (job handlers
+and app adapters) reaches the host, instead of importing `app.*`. A plugin gets it
+with `get_plugin_ctx(engine_id)`, one instance per engine id. The job handlers named
+in the manifest's `worker_logic` are called with the host's job arguments, not with a
+context. Each method is a thin wrapper over a host function;
+`studio_plugin_sdk/context.py` holds the signatures.
+
+`JobSpec` (`id`, `engine`, `kind`, `chapter_id`, `project_id`, `segment_ids`,
+`speaker_profile`, `is_bake`, `make_mp3`, `safe_mode`, `extra`) and `JobResult`
+(`status` of `done`, `failed` or `cancelled`, `error`, `output_wav`, `output_mp3`,
+`progress`) are the job data types.
+
+| Area | Method | Does |
+|---|---|---|
+| Job | `update_job_progress(job_id, ...)` | Writes the job fields passed (`None` means unchanged). Listeners are told whenever a field changes. `broadcast=True` (the default) is a forced write: it also tells them when nothing changed, and it skips the guards against moving status or progress backwards. On a finished job it can change fields or the final status, but it never puts the job back to running (a `queued` or `preparing` status resets a finished job, forced or not). |
+| Job | `update_job_fields(job_id, broadcast=False, ...)` | Writes any job fields, for render tracking that `update_job_progress` does not cover. |
+| Job | `is_cancelled(job_id)` | True when the job's status is `cancelled`; poll it at the top of each render loop. |
+| Job | `run_voice_job(job)` | Runs the shared voice build/test handler, passing it `job.extra`, and returns a `JobResult`. |
+| Events | `emit_segment_progress(chapter_id, segment_id, job_id, progress)` | Sends a `segments.progress` frame (0.0 to 1.0 within the segment). |
+| Events | `emit_segment_started(chapter_id, segment_id, job_id)`, `emit_segment_saved(..., audio_file_path, duration_sec)` | Pass an `event` field to the job broadcaster. They do not send a `segments.progress` frame: they send `jobs.lifecycle` and `chapters.progress` frames with status `queued`. No bundled plugin calls them. |
+| Events | `broadcast_segments_updated(chapter_id)` | Tells browsers to reload the chapter's segments. |
+| Events | `update_queue_row(job_id, status, progress, ...)` | Sends a queue invalidation only. Nothing is persisted. `message` is the reason text; without one, the reason text is built from `progress` and `status`. `eta_seconds` is not sent. |
+| Events | `update_queue_item(job_id, ...)` | Writes the queue row (`status`, `audio_length_seconds`, `force_chapter_id`, `output_file`, `error`, `chapter_scoped`). Leaving out `status` writes an empty status. |
+| Voice | `get_speaker_wavs(profile)` | Reference WAV paths as a list, empty when there are none. |
+| Voice | `get_voice_profile_dir(profile)` | The profile folder as a string. |
+| Voice | `get_voice_settings(profile)` | The profile's saved voice settings. |
+| Voice | `resolve_voice_preview_inputs(profile)` | `{"voice_ref", "voice_profile_dir"}` (see the app-adapter contract). |
+| Segments | `get_chapter_segments(chapter_id)` | The chapter's segment rows in order. |
+| Segments | `build_chunk_groups(segments, char_limit=None, default_profile=None)` | One render group per spoken row, as dicts with a `segments` list. `char_limit` is ignored. |
+| Segments | `load_chunk_segments(chapter_id, char_limit)` | The two calls above in one. |
+| Segments | `group_needs_render(group, pdir, force_rerender=False)` | True unless the group's WAV is a valid artifact and every member row is `done` and names it. |
+| Segments | `is_valid_segment_artifact(path)` | Exists, is not empty and, when it parses as WAV, lasts more than 0 and at most 3600 seconds. |
+| Segments | `update_segment(segment_id, ...)` | Updates one row. |
+| Segments | `update_segments_status_bulk(segment_ids, status)` | Sets the status of several rows without a broadcast. |
+| Segments | `cleanup_orphaned_segments(chapter_id)` | Deletes audio files in the chapter's segments folder that no row names. It deletes no rows. |
+| Segments | `get_chapter_segments_counts(chapter_id)` | `(done, total)`. |
+| Synthesis | `generate_via_bridge(engine, text, out_wav, ...)` | Synthesizes through the TTS Server; returns 0 on success, raises `EngineBridgeError`. |
+| Synthesis | `get_behavior(engine_id)` | The manifest's normalized `behavior` dict. |
+| Text | `get_text_chunk_limit(engine_id)`, `get_sanitize_categories(engine_id)` | The engine's chunk limit and safe-mode categories. |
+| Text | `sanitize_text(text, categories=None)`, `split_long_sentences(text, char_limit)` | Safe-mode cleanup; both return a string. |
+| Text | `get_lexicon(project_id)` | The book's `{"word", "replacement"}` entries, oldest first. |
+| Audio | `stitch_segments(segment_wavs, out_wav, ...)`, `wav_to_mp3(in_wav, out_mp3, ...)` | ffmpeg concat and transcode; both return the exit code and accept `on_output` and `cancel_check`. |
+| Audio | `get_audio_duration(path)`, `finalize_sample_artifact(wav_path)` | Seconds; and convert a sample to MP3, keeping the WAV if that fails. |
+| Paths | `get_chapter_dir(chapter_id, project_id=None)`, `get_voices_dir()` | Strings. |
+| Paths | `get_plugin_data_dir(engine_id=None)`, `subprocess_env(base=None)` | The plugin's writable folder, and a child-process environment with `STUDIO_PLUGIN_DATA_DIR` set. |
+| Settings | `get_setting(name, default=None)` | One of the plugin's own host settings. |
+| Logging | `log(message, level="info", job_id=None, engine_id=None)` | Server log plus the `tts.logs` topic. The queue never infers state from it. |
 
 ---
 

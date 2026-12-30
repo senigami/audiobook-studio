@@ -9,8 +9,7 @@ backend snaps independently of the frontend.
 TWIN: the identical algorithm lives in the frontend at
 ``frontend/src/pages/ChapterEditor/components/ScriptView.tsx``
 (``snapOffsetToWordBoundary``, task 001). If either side's snapping behavior
-changes, the other must be updated in lockstep -- see INV divergence-risk note
-in ``design-docs/plans/active/archive/span_word_boundary_snapping/01-map.md``.
+changes, the other must be updated in lockstep.
 """
 from __future__ import annotations
 
@@ -66,7 +65,7 @@ def _text_to_character(chapter_id: str) -> dict[str, str | None]:
 
 
 # --------------------------------------------------------------------------- #
-# Unit-level: the snapping helper itself (boundary cases from 01-map.md risks)
+# Unit-level: the snapping helper itself (boundary cases)
 # --------------------------------------------------------------------------- #
 
 def test_snap_offset_zero_unchanged():

@@ -1,9 +1,9 @@
 # Security
 
 ```
-spec_version: 1.8.1
+spec_version: 1.8.2
 status: active
-updated: 2026-12-27
+updated: 2026-12-30
 sources:
   - app/utils/pathing.py
   - app/core/security.py
@@ -31,6 +31,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.8.2 | 2026-12-30 | Removed a pointer to the deleted planning folder; no contract change. |
 | 1.8.1 | 2026-12-27 | Corrections: `is_relative_to` call sites, plugin import routes, how CodeQL runs. |
 | 1.8.0   | 2026-12-23 | **Try it probe and .docx import (#503).** (1) The Integrations "Try it" row asks `GET /api/v1/tts/engines` from the browser with no `Authorization` header and `credentials: 'omit'`, so the key is never sent anywhere new; `verify_api_key` answers it 403 (off) or 401 (on) before `rate_limit` runs, so the probe does not use up the rate limit. (2) Chapter import reads `.docx` with `zipfile` and `xml.etree`: a body over 64 MB unzipped is refused before it is read, a body that declares a DTD or entity, or is not UTF-8 (a UTF-16 body would hide a DTD from that byte check), is refused before parsing (no entity expansion), and any zip or parse error is a 400 with nothing stored. |
 | 1.7.0   | 2026-12-21 | **External API switch and generated key (#270):** the external API is off until turned on (`tts_api_enabled`, switch on Integrations). Turning it on generates `tts_api_key` with `secrets.token_urlsafe(32)` when none exists; the key is kept across off and on, and only Regenerate replaces it (the old key stops working at once). There is no open mode: enabled with an empty key is refused 403. The key is compared with `hmac.compare_digest` on bytes and never logged. A client cannot set `tts_api_key` through `POST /api/settings`. `GET /api/settings/tts-api-key` and `POST /api/settings/tts-api-key/regenerate` (no-store) and a write of `tts_api_enabled` are loopback-only (403 from another machine), like `lan_binding_enabled`. `GET /api/settings/tts-api` returns `{enabled, has_key}`. An existing install with a stored key and no stored `tts_api_enabled` is treated as enabled. An install left enabled with no key (open before 1.7.0) is refused until the key is first revealed, which generates and stores one; the key read and write share one state-lock hold so enable, reveal and regenerate never race to two keys. One key for 2.0; no named keys. |
@@ -111,7 +112,7 @@ Both forms are recognized by CodeQL's `py/path-injection` model as sanitizers wh
 
 `verify_api_key()` is an HTTPBearer FastAPI dependency applied to the external TTS API sub-app (`/api/v1/tts`) only. It is NOT applied to Studio's own internal routes.
 
-This scope includes the sub-app's own OpenAPI docs (`/api/v1/tts/docs`) and schema (`/api/v1/tts/openapi`). FastAPI's `docs_url`/`openapi_url` auto-registered routes are added via plain Starlette `add_route()`, which bypasses the FastAPI dependency-injection system — `dependencies=[...]` passed to the `FastAPI()` constructor does **not** protect them. `app/api/tts_api.py` therefore disables the auto-generated routes (`docs_url=None`, `openapi_url=None`, `redoc_url=None`) and serves `/docs`/`/openapi` itself as ordinary routes on the sub-app's router, so they inherit `verify_api_key` + `rate_limit` like every other route (found + fixed 2026-07-09; see `design-docs/plans/active/final_release/12_security_and_opportunities.md` S12).
+This scope includes the sub-app's own OpenAPI docs (`/api/v1/tts/docs`) and schema (`/api/v1/tts/openapi`). FastAPI's `docs_url`/`openapi_url` auto-registered routes are added via plain Starlette `add_route()`, which bypasses the FastAPI dependency-injection system — `dependencies=[...]` passed to the `FastAPI()` constructor does **not** protect them. `app/api/tts_api.py` therefore disables the auto-generated routes (`docs_url=None`, `openapi_url=None`, `redoc_url=None`) and serves `/docs`/`/openapi` itself as ordinary routes on the sub-app's router, so they inherit `verify_api_key` + `rate_limit` like every other route (found + fixed 2026-07-09).
 
 ### Behavior
 

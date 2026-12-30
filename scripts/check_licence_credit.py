@@ -5,7 +5,7 @@ Why: the credit line and the file names appear in many places (README, NOTICE.tx
 the voice licence, the About card, the wiki, the docs). One hand-edited copy
 that drifts makes the licence say one thing and the app another.
 
-Checks (see tasks/006 in the plan for the table):
+Checks:
   R1 LICENSE.txt is the canonical Apache-2.0 text (sha256).
   R2 the required licence files exist.
   R3 a few files contain required strings.

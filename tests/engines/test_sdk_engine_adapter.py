@@ -25,7 +25,7 @@ from studio_plugin_sdk.engine_errors import EngineRequestError
 
 
 # The seven methods the app-adapter contract requires, written as literals.
-# SDK 1.5 (plan 06 PL-5) dropped validate_environment and build_voice_asset.
+# SDK 1.5 (PL-5) dropped validate_environment and build_voice_asset.
 _EXPECTED_PROTOCOL_METHODS = frozenset(
     {
         "hooks",
@@ -192,7 +192,7 @@ class TestBaseVoiceEngineSharesTheSameImplementation:
         assert getattr(BaseVoiceEngine, attribute) is sdk_function
 
     def test_base_drops_the_stubs_removed_in_sdk_1_5(self) -> None:
-        """Plan 06 PL-5: the host base class no longer carries the two stubs."""
+        """PL-5: the host base class no longer carries the two stubs."""
         from app.engines.voice.base import BaseVoiceEngine
 
         for name in _DROPPED_IN_SDK_1_5:

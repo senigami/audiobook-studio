@@ -1,8 +1,8 @@
 /**
  * ReaderPage.test.tsx
  *
- * Tests for frontend/src/pages/Book/ReaderPage.tsx (synced-reader plan, Task 9
- * "entry points") — the standalone full-page reader route
+ * Tests for frontend/src/pages/Book/ReaderPage.tsx (synced
+ * reader) — the standalone full-page reader route
  * `/book/:bookId/chapter/:chapterId/reader`. A lightweight route-rendering
  * test (real `ReaderContainer`, real routing) — not a full e2e.
  *

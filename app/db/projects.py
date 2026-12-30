@@ -70,15 +70,14 @@ def get_project(project_id: str) -> Optional[Dict[str, Any]]:
                 )
             return dict(row) if row else None
 
-# Task 005 (north_star_screen_parity) — per-project workflow status, derived
+# Per-project workflow status, derived
 # from chapter-lifecycle aggregates already in the DB (no schema change, no
 # per-project round-trip, no filesystem scan). Owner-approved partial scope:
 # only 3 states are derivable this way — "drafting" (no chapter has been
 # chunked into segments yet), "casting" (some progress but not fully
 # rendered), "rendered" (every chapter's audio_status is 'done'). "Studio"
 # (actively rendering) and "Published" (assembled into an audiobook) are out
-# of scope for this pass — see design-docs/plans/active/
-# north_star_screen_parity/tasks/005-library-project-status.md.
+# of scope for this pass.
 _PROJECT_STATUS_AGGREGATE_SQL = """
     SELECT
         p.*,
@@ -116,7 +115,7 @@ def list_projects() -> List[Dict[str, Any]]:
         chapter_count = row.get("chapter_count", 0) or 0
         chapters_with_segments_count = row.pop("chapters_with_segments_count", 0) or 0
         chapters_rendered_count = row.get("chapters_rendered_count", 0) or 0
-        # Task 006 (north_star_screen_parity) — expose the raw counts (rather
+        # Expose the raw counts (rather
         # than popping them like chapters_with_segments_count, which has no
         # frontend use yet) so the Library "Continue" section can derive a
         # real, non-fabricated rendered-fraction percentage

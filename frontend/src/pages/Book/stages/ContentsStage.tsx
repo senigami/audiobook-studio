@@ -21,8 +21,7 @@ import type { Chapter } from '@/types';
 
 /**
  * Book-scoped bookmarks panel — every bookmark across every chapter in THIS
- * book (never other books; see design-docs/plans/active/north_star_screen_parity
- * task 010, Gate 2). Reuses the shared BookmarkList presentational component
+ * book (never other books). Reuses the shared BookmarkList presentational component
  * and store/bookmarks.ts as the single data source.
  */
 function ContentsBookmarksPanel({

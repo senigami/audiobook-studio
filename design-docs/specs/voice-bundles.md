@@ -1,7 +1,7 @@
 # Voice Bundle & Voice Directory Contract
 
 ```
-spec_version: 1.17.0
+spec_version: 1.18.0
 status: active
 sources:
   - app/domain/voices/manifest.py
@@ -14,20 +14,18 @@ sources:
   - design-docs/specs/voice-taxonomy.json
   - design-docs/specs/engine-bundle-template
   - design-docs/specs/voice-bundle-template
-  - design-docs/plans/active/final_release/04_voice_metadata_and_tagging.md
-  - design-docs/plans/reference/site_experience_north_star.md
-  - design-docs/plans/reference/site_redesign_rollout/07_phase_r5_platform.md
 ```
 
 > **TL;DR:** Voice assets live in a versioned two-level directory (`{VoiceName}/{VariantName}/`); portable bundles are zips with the same layout; all preview audio is MP3, reference samples are WAV, render output is WAV.
 
 ## Changelog
 
+| 1.18.0 | 2026-12-30 | New §6.5 "Hugging Face repo layout". §11.2: the icon prompt's home is `iconPrompt.ts`. Removed pointers to the deleted planning folder. |
 | 1.17.0 | 2026-12-29 | **Voices made in Studio export (#713).** §6.1/§6.3/§6.4: export works out `spec`, `spec_version`, `image` and `samples` when the stored `voice.json` lacks them, names the missing tags in its error, and carries `icon.png`. Import accepts `icon.png` and gives the copy a new `id` when the id is taken. |
 | 1.16.1 | 2026-12-27 | Correction: import checks versions; strict schema validation runs on export. |
 | 1.16.0  | 2026-12-23 | §11 rewritten for the Voices redesign (M4, #547 #548). The catalog grid and the separate Voice Lab page are one page: a voice list beside the voice editor, routed at `/voices/:id?` (`/voices` opens the first voice on a wide window; at phone width the list and the editor take turns). The list shows every voice under "All": a voice whose engine is off stays listed with an "Engine off" capsule, and one banner names the cause and offers the fix ("Turn on <engine>" when one engine would fix them, else Open Engines). Filters (engine, class, gender, age, tags) sit in one Filter menu. The editor header holds the name, "Used in N books" (new `GET /api/voices/usage`, §11.4) and Play sample; everything else is in one More menu. Below it: Sound rows (engine and its state, samples, variants), then About and Details as inset grouped label-value rows, Language as a menu of language names that still stores BCP-47 tags, and an empty many-value field reads "None". Deleting a voice from the editor keeps the page mounted, so the Undo window is the same as the list's. No bundle, data-shape or taxonomy change. |
 | 1.15.0  | 2026-12-17 | §11.3: for an engine that declares the `stock_voices` feature (plugin-contract.md 1.14.0), the variant's engine-config panel replaces the free-text REMOTE VOICE ASSET ID box with a searchable voice picker (list from `GET /api/engines/{id}/voices`, search by name or label, a play/pause button per voice with a preview, still a field to paste an id). The choice saves to the same `voice_asset_id` setting and reaches synthesis unchanged. Engines without the flag keep the plain id box. |
-| 1.14.0  | 2026-12-14 | §11.1: the copied icon prompt is now the owner's avatar style prompt (vector portrait, charcoal background, studio light from the upper left), kept verbatim in `iconPrompt.ts`, with the voice's description on its `Character:` line (archetype, composed and name-only paths; a placeholder when there is no voice). The prompt text's tracked home is `design-docs/plans/reference/site_redesign_rollout/11_voice_portrait_asset_prompt.md` (#353). |
+| 1.14.0  | 2026-12-14 | §11.1: the copied icon prompt is now the owner's avatar style prompt (vector portrait, charcoal background, studio light from the upper left), kept verbatim in `iconPrompt.ts`, with the voice's description on its `Character:` line (archetype, composed and name-only paths; a placeholder when there is no voice). The prompt text's tracked home is a planning file since removed (#353). |
 | 1.13.0  | 2026-12-09 | §6.3/§6.4 import hardening (#354): the upload is capped at the plugin upload ceiling (413). `import_voice_bundle()` rejects any member name containing a backslash or colon, requires each write target to resolve inside the staging root, caps member count and total uncompressed bytes through the `plugin_staging` bounded helpers, streams each member to disk in bounded chunks (never `ZipFile.read`), requires `voice.json` to declare a supported version (`spec_version` major 1, or the legacy `version` 2) and `bundle.json`, when present, to declare `schema_version` 1. The HTTP route runs the import in a threadpool. |
 | 1.12.0  | 2026-07-15 | §11 spec sync for voices-variants-round2 (tasks 001–009): the 4-tab Voice Lab shell (Overview/Samples/Variants/Test, `VoiceDetailTabs`) is retired — §11 status note, §11.2's page-composition table, and the icon-controls row now describe the shipped shape: a `<details open>` disclosure panel (voice-level metadata, ex-`OverviewTab`) above a single variant switcher (`VariantsSection`/`VariantsTab`) rendering one `VariantEditor`, which now also owns per-variant engine-config, test-text, and Record-mode sample capture (previously spread across the deleted `TestTab`/`SamplesTab`). Icon upload/replace moved off the old standalone Overview-tab section onto `VoiceDetailHeader`'s avatar directly (`useIconUpload`, upload/replace button + drag-and-drop on the image); the "copy icon prompt" button (§11.2, unchanged behavior) now sits next to it there instead of in `IconUpload.tsx`/Overview tab. §11.1's catalog-card content set corrected to match `VoiceCatalogCard`: default-voice status renders as a star badge (not a text pill), the avatar's ▶/⏸ preview is a hover/focus-reveal overlay (not a separate inline element), Build (or the phase-appropriate primary CTA) is the sole always-visible action button, and the ⋯ `ActionMenu` is Rename Voice / Export Voice Bundle / Set as App Default / Delete. No data-shape, bundle-contract, or taxonomy change — presentation-only correction. |
 | 1.11.0  | 2026-07-15 | §11.1's "Copy icon prompt" bullet incorrectly claimed catalog-card scope; the feature is Voice-Lab-only (owner decision, restated here to close DC-013). Restored the never-mounted icon-prompt affordance as an icon-only button next to the existing icon upload control in the Voice Lab Overview tab (`IconUpload.tsx`), reusing `buildIconPrompt()` (`frontend/src/pages/VoiceLab/iconPrompt.ts`, unchanged) unmodified. Hover/keyboard-focus reveals the built prompt via a native `title` tooltip; click copies to the clipboard, with a visible error on a rejected clipboard write. The orphaned old `VoiceIconControls.tsx` implementation (a separate "Copy icon prompt" text button, zero live imports) was deleted rather than re-mounted. |
@@ -223,6 +221,25 @@ Numbered WAV reference samples are included only when the export API is called w
 
 ---
 
+### 6.5 Hugging Face repo layout
+
+Voices are shared as Hugging Face Hub **model** repos holding loose files at the repo root (not a zip):
+
+```
+voice.json            # the voice's stored manifest
+README.md             # generated model card
+samples/preview.mp3   # the sample the card plays
+icon.png              # when the voice has one
+assets/<engine_id>/   # precomputed engine files, when the published variant has them
+```
+
+- **Discovery:** the tag `audiobook-studio-voice`. Upload sets it, and Studio's search filters on it.
+- **Card tags:** `audiobook-studio-voice`, `audiobook-studio-spec-v1`, `text-to-speech`, one `as-<field>-<value>` tag per attribute (`class`, `gender`, `age`, `accent`, `pace`, `language`, `style`, `tone`, `timbre`, `quality`, and `use` for `use_case`), then the free tags.
+- **Import from the Hub** takes the repo's audio files as reference samples and fills the description, languages and tags from the model card. It does not read `voice.json` or `assets/`.
+- **Versioning `spec_version` (`MAJOR.MINOR`):** adding an optional field is a minor change; renaming, removing or retyping a required field is a major change. Zip import refuses a major other than 1 (§6.3).
+
+---
+
 ## 7. Speaker vs. Voice Profile
 
 | Concept          | Definition                                                                 |
@@ -262,7 +279,7 @@ of the primary spoken language used for casting). A `tags` free-text array (patt
 
 - **Untagged voices MUST NOT produce an error.** Show a warning icon in the UI; do not block synthesis.
 - `class`, `gender`, and `age` become required when the user edits and saves a voice (required-on-edit), and are required for a valid distribution bundle (enforced by `voice.schema.json`).
-- Casting card recommendations use these attributes to score voice-to-character fit (see `design-docs/plans/active/final_release/04`).
+- Casting card recommendations use these attributes to score voice-to-character fit.
 
 ### 8.1 `provenance`
 
@@ -279,10 +296,8 @@ of the primary spoken language used for casting). A `tags` free-text array (patt
 
 A casting card is the recommendation payload returned by the casting API for matching a voice variant to a character.
 
-> Related research: `design-docs/plans/proposals/research_character_brief_extraction_and_persona_casting.md`
-> surveys persona-to-voice-casting prior art for the upstream stage that would produce
-> the `character` brief this contract's caller (`cast_voices()`) scores against — no
-> change to this contract's shape.
+> The upstream stage that would produce the `character` brief this contract's caller
+> (`cast_voices()`) scores against is tracked in #429.
 
 | Field             | Type    | Description                                              |
 |-------------------|---------|----------------------------------------------------------|
@@ -323,9 +338,7 @@ visual rule (pill tints, category colours) it **cross-references**
 > voice, speaker or voice folder goes back to `/voices`; the redirect waits for speakers and
 > voice details, and a known speaker id waits for its profiles.
 >
-> Canonical design sources: `proofs/505/mockups/m4-voices.html` (owner-approved),
-> `design-docs/plans/reference/site_experience_north_star.md` §5, and
-> `design-docs/plans/reference/site_redesign_rollout/07_phase_r5_platform.md`.
+> Canonical design source: `proofs/505/mockups/m4-voices.html` (owner-approved).
 
 ### 11.1 Toolbar and voice list
 
@@ -364,7 +377,7 @@ no engine falls back to the first ready engine), never from an engine id.
 - **Copy icon prompt** is the owner's avatar style prompt, verbatim, with only its
   `Character:` line built from the voice (archetype appearance, then composed attribute
   description, then the quoted voice name; `[CHARACTER_DESCRIPTION]` with no voice). The
-  prompt text lives in `design-docs/plans/reference/site_redesign_rollout/11_voice_portrait_asset_prompt.md`.
+  prompt text lives in `frontend/src/pages/VoiceLab/iconPrompt.ts`.
 - **Delete voice** hides the voice and its variants at once and shows the Undo toast; the
   request goes out after the undo window. Deleting the open voice returns to `/voices` on
   the same mounted page (the page-fade key is the same for every `/voices` path), so the

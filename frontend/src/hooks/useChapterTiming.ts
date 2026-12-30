@@ -8,7 +8,7 @@ export interface UseChapterTimingResult {
 }
 
 /**
- * Fetches the chapter timing sidecar (synced-reader plan, Task 5 route:
+ * Fetches the chapter timing sidecar (synced reader; route:
  * GET /api/projects/{projectId}/chapters/{chapterId}/timing) and returns
  * `{ groups, audioDurationMs }`, or `null` when no usable timing exists
  * (404 — no sidecar, stale, or invalid; treated as "no timing," not an

@@ -3,8 +3,7 @@
  *
  * Studio 2.0 does not yet localize any rendered surface. This module exists
  * as a scaffold for a future localization pass (see
- * design-docs/specs/interface-localization.md and
- * design-docs/plans/master_fix_plan/tasks/012-deferred-and-open-questions.md).
+ * design-docs/specs/interface-localization.md).
  *
  * Per design-docs/engineering-rules/modular_architecture.md, importing a module must not start
  * threads, register listeners, mutate global settings, or reconcile state.

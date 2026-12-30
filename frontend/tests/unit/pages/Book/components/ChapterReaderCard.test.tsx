@@ -2,7 +2,7 @@
  * ChapterReaderCard.test.tsx
  *
  * Tests for frontend/src/pages/Book/components/ChapterReaderCard.tsx
- * (synced-reader plan, Task 9 "entry points") — the embedded read-along
+ * (synced reader) — the embedded read-along
  * card. Covers: the chapterAudioUrl gate (a regression here would silently
  * break the reader's sync to `ChapterTable`'s own play button), and the
  * "Open Full Reader" link navigating to the standalone route.

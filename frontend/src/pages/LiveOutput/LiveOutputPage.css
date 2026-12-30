@@ -1,6 +1,5 @@
 /* LiveOutputPage — file-local classes extracted from inline styles.
-   See design-docs/plans/active/simplification/styling_separation_execution/
-   tasks/013-st3-liveoutputpage.md. No dedicated theme/components/*.css domain
+   No dedicated theme/components/*.css domain
    file exists for this page, so these classes are co-located here per the
    conversion procedure. */
 

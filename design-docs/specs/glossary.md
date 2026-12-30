@@ -1,14 +1,13 @@
 # SP18 — Terminology Glossary
 
 ```
-spec_version: 1.1.3
+spec_version: 1.1.4
 status: active
-updated: 2026-12-29
+updated: 2026-12-30
 created: 2026-08-26
 sources:
   - design-docs/specs/text-processing.md
   - design-docs/specs/progress-presentation.md
-  - design-docs/plans/active/parallel-segment-rendering/00-overview.md
   - app/domain/chunk_groups.py
   - frontend/src/pages/ChapterEditor/components/ScriptView.tsx
 ```
@@ -23,6 +22,7 @@ sources:
 
 | Version | Date       | Summary |
 |---------|------------|---------|
+| 1.1.4 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
 | 1.1.3 | 2026-12-29 | Correction: words can be selected and assigned (`range_assignments`), and a span is no longer always one sentence. |
 | 1.1.2 | 2026-12-27 | Provenance only: references to the deleted site mockup removed. |
 | 1.1.1 | 2026-12-27 | Correction: a `chapter_segments` row is now a render unit. |
@@ -38,7 +38,7 @@ sources:
 | **"segment"** (current code/spec, per `text-processing.md` Stage 5 — WRONG, to be renamed) | One sentence. A `chapter_segments` row now renders as one unit: it holds one sentence after a chapter's first import, and several when rows were grouped (#232). | `app/db/segments.py`, `chapter_segments` table, most of `app/orchestration/` |
 | **"segment"** (owner's ruling — CANONICAL going forward) | **The render block.** The unit that actually produces one audio file: several consecutive same-speaker spans merged together. Has a real start time and a real stop time. Currently implemented in code as "render group" / "chunk group" / "batch" — those three words are the owner's own workaround terminology, adopted specifically because every time he said "segment" out loud, the system kept hearing "sentence." | `app/domain/chunk_groups.py` (`rows_as_groups`; `build_chunk_groups` groups new rows), `text-processing.md` Stage 6, the `/render_groups` API |
 
-**Not new confusion.** `design-docs/plans/active/parallel-segment-rendering/00-overview.md` itself calls render groups "segments" in its own prose, in the same sentence it also uses "segment" for the sentence-level unit — the planning doc that built render batching already blurred the two, and code inherited that.
+**Not new confusion.** The planning overview for render batching itself called render groups "segments" in its own prose, in the same sentence it also uses "segment" for the sentence-level unit — the planning doc that built render batching already blurred the two, and code inherited that.
 
 **Execution status:** the rename DIRECTION is decided (above). Actually renaming `chapter_segments`, `segment_id`, `build_chunk_groups`, and every spec currently using "segment" in the Stage-5 sense is real, cross-cutting work — a DB-column-and-table rename plus an API contract change plus every spec that cites the old name — and is **not scoped or scheduled yet**. Until it lands, **the codebase's own identifiers still mean the OLD thing** (sentence-level) even though the WORD "segment," spoken or written in conversation or in new docs, now means the render block. Say which one you mean explicitly when precision matters, and expect existing code comments/specs to still read the old way until the rename work happens.
 

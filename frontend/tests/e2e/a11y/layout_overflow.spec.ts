@@ -2,7 +2,7 @@
  * Layout overflow check: no sideways scroll and no clipped toolbar on the main pages.
  *
  * Owner decision 2026-12-24 (#321): this replaces the viewport-by-theme screenshot snapshot
- * spec planned in final_release doc 07 Step 4. Snapshots were slow and brittle; this asserts
+ * spec that was planned. Snapshots were slow and brittle; this asserts
  * the two layout faults a snapshot would have caught, with no baselines to maintain.
  *
  * Sizes: phone (390x844), laptop (1024x768) and desktop (1440x900). Themes: light and dark, set through the

@@ -1,10 +1,10 @@
 # Design System
 
 ```
-spec_version: 1.41.3
+spec_version: 1.41.4
 status: active
 created: 2026-06-13
-updated: 2026-12-29
+updated: 2026-12-30
 sources:
   - frontend/src/theme/tokens.css
   - frontend/src/theme/base.css
@@ -31,8 +31,6 @@ sources:
   - design-docs/engineering-rules/frontend-interactions.md
   - design-docs/engineering-rules/frontend-ux.md
   - design-docs/specs/voice-tone.md
-  - design-docs/plans/reference/site_experience_north_star.md
-  - design-docs/plans/reference/site_redesign_rollout/
 ```
 
 > **TL;DR:** Every surface is themed through CSS variables in `tokens.css`, works in both light and dark, and is built from a small set of canonical shared primitives. Components consume tokens, never hardcoded colors; theming is `system | light | dark` driven by a `data-theme` attribute with a no-flash bootstrap; and chapter status is always rendered with `StatusOrb`, never a plain dot.
@@ -41,6 +39,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.41.4 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
 | 1.41.3 | 2026-12-29 | Muted script text on a hovered line uses the secondary text token, so it stays at 4.5 to 1 or more. |
 | 1.41.2 | 2026-12-29 | **Retry and refresh.** The failed bar's Retry is off while a render of the chapter is queued or running. The bar waits out bursts of line updates, and Needs attention reloads only when a job changes status. |
 | 1.41.1 | 2026-12-29 | **Failed lines and Needs attention.** The failed bar counts and shows from the chapter's own failed lines, so it matches the Queue page and stays until none is failed. Needs attention rows are 4.75rem with Show all on the left. |
@@ -110,7 +109,7 @@ It governs how UI looks and behaves consistently across pages — brand identity
 
 Specs and code are jointly authoritative. If this spec and the implementation disagree, resolve the drift explicitly by changing one or the other in the same PR.
 
-Throughout this spec, **current** marks behavior that ships in the running app today; **target** marks behavior that is approved and mocked but not yet wired into the real pages (implementation tracked in `design-docs/plans/reference/site_redesign_rollout/`).
+Throughout this spec, **current** marks behavior that ships in the running app today; **target** marks behavior that is approved and mocked but not yet wired into the real pages.
 
 ---
 
@@ -281,7 +280,7 @@ The toggle, route map, and navigation model are shared between the rail and the 
 
 ## 4. Type Scale
 
-The approved 6-step semantic type scale (owner decision U3, approved 2026-06-12 in `design-docs/plans/reference/site_experience_north_star.md` §12):
+The approved 6-step semantic type scale (owner decision U3, approved 2026-06-12):
 
 | Step | Size | Weight | Role |
 |------|------|--------|------|
@@ -329,7 +328,7 @@ Adoption is **complete on real pages** (recounted 2026-12-24): real pages (outsi
 
 This section governs the **presentation** of voice-attribute pills only. The attribute *values/vocabulary* (class, gender, age, language, accent, style, etc.) are owned by `voice-bundles.md` §8 and `design-docs/specs/voice-taxonomy.json` — do not duplicate them here.
 
-**Status: current.** The `--pill-*` tint tokens (class / gender / age / extended / tag, each with `-bg` / `-border` / `-text`, and light + dark values) are defined in `tokens.css`. The owner-approved styling (`design-docs/plans/reference/site_experience_north_star.md` §12) is **wired into the Voices page**: `VoicePillRow` / `voicePillsFromMetadata` (`frontend/src/pages/Voices/components/VoicePills.tsx`) consume the same tokens and are rendered by `VoiceCatalogCard` (catalog grid) and the Voice Lab header/pill row.
+**Status: current.** The `--pill-*` tint tokens (class / gender / age / extended / tag, each with `-bg` / `-border` / `-text`, and light + dark values) are defined in `tokens.css`. The owner-approved styling is **wired into the Voices page**: `VoicePillRow` / `voicePillsFromMetadata` (`frontend/src/pages/Voices/components/VoicePills.tsx`) consume the same tokens and are rendered by `VoiceCatalogCard` (catalog grid) and the Voice Lab header/pill row.
 
 Approved presentation rules:
 
@@ -393,7 +392,7 @@ The codebase uses a small set of `max-width` breakpoints across `theme/component
 
 Layouts MUST degrade gracefully on smaller screens (`design-docs/engineering-rules/frontend-interactions.md`): sticky controls and two-pane layouts must remain usable, and global navigation must remain reachable via the drawer below 768px.
 
-The **390px ChapterEditor tablet minimum** is a documented design **target** (the editor should remain operable down to ~390px width); it is **not** currently expressed as a hardcoded breakpoint in the theme CSS. Tracking lives in `design-docs/plans/reference/site_redesign_rollout/`.
+The **390px ChapterEditor tablet minimum** is a documented design **target** (the editor should remain operable down to ~390px width); it is **not** currently expressed as a hardcoded breakpoint in the theme CSS.
 
 ---
 
@@ -552,4 +551,3 @@ In dialogue surfaces (the Studio chapter editor, the Book/Screenplay/Stage views
 - Repository layout and frontend file-placement rules: [code-organization.md](code-organization.md)
 - Live-event / reconnecting state source: [live-events.md](live-events.md)
 - Informal interaction & UX guidance formalized here: `design-docs/engineering-rules/frontend-interactions.md`, `design-docs/engineering-rules/frontend-ux.md`
-- Redesign rollout (target tracking for type-scale tokens, pill tints, responsive minimums): `design-docs/plans/reference/site_redesign_rollout/`, `design-docs/plans/reference/site_experience_north_star.md`
