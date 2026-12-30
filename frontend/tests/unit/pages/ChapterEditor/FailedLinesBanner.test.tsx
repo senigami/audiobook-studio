@@ -142,6 +142,34 @@ describe('FailedLinesBanner: failed lines list and retry fallback', () => {
   });
 });
 
+describe('FailedLinesBanner: renders in progress and bursts of updates', () => {
+  beforeEach(() => {
+    vi.mocked(api.generateSegments).mockClear();
+    vi.mocked(api.fetchScriptView).mockClear();
+  });
+
+  it('does not offer Retry while a render of the chapter is queued or running', async () => {
+    chapterWith({ s1: 'timeout' });
+    render(<FailedLinesBanner chapterId="c1" renderActive />);
+    expect(await screen.findByTestId('failed-lines-retry')).toBeDisabled();
+    expect(screen.getByText(/waits for the current render/)).toBeInTheDocument();
+  });
+
+  it('keeps Retry off after it is accepted, until the new render shows up', async () => {
+    renderBanner({ s1: 'timeout' });
+    const retry = await screen.findByTestId('failed-lines-retry');
+    await userEvent.click(retry);
+    await waitFor(() => expect(retry).toBeDisabled());
+  });
+
+  it('reads the chapter once for a burst of line updates', async () => {
+    const { view } = renderBanner({ s1: 'timeout' });
+    await screen.findByTestId('failed-lines-banner');
+    for (const key of ['1', '2', '3']) view.rerender(<FailedLinesBanner chapterId="c1" refreshKey={key} />);
+    await waitFor(() => expect(api.fetchScriptView).toHaveBeenCalledTimes(2));
+  });
+});
+
 describe('failureRecovery', () => {
   it('maps every backend code and picks the most common', () => {
     for (const code of ['timeout', 'engine_unavailable', 'invalid_request', 'synthesis_failed']) {

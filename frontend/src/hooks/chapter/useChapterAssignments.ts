@@ -73,9 +73,6 @@ export const useChapterAssignments = (
     latestSpansRef.current = scriptViewData?.spans ?? [];
   }, [scriptViewData?.spans]);
   const toastKey = `assignment-failed-${chapterId}`;
-  // While Try again is on offer, later saves must not make the status say Saved.
-  const retryOfferedRef = useRef(false);
-
   // Each paint passes its own conflict handler; the collector reports a
   // conflict once, for whichever paint was latest.
   const onConflictRef = useRef<(() => void) | undefined>(undefined);
@@ -106,14 +103,16 @@ export const useChapterAssignments = (
         // The server's own refusal: sending it again would be refused again.
         emitToast(message, undefined, { tone: 'error' });
       } else {
-        retryOfferedRef.current = true;
         emitSaveFailed("Couldn't save your change", 'It is not on the chapter yet.', () => {
-          retryOfferedRef.current = false;
           setAssignFailed(false);
           void collector.retry(latestSpansRef.current);
         }, toastKey);
       }
       void loadChapter('assignment-error-rollback');
+    },
+    onNothingUnsent: () => {
+      setAssignFailed(false);
+      dismissToastByKey(toastKey);
     },
   });
 
@@ -127,12 +126,11 @@ export const useChapterAssignments = (
   useEffect(() => () => {
     collector.clear();
     dismissToastByKey(toastKey);
-    retryOfferedRef.current = false;
     setAssignFailed(false);
   }, [collector]);
   // A new gesture starts clean only when nothing earlier is still unsaved.
   const startWrite = useCallback(() => {
-    if (!collector.busy && !retryOfferedRef.current) setAssignFailed(false);
+    if (!collector.busy && !collector.hasUnsent) setAssignFailed(false);
   }, [collector]);
 
   const resolveVoice = useCallback((selectedCharacterId: string | null, selectedProfileName: string | null) => {
@@ -164,7 +162,7 @@ export const useChapterAssignments = (
         }),
       };
     });
-    entries.forEach(entry => collector.enqueueAssign(entry));
+    entries.forEach(entry => collector.enqueueAssign(entry, scriptViewData.spans));
     // A click is a whole gesture: flush at its end rather than waiting for the timer.
     await collector.flush();
   }, [scriptViewData, isCurrent, setScriptViewData, collector, startWrite]);

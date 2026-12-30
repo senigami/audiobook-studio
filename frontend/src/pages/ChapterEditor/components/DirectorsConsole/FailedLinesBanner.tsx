@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { api } from '@/api';
 import type { ScriptSpan } from '@/types';
@@ -12,6 +12,8 @@ interface FailedLinesBannerProps {
   reasons?: Record<string, string | undefined>;
   /** Changes when a render or the chapter's lines change, so the lines are read again. */
   refreshKey?: string;
+  /** A render of this chapter is queued or running, so a retry would queue its lines twice. */
+  renderActive?: boolean;
   /** Opens the mode where a line's voice is assigned. */
   onSwitchVoice?: () => void;
   /** Opens the engines page, where the engine's settings live. */
@@ -30,17 +32,25 @@ function plural(count: number, one: string, many: string): string {
  * next steps (retry only those lines, open the engine's settings, switch voice).
  */
 export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({
-  chapterId, reasons = {}, refreshKey = '', onSwitchVoice, onOpenEngineSettings, onShownChange,
+  chapterId, reasons = {}, refreshKey = '', renderActive = false, onSwitchVoice, onOpenEngineSettings, onShownChange,
 }) => {
   const [spans, setSpans] = useState<ScriptSpan[]>([]);
+  const readChapterRef = useRef<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void api.fetchScriptView(chapterId)
-      .then((view) => { if (!cancelled) setSpans(view.spans ?? []); })
-      // A failed read keeps what is on screen rather than hiding real failures.
-      .catch((error) => console.error('Failed to read the chapter lines', error));
-    return () => { cancelled = true; };
+    // Line updates come in bursts; rereads wait them out, as the editor's own loader does.
+    const delay = readChapterRef.current === chapterId ? 300 : 0;
+    const timer = setTimeout(() => {
+      readChapterRef.current = chapterId;
+      void api.fetchScriptView(chapterId)
+        .then((view) => { if (!cancelled) setSpans(view.spans ?? []); })
+        // A failed read keeps what is on screen rather than hiding real failures.
+        .catch((error) => console.error('Failed to read the chapter lines', error));
+    }, delay);
+    return () => { cancelled = true; clearTimeout(timer); };
   }, [chapterId, refreshKey]);
+  // The refresh key when Retry was accepted: the new job changes it.
+  const [sentAt, setSentAt] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [showLines, setShowLines] = useState(false);
   const listId = useId();
@@ -68,12 +78,13 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({
   const handleRetry = useCallback(() => {
     setRetrying(true);
     api.generateSegments(failedLineIds)
+      .then(() => setSentAt(refreshKey))
       .catch((e) => {
         console.error('Retry failed lines failed', e);
         emitToast("Couldn't retry those lines. Check the engine and try again.");
       })
       .finally(() => setRetrying(false));
-  }, [failedLineIds]);
+  }, [failedLineIds, refreshKey]);
 
   const shown = failedLineIds.length > 0;
   useEffect(() => {
@@ -89,7 +100,7 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({
       type="button"
       className={step === 'retry' ? 'btn-primary' : 'btn-glass'}
       onClick={handleRetry}
-      disabled={retrying}
+      disabled={retrying || renderActive || sentAt === refreshKey}
       data-testid="failed-lines-retry"
     >
       {retrying ? 'Retrying…' : retryLabel}
@@ -106,7 +117,7 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({
             ? `${failedLineIds.length.toLocaleString()} of ${plural(totalLines, 'line', 'lines')} failed`
             : `${plural(failedLineIds.length, 'line', 'lines')} failed`}
         </strong>
-        <span>Because {reason}.</span>
+        <span>Because {reason}.{renderActive ? ' Retry waits for the current render.' : ''}</span>
       </div>
       <div className="failed-lines__actions">
         {step === 'engine-settings' && onOpenEngineSettings && (

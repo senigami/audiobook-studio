@@ -47,6 +47,8 @@ interface DirectorsConsoleProps {
   failedReasons?: Record<string, string | undefined>;
   /** Changes when the failed lines may have. */
   failedRefreshKey?: string;
+  /** A render of this chapter is queued or running. */
+  renderActive?: boolean;
   onOpenEngineSettings?: () => void;
   /** Rendered chapter audio, when there is any; enables toolbar Play. */
   chapterAudioUrl?: string | null;
@@ -108,6 +110,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   chapterJob,
   failedReasons,
   failedRefreshKey,
+  renderActive,
   onOpenEngineSettings,
   chapterAudioUrl,
   onRenderChapter,
@@ -344,6 +347,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
       chapterId={chapterId}
       reasons={failedReasons}
       refreshKey={failedRefreshKey}
+      renderActive={renderActive}
       onSwitchVoice={() => requestSwitch(HOME_TOOL_ID)}
       onOpenEngineSettings={onOpenEngineSettings}
       onShownChange={setFailedShown}

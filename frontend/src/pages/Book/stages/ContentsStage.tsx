@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, Bookmark, ChevronDown, ChevronRight, ChevronUp } from 'lucide-react';
 import { api } from '@/api';
+import { countRenderedChapters } from '@/app/layout/bookToolbarModel';
 import { ChapterImportBar } from '@/pages/Book/components/ChapterImportBar';
 import { NewChapterDraft } from '@/pages/Book/components/NewChapterDraft';
 import { holdDraft } from '@/pages/Book/lib/newChapterDraft';
@@ -67,7 +68,7 @@ function ContentsBookmarksPanel({
 function usePublishReadiness(chapters: Chapter[]) {
   return useMemo(() => {
     const total = chapters.length;
-    const rendered = chapters.filter((ch) => ch.audio_status === 'done').length;
+    const rendered = countRenderedChapters(chapters);
     const allReady = total > 0 && rendered === total;
     return { total, rendered, allReady };
   }, [chapters]);

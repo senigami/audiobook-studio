@@ -20,6 +20,9 @@ export const NeedsAttention: React.FC<{ queue: ProcessingQueueItem[] }> = ({ que
   const [showAll, setShowAll] = useState(false);
   const firstNewRef = useRef<HTMLAnchorElement | null>(null);
 
+  // Progress ticks change the queue many times a second; only a status change can change this list.
+  const statuses = queue.map((job) => `${job.id}:${job.status}`).sort().join('|');
+
   useEffect(() => {
     let cancelled = false;
     void api.fetchProjects()
@@ -31,7 +34,7 @@ export const NeedsAttention: React.FC<{ queue: ProcessingQueueItem[] }> = ({ que
       })
       .catch((error) => console.error('Failed to load chapters that need attention', error));
     return () => { cancelled = true; };
-  }, [queue]);
+  }, [statuses]);
 
   useEffect(() => {
     if (showAll) firstNewRef.current?.focus();

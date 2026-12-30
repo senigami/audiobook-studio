@@ -1,6 +1,7 @@
 import { api } from '@/api';
 import type { ScriptAssignment, ScriptRangeAssignment, ScriptSpan, ScriptViewResponse } from '@/types';
-import { matchRange, paintedAt, type PaintedAt } from './rangeByPosition';
+import { supersede, type PaintEntry } from './keptPaints';
+import { matchRange, paintedAt } from './rangeByPosition';
 
 /**
  * Serializes Cast's assignment writes for one chapter.
@@ -33,21 +34,19 @@ export interface MutationCollectorCallbacks {
   onConflict: () => void;
   /** `words` is set for a waiting paint whose words can no longer be found. */
   onError: (error: unknown, words?: string) => void;
+  /** Newer paints have replaced every write that was waiting to be sent again. */
+  onNothingUnsent?: () => void;
 }
-
-type QueueEntry =
-  | { kind: 'assign'; assignment: ScriptAssignment }
-  | { kind: 'range'; range: ScriptRangeAssignment; painted: PaintedAt | null };
 
 /** Held drags flush on this cadence; discrete clicks flush at once. */
 const DEFAULT_FLUSH_INTERVAL_MS = 120;
 
 export class MutationCollector {
-  private queue: QueueEntry[] = [];
+  private queue: PaintEntry[] = [];
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private draining: Promise<ScriptViewResponse | undefined> | null = null;
   /** Writes the server never took, kept until they are sent again or the chapter changes. */
-  private unsent: QueueEntry[] = [];
+  private unsent: PaintEntry[] = [];
   /** The lines a retry is matched against, until a response brings newer ones. */
   private retrySpans: ScriptSpan[] | null = null;
 
@@ -71,15 +70,26 @@ export class MutationCollector {
     this.callbacks = callbacks;
   }
 
-  enqueueAssign(assignment: ScriptAssignment): void {
-    this.queue.push({ kind: 'assign', assignment });
-    this.scheduleFlush();
+  enqueueAssign(assignment: ScriptAssignment, spans: ScriptSpan[] = []): void {
+    this.enqueue({ kind: 'assign', assignment, spans });
   }
 
   /** `spans` are the lines the person painted on, so the words can be found again after a split. */
   enqueueRangeAssign(range: ScriptRangeAssignment, spans: ScriptSpan[] = []): void {
-    this.queue.push({ kind: 'range', range, painted: paintedAt(range, spans) });
+    this.enqueue({ kind: 'range', range, painted: paintedAt(range, spans), spans });
+  }
+
+  private enqueue(entry: PaintEntry): void {
+    if (this.unsent.length > 0) {
+      this.unsent = supersede(this.unsent, entry);
+      if (this.unsent.length === 0) this.callbacks.onNothingUnsent?.();
+    }
+    this.queue.push(entry);
     this.scheduleFlush();
+  }
+
+  get hasUnsent(): boolean {
+    return this.unsent.length > 0;
   }
 
   /** Send the writes that failed again, matched to the lines as they are now. */
@@ -138,7 +148,7 @@ export class MutationCollector {
   }
 
   /** The next request, or null for a waiting paint whose words can no longer be found. */
-  private takeBatch(newest: ScriptSpan[] | null, taken: QueueEntry[]): { assignments: ScriptAssignment[]; range_assignments: ScriptRangeAssignment[] } | null {
+  private takeBatch(newest: ScriptSpan[] | null, taken: PaintEntry[]): { assignments: ScriptAssignment[]; range_assignments: ScriptRangeAssignment[] } | null {
     const first = this.queue[0];
     if (first.kind === 'range') {
       this.queue.shift();
@@ -148,7 +158,7 @@ export class MutationCollector {
     }
     const assignments: ScriptAssignment[] = [];
     while (this.queue.length > 0 && this.queue[0].kind === 'assign') {
-      const entry = this.queue.shift() as Extract<QueueEntry, { kind: 'assign' }>;
+      const entry = this.queue.shift() as Extract<PaintEntry, { kind: 'assign' }>;
       taken.push(entry);
       assignments.push(entry.assignment);
     }
@@ -159,7 +169,7 @@ export class MutationCollector {
     let latest: ScriptViewResponse | undefined;
     while (this.queue.length > 0) {
       const chapterId = this.chapterId;
-      const taken: QueueEntry[] = [];
+      const taken: PaintEntry[] = [];
       const batch = this.takeBatch(latest?.spans ?? this.retrySpans, taken);
       if (!batch) {
         const [lost] = taken;
@@ -181,12 +191,17 @@ export class MutationCollector {
       } catch (error) {
         // Whatever is still queued was painted on top of the state that just
         // failed; sending it now would only fail the same way. It is kept so
-        // the person can send it again.
-        this.unsent.push(...taken, ...this.queue);
+        // the person can send it again, unless the server refused (409):
+        // that would be refused again, or would overwrite the newer copy.
+        const refused = error as { status?: number; base_revision_id?: string } | null;
+        if (refused?.status !== 409) {
+          for (const entry of [...taken, ...this.queue]) {
+            this.unsent = [...supersede(this.unsent, entry), entry];
+          }
+        }
         this.queue = [];
         // A newer revision names the server's one; any other 409 is a refusal
         // with its own message.
-        const refused = error as { status?: number; base_revision_id?: string } | null;
         if (refused?.status === 409 && refused.base_revision_id !== undefined) {
           this.callbacks.onConflict();
         } else {

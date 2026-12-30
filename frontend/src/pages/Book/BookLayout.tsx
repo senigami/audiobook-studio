@@ -17,6 +17,7 @@ import { LexiconPanel } from '@/pages/Book/components/LexiconPanel';
 import { DirectorsConsole } from '@/pages/ChapterEditor/components/DirectorsConsole';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { pickRelevantJob } from '@/utils/jobSelection';
+import { ACTIVE_STATUSES } from '@/utils/jobStatus';
 import { failureReasons } from '@/pages/ChapterEditor/components/DirectorsConsole/failureRecovery';
 import {
   BOOK_STAGE_LABELS,
@@ -218,6 +219,7 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
         chapterJob={chapterJob}
         failedReasons={failedReasons}
         failedRefreshKey={failedRefreshKey}
+        renderActive={chapterJobs.some((job) => ACTIVE_STATUSES.has(job.status))}
         onOpenEngineSettings={() => navigate('/engines')}
         chapterAudioUrl={chapterAudioUrl}
         // Until the chapter loads its size and audio are unknown, so a click would skip both confirms.

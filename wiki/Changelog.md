@@ -18,6 +18,9 @@ All notable changes to this project will be documented in this file.
 - Typing in a new chapter is kept even when Studio is slow to add it.
 - The failed-lines bar counts lines the same way **Needs attention** does, and stays until none is failed.
 - **Settings** no longer shows an engine that cannot speak by itself as the default.
+- **Try again** in **Cast** never undoes a voice you chose afterwards.
+- Retrying failed lines waits while the chapter is already rendering.
+- The header and the **Contents** page now agree on how many chapters are rendered.
 - Queueing just after startup says the engines are still starting.
 - **New voice** no longer offers an engine that cannot speak by itself, and a voice with a missing default version still works.
 
