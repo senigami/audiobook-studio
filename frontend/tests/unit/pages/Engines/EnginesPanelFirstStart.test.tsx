@@ -16,7 +16,7 @@ describe('EnginesPanel during first start', () => {
 
   it('dims the switch while the engine gets ready and follows the change with no reload', async () => {
     const fetch = vi.spyOn(api, 'fetchEngines')
-      .mockResolvedValueOnce([entry({ first_start: { version: 1, state: 'checking', error: null } })] as never)
+      .mockResolvedValueOnce([entry({ can_enable: true, first_start: { version: 1, state: 'checking', error: null } })] as never)
       .mockResolvedValue([entry({ enabled: true, verified: true, status: 'ready', first_start: null })] as never);
     render(<EnginesPanel />);
 

@@ -283,6 +283,39 @@ describe('Voices Tab Components', () => {
             fireEvent.click(screen.getAllByLabelText(/^More actions/)[1]);
             expect(await screen.findByRole('button', { name: /Regenerate/i })).toBeDisabled();
         });
+
+        it('says the engine is getting ready, not disabled, during its first check', async () => {
+            render(
+                <NarratorCard
+                    speaker={mockSpeaker}
+                    profiles={[{ ...mockProfile, engine: 'cloud_engine', preview_url: '/api/preview/vox', voice_asset_id: 'voice_123', is_rebuild_required: true }]}
+                    onRefresh={vi.fn()}
+                    onTest={vi.fn()}
+                    onDelete={vi.fn()}
+                    onMoveVariant={vi.fn()}
+                    onEditTestText={vi.fn()}
+                    onBuildNow={vi.fn()}
+                    testProgress={{}}
+                    requestConfirm={vi.fn()}
+                    buildingProfiles={{}}
+                    onAddVariantClick={vi.fn()}
+                    onSetDefaultClick={vi.fn()}
+                    onRenameClick={vi.fn()}
+                    isExpanded={true}
+                    onToggleExpand={vi.fn()}
+                    engines={[{ engine_id: 'cloud_engine', display_name: 'Cloud Engine', enabled: false, verified: true, cloud: true, status: 'ready', first_start: { version: 1, state: 'checking', error: null } } as any]}
+                />
+            );
+
+            expect(screen.getByTitle('Play Sample')).not.toBeDisabled();
+            expect(screen.getByText(/^Cloud Engine is getting ready\. Voices turn on by themselves\./)).toBeInTheDocument();
+            expect(screen.queryByText(/disabled or unavailable/i)).not.toBeInTheDocument();
+            // Regenerate is now consolidated into VariantEditor's ActionMenu overflow
+            // (task 009 chrome demotion) — open it (index 1: index 0 is the
+            // card-level ActionMenu) and confirm the item is disabled.
+            fireEvent.click(screen.getAllByLabelText(/^More actions/)[1]);
+            expect(await screen.findByRole('button', { name: /Regenerate/i })).toBeDisabled();
+        });
     });
 
     describe('Voice Portability (Import/Export)', () => {
