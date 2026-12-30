@@ -59,7 +59,7 @@ export interface LostPaint {
 type Body = { assignments: ScriptAssignment[]; range_assignments: ScriptRangeAssignment[] };
 
 /** `made` counts paints in the order the person made them. */
-type QueueEntry = { made: number; onLost?: () => void } & (
+type QueueEntry = { made: number; onLost?: () => void; onSaved?: () => void } & (
   | { kind: 'assign'; assignment: ScriptAssignment; lines: { id: string; painted: PaintedAt | null }[] }
   | { kind: 'range'; range: ScriptRangeAssignment; painted: PaintedAt | null }
   /**
@@ -162,26 +162,42 @@ export class MutationCollector {
    * again if lines move. `cueOnly` leaves every voice as it is. `onLost` is
    * called if the paint cannot be saved.
    */
-  enqueueAssign(assignment: ScriptAssignment, spans: ScriptSpan[] = [], cueOnly = false, onLost?: () => void): void {
+  enqueueAssign(assignment: ScriptAssignment, spans: ScriptSpan[] = [], cueOnly = false, onLost?: () => void, onSaved?: () => void): void {
+    if (cueOnly) {
+      this.enqueueCue([assignment], spans, onLost, onSaved);
+      return;
+    }
     const lines = assignment.span_ids.map((id) => ({ id, painted: paintedAt(wholeLine(id, spans), spans) }));
-    const byLine = this.byLine(assignment, spans, cueOnly);
+    const byLine = this.byLine(assignment, spans, false);
     this.enqueue(byLine
       ? {
-        ...byLine, made: ++this.made, onLost, asMade: { assignments: [assignment], range_assignments: [] },
+        ...byLine, made: ++this.made, onLost, onSaved, asMade: { assignments: [assignment], range_assignments: [] },
         parts: lines.flatMap(({ painted }) => painted ?? []),
       }
-      : { kind: 'assign', made: ++this.made, onLost, assignment, lines });
+      : { kind: 'assign', made: ++this.made, onLost, onSaved, assignment, lines });
   }
 
-  enqueueRangeAssign(range: ScriptRangeAssignment, spans: ScriptSpan[] = [], cueOnly = false, onLost?: () => void): void {
+  /**
+   * One cue added to, or removed from, several lines. It is one change, so no
+   * line is written when the words of another are already gone.
+   */
+  enqueueCue(assignments: ScriptAssignment[], spans: ScriptSpan[], onLost?: () => void, onSaved?: () => void): void {
+    this.enqueue({
+      ...this.byLine(assignments[0], spans, true)!, made: ++this.made, onLost, onSaved,
+      asMade: { assignments, range_assignments: [] },
+      parts: assignments.flatMap((a) => a.span_ids).flatMap((id) => paintedAt(wholeLine(id, spans), spans) ?? []),
+    });
+  }
+
+  enqueueRangeAssign(range: ScriptRangeAssignment, spans: ScriptSpan[] = [], cueOnly = false, onLost?: () => void, onSaved?: () => void): void {
     const painted = paintedAt(range, spans);
     const byLine = this.byLine(range, spans, cueOnly);
     this.enqueue(byLine
       ? {
-        ...byLine, made: ++this.made, onLost, asMade: { assignments: [], range_assignments: [range] },
+        ...byLine, made: ++this.made, onLost, onSaved, asMade: { assignments: [], range_assignments: [range] },
         parts: painted ? [painted] : [],
       }
-      : { kind: 'range', made: ++this.made, onLost, range, painted });
+      : { kind: 'range', made: ++this.made, onLost, onSaved, range, painted });
   }
 
   private byLine(made: Omit<ScriptAssignment, 'span_ids'>, spans: ScriptSpan[], cueOnly: boolean) {
@@ -256,9 +272,9 @@ export class MutationCollector {
     if (first.kind === 'assign' && !unmoved(first, spans)) {
       // Its lines were split or merged: send it by position, a line at a time.
       const { span_ids: _ids, ...voice } = first.assignment;
-      const { made, onLost } = first;
+      const { made, onLost, onSaved } = first;
       this.queue.splice(0, 1, ...first.lines.map(({ id, painted }): QueueEntry => (
-        { kind: 'range', made, onLost, range: { ...wholeLine(id, []), ...voice }, painted }
+        { kind: 'range', made, onLost, onSaved, range: { ...wholeLine(id, []), ...voice }, painted }
       )));
       first = this.queue[0];
     }
@@ -290,12 +306,12 @@ export class MutationCollector {
   private takeLine(entry: Extract<QueueEntry, { kind: 'byLine' }>, spans: ScriptSpan[]) {
     const taken: QueueEntry[] = [{ ...entry, parts: [...entry.parts] }];
     const body: Body = { assignments: [], range_assignments: [] };
+    if (!entry.parts.every((part) => firstPiece(part, spans))) {
+      this.queue.shift();
+      return { taken, missed: true, body };
+    }
     while (entry.parts.length > 0 && body.assignments.length + body.range_assignments.length === 0) {
-      const piece = firstPiece(entry.parts[0], spans);
-      if (!piece) {
-        this.queue.shift();
-        return { taken, missed: true, body };
-      }
+      const piece = firstPiece(entry.parts[0], spans)!;
       entry.parts.splice(0, 1, ...(piece.rest ? [piece.rest] : []));
       const change = entry.change(piece.span, piece.at);
       if (!change) continue;
@@ -363,6 +379,7 @@ export class MutationCollector {
         latest = result;
         this.known = result.spans;
         this.callbacks.adoptRevision(result.base_revision_id);
+        taken.forEach((entry) => entry.onSaved?.());
         const afterFailure = taken.some((e) => e.made > this.madeAtFailure);
         if (afterFailure) this.lost = [];
         this.callbacks.onFlushSuccess(result, this.queue.length === 0, afterFailure);

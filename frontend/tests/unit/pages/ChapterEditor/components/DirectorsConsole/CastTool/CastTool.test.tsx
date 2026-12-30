@@ -122,7 +122,7 @@ vi.mock('@/pages/ChapterEditor/components/QueueNotice', () => ({
 }));
 
 vi.mock('@/pages/ChapterEditor/components/ScriptView', () => ({
-  ScriptView: ({ viewMode, showSafeText, showNumbers, activeCharacterId, onAssign, onPaintTarget, paintArmed, brushSize, onMatchVoice, onOpenCue, onGenerateBatch, data }: any) => (
+  ScriptView: ({ viewMode, showSafeText, showNumbers, activeCharacterId, onAssign, onPaintTarget, paintArmed, brushSize, onMatchVoice, onOpenCue, onGenerateBatch, onAssignRange, data }: any) => (
     <div
       data-testid="script-view"
       data-view-mode={viewMode}
@@ -141,6 +141,7 @@ vi.mock('@/pages/ChapterEditor/components/ScriptView', () => ({
           <button type="button" data-testid={`match-${span.id}`} onClick={() => onMatchVoice?.(span)}>match</button>
           <button type="button" data-testid={`glyph-${span.id}`} onClick={() => onOpenCue?.(span.id, null)}>cue</button>
           <button type="button" data-testid={`words-${span.id}`} onClick={() => onPaintTarget?.({ kind: 'range', range: { start_span_id: span.id, start_offset: 0, end_span_id: span.id, end_offset: 4 }, anchorSpanId: span.id }, null)}>words</button>
+          <button type="button" data-testid={`selected-${span.id}`} onClick={() => onAssignRange?.({ start_span_id: span.id, start_offset: 0, end_span_id: span.id, end_offset: 2, character_id: 'char-1' }, [{ ...span, text: 'as seen' }])}>selected</button>
           <button type="button" data-testid={`render-${span.id}`} onClick={() => onGenerateBatch?.([span.id])}>render</button>
         </span>
       ))}
@@ -782,7 +783,7 @@ describe('CastTool painting', () => {
         rendering: {},
         performance: { delivery: { pace: 'slow', pitch: null, volume: null, pause_before_ms: null, pause_after_ms: null, emphasis: [] }, acting_note: 'voice catches' },
       },
-    }], expect.any(Function), { keepVoice: true });
+    }], expect.any(Function), { keepVoice: true, seen: expect.any(Array) });
   });
 
   it('clicking a cue glyph reopens the Cue Editor with that line’s cue', async () => {
@@ -854,7 +855,7 @@ describe('CastTool painting', () => {
       const words = await screen.findByTestId('words-s1');
       fireEvent.click(words);
       fireEvent.click(within(await screen.findByTestId('cue-editor')).getByRole('button', { name: 'Remove cue' }));
-      expect(latestStudioChapterState.handleScriptAssignRange.mock.calls.at(-1)?.[4]).toEqual({ performanceData: null, keepVoice: true, onLost: expect.any(Function) });
+      expect(latestStudioChapterState.handleScriptAssignRange.mock.calls.at(-1)?.[4]).toEqual({ performanceData: null, keepVoice: true, seen: expect.any(Array), onLost: expect.any(Function), onSaved: expect.any(Function) });
       toasts[0].action?.onClick();
       await waitFor(() => expect(api.saveScriptAssignments).toHaveBeenCalledWith('c1', restored('s1')));
       expect(api.saveScriptAssignments).toHaveBeenCalledTimes(1);
@@ -881,6 +882,14 @@ describe('CastTool painting', () => {
       toasts[0].action?.onClick();
       await waitFor(() => expect(toasts.at(-1)?.message).toBe('Could not undo. This line has changed.'));
       expect(api.saveScriptAssignments).not.toHaveBeenCalled();
+    });
+
+    it('keeps the Undo when some lines of the removal saved', async () => {
+      await removeCue();
+      dismissed.length = 0;
+      const options = latestStudioChapterState.handleScriptAssignEntries.mock.calls.at(-1)?.[2];
+      act(() => { options.onSaved?.(); options.onLost(); });
+      expect(dismissed).toEqual([]);
     });
 
     it('tells a conflict what to do now and asks for no reload', async () => {
@@ -961,6 +970,46 @@ describe('CastTool painting', () => {
       fireEvent.change(within(editor).getByLabelText('Acting note'), { target: { value: 'firm' } });
       fireEvent.click(save);
       await waitFor(() => expect(dismissed).toEqual(['cue-undo:s1']));
+    });
+  });
+
+  describe('lines that move between a click and the save', () => {
+    const redraw = (spans: unknown[]) => act(() => {
+      mockStudioChapter('c1', {
+        characters: [],
+        scriptViewData: { chapter_id: 'c1', base_revision_id: 'rev-2', paragraphs: [{ id: 'p', span_ids: spans.map((s: any) => s.id) }], spans, render_batches: [], audio_groups: [] },
+        handleScriptAssignEntries: latestStudioChapterState.handleScriptAssignEntries,
+      });
+      shell.setNumbers?.(true);
+    });
+    const saveNote = async () => {
+      const editor = await screen.findByTestId('cue-editor');
+      fireEvent.change(within(editor).getByLabelText('Acting note'), { target: { value: 'firm' } });
+      fireEvent.click(await within(editor).findByRole('button', { name: 'Save cue' }));
+    };
+
+    it.each([
+      ['the line is now another one', [line('s1', null, { text: 'other' }), line('new-1', null, { order_index: 1 })]],
+      ['the line is gone', [line('s9', null)]],
+    ])('a cue is sent with the lines seen when the editor opened: %s', async (_name, after) => {
+      const before = [line('s1', null)];
+      renderPainting(before);
+      fireEvent.keyDown(window, { key: 'p' });
+      fireEvent.click(await screen.findByTestId('paint-s1'));
+      redraw(after);
+      expect(screen.getByTestId('cue-editor')).toHaveTextContent('s1 text');
+      await saveNote();
+
+      const [entries, , options] = latestStudioChapterState.handleScriptAssignEntries.mock.calls.at(-1)!;
+      expect(entries.map((e: any) => e.span_ids)).toEqual([['s1']]);
+      expect(options.seen).toEqual(before);
+    });
+
+    it('a selection assigned from the toolbar is sent with the lines it was made on', async () => {
+      renderPainting([line('s1', null)]);
+      fireEvent.click(screen.getByTestId('arm-char-1'));
+      fireEvent.click(await screen.findByTestId('selected-s1'));
+      expect(latestStudioChapterState.handleScriptAssignRange.mock.calls.at(-1)?.[4]?.seen?.[0].text).toBe('as seen');
     });
   });
 

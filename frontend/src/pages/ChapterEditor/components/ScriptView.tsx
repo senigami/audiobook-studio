@@ -157,7 +157,8 @@ interface ScriptViewProps {
   playingSpanIds?: Set<string>;
   onPlaySpan?: (spanId: string) => void;
   onAssign?: (spanIds: string[]) => void;
-  onAssignRange?: (range: ScriptRangeAssignment) => void;
+  /** `seen` is the lines the selection was made on; the range names words in those. */
+  onAssignRange?: (range: ScriptRangeAssignment, seen: ScriptSpan[]) => void;
   activeCharacterId?: string | null;
   engines?: TtsEngine[];
   speakerProfiles?: SpeakerProfile[];
@@ -465,7 +466,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
   const [internalViewMode, setInternalViewMode] = useState<'book' | 'script' | 'stage'>('book');
   const [internalShowSafeText, setInternalShowSafeText] = useState(false);
   const [internalShowNumbers, setInternalShowNumbers] = useState(false);
-  const [pendingSelection, setPendingSelection] = useState<ScriptRangeAssignment | null>(null);
+  const [pendingSelection, setPendingSelection] = useState<{ range: ScriptRangeAssignment; seen: ScriptSpan[] } | null>(null);
   const [popoverPos, setPopoverPos] = useState<{ top: number; left: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const viewMode = controlledViewMode ?? internalViewMode;
@@ -670,7 +671,9 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
     return null;
   };
 
-  const handleSelection = () => {
+  const handleSelection = (event: React.MouseEvent) => {
+    // Releasing on the popover must not work the selection out again from lines that may have moved.
+    if ((event.target as Element).closest?.('.selection-popover')) return;
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || viewMode !== 'book') {
       setPendingSelection(null);
@@ -711,10 +714,13 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
     const endOffset = snapOffsetForServer(endText, range.endOffset, 'end');
 
     setPendingSelection({
-      start_span_id: startSpanId,
-      start_offset: startOffset,
-      end_span_id: endSpanId,
-      end_offset: endOffset,
+      range: {
+        start_span_id: startSpanId,
+        start_offset: startOffset,
+        end_span_id: endSpanId,
+        end_offset: endOffset,
+      },
+      seen: data.spans,
     });
 
     const rect = range.getBoundingClientRect();
@@ -1152,9 +1158,9 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
                 e.stopPropagation();
                 if (activeCharacterId) {
                   onAssignRange?.({
-                    ...pendingSelection,
+                    ...pendingSelection.range,
                     character_id: activeCharacterId
-                  });
+                  }, pendingSelection.seen);
                 }
                 setPendingSelection(null);
                 setPopoverPos(null);

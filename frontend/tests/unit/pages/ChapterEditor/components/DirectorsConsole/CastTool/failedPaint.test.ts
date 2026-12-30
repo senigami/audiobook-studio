@@ -16,7 +16,10 @@ function setup(server: Server) {
     getRevisionId: () => 'r', adoptRevision: vi.fn(), onFlushSuccess: vi.fn(), onConflict: vi.fn(),
     onError: vi.fn(), reload: vi.fn(async (): Promise<ScriptSpan[] | null> => server.spans()),
   };
-  return { collector: new MutationCollector('ch-1', callbacks, 100_000), callbacks };
+  const collector = new MutationCollector('ch-1', callbacks, 100_000);
+  // As on the page, which always shows lines before anything is clicked.
+  collector.see(server.spans());
+  return { collector, callbacks };
 }
 
 /** Paint `text`, as it reads on `view` (what the person can see). */
@@ -265,7 +268,7 @@ describe('a waiting change against one that saved first', () => {
       // Saving first, it is sent as it was made and clears the line's data.
       case 'stageOff': return { voice: who, note: waiting && !word.mark ? word.note : null, mark: false };
       case 'addCue': return word.mark && !wasMark ? word : { ...word, note: who, mark: false };
-      case 'removeCue': return word.mark ? (waiting ? word : { ...word, mark: false }) : { ...word, note: null };
+      case 'removeCue': return word.mark ? word : { ...word, note: null };
     }
   }
 
@@ -429,5 +432,35 @@ describe('paints that fail one after the other', () => {
     await collector.flush();
 
     expect(onLost).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a cue change on lines that are gone', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('saves no line of it when the words of one are gone', async () => {
+    const server = fakeServer({ data: cued('old') });
+    const { collector, callbacks } = setup(server);
+    const view = server.spans();
+    collector.see(view.map((span) => (span.id === 'b' ? { ...span, text: 'changed.' } : span)));
+    collector.enqueueCue(['a', 'b'].map((id) => ({ span_ids: [id], character_id: null, speaker_profile_name: null, performance_data: cued('new') })), view);
+    await collector.flush();
+
+    expect(server.sent).toHaveLength(0);
+    expect(callbacks.onError.mock.calls.at(-1)![1].map((p: { words: string }) => p.words))
+      .toEqual(['one two three four five.', 'six seven.']);
+  });
+
+  it('says what was saved when a later line of a removal fails', async () => {
+    const server = fakeServer({ data: cued('old') });
+    const { collector } = setup(server);
+    const onLost = vi.fn();
+    const onSaved = vi.fn();
+    save.mockImplementationOnce(save.getMockImplementation()!);
+    server.fail(500);
+    collector.enqueueCue(['a', 'b'].map((id) => ({ span_ids: [id], character_id: null, speaker_profile_name: null, performance_data: null })), server.spans(), onLost, onSaved);
+    await collector.flush();
+
+    expect(onSaved.mock.invocationCallOrder[0]).toBeLessThan(onLost.mock.invocationCallOrder[0]);
   });
 });

@@ -53,6 +53,8 @@ import type { PerformanceAnnotation } from '@/types/performanceScript';
 interface CueTarget {
   target: PaintTarget;
   anchor: LineAnchor | null;
+  /** The lines on screen when the editor opened; `target` names lines and words in these. */
+  seen: ScriptSpan[];
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -339,16 +341,18 @@ const CastToolBody: React.FC = () => {
   const brushWord = brushSize === 'word' ? 'a word' : brushSize === 'paragraph' ? 'a paragraph' : 'a sentence';
 
   const paintWords: typeof handleScriptAssignRange = (range, ...rest) => {
-    if (trackerRef.current) markWordsPainted(trackerRef.current, spans ?? [], range);
+    if (trackerRef.current) markWordsPainted(trackerRef.current, spans ?? [], range, rest[3]?.seen);
     return handleScriptAssignRange(range, ...rest);
   };
 
-  const paintVoice = (target: PaintTarget) => {
+  // `seen` is given when the words were picked before this click.
+  const paintVoice = (target: PaintTarget, seen?: ScriptSpan[]) => {
     if (!selectedCharacterId) return;
     if (target.kind === 'range') {
       // A voice over a stage direction makes it speech again.
-      const overStage = isStageDirection(spanById.get(target.range.start_span_id) ?? {});
-      void paintWords(target.range, selectedCharacterId, selectedProfileName, showConflict, overStage ? { performanceData: null } : undefined);
+      const start = (seen ?? spans ?? []).find((span) => span.id === target.range.start_span_id);
+      const extras = { ...(isStageDirection(start ?? {}) ? { performanceData: null } : {}), ...(seen ? { seen } : {}) };
+      void paintWords(target.range, selectedCharacterId, selectedProfileName, showConflict, Object.keys(extras).length ? extras : undefined);
       return;
     }
     const stageIds = target.spanIds.filter((id) => isStageDirection(spanById.get(id) ?? {}));
@@ -366,8 +370,8 @@ const CastToolBody: React.FC = () => {
     void handleScriptAssignEntries(entries, showConflict);
   };
 
-  const paintStage = (target: PaintTarget) => {
-    const extras = { performanceData: stageDirectionData() };
+  const paintStage = (target: PaintTarget, seen?: ScriptSpan[]) => {
+    const extras = { performanceData: stageDirectionData(), ...(seen ? { seen } : {}) };
     if (target.kind === 'range') {
       void paintWords(target.range, CLEAR_ASSIGNMENT, null, showConflict, extras);
       return;
@@ -378,11 +382,12 @@ const CastToolBody: React.FC = () => {
   const handlePaintTarget = (target: PaintTarget, anchor: LineAnchor | null) => {
     if (tool === 'voice') paintVoice(target);
     else if (tool === 'stage') paintStage(target);
-    else if (tool === 'cue') setCueTarget({ target, anchor });
+    else if (tool === 'cue') setCueTarget({ target, anchor, seen: latestSpansRef.current ?? [] });
   };
 
   const openCueFor = (spanId: string, anchor: LineAnchor | null) => {
-    setCueTarget({ target: { kind: 'spans', spanIds: [spanId], anchorSpanId: spanId }, anchor });
+    // Read from the ref: a line that did not redraw still holds an older copy of this.
+    setCueTarget({ target: { kind: 'spans', spanIds: [spanId], anchorSpanId: spanId }, anchor, seen: latestSpansRef.current ?? [] });
   };
 
   // Toasts still offering an Undo, with the lines each one covers.
@@ -401,10 +406,10 @@ const CastToolBody: React.FC = () => {
   // A removal saves at once, so the way back is an Undo. It reads the server's
   // current lines and writes through the same revision check as a paint, so it
   // works after Cast closes and never replaces a newer cue.
-  const prepareCueUndo = (target: PaintTarget) => {
-    const before = cuesUnder(target.kind === 'range' ? { range: target.range } : { lineIds: target.spanIds }, spans ?? []);
+  const prepareCueUndo = (target: PaintTarget, seen: ScriptSpan[]) => {
+    const before = cuesUnder(target.kind === 'range' ? { range: target.range } : { lineIds: target.spanIds }, seen);
     const ids = before.map((cue) => cue.id);
-    const knownIds = new Set(spanById.keys());
+    const knownIds = new Set(seen.map((span) => span.id));
     const chapter = activeChapterId;
 
     const key = `cue-undo:${ids.join(',')}`;
@@ -424,14 +429,17 @@ const CastToolBody: React.FC = () => {
       }
     };
 
+    let saved = false;
     return {
+      saved: () => { saved = true; },
       offer: (removal: Promise<unknown>) => {
         if (before.length === 0) return;
         cueUndosRef.current.set(key, { ids, knownIds });
         emitToast('Cue removed', { label: 'Undo', onClick: () => void restore(removal) }, { key });
       },
-      // The removal did not save, so there is nothing to undo.
+      // With nothing of the removal saved, there is nothing to undo.
       withdraw: () => {
+        if (saved) return;
         dismissToastByKey(key);
         cueUndosRef.current.delete(key);
       },
@@ -442,26 +450,27 @@ const CastToolBody: React.FC = () => {
     const current = cueTarget;
     setCueTarget(null);
     if (!current) return;
-    const { target } = current;
+    const { target, seen } = current;
+    const seenById = new Map(seen.map((span) => [span.id, span]));
     if (performance) withdrawCueUndo(target);
-    const undo = performance ? null : prepareCueUndo(target);
-    const onLost = undo ? { onLost: undo.withdraw } : {};
+    const undo = performance ? null : prepareCueUndo(target, seen);
+    const notify = undo ? { onLost: undo.withdraw, onSaved: undo.saved } : {};
     const offer = (removal: Promise<unknown>) => undo?.offer(removal);
     if (target.kind === 'range') {
-      const span = spanById.get(target.range.start_span_id);
+      const span = seenById.get(target.range.start_span_id);
       if (!span) return;
       offer(paintWords(
         target.range,
         span.character_id ?? CLEAR_ASSIGNMENT,
         span.speaker_profile_name,
         showConflict,
-        { performanceData: cueData(span, performance), keepVoice: true, ...onLost },
+        { performanceData: cueData(span, performance), keepVoice: true, seen, ...notify },
       ));
       return;
     }
     // A cue directs a line; the voice on it stays as it is.
     const entries: ScriptAssignment[] = target.spanIds
-      .map((id) => spanById.get(id))
+      .map((id) => seenById.get(id))
       .filter((span): span is ScriptSpan => Boolean(span))
       .map((span) => ({
         span_ids: [span.id],
@@ -469,7 +478,7 @@ const CastToolBody: React.FC = () => {
         speaker_profile_name: span.speaker_profile_name,
         performance_data: cueData(span, performance),
       }));
-    offer(handleScriptAssignEntries(entries, showConflict, { keepVoice: true, ...onLost }));
+    offer(handleScriptAssignEntries(entries, showConflict, { keepVoice: true, seen, ...notify }));
   };
 
   const matchVoice = (span: ScriptSpan) => {
@@ -664,7 +673,7 @@ const CastToolBody: React.FC = () => {
           : tool === 'voice' && selectedCharacterId
             ? `Painting ${armedCharacter?.name || 'Character'} · click ${brushWord}`
             : null;
-  const cueSpan = cueTarget ? spanById.get(cueTarget.target.anchorSpanId) : undefined;
+  const cueSpan = cueTarget?.seen.find((span) => span.id === cueTarget.target.anchorSpanId);
   const engineFor = (span: ScriptSpan) => engineForSpan(
     span,
     characters,
@@ -748,9 +757,9 @@ const CastToolBody: React.FC = () => {
               playingSpanIds={playingSegmentIds}
               onPlaySpan={(spanId) => playSegment(spanId, playbackQueue)}
               onAssign={(spanIds) => handleScriptAssign(spanIds, selectedCharacterId, selectedProfileName, showConflict)}
-              onAssignRange={(range) => {
-                if (tool === 'stage') paintStage({ kind: 'range', range, anchorSpanId: range.start_span_id });
-                else paintVoice({ kind: 'range', range, anchorSpanId: range.start_span_id });
+              onAssignRange={(range, seen) => {
+                if (tool === 'stage') paintStage({ kind: 'range', range, anchorSpanId: range.start_span_id }, seen);
+                else paintVoice({ kind: 'range', range, anchorSpanId: range.start_span_id }, seen);
               }}
               onPaintTarget={handlePaintTarget}
               paintArmed={paintArmed && !matchVoiceArmed}

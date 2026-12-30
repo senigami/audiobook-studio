@@ -28,6 +28,10 @@ export interface AssignExtras {
   keepVoice?: boolean;
   /** Called if the paint cannot be saved. */
   onLost?: () => void;
+  /** Called each time some of the paint is saved. */
+  onSaved?: () => void;
+  /** The lines the person saw, when they acted earlier than this call. */
+  seen?: ScriptSpan[];
 }
 
 function applyEntryOptimistically(span: ScriptSpan, entry: ScriptAssignment): ScriptSpan {
@@ -169,25 +173,34 @@ export const useChapterAssignments = (
   const handleScriptAssignEntries = useCallback(async (
     entries: ScriptAssignment[],
     onConflict?: () => void,
-    options?: { keepVoice?: boolean; onLost?: () => void }
+    options?: Pick<AssignExtras, 'keepVoice' | 'onLost' | 'onSaved' | 'seen'>
   ) => {
     if (!scriptViewData || !isCurrent() || entries.length === 0) return;
     onConflictRef.current = onConflict;
     noteSaved();
+    const seen = options?.seen ?? scriptViewData.spans;
+    const seenText = new Map(seen.map(span => [span.id, span.text]));
     setScriptViewData(prev => {
       if (!prev) return prev;
       return {
         ...prev,
         spans: prev.spans.map(span => {
           let next = span;
+          // An id whose text has changed since no longer names what was clicked.
+          if (seenText.get(span.id) !== span.text) return next;
           for (const entry of entries) {
-            if (entry.span_ids.includes(span.id)) next = applyEntryOptimistically(next, entry);
+            if (!entry.span_ids.includes(span.id)) continue;
+            // A cue change leaves the voice the line has now.
+            next = applyEntryOptimistically(next, options?.keepVoice
+              ? { ...entry, character_id: next.character_id, speaker_profile_name: next.speaker_profile_name }
+              : entry);
           }
           return next;
         }),
       };
     });
-    entries.forEach(entry => collector.enqueueAssign(entry, scriptViewData.spans, options?.keepVoice, options?.onLost));
+    if (options?.keepVoice) collector.enqueueCue(entries, seen, options.onLost, options.onSaved);
+    else entries.forEach(entry => collector.enqueueAssign(entry, seen, false, options?.onLost, options?.onSaved));
     // A click is a whole gesture: flush at its end rather than waiting for the timer.
     await collector.flush();
   }, [scriptViewData, isCurrent, setScriptViewData, collector, noteSaved]);
@@ -206,7 +219,7 @@ export const useChapterAssignments = (
       speaker_profile_name: profileName,
     };
     if (extras && 'performanceData' in extras) entry.performance_data = extras.performanceData ?? null;
-    await handleScriptAssignEntries([entry], onConflict, { keepVoice: extras?.keepVoice, onLost: extras?.onLost });
+    await handleScriptAssignEntries([entry], onConflict, extras);
   }, [resolveVoice, handleScriptAssignEntries]);
 
   const handleScriptAssignRange = useCallback(async (
@@ -230,7 +243,7 @@ export const useChapterAssignments = (
     onConflictRef.current = onConflict;
     // No optimistic paint: the server decides where the split lands.
     noteSaved();
-    collector.enqueueRangeAssign(entry, scriptViewData.spans, extras?.keepVoice, extras?.onLost);
+    collector.enqueueRangeAssign(entry, extras?.seen ?? scriptViewData.spans, extras?.keepVoice, extras?.onLost, extras?.onSaved);
     await collector.flush();
   }, [scriptViewData, isCurrent, resolveVoice, collector, noteSaved]);
 

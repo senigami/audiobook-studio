@@ -55,7 +55,7 @@ describe('ScriptView range offsets', () => {
     fireEvent.mouseUp(container.querySelector('.script-view-container')!);
     fireEvent.click(container.querySelector('.selection-assign-btn')!);
 
-    expect(onAssignRange).toHaveBeenCalledWith(expect.objectContaining({ start_offset: 6, end_offset: 9, character_id: 'marcus' }));
+    expect(onAssignRange).toHaveBeenCalledWith(expect.objectContaining({ start_offset: 6, end_offset: 9, character_id: 'marcus' }), expect.any(Array));
     expect(Array.from(EMOJI_LINE).slice(6, 9).join('')).toBe('now');
   });
 
@@ -70,7 +70,23 @@ describe('ScriptView range offsets', () => {
     fireEvent.mouseDown(container.querySelector('.selection-assign-btn')!);
     fireEvent.click(container.querySelector('.selection-assign-btn')!);
 
-    expect(onAssignRange).toHaveBeenCalledWith(expect.objectContaining({ start_offset: 0, end_offset: 22, character_id: 'marcus' }));
+    expect(onAssignRange).toHaveBeenCalledWith(expect.objectContaining({ start_offset: 0, end_offset: 22, character_id: 'marcus' }), expect.any(Array));
+  });
+
+  it('hands Assign the lines the selection was made on, after a redraw', () => {
+    const onAssignRange = vi.fn();
+    const seen = dataWith(span('s1', 'sat down'));
+    const view = (data: ScriptViewResponse) => <ScriptView data={data} characters={[]} pendingSpanIds={new Set()} activeCharacterId="marcus" onAssignRange={onAssignRange} />;
+    const { container, rerender } = render(view(seen));
+    selectInside(textNodeOf('s1'), 4, 8);
+    fireEvent.mouseUp(container.querySelector('.script-view-container')!);
+    rerender(view(dataWith(span('s1', 'sat '))));
+    const assign = container.querySelector('.selection-assign-btn')!;
+    fireEvent.mouseDown(assign);
+    fireEvent.mouseUp(assign);
+    fireEvent.click(container.querySelector('.selection-assign-btn')!);
+
+    expect(onAssignRange).toHaveBeenCalledWith(expect.objectContaining({ start_offset: 4, end_offset: 8 }), seen.spans);
   });
 
   it('offers no range assignment while safe text that differs from the source is shown', () => {
@@ -120,7 +136,7 @@ describe('ScriptView range offsets', () => {
     fireEvent.mouseUp(container.querySelector('.script-view-container')!);
     fireEvent.click(container.querySelector('.selection-assign-btn')!);
 
-    expect(onAssignRange).toHaveBeenCalledWith(expect.objectContaining({ start_offset: 4, end_offset: 7 }));
+    expect(onAssignRange).toHaveBeenCalledWith(expect.objectContaining({ start_offset: 4, end_offset: 7 }), expect.any(Array));
   });
 
   it('the word brush after an emoji posts code-point offsets', () => {

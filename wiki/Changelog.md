@@ -17,6 +17,8 @@ All notable changes to this project will be documented in this file.
 - A voice in **Cast** that cannot be saved now says which words to paint again, and the page shows what was really saved.
 - Adding or removing a cue changes only the cue, even while another paint is still saving.
 - Painting quickly in **Cast** no longer puts a voice on the wrong word or misses one.
+- A cue or selection now lands on the words you picked, even if the lines change while the editor is open.
+- **Undo** stays when only part of a cue removal fails to save.
 - When several paints fail to save, the message names all of them. A cue that could not be removed no longer offers Undo.
 - If a chapter was changed somewhere else, **Cast** shows the newest version and asks you to paint the named words again.
 - If Undo cannot bring every removed cue back, Studio says some words were left as they are.

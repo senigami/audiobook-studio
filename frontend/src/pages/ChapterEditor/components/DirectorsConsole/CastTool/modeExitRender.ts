@@ -1,4 +1,5 @@
 import type { ScriptRangeAssignment, ScriptSpan } from '@/types';
+import { matchRange, paintedAt } from './rangeByPosition';
 
 /**
  * What leaving Cast has to render: every line's voice when Cast opened,
@@ -48,8 +49,11 @@ export function markSent(tracker: CastTracker, covered: Promise<ScriptSpan[]>): 
 }
 
 /** Records a word paint: its lines lost their audio, even when painted back to the old voice. */
-export function markWordsPainted(tracker: CastTracker, spans: ScriptSpan[], range: ScriptRangeAssignment): void {
+export function markWordsPainted(tracker: CastTracker, spans: ScriptSpan[], painted: ScriptRangeAssignment, seen: ScriptSpan[] = spans): void {
   tracker.wordsPainted = true;
+  // `painted` names lines as the person saw them.
+  const words = paintedAt(painted, seen);
+  const range = (words && matchRange(painted, words, spans)) || painted;
   const start = spans.findIndex((span) => span.id === range.start_span_id);
   const end = spans.findIndex((span) => span.id === range.end_span_id);
   if (start < 0 || end < start) return;
