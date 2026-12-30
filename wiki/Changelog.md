@@ -21,6 +21,7 @@ Everything below, down to 1.8.5, went into 2.0. The dates and build numbers are 
 ### [Fixed] - 2026-12-30 (release check fixes)
 
 - **A new install says what it is doing:** Welcome, Engines, Cast, Contents, Voices and the voice lists say XTTS (Local) is getting ready, change by themselves when it is on, and offer **Try again** on Engines if it fails. A slow download is no longer cut off after five minutes.
+- **The same words everywhere while voices get ready:** the chapter editor, voice pages, tooltips and error messages say the engine is getting ready or could not get ready, instead of asking you to turn it on. A passed **Verify** clears a failed first check, and a voice on an engine with no key says it needs one.
 - **Voice lists use words:** an unusable voice says why under its name.
 - **Phone:** **Download** and **Delete** on Publish and **Add** on Cast are on screen.
 - **After a crash:** a failed job no longer shows as finalizing, the bar left by a finished retry goes away, and a refused retry gives the real reason.

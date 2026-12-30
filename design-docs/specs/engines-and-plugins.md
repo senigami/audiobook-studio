@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.21.0
+spec_version: 1.21.1
 updated: 2026-12-30
 status: active
 sources:
@@ -29,6 +29,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.21.1 | 2026-12-30 | Only the newest first check changes anything; a passed Verify by hand clears a failed one; render and voice refusals name the check instead of calling the engine off, and a restarting engine server is reported as starting. |
 | 1.21.0 | 2026-12-30 | **First start is visible.** Engine lists carry `first_start` (checking or failed), each change is announced on `system.events`, the first check waits up to two hours for a slow download, and `POST /api/engines/{id}/first-start/retry` runs it again. |
 | 1.20.1 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
 | 1.20.0 | 2026-12-29 | **A failed first-start check runs again (#716).** It used to be final for that engine version, so closing Studio while the model was still downloading left XTTS off. It now runs again at the next start, up to 3 failed checks per version, counted in the optional `failed_checks`. A check cut off by quitting isn't counted. |
@@ -229,6 +230,16 @@ start Studio checks it in the background instead (#635, ADR-0016).
 - **Try again:** `POST /api/engines/{id}/first-start/retry` starts the check again on its own
   thread and returns at once, with the engine already `checking`. It ignores the failed-check
   count; a user choice still wins. 404 for an engine first start does not own.
+- **Newest check only:** each check holds its own token. A check that is no longer the newest (Try
+  again was pressed, or a Verify by hand passed) changes neither the shown state nor the stored
+  record, even if it is still waiting out its 30 seconds.
+- **Verify by hand:** a passed `POST /api/engines/{id}/verify` while no check is running clears a
+  failed state and the stored failure, and sends `cleared`. The engine stays off until the user
+  turns it on or the next start does.
+- **Refusals:** while `first_start` is set, the render and voice routes answer with "{name} is
+  getting ready. Voices turn on by themselves." or "{name} couldn't get ready. Voices can't speak
+  yet." While the engine server is unhealthy and restarts, render routes answer 503 "Engines are
+  still starting. Try again in a moment." and never call an engine disabled.
 - **Download size:** the optional manifest field `resource.download_mb` (plugin-contract.md).
 - **Pages:** Welcome, Engines, Cast, Contents, Voices and the voice pickers say the engine is
   getting ready, or that it failed with a way to Engines, using its `display_name`. None of them
