@@ -12,8 +12,7 @@ That one line replaces `.git/hooks/` wholesale, so both hooks here take over tog
 - **`pre-commit`** — applies Ruff and ESLint auto-fixes and re-stages the files that were
   already staged.
 - **`pre-push`** reads the refs git feeds it on stdin and gates **what is actually being pushed**,
-  not the working tree: tracked-link resolution, plan-doc status evidence (only when
-  `design-docs/plans/` changed, see `design-docs/plans/README.md`), Ruff, pytest, ESLint, Vitest. A new remote branch is
+  not the working tree: tracked-link resolution, Ruff, pytest, ESLint, Vitest. A new remote branch is
   compared against `origin/studio-2.0`; an existing one against the sha the remote already has,
   keeping only files where the branch also differs from its merge base with `origin/studio-2.0`, so
   files a merge of studio-2.0 brought in are not gated again (they passed studio-2.0's own gates;
