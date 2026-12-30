@@ -209,7 +209,8 @@ export function ChapterTable({
           const activeJob = pickChapterJob(chapter, jobs);
           const lifecycle = deriveChapterLifecycle(chapter);
           // Only stands in for "Not rendered"; data that says more wins.
-          const capsule = CAPSULES[lifecycle] ?? (justRendered.has(chapter.id) ? CAPSULES.Rendered : undefined);
+          const standIn = !CAPSULES[lifecycle] && justRendered.has(chapter.id);
+          const capsule = standIn ? CAPSULES.Rendered : CAPSULES[lifecycle];
           const subtitleId = `chapter-subtitle-${chapter.id}`;
           // A row that opens its chapter leaves nothing selected behind.
           const selected = !onOpenChapter && selectedChapterId === chapter.id;
@@ -259,13 +260,15 @@ export function ChapterTable({
               onClick={() => { if (!draggedRef.current) (onOpenChapter ?? onSelectChapter)(chapter.id); }}
             >
               <span className="chapter-table__number" aria-hidden="true">{index + 1}</span>
-              <StatusOrb
-                chap={chapter}
-                activeJob={activeJob}
-                queuePending={!activeJob && chapter.audio_status === 'processing'}
-                doneSegments={chapter.done_segments_count}
-                totalSegments={chapter.total_segments_count}
-              />
+              <span className="chapter-table__orb">
+                <StatusOrb
+                  chap={standIn ? { ...chapter, audio_status: 'done', has_wav: true } : chapter}
+                  activeJob={activeJob}
+                  queuePending={!activeJob && !standIn && chapter.audio_status === 'processing'}
+                  doneSegments={standIn ? chapter.total_segments_count : chapter.done_segments_count}
+                  totalSegments={chapter.total_segments_count}
+                />
+              </span>
 
               <div className="chapter-table__title">
                 {renamingId === chapter.id ? (

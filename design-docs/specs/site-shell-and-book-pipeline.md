@@ -253,12 +253,12 @@ The stages MUST be real routes. The route itself is authoritative for which stag
 Manuscript owns chapter organization and source-text editing:
 
 - Chapter list with reorder, rename, add/import, render, reset audio, delete, and export-sample actions. There are no column headers.
-- Each row shows the chapter number, its `StatusOrb` (state icon, and a ring for finished segments out of all of them, also while a job is active), the title over a subtitle (word count, and the audio length when there is audio), a status capsule ("Rendered", "Changed", "Error") or plain "Not rendered", a Play button when there is audio, the row menu and a chevron. While a job is active the progress bar takes the capsule and Play place and the menu offers only Rename. At narrow widths (≤640px) the capsule is hidden.
+- Each row shows the chapter number, its `StatusOrb` (state icon, and a ring for finished segments out of all of them; the counts come from the chapter list, so they do not move during a render, and phones drop the orb while the progress bar shows), the title over a subtitle (word count, and the audio length when there is audio), a status capsule ("Rendered", "Changed", "Error") or plain "Not rendered", a Play button when there is audio, the row menu and a chevron. While a job is active the progress bar takes the capsule and Play place and the menu offers only Rename. At narrow widths (≤640px) the capsule is hidden.
 - A click anywhere on the row opens the chapter; Play, the menu and the progress bar do not. The title is the row's one keyboard control for opening, so no button is nested in another. The pointer passes through it to the row, because a drag cannot start on a button.
 - Dragging any part of a row that is not a button or field reorders it. A drag never opens the chapter and selects no text.
 - Rename is in the row menu. The title becomes a field: Enter or leaving it saves, Escape cancels, and Enter and Escape return focus to the menu button.
 - When every chapter is rendered, a quiet "Book ready" line in the header opens Publish. New chapter is the stage's only filled button.
-- Lifecycle capsules derived from chapter data, not from a backend lifecycle field. One exception: between a chapter render finishing and the refreshed chapter arriving, the row reads "Rendered" from the job instead of "Not rendered".
+- Lifecycle capsules derived from chapter data, not from a backend lifecycle field. One exception: between a chapter render finishing and the refreshed chapter arriving, the row, orb included, reads "Rendered" from the job instead of "Not rendered".
 - Selected chapter preview/edit surface.
 - A lightweight manuscript analysis strip in the preview/edit column with chars, words, sentences, segments, and estimated generation time when available.
 - Focus mode for a distraction-free writing view that auto-collapses the rail and restores it on exit.

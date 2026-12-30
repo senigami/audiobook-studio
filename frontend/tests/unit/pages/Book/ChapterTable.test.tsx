@@ -635,6 +635,7 @@ describe('ChapterTable', () => {
     rerender(<ChapterTable {...props} chapters={unrendered} jobs={job('done')} />);
     expect(row()).toHaveTextContent('Rendered');
     expect(row()).not.toHaveTextContent('Not rendered');
+    expect(within(row()).getByRole('img', { name: 'WAV rendered (in sync)' })).toBeInTheDocument();
 
     // A reload that brings the same data keeps the finished state.
     rerender(<ChapterTable {...props} chapters={unrendered.map((chapter) => ({ ...chapter }))} jobs={job('done')} />);
