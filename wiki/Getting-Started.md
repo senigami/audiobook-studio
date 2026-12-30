@@ -42,6 +42,8 @@ The launcher:
 
 If the XTTS setup fails (an unsupported platform or Python, or a network problem), the launcher prints a warning and finishes the install anyway, then starts Studio with XTTS marked unavailable, so you can still use cloud engines while you sort it out. This is the same with `--setup-only`.
 
+The first time Studio starts, XTTS downloads its voice model (about 1.8 GB) and turns itself on. Until then Welcome, Engines and the voice lists say it is getting ready, and you can add books and text. If it can't get ready, open Engines and choose **Try again**.
+
 ### Launcher options
 
 ```bash

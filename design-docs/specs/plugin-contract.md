@@ -1,7 +1,7 @@
 # Plugin Contract
 
 ```
-spec_version: 1.28.1
+spec_version: 1.29.0
 updated: 2026-12-30
 status: active
 sources:
@@ -35,6 +35,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.29.0 | 2026-12-30 | **Optional `resource.download_mb`.** Additive and information only, so no manifest or SDK version moves: a plugin that declares it loads unchanged on an older Studio, which ignores it, and nothing a plugin calls is new. |
 | 1.28.1 | 2026-12-30 | Corrections to the StudioPluginContext table: the bridge error type, forced job writes, and `update_queue_row` and `update_queue_item` defaults. |
 | 1.28.0 | 2026-12-30 | New "StudioPluginContext" section: every context method, written from `context.py`. |
 | 1.27.0 | 2026-12-29 | `cue_support` adds `values`, `labels` and `default`, so a voice that saves its own value can be judged; `cue_unsupported` accepts `intensity`. New `GET /api/engines/{id}/busy`. |
@@ -143,6 +144,7 @@ All keys live inside an optional `resource` object (exposed in Studio as `manife
 | `gpu`      | bool | Plugin requires exclusive GPU access |
 | `vram_mb`  | int  | Per-worker memory footprint in MB. Charged against system RAM when no VRAM is measurable (host policy). Local or heavy engines MUST declare it above 0; 0 means no memory limit |
 | `cpu_heavy`| bool | Plugin saturates CPU and should not share concurrency slot |
+| `download_mb` | int | Optional: size of the first-use model download in whole megabytes; 0 or absent means unknown. Anything but a whole number of 0 or more is refused at load. Shown to people only (`download_mb / 1000`, one decimal, as GB); the scheduler and `ResourceClaim` never read it |
 
 ### Optional fields — deployment & metadata
 

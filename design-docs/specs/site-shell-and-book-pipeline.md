@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.15
+spec_version: 1.29.16
 status: active
 created: 2026-06-13
 updated: 2026-12-30
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.16 | 2026-12-30 | Welcome shows no status chip while engines load and follows the first engine check. At 768px and below, Publish lists each assembly as a card in a list with 44px Download and Delete, and the Cast add-character form stacks. |
 | 1.29.15 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
 | 1.29.14 | 2026-12-30 | **Leaving Cast renders only lines a saved paint changed**, kept from each save's reply, so an edit or paste in Write renders nothing extra. **A chapter that is blank on the server shows blank:** the box outlasts it only with what was typed in this visit or held from the new-chapter draft. |
 | 1.29.13 | 2026-12-30 | **Text saves never wait for paints** (withdraws that part of 1.29.11 and 1.29.12). Write saves, undoes and closes as it did before. A paint still waiting when the text saves is refused by the server, and the message names its words. Loading the script and Write's line buttons still wait, 10 seconds at most. |
