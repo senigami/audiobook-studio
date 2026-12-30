@@ -146,4 +146,29 @@ describe('leaving Cast with paints waiting', () => {
     await settle();
     expect(toasts).toEqual([]);
   });
+
+  it('applies no waiting paint to text a save has moved, and names the words', async () => {
+    const server = fakeServer();
+    let arrive!: () => void;
+    const gate = new Promise<void>((resolve) => { arrive = resolve; });
+    // As the route does: a paint made against an older revision is refused.
+    vi.mocked(api.saveScriptAssignments).mockImplementation(async (_id, payload) => {
+      await gate;
+      const now = server.view().base_revision_id;
+      if (payload.base_revision_id !== now) throw Object.assign(new Error('stale'), { status: 409, base_revision_id: now });
+      return server.apply(payload);
+    });
+    vi.mocked(api.fetchScriptView).mockImplementation(async () => server.view());
+    const { result, unmount } = cast(server);
+    await act(async () => { void result.current.handleScriptAssignRange(word(0, 3), 'mara', null); });
+    await act(async () => { void result.current.handleScriptAssignRange(word(8, 13), 'mara', null); });
+    unmount();
+    // The text save reaches the server before the first paint does.
+    server.edit('a', 'New words. one two three four five.');
+    await act(async () => { arrive(); });
+    await settle();
+    expect(server.words()).not.toContain('mara');
+    expect(vi.mocked(api.saveScriptAssignments)).toHaveBeenCalledTimes(1);
+    expect(toasts).toEqual(["Couldn't save the voice for \u201cone\u201d and \u201cthree\u201d. Paint them again."]);
+  });
 });

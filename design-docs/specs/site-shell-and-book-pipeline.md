@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.12
+spec_version: 1.29.13
 status: active
 created: 2026-06-13
 updated: 2026-12-30
@@ -34,6 +34,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.13 | 2026-12-30 | **Text saves never wait for paints** (withdraws that part of 1.29.11 and 1.29.12). Write saves, undoes and closes as it did before. A paint still waiting when the text saves is refused by the server, and the message names its words. Loading the script and Write's line buttons still wait, 10 seconds at most. |
 | 1.29.12 | 2026-12-30 | **The wait for left-behind paints is limited.** Loading a chapter's script and saving its text wait 10 seconds at most; a paint refused after that is named. A closing or hidden page sends a waiting text save at once, newest text only, with keepalive. Leaving Cast renders only lines whose change the server has, by the lines last read or saved. A deleted chapter or project gets no render call and no failure message. |
 | 1.29.11 | 2026-12-30 | **Waiting paints are saved after Cast closes.** A mode or chapter change sends them on, each to its own chapter and never to the screen of another. Reading that chapter's script, and saving its text, wait for them. Leaving Cast renders once, after the last save. A later failure still names the words, and the chapter when it is not the open one. A closing page keeps only the save already on its way (keepalive); paints behind it are lost. |
 | 1.29.10 | 2026-12-30 | **Only painting keeps a press.** Words, lines, paragraphs and the cue marker survive a redraw, when released over the script; every other button uses the browser's click. The press is kept until its click, so a redraw between the release and the click loses nothing, and Cast shows Saving until no paint is waiting. The save failure message stays 10 seconds, names each lost paint once, five at most, then "and N more". |
