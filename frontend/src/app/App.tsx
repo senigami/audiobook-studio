@@ -1,5 +1,5 @@
 import { ENGINES_CHANGED_EVENT } from '@/utils/engineEvents';
-import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { AppShell } from '@/app/layout/AppShell';
 import { ProjectLibrary } from '@/pages/ProjectLibrary/ProjectLibraryPage';
@@ -19,6 +19,9 @@ import { StartupGate } from '@/app/StartupGate';
 import { EngineVerifyBanner } from '@/app/EngineVerifyBanner';
 import { getDevRoutes } from '@/app/runtimeDebug';
 import { routeTransitionKey } from '@/app/routeTransitionKey';
+
+// Clearing the queue ends its jobs one by one; this turns them into one book reload.
+const JOB_END_DEBOUNCE_MS = 300;
 
 const VoicesTab = lazy(() => import('@/pages/Voices/VoicesPage').then(m => ({ default: m.VoicesTab })));
 const BookLayout = lazy(() => import('@/pages/Book').then(m => ({ default: m.BookLayout })));
@@ -169,10 +172,15 @@ function App() {
   //   - queue-visible socket frames must NOT bump the trigger directly, otherwise every
   //     update triggers a fetchProject/Chapters/Characters/Audiobooks burst on top of the
   //     completion bump. That overlap is what inflates the live update count.
+  const jobEndTimerRef = useRef<number | undefined>(undefined);
   const handleJobEnd = useCallback(() => {
     refetchHome();
-    setQueueRefreshTrigger(prev => prev + 1);
+    window.clearTimeout(jobEndTimerRef.current);
+    jobEndTimerRef.current = window.setTimeout(() => {
+      setQueueRefreshTrigger(prev => prev + 1);
+    }, JOB_END_DEBOUNCE_MS);
   }, [refetchHome]);
+  useEffect(() => () => window.clearTimeout(jobEndTimerRef.current), []);
 
   // Progress bars and countdowns hold while the queue is paused.
   useEffect(() => {
