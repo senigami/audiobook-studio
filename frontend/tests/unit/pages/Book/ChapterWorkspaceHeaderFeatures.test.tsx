@@ -17,6 +17,7 @@ import { _resetCache } from '@/store/bookmarks';
 // ── API mock ──────────────────────────────────────────────────────────────────
 vi.mock('@/api', () => ({
   api: {
+    fetchScriptView: vi.fn(() => Promise.resolve({ spans: [] })),
     fetchProject: vi.fn(),
     fetchChapters: vi.fn(),
     fetchCharacters: vi.fn(),

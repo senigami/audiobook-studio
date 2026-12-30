@@ -1,7 +1,7 @@
 # Design System
 
 ```
-spec_version: 1.41.0
+spec_version: 1.41.1
 status: active
 created: 2026-06-13
 updated: 2026-12-29
@@ -41,6 +41,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.41.1 | 2026-12-29 | **Failed lines and Needs attention.** The failed bar counts and shows from the chapter's own failed lines, so it matches the Queue page and stays until none is failed. Needs attention rows are 4.75rem with Show all on the left. |
 | 1.41.0 | 2026-12-29 | **Switches and failed lines.** An off switch uses `--switch-off-track` (3:1 with its card in both themes) and Settings toggles share the Switch look. The failed-lines bar sticks above the status bar (above the tools sheet on a phone); while it shows, its next step is the only filled button and Render chapter is secondary. |
 | 1.40.7 | 2026-12-29 | **Write has no focus frame.** The chapter text area no longer draws the keyboard ring around the whole chapter; the text cursor shows the focus (see the focus ring rule). |
 | 1.40.6 | 2026-12-29 | §StatusOrb: the Contents chapter row shows a worded status capsule instead of the orb (owner-approved mockup). |

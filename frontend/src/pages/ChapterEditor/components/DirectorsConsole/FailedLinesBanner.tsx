@@ -1,15 +1,17 @@
 import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { api } from '@/api';
-import type { Job } from '@/types';
-import { useSegmentInventory } from '@/hooks/useSegmentInventory';
+import type { ScriptSpan } from '@/types';
 import { emitToast } from '@/utils/toast';
 import { isSpokenLine } from '@/pages/ChapterEditor/audiobookRendering';
 import { dominantCode, explainFailure } from './failureRecovery';
 
 interface FailedLinesBannerProps {
-  /** The chapter's latest render when it ended in failure. */
-  job?: Job;
+  chapterId: string;
+  /** Why each line failed, as far as this chapter's renders have said. */
+  reasons?: Record<string, string | undefined>;
+  /** Changes when a render or the chapter's lines change, so the lines are read again. */
+  refreshKey?: string;
   /** Opens the mode where a line's voice is assigned. */
   onSwitchVoice?: () => void;
   /** Opens the engines page, where the engine's settings live. */
@@ -23,12 +25,22 @@ function plural(count: number, one: string, many: string): string {
 }
 
 /**
- * Shown above the status bar when a render left lines unrendered: says how
- * many lines failed and why in plain words, then offers one-click next steps
- * (retry only the failed lines, open the engine's settings, switch voice).
+ * Shown above the status bar while the chapter has failed lines, however long
+ * ago they failed: says how many and why in plain words, then offers one-click
+ * next steps (retry only those lines, open the engine's settings, switch voice).
  */
-export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwitchVoice, onOpenEngineSettings, onShownChange }) => {
-  const { segments, batchSpanIds, spans } = useSegmentInventory(job);
+export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({
+  chapterId, reasons = {}, refreshKey = '', onSwitchVoice, onOpenEngineSettings, onShownChange,
+}) => {
+  const [spans, setSpans] = useState<ScriptSpan[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    void api.fetchScriptView(chapterId)
+      .then((view) => { if (!cancelled) setSpans(view.spans ?? []); })
+      // A failed read keeps what is on screen rather than hiding real failures.
+      .catch((error) => console.error('Failed to read the chapter lines', error));
+    return () => { cancelled = true; };
+  }, [chapterId, refreshKey]);
   const [retrying, setRetrying] = useState(false);
   const [showLines, setShowLines] = useState(false);
   const listId = useId();
@@ -36,29 +48,13 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
   // Numbered the way Listen numbers its lines ("Line N"): spoken lines only,
   // in reading order. Stage directions and other unspoken spans have no audio
   // and no number, so order_index + 1 would drift past the first of them.
-  const lineNumbers = useMemo(() => {
-    const out: Record<string, number> = {};
-    spans.filter(isSpokenLine).forEach((span, index) => { out[span.id] = index + 1; });
-    return out;
-  }, [spans]);
-
-  const failed = useMemo(() => segments.filter((s) => s.phase === 'failed'), [segments]);
-  const failedLineIds = useMemo(() => failed.flatMap((s) => batchSpanIds[s.id] ?? [s.id]), [failed, batchSpanIds]);
-  const totalLines = useMemo(() => {
-    const ids = Object.values(batchSpanIds).reduce((sum, list) => sum + list.length, 0);
-    return ids || segments.length;
-  }, [batchSpanIds, segments]);
-
-  // One row per failed line, in script order, with the same reason words as
-  // the banner. A batch's reason applies to each of its lines.
-  const failedRows = useMemo(() => {
-    const rows = failed.flatMap((s) => (batchSpanIds[s.id] ?? [s.id]).map((id) => ({
-      id,
-      line: lineNumbers[id],
-      reason: explainFailure(s.reasonCode).reason,
-    })));
-    return rows.sort((a, b) => (a.line ?? Infinity) - (b.line ?? Infinity));
-  }, [failed, batchSpanIds, lineNumbers]);
+  const spoken = useMemo(() => spans.filter(isSpokenLine), [spans]);
+  // The same failed lines the Queue page counts under Needs attention.
+  const failedRows = useMemo(() => spoken.flatMap((span, index) => (span.status === 'failed'
+    ? [{ id: span.id, line: index + 1, reason: explainFailure(reasons[span.id]).reason }]
+    : [])), [spoken, reasons]);
+  const failedLineIds = useMemo(() => failedRows.map((row) => row.id), [failedRows]);
+  const totalLines = spoken.length;
 
   const revealLine = useCallback((id: string) => {
     const el = document.querySelector<HTMLElement>(`[data-span-id="${CSS.escape(id)}"]`);
@@ -66,7 +62,7 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
     el?.focus?.();
   }, []);
 
-  const code = useMemo(() => dominantCode(failed.map((s) => s.reasonCode)), [failed]);
+  const code = useMemo(() => dominantCode(failedLineIds.map((id) => reasons[id])), [failedLineIds, reasons]);
   const { reason, step } = explainFailure(code);
 
   const handleRetry = useCallback(() => {
@@ -79,7 +75,7 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
       .finally(() => setRetrying(false));
   }, [failedLineIds]);
 
-  const shown = Boolean(job) && failedLineIds.length > 0;
+  const shown = failedLineIds.length > 0;
   useEffect(() => {
     onShownChange?.(shown);
     return () => onShownChange?.(false);
@@ -139,7 +135,7 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({ job, onSwi
         {showLines && failedRows.map((row) => (
           <li key={row.id}>
             <button type="button" className="failed-lines__row" onClick={() => revealLine(row.id)}>
-              {row.line ? `Line ${row.line}` : 'Line'} · {row.reason}
+              Line {row.line} · {row.reason}
               <span aria-hidden="true">›</span>
             </button>
           </li>

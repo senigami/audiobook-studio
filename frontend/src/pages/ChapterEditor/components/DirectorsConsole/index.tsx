@@ -43,7 +43,10 @@ interface DirectorsConsoleProps {
   /** Relevant render job for this chapter; drives the On Air indicator. */
   chapterJob?: Job;
   /** The chapter's latest render when it ended in failure; drives guided recovery. */
-  failedJob?: Job;
+  /** Why this chapter's failed lines failed. */
+  failedReasons?: Record<string, string | undefined>;
+  /** Changes when the failed lines may have. */
+  failedRefreshKey?: string;
   onOpenEngineSettings?: () => void;
   /** Rendered chapter audio, when there is any; enables toolbar Play. */
   chapterAudioUrl?: string | null;
@@ -103,7 +106,8 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   onRenameChapter,
   wordCount,
   chapterJob,
-  failedJob,
+  failedReasons,
+  failedRefreshKey,
   onOpenEngineSettings,
   chapterAudioUrl,
   onRenderChapter,
@@ -335,9 +339,11 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
     </section>
   ) : undefined;
 
-  const failedBanner = (
+  const failedBanner = chapterId && (
     <FailedLinesBanner
-      job={failedJob}
+      chapterId={chapterId}
+      reasons={failedReasons}
+      refreshKey={failedRefreshKey}
       onSwitchVoice={() => requestSwitch(HOME_TOOL_ID)}
       onOpenEngineSettings={onOpenEngineSettings}
       onShownChange={setFailedShown}

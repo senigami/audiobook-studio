@@ -217,4 +217,33 @@ describe('MutationCollector', () => {
     expect(save).toHaveBeenCalledTimes(1);
     expect(callbacks.onError).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps the writes a failed save never delivered and sends them again', async () => {
+    const before = [line('a', 0, 'one two')];
+    save.mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 500 }))
+      .mockResolvedValueOnce({ ...viewAt('rev-1'), spans: before })
+      .mockResolvedValueOnce(viewAt('rev-2'));
+    const callbacks = makeCallbacks();
+    const collector = new MutationCollector('ch-1', callbacks);
+
+    collector.enqueueRangeAssign(word('a', 0, 3), before);
+    collector.enqueueRangeAssign(word('a', 4, 7), before);
+    await collector.flush();
+    await collector.retry(before);
+
+    expect(save.mock.calls.slice(1).map((call) => call[1].range_assignments)).toEqual([[word('a', 0, 3)], [word('a', 4, 7)]]);
+  });
+
+  it('names the painted words it could not find again', async () => {
+    const before = [line('a', 0, 'the harbour quiet')];
+    save.mockResolvedValueOnce({ ...viewAt('rev-1'), spans: [line('z', 0, 'other words')] });
+    const callbacks = makeCallbacks();
+    const collector = new MutationCollector('ch-1', callbacks);
+
+    collector.enqueueRangeAssign(word('a', 0, 3), before);
+    collector.enqueueRangeAssign(word('a', 4, 17), before);
+    await collector.flush();
+
+    expect(callbacks.onError.mock.calls[0][1]).toBe('harbour quiet');
+  });
 });

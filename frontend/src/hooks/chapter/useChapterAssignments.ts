@@ -1,6 +1,7 @@
 import { useCallback, useRef, useEffect, useLayoutEffect, useState } from 'react';
 import { api } from '@/api';
-import { emitToast } from '@/utils/toast';
+import { dismissToastByKey, emitToast } from '@/utils/toast';
+import { emitSaveFailed } from '@/utils/saveFeedback';
 import { resolveDefaultVariantName } from '@/utils/chapterEditorHelpers';
 import type { ChapterEditorState } from '@/hooks/chapter/useChapterEditorState';
 import type { ChapterVisit } from '@/hooks/chapter/useChapterLoader';
@@ -65,6 +66,16 @@ export const useChapterAssignments = (
     latestRevisionIdRef.current = scriptViewData?.base_revision_id ?? null;
   }, [scriptViewData?.base_revision_id]);
 
+  // Set while a write the person made is not on the server.
+  const [assignFailed, setAssignFailed] = useState(false);
+  const latestSpansRef = useRef(scriptViewData?.spans ?? []);
+  useEffect(() => {
+    latestSpansRef.current = scriptViewData?.spans ?? [];
+  }, [scriptViewData?.spans]);
+  const toastKey = `assignment-failed-${chapterId}`;
+  // While Try again is on offer, later saves must not make the status say Saved.
+  const retryOfferedRef = useRef(false);
+
   // Each paint passes its own conflict handler; the collector reports a
   // conflict once, for whichever paint was latest.
   const onConflictRef = useRef<(() => void) | undefined>(undefined);
@@ -81,11 +92,27 @@ export const useChapterAssignments = (
         if (isCurrent()) setSegments(updatedSegs);
       }).catch((e) => console.error('Segment refresh after assignment failed', e));
     },
-    onConflict: () => onConflictRef.current?.(),
-    onError: (e) => {
+    onConflict: () => {
+      setAssignFailed(true);
+      onConflictRef.current?.();
+    },
+    onError: (e, words) => {
       console.error('Script assignment failed', e);
       const { status, message } = e as { status?: number; message?: string };
-      if (status === 409 && message) emitToast(message, undefined, { tone: 'error' });
+      setAssignFailed(true);
+      if (words !== undefined) {
+        emitSaveFailed("Couldn't save that paint", `\u201c${words}\u201d changed before it could be saved. Paint it again.`);
+      } else if (status === 409 && message) {
+        // The server's own refusal: sending it again would be refused again.
+        emitToast(message, undefined, { tone: 'error' });
+      } else {
+        retryOfferedRef.current = true;
+        emitSaveFailed("Couldn't save your change", 'It is not on the chapter yet.', () => {
+          retryOfferedRef.current = false;
+          setAssignFailed(false);
+          void collector.retry(latestSpansRef.current);
+        }, toastKey);
+      }
       void loadChapter('assignment-error-rollback');
     },
   });
@@ -96,7 +123,17 @@ export const useChapterAssignments = (
   useLayoutEffect(() => {
     collector.configure(chapterId, buildCallbacks());
   });
-  useEffect(() => () => collector.clear(), [collector]);
+  // Leaving drops the kept writes, so their Try again goes too.
+  useEffect(() => () => {
+    collector.clear();
+    dismissToastByKey(toastKey);
+    retryOfferedRef.current = false;
+    setAssignFailed(false);
+  }, [collector]);
+  // A new gesture starts clean only when nothing earlier is still unsaved.
+  const startWrite = useCallback(() => {
+    if (!collector.busy && !retryOfferedRef.current) setAssignFailed(false);
+  }, [collector]);
 
   const resolveVoice = useCallback((selectedCharacterId: string | null, selectedProfileName: string | null) => {
     const isClearing = !selectedCharacterId || selectedCharacterId === 'CLEAR_ASSIGNMENT';
@@ -113,6 +150,7 @@ export const useChapterAssignments = (
   ) => {
     if (!scriptViewData || !isCurrent() || entries.length === 0) return;
     onConflictRef.current = onConflict;
+    startWrite();
     setScriptViewData(prev => {
       if (!prev) return prev;
       return {
@@ -129,7 +167,7 @@ export const useChapterAssignments = (
     entries.forEach(entry => collector.enqueueAssign(entry));
     // A click is a whole gesture: flush at its end rather than waiting for the timer.
     await collector.flush();
-  }, [scriptViewData, isCurrent, setScriptViewData, collector]);
+  }, [scriptViewData, isCurrent, setScriptViewData, collector, startWrite]);
 
   const handleScriptAssign = useCallback(async (
     spanIds: string[],
@@ -168,9 +206,10 @@ export const useChapterAssignments = (
     if (extras && 'performanceData' in extras) entry.performance_data = extras.performanceData ?? null;
     onConflictRef.current = onConflict;
     // No optimistic paint: the server decides where the split lands.
+    startWrite();
     collector.enqueueRangeAssign(entry, scriptViewData.spans);
     await collector.flush();
-  }, [scriptViewData, isCurrent, resolveVoice, collector]);
+  }, [scriptViewData, isCurrent, resolveVoice, collector, startWrite]);
 
   /** Send anything still queued (gesture end, leaving Cast). */
   const flushAssignments = useCallback(() => collector.flush(), [collector]);
@@ -210,6 +249,7 @@ export const useChapterAssignments = (
     handleScriptAssignRange,
     handleScriptAssignEntries,
     flushAssignments,
+    assignFailed,
     handleParagraphBulkAssign,
     handleParagraphBulkReset
   };

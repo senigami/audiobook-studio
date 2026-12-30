@@ -14,6 +14,10 @@ All notable changes to this project will be documented in this file.
 
 - Typing right after adding a chapter no longer switches modes or loses letters.
 - Painting words very quickly in **Cast** no longer drops any.
+- A change in **Cast** that cannot be saved now says so, with **Try again** when it can be sent again.
+- Typing in a new chapter is kept even when Studio is slow to add it.
+- The failed-lines bar counts lines the same way **Needs attention** does, and stays until none is failed.
+- **Settings** no longer shows an engine that cannot speak by itself as the default.
 - Queueing just after startup says the engines are still starting.
 - **New voice** no longer offers an engine that cannot speak by itself, and a voice with a missing default version still works.
 

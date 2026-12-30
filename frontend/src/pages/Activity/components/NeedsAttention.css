@@ -1,3 +1,8 @@
+/* Spacing matches the approved mockup: taller rows, air before the list. */
+.needs-attention {
+  margin-bottom: var(--space-5);
+}
+
 .needs-attention__title {
   margin: 0 0 var(--space-2);
 }
@@ -21,7 +26,8 @@
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: 44px;
+  justify-content: flex-start;
+  min-height: 4.75rem;
   padding: var(--space-3) var(--space-4);
   border: 0;
   background: none;
@@ -70,6 +76,7 @@
 }
 
 .needs-attention__more {
+  min-height: 44px;
   color: var(--action-primary);
   font-size: var(--type-callout);
   font-weight: 600;

@@ -7,6 +7,7 @@ import { getRecentBooks, resetRecentBooksCacheForTests } from '@/app/layout/rece
 
 vi.mock('@/api', () => ({
   api: {
+    fetchScriptView: vi.fn(() => Promise.resolve({ spans: [] })),
     fetchProject: vi.fn(),
     fetchChapters: vi.fn(),
     fetchCharacters: vi.fn(),

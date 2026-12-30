@@ -41,7 +41,7 @@ export const NeedsAttention: React.FC<{ queue: ProcessingQueueItem[] }> = ({ que
   const visible = showAll ? rows : rows.slice(0, SHOWN);
 
   return (
-    <section aria-labelledby="needs-attention-title">
+    <section className="needs-attention" aria-labelledby="needs-attention-title">
       <h3 id="needs-attention-title" className="queue-section-label needs-attention__title">Needs attention</h3>
       <ul className="needs-attention__group">
         {visible.map((row, index) => (

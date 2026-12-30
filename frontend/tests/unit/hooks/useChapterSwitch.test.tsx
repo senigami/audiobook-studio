@@ -19,7 +19,7 @@ vi.mock('@/api', () => ({
   },
 }));
 
-vi.mock('@/utils/toast', () => ({ emitToast: vi.fn() }));
+vi.mock('@/utils/toast', () => ({ emitToast: vi.fn(), dismissToastByKey: vi.fn() }));
 
 const chapterFixture = (id: string, title: string, text = `${id} body`, revision = `rev-${text}`) => ({
   id,

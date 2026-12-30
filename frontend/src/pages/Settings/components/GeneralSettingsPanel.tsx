@@ -1,3 +1,4 @@
+import { isDelegationOnly } from '@/pages/Engines/components/engineStatus';
 import React, { useState, useMemo } from 'react';
 import { fetchOk, emitSaveFailed } from '@/utils/saveFeedback';
 import type { Settings as AppSettings, SpeakerProfile, TtsEngine, Speaker } from '@/types';
@@ -218,18 +219,19 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
             <select
               className="settings-select"
               aria-label="Default engine"
-              value={settings?.default_engine || ''}
+              value={engines.some(eng => eng.engine_id === settings?.default_engine && !isDelegationOnly(eng)) ? settings?.default_engine : ''}
               onChange={(e) => updateStringSetting('default_engine', e.target.value)}
               disabled={savingKey === 'default_engine'}
             >
-              {engines.map(eng => (
+              {engines.length === 0
+                ? <option value="">No engines loaded</option>
+                /* With none stored, each line is read by its own voice's engine. */
+                : <option value="" disabled>None (each voice's own engine)</option>}
+              {engines.filter(eng => !isDelegationOnly(eng)).map(eng => (
                 <option key={eng.engine_id} value={eng.engine_id}>
                   {engineLabel(eng)}
                 </option>
               ))}
-              {engines.length === 0 && (
-                <option value="">No engines loaded</option>
-              )}
             </select>
           }
         />

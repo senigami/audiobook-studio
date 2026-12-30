@@ -56,6 +56,8 @@ interface ChapterTextPanelProps {
   onDirtyChange?: (dirty: boolean) => void;
   /** A render of the whole chapter is running or waiting. */
   rendering?: boolean;
+  /** Goes up when the server says this chapter changed. */
+  updateTick?: number;
   /**
    * `'gated'` (default) preserves the Contents/Manuscript-stage behavior:
    * a produced chapter opens read-only behind an "Edit Text" → "Edit
@@ -117,8 +119,8 @@ function SaveChip({ state }: { state: ReturnType<typeof useChapterText>['saveSta
   return <span className="chapter-text-panel__chip">Editing</span>;
 }
 
-export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, variant = 'gated', showTitle = true, EditorAside }: ChapterTextPanelProps) {
-  const chapterText = useChapterText(chapter, onSaved);
+export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, updateTick, variant = 'gated', showTitle = true, EditorAside }: ChapterTextPanelProps) {
+  const chapterText = useChapterText(chapter, onSaved, updateTick);
   const [showUnlockWarning, setShowUnlockWarning] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);

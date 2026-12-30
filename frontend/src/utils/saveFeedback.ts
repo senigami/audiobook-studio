@@ -8,6 +8,6 @@ export async function fetchOk(input: RequestInfo | URL, init?: RequestInit): Pro
 }
 
 /** Red toast for a failed save: what failed, what still holds, and Try again. */
-export function emitSaveFailed(message: string, detail: string, retry?: () => void): void {
-  emitToast(message, retry ? { label: 'Try again', onClick: retry } : undefined, { tone: 'error', detail });
+export function emitSaveFailed(message: string, detail: string, retry?: () => void, key?: string): void {
+  emitToast(message, retry ? { label: 'Try again', onClick: retry } : undefined, { tone: 'error', detail, ...(key ? { key } : {}) });
 }

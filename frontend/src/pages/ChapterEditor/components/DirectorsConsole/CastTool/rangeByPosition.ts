@@ -8,6 +8,8 @@ export interface PaintedAt {
   start: number;
   end: number;
   words: string;
+  /** The painted text as the person saw it, for the message when it cannot be saved. */
+  text: string;
   startText: string;
   endText: string;
 }
@@ -21,6 +23,8 @@ export function paintedAt(range: ScriptRangeAssignment, spans: ScriptSpan[]): Pa
   let end = -1;
   let startText = '';
   let endText = '';
+  let text = '';
+  let inside = false;
   for (const span of inOrder(spans)) {
     const chars = Array.from(span.text);
     if (span.id === range.start_span_id) {
@@ -31,10 +35,14 @@ export function paintedAt(range: ScriptRangeAssignment, spans: ScriptSpan[]): Pa
       end = all.length + letters(chars.slice(0, range.end_offset).join('')).length;
       endText = span.text;
     }
+    const from = span.id === range.start_span_id ? range.start_offset : 0;
+    if (span.id === range.start_span_id) inside = true;
+    if (inside) text += chars.slice(from, span.id === range.end_span_id ? range.end_offset : chars.length).join('');
+    if (span.id === range.end_span_id) inside = false;
     all.push(...letters(span.text));
   }
   if (start < 0 || end <= start) return null;
-  return { start, end, words: all.slice(start, end).join(''), startText, endText };
+  return { start, end, words: all.slice(start, end).join(''), text: text.trim(), startText, endText };
 }
 
 /** The same words as a range over `spans`, or null when they are not there. */

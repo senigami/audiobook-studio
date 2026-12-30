@@ -1,8 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, Bookmark, ChevronDown, ChevronRight, ChevronUp } from 'lucide-react';
 import { api } from '@/api';
 import { ChapterImportBar } from '@/pages/Book/components/ChapterImportBar';
+import { NewChapterDraft } from '@/pages/Book/components/NewChapterDraft';
+import { holdDraft } from '@/pages/Book/lib/newChapterDraft';
 import { AddChapterModal } from '@/pages/Book/components/AddChapterModal';
 import { ChapterTable } from '@/pages/Book/components/ChapterTable';
 import { BookmarkList } from '@/components/BookmarkList';
@@ -117,14 +119,33 @@ export function ContentsStage() {
     }
   };
 
+  // A blank chapter being added: its text box shows before the server answers.
+  const [newDraft, setNewDraft] = useState<{ title: string; failed: boolean } | null>(null);
+  const draftRef = useRef<HTMLTextAreaElement | null>(null);
+  const typedRef = useRef('');
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
   /** A blank chapter opens straight into Write. */
   const handleStartBlank = async (title: string) => {
+    setShowAddChapterModal(false);
+    setNewDraft({ title, failed: false });
     let createdId: string | null = null;
     const created = await actions.handleCreateChapter(title, '', null, chapters.length, (chapter) => {
       createdId = chapter.id;
     });
-    if (!created) return;
-    setShowAddChapterModal(false);
+    if (!created) {
+      setNewDraft({ title, failed: true });
+      return;
+    }
+    // Still in the box when the person stayed; the editor picks it up by id.
+    if (createdId) holdDraft(createdId, typedRef.current);
+    typedRef.current = '';
+    if (!mountedRef.current) return;
+    setNewDraft(null);
     if (createdId && bookId) {
       setLastChapterTab(createdId, 'write');
       setLastChapter(bookId, createdId);
@@ -156,6 +177,19 @@ export function ContentsStage() {
     setLastChapter(bookId, chapterId);
     navigate(`/book/${bookId}/chapter/${chapterId}`);
   };
+
+  if (newDraft) {
+    return (
+      <NewChapterDraft
+        title={newDraft.title}
+        textareaRef={draftRef}
+        failed={newDraft.failed}
+        onType={(text) => { typedRef.current = text; }}
+        onRetry={() => { draftRef.current?.focus(); void handleStartBlank(newDraft.title); }}
+        onDiscard={() => { typedRef.current = ''; setNewDraft(null); }}
+      />
+    );
+  }
 
   return (
     <section className="manuscript-stage" aria-label="Contents">

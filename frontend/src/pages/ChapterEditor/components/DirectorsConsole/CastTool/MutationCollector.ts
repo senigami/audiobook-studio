@@ -31,7 +31,8 @@ export interface MutationCollectorCallbacks {
    */
   onFlushSuccess: (result: ScriptViewResponse, settled: boolean) => void;
   onConflict: () => void;
-  onError: (error: unknown) => void;
+  /** `words` is set for a waiting paint whose words can no longer be found. */
+  onError: (error: unknown, words?: string) => void;
 }
 
 type QueueEntry =
@@ -45,6 +46,10 @@ export class MutationCollector {
   private queue: QueueEntry[] = [];
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private draining: Promise<ScriptViewResponse | undefined> | null = null;
+  /** Writes the server never took, kept until they are sent again or the chapter changes. */
+  private unsent: QueueEntry[] = [];
+  /** The lines a retry is matched against, until a response brings newer ones. */
+  private retrySpans: ScriptSpan[] | null = null;
 
   private chapterId: string;
   private callbacks: MutationCollectorCallbacks;
@@ -75,6 +80,15 @@ export class MutationCollector {
   enqueueRangeAssign(range: ScriptRangeAssignment, spans: ScriptSpan[] = []): void {
     this.queue.push({ kind: 'range', range, painted: paintedAt(range, spans) });
     this.scheduleFlush();
+  }
+
+  /** Send the writes that failed again, matched to the lines as they are now. */
+  retry(spans: ScriptSpan[]): Promise<ScriptViewResponse | undefined> {
+    if (this.unsent.length === 0) return Promise.resolve(undefined);
+    this.queue.unshift(...this.unsent);
+    this.unsent = [];
+    this.retrySpans = spans;
+    return this.flush();
   }
 
   get pending(): number {
@@ -112,6 +126,7 @@ export class MutationCollector {
       this.flushTimer = null;
     }
     this.queue = [];
+    this.unsent = [];
   }
 
   private scheduleFlush(): void {
@@ -123,16 +138,18 @@ export class MutationCollector {
   }
 
   /** The next request, or null for a waiting paint whose words can no longer be found. */
-  private takeBatch(newest: ScriptSpan[] | null): { assignments: ScriptAssignment[]; range_assignments: ScriptRangeAssignment[] } | null {
+  private takeBatch(newest: ScriptSpan[] | null, taken: QueueEntry[]): { assignments: ScriptAssignment[]; range_assignments: ScriptRangeAssignment[] } | null {
     const first = this.queue[0];
     if (first.kind === 'range') {
       this.queue.shift();
+      taken.push(first);
       const range = newest && first.painted ? matchRange(first.range, first.painted, newest) : first.range;
       return range && { assignments: [], range_assignments: [range] };
     }
     const assignments: ScriptAssignment[] = [];
     while (this.queue.length > 0 && this.queue[0].kind === 'assign') {
       const entry = this.queue.shift() as Extract<QueueEntry, { kind: 'assign' }>;
+      taken.push(entry);
       assignments.push(entry.assignment);
     }
     return { assignments, range_assignments: [] };
@@ -142,9 +159,14 @@ export class MutationCollector {
     let latest: ScriptViewResponse | undefined;
     while (this.queue.length > 0) {
       const chapterId = this.chapterId;
-      const batch = this.takeBatch(latest?.spans ?? null);
+      const taken: QueueEntry[] = [];
+      const batch = this.takeBatch(latest?.spans ?? this.retrySpans, taken);
       if (!batch) {
-        this.callbacks.onError(new Error('A waiting paint no longer matches the chapter text.'));
+        const [lost] = taken;
+        this.callbacks.onError(
+          new Error('A waiting paint no longer matches the chapter text.'),
+          lost.kind === 'range' ? lost.painted?.text : undefined,
+        );
         continue;
       }
       try {
@@ -158,7 +180,9 @@ export class MutationCollector {
         this.callbacks.onFlushSuccess(result, this.queue.length === 0);
       } catch (error) {
         // Whatever is still queued was painted on top of the state that just
-        // failed; sending it would only fail the same way.
+        // failed; sending it now would only fail the same way. It is kept so
+        // the person can send it again.
+        this.unsent.push(...taken, ...this.queue);
         this.queue = [];
         // A newer revision names the server's one; any other 409 is a refusal
         // with its own message.
@@ -171,6 +195,7 @@ export class MutationCollector {
         return;
       }
     }
+    this.retrySpans = null;
     return latest;
   }
 }

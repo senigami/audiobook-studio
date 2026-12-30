@@ -4,6 +4,8 @@ import { useParams } from 'react-router-dom';
 import type { DirectorsTool } from '../types';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import { ChapterTextPanel } from '@/pages/Book/components/ChapterTextPanel';
+import { heldDraft } from '@/pages/Book/lib/newChapterDraft';
+import type { Chapter } from '@/types';
 import { useDirtyGuard } from '../DirtyGuardContext';
 import { CanvasHudContent, InspectorContent, useWorkspaceBridge } from '../WorkspaceContext';
 import { WriteLinePlay } from './WriteLinePlay';
@@ -19,7 +21,7 @@ import { WriteLinePlay } from './WriteLinePlay';
  * restores both when Focus is turned off or the user leaves Write.
  */
 const WriteToolBody: React.FC = () => {
-  const { chapters, reload, jobs } = useBookDataContext();
+  const { chapters, reload, jobs, chapterUpdate } = useBookDataContext();
   const { setDirty } = useDirtyGuard();
   const bridge = useWorkspaceBridge();
   const [localFocus, setLocalFocus] = useState(false);
@@ -29,7 +31,14 @@ const WriteToolBody: React.FC = () => {
   // tool per chapter, so there is no ?chapter= read and no first-chapter fallback.
   const { chapterId: routeChapterId } = useParams<{ chapterId?: string }>();
   const resolvedChapterId = routeChapterId || null;
-  const selectedChapter = chapters.find((chapter) => chapter.id === resolvedChapterId) || null;
+  const { bookId } = useParams<{ bookId?: string }>();
+  // A chapter just added is known to be blank, so its box shows before the
+  // chapter list has it: letters typed in that gap would otherwise be lost.
+  const [justAdded] = useState(() => Boolean(resolvedChapterId) && heldDraft(resolvedChapterId!) !== undefined);
+  const selectedChapter = chapters.find((chapter) => chapter.id === resolvedChapterId)
+    || (justAdded && resolvedChapterId && bookId
+      ? { id: resolvedChapterId, project_id: bookId, title: '', text_content: '', char_count: 0, audio_status: 'unprocessed' } as Chapter
+      : null);
 
   const rendering = Object.values(jobs ?? {}).some((job) =>
     job.chapter_id === resolvedChapterId
@@ -54,6 +63,7 @@ const WriteToolBody: React.FC = () => {
         variant="immediate"
         showTitle={false}
         rendering={rendering}
+        updateTick={chapterUpdate?.chapterId === resolvedChapterId ? chapterUpdate?.tick : 0}
         EditorAside={WriteLinePlay}
       />
 

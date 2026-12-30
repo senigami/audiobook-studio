@@ -619,3 +619,18 @@ describe('ChapterTextPanel while the chapter loads', () => {
     expect(box).toBeEnabled();
   });
 });
+
+describe('ChapterTextPanel on a chapter whose error is lifted', () => {
+  it('stops saying Render error without a reload', async () => {
+    const failed = { id: 'c-err', project_id: 'book-1', title: 'Rain', text_content: 'Text', char_count: 4, audio_status: 'error' } as never;
+    vi.mocked(api.fetchChapter).mockResolvedValue(failed);
+    const { rerender } = render(<ChapterTextPanel chapter={failed} variant="immediate" />);
+    expect(await screen.findByText('Render error')).toBeInTheDocument();
+
+    const lifted = { ...(failed as object), audio_status: 'unprocessed', done_segments_count: 1, total_segments_count: 1 } as never;
+    vi.mocked(api.fetchChapter).mockResolvedValue(lifted);
+    rerender(<ChapterTextPanel chapter={failed} variant="immediate" updateTick={1} />);
+
+    await waitFor(() => expect(screen.queryByText('Render error')).not.toBeInTheDocument());
+  });
+});
