@@ -42,6 +42,8 @@ export const AnnotationGutter: React.FC<{ glyphs: GutterGlyph[] }> = ({ glyphs }
             title={glyph.label}
             aria-label={glyph.label}
             data-testid={testId}
+            data-press={glyph.kind}
+            data-press-span={glyph.segmentId}
             onClick={(event) => {
               event.stopPropagation();
               glyph.onClick?.(event);

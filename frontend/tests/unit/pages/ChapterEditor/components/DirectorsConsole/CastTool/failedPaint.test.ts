@@ -464,3 +464,29 @@ describe('a cue change on lines that are gone', () => {
     expect(onSaved.mock.invocationCallOrder[0]).toBeLessThan(onLost.mock.invocationCallOrder[0]);
   });
 });
+
+describe('the words a failure message names', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('are cleared once a paint of the same words saves, and not by another', async () => {
+    const server = fakeServer();
+    const { collector, callbacks } = setup(server);
+    const onResaved = vi.fn();
+    collector.configure('ch-1', { ...callbacks, onResaved });
+    server.fail(500);
+    paint(collector, server.spans(), 'two', 'anna');
+    await collector.flush();
+    server.fail(500);
+    paint(collector, server.spans(), 'four', 'anna');
+    await collector.flush();
+    paint(collector, server.spans(), 'six', 'ben');
+    await collector.flush();
+    paint(collector, server.spans(), 'two', 'ben');
+    await collector.flush();
+    expect(onResaved).not.toHaveBeenCalled();
+    paint(collector, server.spans(), 'four', 'ben');
+    await collector.flush();
+
+    expect(onResaved).toHaveBeenCalledTimes(1);
+  });
+});

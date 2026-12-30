@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
+import { useKeptPress } from './useKeptPress';
 import {
   BookOpen,
   AlignLeft,
@@ -189,12 +190,13 @@ interface ScriptViewProps {
    * Receives each paint click resolved to the brush size. When given, clicks
    * route here instead of onAssign.
    */
-  onPaintTarget?: (target: PaintTarget, anchor: LineAnchor | null) => void;
+  /** `seen` is given when the lines were redrawn during the press: the target names those. */
+  onPaintTarget?: (target: PaintTarget, anchor: LineAnchor | null, seen?: ScriptSpan[]) => void;
   /** Match Voice: Alt-click (or any click while armed) samples a line's voice. */
   onMatchVoice?: (span: ScriptSpan) => void;
   matchVoiceArmed?: boolean;
   /** Opens the Cue Editor for a line (gutter glyph or cue capsule). */
-  onOpenCue?: (spanId: string, anchor: LineAnchor | null) => void;
+  onOpenCue?: (spanId: string, anchor: LineAnchor | null, seen?: ScriptSpan[]) => void;
   /** Why a line's cue will be ignored by its voice, or null. */
   cueIgnoredReason?: (span: ScriptSpan) => string | null;
   /** Show the annotation gutter and cue capsules. */
@@ -335,6 +337,7 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
           aria-label={cueIgnored ? `${cueText}. ${cueIgnored}` : undefined}
           tabIndex={-1}
           data-testid={`cue-capsule-${span.id}`}
+          data-press="cue"
           title={cueIgnored || 'Edit performance cue'}
           onClick={(e) => {
             e.stopPropagation();
@@ -356,6 +359,7 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
       <div className="span-controls">
         <button
           className="span-control-btn"
+          data-press="play"
           onClick={(e) => {
             e.stopPropagation();
             onPlaySpan?.(span.id);
@@ -369,6 +373,7 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
         <button
           className="span-control-btn"
           data-testid={`generate-span-${span.id}`}
+          data-press="generate"
           onClick={(e) => {
             e.stopPropagation();
             if (batchSpanIds && canGenerate) onGenerateBatch?.(batchSpanIds);
@@ -597,6 +602,41 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
     if (target) current.onPaintTarget(target, anchorOf(spanEl));
     return true;
   }, []);
+
+  /** What a press means, decided from the lines on screen as it starts. */
+  const pressAction = (event: React.PointerEvent): (() => void) | null => {
+    const current = latestRef.current;
+    const pressed = event.target as Element;
+    const seen = data.spans;
+    const button = pressed.closest<HTMLButtonElement>('button');
+    if (button) {
+      const spanId = button.dataset.pressSpan ?? button.closest<HTMLElement>('[data-span-id]')?.dataset.spanId;
+      if (!spanId || button.disabled) return null;
+      const anchor = anchorOf(button);
+      const batchIds = batchMap.get(spanId)?.span_ids;
+      if (button.dataset.press === 'play') return () => onPlaySpan?.(spanId);
+      if (button.dataset.press === 'generate') return () => { if (batchIds) void onGenerateBatch?.(batchIds); };
+      if (button.dataset.press === 'cue') return () => onOpenCue?.(spanId, anchor, seen);
+      return null;
+    }
+    const spanEl = pressed.closest<HTMLElement>('[data-span-id]');
+    const spanId = spanEl?.dataset.spanId;
+    if (spanEl && spanId) {
+      const span = current.spanMap.get(spanId);
+      if (!span) return null;
+      if (current.onMatchVoice && (event.altKey || current.matchVoiceArmed)) return () => latestRef.current.onMatchVoice?.(span);
+      if (!current.paintArmed || !current.onPaintTarget) return null;
+      const target = resolvePaintTarget(spanId, spanEl, { x: event.clientX, y: event.clientY });
+      const anchor = anchorOf(spanEl);
+      return target && (() => latestRef.current.onPaintTarget?.(target, anchor, seen));
+    }
+    const paragraph = pressed.closest<HTMLElement>('[data-para-id]');
+    const ids = data.paragraphs?.find((para) => para.id === paragraph?.dataset.paraId)?.span_ids;
+    if (!paragraph || !ids?.length || !current.paintArmed || current.brushSize !== 'paragraph') return null;
+    const anchor = anchorOf(paragraph);
+    return () => latestRef.current.onPaintTarget?.({ kind: 'spans', spanIds: ids, anchorSpanId: ids[0] }, anchor, seen);
+  };
+  const keptPress = useKeptPress(data, pressAction);
 
   const roving = useRovingTabindex({
     itemCount: keyboardNav ? orderedSpanIds.length : 0,
@@ -899,6 +939,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
       return (
         <div
           key={para.id}
+          data-para-id={para.id}
           className={`book-paragraph ${paintable ? 'is-paintable' : ''}`}
           onClick={(event) => {
              // If we have a selection, don't trigger whole-paragraph assignment
@@ -1074,6 +1115,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
         (matchVoiceArmed || (altHeld && onMatchVoice)) ? 'is-matching-voice' : '',
       ].filter(Boolean).join(' ')}
       ref={containerRef}
+      {...keptPress}
       onMouseUp={handleSelection}
       onKeyDown={(event) => {
         const index = navTargetIndex(event);

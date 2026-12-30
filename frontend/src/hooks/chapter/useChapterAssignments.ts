@@ -22,6 +22,16 @@ const IDLE_CALLBACKS: MutationCollectorCallbacks = {
   reload: async () => null,
 };
 
+/** Each lost paint by its first few words. */
+function nameAll(paints: string[]): string {
+  const names = paints.map((words) => {
+    const all = words.split(/\s+/);
+    return `\u201c${all.slice(0, 4).join(' ')}${all.length > 4 ? '\u2026' : ''}\u201d`;
+  });
+  const last = names.pop();
+  return names.length > 0 ? `${names.join(', ')} and ${last}` : String(last);
+}
+
 /** Extra fields a paint can carry beyond the voice. */
 export interface AssignExtras {
   /** Left undefined, the line keeps its annotation; null clears it. */
@@ -103,8 +113,7 @@ export const useChapterAssignments = (
       }
       const cues = lost.filter((paint) => paint.cue).length;
       const removals = lost.filter((paint) => paint.cue === 'remove').length;
-      const more = lost.length > 1 ? ` and ${lost.length - 1} more` : '';
-      const named = lost.length === 0 ? 'your change' : `\u201c${lost[0].words}\u201d${more}`;
+      const named = lost.length === 0 ? 'your change' : nameAll(lost.map((paint) => paint.words));
       let text = `Couldn't save the changes to ${named}. Make those changes again.`;
       if (lost.length === 0) text = `Couldn't save ${named}. Paint it again.`;
       else if (removals === lost.length) text = `Couldn't remove the cue for ${named}. Remove it again.`;
@@ -114,6 +123,7 @@ export const useChapterAssignments = (
       dismissToastByKey(toastKey);
       emitToast(text, undefined, { ...stays, key: toastKey });
     },
+    onResaved: () => dismissToastByKey(toastKey),
     reload: async () => {
       try {
         const view = await api.fetchScriptView(chapterId);

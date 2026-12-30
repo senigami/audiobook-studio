@@ -334,6 +334,7 @@ const CastToolBody: React.FC = () => {
     message: 'This chapter was changed somewhere else, so your change was not saved. The page now shows the newest version. Paint the named words again.',
     onConfirm: () => setConfirmConfig(null),
     confirmText: 'OK',
+    isAlert: true,
   }), [setConfirmConfig]);
 
   const spanById = useMemo(() => new Map((spans ?? []).map((span) => [span.id, span])), [spans]);
@@ -355,9 +356,11 @@ const CastToolBody: React.FC = () => {
       void paintWords(target.range, selectedCharacterId, selectedProfileName, showConflict, Object.keys(extras).length ? extras : undefined);
       return;
     }
-    const stageIds = target.spanIds.filter((id) => isStageDirection(spanById.get(id) ?? {}));
+    const lineById = seen ? new Map(seen.map((span) => [span.id, span])) : spanById;
+    const stageIds = target.spanIds.filter((id) => isStageDirection(lineById.get(id) ?? {}));
     if (stageIds.length === 0) {
-      void handleScriptAssign(target.spanIds, selectedCharacterId, selectedProfileName, showConflict);
+      if (seen) void handleScriptAssign(target.spanIds, selectedCharacterId, selectedProfileName, showConflict, { seen });
+      else void handleScriptAssign(target.spanIds, selectedCharacterId, selectedProfileName, showConflict);
       return;
     }
     const isClearing = selectedCharacterId === CLEAR_ASSIGNMENT;
@@ -367,7 +370,8 @@ const CastToolBody: React.FC = () => {
     const entries: ScriptAssignment[] = [];
     if (spoken.length > 0) entries.push({ span_ids: spoken, character_id: characterId, speaker_profile_name: profileName });
     entries.push({ span_ids: stageIds, character_id: characterId, speaker_profile_name: profileName, performance_data: null });
-    void handleScriptAssignEntries(entries, showConflict);
+    if (seen) void handleScriptAssignEntries(entries, showConflict, { seen });
+    else void handleScriptAssignEntries(entries, showConflict);
   };
 
   const paintStage = (target: PaintTarget, seen?: ScriptSpan[]) => {
@@ -379,15 +383,15 @@ const CastToolBody: React.FC = () => {
     void handleScriptAssign(target.spanIds, CLEAR_ASSIGNMENT, null, showConflict, extras);
   };
 
-  const handlePaintTarget = (target: PaintTarget, anchor: LineAnchor | null) => {
-    if (tool === 'voice') paintVoice(target);
-    else if (tool === 'stage') paintStage(target);
-    else if (tool === 'cue') setCueTarget({ target, anchor, seen: latestSpansRef.current ?? [] });
+  const handlePaintTarget = (target: PaintTarget, anchor: LineAnchor | null, seen?: ScriptSpan[]) => {
+    if (tool === 'voice') paintVoice(target, seen);
+    else if (tool === 'stage') paintStage(target, seen);
+    else if (tool === 'cue') setCueTarget({ target, anchor, seen: seen ?? latestSpansRef.current ?? [] });
   };
 
-  const openCueFor = (spanId: string, anchor: LineAnchor | null) => {
+  const openCueFor = (spanId: string, anchor: LineAnchor | null, seen?: ScriptSpan[]) => {
     // Read from the ref: a line that did not redraw still holds an older copy of this.
-    setCueTarget({ target: { kind: 'spans', spanIds: [spanId], anchorSpanId: spanId }, anchor, seen: latestSpansRef.current ?? [] });
+    setCueTarget({ target: { kind: 'spans', spanIds: [spanId], anchorSpanId: spanId }, anchor, seen: seen ?? latestSpansRef.current ?? [] });
   };
 
   // Toasts still offering an Undo, with the lines each one covers.
@@ -875,6 +879,7 @@ const CastToolBody: React.FC = () => {
         }}
         onCancel={() => setConfirmConfig(null)}
         isDestructive={confirmConfig?.isDestructive}
+        isAlert={confirmConfig?.isAlert}
         confirmText={confirmConfig?.confirmText}
         cancelText={confirmConfig?.cancelText}
       />

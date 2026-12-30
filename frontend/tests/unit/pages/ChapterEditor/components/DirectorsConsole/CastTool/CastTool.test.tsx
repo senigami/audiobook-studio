@@ -143,6 +143,7 @@ vi.mock('@/pages/ChapterEditor/components/ScriptView', () => ({
           <button type="button" data-testid={`glyph-${span.id}`} onClick={() => onOpenCue?.(span.id, null)}>cue</button>
           <button type="button" data-testid={`words-${span.id}`} onClick={() => onPaintTarget?.({ kind: 'range', range: { start_span_id: span.id, start_offset: 0, end_span_id: span.id, end_offset: 4 }, anchorSpanId: span.id }, null)}>words</button>
           <button type="button" data-testid={`selected-${span.id}`} onClick={() => onAssignRange?.({ start_span_id: span.id, start_offset: 0, end_span_id: span.id, end_offset: 2, character_id: 'char-1' }, [{ ...span, text: 'as seen' }])}>selected</button>
+          <button type="button" data-testid={`held-${span.id}`} onClick={() => onPaintTarget?.({ kind: 'spans', spanIds: [span.id], anchorSpanId: span.id }, null, [{ ...span, text: 'as seen' }])}>held</button>
           <button type="button" data-testid={`render-${span.id}`} onClick={() => onGenerateBatch?.([span.id])}>render</button>
         </span>
       ))}
@@ -909,6 +910,7 @@ describe('CastTool painting', () => {
       latestStudioChapterState.loadChapter.mockClear();
       act(() => latestStudioChapterState.handleScriptAssignEntries.mock.calls.at(-1)?.[1]());
       const dialog = latestStudioChapterState.setConfirmConfig.mock.calls.at(-1)?.[0];
+      expect(dialog.isAlert).toBe(true);
       expect(dialog.message).toBe('This chapter was changed somewhere else, so your change was not saved. The page now shows the newest version. Paint the named words again.');
       dialog.onConfirm();
       expect(latestStudioChapterState.loadChapter).not.toHaveBeenCalled();
@@ -1027,6 +1029,18 @@ describe('CastTool painting', () => {
       const [entries, , options] = latestStudioChapterState.handleScriptAssignEntries.mock.calls.at(-1)!;
       expect(entries.map((e: any) => e.span_ids)).toEqual([['s1']]);
       expect(options.seen).toEqual(before);
+    });
+
+    it.each(['voice', 'stage', 'cue'])('a %s paint kept from the press is sent with the lines seen then', async (tool) => {
+      renderPainting([line('s1', null)]);
+      if (tool === 'voice') fireEvent.click(screen.getByTestId('arm-char-1'));
+      else fireEvent.keyDown(window, { key: tool === 'stage' ? 's' : 'p' });
+      fireEvent.click(await screen.findByTestId('held-s1'));
+      if (tool === 'cue') await saveNote();
+      const extras = tool === 'cue'
+        ? latestStudioChapterState.handleScriptAssignEntries.mock.calls.at(-1)?.[2]
+        : latestStudioChapterState.handleScriptAssign.mock.calls.at(-1)?.[4];
+      expect(extras?.seen?.[0].text).toBe('as seen');
     });
 
     it('a selection assigned from the toolbar is sent with the lines it was made on', async () => {

@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { useChapterAssignments } from '@/hooks/chapter/useChapterAssignments';
-import { APP_TOAST_EVENT } from '@/utils/toast';
+import { APP_TOAST_DISMISS_EVENT, APP_TOAST_EVENT } from '@/utils/toast';
 
 const view = { chapter_id: 'ch-1', base_revision_id: 'rev-0', paragraphs: [], spans: [{ id: 'a', order_index: 0, text: 'sat down' }, { id: 'b', order_index: 1, text: 'two' }], render_batches: [], audio_groups: [] };
 
@@ -131,7 +131,32 @@ describe('a Cast save that fails', () => {
     // The preview leaves a line that no longer reads as it was seen alone.
     expect(setScriptViewData.mock.calls[0][0](now).spans[0]).toEqual(now.spans[0]);
     expect(api.saveScriptAssignments).not.toHaveBeenCalled();
-    expect(toasts.at(-1)?.message).toBe("Couldn't save the cue for \u201csat down\u201d and 1 more. Add it again.");
+    expect(toasts.at(-1)?.message).toBe("Couldn't save the cue for \u201csat down\u201d and \u201ctwo\u201d. Add it again.");
     window.removeEventListener(APP_TOAST_EVENT, listen);
+  });
+
+  it('names every lost paint by its first words, and takes the message away once they save', async () => {
+    const toasts: { message: string; key?: string }[] = [];
+    const listen = (event: Event) => toasts.push((event as CustomEvent).detail);
+    window.addEventListener(APP_TOAST_EVENT, listen);
+    const dismissed: string[] = [];
+    const gone = (event: Event) => dismissed.push((event as CustomEvent).detail.key);
+    window.addEventListener(APP_TOAST_DISMISS_EVENT, gone);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const long = { ...view, spans: [{ id: 'a', order_index: 0, text: 'the old keeper walked slowly down' }, { id: 'b', order_index: 1, text: 'two' }, { id: 'c', order_index: 2, text: 'three' }] };
+    vi.mocked(api.fetchScriptView).mockResolvedValue(long as never);
+    vi.mocked(api.saveScriptAssignments).mockRejectedValueOnce(new Error('boom')).mockResolvedValue(long as never);
+    const state = { scriptViewData: long, setScriptViewData: vi.fn(), setSegments: vi.fn() } as never;
+    const visit = { isCurrent: () => true } as never;
+    const { result } = renderHook(() => useChapterAssignments(state, 'ch-1', [], [], [], visit));
+
+    await act(() => result.current.handleScriptAssign(['a', 'b', 'c'], 'char-1', 'Voice'));
+    expect(toasts.at(-1)?.message).toBe("Couldn't save the voice for \u201cthe old keeper walked\u2026\u201d, \u201ctwo\u201d and \u201cthree\u201d. Paint them again.");
+    dismissed.length = 0;
+    await act(() => result.current.handleScriptAssign(['a', 'b', 'c'], 'char-1', 'Voice'));
+
+    expect(dismissed).toEqual(['assignment-failed-ch-1']);
+    window.removeEventListener(APP_TOAST_EVENT, listen);
+    window.removeEventListener(APP_TOAST_DISMISS_EVENT, gone);
   });
 });

@@ -28,6 +28,8 @@ export interface StudioConfirmConfig {
   onConfirm: () => void | Promise<void>;
   isDestructive?: boolean;
   confirmText?: string;
+  /** Only the confirm button: there is nothing to cancel. */
+  isAlert?: boolean;
   cancelText?: string;
 }
 

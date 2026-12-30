@@ -47,6 +47,8 @@ export interface MutationCollectorCallbacks {
   onConflict: () => void;
   /** `lost` is every paint in this run that could not be saved. */
   onError: (error: unknown, lost: LostPaint[]) => void;
+  /** Everything the last failure message named has now been saved. */
+  onResaved?: () => void;
   /** Show the chapter as the server has it; resolves to its lines, or null if unreadable. */
   reload: () => Promise<ScriptSpan[] | null>;
 }
@@ -108,12 +110,27 @@ function speechAgain({ character_id, speaker_profile_name }: Omit<ScriptAssignme
   });
 }
 
-function lostOf(entry: QueueEntry): LostPaint[] {
+function paintedOf(entry: QueueEntry): PaintedAt[] {
   const painted = entry.kind === 'range' ? [entry.painted]
     : entry.kind === 'byLine' ? entry.parts
       : entry.lines.map((line) => line.painted);
+  return painted.flatMap((p) => p ?? []);
+}
+
+function lostOf(entry: QueueEntry): LostPaint[] {
   const cue = entry.kind === 'byLine' ? entry.cue : false;
-  return painted.flatMap((p) => (p ? [{ words: p.text, cue }] : []));
+  return paintedOf(entry).map((p) => ({ words: p.text, cue }));
+}
+
+/** The words a request wrote, by their position in `spans`. */
+function writtenBy({ assignments, range_assignments }: Body, spans: ScriptSpan[]): PaintedAt[] {
+  const ranges = [...assignments.flatMap((a) => a.span_ids.map((id) => wholeLine(id, spans))), ...range_assignments];
+  return ranges.flatMap((range) => paintedAt(range, spans) ?? []);
+}
+
+function covers(written: PaintedAt, lost: PaintedAt): boolean {
+  return written.start <= lost.start && lost.end <= written.end
+    && Array.from(written.words).slice(lost.start - written.start, lost.end - written.start).join('') === lost.words;
 }
 
 /** True when every line of a whole-line paint is still the line the person painted. */
@@ -138,6 +155,8 @@ export class MutationCollector {
   private known: ScriptSpan[] | null = null;
   /** Everything lost since a paint made after the last failure saved. */
   private lost: LostPaint[] = [];
+  /** The words the latest failure message names that have not saved since. */
+  private unsaved: PaintedAt[] = [];
   private made = 0;
   private madeAtFailure = 0;
 
@@ -261,6 +280,7 @@ export class MutationCollector {
     this.stale = false;
     this.known = null;
     this.lost = [];
+    this.unsaved = [];
   }
 
   private scheduleFlush(): void {
@@ -343,6 +363,8 @@ export class MutationCollector {
     let conflicted = false;
     const lose = (entries: QueueEntry[]) => {
       entries.forEach((entry) => entry.onLost?.());
+      if (this.lost.length === 0) this.unsaved = [];
+      this.unsaved.push(...entries.flatMap(paintedOf));
       this.lost.push(...entries.flatMap(lostOf));
     };
     const fail = () => {
@@ -393,6 +415,7 @@ export class MutationCollector {
         });
         if (chapterId !== this.chapterId) return;
         latest = result;
+        const written = this.known ? writtenBy(body, this.known) : [];
         this.known = result.spans;
         this.callbacks.adoptRevision(result.base_revision_id);
         // Found again in the reply, where a word change has split its line.
@@ -404,6 +427,9 @@ export class MutationCollector {
         const afterFailure = taken.some((e) => e.made > this.madeAtFailure);
         if (afterFailure) this.lost = [];
         this.callbacks.onFlushSuccess(result, this.queue.length === 0, afterFailure);
+        const still = this.unsaved.filter((lost) => !written.some((w) => covers(w, lost)));
+        if (this.unsaved.length > 0 && still.length === 0) this.callbacks.onResaved?.();
+        this.unsaved = still;
       } catch (error) {
         if (chapterId !== this.chapterId) return;
         fail();
