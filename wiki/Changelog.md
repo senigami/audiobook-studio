@@ -18,6 +18,10 @@ Coming from 1.x: your voices, books and finished chapter audio move to the new l
 
 Everything below, down to 1.8.5, went into 2.0. The dates and build numbers are when each change was made, not separate releases.
 
+### [Fixed] - 2026-12-30 (chapter status circle)
+
+- **See how much of a chapter is done:** the status circle is back on every row of the chapter list, with its ring for finished segments.
+
 ### [Changed] - 2026-12-29 (small fixes before 2.0)
 
 - **Failed chapters are easy to find:** the **Queue** page lists them under **Needs attention**, and each row opens the chapter.

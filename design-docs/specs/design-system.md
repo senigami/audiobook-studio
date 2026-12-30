@@ -1,7 +1,7 @@
 # Design System
 
 ```
-spec_version: 1.41.4
+spec_version: 1.41.5
 status: active
 created: 2026-06-13
 updated: 2026-12-30
@@ -45,6 +45,7 @@ sources:
 | 1.41.1 | 2026-12-29 | **Failed lines and Needs attention.** The failed bar counts and shows from the chapter's own failed lines, so it matches the Queue page and stays until none is failed. Needs attention rows are 4.75rem with Show all on the left. |
 | 1.41.0 | 2026-12-29 | **Switches and failed lines.** An off switch uses `--switch-off-track` (3:1 with its card in both themes) and Settings toggles share the Switch look. The failed-lines bar sticks above the status bar (above the tools sheet on a phone); while it shows, its next step is the only filled button and Render chapter is secondary. |
 | 1.40.7 | 2026-12-29 | **Write has no focus frame.** The chapter text area no longer draws the keyboard ring around the whole chapter; the text cursor shows the focus (see the focus ring rule). |
+| 1.41.5 | 2026-12-30 | §StatusOrb: back on the Contents chapter row, beside the capsule (withdraws the 1.40.6 exception; the owner had not meant to lose it). |
 | 1.40.6 | 2026-12-29 | §StatusOrb: the Contents chapter row shows a worded status capsule instead of the orb (owner-approved mockup). |
 | 1.40.5 | 2026-12-29 | **No undefined button classes (#646).** Five buttons used `btn-secondary`, which had no CSS rule, so they kept the browser's black text in dark mode. They use `btn-glass`, the secondary button, now. `tests/unit/theme/buttonClasses.test.ts` fails on any `btn-` class with no rule. |
 | 1.40.4 | 2026-12-29 | **Dark `--as-info-tint` (#190).** The soft blue tint has a dark value, so tips, the backup form and lines waiting to render are readable in dark. The Rendered pill uses `--success-on-tint`. |
@@ -350,7 +351,7 @@ These are the canonical building blocks. New UI MUST reuse them rather than re-i
 
 | Primitive | File | Purpose | Rule |
 |-----------|------|---------|------|
-| `StatusOrb` | `components/ui/StatusOrb.tsx` | Chapter status indicator: a colored orb with icon-insets, circumferential render-progress ring, and token-keyed fills. State is dual-encoded as icon + color (WCAG 1.4.1 / INV-4). Icon per state: `Clock` queued (static), `Loader2` running (spin + calm-pulse ring via `.is-running`), `Check` done, `X` error, `AlertTriangle` stale/stuck, `Archive` cached-M4A (empty state only). Orb fill is a tinted rgba; ring stroke carries the semantic token (`--live-indicator` running, `--success` done, `--error` error, `--status-cached-ring` M4A). Props and arc/SVG geometry are unchanged (P3 is view-layer only). | **Binding:** preserved everywhere chapter status appears (the chapter menu, the Queue page). The one exception is the Contents chapter row, which states the status in words in a tinted capsule (owner-approved mockup, 2026-12-29). Plain colored dots are NEVER an acceptable substitute (owner directive, north star §12 round 5c). Color is never the sole signal (INV-4). |
+| `StatusOrb` | `components/ui/StatusOrb.tsx` | Chapter status indicator: a colored orb with icon-insets, circumferential render-progress ring, and token-keyed fills. State is dual-encoded as icon + color (WCAG 1.4.1 / INV-4). Icon per state: `Clock` queued (static), `Loader2` running (spin + calm-pulse ring via `.is-running`), `Check` done, `X` error, `AlertTriangle` stale/stuck, `Archive` cached-M4A (empty state only). Orb fill is a tinted rgba; ring stroke carries the semantic token (`--live-indicator` running, `--success` done, `--error` error, `--status-cached-ring` M4A). Props and arc/SVG geometry are unchanged (P3 is view-layer only). | **Binding:** preserved everywhere chapter status appears (the Contents chapter row, the chapter menu, the Queue page). In the Contents row it sits beside the worded capsule, never replaced by it. Plain colored dots are NEVER an acceptable substitute (owner directive, north star §12 round 5c). Color is never the sole signal (INV-4). |
 | `ActionMenu` | `components/ui/ActionMenu.tsx` | Canonical kebab / overflow menu. Portal-rendered, viewport-flip-aware, closes on outside-click and Escape, supports dividers (a `role="separator"` line, never focusable), destructive items, and disabled items. Choosing an item returns focus to the trigger before the action runs. | The standard overflow / "⋯" affordance. MUST be used for row/card action menus rather than bespoke dropdowns. |
 | `GhostButton` | `components/ui/GhostButton.tsx` | Canonical low-emphasis icon/icon+label button with hover/active states and built-in `aria-label` fallback. | The default for secondary/tertiary actions and toolbar buttons. |
 | `InlineEdit` | `components/forms/InlineEdit.tsx` | Canonical click-to-edit text field: single click to edit, save on blur/Enter, cancel on Escape, no pencil affordance, auto-select on focus, optional multiline. | The standard pattern for in-place rename/edit of titles and labels. |
