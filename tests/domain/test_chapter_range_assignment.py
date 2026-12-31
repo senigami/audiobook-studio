@@ -378,3 +378,12 @@ def test_paragraph_break_after_the_painted_words_stays_its_own_piece():
     _, cid, [sid] = _make_chapter_with_segments(["hello brave\n\n"])
     _paint(cid, sid, 6, 11)
     assert _ordered_texts(cid) == ["hello ", "brave", "\n\n"]
+
+
+def test_painted_words_join_across_a_title_like_mr():
+    _, cid, [s0, s1] = _make_chapter_with_segments(["Mr. ", "Hale nodded. "])
+    save_script_assignments(cid, assignments=[], range_assignments=[{
+        "start_span_id": s0, "start_offset": 0, "end_span_id": s1, "end_offset": 12,
+        "character_id": "char-1",
+    }])
+    assert _ordered_texts(cid) == ["Mr. Hale nodded. "]

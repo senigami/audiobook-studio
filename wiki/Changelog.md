@@ -7,6 +7,10 @@ All notable changes to this project will be documented in this file.
 ### [Fixed] - 2026-12-31 (2.0.1 bug fixes)
 
 - **Listen keeps up with the voice:** the highlighted line now moves when that line is really spoken. It used to fall up to 2 seconds behind in chapters with several voices or short lines.
+- **A voice's default variant stays the one you chose** after a restart, even when the voice also has a variant called Default.
+- **A chapter can be edited right after a crash.** If Studio was closed in the middle of a save, that chapter used to refuse edits for up to 15 minutes.
+- **Rebuilding a chapter no longer holds up the queue** for minutes when the engine server has stopped answering.
+- **"Mr." and other titles no longer split a line** when you paint its words with one voice.
 
 ### [Added] - 2026-12-31 (four more cloud engines, in beta)
 

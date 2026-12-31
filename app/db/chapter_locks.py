@@ -32,12 +32,28 @@ logger = logging.getLogger(__name__)
 CHAPTER_LOCK_STALE_AFTER_SECONDS = 900
 
 
+# A lock taken before this process existed belongs to a Studio that is gone.
+_PROCESS_STARTED_AT = time.time()
+
+
 class ChapterLockHeldError(Exception):
     """Raised when a chapter's lock row is already held by a live operation."""
 
     def __init__(self, chapter_id: str):
         super().__init__(f"chapter {chapter_id} is locked by another operation")
         self.chapter_id = chapter_id
+
+
+def clear_abandoned_chapter_locks(conn: sqlite3.Connection) -> int:
+    """Remove locks left by a Studio that was killed mid-save, and return how many.
+
+    Safe while saves are running: only rows older than this process are removed.
+    """
+    removed = conn.execute(
+        "DELETE FROM chapter_locks WHERE acquired_at < ?", (_PROCESS_STARTED_AT,)
+    ).rowcount
+    conn.commit()
+    return removed
 
 
 @contextmanager

@@ -241,7 +241,7 @@ class TtsClient:
         task_id: str,
         attempt_id: Optional[str] = None,
         *,
-        timeout: float = _READ_TIMEOUT,
+        timeout: float = _CONNECT_TIMEOUT,
     ) -> bool:
         """POST /tasks/{task_id}/cancel — request task (or one attempt) termination."""
         try:

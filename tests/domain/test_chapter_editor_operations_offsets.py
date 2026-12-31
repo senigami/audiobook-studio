@@ -232,3 +232,18 @@ def test_contiguity_assertion_catches_deliberately_introduced_overlap():
         conn.commit()
         with pytest.raises(ContiguityViolation):
             assert_chapter_contiguity(conn, cid)
+
+
+def test_compacting_keeps_lines_with_different_cues_apart():
+    _, cid = _make_chapter("Hello there friend. Short one.")
+    first, _second = _rows(cid)
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE chapter_segments SET performance_data = ? WHERE id = ?",
+            ('{"cues": ["whispers"]}', first["id"]),
+        )
+        conn.commit()
+
+    compact_script_view(cid)
+
+    assert len(_rows(cid)) == 2

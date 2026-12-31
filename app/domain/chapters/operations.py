@@ -519,7 +519,11 @@ def _plan_script_view_merges(segments: Sequence[Mapping[str, Any]]) -> list[dict
         prof1 = helpers._resolved_speaker_profile_name(s1)
         prof2 = helpers._resolved_speaker_profile_name(s2)
 
-        is_compatible = char1 == char2 and prof1 == prof2
+        is_compatible = (
+            char1 == char2
+            and prof1 == prof2
+            and s1.get("performance_data") == s2.get("performance_data")
+        )
         if is_compatible and helpers._segment_contains_paragraph_break(s1):
             is_compatible = False
 
@@ -783,6 +787,7 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any],
 
 
 _SENTENCE_END = re.compile(r"[.!?\u2026][\"'\u201d\u2019)\]]*\s*$")
+_TITLE_BEFORE_A_NAME = re.compile(r"\b(?:Mr|Mrs|Ms|Mx|Dr|Prof|Rev|Fr|Capt|Lt|Sgt|Col|Gen|Hon|St)\.\s*$")
 
 
 def _join_painted_words(conn, chapter_id: str, painted_ids: Sequence[str], text_limit: int) -> None:
@@ -811,7 +816,7 @@ def _join_painted_words(conn, chapter_id: str, painted_ids: Sequence[str], text_
             and not helpers._segment_contains_paragraph_break(left)
             and right_text.strip()
             and (left_text[-1:].isspace() or right_text[0].isspace())
-            and not _SENTENCE_END.search(left_text)
+            and (not _SENTENCE_END.search(left_text) or _TITLE_BEFORE_A_NAME.search(left_text))
             and len(left_text + right_text) <= text_limit
         )
         if not joins:

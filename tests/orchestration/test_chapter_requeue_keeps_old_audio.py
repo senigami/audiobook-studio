@@ -57,6 +57,13 @@ def _old(path: Path, data: bytes = b"old") -> Path:
     return path
 
 
+def _new(path: Path, data: bytes) -> None:
+    """Write a render's output with a time clearly after the render began: file clocks are coarse."""
+    path.write_bytes(data)
+    stamp = time.time() + 1
+    os.utime(path, (stamp, stamp))
+
+
 def _context(pid, cid, output: Path) -> TaskContext:
     return TaskContext(
         task_id="job-1",
@@ -149,7 +156,7 @@ def test_whole_chapter_success_replaces_the_old_audio(chapter):
     add_to_queue(pid, cid)
 
     def render():
-        old_wav.write_bytes(b"new wav")
+        _new(old_wav, b"new wav")
         return TaskResult(status="completed")
 
     result = _dispatch(render, pid, cid, old_wav)
@@ -167,8 +174,8 @@ def test_success_keeps_every_output_the_new_render_wrote(chapter):
     add_to_queue(pid, cid)
 
     def render():
-        old_wav.write_bytes(b"new wav")
-        old_mp3.write_bytes(b"new mp3")
+        _new(old_wav, b"new wav")
+        _new(old_mp3, b"new mp3")
         return TaskResult(status="completed")
 
     _dispatch(render, pid, cid, old_wav)

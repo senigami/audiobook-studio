@@ -307,3 +307,23 @@ class TestTimingContractSlice1:
         # Invalid literal names should be caught (either at run-time init check or type validation check)
         with pytest.raises(ValueError):
             TimingEvent(event_name="invalid_event_name", timestamp=1780000000.0)
+
+
+def test_no_plan_is_asked_for_a_voice_with_no_engine():
+    """#712: the server log filled with "Engine not found: unknown"."""
+    client = MagicMock()
+
+    plan = _make_bridge_with_client(client).get_synthesis_plan({"engine_id": "unknown", "script_text": "Hello."})
+
+    client.plan_synthesis.assert_not_called()
+    assert plan is not None
+
+
+def test_cancel_gives_up_quickly_when_the_engine_server_hangs():
+    """#677: a rebuild waited up to five minutes with the queue locked."""
+    from app.engines.tts_client import TtsClient
+
+    with patch.object(TtsClient, "_post", return_value={"cancelled": True}) as post:
+        TtsClient("http://127.0.0.1:1").cancel("task-1")
+
+    assert post.call_args.kwargs["timeout"] <= 10

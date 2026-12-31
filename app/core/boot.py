@@ -105,11 +105,15 @@ def run_schema_migrations() -> None:
     """
     from app.db.migrations.registry import MIGRATIONS  # noqa: PLC0415
     from app.db.migrations.runner import run_migrations  # noqa: PLC0415
+    from app.db.chapter_locks import clear_abandoned_chapter_locks  # noqa: PLC0415
     from app.db.core import get_connection, get_db_path  # noqa: PLC0415
 
     conn = get_connection()
     try:
         run_migrations(conn, MIGRATIONS, db_path=get_db_path())
+        removed = clear_abandoned_chapter_locks(conn)
+        if removed:
+            logger.info("Cleared %d chapter lock(s) left by an earlier run.", removed)
     finally:
         conn.close()
 
