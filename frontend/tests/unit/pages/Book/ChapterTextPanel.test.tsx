@@ -58,6 +58,7 @@ const producedChapter: Chapter = {
 
 describe('ChapterTextPanel', () => {
   beforeEach(() => {
+    window.localStorage.clear();
     vi.clearAllMocks();
     vi.mocked(api.fetchChapter).mockImplementation(async (chapterId) => (
       chapterId === producedChapter.id ? producedChapter : draftChapter
@@ -362,6 +363,7 @@ describe('ChapterTextPanel save for Play', () => {
   const sent = () => vi.mocked(api.updateChapter).mock.calls.map(([, data]) => data);
 
   beforeEach(() => {
+    window.localStorage.clear();
     vi.clearAllMocks();
     vi.mocked(api.fetchChapter).mockResolvedValue(draftChapter);
     vi.mocked(api.updateChapter).mockImplementation(async (_id, data) => ({
@@ -491,16 +493,17 @@ describe('ChapterTextPanel save for Play', () => {
       expect(toasts).toHaveLength(1);
     });
 
-    it('says nothing on reopening when the closing save was refused', async () => {
+    it('offers the words, and claims no lost character, when the closing save was refused', async () => {
       await closeWhile(() => { stored.text = 'Changed elsewhere'; });
       await reopen();
-      expect(toasts).toEqual([]);
+      expect(toasts).toEqual([expect.objectContaining({ message: 'Your unsaved words are back.' })]);
     });
 
     it('claims no save when the reopened text is not the text it sent', async () => {
       await closeWhile((text) => { land(text); stored.text = 'Edited again elsewhere'; });
       await reopen();
-      expect(toasts).toEqual([expect.objectContaining({ message: '1 line in Draft Chapter lost its character.' })]);
+      expect(toasts).toContainEqual(expect.objectContaining({ message: '1 line in Draft Chapter lost its character.' }));
+      expect(toasts).not.toContainEqual(told);
     });
 
     it('says nothing when the page hears that the closing save was refused', async () => {
@@ -508,7 +511,7 @@ describe('ChapterTextPanel save for Play', () => {
       vi.mocked(api.updateChapter).mockRejectedValueOnce(new Error('offline'));
       await typeAndPlay();
       await closeTab();
-      expect(window.localStorage).toHaveLength(0);
+      expect(window.localStorage.getItem('studio-lost-character:chapter-draft')).toBeNull();
       expect(toasts).toEqual([]);
     });
 
@@ -578,16 +581,22 @@ describe('ChapterTextPanel save for Play', () => {
     expect(sent()).toEqual([{ text_content: `${typed} and more`, base_revision: 'rev-0' }]);
   });
 
-  it('does not save by itself after Cancel, only on leaving', async () => {
+  it('does not save after Cancel, not even on leaving, and shows the words again on coming back', async () => {
     vi.useFakeTimers();
     const view = await typeAndPlay();
     await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(sent()).toEqual([]);
+    window.dispatchEvent(new Event('pagehide'));
     view.unmount();
-    await act(async () => {});
-    expect(sent()).toHaveLength(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(sent()).toEqual([]);
+
+    render(<ChapterTextPanel chapter={draftChapter} variant="immediate" />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(screen.getByLabelText('Chapter manuscript text')).toHaveValue(typed);
+    expect(sent()).toEqual([]);
   });
 
   it('autosaves again after a Play save that failed', async () => {

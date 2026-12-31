@@ -69,7 +69,7 @@ const ReviseToolBody: React.FC = () => {
   const { chapterId: routeChapterId } = useParams<{ chapterId?: string }>();
   const resolvedChapterId = routeChapterId || null;
 
-  const { script, setScript, loading, reload } = useChapterScript(resolvedChapterId);
+  const { script, setScript, loading, waiting, reload } = useChapterScript(resolvedChapterId);
   const characters = useMemo(() => withIdentityColors(bookCharacters), [bookCharacters]);
   const charById = useMemo(() => new Map(characters.map((char) => [char.id, char])), [characters]);
 
@@ -396,7 +396,9 @@ const ReviseToolBody: React.FC = () => {
 
   return (
     <div className="revise-tool" data-testid="revise-tool" onKeyDownCapture={handlePlayKey}>
-      {loading && !script ? (
+      {waiting && !script ? (
+        <p className="listen-tool__empty" role="status">Waiting for Studio. The chapter shows once it answers.</p>
+      ) : loading && !script ? (
         <p className="listen-tool__empty">Loading the chapter…</p>
       ) : spans.length === 0 || !script ? (
         <p className="listen-tool__empty">This chapter has no text yet.</p>

@@ -53,7 +53,7 @@ const BoothToolBody: React.FC = () => {
     [chapters, resolvedChapterId],
   );
 
-  const { script, loading } = useChapterScript(resolvedChapterId);
+  const { script, loading, waiting } = useChapterScript(resolvedChapterId);
   const characters = useMemo(() => withIdentityColors(bookCharacters), [bookCharacters]);
   const charById = useMemo(() => new Map(characters.map((char) => [char.id, char])), [characters]);
 
@@ -227,7 +227,9 @@ const BoothToolBody: React.FC = () => {
 
   return (
     <div className="listen-tool" data-testid="booth-tool">
-      {loading && !script ? (
+      {waiting && !script ? (
+        <p className="listen-tool__empty" role="status">Waiting for Studio. The chapter shows once it answers.</p>
+      ) : loading && !script ? (
         <p className="listen-tool__empty">Loading the chapter…</p>
       ) : !script || script.spans.length === 0 ? (
         <p className="listen-tool__empty">This chapter has no text yet.</p>

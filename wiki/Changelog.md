@@ -8,6 +8,9 @@ All notable changes to this project will be documented in this file.
 
 - **Listen keeps up with the voice:** the highlighted line now moves when that line is really spoken. It used to fall up to 2 seconds behind in chapters with several voices or short lines.
 - **A voice's default variant stays the one you chose** after a restart, even when the voice also has a variant called Default.
+- **Unsaved words in Write are kept.** If you go back, close the tab, or Studio stops while you type, your words are there when you open the chapter again. If the chapter changed meanwhile, Studio offers them instead of replacing anything. Edits to a chapter you left are sent as soon as Studio answers.
+- **Cancel means cancel in Write.** After you cancel a save that would drop a line's voice, leaving the page no longer saves it anyway.
+- **The status line tells the truth in Write,** and Listen and Revise say they are waiting when Studio is down, not that the chapter is empty.
 - **A chapter can be edited right after a crash.** If Studio was closed in the middle of a save, that chapter used to refuse edits for up to 15 minutes.
 - **Rebuilding a chapter no longer holds up the queue** for minutes when the engine server has stopped answering.
 - **"Mr." and other titles no longer split a line** when you paint its words with one voice.

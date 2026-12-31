@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.21
+spec_version: 1.29.22
 status: active
 created: 2026-06-13
 updated: 2026-12-30
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.22 | 2026-12-31 | **Unsaved Write text is kept (#732, #733, #774, #777).** Text not known to be saved stays in the browser until it is. Opening the chapter shows it when the stored text has not moved on, and offers it when it has. A left chapter's text is sent every 2 seconds until Studio answers. After Cancel in the Play dialog nothing is sent on leaving. The browser asks before closing while an edit cannot save by itself. The status bar reports Write's real save state. |
 | 1.29.21 | 2026-12-31 | **Cast faults (#694, #706, #710, #750, #753, #775).** A line or sentence paint joins the pieces it repaints with same-voice neighbours in the same sentence, as word paints do. Leaving Cast also renders a line painted or joined while a render was being sent, and a cue an Undo put back. The browser asks before the page closes while paints are waiting. The selection button opens below the words when there is no room above, and follows them when the text column changes width. |
 | 1.29.20 | 2026-12-31 | **Listen follows the saved line times (#789).** The highlight and clicking a line use the timing saved with the render; the share-of-letters estimate is only for a render with no saved timing, and inside lines rendered together. |
 | 1.29.19 | 2026-12-30 | **Text width slider in the chapter editor (#773, owner-approved mockup).** The text runs from the 62ch reading column to all the room there is, 50 percent by default. Play hangs in the margin. |
@@ -316,7 +317,8 @@ Studio is the chapter editing and per-line voice assignment workspace.
 - A failed render shows an error on that line and plays nothing. Leaving the mode or the chapter starts no audio later.
 - Option+Space (matched on `event.code`) plays the line being edited or focused, or the paragraph with the caret, and types nothing.
 - The editor's status reads "Changed. Play renders it first.", "Rendering this line…", "Playing", "Ready to play", or "Not rendered. Play renders it first." Play saves a changed line first and keeps the editor open, with the focus and typing still in the line; a line that has to be split closes the editor and plays its pieces.
-- In Write, Play saves a changed draft first. It opens the preview ("Commit and Play") only when voice assignments would be lost, and a refused save (409) keeps the draft and plays nothing. Text typed during the check is checked too. Until that save lands, leaving the chapter or closing the tab still saves the draft, in a chapter that has audio as well; if that drops a line's character, a message names the line, at once or when Write next opens that chapter after a closed tab (best effort: the rare misses are in #733), and autosave waits for a save in flight before sending newer text.
+- **Unsaved text** (`lib/unsentText.ts`): on leaving the chapter or closing the page, text that differs from the last known saved text is written to `localStorage` with the revision it started from and any texts sent without an answer. Any later save of that chapter removes it. On opening, equal text is dropped; an unmoved revision (or a stored text that is one of the sent ones) puts it in the box with "Use saved text"; otherwise it is only offered. A person who confirms "Switch anyway" loses the edit, as the dialog says.
+- In Write, Play saves a changed draft first. It opens the preview ("Commit and Play") only when voice assignments would be lost, and a refused save (409) keeps the draft and plays nothing. Text typed during the check is checked too. Until that save lands, leaving the chapter or closing the tab still saves the draft, in a chapter that has audio as well, unless the person pressed Cancel; if that drops a line's character, a message names the line, at once or when Write next opens that chapter after a closed tab (best effort), and autosave waits for a save in flight before sending newer text.
 - A line is asked to render once: another press before the job shows in the queue waits on the same request, and a held Option+Space counts as one press. If the job then leaves the queue with no result, Play reads the lines again and plays the line if it has audio, else shows the render error. If a line's audio file is gone (older books shared one file between lines), Play says so, the editor reads "Not rendered", and the next press renders it.
 - A 409 from a line edit or split shows the server's message. In Cast, a 409 that names a newer revision is a conflict; any other 409 is a refusal whose message is shown.
 - At phone width (≤640px) every mode is in a bottom bar, the inspector is a sheet above it (collapsed, Cast shows its voices as chips with "+ Voice"; the grabber expands it), Render chapter moves into More, and there is no status bar or inspector toggle. On Air shows in a strip above the bar.

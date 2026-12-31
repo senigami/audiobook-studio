@@ -7,7 +7,7 @@ import { emitToast } from '@/utils/toast';
 import { leftSaving } from '@/utils/paintsLeftSaving';
 import type { Chapter } from '@/types';
 
-vi.mock('@/utils/toast', () => ({ emitToast: vi.fn() }));
+vi.mock('@/utils/toast', () => ({ emitToast: vi.fn(), dismissToastByKey: vi.fn(), TOAST_UNDO_MS: 10000 }));
 
 vi.mock('@/api', () => ({
   api: {
@@ -16,6 +16,8 @@ vi.mock('@/api', () => ({
     addProcessingQueue: vi.fn(),
   },
 }));
+
+beforeEach(() => window.localStorage.clear());
 
 const draftChapter: Chapter = {
   id: 'ch-1',

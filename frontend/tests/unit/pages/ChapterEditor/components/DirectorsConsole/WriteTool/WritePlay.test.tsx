@@ -18,7 +18,7 @@ vi.mock('@/api', () => ({
     addProcessingQueue: vi.fn(),
   },
 }));
-vi.mock('@/utils/toast', () => ({ emitToast: vi.fn() }));
+vi.mock('@/utils/toast', () => ({ emitToast: vi.fn(), dismissToastByKey: vi.fn(), TOAST_UNDO_MS: 10000 }));
 vi.mock('@/pages/ChapterEditor/components/DirectorsConsole/DirtyGuardContext', () => ({
   useDirtyGuard: () => ({ setDirty: vi.fn() }),
 }));
@@ -64,6 +64,7 @@ function placeCaret(box: HTMLTextAreaElement, position: number) {
 
 describe('Write', () => {
   beforeEach(() => {
+    window.localStorage.clear();
     vi.clearAllMocks();
     resetPlayerBusForTests();
     mockChapter = rendered;

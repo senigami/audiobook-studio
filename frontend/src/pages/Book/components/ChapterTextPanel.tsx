@@ -54,6 +54,8 @@ interface ChapterTextPanelProps {
    * wrapper to gate rail-tab switches (see DirtyGuardContext.tsx).
    */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Whether the words in the box are saved; null while the chapter is still loading. */
+  onSaveStateChange?: (state: 'saved' | 'saving' | 'unsaved' | 'error' | null) => void;
   /** A render of the whole chapter is running or waiting. */
   rendering?: boolean;
   /** Goes up when the server says this chapter changed. */
@@ -121,7 +123,7 @@ function SaveChip({ state }: { state: ReturnType<typeof useChapterText>['saveSta
   return <span className="chapter-text-panel__chip">Editing</span>;
 }
 
-export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, updateTick, variant = 'gated', showTitle = true, chapterLoading = false, EditorAside }: ChapterTextPanelProps) {
+export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, onSaveStateChange, rendering, updateTick, variant = 'gated', showTitle = true, chapterLoading = false, EditorAside }: ChapterTextPanelProps) {
   const chapterText = useChapterText(chapter, onSaved, updateTick);
   const [showUnlockWarning, setShowUnlockWarning] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
@@ -147,6 +149,13 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
     onDirtyChange?.((chapterText.isProduced || chapterText.conflict) && chapterText.hasTextChanges);
   }, [chapterText.isProduced, chapterText.conflict, chapterText.hasTextChanges, onDirtyChange]);
 
+  const { saveState, hasTextChanges, waitingForServer, loading: textLoading, conflict } = chapterText;
+  useEffect(() => {
+    if (!hasTextChanges) onSaveStateChange?.(textLoading || waitingForServer ? null : 'saved');
+    else if (conflict || saveState === 'error') onSaveStateChange?.('error');
+    else onSaveStateChange?.(saveState === 'saving' ? 'saving' : 'unsaved');
+  }, [saveState, hasTextChanges, waitingForServer, textLoading, conflict, onSaveStateChange]);
+
   if (!chapter) {
     return (
       <section className="chapter-text-panel" aria-label="Chapter preview">
@@ -158,7 +167,8 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
   // Write mode (variant="immediate") never gates entry — it's always
   // effectively unlocked, per §7b. Contents/Manuscript ("gated", the
   // default) keep today's click-through unlock.
-  const effectivelyUnlocked = variant === 'immediate' || unlocked;
+  // Unsaved words brought back from an earlier visit need their Commit and Discard.
+  const effectivelyUnlocked = variant === 'immediate' || unlocked || chapterText.hasTextChanges;
   const canEditDirectly = !chapterText.isProduced || effectivelyUnlocked;
   const isUnlockedProduced = chapterText.isProduced && effectivelyUnlocked;
   const analysisChapter = chapterText.chapter ?? chapter;

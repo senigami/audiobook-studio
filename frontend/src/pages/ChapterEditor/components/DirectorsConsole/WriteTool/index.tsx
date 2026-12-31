@@ -7,7 +7,7 @@ import { ChapterTextPanel } from '@/pages/Book/components/ChapterTextPanel';
 import { heldDraft } from '@/pages/Book/lib/newChapterDraft';
 import type { Chapter } from '@/types';
 import { useDirtyGuard } from '../DirtyGuardContext';
-import { CanvasHudContent, InspectorContent, useWorkspaceBridge } from '../WorkspaceContext';
+import { CanvasHudContent, InspectorContent, useWorkspaceBridge, useWorkspaceStatus, type WorkspaceStatusReport } from '../WorkspaceContext';
 import { WriteLinePlay } from './WriteLinePlay';
 
 /**
@@ -52,6 +52,9 @@ const WriteToolBody: React.FC = () => {
   // Leaving Write by any route (chapter change, unmount) ends Focus.
   useEffect(() => () => setFocusMode(false), [setFocusMode]);
 
+  const [saveState, setSaveState] = useState<WorkspaceStatusReport['saveState']>();
+  useWorkspaceStatus({ saveState });
+
   const toggleFocus = () => setFocusMode(!focusMode);
 
   return (
@@ -60,6 +63,7 @@ const WriteToolBody: React.FC = () => {
         chapter={selectedChapter}
         onSaved={reload}
         onDirtyChange={handleDirtyChange}
+        onSaveStateChange={setSaveState}
         variant="immediate"
         showTitle={false}
         chapterLoading={loading}

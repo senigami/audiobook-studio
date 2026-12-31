@@ -7,7 +7,8 @@ interface StatusBarProps {
   lines?: number;
   /** Lines with no character, which the Narrator reads. */
   byNarrator?: number;
-  saveState?: WorkspaceSaveState;
+  /** Null hides it. */
+  saveState?: WorkspaceSaveState | null;
   onAir?: React.ReactNode;
   onRender?: () => void;
   renderLabel?: string;

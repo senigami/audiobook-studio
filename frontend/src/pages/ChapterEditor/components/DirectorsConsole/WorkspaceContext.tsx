@@ -29,7 +29,8 @@ export interface WorkspaceStatusReport {
   lines?: number;
   /** Lines with no character, read by the Narrator (the book default). */
   byNarrator?: number;
-  saveState?: WorkspaceSaveState;
+  /** Null while it is not known yet, which shows nothing. */
+  saveState?: WorkspaceSaveState | null;
 }
 
 /** Commands the active tool offers to the toolbar's overflow menu and status bar. */

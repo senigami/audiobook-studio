@@ -64,6 +64,7 @@ describe('WriteTool', () => {
   const reload = vi.fn();
 
   beforeEach(() => {
+    window.localStorage.clear();
     vi.clearAllMocks();
     vi.mocked(useBookDataContext).mockReturnValue({
       chapters: [makeChapter('ch-1'), makeChapter('ch-2')],

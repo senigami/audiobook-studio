@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { abandonUnsent } from '@/pages/Book/lib/unsentText';
 import { setOpenChapter } from '@/utils/paintsLeftSaving';
 import { BookOpenText, ClipboardList, Download, Play, Puzzle, Radar, SkipBack, SkipForward, Square, X, Zap, CheckCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -196,6 +197,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
 
   const handleConfirmSwitch = () => {
     if (pendingToolId) {
+      if (chapterId) abandonUnsent(chapterId);
       setDirtyState({ isDirty: false });
       commitSwitch(pendingToolId);
     }
@@ -436,7 +438,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
               words={wordCount}
               lines={status?.lines}
               byNarrator={status?.byNarrator}
-              saveState={status?.saveState ?? (dirty.isDirty ? 'unsaved' : undefined)}
+              saveState={status?.saveState === undefined ? (dirty.isDirty ? 'unsaved' : undefined) : status.saveState}
               onAir={<OnAirIndicator job={chapterJob} />}
               onRender={renderAction}
               renderLabel={renderLabel}
