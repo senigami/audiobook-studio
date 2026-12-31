@@ -200,7 +200,7 @@ footer.site-footer a:hover { color: #fff; }
 }
 
 /* ---- Showcase video ---- */
-.video-section { margin-top: 4rem; }
+.video-section { margin-top: 4rem; scroll-margin-top: 5rem; }
 .video-section .section-header { margin-bottom: 1.8rem; }
 .video-frame { position: relative; max-width: 960px; margin: 0 auto; aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; background: var(--ink); box-shadow: var(--shadow-lg); }
 .video-play { display: block; height: 100%; }
