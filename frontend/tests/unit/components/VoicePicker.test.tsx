@@ -11,7 +11,7 @@ const options: VoiceOption[] = [
   { id: 'a', name: 'Captain Reyes', value: 'Aria', is_speaker: true, character_name: 'Captain Reyes', preview_url: '/aria.mp3' },
   { id: 'separator-line', name: '---', value: '', is_speaker: false, disabled: true },
   { id: 'b', name: 'Bartholomew', value: 'Bart', is_speaker: true, preview_url: '/bart.mp3' },
-  { id: 'c', name: 'Cassidy 🚫', value: 'Cass', is_speaker: true, disabled: true, disabled_reason: 'Engine XTTS is disabled' },
+  { id: 'c', name: 'Cassidy', value: 'Cass', is_speaker: true, disabled: true, disabled_reason: 'Engine XTTS is disabled' },
 ];
 
 // The title line of each listed voice (a row also carries a subtitle).
@@ -31,7 +31,7 @@ describe('shared voice picker', () => {
     render(<VoiceProfileSelect value="" onChange={vi.fn()} options={options} defaultLabel="Book default" />);
     fireEvent.click(screen.getByRole('combobox'));
 
-    expect(titles(await screen.findAllByRole('option'))).toEqual(['Book default', 'Aria', 'Bartholomew', 'Cassidy 🚫']);
+    expect(titles(await screen.findAllByRole('option'))).toEqual(['Book default', 'Aria', 'Bartholomew', 'Cassidy']);
     expect(screen.getByRole('option', { name: 'Aria, Used by Captain Reyes' })).toBeInTheDocument();
     expect(await screen.findByRole('option', { name: 'Bartholomew, Male Senior Narration' })).toBeInTheDocument();
     expect(screen.getByText('In this book')).toBeInTheDocument();
@@ -48,7 +48,7 @@ describe('shared voice picker', () => {
       .map((node) => node.textContent)
       .filter((text) => ['In this chapter', 'In this book', 'Library'].includes(text ?? ''));
     expect(groups).toEqual(['In this chapter', 'In this book', 'Library']);
-    expect(titles(screen.getAllByRole('option'))).toEqual(['Use Project Default', 'Bartholomew', 'Aria', 'Cassidy 🚫']);
+    expect(titles(screen.getAllByRole('option'))).toEqual(['Use Project Default', 'Bartholomew', 'Aria', 'Cassidy']);
   });
 
   describe('a long library', () => {
@@ -122,7 +122,7 @@ describe('shared voice picker', () => {
     render(<VoiceProfileSelect value="" onChange={onChange} options={options} />);
     fireEvent.click(screen.getByRole('combobox'));
 
-    fireEvent.click(await screen.findByRole('option', { name: 'Cassidy 🚫' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Cassidy' }));
     expect(onChange).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('option', { name: /^Bartholomew/ }));

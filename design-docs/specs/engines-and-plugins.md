@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.20.1
+spec_version: 1.21.2
 updated: 2026-12-30
 status: active
 sources:
@@ -29,6 +29,9 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.21.2 | 2026-12-30 | A startup check leaves a running Try again alone, and the check is claimed and shown as checking in one step. |
+| 1.21.1 | 2026-12-30 | Only the newest first check changes anything; a passed Verify by hand clears a failed one; render and voice refusals name the check instead of calling the engine off, and a restarting engine server is reported as starting. |
+| 1.21.0 | 2026-12-30 | **First start is visible.** Engine lists carry `first_start` (checking or failed), each change is announced on `system.events`, the first check waits up to two hours for a slow download, and `POST /api/engines/{id}/first-start/retry` runs it again. |
 | 1.20.1 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
 | 1.20.0 | 2026-12-29 | **A failed first-start check runs again (#716).** It used to be final for that engine version, so closing Studio while the model was still downloading left XTTS off. It now runs again at the next start, up to 3 failed checks per version, counted in the optional `failed_checks`. A check cut off by quitting isn't counted. |
 | 1.19.1 | 2026-12-27 | Corrections: verification state path, `SDK_VERSION` 1.6, which settings writes clear verification. |
@@ -201,7 +204,8 @@ start Studio checks it in the background instead (#635, ADR-0016).
   4. already on: record `already_on`;
   5. status not `ready` or `unverified` (not installed or not set up): record nothing,
      look again at the next start;
-  6. not verified: `VoiceBridge.verify_engine()`. A failure leaves it off and, if Studio is still
+  6. not verified: `VoiceBridge.verify_engine(id, timeout=...)` with a two-hour limit, since this check can include
+     the model download. Every other bridge call, a manual Verify included, keeps the client's 300 second limit. A failure leaves it off and, if Studio is still
      running 30 seconds later, records `verify_failed` and adds one to `failed_checks`. Quitting
      ends the engine process first, so without the wait every quit would count as a failure. A
      call that raises (a timeout, a lost connection) records nothing; the TTS Server keeps `verification_error`, which the Engines page shows
@@ -214,6 +218,33 @@ start Studio checks it in the background instead (#635, ADR-0016).
   on the id). From then on first start never touches that engine. The route's save plus
   that record, and first start's last check plus its switch-on, hold one lock
   (`first_start.user_choice_guard()`), so a switch never lands between them.
+- **What pages see:** every engine in `GET /api/engines` and in `/api/home` `engines` carries
+  `first_start`: `null`, or `{"version": 1, "state": "checking"|"failed", "error": str|null}`.
+  `first_start.py` owns it in memory (`attach_first_start`); importing the module starts nothing.
+  `checking` is set once the skip checks pass, before the verify. `failed` is set as soon as the
+  verify returns not ok, before the 30 second wait, with the verify's message; a call that raises
+  also ends in `failed`, with `error` null. `checking` never outlives the check. It clears when
+  the engine is turned on or the user switches it. After a restart, a stored `verify_failed` for
+  the same engine version reads as `failed` while the engine is off and no user choice is stored.
+  Each change sends one `system.events` message (live-events.md). No percent and no time are
+  reported: neither is known.
+- **Try again:** `POST /api/engines/{id}/first-start/retry` starts the check again on its own
+  thread and returns at once, with the engine already `checking`. It ignores the failed-check
+  count; a user choice still wins. 404 for an engine first start does not own.
+- **Newest check only:** each check holds its own token. A check that is no longer the newest (Try
+  again was pressed, or a Verify by hand passed) changes neither the shown state nor the stored
+  record, even if it is still waiting out its 30 seconds.
+- **Verify by hand:** a passed `POST /api/engines/{id}/verify` while no check is running clears a
+  failed state and the stored failure, and sends `cleared`. The engine stays off until the user
+  turns it on or the next start does.
+- **Refusals:** while `first_start` is set, the render and voice routes answer with "{name} is
+  getting ready. Voices turn on by themselves." or "{name} couldn't get ready. Voices can't speak
+  yet." While the engine server is unhealthy and restarts, render routes answer 503 "Engines are
+  still starting. Try again in a moment." and never call an engine disabled.
+- **Download size:** the optional manifest field `resource.download_mb` (plugin-contract.md).
+- **Pages:** Welcome, Engines, Cast, Contents, Voices and the voice pickers say the engine is
+  getting ready, or that it failed with a way to Engines, using its `display_name`. None of them
+  branches on an engine id.
 - **One verify at a time:** the TTS Server's `POST /engines/{id}/verify` runs one
   verification per engine at a time; a Verify click during the first-start check waits for
   it, then runs, so the model never loads twice and `test_output.wav` has one writer.

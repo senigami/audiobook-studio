@@ -266,6 +266,13 @@ def _validate_manifest(*, manifest: dict[str, Any], folder_name: str) -> None:
                 "Update the plugin manifest or install a compatible version of Studio."
             )
 
+    resource = manifest.get("resource", {})
+    download_mb = resource.get("download_mb", 0) if isinstance(resource, dict) else 0
+    if not isinstance(download_mb, int) or isinstance(download_mb, bool) or download_mb < 0:
+        raise PluginLoadError(
+            f"resource.download_mb must be a whole number of 0 or more in {folder_name}, got {download_mb!r}"
+        )
+
     # Validate optional behavior fields.
     behavior = manifest.get("behavior", {})
     if isinstance(behavior, dict):

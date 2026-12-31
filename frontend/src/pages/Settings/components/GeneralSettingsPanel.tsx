@@ -190,6 +190,8 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
   };
 
   // Inset groups, as a macOS System Settings pane (M5). Every change saves at once.
+  const waitingOn = options.find((opt) => opt.waiting_on)?.waiting_on;
+
   return (
     <>
       <SettingsGroup id="settings-appearance" title="Appearance">
@@ -237,7 +239,9 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
         />
         <SettingsRow
           title="Default voice"
-          description="Speaks any line whose character has no voice."
+          description={waitingOn
+            ? `Speaks any line whose character has no voice. ${waitingOn} is getting ready. Voices turn on by themselves.`
+            : "Speaks any line whose character has no voice."}
           control={
             <select
               className="settings-select"
@@ -254,7 +258,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
                   disabled={opt.disabled}
                   title={opt.disabled_reason}
                 >
-                  {opt.name}
+                  {opt.disabled_label ? `${opt.name} (${opt.disabled_label})` : opt.name}
                 </option>
               ))}
             </select>

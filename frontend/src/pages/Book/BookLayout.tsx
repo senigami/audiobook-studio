@@ -32,6 +32,8 @@ import {
 import { getLastChapterTab, setLastChapterTab } from '@/pages/Book/lib/chapterTab';
 import { directorsConsoleTools } from '@/pages/ChapterEditor/components/DirectorsConsole/registry';
 import { hostRenderBlockedReason, hostRenderState, isLargeChapter, isRenderUpToDate, largeChapterConfirm, REBUILD_CONFIRM } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
+import { resolveVoiceEngineStatus } from '@/utils/chapterEditorHelpers';
+import { firstStartEngine, voiceFirstStartEngine } from '@/utils/firstStart';
 
 const CHAPTER_TAB_IDS = directorsConsoleTools.map((tool) => tool.id);
 
@@ -171,6 +173,13 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
     [engines, speakerProfiles, projectVoiceStatus, chapter?.speaker_profile_name],
   );
 
+  const blockedEngine = voiceFirstStartEngine(
+    chapter?.speaker_profile_name
+      ? resolveVoiceEngineStatus(chapter.speaker_profile_name, engines, speakerProfiles)
+      : projectVoiceStatus,
+    engines,
+  ) ?? (engines?.some((e) => e.enabled && e.status === 'ready') ? null : firstStartEngine(engines));
+
   // Render chapter for modes that report no render of their own (Write,
   // Revise, Listen): the same label as Cast, and a chapter that already has
   // its final render rebuilds after a confirm instead of queueing a no-op (#608).
@@ -227,6 +236,7 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
         renderLabel={hostRender.label}
         renderUpToDate={isRenderUpToDate(chapter)}
         renderBlockedReason={renderBlockedReason}
+        blockedEngine={blockedEngine}
         onOpenFullReader={() => navigate(`/book/${bookId}/chapter/${chapterId}/reader`)}
       />
       <ConfirmModal

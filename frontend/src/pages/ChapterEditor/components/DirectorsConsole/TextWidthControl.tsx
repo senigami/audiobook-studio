@@ -108,7 +108,7 @@ export const TextWidthControl: React.FC<{ canvas: HTMLElement | null }> = ({ can
         <TextWidthIcon size={16} aria-hidden="true" />
       </button>
       {open && (
-        <div id={panelId} role="dialog" aria-label="Text width" className="workspace-menu__list workspace-menu__list--end text-width">
+        <div id={panelId} role="dialog" aria-label="Text width" tabIndex={-1} className="workspace-menu__list workspace-menu__list--end text-width">
           <div className="text-width__top">
             <label htmlFor={sliderId}>Text width</label>
             <output htmlFor={sliderId}>{width}%</output>

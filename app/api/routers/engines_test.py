@@ -23,7 +23,14 @@ def verify_engine(engine_id: str):
     from ...engines.errors import EngineUnavailableError
     bridge = create_voice_bridge()
     try:
-        return bridge.verify_engine(engine_id)
+        result = bridge.verify_engine(engine_id)
+        if isinstance(result, dict) and result.get("ok"):
+            from ...engines import first_start
+            try:
+                first_start.record_manual_verify(engine_id)
+            except Exception:
+                logger.exception("Could not clear the first check for %r", engine_id)
+        return result
     except EngineUnavailableError:
         logger.warning("TTS Server unavailable while verifying %r", engine_id, exc_info=True)
         return JSONResponse({"status": "error", "message": "TTS Server is unavailable"}, status_code=503)

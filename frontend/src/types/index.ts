@@ -52,8 +52,17 @@ export interface CueSupport {
   unsupported?: string[];
 }
 
+/** Set while Studio's own first check of an engine runs, or after it failed. */
+export interface EngineFirstStart {
+  version: 1;
+  state: 'checking' | 'failed';
+  /** The failed check's own message, when it gave one. */
+  error: string | null;
+}
+
 export interface TtsEngine {
   cue_support?: CueSupport;
+  first_start?: EngineFirstStart | null;
   engine_id: string;
   display_name: string;
   status: 'ready' | 'needs_setup' | 'unverified' | 'not_loaded' | 'invalid_config';

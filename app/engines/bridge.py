@@ -64,10 +64,12 @@ class VoiceBridge:
         """Query an engine for its preferred synthesis plan."""
         return self.remote.get_synthesis_plan(request)
 
-    def verify_engine(self, engine_id: str) -> dict[str, Any]:
+    def verify_engine(self, engine_id: str, timeout: float | None = None) -> dict[str, Any]:
         """Trigger remote engine verification."""
         try:
-            return self.remote.verify_engine(engine_id)
+            if timeout is None:
+                return self.remote.verify_engine(engine_id)
+            return self.remote.verify_engine(engine_id, timeout=timeout)
         finally:
             self._forget_registry()
 

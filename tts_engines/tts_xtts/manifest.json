@@ -81,7 +81,8 @@
   "resource": {
     "gpu": true,
     "vram_mb": 4000,
-    "cpu_heavy": true
+    "cpu_heavy": true,
+    "download_mb": 1800
   },
   "author": "idiap/coqui-ai-TTS",
   "homepage": "https://github.com/idiap/coqui-ai-TTS",

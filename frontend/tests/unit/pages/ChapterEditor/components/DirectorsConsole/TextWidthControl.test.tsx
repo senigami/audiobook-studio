@@ -58,6 +58,15 @@ describe('TextWidthControl', () => {
     expect(screen.queryByRole('slider')).not.toBeInTheDocument();
   });
 
+  it('keeps the keyboard after a click on the percentage', async () => {
+    renderControl();
+    await userEvent.click(trigger());
+    await userEvent.click(screen.getByText('50%'));
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    expect(trigger()).toHaveFocus();
+  });
+
   it('is dimmed and says why when there is no room, and closes if the room goes away', async () => {
     const { canvas } = renderControl();
     resizeTo(900);

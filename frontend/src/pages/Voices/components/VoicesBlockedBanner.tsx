@@ -3,7 +3,10 @@ import { CircleAlert, Loader2 } from 'lucide-react';
 import type { TtsEngine } from '@/types';
 import type { VoiceGroup } from '@/hooks/useVoicesData';
 import { getVoiceDefaultProfile, getVoiceProfileEngine } from '@/utils/voiceProfiles';
+import { summarizeNoEngine } from '@/pages/Engines/components/engineStatus';
 import { canTurnOn } from '@/utils/engineVerification';
+import { FirstStartNote } from '@/components/FirstStartNote';
+import { firstStartEngine } from '@/utils/firstStart';
 
 export type BlockedVoicesFix =
     | { kind: 'turn-on'; engineId: string; label: string }
@@ -76,6 +79,16 @@ export function summarizeBlockedVoices(blocked: VoiceGroup[], engines: TtsEngine
     };
 }
 
+/**
+ * The engine on its first check, when a voice here waits on it. Its rows say so,
+ * so the banner does too; rows blocked by something else carry their own reason.
+ */
+function blockedFirstStartEngine(blocked: VoiceGroup[], engines: TtsEngine[]): TtsEngine | null {
+    const starting = firstStartEngine(engines);
+    if (!starting) return null;
+    return blocked.some(voice => [null, starting.engine_id].includes(voiceEngineId(voice))) ? starting : null;
+}
+
 interface VoicesBlockedBannerProps {
     blockedVoices: VoiceGroup[];
     engines: TtsEngine[];
@@ -97,6 +110,8 @@ export const VoicesBlockedBanner: React.FC<VoicesBlockedBannerProps> = ({
     const [busy, setBusy] = useState(false);
     const summary = summarizeBlockedVoices(blockedVoices, engines);
     if (!summary) return null;
+    const waiting = blockedFirstStartEngine(blockedVoices, engines);
+    if (waiting) return <div className="voices-blocked-wait"><FirstStartNote engine={waiting} othersSpeak={!summarizeNoEngine(engines)} /></div>;
     const { fix } = summary;
 
     const handleFix = async () => {

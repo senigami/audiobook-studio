@@ -14,6 +14,8 @@ import { Inspector } from './Inspector';
 import { StatusBar } from './StatusBar';
 import { FailedLinesBanner } from './FailedLinesBanner';
 import { RenderBlockedBanner } from './RenderBlockedBanner';
+import { FirstStartNote } from '@/components/FirstStartNote';
+import type { TtsEngine } from '@/types';
 import { OnAirIndicator } from '../AmbientStatus';
 import {
   WorkspaceProvider,
@@ -64,6 +66,8 @@ interface DirectorsConsoleProps {
    * book voice unavailable). The active tool's own reason wins.
    */
   renderBlockedReason?: string;
+  /** The engine whose first check is why the chapter's voice can't render. */
+  blockedEngine?: TtsEngine | null;
   onOpenFullReader?: () => void;
 }
 
@@ -118,6 +122,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   renderLabel: hostRenderLabel,
   renderUpToDate: hostUpToDate,
   renderBlockedReason: hostBlockedReason,
+  blockedEngine,
   onOpenFullReader,
 }) => {
   const devMode = useDevMode();
@@ -392,7 +397,9 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
           />
         </ToolbarPortal>
 
-        <RenderBlockedBanner reason={blockedReason} onOpenEngines={onOpenEngineSettings} />
+        {blockedReason && blockedEngine
+          ? <div className="workspace__first-start"><FirstStartNote engine={blockedEngine} /></div>
+          : <RenderBlockedBanner reason={blockedReason} onOpenEngines={onOpenEngineSettings} />}
 
         <div className="workspace__body">
           <div className="workspace-canvas" ref={setCanvas} role="tabpanel" aria-label={activeTool?.label}>

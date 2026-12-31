@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { engineWaitReason } from '@/utils/firstStart';
 import { fetchOk, emitSaveFailed } from '@/utils/saveFeedback';
 import type { SpeakerProfile, TtsEngine, VoiceAttributes, VoiceEngine } from '@/types';
 import {
@@ -505,7 +506,7 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
                             ? (isPlaying ? 'Pause' : 'Play')
                             : 'Generate'} ${getVariantDisplayName(profile)} sample`}
                         title={!profile.preview_url && !engineUsable
-                            ? `Engine ${activeEngine?.display_name || formatVoiceEngineLabel(engine)} is disabled or unavailable.`
+                            ? engineWaitReason(activeEngine) ?? `Engine ${activeEngine?.display_name || formatVoiceEngineLabel(engine)} is disabled or unavailable.`
                             : !hasBuildMaterial
                                 ? 'Add at least one sample or keep a latent before generating a preview'
                                 : profile.preview_url
@@ -644,7 +645,7 @@ export const VariantEditor: React.FC<VariantEditorProps> = ({
                         ? (isRebuildEngine
                             ? `${activeEngine?.display_name || engine} uses local rebuilds to prepare high-quality voice latents. Click Rebuild after adding samples to update the model.`
                             : `${activeEngine?.display_name || engine} uses reference audio or direct voice IDs for synthesis. Use play to hear the current preview, and regenerate to refresh it after changes.`)
-                        : `This voice is assigned to ${activeEngine?.display_name || engine}, but it is currently disabled or unavailable. You can play existing previews, but new generation is blocked.`}
+                        : `${engineWaitReason(activeEngine) ?? `This voice is assigned to ${activeEngine?.display_name || engine}, but it is currently disabled or unavailable.`} You can play existing previews, but new generation is blocked.`}
                 </div>
             )}
 

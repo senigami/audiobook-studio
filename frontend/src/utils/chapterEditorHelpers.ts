@@ -1,3 +1,4 @@
+import { firstStartReason } from '@/utils/firstStart';
 import type { TtsEngine, SpeakerProfile } from '@/types';
 import { getDefaultVoiceProfileName, getVoiceProfileEngine, formatVoiceEngineLabel } from '@/utils/voiceProfiles';
 
@@ -40,6 +41,7 @@ export const resolveVoiceEngineStatus = (
       engineId: null,
       engineLabel,
       enabled: false,
+      missing: !profile && speakerProfiles.length > 0,
       message: `${targetVoice} is unavailable. Choose an available voice or enable its engine on the Engines page.`,
     };
   }
@@ -49,7 +51,10 @@ export const resolveVoiceEngineStatus = (
 
   let message: string | null = null;
   if (!enabled) {
-    if (!engine) {
+    const waiting = firstStartReason(engine);
+    if (waiting) {
+      message = waiting;
+    } else if (!engine) {
       // The profile names an engine this install does not have (for example one that installs from the Engines page).
       message = `${targetVoice} is a ${engineLabel} voice, but ${engineLabel} is not installed. Install it from the Engines page, or choose an available voice.`;
     } else if (engine.enabled && engine.status === 'unverified') {

@@ -263,3 +263,37 @@ test.describe('Small window: 768x1024', () => {
     });
   }
 });
+
+// Sizes a finger needs, which only a real layout can measure.
+test('phone: the Add character form and the voice picker are finger sized', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockShell(page, { previewUrl: '/aria.mp3' });
+  await mockBook(page);
+  await page.goto(`/book/${PROJECT_ID}/cast`);
+  const form = page.locator('.add-character-form');
+  await expect(form).toBeVisible({ timeout: 15000 });
+
+  const controls = await form.locator('input, button').evaluateAll((els) => els.map((el) => {
+    const box = el.getBoundingClientRect();
+    return { name: el.getAttribute('aria-label') || el.textContent || el.tagName, left: box.left, right: box.right, height: box.height };
+  }));
+  expect(controls.length).toBeGreaterThanOrEqual(4);
+  for (const control of controls) {
+    expect(control.height, `${control.name} height`).toBeGreaterThanOrEqual(44);
+    expect(control.left, `${control.name} left edge`).toBeGreaterThanOrEqual(0);
+    expect(control.right, `${control.name} right edge`).toBeLessThanOrEqual(390);
+  }
+
+  await form.getByRole('combobox', { name: /^Speaker/ }).click();
+  const play = page.locator('.voice-preview-btn').first();
+  await expect(play).toBeVisible();
+  const box = await play.boundingBox();
+  expect(box!.width).toBeGreaterThanOrEqual(44);
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+
+  // The search row carries the focus mark; the field inside it has none of its own.
+  const search = page.locator('.voice-picker__search-input');
+  await search.focus();
+  await expect(search).toHaveCSS('box-shadow', 'none');
+  await expect(page.locator('.voice-picker__search')).toHaveCSS('outline-style', 'solid');
+});

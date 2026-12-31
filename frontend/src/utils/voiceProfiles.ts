@@ -1,4 +1,5 @@
 import type { SpeakerProfile, Speaker, TtsEngine, VoiceEngine, Character } from '@/types';
+import { engineWaitReason, unusableVoiceWord, voiceEngineEntry } from '@/utils/firstStart';
 
 export interface VoiceOption {
     id: string;
@@ -7,6 +8,10 @@ export interface VoiceOption {
     is_speaker: boolean;
     disabled?: boolean;
     disabled_reason?: string;
+    /** Why, in a few words shown under the name. */
+    disabled_label?: string;
+    /** The engine whose first check this voice is waiting on. */
+    waiting_on?: string;
     character_name?: string;
     character_color?: string;
     character_id?: string;
@@ -113,6 +118,19 @@ export function isVoiceProfileSelectable(profile: SpeakerProfile, engines?: TtsE
     return Boolean(matchingEngine.enabled && matchingEngine.status === 'ready');
 }
 
+/** Why none of a voice's variants can speak, from the engine of its default one. */
+export function blockedVoiceWord(voice: { profiles: SpeakerProfile[] }, engines?: TtsEngine[]): string {
+    if (!engines?.length) return 'Engine off';
+    return unusableVoiceWord(voiceEngineEntry(getVoiceProfileEngine(getVoiceDefaultProfile(voice.profiles)), engines));
+}
+
+/** The words a picker shows for a voice it can't use; nothing while the list itself is loading. */
+function unusableWords(selectable: boolean, engine: TtsEngine | undefined, engines?: TtsEngine[]) {
+    if (selectable || !engines?.length) return {};
+    if (engine?.first_start?.state === 'checking') return { waiting_on: engine.display_name };
+    return { disabled_label: unusableVoiceWord(engine) };
+}
+
 export function buildVoiceOptions(
     speakerProfiles: SpeakerProfile[],
     speakers: Speaker[],
@@ -156,21 +174,20 @@ export function buildVoiceOptions(
                 statuses.push(engineLabel);
             }
 
-            if (!selectable) {
-                statuses.push('🚫');
-            }
-
             if (statuses.length > 0) {
                 label = `${label} (${statuses.join(', ')})`;
             }
 
-            const finalEngineId = engineId || getDefaultEngineId(engines) || (engines && engines.length > 0 ? engines[0].engine_id : '');
-            const matchingEngine = engines?.find(e => e.engine_id === finalEngineId);
+            const matchingEngine = voiceEngineEntry(engineId, engines);
+            const finalEngineId = engineId || matchingEngine?.engine_id || '';
             let disabledReason = '';
             if (!selectable) {
                 const finalEngineLabel = formatVoiceEngineLabel(finalEngineId);
+                const waiting = engineWaitReason(matchingEngine);
                 if (!matchingEngine) {
                     disabledReason = `Engine ${finalEngineId} not found`;
+                } else if (waiting) {
+                    disabledReason = waiting;
                 } else if (!matchingEngine.enabled) {
                     disabledReason = `Engine ${finalEngineLabel} is disabled`;
                 } else {
@@ -185,6 +202,7 @@ export function buildVoiceOptions(
                 is_speaker: true,
                 disabled: !selectable,
                 disabled_reason: disabledReason,
+                ...unusableWords(selectable, matchingEngine, engines),
                 preview_url: profile.preview_url ?? null,
             });
         }
@@ -194,19 +212,19 @@ export function buildVoiceOptions(
         .filter(profile => !profile.speaker_id || !speakerMap.has(profile.speaker_id))
         .map(profile => {
             const selectable = isVoiceProfileSelectable(profile, engines);
-            let label = profile.name;
-            if (!selectable) {
-                label = `${label} 🚫`;
-            }
+            const label = profile.name;
 
             const engineId = getVoiceProfileEngine(profile);
-            const finalEngineId = engineId || getDefaultEngineId(engines) || (engines && engines.length > 0 ? engines[0].engine_id : '');
-            const matchingEngine = engines?.find(e => e.engine_id === finalEngineId);
+            const matchingEngine = voiceEngineEntry(engineId, engines);
+            const finalEngineId = engineId || matchingEngine?.engine_id || '';
             let disabledReason = '';
             if (!selectable) {
                 const finalEngineLabel = formatVoiceEngineLabel(finalEngineId);
+                const waiting = engineWaitReason(matchingEngine);
                 if (!matchingEngine) {
                     disabledReason = `Engine ${finalEngineId} not found`;
+                } else if (waiting) {
+                    disabledReason = waiting;
                 } else if (!matchingEngine.enabled) {
                     disabledReason = `Engine ${finalEngineLabel} is disabled`;
                 } else {
@@ -221,6 +239,7 @@ export function buildVoiceOptions(
                 is_speaker: false,
                 disabled: !selectable,
                 disabled_reason: disabledReason,
+                ...unusableWords(selectable, matchingEngine, engines),
                 preview_url: profile.preview_url ?? null,
             };
         });
@@ -249,8 +268,7 @@ export function buildVoiceOptions(
             const charColor = assignedChars[0].color;
 
             // For assigned voices, use character name as primary label.
-            // Append disabled indicator if not selectable.
-            opt.name = opt.disabled ? `${charNames} 🚫` : charNames;
+            opt.name = charNames;
             opt.character_name = charNames;
             opt.character_color = charColor;
             opt.character_id = assignedChars[0]?.id;
@@ -304,11 +322,7 @@ export function getVoiceOptionLabel(
         const labelMatch = buildVoiceOptions(speakerProfiles, speakers, engines).find(option => option.name === targetValue);
         if (labelMatch) return labelMatch.name;
 
-        // If profile exists but not selectable, show name with (🚫 Unavailable)
-        const engineLabel = formatVoiceEngineLabel(getVoiceProfileEngine(profile));
-        return engineLabel === 'Unavailable'
-            ? `${targetValue} (🚫)`
-            : `${targetValue} (🚫: ${engineLabel})`;
+        return targetValue;
     }
 
     return targetValue;

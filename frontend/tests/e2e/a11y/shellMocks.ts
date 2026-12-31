@@ -50,7 +50,7 @@ export const profile = (name: string, speakerId: string, engineId: string) => ({
 
 // One home payload for every page: a book, a chapter, two engines (one off, so the
 // voices banner shows), two voices and a TTS server row for the Engines pane.
-export const mockShell = async (page: Page) => {
+export const mockShell = async (page: Page, { previewUrl = null }: { previewUrl?: string | null } = {}) => {
   await mockEmptyJobsWebSocket(page);
   const engines = [
     engine('xtts', 'XTTS (Local)'),
@@ -61,7 +61,7 @@ export const mockShell = async (page: Page) => {
     jobs: {}, settings: { safe_mode: true, default_engine: 'xtts' }, engines, paused: false,
     chapters: [{ id: CHAPTER_ID, project_id: PROJECT_ID, title: CHAPTER_TITLE }],
     narrator_ok: true,
-    speaker_profiles: [profile('Aria', 'overflow-aria', 'xtts'), profile('Bram', 'overflow-bram', 'voxtral')],
+    speaker_profiles: [{ ...profile('Aria', 'overflow-aria', 'xtts'), preview_url: previewUrl }, profile('Bram', 'overflow-bram', 'voxtral')],
     speakers: [], projects: [project(PROJECT_ID, BOOK_TITLE)], version: '2.0.0',
     render_stats: { audio_duration_seconds: 3600, word_count: 1234, char_count: 5678, since_timestamp: 0 },
     runtime_services: [{

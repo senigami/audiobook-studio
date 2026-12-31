@@ -5,7 +5,7 @@ summary: Starting Studio is one command. The first launch does a little extra wo
 
 > At a glance
 > - Start it with the launcher; open `http://127.0.0.1:8123`.
-> - XTTS downloads its model the first time it's used.
+> - On a new install XTTS downloads its voice model (about 1.8 GB), then turns itself on.
 > - An empty library shows a short checklist.
 
 ## Start Studio
@@ -14,7 +14,9 @@ summary: Starting Studio is one command. The first launch does a little extra wo
 
 ## The first time
 
-- **Model download:** XTTS fetches its model the first time it's needed. It can take a while, and the terminal shows progress.
+- **Model download:** XTTS fetches its voice model, about 1.8 GB, and turns itself on when that finishes. On a fast connection it takes a few minutes; on a slow one much longer. The terminal shows progress.
+- **While you wait:** Welcome, Engines and the voice lists say XTTS (Local) is getting ready. You can add books and text in the meantime, and the pages update by themselves.
+- **If it can't get ready:** open Engines, check your internet connection and free disk space, and choose **Try again**.
 - **Folders:** Studio creates its projects, voices and working folders.
 - **Plugins:** installed engines are found and registered with the TTS Server.
 
