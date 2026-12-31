@@ -96,6 +96,10 @@ def relay_marker(line: str, task_id: str) -> Optional[str]:
     return None
 
 
+# Printed once per worker process, when it really loads the model.
+_MODEL_LOAD_LINES = ("Loading XTTS model...", "XTTS serve mode: loading model...")
+
+
 class XttsPlugin(StudioTTSEngine):
     """XTTS voice synthesis plugin for Audiobook Studio."""
 
@@ -310,11 +314,12 @@ class XttsPlugin(StudioTTSEngine):
             render_wav_path = temp_wav
 
         active_segment_id: str | None = None
+        load_seen = False
         segment_starts: dict[str, float] = {}
         recent_output: deque[str] = deque(maxlen=40)
 
         def parse_output(line: str):
-            nonlocal active_segment_id
+            nonlocal active_segment_id, chapter_render_started_at, engine_activity_started_at, load_seen
             # Always capture raw output for failure diagnostics — outside the
             # marker-parsing try/except so a bad line never stops capture.
             try:
@@ -327,7 +332,15 @@ class XttsPlugin(StudioTTSEngine):
                 cleaned = line.strip()
                 if not cleaned:
                     return
-                if cleaned.startswith("[START_SEGMENT]"):
+                if cleaned in _MODEL_LOAD_LINES:
+                    load_seen = True
+                elif cleaned.startswith("[START_SYNTHESIS]"):
+                    # Speech starts here: loading the model, or waiting for the
+                    # worker to finish another line, is not render time.
+                    chapter_render_started_at = time.time()
+                    if not load_seen:
+                        engine_activity_started_at = chapter_render_started_at
+                elif cleaned.startswith("[START_SEGMENT]"):
                     parts = cleaned.split("[START_SEGMENT]", 1)
                     if len(parts) > 1:
                         seg_id_or_path = parts[1].strip()
@@ -408,10 +421,7 @@ class XttsPlugin(StudioTTSEngine):
             if req.task_id:
                 try:
                     stripped_for_load = line.strip()
-                    if (
-                        stripped_for_load == "Loading XTTS model..."
-                        or stripped_for_load == "XTTS serve mode: loading model..."
-                    ):
+                    if stripped_for_load in _MODEL_LOAD_LINES:
                         if active_segment_id:
                             load_marker = f"[MODEL_LOAD_STARTED] {active_segment_id} {req.task_id}"
                         else:

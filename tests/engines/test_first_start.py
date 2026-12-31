@@ -761,3 +761,25 @@ def test_refusals_during_a_first_check_never_say_to_turn_the_engine_on(ok, words
         messages.append(voices_helpers._engine_off_message("xtts"))
 
     assert messages == [words] * 3
+
+
+@pytest.mark.parametrize("record", [{}, {"user_choice": True, "engine_version": "1.0.0"}])
+def test_an_engine_that_is_on_is_checked_again_after_an_update(record):
+    update_settings({RECORD_KEY: {"version": 1, "engines": {"xtts": record}}})
+    bridge = FakeBridge([_xtts(enabled=True, verified=False)])
+
+    run_first_start(bridge)
+
+    assert bridge.verify_calls == ["xtts"]
+    assert all(settings == {"enabled": True} for _, settings in bridge.settings_calls)
+    assert first_start._is_checking("xtts") is False
+
+
+def test_an_engine_that_is_on_stops_being_checked_after_repeated_failures():
+    failed = {"user_choice": True, "engine_version": "1.0.1", "outcome": "verify_failed",
+              "failed_checks": first_start.MAX_FAILED_CHECKS}
+    update_settings({RECORD_KEY: {"version": 1, "engines": {"xtts": failed}}})
+    bridge = FakeBridge([_xtts(enabled=True, verified=False)])
+
+    assert run_first_start(bridge) == {"xtts": "skip:already_ran"}
+    assert bridge.verify_calls == []
