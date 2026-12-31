@@ -11,6 +11,10 @@ All notable changes to this project will be documented in this file.
 - **A chapter can be edited right after a crash.** If Studio was closed in the middle of a save, that chapter used to refuse edits for up to 15 minutes.
 - **Rebuilding a chapter no longer holds up the queue** for minutes when the engine server has stopped answering.
 - **"Mr." and other titles no longer split a line** when you paint its words with one voice.
+- **Painting a whole sentence back to one voice makes it one line again,** so it renders in one piece.
+- **Leaving Cast renders the right lines** in three rare cases: a line painted while a render was starting, words painted into the line beside them, and a cue brought back with Undo.
+- **Your browser asks before closing the page** while voices you painted are still saving.
+- **The Assign button is no longer cut off** when you select words on a chapter's first line.
 
 ### [Added] - 2026-12-31 (four more cloud engines, in beta)
 

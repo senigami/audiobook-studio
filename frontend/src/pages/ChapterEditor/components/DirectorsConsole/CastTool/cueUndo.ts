@@ -2,6 +2,7 @@ import { api } from '@/api';
 import { isStageDirection, spanCue } from '@/pages/ChapterEditor/castBrush';
 import type { ScriptRangeAssignment, ScriptSpan } from '@/types';
 import type { PerformanceData } from '@/types/performanceScript';
+import type { SavedChange } from './MutationCollector';
 import { firstPiece, paintedAt, wholeLine, type PaintedAt } from './rangeByPosition';
 
 /** The words one cue was removed from, and the data they had. */
@@ -39,7 +40,7 @@ export function cuesUnder(target: { lineIds: string[] } | { range: ScriptRangeAs
  * now. Only a line still as the removal left it is written: not one that has a
  * newer cue or has become a stage direction.
  */
-export async function restoreCues(chapterId: string, removed: RemovedCue[]) {
+export async function restoreCues(chapterId: string, removed: RemovedCue[], onSaved?: (saved: SavedChange) => void) {
   let view = await api.fetchScriptView(chapterId);
   let restored = 0;
   let refusal: string | null = null;
@@ -62,11 +63,13 @@ export async function restoreCues(chapterId: string, removed: RemovedCue[]) {
         speaker_profile_name: span.speaker_profile_name,
         performance_data: span.performance_data ? { ...span.performance_data, performance: data.performance } : data,
       };
-      view = await api.saveScriptAssignments(chapterId, {
-        base_revision_id: view.base_revision_id,
+      const body = {
         assignments: piece.whole ? [{ span_ids: [span.id], ...change }] : [],
         range_assignments: piece.whole ? [] : [{ ...piece.range, ...change }],
-      });
+      };
+      const before = view.spans;
+      view = await api.saveScriptAssignments(chapterId, { base_revision_id: view.base_revision_id, ...body });
+      onSaved?.({ body, before, after: view.spans });
       restored += 1;
     }
   }

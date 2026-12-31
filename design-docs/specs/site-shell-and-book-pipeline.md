@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.20
+spec_version: 1.29.21
 status: active
 created: 2026-06-13
 updated: 2026-12-30
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.21 | 2026-12-31 | **Cast faults (#694, #706, #710, #750, #753, #775).** A line or sentence paint joins the pieces it repaints with same-voice neighbours in the same sentence, as word paints do. Leaving Cast also renders a line painted or joined while a render was being sent, and a cue an Undo put back. The browser asks before the page closes while paints are waiting. The selection button opens below the words when there is no room above, and follows them when the text column changes width. |
 | 1.29.20 | 2026-12-31 | **Listen follows the saved line times (#789).** The highlight and clicking a line use the timing saved with the render; the share-of-letters estimate is only for a render with no saved timing, and inside lines rendered together. |
 | 1.29.19 | 2026-12-30 | **Text width slider in the chapter editor (#773, owner-approved mockup).** The text runs from the 62ch reading column to all the room there is, 50 percent by default. Play hangs in the margin. |
 | 1.29.18 | 2026-12-30 | A chapter opened while Studio restarts loads by itself once Studio answers, so it can be saved without a reload. |

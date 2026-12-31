@@ -44,6 +44,28 @@ function anchorOf(el: Element | null): LineAnchor | null {
   return { top: rect.top, left: rect.left, bottom: rect.bottom };
 }
 
+const POPOVER_HEIGHT = 40;
+
+/** The top edge of what the reader can see of `el`, in viewport coordinates. */
+function visibleTop(el: HTMLElement): number {
+  let top = 0;
+  for (let node: HTMLElement | null = el; node && node !== document.body; node = node.parentElement) {
+    if (/auto|scroll|hidden|clip/.test(getComputedStyle(node).overflowY)) top = Math.max(top, node.getBoundingClientRect().top);
+  }
+  return top;
+}
+
+/** Above the selected words, or below them when there is no room above. */
+function popoverPlace(range: Range, container: HTMLElement): { top: number; left: number } {
+  const words = range.getBoundingClientRect();
+  const box = container.getBoundingClientRect();
+  const fitsAbove = words.top - POPOVER_HEIGHT >= visibleTop(container);
+  return {
+    top: (fitsAbove ? words.top - POPOVER_HEIGHT : words.bottom + 8) - box.top,
+    left: words.left - box.left + words.width / 2,
+  };
+}
+
 /**
  * Character offset of a click inside a line's own text, or null when the
  * browser cannot say (no caret API, or the click landed outside the text).
@@ -473,6 +495,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
   const [internalShowSafeText, setInternalShowSafeText] = useState(false);
   const [internalShowNumbers, setInternalShowNumbers] = useState(false);
   const [pendingSelection, setPendingSelection] = useState<{ range: ScriptRangeAssignment; seen: ScriptSpan[] } | null>(null);
+  const selectedRangeRef = useRef<Range | null>(null);
   const [popoverPos, setPopoverPos] = useState<{ top: number; left: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const viewMode = controlledViewMode ?? internalViewMode;
@@ -761,15 +784,22 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
       seen: data.spans,
     });
 
-    const rect = range.getBoundingClientRect();
-    const containerRect = containerRef.current?.getBoundingClientRect();
-    if (containerRect) {
-      setPopoverPos({
-        top: rect.top - containerRect.top - 40,
-        left: rect.left - containerRect.left + rect.width / 2,
-      });
-    }
+    selectedRangeRef.current = range;
+    if (containerRef.current) setPopoverPos(popoverPlace(range, containerRef.current));
   };
+
+  // The words move when the text column changes width, so measure them again.
+  const popoverOpen = popoverPos !== null;
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!popoverOpen || !container || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      const range = selectedRangeRef.current;
+      if (range?.startContainer.isConnected) setPopoverPos(popoverPlace(range, container));
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [popoverOpen]);
 
   useEffect(() => {
     const onMouseDown = (event: MouseEvent) => {

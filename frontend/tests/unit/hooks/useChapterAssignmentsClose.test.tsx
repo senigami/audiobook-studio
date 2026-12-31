@@ -92,6 +92,21 @@ describe('leaving Cast with paints waiting', () => {
     expect(setScriptViewData.mock.calls).toHaveLength(drawn);
   });
 
+  it('asks before the page closes while a paint is saving, also after Cast has left, and not once saved', async () => {
+    const asks = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    const server = four();
+    const save = held(server);
+    const { result, unmount } = cast(server);
+    expect(asks()).toBe(false);
+    await act(async () => { void result.current.handleScriptAssign(['one'], 'mara', null); });
+    expect(asks()).toBe(true);
+    unmount();
+    expect(asks()).toBe(true);
+    await save.open();
+    await settle();
+    expect(asks()).toBe(false);
+  });
+
   it('saves them for their own chapter when the chapter changes in the same page', async () => {
     const server = four();
     const save = held(server);

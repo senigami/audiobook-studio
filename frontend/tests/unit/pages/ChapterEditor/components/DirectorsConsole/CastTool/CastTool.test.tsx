@@ -1,7 +1,7 @@
 import { cuesUnder } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/cueUndo';
 import { api } from '@/api';
 import type React from 'react';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { render, screen, waitFor, fireEvent, act, within, cleanup } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -744,7 +744,7 @@ describe('CastTool painting', () => {
     return <CastToolBody />;
   }
 
-  function renderPainting(spans: unknown[], characters: unknown[] = [{ id: 'char-1', name: 'Marcus', color: '#7F77DD' }]) {
+  function renderPainting(spans: unknown[], characters: unknown[] = [{ id: 'char-1', name: 'Marcus', color: '#7F77DD' }], Shell: ComponentType<{ children: ReactNode }> = Fragment) {
     mockBookDataContext();
     mockStudioChapter('c1', {
       characters,
@@ -752,9 +752,11 @@ describe('CastTool painting', () => {
     });
     return render(
       <MemoryRouter initialEntries={['/book/book-1/chapter/c1?chapter=c1']}>
-        <Routes>
-          <Route path="/book/:bookId/chapter/:chapterId" element={<StatefulCast />} />
-        </Routes>
+        <Shell>
+          <Routes>
+            <Route path="/book/:bookId/chapter/:chapterId" element={<StatefulCast />} />
+          </Routes>
+        </Shell>
       </MemoryRouter>,
     );
   }
@@ -836,12 +838,12 @@ describe('CastTool painting', () => {
       spans: [{ id: 's1', order_index: 0, text: 's1 text', character_id: null, speaker_profile_name: 'Fake - A', performance_data }],
     } as never);
 
-    const removeCue = async () => {
+    const removeCue = async (Shell?: ComponentType<{ children: ReactNode }>) => {
       toasts.length = 0;
       dismissed.length = 0;
       vi.mocked(api.saveScriptAssignments).mockClear();
       vi.mocked(api.fetchScriptView).mockClear();
-      const view = renderPainting([line('s1', null, { performance_data: cue })]);
+      const view = renderPainting([line('s1', null, { performance_data: cue })], undefined, Shell);
       fireEvent.click(screen.getByTestId('glyph-s1'));
       fireEvent.click(within(await screen.findByTestId('cue-editor')).getByRole('button', { name: 'Remove cue' }));
       expect(toasts[0].message).toBe('Cue removed');
@@ -859,6 +861,24 @@ describe('CastTool painting', () => {
         assignments: [{ span_ids: ['s1'], character_id: null, speaker_profile_name: 'Fake - A', performance_data: cue }],
         range_assignments: [],
       }));
+    });
+
+    it('renders a cue brought back after leaving Cast and coming back', async () => {
+      serverHas(null);
+      const first = await removeCue(WorkspaceHarness);
+      await act(async () => { shell.exit?.(); });
+      // The closed Cast has nothing left to save.
+      latestStudioChapterState.flushAssignments.mockResolvedValue([]);
+      first.unmount();
+      renderPainting([line('s1', null)], undefined, WorkspaceHarness);
+      const back = [line('s1', null, { performance_data: cue })];
+      vi.mocked(api.saveScriptAssignments).mockResolvedValueOnce({ base_revision_id: 'rev-2', spans: back } as never);
+      latestStudioChapterState.renderAfterLeaving.mockClear();
+      latestStudioChapterState.flushAssignments.mockResolvedValue(back);
+      await act(async () => { toasts[0].action?.onClick(); });
+      await waitFor(() => expect(api.saveScriptAssignments).toHaveBeenCalled());
+      await act(async () => { shell.exit?.(); });
+      expect(latestStudioChapterState.renderAfterLeaving).toHaveBeenCalledWith(['s1']);
     });
 
     const piece = (id: string, order_index: number, text: string) => ({ id, order_index, text, character_id: null, speaker_profile_name: 'Fake - A', performance_data: null });

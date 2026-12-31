@@ -387,3 +387,25 @@ def test_painted_words_join_across_a_title_like_mr():
         "character_id": "char-1",
     }])
     assert _ordered_texts(cid) == ["Mr. Hale nodded. "]
+
+
+def _voice_of(chapter_id: str) -> list[tuple[str, str | None]]:
+    return [(s["text_content"], s["character_id"]) for s in get_chapter_segments(chapter_id)]
+
+
+def test_painting_the_whole_sentence_back_makes_it_one_line_again():
+    line = "one two three. "
+    _, cid, [sid, next_id] = _make_chapter_with_segments([line, "Four. "])
+    _paint(cid, sid, 4, 7)
+    pieces = [s["id"] for s in get_chapter_segments(cid)][:3]
+
+    save_script_assignments(cid, assignments=[{"span_ids": pieces, "character_id": None}])
+
+    assert _voice_of(cid) == [(line, None), ("Four. ", None)]
+    assert get_chapter_segments(cid)[1]["id"] == next_id
+
+
+def test_painting_lines_with_the_voice_they_have_leaves_their_pieces_alone():
+    _, cid, ids = _make_chapter_with_segments(["one ", "two ", "three. "])
+    save_script_assignments(cid, assignments=[{"span_ids": ids, "character_id": None}])
+    assert [s["id"] for s in get_chapter_segments(cid)] == ids
