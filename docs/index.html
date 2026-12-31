@@ -6,7 +6,7 @@
     <title>Audiobook Studio 2.0 | Local-First AI Audiobook Production</title>
     <meta
       name="description"
-      content="Audiobook Studio 2.0 turns manuscripts into finished audiobooks with AI voice cloning, on your own computer. Installable engines, a shareable voice library, and per-character casting. Coming soon."
+      content="Audiobook Studio 2.0 turns manuscripts into finished audiobooks with AI voice cloning, on your own computer. Installable engines, a shareable voice library, and per-character casting. Free and open source."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -23,11 +23,12 @@
         <span>Audiobook&nbsp;Studio</span>
       </a>
       <div class="nav-links">
+        <a href="#video">Video</a>
         <a href="#whats-new">What's in 2.0</a>
         <a href="coming-soon-developers.html">For Developers</a>
         <a href="coming-soon-hobbyists.html">For Everyone</a>
         <a href="handbook/index.html">Handbook</a>
-        <a href="v1.html">Showcase</a>
+        <a href="v1.html">Version 1</a>
         <a href="demo/">Interactive Demo</a>
         <a href="https://github.com/senigami/audiobook-studio">GitHub</a>
       </div>
@@ -37,7 +38,7 @@
       <!-- HERO -->
       <header class="hero">
         <img class="logo" src="assets/logo.png" alt="Audiobook Studio" />
-        <span class="badge badge-soon">Studio 2.0 · Coming Soon</span>
+        <span class="badge">Studio 2.0 is out</span>
         <h1>Local audiobook production with AI voice cloning. No subscription. No per-word bill.</h1>
         <p class="lede">
           Audiobook Studio runs on your machine. You assign voices to characters,
@@ -52,6 +53,20 @@
           <a class="btn btn-ghost" href="#whats-new">What's in 2.0</a>
         </div>
       </header>
+
+      <!-- SHOWCASE VIDEO -->
+      <section class="section video-section" id="video">
+        <div class="section-header">
+          <h2>See it in action</h2>
+          <p>Cast the characters, change one line, line up your books and publish, in about a minute.</p>
+        </div>
+        <div class="video-frame">
+          <a class="video-play" id="showcase-play" href="https://www.youtube.com/watch?v=nhzk3SYFwls" aria-label="Play the Audiobook Studio 2.0 video">
+            <img src="assets/showcase-poster.jpg" width="1280" height="720" alt="Audiobook Studio 2.0: your book, with a full cast" />
+            <span class="video-button" aria-hidden="true"></span>
+          </a>
+        </div>
+      </section>
 
       <!-- WHAT'S NEW -->
       <section class="section" id="whats-new">
@@ -198,12 +213,12 @@
 
       <!-- CTA -->
       <section class="section">
-        <div class="callout soon">
-          <span class="badge badge-soon">Coming soon</span>
-          <h2>Studio 2.0 is coming soon</h2>
+        <div class="callout">
+          <span class="badge">Studio 2.0</span>
+          <h2>Make your first audiobook</h2>
           <p>
             Take the tour in your browser now, with nothing to install.
-            Or install the current release with Pinokio and start making audio.
+            Or install 2.0 with Pinokio and start making audio.
           </p>
           <div class="btn-row" style="justify-content: center;">
             <a class="btn btn-primary" href="demo/">▶ Try the interactive demo</a>
@@ -220,7 +235,22 @@
       <a href="https://github.com/senigami/audiobook-studio">GitHub</a> ·
       <a href="coming-soon-developers.html">Developers</a> ·
       <a href="coming-soon-hobbyists.html">Everyone</a> ·
-      <a href="v1.html">Showcase</a>
+      <a href="v1.html">Version 1</a>
     </footer>
+    <script>
+      // YouTube loads only after a click; without scripts the link opens the video there.
+      document.getElementById("showcase-play").addEventListener("click", function (event) {
+        if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+        event.preventDefault();
+        var player = document.createElement("iframe");
+        player.src = "https://www.youtube-nocookie.com/embed/nhzk3SYFwls?autoplay=1&rel=0";
+        player.title = "Audiobook Studio 2.0 video";
+        player.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+        player.referrerPolicy = "strict-origin-when-cross-origin";
+        player.allowFullscreen = true;
+        this.replaceWith(player);
+        player.focus();
+      });
+    </script>
   </body>
 </html>
