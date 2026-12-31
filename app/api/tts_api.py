@@ -18,6 +18,7 @@ from app.orchestration.scheduler.orchestrator import create_orchestrator
 from app.orchestration.scheduler.resources import is_paused
 from app.db.state import get_settings, get_jobs
 from app.core.config import TRANSIENT_DIR, VOICES_DIR
+from app.domain.chapters.render_output import is_valid_audio_artifact
 from app.utils.pathing import contained_path
 
 logger = logging.getLogger(__name__)
@@ -237,7 +238,7 @@ async def synthesize(request: SynthesisRequest, req_context: Request, background
             await run_in_threadpool(
                 orchestrator.submit_and_wait, task, INLINE_SYNTHESIS_TIMEOUT_SECONDS
             )
-            if not output_path.exists():
+            if not is_valid_audio_artifact(output_path):
                 raise HTTPException(status_code=500, detail="Synthesis failed to produce output.")
             return FileResponse(
                 output_path,

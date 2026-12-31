@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from app.db.core import _db_lock, get_connection
 from app.db.chapters_helpers import normalize_line_endings
-from app.db.segment_realign import realign_if_drifted, same_place
+from app.db.segment_realign import realign_if_drifted, rows_drifted, same_place
 from app.db.segments import get_chapter_segments, sync_chapter_segments, segment_text_hash
 from app.db.chapter_locks import chapter_lock
 from app.db.segment_tombstones import write_tombstone
@@ -328,8 +328,11 @@ def save_script_assignments(
                     (time.time(), chapter_id),
                 )
 
-            # A sentence painted back to one voice becomes one line again.
-            for entry, text_limit in zip(assignments, flat_limits):
+            # A sentence painted back to one voice becomes one line again. Not
+            # when the rows don't match the text: the merge would refuse, after
+            # the paint was saved.
+            can_join = bool(repainted) and not rows_drifted(conn, chapter_id)
+            for entry, text_limit in zip(assignments if can_join else [], flat_limits):
                 ids = [str(sid) for sid in entry.get("span_ids") or [] if str(sid) in repainted]
                 if ids:
                     _join_painted_words(conn, chapter_id, ids, text_limit)

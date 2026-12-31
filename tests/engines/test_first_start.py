@@ -783,3 +783,20 @@ def test_an_engine_that_is_on_stops_being_checked_after_repeated_failures():
 
     assert run_first_start(bridge) == {"xtts": "skip:already_ran"}
     assert bridge.verify_calls == []
+
+
+def test_an_engine_that_is_on_shows_the_check_it_gets_after_an_update():
+    on_but_unchecked = _xtts(enabled=True, verified=False)
+    gate = threading.Event()
+    bridge = FakeBridge([on_but_unchecked], verify_gate=gate)
+    worker = threading.Thread(target=run_first_start, args=(bridge,))
+    worker.start()
+    try:
+        assert bridge.verify_started.wait(timeout=5)
+        assert _shown(on_but_unchecked) == {"version": 1, "state": "checking", "error": None}
+        assert "getting ready" in first_start.not_ready_message(on_but_unchecked)
+    finally:
+        gate.set()
+        worker.join(timeout=5)
+
+    assert _shown(_xtts(enabled=True, verified=True)) is None

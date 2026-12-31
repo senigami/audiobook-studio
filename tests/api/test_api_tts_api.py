@@ -473,3 +473,22 @@ def test_inline_synthesis_answers_504_when_the_render_times_out(auth_client, mon
 
     assert response.status_code == 504
     assert seen["timeout"] and seen["timeout"] > 0
+
+
+def test_inline_synthesis_never_hands_back_an_empty_file(auth_client, monkeypatch, tmp_path):
+    from app.orchestration.scheduler.orchestrator import TaskOrchestrator
+    import app.api.tts_api as tts_api
+
+    monkeypatch.setattr(tts_api, "TRANSIENT_DIR", tmp_path)
+
+    def leave_an_empty_file(self, task, timeout=None):
+        Path(task.output_path).parent.mkdir(parents=True, exist_ok=True)
+        Path(task.output_path).write_bytes(b"")
+
+    monkeypatch.setattr(TaskOrchestrator, "submit_and_wait", leave_an_empty_file)
+
+    response = auth_client.post("/api/v1/tts/synthesize", json={
+        "engine_id": "xtts", "text": "Short text", "output_format": "wav",
+    })
+
+    assert response.status_code == 500

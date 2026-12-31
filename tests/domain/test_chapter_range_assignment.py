@@ -409,3 +409,20 @@ def test_painting_lines_with_the_voice_they_have_leaves_their_pieces_alone():
     _, cid, ids = _make_chapter_with_segments(["one ", "two ", "three. "])
     save_script_assignments(cid, assignments=[{"span_ids": ids, "character_id": None}])
     assert [s["id"] for s in get_chapter_segments(cid)] == ids
+
+
+def test_painting_a_line_works_in_a_chapter_whose_rows_do_not_match_its_text():
+    text = "One two three. Four."
+    cid = create_chapter(create_project("Drift Test"), "Chapter 1", text_content=text)
+    sync_chapter_segments(cid, text)
+    first = get_chapter_segments(cid)[0]
+    _paint(cid, first["id"], 4, 7)
+    pieces = [s["id"] for s in get_chapter_segments(cid) if s["text_content"].strip() in ("One", "two", "three.")]
+    with get_connection() as conn:
+        conn.execute("UPDATE chapters SET text_content = ? WHERE id = ?", (text + " Added.", cid))
+        conn.commit()
+
+    save_script_assignments(cid, assignments=[{"span_ids": pieces, "character_id": None}])
+
+    assert all(voice is None for _, voice in _voice_of(cid))
+    assert "".join(_ordered_texts(cid)).strip() == text
