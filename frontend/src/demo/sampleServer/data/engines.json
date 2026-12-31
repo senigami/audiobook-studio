@@ -383,7 +383,7 @@
   },
   "/api/engines/registry": [
    {
-    "commit": "146205d5d4079492e20be48d54ef72c1ba9f79e1",
+    "commit": "404f6a5c1d925c502064a09dca9ad372ad549b30",
     "homepage": "https://github.com/senigami/studio-tts-elevenlabs",
     "id": "tts_elevenlabs",
     "min_studio": "2.0.0",
@@ -397,7 +397,7 @@
      "cloud"
     ],
     "trust_level": "official",
-    "version": "1.0.1"
+    "version": "1.1.0"
    },
    {
     "commit": "a03086dc76b086ca07ac79465045ae223d52bf9a",

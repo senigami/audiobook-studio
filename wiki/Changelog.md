@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [2.0.0] - RELEASE-DATE
+## [2.0.0] - 2026-12-31
 
 The biggest update Studio has had, almost nine months in the making. Work started in April 2026, two days after 1.8.5.
 
