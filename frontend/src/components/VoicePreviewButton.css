@@ -1,0 +1,31 @@
+.voice-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.voice-preview-btn__circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-light);
+}
+
+/* A finger-sized tap area around the same circle. */
+@media (max-width: 768px) {
+  .voice-preview-btn {
+    width: 44px;
+    height: 44px;
+  }
+}

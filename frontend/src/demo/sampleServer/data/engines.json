@@ -1,0 +1,423 @@
+{
+ "answers": {
+  "/api/engines": [
+   {
+    "author": "",
+    "behavior": {
+     "features": [
+      "mixed_rendering",
+      "segment_orchestration",
+      "delegation_only"
+     ],
+     "max_concurrent_workers": 1,
+     "timing_markers": {
+      "ENGINE_ACTIVITY_STARTED": [
+       "[ENGINE_ACTIVITY_STARTED]"
+      ]
+     }
+    },
+    "built_in": true,
+    "calibrated_cps": null,
+    "calibration_confidence_percent": null,
+    "calibration_sample_count": 0,
+    "calibration_since": null,
+    "can_enable": true,
+    "capabilities": [
+     "synthesis"
+    ],
+    "cloud": false,
+    "cue_support": {
+     "current": null,
+     "current_label": null,
+     "recommended": null,
+     "recommended_label": null,
+     "setting": null,
+     "status": "none",
+     "unsupported": []
+    },
+    "current_settings": {
+     "computer_speed_multiplier": null
+    },
+    "dependencies_satisfied": true,
+    "dev": null,
+    "display_name": "Mixed Synthesis",
+    "enabled": true,
+    "enablement_message": null,
+    "engine_id": "mixed",
+    "health_message": null,
+    "homepage": "",
+    "languages": [
+     "en"
+    ],
+    "local": true,
+    "logo_url": null,
+    "missing_dependencies": [],
+    "model_warm": null,
+    "network": false,
+    "resource": {},
+    "settings_schema": {},
+    "setup_message": null,
+    "status": "ready",
+    "test_sample": null,
+    "test_text": "This is a verification test.",
+    "verification_error": null,
+    "verified": true,
+    "version": "1.0.0"
+   },
+   {
+    "author": "idiap/coqui-ai-TTS",
+    "behavior": {
+     "features": [
+      "script_synthesis",
+      "batch_synthesis",
+      "voice_cloning",
+      "standard_rendering",
+      "segment_rendering",
+      "bake_rendering",
+      "mixed_rendering",
+      "sanitize_text",
+      "cps_eta",
+      "segment_orchestration"
+     ],
+     "max_concurrent_workers": 8,
+     "progress_pattern": "\\[PROGRESS\\]\\s*(?P<value>\\d+(?:\\.\\d+)?)\\s*%",
+     "required_settings": [],
+     "sanitize_categories": [
+      "quotes",
+      "acronyms",
+      "fractions",
+      "dashes",
+      "punct_spacing",
+      "ascii",
+      "terminal"
+     ],
+     "setting_aliases": {},
+     "synthesis_settings": [
+      "model",
+      "temperature",
+      "repetition_penalty",
+      "top_k",
+      "top_p"
+     ],
+     "text_chunk_limit": 500,
+     "text_split_target": 450,
+     "timing_markers": {
+      "CHAPTER_SYNTHESIS_COMPLETE": [
+       "Successfully synthesized"
+      ],
+      "ENGINE_ACTIVITY_STARTED": [
+       "Loading XTTS model..."
+      ],
+      "MODEL_LOAD_STARTED": [
+       "[MODEL_LOAD_STARTED]"
+      ],
+      "SEGMENT_SAVED": [
+       "[SEGMENT_SAVED]"
+      ],
+      "START_SEGMENT": [
+       "[START_SEGMENT]"
+      ],
+      "START_SYNTHESIS": [
+       "[START_SYNTHESIS]"
+      ]
+     }
+    },
+    "built_in": false,
+    "bundled_path": "",
+    "calibrated_cps": null,
+    "calibration_confidence_percent": null,
+    "calibration_sample_count": 0,
+    "calibration_since": null,
+    "can_enable": true,
+    "capabilities": [
+     "synthesis",
+     "preview",
+     "voice_cloning"
+    ],
+    "cloud": false,
+    "cue_support": {
+     "current": null,
+     "current_label": null,
+     "recommended": null,
+     "recommended_label": null,
+     "setting": null,
+     "status": "none",
+     "unsupported": []
+    },
+    "current_settings": {
+     "computer_speed_multiplier": null
+    },
+    "dependencies_satisfied": true,
+    "dev": {
+     "enabled": false,
+     "scenarios": "dev/scenarios.json"
+    },
+    "display_name": "XTTS (Local)",
+    "enabled": true,
+    "enablement_message": null,
+    "engine_id": "xtts",
+    "env_activate": "",
+    "env_available": true,
+    "env_python": "",
+    "health_message": null,
+    "homepage": "https://github.com/idiap/coqui-ai-TTS",
+    "languages": [
+     "en",
+     "es",
+     "fr",
+     "de",
+     "it",
+     "pt",
+     "pl",
+     "tr",
+     "ru",
+     "nl",
+     "cs",
+     "ar",
+     "zh"
+    ],
+    "local": true,
+    "logo_url": "/api/engines/xtts/assets/assets/logo.svg",
+    "missing_dependencies": [],
+    "model_warm": false,
+    "network": false,
+    "resource": {
+     "cpu_heavy": true,
+     "gpu": true,
+     "vram_mb": 4000
+    },
+    "settings_schema": {
+     "$schema": "https://json-schema.org/draft-2020-12/schema",
+     "additionalProperties": true,
+     "description": "XTTS Local is the built-in voice engine. It uses your Studio voice profiles for verification, and it needs the Studio XTTS environment plus the Python packages listed in its requirements before it can be enabled.",
+     "properties": {
+      "computer_speed_multiplier": {
+       "default": 1.0,
+       "description": "Computed from completed renders for this plugin and shown in characters per second. This calibrates Studio's render-time estimates and does not change voice speaking speed.",
+       "maximum": 100,
+       "minimum": 0.01,
+       "readOnly": true,
+       "title": "Computer Speed",
+       "type": "number",
+       "x-ui": {
+        "baseline_cps": 16.7,
+        "display": "computer_speed_cps"
+       }
+      },
+      "keep_model_loaded": {
+       "default": true,
+       "description": "When enabled, XTTS keeps the voice model loaded in a background process between renders instead of reloading it each time. This saves roughly 19 seconds per render group but uses more memory while the model is warm. Disable this on machines where memory is limited.",
+       "title": "Keep Model Loaded",
+       "type": "boolean"
+      },
+      "keep_model_loaded_idle_seconds": {
+       "default": 300,
+       "description": "How long to keep the model loaded after the last render before releasing it. Set to 0 to disable the timeout entirely (the model stays loaded until Studio restarts or Keep Model Loaded is turned off). Requires Keep Model Loaded to be enabled.",
+       "maximum": 86400,
+       "minimum": 0,
+       "title": "Model Idle Timeout (seconds)",
+       "type": "integer"
+      },
+      "max_chars_per_second": {
+       "default": 60.0,
+       "description": "Output QA cap: if rendered audio implies a speech rate faster than this (characters divided by duration), it is flagged as likely truncated and rejected. Normal speech is ~12-15 chars/sec; the default 60 only catches clearly broken output. Set to 0 to disable.",
+       "maximum": 200,
+       "minimum": 0,
+       "title": "Max Plausible Speech Rate (chars/sec)",
+       "type": "number"
+      },
+      "model": {
+       "default": "v2",
+       "description": "XTTS model version to use for synthesis.",
+       "enum": [
+        "v2"
+       ],
+       "title": "Model",
+       "type": "string"
+      },
+      "repetition_penalty": {
+       "default": 5.0,
+       "description": "Helps the model avoid repeating the same words or sounds. Raise it if the voice loops or gets stuck repeating itself.",
+       "maximum": 10.0,
+       "minimum": 1.0,
+       "title": "Repetition Penalty",
+       "type": "number"
+      },
+      "safe_mode": {
+       "default": true,
+       "description": "Use a more conservative cleanup path before synthesis. Leave this on if XTTS is unstable or if you want the safest default behavior.",
+       "title": "Safe Mode",
+       "type": "boolean"
+      },
+      "sanitize_overrides": {
+       "default": {},
+       "description": "Enable or disable individual text sanitization categories for this engine. Disabled categories are skipped; all categories are enabled by default.",
+       "properties": {
+        "acronyms": {
+         "default": true,
+         "description": "Collapse dotted acronyms (e.g. A.B.C. -> A B C) to prevent TTS mis-pronunciation.",
+         "title": "Expand Acronyms",
+         "type": "boolean"
+        },
+        "ascii": {
+         "default": true,
+         "description": "Strip non-ASCII characters that can cause TTS hallucinations.",
+         "title": "Strip Non-ASCII Characters",
+         "type": "boolean"
+        },
+        "dashes": {
+         "default": true,
+         "description": "Replace em-dashes with commas and ellipses with periods.",
+         "title": "Normalize Dashes & Ellipses",
+         "type": "boolean"
+        },
+        "fractions": {
+         "default": true,
+         "description": "Expand digit fractions (e.g. 3/4 -> 3 out of 4).",
+         "title": "Expand Fractions",
+         "type": "boolean"
+        },
+        "punct_spacing": {
+         "default": true,
+         "description": "Fix punctuation spacing artifacts and collapse duplicate punctuation.",
+         "title": "Fix Punctuation Spacing",
+         "type": "boolean"
+        },
+        "quotes": {
+         "default": true,
+         "description": "Convert curly/smart quotes to straight quotes and strip double quotes.",
+         "title": "Normalize Quotes",
+         "type": "boolean"
+        },
+        "terminal": {
+         "default": true,
+         "description": "Ensure text ends with terminal punctuation.",
+         "title": "Ensure Terminal Punctuation",
+         "type": "boolean"
+        }
+       },
+       "title": "Text Sanitization Overrides",
+       "type": "object"
+      },
+      "speed": {
+       "default": 1.0,
+       "description": "How fast the voice speaks. Use a value below 1.0 for slower, more deliberate speech. Use a value above 1.0 for faster speech.",
+       "maximum": 2.0,
+       "minimum": 0.5,
+       "title": "Speed",
+       "type": "number"
+      },
+      "temperature": {
+       "default": 0.75,
+       "description": "How adventurous the model is when choosing the next sound. Lower values are steadier and more predictable. Higher values add variation, but can also make output less consistent.",
+       "maximum": 1.0,
+       "minimum": 0.01,
+       "title": "Temperature",
+       "type": "number"
+      },
+      "top_k": {
+       "default": 50,
+       "description": "Limits each choice to the top K most likely options. Smaller values are stricter and steadier. Larger values allow more variation.",
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Top-K",
+       "type": "integer"
+      },
+      "top_p": {
+       "default": 0.85,
+       "description": "Controls how wide the model can search for the next sound. A good starting point is around 0.9. Lower values keep the voice tighter and more predictable; higher values make it more varied, but can also make it wander.",
+       "maximum": 1.0,
+       "minimum": 0.01,
+       "title": "Top-P",
+       "type": "number"
+      }
+     },
+     "title": "XTTS Local Settings",
+     "type": "object",
+     "x-ui": {
+      "hide_settings_when_not_ready": true,
+      "panel_title": "XTTS Local Setup",
+      "summary": "XTTS Local stays on your machine, but it still needs the Studio XTTS runtime and any Python packages listed by the engine before it can be turned on. Good starting values are speed 1.0, temperature around 0.7, top-p around 0.9, top-k around 40 to 50, and a repetition penalty around 1.1 to 1.2. If the card says needs setup, run ./run.sh (or ./run.ps1) to provision the XTTS runtime, then verify the engine again using the Default Voice from General settings."
+     }
+    },
+    "setup_message": null,
+    "status": "ready",
+    "test_sample": "latent.pth",
+    "test_text": "Hello, this is a verification test of the XTTS synthesis engine.",
+    "verification_error": null,
+    "verified": true,
+    "version": "1.0.1"
+   }
+  ],
+  "/api/engines/concurrency": {
+   "engines": [
+    {
+     "active_count": 0,
+     "effective_cap": 1,
+     "engine_class": "cloud",
+     "engine_id": "mixed",
+     "hard_max": 1,
+     "limited_by": "engine",
+     "manifest_max": 1,
+     "requested_cap": 2,
+     "safe_max": 1
+    },
+    {
+     "active_count": 0,
+     "effective_cap": 2,
+     "engine_class": "gpu",
+     "engine_id": "xtts",
+     "hard_max": 3,
+     "limited_by": null,
+     "manifest_max": 8,
+     "requested_cap": 2,
+     "safe_max": 2
+    }
+   ],
+   "global_cap": 2,
+   "global_cap_is_auto": true,
+   "global_hard_max": 3,
+   "global_running_cap": 2,
+   "global_safe_max": 2,
+   "memory_measurable": true
+  },
+  "/api/engines/registry": [
+   {
+    "commit": "404f6a5c1d925c502064a09dca9ad372ad549b30",
+    "homepage": "https://github.com/senigami/studio-tts-elevenlabs",
+    "id": "tts_elevenlabs",
+    "min_studio": "2.0.0",
+    "name": "ElevenLabs",
+    "repo_url": "https://github.com/senigami/studio-tts-elevenlabs.git",
+    "requirements": [
+     "ElevenLabs API key"
+    ],
+    "summary": "Cloud voices from ElevenLabs' stock voice library. Needs an ElevenLabs API key (a free plan works).",
+    "tags": [
+     "cloud"
+    ],
+    "trust_level": "official",
+    "version": "1.1.0"
+   },
+   {
+    "commit": "a03086dc76b086ca07ac79465045ae223d52bf9a",
+    "homepage": "https://github.com/senigami/studio-tts-voxtral",
+    "id": "tts_voxtral",
+    "min_studio": "2.0.0",
+    "name": "Voxtral (Mistral AI)",
+    "repo_url": "https://github.com/senigami/studio-tts-voxtral.git",
+    "requirements": [
+     "Mistral API key with billing"
+    ],
+    "summary": "Cloud voice cloning from Mistral. Needs a Mistral API key with billing set up.",
+    "tags": [
+     "cloud"
+    ],
+    "trust_level": "official",
+    "version": "1.0.0"
+   }
+  ]
+ },
+ "recordedAt": 1798585367,
+ "version": 1
+}

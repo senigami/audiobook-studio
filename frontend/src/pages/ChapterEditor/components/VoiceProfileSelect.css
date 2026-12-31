@@ -1,0 +1,58 @@
+.voice-picker__search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+/* The row carries the focus mark, so the field drops the app's ring and shadow. */
+.voice-picker__search:focus-within {
+  outline: 3px solid var(--action-primary);
+  outline-offset: -3px;
+}
+
+.voice-picker__search input.voice-picker__search-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.voice-picker__search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--type-callout);
+}
+
+.voice-picker__search-input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.voice-picker__waiting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
+}
+
+.voice-picker__waiting svg {
+  flex-shrink: 0;
+}
+
+.voice-picker__option {
+  min-height: 40px;
+}
+
+@media (max-width: 768px) {
+  .voice-picker__option {
+    min-height: 44px;
+  }
+}

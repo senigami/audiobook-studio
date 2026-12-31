@@ -1,0 +1,38 @@
+.demo-root { min-height: 100vh; background: var(--bg); color: var(--text-primary); }
+.demo-strip {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+}
+/* The app fills the window; make room for the strip above it. */
+.demo-framed .app-container > div:first-child { height: calc(100dvh - 28px) !important; }
+.demo-handbook {
+  box-sizing: border-box;
+  height: 100dvh;
+  overflow-y: auto;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) 0;
+}
+.demo-handbook__bar { display: flex; justify-content: space-between; padding-bottom: var(--space-3); }
+.demo-handbook__foot { padding: var(--space-4) 0; color: var(--text-muted); font-size: var(--type-caption); }
+.demo-handbook__bar a, .demo-handbook__foot a { color: var(--action-primary); }
+.demo-handbook__bar a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: none; }
+.demo-toast {
+  position: fixed;
+  top: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10000;
+  max-width: calc(100vw - 32px);
+  padding: 10px 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}

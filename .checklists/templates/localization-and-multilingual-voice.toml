@@ -1,0 +1,26 @@
+classifier = "localization-and-multilingual-voice"
+title = "Interface localization and multilingual voice (post-2.0)"
+
+[[item]]
+id = "i18n-provider-wired"
+text = "#451 The i18n provider is wired at the app root"
+done_when = "#451 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 451 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "one-page-strings-extracted"
+text = "#451 One page's strings are extracted to catalogs and a missing-key check runs in CI"
+done_when = "#451 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 451 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "multilingual-voice-plan-written"
+text = "#375 A short plan states which engines speak which languages and where a project or chapter sets its language"
+done_when = "#375 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 375 --json state -q .state | grep -qx CLOSED"
+settled = true

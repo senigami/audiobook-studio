@@ -1,56 +1,74 @@
 # Troubleshooting and FAQ
 
-Common issues and how to resolve them.
+When something acts possessed, start here.
 
-## ❓ Frequently Asked Questions
+## Why did my render fail?
 
-### 1. Why did my job fail?
+Open the Queue page (**Queue** in the sidebar, then **Show all**) and read the failed row. In the chapter itself, the workspace says how many lines failed and why, in plain words, and offers the next step: retry those lines, open the engine's settings, or switch voice.
 
-Check the **Logs** in the Queue sidebar. Common reasons include:
+Common causes:
 
-- Audio engine subprocess crashed (try restarting the app).
-- Segment exceeded character limit (re-analyze the text).
-- Disk space is full.
+- The engine isn't installed, isn't verified, or lost its API key. Check **Engines**.
+- A cloud engine refused the request (wrong key, plan used up, too many requests). The message says which.
+- The engine rejected its own audio as cut off. Try the line again, or shorten it.
+- The disk is full.
 
-### 2. Why does the voice sound robotic?
+The full details are in `logs/studio.log`, under the reference code shown in the message.
 
-- Ensure your samples are clean and have no background noise.
-- Check if you recorded too close or too far from the mic.
-- Try a different set of samples and regenerate the preview.
+## Why does the voice sound robotic?
 
-### 3. Why is Voxtral missing from the UI?
+- Use clean samples with no background noise or music.
+- Keep the same distance from the microphone in every sample.
+- Try a different set of samples, rebuild, and test again in the Voice Lab. Version history keeps the old build if the new one is worse.
 
-- Voxtral stays hidden unless you add a Mistral API key in Settings.
-- You can keep the key saved and still toggle Voxtral off if you want a cleaner local-only interface.
-- If you want a fully local workflow, stay on `XTTS (Local)`.
+See the [[Recording Guide]].
 
-### 4. How do I fix "Long Sentence" warnings?
+## Why can't I see Voxtral or ElevenLabs?
 
-- Go to the **Performance** tab.
-- Look for segments highlighted in Yellow or Red.
-- Manually split the segment into two smaller ones using the editor.
+They don't come with Studio. Install them from the Plugin Registry on the **Engines** page. A voice already set to one of them keeps its settings and says the engine isn't installed until you do.
 
-## 🛠️ Common Workflows
+## How do I fix a "long sentence" warning?
 
-### How to Retry a Failed Job
+Open the chapter, switch to **Revise**, and use **Split in two** on the long line. Or edit the text in **Write** and add a full stop somewhere sensible.
 
-1. Open the **Queue** sidebar.
-2. Find the failed job (highlighted in red).
-3. Click the **Requeue** icon (circular arrow).
+## A phone on my network can look but not change anything
 
-### How to Manually Rebuild a Voice
+Turn on **LAN Access** under **Settings > General**, from the computer running Studio.
 
-1. Go to the **AI Voice Lab** (Voices tab).
-2. Click **Manage Samples** on the profile.
-3. Add/Remove samples as needed.
-4. Click the **Rebuild** or **Regenerate Sample** action that appears for that profile.
+## My browser shows a page about a refused host
 
-### How to Enable Voxtral
+Studio only answers to `localhost`, names ending in `.localhost`, IP addresses and this computer's own name. To use another name (a router DNS name, for example), add it to `allowed_hosts` in your settings, or start Studio with `AUDIOBOOK_STUDIO_ALLOWED_HOSTS` set to a comma-separated list.
 
-1. Open **Settings**.
-2. Paste your Mistral API key.
-3. Turn **Voxtral Enabled** on.
-4. Create or edit a voice profile and switch its engine to `Voxtral (Cloud)`.
+## Do old links still work?
+
+Yes. `/project/<id>` and `/chapter/<id>` open the matching book tab or chapter, `/project/<id>/details` opens the book's **Book** tab, and `/settings/engines` and `/settings/api` go to **Engines** and **Outside apps**.
+
+## How to
+
+### Retry a failed job
+
+1. Open the Queue page: **Queue** in the sidebar, then **Show all**.
+2. Find the failed row (red label).
+3. Press **Retry**.
+
+### Rebuild a voice
+
+1. Open **Voices** and click the voice.
+2. In the Voice Lab, add or remove samples.
+3. Press **Build** to rebuild, then **Test**.
+
+### Set up Voxtral
+
+1. Open **Engines**.
+2. In the Plugin Registry, install **Voxtral**, then expand its card.
+3. Enter your Mistral API key and press **Verify**.
+4. In the Voice Lab, set a voice's engine to Voxtral.
+
+### Cast the narrator and characters
+
+1. Open a book and go to its **Cast** tab.
+2. The first row is the Narrator. Its voice reads every line nobody else claims.
+3. Add characters for the dialogue and give each a voice, or press **Suggest voices** in a row's menu.
 
 ---
 

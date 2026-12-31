@@ -1,0 +1,56 @@
+classifier = "legacy-project-details-retirement"
+title = "Retire the legacy project-details editor and the uploads folder"
+
+[[item]]
+id = "legacy-editor-reachability-recorded"
+text = "#443 A live click-through from the library, a chapter row and a typed /project/<id>/details URL shows whether the legacy Script and Source-Text pair can render, recorded in the PR"
+done_when = "#443 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 443 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "legacy-editor-files-removed"
+text = "#443 If unreachable, EditorTabs.tsx, ChapterEditorPage.tsx, CharacterSidebar.tsx and the editingChapterId branch are gone and /project/:id/details still shows its chapter list"
+done_when = "#443 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 443 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "dead-project-detail-removed-by-checkpoint"
+text = "#443 Dead ProjectDetail pieces and their coupled tests are deleted one checkpoint at a time, each with a green build, lint and capped vitest run"
+done_when = "#443 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 443 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "per-span-select-removed-after-cast"
+text = "#443 The per-span select in ScriptView.tsx is removed only after Cast mode is shown not to need it, and assignment still works by brush, Match Voice and keyboard"
+done_when = "#443 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 443 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "live-imports-and-demo-intact"
+text = "#443 Nothing the live app or the demo still imports is removed and the demo loads"
+done_when = "#443 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 443 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "uploads-folder-retired"
+text = "#444 Cover storage moves off uploads/ with existing covers migrated, every other reader and writer is moved or shown dead, the default paths no longer point at it, and pytest passes"
+done_when = "#444 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 444 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "release-ship-r6-t10-line-points-here"
+text = "The release-ship R6-T10 line, catalog task 019 and master_agnostic_tasks.md R6-T10 say this run built the retirement"
+done_when = "this line holds, with the file and line named in the evidence"
+proof = "attest"

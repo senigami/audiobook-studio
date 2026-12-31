@@ -1,0 +1,26 @@
+classifier = "book-overview-insights-and-templates"
+title = "Book progress overview, local insights and series templates (post-2.0)"
+
+[[item]]
+id = "book-progress-overview"
+text = "#253 The whole-book view shows every chapter's percent complete, remaining time and status at a glance, built on the chapter-summary function"
+done_when = "#253 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 253 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "local-insights-page"
+text = "#449 A local page shows words and hours produced, render speed and voice usage from the existing database, with nothing sent off the machine"
+done_when = "#449 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 449 --json state -q .state | grep -qx CLOSED"
+settled = true
+
+[[item]]
+id = "series-template-from-book"
+text = "#446 A book's structure, cast and settings save as a template that starts the next book in a series"
+done_when = "#446 is closed on GitHub with its fix merged into studio-2.0 and this line holds"
+proof = "run"
+check = "gh issue view 446 --json state -q .state | grep -qx CLOSED"
+settled = true

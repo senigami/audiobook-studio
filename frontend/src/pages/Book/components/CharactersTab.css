@@ -1,0 +1,45 @@
+.add-character-form {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+
+.add-character-form__color {
+  width: 60px;
+}
+
+.add-character-form__name {
+  flex: 2;
+}
+
+.add-character-form__speaker {
+  flex: 1;
+}
+
+/* Stacked, with every control a finger can hit. */
+@media (max-width: 768px) {
+  .add-character-form {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+
+  .add-character-form__speaker,
+  .add-character-form > button {
+    grid-column: 1 / -1;
+  }
+
+  .add-character-form .color-swatch-picker__square {
+    width: 44px;
+    height: 44px;
+  }
+
+  .add-character-form .form-input,
+  .add-character-form [role='combobox'],
+  .add-character-form > button {
+    min-height: 44px;
+  }
+
+  .add-character-form > button {
+    justify-content: center;
+  }
+}

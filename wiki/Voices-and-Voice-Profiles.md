@@ -1,54 +1,98 @@
 # Voices and Voice Profiles
 
-The **AI Voice Lab** is the standard for managing your narrator library. It uses a unified **Voice** and **Variant** model to keep your workspace organized and efficient.
+Your cast lives here. Open **Voices** in the left rail: your voices are listed on the left, and the one you pick opens beside the list.
 
-## 🎙️ Core Concepts
+## The pieces
 
-- **Voice**: A high-level narrator identity (e.g., "Narrator", "Dracula").
-- **Variants**: Stylistic or emotional variations of that same voice (e.g., "Normal", "Angry", "Whisper").
-- **Samples**: The reference audio files used to "clone" the voice.
-- **Engine**: Each profile now stores its own synthesis engine, usually `XTTS (Local)` or `Voxtral (Cloud)`.
+- **Voice**: an identity you cast, such as "Victor the Vampire".
+- **Variant**: one performance of that voice, such as "Normal", "Angry" or "Whisper". Every voice has at least one, and one variant is its default (marked with a star).
+- **Samples**: the reference audio a cloned variant learns from.
+- **Engine**: each variant has its own engine. XTTS comes with Studio; Voxtral and ElevenLabs install from the **Engines** page.
 
-Each **Voice** always has at least one variant (usually the "Default" variant). You can add as many variants as you need to capture different performances.
+## The Voices page
 
-## 🚀 Creating and Managing Voices
+Every voice is a row in the list with its picture, name, and a line such as "Human · XTTS · 2 variants". The app's default voice has a star. Search sits above the list, and **Filter** narrows it by engine, class, gender, age or tags.
 
-1. **New Voice**: Click **+ New Voice** at the top. Give it a name like "Victor the Vampire".
-2. **Accordion Voice List**: The list uses an **Accordion** layout. Opening one voice card automatically collapses others to keep your view clean.
-3. **Unified Model**: Narrators follow a clear **Voice** (identity) and **Variant** (style) hierarchy. Each Voice always has at least one variant.
-4. **Add Samples**: Drop 3–5 high-quality `.wav` files into the **Samples** section.
-   - _Note_: For new variants with no samples, this section auto-expands so you can get to work immediately.
-5. **Build / Generate**: XTTS profiles use the familiar build flow. Voxtral profiles use reference audio or a saved `voice_id` and generate previews without creating a local `latent.pth`.
-6. **Add Variants**: Use the **+ Variant** button inside the expanded voice card to create a new stylistic companion for that voice.
+**All** really is all of them. A voice whose engine is turned off stays in the list with an **Engine off** label, and a note at the top says how many voices can't speak yet and why, with a button to fix it (for example **Turn on XTTS**, or **Open Engines**).
 
-![AI Voice Lab showing the accordion list of narrator profiles](images/voice-lab-list.jpg)
+The toolbar has **My voices** and **Discover**, an import button for a voice bundle, a **...** menu (Export voice, Select voices to export or delete several at once, and the Recording guide), and **New voice**. On a phone the list and the voice take turns, and the voice has a back button.
 
-## 🗣️ UI & Navigation
+The **Discover** tab searches Hugging Face for shared voices (see [Sharing on Hugging Face](#sharing-on-hugging-face) below).
 
-- **Mini Expansion Chevron**: Located in the bottom-right of the Voice avatar. It rotates to show expansion state.
-- **Update Indicator**: A tiny rotating arrow in the top-left of the avatar indicates if a variant needs samples or a rebuild.
-- **Variant Count Badge**: Displayed in the card header for voices with multiple stylistic variations.
-- **Variant Tabs**: Switch between different styles easily. Selecting a tab in a collapsed card will intelligently auto-expand it.
-- **Streaming Build Status**: A "BUILDING..." status label persists through sample generation for real-time feedback.
-- **Kebab Menu**: Access the **Delete Voice** action from the top-right of the card. This will remove the speaker and cascade deletion to all variant folders and samples on disk.
+## Making a voice
 
-![Expanded Voice card showing variant tabs and sample management](images/voice-card-expanded.jpg)
+1. Click **New voice**, name it, and pick an engine.
+2. Give it something to sound like:
+   - **XTTS:** add clean samples (the in-app guide suggests 10 to 15 clips), or record takes in the app with the on-screen cue cards. The [[Recording Guide]] has tips and practice lines.
+   - **An engine with a voice list (ElevenLabs):** pick one of the engine's ready-made voices from a searchable list, with a play button on each. You can also paste a voice id.
+   - **Voxtral:** use reference audio or a saved voice id.
+3. **Build** the voice (XTTS turns the samples into a speaker profile), then **Test** it on a passage to hear the result.
+4. Add more variants for other moods or styles.
 
-## ⚙️ Performance Tuning
+## A voice
 
-- **Playback Speed**: Adjust the default speaking rate (0.5x to 2.0x) using the pill-style popover.
-- **Edit Script**: Customize the preview text. Testing a voice generates a private preview clip for that specific variant.
-- **Build Progress**: XTTS profiles build local speaker state. Voxtral profiles regenerate preview audio from reference samples or a saved `voice_id`.
-- **Contextual Management**: In the samples list, the **Delete (X)** button is hidden by default and only appears when hovering over a specific row to keep the interface clean while managing audio.
-- **Portable Latent Cache**: Each voice profile now keeps its own `latent.pth` alongside `profile.json` and `sample.wav`, which makes renaming, moving, and sharing a voice bundle much safer.
-- **Sample Styling Tip**: The first sample tends to anchor the voice most strongly, while later samples add nuance. Mixing clean examples with different delivery styles can help shape a more interesting profile.
+The voice you pick (`/voices/<id>`) opens beside the list. At the top are its picture, its name, how many books use it ("Used in 2 books"), and **Play sample** (or **Build voice** if it has no sample yet). Drop an image on the picture to change it. The **...** menu has everything else: build, rename, upload or replace the picture, **Copy icon prompt**, export, publish to Hugging Face (an early version, see below), set as the app's default voice, and delete (with Undo).
 
-## Engine Per Voice
+Below that:
 
-- XTTS and Voxtral appear together in the same Voices tab.
-- The engine is assigned per voice profile, not per project.
-- Mixed-engine chapters are supported, so one section can use XTTS while another uses Voxtral if the assigned profiles differ.
-- Voxtral is hidden entirely unless the user enables it in Settings.
+- **Sound:** the engine the voice speaks with and whether it is on, how many recordings it has, and its variants. Click the engine to open Engines; click Samples or Variants to jump to the variant editor.
+- **About:** a description, class, gender, age and accent, and the languages it speaks, picked by name (such as "American English"). Class, gender and age are needed before you can save.
+- **Details:** pick a character from the library to fill in class, gender and age at once, then add language tags, style, use case, quality and your own tags. An empty one says "None". **Save** lights up once you change something.
+- **Variants:** add, rename, star, move and delete variants; add, reorder, record and remove samples; build or rebuild; change the test passage, the default speed and the engine's settings; and test it.
+
+**Copy icon prompt** copies an image prompt in the house avatar style, with the voice's description filled in, for making its picture in an image tool.
+
+### Version history
+
+Every rebuild keeps a copy of the variant's previous state. Open the version history to compare an older version with the current one side by side, and **Promote** an older version if you liked it better. Promoting copies files; it doesn't re-render anything.
+
+### Variant tags
+
+Variants can carry their own performance tags, such as "breathless" or "slow-burn". These are separate from the voice's class, gender and age. A voice with many variants gets a filter bar so you can find the right one.
+
+### Per-voice engine settings
+
+An engine can offer settings for a single voice, such as a speed multiplier or a model choice. When it does, they appear in that variant's settings on the voice. They are saved with the voice and travel with it when you export a bundle.
+
+## Tags and suggestions
+
+Every voice can carry tags from a fixed set of eleven attributes. **Class**, **gender** and **age** are required; the others (accent, language, style, tone, timbre, pace, use case and quality) are optional. You can also add free tags such as `cowboy` or `grandmother`, and a square picture (Studio offers a crop step). **Filter** on the Voices page uses them.
+
+A character's **Suggest voices** (in its menu on the book's **Cast** tab) is an early version. Studio doesn't know a character's gender, age or class yet, so it can't really rank your voices for one: it lists up to five, and a voice with a description gets a small nudge. It never assigns a voice without you. Casting suggestions that read the book and match characters to your tagged voices are coming in a later update.
+
+## Engines per voice
+
+- Voices from every engine sit together on the Voices page.
+- The engine belongs to the voice, not the book, so one chapter can mix engines.
+- A voice on an engine you haven't installed keeps its settings and says the engine isn't installed. Install it from **Engines** and the voice works again.
+
+## Sharing on Hugging Face
+
+Hugging Face sharing is in the app as an early version. It hasn't been fully tested yet, and full support is coming in a later update.
+
+- **Import a voice:** open **Discover** on the Voices page and search. Results are voices tagged `audiobook-studio-voice`. Each one shows its licence before you import it; a restrictive licence gets a warning but doesn't block you.
+- **Publish a voice:** first save a Hugging Face token with write access in **Settings** > **General** (under Publishing). Then pick **Publish to Hugging Face** in the voice's **...** menu and name the repo (`your-username/voice-name`). Studio makes a preview sample if the voice needs one, and uploads the voice as a bundle (below).
+
+## Voice bundles
+
+A bundle is a portable folder for moving a voice between Studio installs or sharing it on Hugging Face:
+
+```
+<voice-id>/
+├── voice.json          # required: the voice's details, checked against voice.schema.json
+├── icon.png            # required: square picture
+├── samples/
+│   ├── preview.mp3     # required: the main preview clip
+│   └── preview-*.mp3   # optional: more samples (moods, languages)
+├── assets/             # optional: engine files, such as assets/xtts/
+└── README.md           # optional: Hugging Face page, made from voice.json
+```
+
+`voice.json` is checked against `design-docs/specs/voice.schema.json`. Its main fields are `spec`, `spec_version`, `id` (the same as the folder name), `name`, `image`, `samples`, `languages`, `attributes`, `engines` and `provenance`.
+
+On Hugging Face, the README's front matter points the page's audio widget at `samples/preview.mp3`, so people can hear the voice without running anything.
+
+An XTTS voice includes its files under `assets/xtts/`. A cloud voice relies on the provider's voice id or reference samples instead, so whoever imports it needs that engine too.
 
 ---
 

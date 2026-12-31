@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Build on Audiobook Studio 2.0 | For Developers &amp; Integrators</title>
+    <meta
+      name="description"
+      content="Audiobook Studio 2.0 for developers: a local TTS gateway API, a five-method plugin SDK, engines that install from GitHub, and Hugging Face voice bundles with a documented voice.json spec."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Outfit:wght@300;400;600;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/studio2.css" />
+  </head>
+  <body>
+    <nav class="site-nav">
+      <a class="brand" href="index.html">
+        <img src="assets/logo.png" alt="Audiobook Studio" />
+        <span>Audiobook&nbsp;Studio</span>
+      </a>
+      <div class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="#api">Gateway API</a>
+        <a href="#sdk">Plugin SDK</a>
+        <a href="#engines">Engines</a>
+        <a href="#voices">Voices</a>
+        <a href="handbook/index.html">Handbook</a>
+        <a href="https://github.com/senigami/audiobook-studio">GitHub</a>
+      </div>
+    </nav>
+
+    <div class="container">
+      <header class="hero">
+        <span class="badge badge-soon">Studio 2.0 · Coming soon</span>
+        <h1>Build on Audiobook Studio 2.0</h1>
+        <p class="lede">
+          A local audiobook studio you can script, extend and self-host. Call it over
+          HTTP through an OpenAPI gateway, wrap your own speech engine in a five-method
+          plugin, and share voices as bundles with a documented spec. The engine that
+          ships with Studio uses the same plugin contract as everyone else's.
+        </p>
+        <div class="btn-row">
+          <a class="btn btn-primary" href="#sdk">See the plugin SDK</a>
+          <a class="btn btn-ghost" href="#api">Gateway API</a>
+          <a class="btn btn-ghost" href="https://github.com/senigami/audiobook-studio">★ Follow development</a>
+        </div>
+      </header>
+
+      <!-- GATEWAY API -->
+      <section class="section narrow" id="api">
+        <div class="section-header">
+          <span class="badge">TTS Gateway API</span>
+          <h2>Studio as a local TTS backend</h2>
+          <p>Generate speech over HTTP through the engines you've installed. No cloud account needed.</p>
+        </div>
+        <ul class="checklist">
+          <li>Off until you turn on Allow outside apps on the Integrations page</li>
+          <li>Bearer key auth and per-IP rate limiting on every route, docs included</li>
+          <li>Text under 500 characters returns audio in the response; longer text becomes a job you poll</li>
+          <li>Runs through the same managed TTS Server and queue as the app</li>
+        </ul>
+        <pre><code># Speak a line with the local engine
+curl -X POST http://127.0.0.1:8123/api/v1/tts/synthesize \
+  -H "Authorization: Bearer $STUDIO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"engine_id": "xtts", "text": "Chapter one.", "voice_ref": "Gravel Road"}' \
+  -o chapter-one.wav</code></pre>
+      </section>
+
+      <!-- PLUGIN SDK -->
+      <section class="section narrow" id="sdk">
+        <div class="section-header">
+          <span class="badge">Plugin SDK</span>
+          <h2>Wrap any engine in five methods</h2>
+          <p>The built-in engine uses the same contract as community plugins. There's no back door.</p>
+        </div>
+        <pre><code>class MyEngine(StudioTTSEngine):
+    def info(self): ...              # metadata for the registry
+    def check_env(self): ...         # can this engine run here?
+    def check_request(self, r): ...  # pre-flight validation
+    def synthesize(self, r): ...     # write audio to r.output_path
+    def settings_schema(self): ...   # JSON Schema for the settings form
+    # optional: preview(r), check_output(r, result), shutdown()</code></pre>
+        <ul class="checklist">
+          <li>Runs in the crash-isolated TTS Server, never in the app process</li>
+          <li>Settings forms are drawn from your schema; key fields stay masked</li>
+          <li>A manifest declares resources, languages, chunk limits and features</li>
+          <li>A copyable template, plus a fake context so handlers test without Studio</li>
+        </ul>
+      </section>
+
+      <!-- ENGINES -->
+      <section class="section narrow" id="engines">
+        <div class="section-header">
+          <span class="badge">Engine plugins</span>
+          <h2>An engine is a folder (or a repo)</h2>
+          <p>Install one from the Engines page three ways, and Studio checks it before any of its code runs.</p>
+        </div>
+        <div class="grid grid-2">
+          <div class="card">
+            <h3>Official registry</h3>
+            <p>Voxtral and ElevenLabs install with one click, each pinned to an exact commit the project has checked.</p>
+          </div>
+          <div class="card">
+            <h3>Any GitHub repo</h3>
+            <p>Paste a repository link to install a community engine. Studio shows where it comes from and every dependency first.</p>
+          </div>
+          <div class="card">
+            <h3>Zip import</h3>
+            <p>Import a plugin from a <code>.zip</code> for offline or private engines.</p>
+          </div>
+          <div class="card">
+            <h3>Checked before it loads</h3>
+            <p>Manifest, folder name and required Studio version are validated first. A plugin that needs a newer Studio is refused with a clear message.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- VOICES -->
+      <section class="section narrow" id="voices">
+        <div class="section-header">
+          <span class="badge">Voice Bundles · Hugging Face</span>
+          <h2>Voices anyone can read</h2>
+          <p>One bundle shape that plays on Hugging Face <em>and</em> imports straight into Studio.</p>
+        </div>
+        <pre><code>// voice.json: the engine-agnostic voice spec
+{
+  "spec": "audiobook-studio-voice",
+  "spec_version": "1.0",
+  "id": "gravel-road",
+  "name": "Gravel Road",
+  "image": "icon.png",
+  "samples": [{ "path": "samples/preview.mp3", "primary": true }],
+  "languages": ["en-US"],
+  "attributes": { "class": "human", "gender": "masculine",
+                  "age": "senior", "accent": "us-southern" },
+  "tags": ["cowboy", "weathered"]
+}</code></pre>
+        <ul class="checklist">
+          <li>Plays its sample right on the Hugging Face page, with an icon and tags</li>
+          <li>Found by the tag <code>audiobook-studio-voice</code>, from Studio's Discover tab or the Hub</li>
+          <li>Published from the Voice Lab in one step</li>
+          <li>A JSON Schema and a copyable template in the repo</li>
+        </ul>
+        <div class="btn-row">
+          <a class="btn btn-ghost" href="https://github.com/senigami/audiobook-studio/tree/studio-2.0/design-docs/specs">Browse the specs &amp; templates</a>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="callout">
+          <span class="badge badge-soon">Coming soon</span>
+          <h2>The specs and the SDK template are readable now</h2>
+          <p>
+            The plugin contract, the voice bundle spec and a copyable engine template are
+            in the repo today. Follow the repo to hear when 2.0 is released.
+          </p>
+          <div class="btn-row" style="justify-content: center;">
+            <a class="btn btn-primary" href="https://github.com/senigami/audiobook-studio/tree/studio-2.0/design-docs/specs">Read the specs</a>
+            <a class="btn btn-ghost" href="handbook/index.html#plugin-sdk/overview">Developer handbook</a>
+            <a class="btn btn-ghost" href="https://github.com/senigami/audiobook-studio">★ Follow on GitHub</a>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="site-footer">
+      &copy; 2026 Audiobook Studio · Local-first audiobook production, published by
+      <a href="https://brightodditypress.com/">Bright Oddity Press</a>.<br />
+      <a href="index.html">Home</a> ·
+      <a href="coming-soon-hobbyists.html">For everyone</a> ·
+      <a href="https://github.com/senigami/audiobook-studio">GitHub</a>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,20 @@
+{
+ "answers": {
+  "/api/system/hardware": {
+   "has_nvidia_gpu": false,
+   "machine": "arm64",
+   "notice": null,
+   "system": "Darwin"
+  },
+  "/api/system/resources": {
+   "cpu_pct": 12.0,
+   "ram_available_gb": 15.8,
+   "ram_total_gb": 24.0,
+   "ram_used_gb": 8.2,
+   "vram_total_gb": null,
+   "vram_used_gb": null
+  }
+ },
+ "recordedAt": 1798585367,
+ "version": 1
+}

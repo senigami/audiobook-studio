@@ -1,0 +1,131 @@
+{
+  "fixture_version": 1,
+  "description": "Word-boundary snap parity golden cases, read by tests/domain/test_snap_parity_fixture.py and frontend/tests/unit/pages/ChapterEditor/snapParity.test.ts. offset and expected count Unicode code points (Python string indices), the unit range_assignments offsets use on the wire. expected is the backend result; expected_js is set only where the frontend twin's whitespace class differs (U+FEFF is JS-only whitespace, U+0085 and U+001C-001F are Python-only).",
+  "cases": [
+    {
+      "name": "start inside a word snaps back",
+      "text": "hello world",
+      "offset": 8,
+      "boundary": "start",
+      "expected": 6
+    },
+    {
+      "name": "end inside a word snaps forward",
+      "text": "hello world",
+      "offset": 2,
+      "boundary": "end",
+      "expected": 5
+    },
+    {
+      "name": "trailing punctuation stays with the word",
+      "text": "Marcus, run",
+      "offset": 6,
+      "boundary": "end",
+      "expected": 7
+    },
+    {
+      "name": "offset 0 is unchanged",
+      "text": "hello world",
+      "offset": 0,
+      "boundary": "start",
+      "expected": 0
+    },
+    {
+      "name": "offset at the text length is unchanged",
+      "text": "hello world",
+      "offset": 11,
+      "boundary": "end",
+      "expected": 11
+    },
+    {
+      "name": "offset on a whitespace boundary is unchanged",
+      "text": "foo bar",
+      "offset": 3,
+      "boundary": "end",
+      "expected": 3
+    },
+    {
+      "name": "U+FEFF is whitespace to JS only",
+      "text": "foo\ufeffbar",
+      "offset": 5,
+      "boundary": "start",
+      "expected": 0,
+      "expected_js": 4
+    },
+    {
+      "name": "U+FEFF is whitespace to JS only (end)",
+      "text": "foo\ufeffbar",
+      "offset": 1,
+      "boundary": "end",
+      "expected": 7,
+      "expected_js": 3
+    },
+    {
+      "name": "U+0085 is whitespace to Python only",
+      "text": "foo\u0085bar",
+      "offset": 5,
+      "boundary": "start",
+      "expected": 4,
+      "expected_js": 0
+    },
+    {
+      "name": "U+0085 is whitespace to Python only (end)",
+      "text": "foo\u0085bar",
+      "offset": 1,
+      "boundary": "end",
+      "expected": 3,
+      "expected_js": 7
+    },
+    {
+      "name": "U+001C is whitespace to Python only",
+      "text": "foo\u001cbar",
+      "offset": 5,
+      "boundary": "start",
+      "expected": 4,
+      "expected_js": 0
+    },
+    {
+      "name": "U+001C is whitespace to Python only (end)",
+      "text": "foo\u001cbar",
+      "offset": 1,
+      "boundary": "end",
+      "expected": 3,
+      "expected_js": 7
+    },
+    {
+      "name": "emoji before the word: start",
+      "text": "\ud83d\ude00 Run now please.",
+      "offset": 7,
+      "boundary": "start",
+      "expected": 6
+    },
+    {
+      "name": "emoji before the word: end",
+      "text": "\ud83d\ude00 Run now please.",
+      "offset": 7,
+      "boundary": "end",
+      "expected": 9
+    },
+    {
+      "name": "emoji inside the word: end",
+      "text": "a\ud83d\ude00b c",
+      "offset": 1,
+      "boundary": "end",
+      "expected": 3
+    },
+    {
+      "name": "emoji inside the word: start",
+      "text": "a\ud83d\ude00b c",
+      "offset": 2,
+      "boundary": "start",
+      "expected": 0
+    },
+    {
+      "name": "CJK extension B characters before the word",
+      "text": "\ud840\udc00\ud840\udc01 word",
+      "offset": 4,
+      "boundary": "end",
+      "expected": 7
+    }
+  ]
+}

@@ -1,0 +1,167 @@
+{
+ "answers": {
+  "/api/speaker-profiles": [
+   {
+    "asset_base_url": "/out/voices/Default",
+    "engine": "xtts",
+    "has_latent": false,
+    "is_default": false,
+    "is_ready": true,
+    "is_rebuild_required": true,
+    "is_variant_default": true,
+    "model": null,
+    "name": "Mara Bright",
+    "pace": "",
+    "performance_tags": [],
+    "preview_url": "/out/voices/Mara Bright/sample.mp3",
+    "readiness_message": "Assumed ready (TTS Server)",
+    "rebuild_reasons": [
+     "new_samples"
+    ],
+    "reference_sample": null,
+    "samples": [
+     "take-1.wav"
+    ],
+    "samples_detailed": [
+     {
+      "is_new": true,
+      "name": "take-1.wav"
+     }
+    ],
+    "settings": {
+     "built_samples": [],
+     "engine": "xtts",
+     "pace": "",
+     "performance_tags": [],
+     "speaker_id": "spk-mara-bright",
+     "speed": 1.0,
+     "test_text": "The mysterious traveler, bathed in the soft glow of the azure twilight, whispered of ancient treasures buried beneath the jagged mountains. 'Zephyr,' he exclaimed, his voice a mixture of awe and trepidation, 'the path is treacherous, yet the reward is beyond measure.' Around them, the vibrant forest hummed with rhythmic sounds while a cold breeze carried the scent of wet earth and weathered stone.",
+     "timbre": [],
+     "tone": [],
+     "variant_name": "Default"
+    },
+    "speaker_id": "spk-mara-bright",
+    "speed": 1.0,
+    "test_text": "The mysterious traveler, bathed in the soft glow of the azure twilight, whispered of ancient treasures buried beneath the jagged mountains. 'Zephyr,' he exclaimed, his voice a mixture of awe and trepidation, 'the path is treacherous, yet the reward is beyond measure.' Around them, the vibrant forest hummed with rhythmic sounds while a cold breeze carried the scent of wet earth and weathered stone.",
+    "timbre": [],
+    "tone": [],
+    "variant_name": "Default",
+    "voice_asset_id": null,
+    "wav_count": 1
+   },
+   {
+    "asset_base_url": "/out/voices/Default",
+    "engine": "xtts",
+    "has_latent": false,
+    "is_default": false,
+    "is_ready": true,
+    "is_rebuild_required": true,
+    "is_variant_default": true,
+    "model": null,
+    "name": "Old Tom",
+    "pace": "",
+    "performance_tags": [],
+    "preview_url": "/out/voices/Old Tom/sample.mp3",
+    "readiness_message": "Assumed ready (TTS Server)",
+    "rebuild_reasons": [
+     "new_samples"
+    ],
+    "reference_sample": null,
+    "samples": [
+     "take-1.wav"
+    ],
+    "samples_detailed": [
+     {
+      "is_new": true,
+      "name": "take-1.wav"
+     }
+    ],
+    "settings": {
+     "built_samples": [],
+     "engine": "xtts",
+     "pace": "",
+     "performance_tags": [],
+     "speaker_id": "spk-old-tom",
+     "speed": 1.0,
+     "test_text": "The mysterious traveler, bathed in the soft glow of the azure twilight, whispered of ancient treasures buried beneath the jagged mountains. 'Zephyr,' he exclaimed, his voice a mixture of awe and trepidation, 'the path is treacherous, yet the reward is beyond measure.' Around them, the vibrant forest hummed with rhythmic sounds while a cold breeze carried the scent of wet earth and weathered stone.",
+     "timbre": [],
+     "tone": [],
+     "variant_name": "Default"
+    },
+    "speaker_id": "spk-old-tom",
+    "speed": 1.0,
+    "test_text": "The mysterious traveler, bathed in the soft glow of the azure twilight, whispered of ancient treasures buried beneath the jagged mountains. 'Zephyr,' he exclaimed, his voice a mixture of awe and trepidation, 'the path is treacherous, yet the reward is beyond measure.' Around them, the vibrant forest hummed with rhythmic sounds while a cold breeze carried the scent of wet earth and weathered stone.",
+    "timbre": [],
+    "tone": [],
+    "variant_name": "Default",
+    "voice_asset_id": null,
+    "wav_count": 1
+   },
+   {
+    "asset_base_url": "/out/voices/Default",
+    "engine": "xtts",
+    "has_latent": false,
+    "is_default": true,
+    "is_ready": true,
+    "is_rebuild_required": true,
+    "is_variant_default": true,
+    "model": null,
+    "name": "Warm Narrator",
+    "pace": "",
+    "performance_tags": [],
+    "preview_url": "/out/voices/Warm Narrator/sample.mp3",
+    "readiness_message": "Assumed ready (TTS Server)",
+    "rebuild_reasons": [
+     "new_samples"
+    ],
+    "reference_sample": null,
+    "samples": [
+     "take-1.wav"
+    ],
+    "samples_detailed": [
+     {
+      "is_new": true,
+      "name": "take-1.wav"
+     }
+    ],
+    "settings": {
+     "built_samples": [],
+     "engine": "xtts",
+     "pace": "",
+     "performance_tags": [],
+     "speaker_id": "spk-warm-narrator",
+     "speed": 1.0,
+     "test_text": "The mysterious traveler, bathed in the soft glow of the azure twilight, whispered of ancient treasures buried beneath the jagged mountains. 'Zephyr,' he exclaimed, his voice a mixture of awe and trepidation, 'the path is treacherous, yet the reward is beyond measure.' Around them, the vibrant forest hummed with rhythmic sounds while a cold breeze carried the scent of wet earth and weathered stone.",
+     "timbre": [],
+     "tone": [],
+     "variant_name": "Default"
+    },
+    "speaker_id": "spk-warm-narrator",
+    "speed": 1.0,
+    "test_text": "The mysterious traveler, bathed in the soft glow of the azure twilight, whispered of ancient treasures buried beneath the jagged mountains. 'Zephyr,' he exclaimed, his voice a mixture of awe and trepidation, 'the path is treacherous, yet the reward is beyond measure.' Around them, the vibrant forest hummed with rhythmic sounds while a cold breeze carried the scent of wet earth and weathered stone.",
+    "timbre": [],
+    "tone": [],
+    "variant_name": "Default",
+    "voice_asset_id": null,
+    "wav_count": 1
+   }
+  ],
+  "/api/speaker-profiles/Mara Bright/versions": {
+   "active_version_id": null,
+   "status": "ok",
+   "versions": []
+  },
+  "/api/speaker-profiles/Old Tom/versions": {
+   "active_version_id": null,
+   "status": "ok",
+   "versions": []
+  },
+  "/api/speaker-profiles/Warm Narrator/versions": {
+   "active_version_id": null,
+   "status": "ok",
+   "versions": []
+  }
+ },
+ "recordedAt": 1798585367,
+ "version": 1
+}

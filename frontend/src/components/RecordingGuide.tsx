@@ -75,29 +75,29 @@ export const RecordingGuide: React.FC = () => {
                 flexDirection: 'column',
                 gap: '1rem'
             }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--action-primary)' }}>
                     <HelpCircle size={16} />
-                    <span style={{ fontSize: '0.85rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Best Results Guide</span>
+                    <span style={{ fontSize: 'var(--type-callout)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Best Results Guide</span>
                 </div>
                 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
                     <div>
-                        <h5 style={{ fontSize: '0.8rem', fontWeight: 700, margin: '0 0 8px', color: 'var(--text-primary)' }}>Audio Quality</h5>
+                        <h5 style={{ fontSize: 'var(--type-caption)', fontWeight: 700, margin: '0 0 8px', color: 'var(--text-primary)' }}>Audio Quality</h5>
                         <ul style={{ margin: 0, paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                            <li style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Record in a silent, upholstered room (no echo)</li>
-                            <li style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Use a dedicated microphone if possible</li>
-                            <li style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Avoid background hum (AC, fans, computers)</li>
-                            <li style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>6–15 seconds per clip is the sweet spot</li>
+                            <li style={{ fontSize: 'var(--type-caption)', color: 'var(--text-secondary)' }}>Record in a silent, upholstered room (no echo)</li>
+                            <li style={{ fontSize: 'var(--type-caption)', color: 'var(--text-secondary)' }}>Use a dedicated microphone if possible</li>
+                            <li style={{ fontSize: 'var(--type-caption)', color: 'var(--text-secondary)' }}>Avoid background hum (AC, fans, computers)</li>
+                            <li style={{ fontSize: 'var(--type-caption)', color: 'var(--text-secondary)' }}>6–15 seconds per clip is the sweet spot</li>
                         </ul>
                     </div>
                     <div>
-                        <h5 style={{ fontSize: '0.8rem', fontWeight: 700, margin: '0 0 8px', color: 'var(--text-primary)' }}>Performance</h5>
+                        <h5 style={{ fontSize: 'var(--type-caption)', fontWeight: 700, margin: '0 0 8px', color: 'var(--text-primary)' }}>Performance</h5>
                         <ul style={{ margin: 0, paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                            <li style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Speak naturally, like talking to a friend</li>
-                            <li style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Maintain consistent distance (about 6 inches)</li>
-                            <li style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Enunciate clearly but without over-acting</li>
-                            <li style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Record 10–15 total samples for best quality</li>
-                            <li style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Try mixing a few different delivery styles. The first sample usually anchors the voice, and later samples nudge the tone.</li>
+                            <li style={{ fontSize: 'var(--type-caption)', color: 'var(--text-secondary)' }}>Speak naturally, like talking to a friend</li>
+                            <li style={{ fontSize: 'var(--type-caption)', color: 'var(--text-secondary)' }}>Maintain consistent distance (about 6 inches)</li>
+                            <li style={{ fontSize: 'var(--type-caption)', color: 'var(--text-secondary)' }}>Enunciate clearly but without over-acting</li>
+                            <li style={{ fontSize: 'var(--type-caption)', color: 'var(--text-secondary)' }}>Record 10–15 total samples for best quality</li>
+                            <li style={{ fontSize: 'var(--type-caption)', color: 'var(--text-secondary)' }}>Try mixing a few different delivery styles. The first sample usually anchors the voice, and later samples nudge the tone.</li>
                         </ul>
                     </div>
                 </div>
@@ -122,23 +122,23 @@ export const RecordingGuide: React.FC = () => {
                                     justifyContent: 'space-between',
                                     background: 'var(--surface)',
                                     color: 'var(--text-primary)',
-                                    fontSize: '0.85rem',
+                                    fontSize: 'var(--type-callout)',
                                     fontWeight: 600
                                 }}
                             >
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                     {expandedCategory === cat.name ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-                                        <span style={{ fontSize: '0.85rem' }}>{cat.name}</span>
-                                        <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 400 }}>{cat.prompts.length} scripts</span>
+                                        <span style={{ fontSize: 'var(--type-callout)' }}>{cat.name}</span>
+                                        <span style={{ fontSize: 'var(--type-micro)', color: 'var(--text-muted)', fontWeight: 400 }}>{cat.prompts.length} scripts</span>
                                     </div>
                                 </div>
                                 {cat.prompts.some(p => p.isRecommended) && (
                                     <span style={{ 
-                                        fontSize: '0.65rem', 
+                                        fontSize: 'var(--type-micro)', 
                                         padding: '2px 6px', 
                                         background: 'var(--accent-glow)', 
-                                        color: 'var(--accent)',
+                                        color: 'var(--action-primary)',
                                         borderRadius: '4px',
                                         fontWeight: 700
                                     }}>RECOMMENDED</span>
@@ -162,7 +162,7 @@ export const RecordingGuide: React.FC = () => {
                                                     display: 'flex',
                                                     gap: '12px'
                                                 }}>
-                                                    <p style={{ fontSize: '0.9rem', color: 'var(--text-primary)', flex: 1, margin: 0, lineHeight: '1.5' }}>
+                                                    <p style={{ fontSize: 'var(--type-callout)', color: 'var(--text-primary)', flex: 1, margin: 0, lineHeight: '1.5' }}>
                                                         {p.text}
                                                     </p>
                                                     <button
@@ -182,7 +182,7 @@ export const RecordingGuide: React.FC = () => {
                         </div>
                     ))}
                 </div>
-                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '8px' }}>
+                <p style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)', marginTop: '8px' }}>
                     Use 3–5 different prompts to capture range and avoid repetition.
                 </p>
             </div>
