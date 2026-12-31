@@ -54,7 +54,7 @@ describe('CreditsCard', () => {
     renderCard();
     expect(screen.getByRole('link', { name: /^Bright Oddity Press/ })).toHaveAttribute(
       'href',
-      'https://brightodditypress.com/',
+      'https://brightodditypress.com/audiobook-studio/',
     );
     expect(screen.getByRole('link', { name: /^View License/ })).toHaveAttribute(
       'href',
@@ -70,7 +70,7 @@ describe('CreditsCard', () => {
   it('shows the publisher logo as one link, with the plain-text website link gone', () => {
     const { container } = renderCard();
     const logo = screen.getByRole('link', { name: 'Bright Oddity Press' });
-    expect(logo).toHaveAttribute('href', 'https://brightodditypress.com/');
+    expect(logo).toHaveAttribute('href', 'https://brightodditypress.com/audiobook-studio/');
     const images = logo.querySelectorAll('img');
     expect(images).toHaveLength(2);
     images.forEach((img) => {
@@ -81,7 +81,7 @@ describe('CreditsCard', () => {
     expect(images[0].getAttribute('src')).toMatch(/brand\/bright-oddity-press-mark\.png$/);
     expect(images[1].getAttribute('src')).toMatch(/brand\/bright-oddity-press-wordmark\.png$/);
     expect(screen.queryByRole('link', { name: /^brightodditypress\.com/ })).not.toBeInTheDocument();
-    expect(container.querySelectorAll('a[href="https://brightodditypress.com/"]')).toHaveLength(1);
+    expect(container.querySelectorAll('a[href="https://brightodditypress.com/audiobook-studio/"]')).toHaveLength(1);
     expect(screen.getByRole('link', { name: /^Contact Bright Oddity Press/ })).toBeInTheDocument();
   });
 

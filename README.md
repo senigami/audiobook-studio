@@ -391,7 +391,7 @@ npm -C frontend run build
 
 ## Credits
 
-Audiobook Studio is made by Steven L. Dunn and published by [Bright Oddity Press](https://brightodditypress.com/).
+Audiobook Studio is made by Steven L. Dunn and published by [Bright Oddity Press](https://brightodditypress.com/audiobook-studio/).
 
 The Studio Narrator voice that comes with Audiobook Studio is Steven's own voice, given away free under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). You don't have to credit it, but it's appreciated:
 
