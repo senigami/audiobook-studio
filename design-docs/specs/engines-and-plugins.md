@@ -29,7 +29,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
-| 1.22.0 | 2026-12-31 | **Four more cloud engines in the official registry (#411 to #414).** `tts_fishaudio`, `tts_polly`, `tts_azurespeech` and `tts_googletts`, each pinned to a commit in its own `senigami/studio-tts-*` repo. No loader, contract or UI change. A synthesis setting must not be named `engine`: voice profiles store that field, and it overrides the setting. |
+| 1.22.0 | 2026-12-31 | **Four more cloud engines in the official registry (#411 to #414).** `tts_fishaudio`, `tts_polly`, `tts_azurespeech` and `tts_googletts`, each pinned to a commit in its own `senigami/studio-tts-*` repo. All four carry "(Beta)" in their name, in the registry and in the manifest, until the owner has tested them with real accounts. No loader, contract or UI change. A synthesis setting must not be named `engine`: voice profiles store that field, and it overrides the setting. |
 | 1.21.2 | 2026-12-30 | A startup check leaves a running Try again alone, and the check is claimed and shown as checking in one step. |
 | 1.21.1 | 2026-12-30 | Only the newest first check changes anything; a passed Verify by hand clears a failed one; render and voice refusals name the check instead of calling the engine off, and a restarting engine server is reported as starting. |
 | 1.21.0 | 2026-12-30 | **First start is visible.** Engine lists carry `first_start` (checking or failed), each change is announced on `system.events`, the first check waits up to two hours for a slow download, and `POST /api/engines/{id}/first-start/retry` runs it again. |

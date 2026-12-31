@@ -15,7 +15,7 @@ summary: An engine is what turns text into speech. Studio has one local engine b
 
 ## Cloud
 
-**Cloud engines are optional.** Install one from the Engines page and add your API key. The official ones are Voxtral, ElevenLabs, Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech. See [Cloud Engines](engines/voxtral).
+**Cloud engines are optional.** Install one from the Engines page and add your API key. The official ones are Voxtral, ElevenLabs, Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech. Fish Audio, Amazon Polly, Azure and Google are in beta until they are fully tested. See [Cloud Engines](engines/voxtral).
 
 ## Mixing
 

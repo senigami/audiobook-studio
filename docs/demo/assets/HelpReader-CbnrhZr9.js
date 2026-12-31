@@ -1,4 +1,4 @@
-import{j as s,r as f,R as D,a7 as B}from"./index-BW5W6ffl.js";const R=({page:o,links:i,children:a,...t})=>s.jsx("a",{...t,href:i.href(o),onClick:n=>{n.metaKey||n.ctrlKey||n.shiftKey||n.altKey||(n.preventDefault(),i.open(o))},children:a}),N=`---
+import{j as s,r as f,R as D,a7 as B}from"./index-BSdLX11e.js";const R=({page:o,links:i,children:a,...t})=>s.jsx("a",{...t,href:i.href(o),onClick:n=>{n.metaKey||n.ctrlKey||n.shiftKey||n.altKey||(n.preventDefault(),i.open(o))},children:a}),N=`---
 title: Authentication & Rate Limiting
 summary: Every gateway route needs the key, and every caller is rate-limited.
 ---
@@ -418,7 +418,7 @@ summary: An engine is what turns text into speech. Studio has one local engine b
 
 ## Cloud
 
-**Cloud engines are optional.** Install one from the Engines page and add your API key. The official ones are Voxtral, ElevenLabs, Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech. See [Cloud Engines](engines/voxtral).
+**Cloud engines are optional.** Install one from the Engines page and add your API key. The official ones are Voxtral, ElevenLabs, Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech. Fish Audio, Amazon Polly, Azure and Google are in beta until they are fully tested. See [Cloud Engines](engines/voxtral).
 
 ## Mixing
 
@@ -660,19 +660,22 @@ screen: /engines
 
 **Uses an ElevenLabs API key.** Verify checks the key and shows how many characters your plan has left. When you make a voice, you pick one of your account's ready-made voices from a searchable list with a play button on each, or paste a voice id.
 
-## Fish Audio
+> Heads up
+> Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech are **in beta**. They haven't been fully tested yet, so try a short chapter first.
+
+## Fish Audio (Beta)
 
 **Uses a Fish Audio API key.** The list holds the voices in your own account and Fish Audio's licensed ones. It starts on the free model, which is for testing. For a finished book, change **Model** to S3 Pro, which uses paid credit.
 
-## Amazon Polly
+## Amazon Polly (Beta)
 
 **Uses an AWS access key ID, its secret and a region.** The key needs permission for \`polly:SynthesizeSpeech\` and \`polly:DescribeVoices\`. It starts on Neural voices; change **Voice Engine** to use the others.
 
-## Azure AI Speech
+## Azure AI Speech (Beta)
 
 **Uses a Speech key and its region**, both from your Speech resource in the Azure portal. The key only works with its own region.
 
-## Google Cloud Text-to-Speech
+## Google Cloud Text-to-Speech (Beta)
 
 **Uses a Google Cloud API key.** Turn on the Cloud Text-to-Speech API and billing for the project first.
 

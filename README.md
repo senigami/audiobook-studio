@@ -37,7 +37,7 @@ Step-by-step setup, feature walkthroughs, and troubleshooting.
 
 **Audiobook Studio** is built for real long-form work, not just one-click text-to-speech. You can assign voices to characters, repair individual segments, requeue partial chapters, build portable voice profiles, and assemble finished books without sending your manuscript or cloned voices to a paid cloud service.
 
-XTTS is the private local-default engine. Voxtral, ElevenLabs, Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech are optional cloud voice engines: install any of them from the Engines page, then add your own API key.
+XTTS is the private local-default engine. Voxtral, ElevenLabs, Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech are optional cloud voice engines: install any of them from the Engines page, then add your own API key. Fish Audio, Amazon Polly, Azure and Google are in beta until they are fully tested.
 
 > [!IMPORTANT]
 > **Studio 2.0 is the line to install for new users.**
@@ -52,7 +52,7 @@ XTTS is the private local-default engine. Voxtral, ElevenLabs, Fish Audio, Amazo
 - **A voice for part of a sentence**: drag across the words you want, so a quote can have its character's voice while the narrator keeps the rest.
 - **Direct the performance**: mark a line whispered, shouted or afraid, and ElevenLabs voices on Eleven v3 and v4 models act it.
 - **Voices with variants**: one voice can be Calm, Angry or Young, each with its own samples and history.
-- **Engines are plugins**: XTTS comes with Studio. Voxtral, ElevenLabs, Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech install from the Engines page, and one chapter can mix engines.
+- **Engines are plugins**: XTTS comes with Studio. Voxtral, ElevenLabs, Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech install from the Engines page, and one chapter can mix engines. Fish Audio, Amazon Polly, Azure and Google are in beta until they are fully tested.
 - **A queue you can follow**: live progress, pause, stop, reorder, and pick up after a restart. Several parts of a chapter can render at once.
 - **Publish and backups**: build an `.m4b` from the chapters you pick, and save a backup of a book with or without its audio.
 - **Help inside Studio**: it opens on the topic for the screen you are on and works offline.

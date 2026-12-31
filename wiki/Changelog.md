@@ -4,9 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### [Added] - 2026-12-31 (four more cloud engines)
+### [Added] - 2026-12-31 (four more cloud engines, in beta)
 
-- **Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech** are on the Engines page under **Available to add**. Each needs your own key, and each company bills you separately.
+- **Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech** are on the Engines page under **Available to add**. They are marked **Beta** because they haven't been fully tested yet. Each needs your own key, and each company bills you separately.
 
 ### [Changed] - 2026-12-31 (publisher links)
 

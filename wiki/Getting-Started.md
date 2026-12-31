@@ -97,7 +97,7 @@ Open the demo book and click through its tabs to see a finished setup. The demo 
 ## Engines
 
 - **XTTS** runs on your computer and comes with Studio. It is the default.
-- **Voxtral** (Mistral), **ElevenLabs**, **Fish Audio**, **Amazon Polly**, **Azure AI Speech** and **Google Cloud Text-to-Speech** are cloud engines. Install one under **Available to add** on the **Engines** page, then add your own API key.
+- **Voxtral** (Mistral), **ElevenLabs**, **Fish Audio**, **Amazon Polly**, **Azure AI Speech** and **Google Cloud Text-to-Speech** are cloud engines. Fish Audio, Amazon Polly, Azure and Google are in beta until they are fully tested. Install one under **Available to add** on the **Engines** page, then add your own API key.
 - Each voice has its own engine, so one chapter can mix an XTTS narrator with an ElevenLabs villain.
 
 ## Manual install
