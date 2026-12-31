@@ -30,6 +30,10 @@ def test_a_take_with_made_up_speech_is_said_again():
     assert _say([7.4, 2.4, 1.0]) == (2.4, 2)
 
 
+def test_a_cut_off_retake_never_replaces_the_whole_line():
+    assert _say([7.4, 0.2, 2.4]) == (2.4, 3)
+
+
 def test_the_shortest_take_wins_when_all_run_long():
     assert _say([9.0, 6.0, 8.0]) == (6.0, 3)
 

@@ -148,6 +148,57 @@ describe('words Studio has not confirmed', () => {
     expect(view.result.current.text).toBe('New words');
   });
 
+  it('keeps newer words when an older save lands after leaving and theirs then fails', async () => {
+    const studio = fakeStudio();
+    const view = await open(studio);
+    let land = () => {};
+    vi.mocked(api.updateChapter).mockImplementationOnce(() => new Promise((resolve) => {
+      land = () => {
+        Object.assign(studio.state, { text: 'New', revision: 1, down: true });
+        resolve({ status: 'ok', chapter: studio.chapter(), lost_assignments_count: 0 });
+      };
+    }));
+    act(() => view.result.current.setText('New'));
+    await pass(1500);
+    act(() => view.result.current.setText('New words'));
+    view.unmount();
+    land();
+    await pass(1000);
+    expect(JSON.parse(window.localStorage.getItem(KEY)!).text).toBe('New words');
+  });
+
+  it('keeps an offer nobody answered when other text is saved', async () => {
+    const studio = fakeStudio();
+    window.localStorage.setItem(KEY, JSON.stringify({ text: 'New words', base: 'rev-0', sent: [] }));
+    Object.assign(studio.state, { text: 'Changed elsewhere', revision: 4 });
+    const view = await open(studio);
+    act(() => view.result.current.setText('Changed elsewhere!'));
+    await pass(1500);
+    expect(studio.state.text).toBe('Changed elsewhere!');
+    expect(JSON.parse(window.localStorage.getItem(KEY)!).text).toBe('New words');
+  });
+
+  it('still saves by itself in a chapter whose only render failed', async () => {
+    const studio = fakeStudio({ failed_segments_count: 2, total_segments_count: 2, done_segments_count: 0 });
+    const view = await open(studio);
+    expect(view.result.current.lifecycle).toBe('Error');
+    act(() => view.result.current.setText('New words'));
+    await pass(1500);
+    expect(studio.state.text).toBe('New words');
+  });
+
+  it('lifts Error once a retried line has its audio', async () => {
+    const studio = fakeStudio({ failed_segments_count: 1, total_segments_count: 2, done_segments_count: 1 });
+    const view = renderHook(({ tick }) => useChapterText(studio.chapter(), undefined, tick), { initialProps: { tick: 0 } });
+    await pass(0);
+    expect(view.result.current.lifecycle).toBe('Error');
+    const fixed = { ...studio.chapter(), failed_segments_count: 0, done_segments_count: 2 };
+    vi.mocked(api.fetchChapter).mockResolvedValue(fixed);
+    view.rerender({ tick: 1 });
+    await pass(0);
+    expect(view.result.current.lifecycle).not.toBe('Error');
+  });
+
   it('says nothing when the server already holds them', async () => {
     const studio = fakeStudio();
     window.localStorage.setItem(KEY, JSON.stringify({ text: 'Saved text', base: 'rev-7', sent: [] }));

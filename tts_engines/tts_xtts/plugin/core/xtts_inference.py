@@ -248,11 +248,13 @@ def _without_made_up_speech(synthesize, text: str, speed: float, voice_key: str)
     if len(take) <= limit:
         _slow_voice_lines.pop(voice_key, None)
         return take
+    # A take cut off early is no better than a long one that says the whole line.
+    shortest = min(limit, len(text) / 30 / max(speed, 0.1) * SAMPLE_RATE)
     longest = len(take)
     for _ in range(_LONG_TAKE_RETRIES):
         again = synthesize()
         longest = max(longest, len(again))
-        if len(again) < len(take):
+        if shortest <= len(again) < len(take):
             take = again
         if len(take) <= limit:
             _slow_voice_lines.pop(voice_key, None)

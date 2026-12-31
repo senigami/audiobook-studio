@@ -186,6 +186,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
           audio_generated_at: fresh.audio_generated_at,
           done_segments_count: fresh.done_segments_count,
           total_segments_count: fresh.total_segments_count,
+          failed_segments_count: fresh.failed_segments_count,
         } : current));
       })
       .catch((error) => console.error('Failed to refresh the chapter status', error));
@@ -194,7 +195,12 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
 
   // Stale/Error chapters already have (or attempted) a production run, so edits
   // must go through the explicit resync flow rather than silently autosaving.
-  const isProduced = lifecycle === 'Cast' || lifecycle === 'Rendered' || lifecycle === 'Stale' || lifecycle === 'Error';
+  // Failed lines alone leave no audio to protect, so they do not stop autosave.
+  const production = useMemo(
+    () => (loadedChapter ? deriveChapterLifecycle({ ...loadedChapter, failed_segments_count: 0 }) : 'Draft'),
+    [loadedChapter],
+  );
+  const isProduced = production === 'Cast' || production === 'Rendered' || production === 'Stale' || production === 'Error';
   const originalText = loadedChapter?.text_content || '';
   const hasTextChanges = text.replace(/\r\n/g, '\n') !== originalText.replace(/\r\n/g, '\n');
 
@@ -275,7 +281,10 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
           if (latestChapterRef.current?.id === saved.chapter.id) latestChapterRef.current = saved.chapter;
           askedRef.current = null;
           declinedRef.current = null;
-          dropUnsent(saved.chapter.id);
+          // Newer words kept on leaving, or an offer nobody answered, outlive this save.
+          const unsent = unsentFor(saved.chapter.id);
+          const boxSaved = keptHereRef.current === saved.chapter.id && sameText(latestTextRef.current, save.text_content);
+          if (unsent && (boxSaved || sameText(unsent.text, save.text_content))) dropUnsent(saved.chapter.id);
           return { chapter: saved.chapter };
         },
         (error: unknown) => ({ error }),
