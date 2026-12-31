@@ -716,7 +716,7 @@ const CastToolBody: React.FC = () => {
     <section className="book-stage-studio" data-testid="stage-studio" aria-label="Studio">
       {/* A blocked render is explained by the workspace banner; this note is
           for the book's default voice when this chapter can still render. */}
-      {!renderAction.blockedReason && (waitingEngine ? <FirstStartNote engine={waitingEngine} /> : !projectVoiceStatus.enabled && projectVoiceStatus.message && (
+      {!renderAction.blockedReason && (waitingEngine ? <FirstStartNote engine={waitingEngine} engines={engines} /> : !projectVoiceStatus.enabled && projectVoiceStatus.message && (
         <div className="studio-stage__engine-warning" role="alert">
           <AlertTriangle size={18} aria-hidden="true" />
           <div>

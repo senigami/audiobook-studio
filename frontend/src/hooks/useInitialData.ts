@@ -3,6 +3,8 @@ import type { GlobalState } from '@/types';
 import { onHomeDataRefreshRequest } from '@/utils/homeDataRefresh';
 
 const STARTUP_RETRY_MS = 1000;
+// Once the page has shown, a server that stays down is asked less and less often.
+const LOADED_RETRY_MAX_MS = 30_000;
 // Debounce window for external refetch calls (reconnect, job completion bursts).
 // Multiple calls within this window coalesce into a single fetch.
 const REFETCH_DEBOUNCE_MS = 300;
@@ -18,6 +20,7 @@ export const useInitialData = () => {
   const debounceTimerRef = useRef<number | null>(null);
   const latestRequestRef = useRef(0);
   const hasBeenReadyRef = useRef(false);
+  const retriesRef = useRef(0);
 
   const clearRetryTimer = useCallback(() => {
     if (retryTimerRef.current !== null) {
@@ -38,12 +41,14 @@ export const useInitialData = () => {
       }
       const json = await res.json();
       if (request !== latestRequestRef.current) return true; // the newer request retries
-      setData(json);
+      const enginesRestarting = json?.system_info?.engines_restarting === true;
+      // The engines are on their way back, so an empty list is not "no engine is on".
+      setData((shown) => (enginesRestarting && shown?.engines?.length ? { ...json, engines: shown.engines } : json));
       setError(null);
       const ready = isStartupReady(json);
       if (ready) hasBeenReadyRef.current = true;
       setLoading(!hasBeenReadyRef.current);
-      return ready;
+      return ready && !enginesRestarting;
     } catch (e) {
       console.error('Failed to fetch home data', e);
       if (request !== latestRequestRef.current) return true; // the newer request retries
@@ -56,11 +61,16 @@ export const useInitialData = () => {
   const poll = useCallback(async () => {
     clearRetryTimer();
     const ready = await fetchHome();
+    if (ready) retriesRef.current = 0;
     if (!ready && !cancelledRef.current) {
       clearRetryTimer();
+      const wait = hasBeenReadyRef.current
+        ? Math.min(STARTUP_RETRY_MS * 2 ** retriesRef.current, LOADED_RETRY_MAX_MS)
+        : STARTUP_RETRY_MS;
+      retriesRef.current += 1;
       retryTimerRef.current = window.setTimeout(() => {
         void poll();
-      }, STARTUP_RETRY_MS);
+      }, wait);
     }
   }, [clearRetryTimer, fetchHome]);
 

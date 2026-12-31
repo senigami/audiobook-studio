@@ -29,6 +29,13 @@ def group_needs_render(group: dict, chapter_dir: Path) -> bool:
     return StudioPluginContext(engine_id=str(group.get("engine") or "")).group_needs_render(group, chapter_dir)
 
 
+def is_valid_audio_artifact(path: Path) -> bool:
+    """Whether an engine's output file holds audio: the check chapter lines get (INV-3)."""
+    from studio_plugin_sdk.context import StudioPluginContext  # noqa: PLC0415
+
+    return StudioPluginContext(engine_id="").is_valid_segment_artifact(Path(path))
+
+
 def group_ready_audio_path(group: dict, chapter_dir: Path) -> Path | None:
     """The group's recorded audio file, when it is on disk."""
     audio_path = group["segments"][0].get("audio_file_path")

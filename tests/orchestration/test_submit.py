@@ -187,7 +187,9 @@ class TestOrchestratorProgressTransitions:
         assert "preparing" in statuses
         assert "running" in statuses
 
-    def test_completed_bridge_task_records_render_stats(self, orchestrator, progress_service):
+    def test_completed_bridge_task_records_render_stats(self, orchestrator, progress_service, tmp_path):
+        rendered = tmp_path / "t-render.wav"
+        rendered.write_bytes(b"audio")
         from app.orchestration.tasks.synthesis import SynthesisTask
 
         progress_service.reconcile.return_value = {"artifact_state": "missing", "can_reuse": False}
@@ -195,7 +197,7 @@ class TestOrchestratorProgressTransitions:
             task_id="t-render",
             engine_id="xtts",
             script_text="Hello world from Studio",
-            output_path="/tmp/t-render.wav",
+            output_path=str(rendered),
             project_id="p1",
             chapter_id="c1",
             voice_profile_id="speaker-1",

@@ -66,13 +66,22 @@ describe('download size', () => {
 });
 
 describe('Cast, Contents and Voices note', () => {
-  const note = (e: TtsEngine) => render(<MemoryRouter><FirstStartNote engine={e} /></MemoryRouter>);
+  const note = (e: TtsEngine, others: TtsEngine[] = []) => render(<MemoryRouter><FirstStartNote engine={e} engines={[e, ...others]} /></MemoryRouter>);
 
   it('offers nothing to press while the check runs', () => {
     note(checking());
     expect(screen.getByRole('status').textContent).toContain('Alpha (Local) is getting ready');
     expect(screen.queryByRole('link')).toBeNull();
     expect(screen.queryByText(/Turn it on/)).toBeNull();
+  });
+
+  it('names only this engine\'s voices when another engine speaks, and all voices when none does', () => {
+    const { unmount } = note(failed(), [engine({ engine_id: 'beta', enabled: true, status: 'ready' })]);
+    expect(screen.getByRole('status')).toHaveTextContent("Alpha (Local) voices can't speak yet.");
+    unmount();
+    note(failed(), [engine({ engine_id: 'beta' })]);
+    expect(screen.getByRole('status')).toHaveTextContent("Voices can't speak yet.");
+    expect(screen.getByRole('status')).not.toHaveTextContent("Alpha (Local) voices can't");
   });
 
   it('has one Open Engines link when the check failed', () => {

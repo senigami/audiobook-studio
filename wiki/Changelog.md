@@ -18,6 +18,11 @@ All notable changes to this project will be documented in this file.
 - **Leaving Cast renders the right lines** in three rare cases: a line painted while a render was starting, words painted into the line beside them, and a cue brought back with Undo.
 - **Your browser asks before closing the page** while voices you painted are still saving.
 - **The Assign button is no longer cut off** when you select words on a chapter's first line.
+- **Changing an engine's settings waits for its lines.** Saving a new model in the middle of a render used to fail the lines still waiting. Studio now asks you to let them finish first.
+- **A refused engine setting says why,** right under the settings.
+- **"No voice engine is on" no longer flashes** while an engine restarts after a crash.
+- **"Voices can't speak yet" names the engine that failed** when your other engines still work.
+- **A render with no audio is reported as failed,** not finished.
 
 ### [Added] - 2026-12-31 (four more cloud engines, in beta)
 

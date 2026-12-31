@@ -529,6 +529,9 @@ def _response_error_detail(resp: httpx.Response) -> str:
         detail = payload.get("detail") or payload.get("message")
         if isinstance(detail, dict):
             message = str(detail.get("message") or "Synthesis failed.")
+            errors = detail.get("errors")
+            if isinstance(errors, list) and errors:
+                message = f"{message}: {'; '.join(str(error) for error in errors)}"
             code = detail.get("code")
             ref = detail.get("correlation_id")
             tags = ", ".join(x for x in (str(code) if code else "", f"ref {ref}" if ref else "") if x)

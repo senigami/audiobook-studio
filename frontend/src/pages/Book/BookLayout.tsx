@@ -237,6 +237,7 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
         renderUpToDate={isRenderUpToDate(chapter)}
         renderBlockedReason={renderBlockedReason}
         blockedEngine={blockedEngine}
+        engines={engines}
         onOpenFullReader={() => navigate(`/book/${bookId}/chapter/${chapterId}/reader`)}
       />
       <ConfirmModal

@@ -191,8 +191,10 @@ def api_home(
     bridge = create_voice_bridge()
     try:
         engines = bridge.describe_registry()
+        engines_known = True
     except EngineUnavailableError:
         engines = []
+        engines_known = False
     render_stats = get_render_stats()
 
     from ...engines.watchdog import get_watchdog
@@ -238,6 +240,9 @@ def api_home(
             "api_base_url": str(request.base_url).rstrip("/"),
             "tts_server_url": watchdog.get_url() if (watchdog and watchdog.is_healthy()) else None,
             "startup_ready": startup_ready,
+            # Restarting: the empty engine list above is not the user's choice,
+            # and the watchdog is bringing the engines back.
+            "engines_restarting": not engines_known and not (watchdog and watchdog.is_circuit_open()),
             "startup_message": startup_message,
             "startup_detail": startup_detail,
             "local_url": f"http://127.0.0.1:{request.url.port}" if request.url.port else "http://127.0.0.1",

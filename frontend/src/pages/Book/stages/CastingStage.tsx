@@ -31,7 +31,7 @@ export function CastingStage() {
 
   return (
     <section className="casting-stage" aria-label="Casting">
-      {waitingEngine ? <FirstStartNote engine={waitingEngine} /> : !projectVoiceStatus.enabled && projectVoiceStatus.message && (
+      {waitingEngine ? <FirstStartNote engine={waitingEngine} engines={engines} /> : !projectVoiceStatus.enabled && projectVoiceStatus.message && (
         <div className="casting-stage__warning" role="alert">
           <AlertTriangle size={18} />
           <div>

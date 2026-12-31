@@ -2131,7 +2131,9 @@ def test_start_segment_proportional_eta(clean_db, tmp_path, monkeypatch):
     assert start_segment_etas[1] == 32
 
 
-def test_structured_timing_derivation_segmented(clean_db, monkeypatch):
+def test_structured_timing_derivation_segmented(clean_db, monkeypatch, tmp_path):
+    rendered = tmp_path / "out.wav"
+    rendered.write_bytes(b"audio")
     from app.orchestration.tasks.synthesis import SynthesisTask
     from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
     from app.orchestration.tasks.base import TaskContext
@@ -2143,7 +2145,7 @@ def test_structured_timing_derivation_segmented(clean_db, monkeypatch):
         task_id=job_id,
         engine_id="xtts",
         script_text="Hello world",
-        output_path="/tmp/out.wav",
+        output_path=str(rendered),
         chapter_id="chap-1",
         voice_profile_id="Default",
         script=[{"ids": ["seg-1"], "save_path": "/tmp/seg-1.wav", "text": "Hello world"}]
@@ -2202,7 +2204,7 @@ def test_structured_timing_derivation_segmented(clean_db, monkeypatch):
                 "status": "ok",
                 "tts_server_result": {
                     "ok": True,
-                    "output_path": "/tmp/out.wav",
+                    "output_path": str(rendered),
                     "duration_sec": 4.5,
                     "timing": timing_res
                 }
@@ -2239,7 +2241,9 @@ def test_structured_timing_derivation_segmented(clean_db, monkeypatch):
     assert job.inter_group_overhead_seconds == 2.0
 
 
-def test_structured_timing_derivation_non_segmented(clean_db, monkeypatch):
+def test_structured_timing_derivation_non_segmented(clean_db, monkeypatch, tmp_path):
+    rendered = tmp_path / "out.wav"
+    rendered.write_bytes(b"audio")
     from app.orchestration.tasks.synthesis import SynthesisTask
     from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
     from app.orchestration.tasks.base import TaskContext
@@ -2251,7 +2255,7 @@ def test_structured_timing_derivation_non_segmented(clean_db, monkeypatch):
         task_id=job_id,
         engine_id="xtts",
         script_text="Hello world",
-        output_path="/tmp/out.wav",
+        output_path=str(rendered),
         chapter_id="chap-1",
         voice_profile_id="Default",
         script=[{"ids": ["seg-1"], "save_path": "/tmp/seg-1.wav", "text": "Hello world"}]
@@ -2307,7 +2311,7 @@ def test_structured_timing_derivation_non_segmented(clean_db, monkeypatch):
                 "status": "ok",
                 "tts_server_result": {
                     "ok": True,
-                    "output_path": "/tmp/out.wav",
+                    "output_path": str(rendered),
                     "duration_sec": 4.5,
                     "timing": timing_res
                 }
@@ -2337,7 +2341,9 @@ def test_structured_timing_derivation_non_segmented(clean_db, monkeypatch):
     assert sample["inter_group_overhead_seconds"] == 0.0
 
 
-def test_structured_timing_derivation_out_of_order(clean_db, monkeypatch):
+def test_structured_timing_derivation_out_of_order(clean_db, monkeypatch, tmp_path):
+    rendered = tmp_path / "out.wav"
+    rendered.write_bytes(b"audio")
     from app.orchestration.tasks.synthesis import SynthesisTask
     from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
     from app.orchestration.tasks.base import TaskContext
@@ -2349,7 +2355,7 @@ def test_structured_timing_derivation_out_of_order(clean_db, monkeypatch):
         task_id=job_id,
         engine_id="xtts",
         script_text="Hello world",
-        output_path="/tmp/out.wav",
+        output_path=str(rendered),
         chapter_id="chap-1",
         voice_profile_id="Default",
         script=[{"ids": ["seg-1"], "save_path": "/tmp/seg-1.wav", "text": "Hello world"}]
@@ -2408,7 +2414,7 @@ def test_structured_timing_derivation_out_of_order(clean_db, monkeypatch):
                 "status": "ok",
                 "tts_server_result": {
                     "ok": True,
-                    "output_path": "/tmp/out.wav",
+                    "output_path": str(rendered),
                     "duration_sec": 4.5,
                     "timing": timing_res
                 }
@@ -2445,7 +2451,9 @@ def test_structured_timing_derivation_out_of_order(clean_db, monkeypatch):
     assert job.inter_group_overhead_seconds == 2.0
 
 
-def test_structured_timing_fallback_when_absent(clean_db, monkeypatch):
+def test_structured_timing_fallback_when_absent(clean_db, monkeypatch, tmp_path):
+    rendered = tmp_path / "out.wav"
+    rendered.write_bytes(b"audio")
     from app.orchestration.tasks.synthesis import SynthesisTask
     from app.orchestration.scheduler.orchestrator_helpers import OrchestratorHelpersMixin
     from app.orchestration.tasks.base import TaskContext
@@ -2457,7 +2465,7 @@ def test_structured_timing_fallback_when_absent(clean_db, monkeypatch):
         task_id=job_id,
         engine_id="xtts",
         script_text="Hello world",
-        output_path="/tmp/out.wav",
+        output_path=str(rendered),
         chapter_id="chap-1",
         voice_profile_id="Default",
         script=[{"ids": ["seg-1"], "save_path": "/tmp/seg-1.wav", "text": "Hello world"}]
@@ -2505,7 +2513,7 @@ def test_structured_timing_fallback_when_absent(clean_db, monkeypatch):
                 "status": "ok",
                 "tts_server_result": {
                     "ok": True,
-                    "output_path": "/tmp/out.wav",
+                    "output_path": str(rendered),
                     "duration_sec": 4.5,
                     "timing": None  # Timing is absent!
                 }
@@ -2559,7 +2567,7 @@ def test_structured_timing_fallback_when_absent(clean_db, monkeypatch):
                 "status": "ok",
                 "tts_server_result": {
                     "ok": True,
-                    "output_path": "/tmp/out.wav",
+                    "output_path": str(rendered),
                     "duration_sec": 4.5,
                     "timing": None
                 }

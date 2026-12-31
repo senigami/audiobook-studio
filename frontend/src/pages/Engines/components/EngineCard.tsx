@@ -45,6 +45,7 @@ export const EngineCard: React.FC<{
   websiteUrl?: string | null;
 }> = ({ engine, onUpdate, onShowNotification, settings, safeMax, hardMax, effectiveCap, requestedCap, limitedBy, memoryMeasurable = true, onLimitsRefresh, websiteUrl }) => {
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [verifyElapsedSec, setVerifyElapsedSec] = useState(0);
@@ -173,6 +174,7 @@ export const EngineCard: React.FC<{
       return;
     }
     setSaving(true);
+    setSaveError(null);
     let verificationCleared = false;
     try {
       const res = await api.updateEngineSettings(engine.engine_id, settings);
@@ -187,7 +189,7 @@ export const EngineCard: React.FC<{
       console.error('Failed to save settings', err);
       const msg = getErrorMessage(err);
       if (engine.dev?.enabled) addDevLog(`Error: ${msg}`);
-      onShowNotification?.('Failed to save settings.');
+      setSaveError(`Not saved. ${msg}`);
     } finally {
       setSaving(false);
     }
@@ -418,6 +420,7 @@ export const EngineCard: React.FC<{
           // could be marked verified by the run that tested the old settings.
           saving={saving || verifying}
           onSave={handleSaveSettings}
+          saveError={saveError}
           onReset={handleResetSetting}
         />
 

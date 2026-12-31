@@ -2262,9 +2262,17 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                         result = self.voice_bridge.synthesize(request)
                         bridge_call_window = (bridge_call_started, time.time())
                         ok = result.get("status", "ok") == "ok"
+                        message = result.get("message")
+                        output_path = request.get("output_path")
+                        from app.domain.chapters.render_output import is_valid_audio_artifact  # noqa: PLC0415
+                        # A chapter's lines are checked by the chapter render itself.
+                        is_chapter_line = getattr(task, "skip_registry_dispatch", False)
+                        if ok and output_path and not is_chapter_line and not is_valid_audio_artifact(Path(output_path)):
+                            ok = False
+                            message = "The engine finished but left no usable audio file. Try rendering again."
                         task_result = TaskResult(
                             status="completed" if ok else "failed",
-                            message=result.get("message"),
+                            message=message,
                         )
                         if not ok:
                             engine_id = getattr(j, "engine", "unknown")

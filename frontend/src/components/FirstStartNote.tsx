@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, TriangleAlert } from 'lucide-react';
 import type { TtsEngine } from '@/types';
+import { summarizeNoEngine } from '@/pages/Engines/components/engineStatus';
 import '@/components/FirstStartNote.css';
 
 export const FirstStartSpinner: React.FC<{ size?: number }> = ({ size = 16 }) => (
@@ -14,10 +15,11 @@ export const FirstStartSpinner: React.FC<{ size?: number }> = ({ size = 16 }) =>
  */
 export const FirstStartNote: React.FC<{
   engine: TtsEngine;
-  /** Another engine is on, so only this engine's voices are silent. */
-  othersSpeak?: boolean;
-}> = ({ engine, othersSpeak = false }) => {
+  /** Every engine, so a failed check says whether other voices still speak. */
+  engines: TtsEngine[] | undefined;
+}> = ({ engine, engines }) => {
   const failed = engine.first_start?.state === 'failed';
+  const othersSpeak = !summarizeNoEngine(engines ?? []);
   return (
     <div className={`first-start-note${failed ? ' first-start-note--failed' : ''}`} data-testid="first-start-note">
       {failed

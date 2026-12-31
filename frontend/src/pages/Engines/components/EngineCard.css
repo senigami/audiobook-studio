@@ -196,6 +196,12 @@
 
 /* Shared uppercase micro-label, used by EngineCalibrationSection.tsx and
    EngineTestSample.tsx section headers. */
+.engine-settings__error {
+  margin: 0.75rem 0 0;
+  font-size: var(--type-callout);
+  color: var(--error-text);
+}
+
 .engine-eyebrow {
   font-size: var(--type-caption);
   font-weight: 900;

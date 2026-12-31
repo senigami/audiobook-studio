@@ -16,6 +16,9 @@ from . import cap_guard
 
 logger = logging.getLogger(__name__)
 
+_SETTINGS_BUSY_MESSAGE = (
+    "This engine still has lines to render. Wait for them to finish, or cancel them, then save again."
+)
 _UNINSTALL_BUSY_MESSAGE = (
     "Finish or cancel the jobs in the queue before uninstalling an engine."
 )
@@ -233,12 +236,29 @@ def update_engine_concurrency(engine_id: str, body: ConcurrencyUpdateRequest):
     )
 
 
+def _change_would_fail_lines(bridge: Any, engine_id: str) -> bool:
+    """Whether a saved change would fail lines still waiting for this engine.
+
+    A change clears the engine's passed check, and the TTS Server refuses its
+    lines until it passes again. An engine whose check has not passed is
+    refused already, so changing it can only help.
+    """
+    from ...domain.chapters.engine_usage import engine_has_pending_work
+
+    if not engine_has_pending_work(engine_id):
+        return False
+    return any(e.get("engine_id") == engine_id and e.get("verified") for e in bridge.describe_registry())
+
+
 @router.put("/{engine_id}/settings")
 def update_engine_settings(engine_id: str, settings: dict[str, Any] = Body(...)):
     """Update settings for a specific engine."""
     from ...engines.errors import EngineUnavailableError
+    from ...engines.tts_client import TtsServerResponseError
     bridge = create_voice_bridge()
     try:
+        if settings.keys() - {"enabled"} and _change_would_fail_lines(bridge, engine_id):
+            return JSONResponse({"status": "error", "message": _SETTINGS_BUSY_MESSAGE}, status_code=409)
         if "enabled" in settings:
             # The user decided; first start never switches this engine again (#635).
             from ...engines import first_start
@@ -259,6 +279,11 @@ def update_engine_settings(engine_id: str, settings: dict[str, Any] = Body(...))
         return JSONResponse({"status": "error", "message": "TTS Server is unavailable"}, status_code=503)
     except NotImplementedError:
         return JSONResponse({"status": "error", "message": "Feature not implemented"}, status_code=501)
+    except TtsServerResponseError as exc:
+        logger.warning("Engine settings refused for %r: %s", engine_id, exc)
+        if exc.status_code and 400 <= exc.status_code < 500:
+            return JSONResponse({"status": "error", "message": exc.detail}, status_code=exc.status_code)
+        return JSONResponse({"status": "error", "message": "Failed to update engine settings"}, status_code=500)
     except Exception:
         logger.exception("Engine settings update failed for %r", engine_id)
         return JSONResponse({"status": "error", "message": "Failed to update engine settings"}, status_code=500)

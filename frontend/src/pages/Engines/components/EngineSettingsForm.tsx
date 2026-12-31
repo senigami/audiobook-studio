@@ -23,7 +23,9 @@ export const EngineSettingsForm: React.FC<{
   saving: boolean;
   onSave: (settings: Record<string, any>) => void | Promise<void>;
   onReset: (settingKey: string) => void | Promise<void>;
-}> = ({ engine, saving, onSave, onReset }) => {
+  /** Why the last save was refused. */
+  saveError?: string | null;
+}> = ({ engine, saving, onSave, onReset, saveError }) => {
   const engineUi = getEngineUi(engine.settings_schema);
   const uiMetadata = engine.settings_schema?.['x-ui'];
   // Never hidden for being unverified: saving a setting clears verification,
@@ -68,6 +70,7 @@ export const EngineSettingsForm: React.FC<{
         busy={saving}
         engineVerified={engine.verified}
       />
+      {saveError && <p role="alert" className="engine-settings__error">{saveError}</p>}
     </div>
   );
 };

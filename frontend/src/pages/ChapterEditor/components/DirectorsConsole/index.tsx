@@ -69,6 +69,8 @@ interface DirectorsConsoleProps {
   renderBlockedReason?: string;
   /** The engine whose first check is why the chapter's voice can't render. */
   blockedEngine?: TtsEngine | null;
+  /** Every engine, so a failed first check says whether other voices still speak. */
+  engines?: TtsEngine[];
   onOpenFullReader?: () => void;
 }
 
@@ -124,6 +126,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   renderUpToDate: hostUpToDate,
   renderBlockedReason: hostBlockedReason,
   blockedEngine,
+  engines,
   onOpenFullReader,
 }) => {
   const devMode = useDevMode();
@@ -400,7 +403,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
         </ToolbarPortal>
 
         {blockedReason && blockedEngine
-          ? <div className="workspace__first-start"><FirstStartNote engine={blockedEngine} /></div>
+          ? <div className="workspace__first-start"><FirstStartNote engine={blockedEngine} engines={engines} /></div>
           : <RenderBlockedBanner reason={blockedReason} onOpenEngines={onOpenEngineSettings} />}
 
         <div className="workspace__body">
