@@ -5,7 +5,7 @@ summary: An engine is what turns text into speech. Studio has one local engine b
 
 > At a glance
 > - **XTTS** runs locally and is the only engine installed by default.
-> - **Voxtral** and **ElevenLabs** are cloud engines you install and give a key.
+> - **Cloud engines** are optional: you install one and give it a key.
 > - One chapter can mix engines.
 > - Anyone can write more as plugins.
 
@@ -15,7 +15,7 @@ summary: An engine is what turns text into speech. Studio has one local engine b
 
 ## Cloud
 
-**Cloud engines are optional.** Install one from the Engines page and add your API key. Voxtral and ElevenLabs are the official ones. See [Cloud Engines](engines/voxtral).
+**Cloud engines are optional.** Install one from the Engines page and add your API key. The official ones are Voxtral, ElevenLabs, Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech. Fish Audio, Amazon Polly, Azure and Google are in beta until they are fully tested. See [Cloud Engines](engines/voxtral).
 
 ## Mixing
 

@@ -23,9 +23,9 @@ The full details are in `logs/studio.log`, under the reference code shown in the
 
 See the [[Recording Guide]].
 
-## Why can't I see Voxtral or ElevenLabs?
+## Why can't I see a cloud engine like Voxtral or ElevenLabs?
 
-They don't come with Studio. Install them from the Plugin Registry on the **Engines** page. A voice already set to one of them keeps its settings and says the engine isn't installed until you do.
+They don't come with Studio. Install them under **Available to add** on the **Engines** page. A voice already set to one of them keeps its settings and says the engine isn't installed until you do.
 
 ## How do I fix a "long sentence" warning?
 
@@ -60,7 +60,7 @@ Yes. `/project/<id>` and `/chapter/<id>` open the matching book tab or chapter, 
 ### Set up Voxtral
 
 1. Open **Engines**.
-2. In the Plugin Registry, install **Voxtral**, then expand its card.
+2. Under **Available to add**, install **Voxtral**, then expand its card.
 3. Enter your Mistral API key and press **Verify**.
 4. In the Voice Lab, set a voice's engine to Voxtral.
 

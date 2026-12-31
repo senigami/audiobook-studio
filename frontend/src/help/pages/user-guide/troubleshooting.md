@@ -19,7 +19,7 @@ summary: Something acting possessed? Start here.
 
 **It's usually the samples.** Try cleaner ones, rebuild, and compare with version history. See [Voice Cloning Quality](engines/voice-quality).
 
-## No Voxtral or ElevenLabs
+## A cloud engine is missing
 
 **Get it under Available to add on the Engines page, then add your key.** Voices already set to it keep their settings and work again once it's installed. See [Cloud Engines](engines/voxtral).
 

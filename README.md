@@ -37,11 +37,11 @@ Step-by-step setup, feature walkthroughs, and troubleshooting.
 
 **Audiobook Studio** is built for real long-form work, not just one-click text-to-speech. You can assign voices to characters, repair individual segments, requeue partial chapters, build portable voice profiles, and assemble finished books without sending your manuscript or cloned voices to a paid cloud service.
 
-XTTS is the private local-default engine. Voxtral and ElevenLabs are optional cloud voice engines: install either one from the Engines page, then add your own API key.
+XTTS is the private local-default engine. Voxtral, ElevenLabs, Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech are optional cloud voice engines: install any of them from the Engines page, then add your own API key. Fish Audio, Amazon Polly, Azure and Google are in beta until they are fully tested.
 
 > [!IMPORTANT]
 > **Studio 2.0 is the line to install for new users.**
-> XTTS runs on your machine and is the default engine. Cloud engines (ElevenLabs, Voxtral) are optional plugins: install one from the Engines page and add your own API key. A v1 library upgrades the first time 2.0 starts: voices, books and finished chapter audio move to the 2.0 layout, and the database is backed up first.
+> XTTS runs on your machine and is the default engine. Cloud engines are optional plugins: install one from the Engines page and add your own API key. A v1 library upgrades the first time 2.0 starts: voices, books and finished chapter audio move to the 2.0 layout, and the database is backed up first.
 
 <details>
 <summary>What's new in Studio 2.0</summary>
@@ -52,7 +52,7 @@ XTTS is the private local-default engine. Voxtral and ElevenLabs are optional cl
 - **A voice for part of a sentence**: drag across the words you want, so a quote can have its character's voice while the narrator keeps the rest.
 - **Direct the performance**: mark a line whispered, shouted or afraid, and ElevenLabs voices on Eleven v3 and v4 models act it.
 - **Voices with variants**: one voice can be Calm, Angry or Young, each with its own samples and history.
-- **Engines are plugins**: XTTS comes with Studio. Voxtral and ElevenLabs install from the Engines page, and one chapter can mix engines.
+- **Engines are plugins**: XTTS comes with Studio. Voxtral, ElevenLabs, Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech install from the Engines page, and one chapter can mix engines. Fish Audio, Amazon Polly, Azure and Google are in beta until they are fully tested.
 - **A queue you can follow**: live progress, pause, stop, reorder, and pick up after a restart. Several parts of a chapter can render at once.
 - **Publish and backups**: build an `.m4b` from the chapters you pick, and save a backup of a book with or without its audio.
 - **Help inside Studio**: it opens on the topic for the screen you are on and works offline.
@@ -159,7 +159,7 @@ If you want the longer written breakdown, see the wiki page: [Comparison and Cos
 | **Voice variants** | Build multiple styles of the same voice, such as `Default`, `Angry`, or `Calm`. |
 | **Production queue** | Queue chapters, watch progress live, and recover cleanly from interruptions. |
 | **Audiobook assembly** | Export finished chapter audio into long-form outputs with ffmpeg-based tooling. |
-| **Optional cloud voices** | Keep XTTS fully local, or install Voxtral or ElevenLabs from the Engines page and use your own API key when you want hosted TTS. |
+| **Optional cloud voices** | Keep XTTS fully local, or install a cloud engine from the Engines page and use your own API key when you want hosted TTS. |
 | **Local-first privacy** | XTTS stays private by default; the cloud engines are separate installs you choose to add. |
 
 ## What The Workflow Looks Like
@@ -313,7 +313,7 @@ Audiobook Studio supports reusable voice profiles across more than one engine.
 Voice profiles now carry their own engine assignment:
 
 - `XTTS (Local)` keeps generation on your machine
-- `Voxtral (Cloud)` and `ElevenLabs (Cloud)` appear after you install them from the Engines page and add your own API key
+- cloud engines appear after you install them from the Engines page and add your own API key
 - mixed-engine chapters can use XTTS and Voxtral voices together when segments call for different profiles
 
 Voice profiles can also now work as lightweight starter assets. A reusable profile can ship with:
@@ -342,7 +342,7 @@ Audiobook Studio is designed for **local-first production**.
 
 Your manuscript, chapter text, voice samples, latent files, and rendered audio stay under your control on your own machine.
 
-If you install and enable `Voxtral (Cloud)`, preview text, render text, and any selected reference audio for Voxtral requests are sent to Mistral for synthesis. If you install and enable ElevenLabs, the text of each request is sent to ElevenLabs. Both are optional and do nothing until you install them and add your own API key.
+If you install and enable `Voxtral (Cloud)`, preview text, render text, and any selected reference audio for Voxtral requests are sent to Mistral for synthesis. If you install and enable ElevenLabs, Fish Audio, Amazon Polly, Azure AI Speech or Google Cloud Text-to-Speech, the text of each request is sent to that company. All are optional and do nothing until you install them and add your own API key.
 
 ## Release Notes and History
 

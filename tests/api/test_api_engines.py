@@ -37,7 +37,14 @@ def test_get_registry_lists_the_official_engines_that_install_from_their_own_rep
     response = client.get("/api/engines/registry")
     assert response.status_code == 200
     by_id = {entry["id"]: entry for entry in response.json()}
-    assert set(by_id) == {"tts_voxtral", "tts_elevenlabs"}
+    assert set(by_id) == {
+        "tts_voxtral",
+        "tts_elevenlabs",
+        "tts_fishaudio",
+        "tts_polly",
+        "tts_azurespeech",
+        "tts_googletts",
+    }
     assert all(entry["trust_level"] == "official" for entry in by_id.values())
     assert by_id["tts_voxtral"]["repo_url"] == "https://github.com/senigami/studio-tts-voxtral.git"
 

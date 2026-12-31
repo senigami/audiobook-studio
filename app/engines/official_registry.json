@@ -26,6 +26,58 @@
       "tags": ["cloud"],
       "min_studio": "2.0.0",
       "requirements": ["Mistral API key with billing"]
+    },
+    {
+      "id": "tts_fishaudio",
+      "name": "Fish Audio (Beta)",
+      "summary": "In beta, not fully tested yet. Fish Audio's licensed voices, plus the ones in your Fish Audio account. The free model is for testing; finished books need paid credit.",
+      "trust_level": "official",
+      "repo_url": "https://github.com/senigami/studio-tts-fish-audio.git",
+      "commit": "691ad1f7b083b6396565f2c162e93c1744075fc4",
+      "version": "1.0.1",
+      "homepage": "https://github.com/senigami/studio-tts-fish-audio",
+      "tags": ["cloud"],
+      "min_studio": "2.0.0",
+      "requirements": ["Fish Audio API key"]
+    },
+    {
+      "id": "tts_polly",
+      "name": "Amazon Polly (Beta)",
+      "summary": "In beta, not fully tested yet. Cloud voices from Amazon. Needs an AWS account; Amazon bills you for what you render.",
+      "trust_level": "official",
+      "repo_url": "https://github.com/senigami/studio-tts-polly.git",
+      "commit": "8bc8b04e1c11a03256d862b944d4e288e0fe7867",
+      "version": "1.0.1",
+      "homepage": "https://github.com/senigami/studio-tts-polly",
+      "tags": ["cloud"],
+      "min_studio": "2.0.0",
+      "requirements": ["AWS access key and region"]
+    },
+    {
+      "id": "tts_azurespeech",
+      "name": "Azure AI Speech (Beta)",
+      "summary": "In beta, not fully tested yet. Cloud voices from Microsoft in many languages. Needs an Azure account; Microsoft bills you beyond its free plan.",
+      "trust_level": "official",
+      "repo_url": "https://github.com/senigami/studio-tts-azure.git",
+      "commit": "c519e75d407e1ff95f60ced1bdc0381d46769330",
+      "version": "1.0.1",
+      "homepage": "https://github.com/senigami/studio-tts-azure",
+      "tags": ["cloud"],
+      "min_studio": "2.0.0",
+      "requirements": ["Azure Speech key and region"]
+    },
+    {
+      "id": "tts_googletts",
+      "name": "Google Cloud Text-to-Speech (Beta)",
+      "summary": "In beta, not fully tested yet. Cloud voices from Google in many languages. Needs a Google Cloud account with billing turned on.",
+      "trust_level": "official",
+      "repo_url": "https://github.com/senigami/studio-tts-google.git",
+      "commit": "f4106bef3c1978e7c252520385edb718696e77b0",
+      "version": "1.0.1",
+      "homepage": "https://github.com/senigami/studio-tts-google",
+      "tags": ["cloud"],
+      "min_studio": "2.0.0",
+      "requirements": ["Google Cloud API key"]
     }
   ]
 }
