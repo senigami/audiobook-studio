@@ -69,6 +69,24 @@ export function releasePendingQueueRemoval(id: string): void {
   if (changed) publish();
 }
 
+const senders = new Set<() => Promise<unknown>>();
+
+/** A queue view registers how to send its waiting removals now. Returns the unregister. */
+export function registerRemovalSender(send: () => Promise<unknown>): () => void {
+  senders.add(send);
+  return () => { senders.delete(send); };
+}
+
+/**
+ * Sends every removal still in its undo window, for an action that needs the
+ * server to know about it ("Queue Remaining"). Returns the ids that were waiting.
+ */
+export async function sendPendingQueueRemovals(): Promise<ReadonlySet<string>> {
+  const waiting = new Set(pending);
+  if (waiting.size) await Promise.all([...senders].map((send) => send()));
+  return waiting;
+}
+
 /** The queue and its active count as the shell shows them: rows being removed are gone. */
 export function withoutPendingRemovals(
   queue: ProcessingQueueItem[],

@@ -23,6 +23,12 @@ All notable changes to this project will be documented in this file.
 - **"No voice engine is on" no longer flashes** while an engine restarts after a crash.
 - **"Voices can't speak yet" names the engine that failed** when your other engines still work.
 - **A render with no audio is reported as failed,** not finished.
+- **XTTS makes up far fewer words.** When a short line comes back much longer than anyone could say it, Studio renders it again and keeps the best take.
+- **Time left is right from the first render.** Downloading or loading the voice model no longer counts as rendering, which used to show about ten times too long.
+- **XTTS works right after an update** without a manual Verify, if it was already on.
+- **Finished chapters leave "Processing now"** within a couple of seconds, without a cancel button, and the heading counts the cards under it.
+- **Queue Remaining works right after you remove a chapter** from the queue, and says so when there is nothing left to queue.
+- **A forced re-render started through the API** shows its time left and starts at 0%.
 
 ### [Added] - 2026-12-31 (four more cloud engines, in beta)
 

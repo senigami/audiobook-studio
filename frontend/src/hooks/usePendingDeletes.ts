@@ -107,7 +107,15 @@ export function usePendingDeletes() {
         };
     }, []);
 
-    return { hiddenIds, schedule };
+    /** Sends everything still in its undo window now. */
+    const sendNow = useCallback(async () => {
+        await Promise.all(Object.entries(pendingRef.current).map(([id, entry]) => {
+            clearTimeout(entry.timer);
+            return commit(id, schedule);
+        }));
+    }, [commit, schedule]);
+
+    return { hiddenIds, schedule, sendNow };
 }
 
 export type PendingDeletes = ReturnType<typeof usePendingDeletes>;

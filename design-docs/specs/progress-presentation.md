@@ -1,8 +1,8 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.17.4
-updated: 2026-12-30
+spec_version: 1.17.5
+updated: 2026-12-31
 status: active
 sources:
   - app/api/ws.py
@@ -43,6 +43,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.17.5 | 2026-12-31 | **What counts as already done, and as speed (#657, #698, #782, #783).** The dispatch estimate leaves out only the lines the task's own reuse check keeps, so a forced re-render has a countdown; a chapter line sent to render starts at 0 whatever its row says. XTTS render time starts at `[START_SYNTHESIS]`, so a model load or a wait for another line is never recorded as speed, and a check that loads the model records none. A finished row stays under Processing Now for at most 2 seconds, with no cancel button, and the heading counts its cards. |
 | 1.17.4 | 2026-12-30 | A bar with no end time (queued, or running before any estimate) starts its lane clock when the first estimate arrives, so time spent waiting never counts as progress (#781). |
 | 1.17.3 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
 | 1.17.2 | 2026-12-29 | **A segment on an engine with no measured speed shows no ETA until it has progress (#659).** The §4A.10 baseline still used the 16.7 characters per second default that 1.7.1 removed elsewhere, so a segment at 0% could show a made-up countdown. `seconds_per_char` no longer accepts a default rate at all. An engine with render history now takes its baseline from its recorded samples, looked up once per segment; before, the default stood in there too, because renders store samples and not a speed setting. The chapter ETA is unchanged. |

@@ -82,6 +82,22 @@ class SegmentResult:
     segment_announced: dict[str, float]
 
 
+def _segment_ids_to_render(task: Any, groups: list[dict]) -> set[str]:
+    """Segments a chapter task will render again even if their rows say ``done``.
+
+    Asks the task's own reuse check, so the estimate covers the same lines
+    ``run()`` renders. No check (a forced re-render) means every group renders.
+    """
+    if not hasattr(task, "_needs_render_fn"):
+        return set()
+    needs_render = task._needs_render_fn
+    return {
+        str(segment["id"])
+        for group in groups if needs_render is None or needs_render(group)
+        for segment in (group or {}).get("segments") or [] if segment.get("id")
+    }
+
+
 class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
     """Internal implementation details for TaskOrchestrator.
 
@@ -355,7 +371,7 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                     done_ids = {
                         seg.id for seg in _summary.segments
                         if seg.id in job_segment_ids and seg.audio_status == "done"
-                    }
+                    } - _segment_ids_to_render(task, groups)
                     done_chars = sum(
                         seg.char_count for seg in _summary.segments if seg.id in done_ids
                     )
@@ -428,6 +444,7 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
             from app.domain.chapters.summary import get_chapter_summary  # noqa: PLC0415
             with get_connection() as conn:
                 summary = get_chapter_summary(conn, context.chapter_id)
+            job_segment_ids -= _segment_ids_to_render(task, groups)
             for seg in summary.segments:
                 if seg.id in job_segment_ids and seg.audio_status == "done":
                     done_ids.add(seg.id)
@@ -1056,7 +1073,9 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
         # removed on first skip so a genuinely distinct later save for the
         # same leader id (should one ever occur) is not silently swallowed.
         seeded_leader_ids: set[str] = set()
-        if known_task_segment_ids and context.chapter_id:
+        # A chapter line (ephemeral) is only dispatched to be rendered, so its
+        # row saying "done" is the old audio, not progress.
+        if known_task_segment_ids and context.chapter_id and not context.ephemeral:
             try:
                 from app.db import get_connection  # noqa: PLC0415
                 from app.domain.chapters.summary import get_chapter_summary  # noqa: PLC0415

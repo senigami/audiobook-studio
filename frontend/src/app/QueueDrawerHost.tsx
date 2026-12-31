@@ -4,7 +4,7 @@ import { Drawer } from '@/pages/Voices/components/VoiceUtils';
 import { GlobalQueue } from '@/components/queue/GlobalQueue';
 import { closeQueueDrawer, getQueueDrawerOpen, subscribeQueueDrawer, takeQueueDrawerReturnFocus } from '@/app/queueDrawerStore';
 import { usePendingDeletes } from '@/hooks/usePendingDeletes';
-import { setPendingQueueRemovals } from '@/store/queueRemovals';
+import { registerRemovalSender, setPendingQueueRemovals } from '@/store/queueRemovals';
 import type { Job, ProcessingQueueItem } from '@/types';
 
 const QUEUE_SLIDE_OUT_REMOVALS = 'queue-slide-out';
@@ -55,6 +55,7 @@ export function QueueDrawerHost({ paused, jobs, queue, loading, onRefresh }: Que
   useEffect(() => {
     setPendingQueueRemovals(pendingDeletes.hiddenIds, QUEUE_SLIDE_OUT_REMOVALS);
   }, [pendingDeletes.hiddenIds]);
+  useEffect(() => registerRemovalSender(pendingDeletes.sendNow), [pendingDeletes.sendNow]);
 
   return (
     <Drawer isOpen={isOpen} onClose={closeQueueDrawer} title="Queue">

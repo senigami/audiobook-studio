@@ -741,7 +741,7 @@ describe('Global Queue Components', () => {
                 />
             );
 
-            // Job is done but retained for 30s. The debug button is STILL present!
+            // Job is done but retained for 2s. The debug button is STILL present!
             const debugBtn = screen.getByTestId('debug-copy-btn-job-1');
             expect(debugBtn).toBeInTheDocument();
 
@@ -756,9 +756,9 @@ describe('Global Queue Components', () => {
             expect(parsed.job.id).toBe('job-1');
             expect(parsed.job.status).toBe('done');
 
-            // Advance time by 31 seconds
+            // Advance time by 2.1 seconds
             act(() => {
-                vi.advanceTimersByTime(31000);
+                vi.advanceTimersByTime(2100);
             });
 
             // Job is now cleaned up from active list and moved to history, so QueueItem is unmounted
@@ -807,9 +807,9 @@ describe('Global Queue Components', () => {
                 />
             );
 
-            // Retrying the job, transitions to running again at t = 5000
+            // Retrying the job, transitions to running again at t = 333
             act(() => {
-                vi.advanceTimersByTime(5000);
+                vi.advanceTimersByTime(333);
             });
 
             const runningAgainQueue = [
@@ -832,9 +832,9 @@ describe('Global Queue Components', () => {
                 />
             );
 
-            // Transition to done again (starts retention timer 2) at t = 10000
+            // Transition to done again (starts retention timer 2) at t = 667
             act(() => {
-                vi.advanceTimersByTime(5000);
+                vi.advanceTimersByTime(333);
             });
 
             const updatedQueue2 = [
@@ -857,20 +857,20 @@ describe('Global Queue Components', () => {
                 />
             );
 
-            // Advance time by 25 seconds (virtual time is now 35000)
-            // If timer 1 (scheduled for t = 30000) was NOT cleared, it would have fired at t = 30000 and unmounted the job.
-            // If timer 1 WAS cleared, the job should still be present because timer 2 doesn't fire until t = 40000.
+            // Advance time by 1.7 seconds (virtual time is now 2333)
+            // If timer 1 (scheduled for t = 2000) was NOT cleared, it would have fired at t = 2000 and unmounted the job.
+            // If timer 1 WAS cleared, the job should still be present because timer 2 doesn't fire until t = 2667.
             act(() => {
-                vi.advanceTimersByTime(25000);
+                vi.advanceTimersByTime(1667);
             });
 
             // Job must still be in the active list
             expect(screen.getByTestId('debug-copy-btn-job-1')).toBeInTheDocument();
 
-            // Advance time by another 10 seconds (virtual time is now 45000)
+            // Advance time by another 0.7 seconds (virtual time is now 3000)
             // Now retention timer 2 should fire, and the job should be unmounted.
             act(() => {
-                vi.advanceTimersByTime(10000);
+                vi.advanceTimersByTime(667);
             });
 
             expect(screen.queryByTestId('debug-copy-btn-job-1')).not.toBeInTheDocument();
@@ -918,9 +918,9 @@ describe('Global Queue Components', () => {
                 />
             );
 
-            // Job is done and retained. Remove the job from the queue completely at t = 5000
+            // Job is done and retained. Remove the job from the queue completely at t = 333
             act(() => {
-                vi.advanceTimersByTime(5000);
+                vi.advanceTimersByTime(333);
             });
 
             rerender(
@@ -930,9 +930,9 @@ describe('Global Queue Components', () => {
                 />
             );
 
-            // Add the job back as running at t = 10000
+            // Add the job back as running at t = 667
             act(() => {
-                vi.advanceTimersByTime(5000);
+                vi.advanceTimersByTime(333);
             });
 
             const runningAgainQueue = [
@@ -955,9 +955,9 @@ describe('Global Queue Components', () => {
                 />
             );
 
-            // Transition to done again (starts retention timer 2) at t = 15000
+            // Transition to done again (starts retention timer 2) at t = 1000
             act(() => {
-                vi.advanceTimersByTime(5000);
+                vi.advanceTimersByTime(333);
             });
 
             const updatedQueue2 = [
@@ -980,20 +980,20 @@ describe('Global Queue Components', () => {
                 />
             );
 
-            // Advance time by 20 seconds (virtual time is now 35000)
-            // If timer 1 (scheduled for t = 30000) was NOT cleared, it would have fired at t = 30000 and unmounted the job.
-            // If timer 1 WAS cleared, the job should still be present because timer 2 doesn't fire until t = 45000.
+            // Advance time by 1.3 seconds (virtual time is now 2333)
+            // If timer 1 (scheduled for t = 2000) was NOT cleared, it would have fired at t = 2000 and unmounted the job.
+            // If timer 1 WAS cleared, the job should still be present because timer 2 doesn't fire until t = 3000.
             act(() => {
-                vi.advanceTimersByTime(20000);
+                vi.advanceTimersByTime(1333);
             });
 
             // Job must still be in the active list
             expect(screen.getByTestId('debug-copy-btn-job-1')).toBeInTheDocument();
 
-            // Advance time by another 15 seconds (virtual time is now 50000)
+            // Advance time by another second (virtual time is now 3333)
             // Now retention timer 2 should fire, and the job should be unmounted.
             act(() => {
-                vi.advanceTimersByTime(15000);
+                vi.advanceTimersByTime(1000);
             });
 
             expect(screen.queryByTestId('debug-copy-btn-job-1')).not.toBeInTheDocument();

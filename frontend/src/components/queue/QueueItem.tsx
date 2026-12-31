@@ -599,7 +599,7 @@ export const QueueItem: React.FC<QueueItemProps> = ({
                                 <Terminal size={18} strokeWidth={2} />
                             </button>
                         )}
-                        <button
+                        {!isTerminalStatus(status) && <button
                             onClick={(e) => { e.stopPropagation(); onRemove(job.id); }}
                             style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '6px', borderRadius: '8px' }}
                             className="hover-bg-destructive"
@@ -607,7 +607,7 @@ export const QueueItem: React.FC<QueueItemProps> = ({
                             aria-label={`Cancel job ${formatJobTitle(displayJob)}`}
                         >
                             <XCircle size={18} strokeWidth={2} />
-                        </button>
+                        </button>}
                     </div>
                 </div>
                 <PredictiveProgressBar

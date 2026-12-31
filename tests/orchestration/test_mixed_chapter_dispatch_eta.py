@@ -293,3 +293,16 @@ def test_single_engine_dispatch_eta_is_unchanged(rows, calibration, cold):
 
     current, reference = results
     assert current == reference
+
+
+@pytest.mark.parametrize("engine_id", ["xtts", "mixed"])
+@pytest.mark.parametrize("needs_render, has_countdown", [(None, True), (lambda _group: True, True), (lambda _group: False, False)])
+def test_a_forced_render_of_finished_lines_still_has_a_countdown(engine_id, needs_render, has_countdown):
+    """Rows say done on a re-render; what counts is whether the task renders them."""
+    chapter_id, rows = _chapter([("a", "xtts", "x" * 200, "done"), ("b", "xtts", "y" * 200, "done")])
+    task = _task(engine_id, chapter_id, rows)
+    task._needs_render_fn = needs_render
+
+    orc = _dispatch(task, {"xtts": (10.0, 0.0, None)})
+
+    assert bool(orc.published) is has_countdown
