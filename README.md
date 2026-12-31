@@ -350,7 +350,7 @@ If you install and enable `Voxtral (Cloud)`, preview text, render text, and any 
 
 | Version | Released | What it brought |
 | --- | --- | --- |
-| [2.0](https://github.com/senigami/audiobook-studio/releases/tag/v2.0.0) | RELEASE-DATE | The rebuild: a chapter workspace made for repair, voices for part of a sentence, plugin engines and a new queue |
+| [2.0](https://github.com/senigami/audiobook-studio/releases/tag/v2.0.0) | December 31, 2026 | The rebuild: a chapter workspace made for repair, voices for part of a sentence, plugin engines and a new queue |
 | [1.8](https://github.com/senigami/audiobook-studio/releases/tag/v1.8.0) | March 30, 2026 | Optional Voxtral cloud voices and a choice of engine for each voice. Updated through 1.8.5 on April 6 |
 | [1.7](https://github.com/senigami/audiobook-studio/releases/tag/v1.7.0) | March 26, 2026 | One-command startup on macOS, Linux and Windows, and starter voices |
 | [1.6](https://github.com/senigami/audiobook-studio/releases/tag/v1.6.0) | March 25, 2026 | Safer chapter editing and rebuilds, and a security pass |

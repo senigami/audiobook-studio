@@ -17,7 +17,7 @@ Cutting a release means three things happen together: an entry lands here, a `vX
 created, and any living "current state" document is refreshed to describe that release rather than an
 unspecified "current".
 
-## 2.0.0 - RELEASE-DATE
+## 2.0.0 - 2026-12-31
 
 The first release of the Studio 2.0 line, following `v1.8.5` (2026-04-06). Tag `v2.0.0`. Work ran from
 2026-04-08, almost nine months. What changed for people using the app is in `wiki/Changelog.md`.
