@@ -341,7 +341,11 @@ export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
             startedAtMs: nowMs,
             durationMs: activeTransitionTickCount * tickMs,
             fromLane: {
-                startedAtMs: getRenderedStartAtMs(currentLaneRef.current, migrationRef.current, nowMs),
+                // A lane without an end time has not moved, so its clock starts now;
+                // keeping its mount time would count the queue wait as render time.
+                startedAtMs: currentRenderedEnd === null
+                    ? nowMs
+                    : getRenderedStartAtMs(currentLaneRef.current, migrationRef.current, nowMs),
                 startProgress: getRenderedStartProgress(currentLaneRef.current, migrationRef.current, nowMs),
                 endAtMs: getRenderedEndAtMs(currentLaneRef.current, migrationRef.current, nowMs),
             },
