@@ -15,7 +15,7 @@ summary: Your manuscript, voice samples and finished audio stay on your computer
 
 ## What a cloud engine sends
 
-**Only the text it reads, and any reference audio it needs.** No cloud engine comes with Studio. If you install one (Voxtral or ElevenLabs) and give it an API key, the text for each line it renders, plus any reference audio that voice uses, goes to that provider.
+**Only the text it reads, and any reference audio it needs.** No cloud engine comes with Studio. If you install one and give it an API key, the text for each line it renders, plus any reference audio that voice uses, goes to that provider.
 
 > Heads up
 > using a cloud engine means some data leaves your computer. Check the provider's terms before you use it.

@@ -1,8 +1,8 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.21.2
-updated: 2026-12-30
+spec_version: 1.22.0
+updated: 2026-12-31
 status: active
 sources:
   - app/tts_server/server.py
@@ -29,6 +29,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.22.0 | 2026-12-31 | **Four more cloud engines in the official registry (#411 to #414).** `tts_fishaudio`, `tts_polly`, `tts_azurespeech` and `tts_googletts`, each pinned to a commit in its own `senigami/studio-tts-*` repo. All four carry "(Beta)" in their name, in the registry and in the manifest, until the owner has tested them with real accounts. No loader, contract or UI change. A synthesis setting must not be named `engine`: voice profiles store that field, and it overrides the setting. |
 | 1.21.2 | 2026-12-30 | A startup check leaves a running Try again alone, and the check is claimed and shown as checking in one step. |
 | 1.21.1 | 2026-12-30 | Only the newest first check changes anything; a passed Verify by hand clears a failed one; render and voice refusals name the check instead of calling the engine off, and a restarting engine server is reported as starting. |
 | 1.21.0 | 2026-12-30 | **First start is visible.** Engine lists carry `first_start` (checking or failed), each change is announced on `system.events`, the first check waits up to two hours for a slow download, and `POST /api/engines/{id}/first-start/retry` runs it again. |
@@ -390,7 +391,7 @@ from `GET /engines`.
 | `tts_xtts` | Local, GPU | 13 languages; voice cloning; script synthesis; runs in `~/xtts-env` separate venv due to conflicting deps |
 | `tts_mixed` | Adapter / orchestration | Composite plugin that delegates to other engines based on plan |
 
-Voxtral (Cloud, Mistral AI; needs `mistral_api_key`) and ElevenLabs (Cloud; needs `elevenlabs_api_key`) are not in the checkout. They install from the official registry (`app/engines/official_registry.json`) on the Engines page and land in `tts_engines/tts_<id>/`.
+Voxtral (Cloud, Mistral AI; needs `mistral_api_key`) and ElevenLabs (Cloud; needs `elevenlabs_api_key`) are not in the checkout, and neither are Fish Audio (`fish_audio_api_key`), Amazon Polly (`aws_access_key_id`, `aws_secret_access_key`), Azure AI Speech (`azure_speech_key`) and Google Cloud Text-to-Speech (`google_api_key`). They install from the official registry (`app/engines/official_registry.json`) on the Engines page and land in `tts_engines/tts_<id>/`.
 
 XTTS requires its heavy dependencies (`TTS`, PyTorch with CUDA) in the separate
 `~/xtts-env` virtualenv. `requirements.txt` deliberately excludes them. This is a
