@@ -18,6 +18,11 @@ Coming from 1.x: your voices, books and finished chapter audio move to the new l
 
 Everything below, down to 1.8.5, went into 2.0. The dates and build numbers are when each change was made, not separate releases.
 
+### [Added] - 2026-12-30 (text width)
+
+- **Set how wide the chapter text is:** the new **Text width** button in the chapter toolbar opens a slider, from a narrow column to the full space. It applies to every book and mode, and Studio remembers it.
+- **The text starts wider** than before, and **Write** fills the height of the page.
+
 ### [Fixed] - 2026-12-30 (release check fixes)
 
 - **A new install says what it is doing:** Welcome, Engines, Cast, Contents, Voices and the voice lists say XTTS (Local) is getting ready, change by themselves when it is on, and offer **Try again** on Engines if it fails. A slow download is no longer cut off after five minutes.

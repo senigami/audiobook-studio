@@ -157,6 +157,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   const [lexiconOpen, setLexiconOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [inspectorTarget, setInspectorTarget] = useState<HTMLElement | null>(null);
+  const [canvas, setCanvas] = useState<HTMLElement | null>(null);
   const [canvasHudTarget, setCanvasHudTarget] = useState<HTMLElement | null>(null);
   // A mutable box, not state: registering a handler must not re-render.
   const [modeExitBox] = useState<{ handler: ModeExitHandler | null }>(() => ({ handler: null }));
@@ -392,6 +393,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
               }
             }}
             showDesktopControls={!isMobile}
+            canvas={canvas}
           />
         </ToolbarPortal>
 
@@ -400,7 +402,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
           : <RenderBlockedBanner reason={blockedReason} onOpenEngines={onOpenEngineSettings} />}
 
         <div className="workspace__body">
-          <div className="workspace-canvas" role="tabpanel" aria-label={activeTool?.label}>
+          <div className="workspace-canvas" ref={setCanvas} role="tabpanel" aria-label={activeTool?.label}>
             <div className="workspace-canvas__hud" ref={setCanvasHudTarget} />
             <div className="workspace-canvas__column">
               <DirtyGuardProvider onDirtyChange={handleDirtyChange}>

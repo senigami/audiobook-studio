@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.18
+spec_version: 1.29.19
 status: active
 created: 2026-06-13
 updated: 2026-12-30
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.19 | 2026-12-30 | **Text width slider in the chapter editor (#773, owner-approved mockup).** The text runs from the 62ch reading column to all the room there is, 50 percent by default. Play hangs in the margin. |
 | 1.29.18 | 2026-12-30 | A chapter opened while Studio restarts loads by itself once Studio answers, so it can be saved without a reload. |
 | 1.29.17 | 2026-12-30 | Welcome shows no status chip while engines load and follows the first engine check. At 768px and below, Publish lists each assembly as a card in a list with 44px Download and Delete, and the Cast add-character form stacks. |
 | 1.29.16 | 2026-12-30 | **The status orb is back on the Contents row,** between the number and the title, with its segment ring. 1.28.0 had removed it. |
@@ -288,7 +289,8 @@ Casting owns character roster management and the project default voice:
 
 Studio is the chapter editing and per-line voice assignment workspace.
 
-- One toolbar, which is the window toolbar (§2.3), holds, in order: a back button to Contents; the chapter title with the subtitle "Chapter N of M · book title", which opens the chapter menu; the Cast, Listen, Revise and Write mode switch; Play; one More menu; and the inspector toggle. Nothing else sits in the toolbar. V, R, E and W switch modes.
+- One toolbar, which is the window toolbar (§2.3), holds, in order: a back button to Contents; the chapter title with the subtitle "Chapter N of M · book title", which opens the chapter menu; the Cast, Listen, Revise and Write mode switch; Play; Text width; one More menu; and the inspector toggle. Nothing else sits in the toolbar. V, R, E and W switch modes.
+- **Text width** opens a small panel with one slider, 0 to 100 percent, default 50. 0 is the reading measure (`--measure-reading`, 62ch); 100 is all the room beside the inspector, or the window in Focus. The text resizes during the drag. The choice is kept in `localStorage` (`studio-text-width`) and covers every book and all four modes. With 700px or more inside the canvas, Play hangs in the margin outside the note marks; with less it sits beside the text. The text never gets narrower as the window gets wider. Under 576px the slider would change nothing, so the button is dimmed (still focusable) and its title says to close the inspector or widen the window. On a phone there is no button and the text fills the screen. Write's text area fills the canvas height.
 - The chapter menu (`role="dialog"`, "Chapter menu") holds Previous chapter, Next chapter, Next unrendered chapter, Bookmark this chapter, Bookmarks (opens the bookmarks list) and Rename chapter, then the chapter list (`role="listbox"`, "Switch chapter") when the book has more than one chapter. Rename replaces the title with a field; Enter saves and Escape cancels. The word brush maps a displayed safe-text word to its source word.
 - More holds Export WAV and MP3, Save and previous/next, Commit text changes, Complete render and Stop rendering when the mode offers them, a View section (Book, Screenplay, Stage; Safe text; Section numbers), Open full reader and Pronunciation (the pronunciation panel, shown in the inspector). The placeholder tools (Casting Call, Script Supervisor, Plugin) appear in More only in developer mode (`useDevMode()`).
 - The text sits in a centered serif canvas with the active mode's inspector in a full-height column on the right. Only lines that carry a voice colour are underlined, in that colour; narrator lines are plain. Stage renders each spoken line in BBC stage-play format with the uppercase speaker name and colon in the left column, any non-default variation label beneath it, reading serif text on the right, NARRATOR for narrator lines, UNASSIGNED for missing characters, and parenthesized italic stage directions indented to the text column.

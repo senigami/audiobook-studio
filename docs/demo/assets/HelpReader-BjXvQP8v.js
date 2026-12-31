@@ -1,4 +1,4 @@
-import{j as s,r as f,R as D,a7 as B}from"./index-DvtWQA3t.js";const R=({page:o,links:i,children:a,...t})=>s.jsx("a",{...t,href:i.href(o),onClick:n=>{n.metaKey||n.ctrlKey||n.shiftKey||n.altKey||(n.preventDefault(),i.open(o))},children:a}),N=`---
+import{j as s,r as f,R as D,a7 as B}from"./index-uG5HWAHO.js";const R=({page:o,links:i,children:a,...t})=>s.jsx("a",{...t,href:i.href(o),onClick:n=>{n.metaKey||n.ctrlKey||n.shiftKey||n.altKey||(n.preventDefault(),i.open(o))},children:a}),N=`---
 title: Authentication & Rate Limiting
 summary: Every gateway route needs the key, and every caller is rate-limited.
 ---
@@ -1697,6 +1697,10 @@ screen: chapter
 | **Cast** (V) | Pick a voice and paint it onto words, sentences or paragraphs. Add stage directions and performance cues. |
 | **Revise** (E) | Fix one line: edit it, hear it with **Play** (or Option+Space), split it in two, or render it again. The rest keeps its audio. |
 | **Listen** (R) | Play the chapter and follow along in the text. Add notes and session pins, and change the speed. |
+
+## Text width
+
+**Drag the Text width slider to make the text as wide as you like.** The button is in the toolbar, next to the More menu. 0% is a narrow column like a printed page, and 100% uses all the space. Studio remembers it for every book and mode. The button is dimmed when the window has no room for wider text.
 
 ## Playing one line
 
