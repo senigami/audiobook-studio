@@ -1,7 +1,7 @@
 # SP10 — Code Organization Spec
 
 ```
-spec_version: 1.7.1
+spec_version: 1.8.0
 status: active
 created: 2026-06-10
 updated: 2026-12-30
@@ -21,6 +21,7 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 
 | Version | Date       | Summary                                                     |
 |---------|------------|-------------------------------------------------------------|
+| 1.8.0 | 2026-12-31 | **The public demo has real sound.** §5.1: recorded clips of the sample lines in the demo's three voices. |
 | 1.7.1 | 2026-12-30 | Plans and open work live on the GitHub board and in issues. |
 | 1.7.0 | 2026-12-28 | **Help in the app, and the handbook is the same pages (#675).** `frontend/src/help/` holds the pages (Markdown), their order and the one reader; §5.1 gains `#/handbook` and how a scene figure is addressed. The jQuery handbook, its JSON content and its build script are deleted; `docs/handbook/index.html` only forwards. |
 | 1.6.2 | 2026-12-28 | §5.1: the public build also aliases out the dev routes and developer mode; a scene page takes `theme=` in its address. |
@@ -277,6 +278,7 @@ Live-event test frames MUST use types from
 
 - `frontend/vite.demo.config.ts` builds `frontend/src/demo/` into `docs/demo/` for GitHub Pages. The public build is the real `App` with no server: `#/` is the app, `#/scene/<id>` is one self-playing scene. `--mode full` (`npm run build:demo:full`, also `dev:demo`) adds the internal stages, the stage index (`#/stages`) and the styleguide.
 - Internal pages sit behind the `@/demo/demoExtras` seam, aliased to `demoExtras.tour.ts` in the public build, as are `@/app/runtimeDebug` (dev routes) and `@/utils/devMode` (always off). New code that needs them MUST go through the seam, never a direct static import from `DemoApp.tsx`.
+- `demo/sampleServer/audio/` holds the demo's sound: every sample line in each of its three voices, as small MP3s, listed in `clips.json` (`version` 1). `scripts/record_demo_audio.py` makes them from the bundled demo voices; run it when a sample line changes. A chapter's sound is its lines' clips joined. A changed line or an added voice has no clip, and Play says so.
 - `demo/sampleServer/` answers every request the app makes, from recorded answers in `data/*.json` over one in-memory store, and drives renders through a fake socket. An unknown write is refused with the demo toast; an unknown read is listed on `window.__demoMisses`.
 - `data/*.json` is written only by `frontend/tests/e2e/seeded/record_demo_data.py` (a real app on throwaway data). `tests/test_demo_sample_data.py` fails when a recorded route or field is gone.
 - The demo MUST work from any folder: the app runs in a `MemoryRouter` and server paths are rewritten before they reach the DOM. It MUST NOT request anything but its own files.

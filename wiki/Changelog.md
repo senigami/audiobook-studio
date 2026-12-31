@@ -32,6 +32,9 @@ All notable changes to this project will be documented in this file.
 - **Keyboard users can skip the sidebar:** the first press of Tab offers "Skip to content".
 - **Dragging in the queue works with Reduce Motion on.**
 - **A new chapter no longer shows its internal id** for a moment, and deleting a book no longer says it cannot be undone when it can.
+- **Your text stays put when a line can't play.** The message in Write and Revise used to push every line down, so the Play button flickered under the mouse.
+- **The player goes back to Play** when a file can't be played, instead of staying on Pause.
+- **The online demo has real voices:** Play, Listen and voice previews now speak its lines. Lines you change there say they have no audio.
 - **Finished chapters leave "Processing now"** within a couple of seconds, without a cancel button, and the heading counts the cards under it.
 - **Queue Remaining works right after you remove a chapter** from the queue, and says so when there is nothing left to queue.
 - **A forced re-render started through the API** shows its time left and starts at 0%.

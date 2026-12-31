@@ -1,5 +1,6 @@
 /** The one mutable store behind every route: the recorded answers, edited in place. */
 
+import { soundOf } from './clips';
 import { loadAnswers } from './data';
 
 export interface Store {
@@ -8,7 +9,6 @@ export interface Store {
   nextId: number;
 }
 
-export const createStore = (): Store => ({ answers: loadAnswers(), paused: false, nextId: 1 });
 
 export const chapterOf = (store: Store, chapterId: string): any =>
   store.answers[`/api/chapters/${chapterId}`];
@@ -46,12 +46,24 @@ export const patchLine = (store: Store, chapterId: string, lineId: string, field
     segment.character_speaker_profile_name = character?.speaker_profile_name ?? null;
   }
   if ('text_content' in fields) {
+    // The chapter's own text holds the line too, and Write reads it from there.
+    const chapter = chapterOf(store, chapterId);
+    if (segment && chapter?.text_content) {
+      patchChapter(store, chapterId, {
+        text_content: chapter.text_content.replace(segment.text_content.trim(), () => String(fields.text_content).trim()),
+      });
+    }
     if (segment) segment.text_content = fields.text_content;
     if (span) Object.assign(span, { text: fields.text_content, sanitized_text: String(fields.text_content).trim() });
   }
   if ('audio_status' in fields) {
     if (segment) segment.audio_status = fields.audio_status;
     if (span) span.status = fields.audio_status === 'done' ? 'rendered' : 'draft';
+  }
+  for (const key of ['audio_file_path', 'audio_generated_at'] as const) {
+    if (!(key in fields)) continue;
+    if (segment) segment[key] = fields[key];
+    if (span) span[key] = fields[key];
   }
 };
 
@@ -61,3 +73,15 @@ export const chapterIdOfLine = (store: Store, lineId: string): string | undefine
     .find(id => id && segmentsOf(store, id).some(item => item.id === lineId));
 
 export const newId = (store: Store, prefix: string): string => `${prefix}-new-${store.nextId++}`;
+
+export const createStore = (): Store => {
+  const store: Store = { answers: loadAnswers(), paused: false, nextId: 1 };
+  // Lines recorded as rendered point at the demo's own clips.
+  for (const route of Object.keys(store.answers)) {
+    const chapterId = /^\/api\/chapters\/([^/]+)\/segments$/.exec(route)?.[1];
+    for (const line of chapterId ? segmentsOf(store, chapterId) : []) {
+      if (line.audio_status === 'done') patchLine(store, chapterId!, line.id, { audio_file_path: soundOf(line) });
+    }
+  }
+  return store;
+};

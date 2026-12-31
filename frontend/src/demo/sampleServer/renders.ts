@@ -3,6 +3,7 @@
 import {
   chapterLifecycle, chapterProgress, jobLifecycle, jobsSnapshot, queueItemStatus, segmentProgress, segmentsLifecycle,
 } from '../scenes/frameBuilders';
+import { clipOf, soundOf } from './clips';
 import { chapterOf, patchChapter, patchLine, segmentsOf, type Store } from './store';
 
 export const STEP_MS = 700;
@@ -33,6 +34,10 @@ export const addAudiobook = (store: Store, row: any) => {
     cover_url: null, created_at: Date.now() / 1000, size_bytes: 48_000_000,
   });
 };
+
+/** How long the chapter's recorded lines last, end to end. */
+const lengthOf = (lines: any[]): number =>
+  Math.round(lines.reduce((sum, line) => sum + (clipOf(line)?.seconds ?? 0), 0) * 10) / 10;
 
 export const createRenderer = (store: () => Store, emit: (frame: unknown) => void) => {
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -69,7 +74,7 @@ export const createRenderer = (store: () => Store, emit: (frame: unknown) => voi
     // A render of chosen lines leaves the chapter's own status alone.
     if (row.chapter_id && !row.segment_ids) patchChapter(store(), row.chapter_id, done
       ? {
-        audio_status: 'done', audio_file_path: 'chapter.wav', has_wav: true, audio_length_seconds: 9,
+        audio_status: 'done', audio_file_path: 'chapter.wav', has_wav: true, audio_length_seconds: lengthOf(segmentsOf(store(), row.chapter_id)),
         audio_generated_at: row.completed_at, done_segments_count: segmentsOf(store(), row.chapter_id).length,
       }
       : { audio_status: 'unprocessed' });
@@ -104,8 +109,10 @@ export const createRenderer = (store: () => Store, emit: (frame: unknown) => voi
       if (!line) {
         finish(row, 'done');
       } else {
-        patchLine(store(), row.chapter_id, line.id, { audio_status: 'done' });
-        line.audio_file_path = `${line.id}.wav`;
+        // The script reads the file name too: without it a rendered line has nothing to play.
+        patchLine(store(), row.chapter_id, line.id, {
+          audio_status: 'done', audio_file_path: soundOf(line), audio_generated_at: Date.now() / 1000,
+        });
         row.made = made + 1;
         row.progress = Math.round((row.made / lines.length) * 100) / 100;
         row.eta = Math.ceil((lines.length - row.made) * (stepMs / 1000));

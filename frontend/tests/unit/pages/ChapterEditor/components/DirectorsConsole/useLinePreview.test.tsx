@@ -242,13 +242,23 @@ describe('useLinePreview', () => {
   });
 
   it('does not call a file missing when something else stopped it playing', async () => {
-    const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue({ status: 206 } as Response);
+    const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue({ status: 206, ok: true } as Response);
     const { result } = setup();
     await act(() => result.current.play(['a']));
     await act(async () => notifyError());
 
     await waitFor(() => expect(result.current.errorMessage).toMatch(/Couldn't play/));
     expect(result.current.isMissing(server[0])).toBe(false);
+    fetchSpy.mockRestore();
+  });
+
+  it("gives the server's own reason when it refuses the audio", async () => {
+    const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue(new Response(JSON.stringify({ message: 'No audio here.' }), { status: 403 }));
+    const { result } = setup();
+    await act(() => result.current.play(['a']));
+    await act(async () => notifyError());
+
+    await waitFor(() => expect(result.current.errorMessage).toBe('No audio here.'));
     fetchSpy.mockRestore();
   });
 });

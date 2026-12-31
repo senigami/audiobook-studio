@@ -141,6 +141,7 @@ describe('playerBus', () => {
     loadAndPlay({ scope: 'segment', title: 'T', audioUrl: 'http://a.com/t.mp3', onError });
     notifyError();
     expect(onError).toHaveBeenCalledTimes(1);
+    expect(getSnapshot().playing).toBe(false);
   });
 
   // 13. Snapshot stability — same reference when no state change

@@ -1,7 +1,8 @@
 /** An in-memory stand-in for the backend: routes over one store, and a socket. */
 
 import { createRenderer, snapshot } from './renders';
-import { createStore, type Store } from './store';
+import { clipOf } from './clips';
+import { createStore, segmentsOf, type Store } from './store';
 import { WRITES, type Reply } from './writes';
 
 export type { Reply };
@@ -80,6 +81,12 @@ export const createSampleServer = () => {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
+    renderedChapters: (): string[] => Object.values(store.answers['/api/projects']).flatMap((project: any) =>
+      (store.answers[`/api/projects/${project.id}/chapters`] ?? [])
+        .filter((chapter: any) => chapter.audio_status === 'done').map((chapter: any) => chapter.id)),
+    /** The clips a chapter is made of, in reading order. */
+    clipsOf: (chapterId: string): string[] =>
+      segmentsOf(store, chapterId).map(line => clipOf(line)?.file).filter((file): file is string => !!file),
     /** What the real server sends a new socket. */
     hello: () => snapshot(store),
     hold: renderer.hold,

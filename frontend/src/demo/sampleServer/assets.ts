@@ -3,6 +3,8 @@
  * app's server addresses become addresses that work from any folder.
  */
 
+import { addressOf, previewOf } from './clips';
+
 const ICONS: Record<string, string> = {
   'spk-warm-narrator': 'demo-voice-raster/warm-narrator.png',
   'spk-mara-bright': 'demo-voice-silhouettes/light-fairy.svg',
@@ -38,13 +40,28 @@ const tone = (): string => {
 let sound: string | null = null;
 export const sampleSound = (): string => (sound ??= tone());
 
+const chapterSounds = new Map<string, string>();
+
+/** A chapter's sound is its lines' clips joined, so it follows the cast and the words. */
+export const joinChapter = async (chapterId: string, files: string[]) => {
+  const parts = await Promise.all(files.map(async file => (await fetch(addressOf(file)!)).arrayBuffer()));
+  if (parts.length) chapterSounds.set(chapterId, URL.createObjectURL(new Blob(parts, { type: 'audio/mpeg' })));
+  else chapterSounds.delete(chapterId);
+};
+
 /** The address to put in the DOM for a path the real server would answer. */
 export const sampleAsset = (url: string): string => {
   const base = import.meta.env.BASE_URL;
   if (url.startsWith('/logo.png')) return `${base}logo.png`;
   const icon = /^\/api\/voices\/([^/]+)\/icon/.exec(url);
   if (icon) return `${base}${ICONS[decodeURIComponent(icon[1])] ?? 'logo.png'}`;
-  if (/\.(wav|mp3|m4a|m4b)($|\?)|\/assets\/(audio|segment)/i.test(url)) return sampleSound();
+  const line = /\/assets\/segment\?filename=([^&]+)/.exec(url);
+  if (line) return addressOf(decodeURIComponent(line[1])) ?? '';
+  const chapter = /\/chapters\/([^/]+)\/assets\/audio/.exec(url);
+  if (chapter) return chapterSounds.get(chapter[1]) ?? '';
+  const voice = /^\/out\/voices\/([^/]+)\/sample\.mp3/.exec(url);
+  if (voice) return previewOf(decodeURIComponent(voice[1])) ?? sampleSound();
+  if (/\.(wav|mp3|m4a|m4b)($|\?)/i.test(url)) return sampleSound();
   // Anything else (a download, an API page) has nowhere to go without a server.
   return '#';
 };

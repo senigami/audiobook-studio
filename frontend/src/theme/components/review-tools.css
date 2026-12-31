@@ -196,12 +196,23 @@
 }
 
 .chapter-lines__row-text {
+  position: relative;
   flex: 1;
   min-width: 0;
 }
 
+/* Over the gap under its line, so the lines below never move. The mouse goes
+   through it to the line it covers. */
 .chapter-lines__error {
-  display: block;
+  position: absolute;
+  top: calc(100% - 2px);
+  left: 0;
+  z-index: 1;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-compact);
+  background: var(--surface);
+  pointer-events: none;
+  line-height: 1.3;
   color: var(--error-text);
   font-family: var(--font-ui);
   font-size: var(--type-caption);
@@ -269,8 +280,7 @@
   box-shadow: none;
 }
 
-.revise-editor__note,
-.revise-editor__error {
+.revise-editor__note {
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -280,7 +290,7 @@
   color: var(--warning-text);
 }
 
-.revise-editor__error {
+.revise-editor__status.revise-editor__status--error {
   color: var(--error-text);
 }
 

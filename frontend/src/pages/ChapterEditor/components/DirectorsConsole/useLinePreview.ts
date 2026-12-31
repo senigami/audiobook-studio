@@ -128,8 +128,12 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
         for (const span of spoken) if (span.audio_file_path === clip!.path) missingRef.current.add(audioKey(span));
         message = AUDIO_MISSING;
         await latestRef.current.reload();
-        if (current.token !== tokenRef.current) return;
+      } else if (answer && !answer.ok) {
+        // The server's own reason, when it gives one.
+        const reason = await answer.json().then((body) => body?.message, () => null);
+        if (typeof reason === 'string' && reason) message = reason;
       }
+      if (current.token !== tokenRef.current) return;
       update({ ...current, phase: 'error', message });
     };
     const playClip = (index: number) => {

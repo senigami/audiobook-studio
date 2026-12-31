@@ -1,7 +1,7 @@
 # Global Audio Player
 
 ```
-spec_version: 1.6.18
+spec_version: 1.6.19
 status: active
 created: 2026-06-13
 updated: 2026-12-30
@@ -18,6 +18,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.6.19 | 2026-12-31 | A track that fails to load sets `playing` to false before `onError`, so the bar offers Play again. |
 | 1.6.18 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
 | 1.6.17 | 2026-12-29 | Space in the chapter editor presses a control reached by keyboard and anything in a dialog or menu; elsewhere, also on a button that only kept focus from a mouse click, it plays or pauses. |
 | 1.6.16 | 2026-12-29 | §4.1 adds the Revise line and Write paragraph Play buttons. No bus change. |

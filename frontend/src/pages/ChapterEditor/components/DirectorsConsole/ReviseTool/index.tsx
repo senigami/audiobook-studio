@@ -334,10 +334,11 @@ const ReviseToolBody: React.FC = () => {
               : 'This line is longer than the engine reads at once and has no clean break; it will run long.'}
           </p>
         )}
-        {saveError && <p className="revise-editor__error" role="alert">{saveError}</p>}
-        {state === 'error' && <p className="revise-editor__error" role="alert">{preview.errorMessage}</p>}
         <div className="revise-editor__actions">
-          <span className="revise-editor__status" role="status">{status}</span>
+          {/* Messages share the status's place, so the lines below never move. */}
+          {saveError || state === 'error'
+            ? <span className="revise-editor__status revise-editor__status--error" role="alert">{saveError || preview.errorMessage}</span>
+            : <span className="revise-editor__status" role="status">{status}</span>}
           <button type="button" className="inspector-btn inspector-btn--plain" onClick={cancelEdit} disabled={Boolean(saving)}>
             Cancel
           </button>

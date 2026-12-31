@@ -9,6 +9,8 @@ import type { Chapter } from '@/types';
 /** What a control beside the text box can use. */
 export interface ChapterEditorHandle {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
+  /** Where a message goes: in the header, so it never moves the text. */
+  noticeSlot: HTMLElement | null;
   text: string;
   /** The text as last saved; the stored lines were cut from it. */
   savedText: string;
@@ -128,6 +130,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, onSaveStateC
   const [showUnlockWarning, setShowUnlockWarning] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [noticeSlot, setNoticeSlot] = useState<HTMLElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   // Set while the preview was opened by save(), which waits for the answer.
   const playSaveRef = useRef<((saved: boolean) => void) | null>(null);
@@ -242,6 +245,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, onSaveStateC
           <span className="chapter-text-panel__eyebrow">{rendering || chapter.audio_status === 'processing' ? 'Rendering' : eyebrowLabel(chapterText.lifecycle)}</span>
           {showTitle && <h2>{chapterText.chapter?.title || chapter.title}</h2>}
         </div>
+        {EditorAside && <div ref={setNoticeSlot} className="chapter-text-panel__notice" />}
         {!canEditDirectly && (
           <button type="button" className="btn-ghost" onClick={() => setShowUnlockWarning(true)} data-testid="write-lock">
             Edit text
@@ -285,7 +289,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, onSaveStateC
 
       {canEditDirectly ? (
         <div className={EditorAside ? 'chapter-text-panel__editor chapter-text-panel__editor--aside' : 'chapter-text-panel__editor'}>
-        {EditorAside && <EditorAside textareaRef={textareaRef} text={chapterText.text} savedText={chapterText.chapter?.text_content ?? ''} save={saveForPlay} />}
+        {EditorAside && <EditorAside textareaRef={textareaRef} noticeSlot={noticeSlot} text={chapterText.text} savedText={chapterText.chapter?.text_content ?? ''} save={saveForPlay} />}
         <textarea
           ref={textareaRef}
           aria-label="Chapter manuscript text"
