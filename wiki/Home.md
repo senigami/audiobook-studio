@@ -20,7 +20,7 @@ New to GitHub or the terminal? Start with Pinokio.
 - **A book workspace** with five stages: Book, Contents, Cast, Pronunciation and Publish, plus Backups in the More menu.
 - **A chapter workspace** with four modes: Write, Cast, Revise and Listen, plus a Stage view that reads the chapter like a play script.
 - **Voices** you clone from samples, record in the app, or pick from a cloud engine's ready-made list.
-- **Engines as plugins.** XTTS runs locally and comes with Studio. Voxtral and ElevenLabs are optional cloud engines you install from the Engines page.
+- **Engines as plugins.** XTTS runs locally and comes with Studio. Voxtral, ElevenLabs, Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech are optional cloud engines you install from the Engines page.
 - **A queue that survives restarts.** Renders pick up where they stopped and skip lines that are already done.
 - **Undo instead of "are you sure?"** for most deletes.
 

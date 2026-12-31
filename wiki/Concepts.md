@@ -37,7 +37,7 @@ Opening a chapter takes you to the **chapter workspace** at `/book/<id>/chapter/
 - **Voice**: an identity you cast, such as "Dracula".
 - **Variant**: one performance of that voice, such as "Calm" or "Shouting". Every voice has at least one.
 - **Sample**: reference audio a cloned variant is built from.
-- **Engine**: what turns text into speech for that variant. XTTS comes with Studio; Voxtral and ElevenLabs install from the Engines page.
+- **Engine**: what turns text into speech for that variant. XTTS comes with Studio; Voxtral, ElevenLabs, Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech install from the Engines page.
 
 **Voices** (`/voices`) shows every voice as a card. Click one to open its **Voice Lab** (`/voices/<id>`).
 

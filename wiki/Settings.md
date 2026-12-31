@@ -49,7 +49,7 @@ The pane lists, top to bottom:
 
 - **No engine is on:** if no engine that can speak is on, a note says so and offers one button to fix it, such as **Turn on XTTS**. If that engine was never checked, Studio checks it first and turns it on only when the check passes.
 - **Installed:** one row per engine with its status (Ready, Not checked, Needs verification, Needs setup), a switch to turn it on or off, and an arrow. Click the engine's name to open its settings (each engine supplies its own form), **Verify**, **Run Test**, **Concurrent renders**, calibration reset, **Install Deps** when it needs them, and **Uninstall**. An official engine shows a **Website** link.
-- **Available to add:** the official engines you don't have yet (Voxtral, ElevenLabs), each with **Get**, installed at the exact version the project has checked. **Install from GitHub** takes a repository link for a community plugin; community plugins aren't reviewed and install the latest code.
+- **Available to add:** the official engines you don't have yet (Voxtral, ElevenLabs, Fish Audio, Amazon Polly, Azure AI Speech, Google Cloud Text-to-Speech), each with **Get**, installed at the exact version the project has checked. **Install from GitHub** takes a repository link for a community plugin; community plugins aren't reviewed and install the latest code.
 - **Engine server:** whether the voice server is running and when it was last checked, and **Restart engine server**.
 
 The **...** menu in the window's toolbar holds the rest:
@@ -112,7 +112,7 @@ Chapter audio renders as WAV. MP3 is made only when you ask (an export, an assem
 
 ## Privacy
 
-A cloud engine sends the text it reads, and any reference audio it needs, to its provider (Mistral for Voxtral, ElevenLabs for ElevenLabs). For a fully local workflow, keep your voices on XTTS.
+A cloud engine sends the text it reads, and any reference audio it needs, to its provider (Mistral for Voxtral, Microsoft for Azure AI Speech, and so on). For a fully local workflow, keep your voices on XTTS.
 
 ## Where your files live
 

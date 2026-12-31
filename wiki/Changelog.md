@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2026-12-31 (four more cloud engines)
+
+- **Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech** are on the Engines page under **Available to add**. Each needs your own key, and each company bills you separately.
+
 ### [Changed] - 2026-12-31 (publisher links)
 
 - **Bright Oddity Press links open the Audiobook Studio page** instead of the publisher's home page, on About, the website and the online handbook.
